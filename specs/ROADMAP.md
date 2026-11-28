@@ -809,6 +809,19 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 830 文件；server 195 文件 / 1083 通过 / 15 跳过；web 全量）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096。见 [tasks](115-conditional-resource-tabs/tasks.md#验收记录)。
 
+### 8.40 发布后：Git 历史泳道图（116，GG-1～GG-4 done，待人类验收）
+
+113 把泳道图列为非目标，2026-11-28 用户要求实现。历史列表每行左侧增加装饰性泳道图：圆点、贯穿竖线、合流与分叉曲线。布局是前端纯函数，输入就是 113 已返回的 `parents` 与 `--topo-order` 顺序，**不改服务端、不加依赖、不加接口**；列可复用、已渲染行的列号与边在加载更多后不变（前缀稳定）。颜色按列号循环现有 token，仅表示列不含语义。规格见 [116](116-git-lane-graph/spec.md)，技术方案见 [plan](116-git-lane-graph/plan.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| GG-1 | [布局纯函数与列表图断言红测试](116-git-lane-graph/tasks.md#gg-1-布局纯函数与列表图断言红测试) | 113 done | `done` |
+| GG-2 | [layoutGitGraph 实现与纯函数用例转绿](116-git-lane-graph/tasks.md#gg-2-layoutgitgraph-实现与纯函数用例转绿) | GG-1 | `done` |
+| GG-3 | [GitGraphCell 渲染并接入历史列表](116-git-lane-graph/tasks.md#gg-3-gitgraphcell-渲染并接入历史列表) | GG-2 | `done` |
+| GG-4 | [认证 E2E、契约同步与整仓验证](116-git-lane-graph/tasks.md#gg-4-认证-e2e契约同步与整仓验证) | GG-3 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 833 文件；web 59 文件 / 365 项；server 195 文件 / 1083 通过 / 15 跳过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（4 行图、2 列、merge 行 2 条出边），同文件既有 Toast 断言仍属 Q-096。见 [tasks](116-git-lane-graph/tasks.md#验收记录)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

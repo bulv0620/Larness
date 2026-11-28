@@ -249,6 +249,36 @@ test("browses read-only history and opens a revision diff beside the worktree di
     await expect(history.getByText("main changes a")).toBeVisible();
     await expect(history.getByText("合并")).toBeVisible();
 
+    // The fixture is merge + main + feat + initial, so the graph needs exactly
+    // two lanes and the merge opens both of them from lane 0.
+    const graph = history.getByTestId("git-graph");
+    await expect(graph).toHaveCount(4, { timeout: 15000 });
+    const mergeGraph = graph.first();
+    await expect(mergeGraph).toHaveAttribute("data-lanes", "2");
+    await expect(mergeGraph).toHaveAttribute("data-lane", "0");
+    // One path per parent: two outgoing curves on the merge row.
+    await expect(mergeGraph.locator("path")).toHaveCount(2);
+    await expect(graph.last()).toHaveAttribute("data-lane", "0");
+
+    // Real geometry: the dot is centred on lane 0 inside its own cell, and the
+    // cell spans the full row height so lanes join across rows.
+    const cellBox = await mergeGraph.boundingBox();
+    const dotBox = await mergeGraph.locator("span").boundingBox();
+    const rowBox = await history.getByRole("button", { name: /Merge branch 'feat'/ }).boundingBox();
+    expect(cellBox).not.toBeNull();
+    expect(dotBox).not.toBeNull();
+    expect(rowBox).not.toBeNull();
+    if (!cellBox || !dotBox || !rowBox) throw new Error("graph geometry missing");
+    expect(Math.abs(cellBox.height - rowBox.height)).toBeLessThan(1);
+    expect(Math.abs(dotBox.x + dotBox.width / 2 - (cellBox.x + 5))).toBeLessThan(1.5);
+    expect(Math.abs(dotBox.y + dotBox.height / 2 - (cellBox.y + cellBox.height / 2))).toBeLessThan(
+      1.5,
+    );
+    // Adjacent rows meet exactly: no 1px seam where a lane would look broken.
+    const nextBox = await graph.nth(1).boundingBox();
+    expect(nextBox).not.toBeNull();
+    if (nextBox) expect(Math.abs(nextBox.y - (cellBox.y + cellBox.height))).toBeLessThan(1);
+
     const mergeRow = history.getByRole("button", { name: /Merge branch 'feat'/ });
     await mergeRow.click();
     await historyPanel.getByRole("button", { name: /b\.txt/ }).click();

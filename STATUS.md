@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- 当前没有进行中任务。
+- **116 Git 历史泳道图**（`task/116-git-lane-graph`，2026-11-28 开始）：历史列表左侧泳道图；前端纯函数布局，不改服务端、不加依赖。计划改动：`features/git/gitGraph.ts`、`GitGraphCell.tsx`、`GitHistoryList.tsx` 与对应测试、认证 E2E、契约文档。见 [tasks](specs/116-git-lane-graph/tasks.md)。
 
 ## 阻塞与待确认
 
@@ -16,11 +16,13 @@
 - **TR-3 恢复入口视觉**：已实现，待用户确认。
 - **TR-4 删除粒度**：默认保留 `sessions` 行，`deleteSessions=true` 才连会话行一起删；`maxBytes` 仅入配置、未强制淘汰。待用户复核。
 - **`test:e2e:prod` 套件过期（Q-096）**：真实 Server + Chromium 20 项中 8 项失败，全部是 `e2e-auth` 仍在断言已移除 / 已改名的 UI（Agent Profile 切换、设置与模型、Toast `position: fixed`）。未修改或放宽断言；重写前不把 prod E2E 作为发布门禁。
+- **116 泳道图观感**：已实现并通过结构与几何测试，但未做像素级 / 截图比对，深浅色、窄侧栏与多分支宽度待目视验收（Q-103）。
 
 ## 最近收口（滚动保留最近 10 项）
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-11-28 | 116 Git 历史泳道图（GG-1～GG-4） | 历史列表每行左侧增加装饰性泳道图：圆点、贯穿竖线、合流与分叉曲线。布局是前端纯函数 `layoutGitGraph`，输入只有 113 已返回的 `parents` 与 `--topo-order` 顺序，不改服务端、不加依赖、不加接口；列可复用（宽度由同时活跃分支数决定），已渲染行的列号与边在加载更多后不变（对每个前缀有单测），非拓扑序 / 已渲染父提交跳过以免悬空线。图 `aria-hidden`、不改变行可访问名与交互；颜色按列号循环 `accent` / `warning` / `success` / `ink-3`，仅表示列、不含状态含义，无新增 token。`pnpm check` 退出码 0（biome 833 文件；web 59 文件 / 365 项；server 195 文件 / 1083 通过 / 15 跳过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（4 行图、2 列、merge 行 2 条出边，并用 `boundingBox` 校验圆点居中与相邻行无缝隙），同文件既有 Toast 断言仍属 Q-096。无截图 / 像素比对 | [116](specs/116-git-lane-graph/tasks.md) |
 | 2026-11-28 | 115 非 Git 项目隐藏资源分区（CT-1～CT-4） | 非仓库项目不再渲染 `tablist`，文件面板独占资源区；新增只读 `GET /api/projects/:id/git/presence`（一次 `rev-parse --show-prefix`，仅失败时再查 `git --version`），前端 15s 轮询 + 窗口聚焦 / 切项目即刷，Demo 模式按快照 `git` 字段不发请求；仓库出现自动恢复三项，确认非仓库时 `resourceTab` 复位 `files`（加载中与失败不复位，避免丢已选分段）。探测失败一律按「不是仓库」处理，无 Toast、无审计、无写锁、无数据库与布局迁移。`pnpm check` 退出码 0（biome 830 文件；server 195 文件 / 1083 通过 / 15 跳过；web 全量）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096（3310 / 5273 端口复跑，未停本机 3210 实例）。待人类验收 | [115](specs/115-conditional-resource-tabs/tasks.md) |
 | 2026-11-28 | 114 Git 资源区扁平分段（GT-1～GT-4） | 资源区从「文件 / Git → 更改 / 历史」两层控件改为同层三项「文件 / 更改 / 历史」：只有 1 个 `tablist`，`#resource-git` 退役为 `#resource-changes` / `#resource-history`；三个面板保持挂载，草稿与历史展开状态跨分段保留；Git 状态共享同一 query key，只有激活分段 3s 轮询，`/git/log` 只在历史分段激活时读取。`GitPanel` 拆为 `GitChangesPanel` / `GitHistoryPanel`，删除内层分段；Mock / Demo 历史为说明性空态。`pnpm check` 退出码 0（biome 828 文件；server 1081 通过 / 15 跳过；web 346 通过）、`pnpm build`、`pnpm test:e2e demo.spec.ts` 19/19；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096（3310 / 5273 端口复跑，未停本机 3210 实例）。无 REST / 数据库 / 布局迁移。待人类验收 | [114](specs/114-git-resource-tabs/tasks.md) |
 | 2026-11-28 | 113 Git 历史浏览（GH-1～GH-4） | Git 资源区新增「更改 / 历史」分段：只读提交 / 合并列表（`parents` / `refs`、拓扑序、分页、子目录项目按项目路径限定）、展开看第一父基准的文件列表、点开单文件修订 diff；`git` Tab 改为 `worktree \| commit` 判别联合，viewKey 带 commit，持久化 4 → 5 并迁移旧 Diff Tab。服务端只增字段与只读 GET，不取写锁、不写数据库；二进制空 diff、1 MiB 截断、2000 文件截断、失效 / 非法 hash 与越界路径均有稳定表现。`pnpm check` 退出码 0（server 194 文件 / 1081 通过 / 15 跳过、web 全量）、`pnpm build` 通过、`pnpm test:e2e` 25/25；新增认证 Chromium 用例（历史 → 两个修订 + 工作区 Diff 三 Tab 并存 → 刷新恢复）通过，同文件既有用例因 2026-11-20 起 Toast 断言过期仍失败（Q-096 类，未改断言）。入口形态于同日由 114 取代。待人类验收 | [113](specs/113-git-history/tasks.md) |
@@ -30,7 +32,6 @@
 | 2026-11-27 | 109 文件工具作用域：放开项目外读取（ER-1～ER-3） | `read_file` / `list_files` / `search_code` 接受项目外 canonical 绝对路径（`ToolContext.readScope`），结果带 `rootScope=primary|external`，外部 `path` 为绝对路径；写入类工具与 `run_command.cwd` 仍限项目根；硬闸只保留 `<dataDir>` 与 `/proc`、`/sys`、`/dev`，文件系统根 / 主目录本身 / 盘符根返回 `INVALID_PATH`，不按文件类型或凭据目录名拒绝；`TurnRunner` 按 dataDir realpath 注入，dataDir 缺失则失败关闭；`PROMPT_VERSION=109-1`。`pathGuard` 7+1 跳过、`fileService`/`fileTools` 37 项、`toolExecutor` 5 项、`contextAssembler` 15 项、新增 `externalRead` 1 项通过；`pnpm check` 退出码 0（web 322、agent 37、server 1016+15 跳过）、`pnpm build` 通过；P4 `run_command.cwd` 未开始 | [109](specs/109-external-read-scope/tasks.md) |
 | 2026-11-27 | 107 多轮基准采集脚本（BR-1） | 新增 `pnpm bench:rounds`：N 轮 Larness、可选 `--opencode` 自动跑同一 fixture、每轮独立目录与 request dump、opencode JSONL 解析/多轮 session、`rounds.json` + `summary.json/md/csv` 中位数/verifyPass；`roundsLib.test.ts` 5 项、Larness 2 轮 smoke、opencode 单轮与 multi-turn session smoke、错误边界通过；`pnpm check` 0（server 1011+14）、`pnpm build` 通过；真实 3 轮完成：双方 18/18 verify=0，Larness 202,232 prompt/106.9s vs opencode 416,106/114.2s（快 6.5%，上下文 48.6%） | [107](specs/107-benchmark-rounds/tasks.md) |
 | 2026-11-27 | 106 宽搜索 Top files 摘要（STF-1） | Top files 探针能显示 `packages/agent/src/tools/fileTools.ts (7)`，但真实 099 任务回退为 13 步/19 调用/2 失败/269,324 input/61.6s（104 为 12/17/1/248,490/53.5s）；模型仍分段读整文件，并多读 registry/types/package.json。已回退 `files`/Top files 文本，任务 `dropped`，保留 104 | [106](specs/106-search-top-files/tasks.md) |
-| 2026-11-27 | 105 简单单文件任务不创建计划（STP-1） | 计划调用成功降为 0（steps 12→10、calls 17→15），但模型改用 5 次搜索/分段读文件/整测试，tokens 248,490→272,813（+10%）、耗时 53.5→60.8s，不满足 A4；已回退 PLAN_POLICY、planTool 描述与 `PROMPT_VERSION=100-1`，任务 `dropped`，保留 104 为最佳基线 | [105](specs/105-simple-task-plan/tasks.md) |
 
 > 更早的收口记录（含同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [历史状态日志](docs/log/2026-11.md)，按原文顺序保留。
 

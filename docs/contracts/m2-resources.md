@@ -436,6 +436,8 @@ Diff Tab 使用 `kind=git-diff`；`git` 是 `{ kind: "worktree", path, staged }`
 
 资源区只有一层 `tablist`，三项为「文件 / 更改 / 历史」（114，2026-11-28 取代 113 的「Git 内第二层分段」）。DOM 契约为 `#resource-files` / `#resource-changes` / `#resource-history`，`#resource-git` 已退役；三个面板同时挂载，用 `hidden` 切换，提交草稿、历史展开状态与文件树展开状态跨分段保留。历史列表只读展示当前分支 HEAD 可达的提交（含合并），展开行懒加载第一父基准的文件列表，点文件打开该修订 Diff；历史读取失败不影响「更改」分段与现有写操作。Git 状态查询两个分段共享同一 query key，只有激活分段带 3s 轮询，历史只在历史分段激活且存在 HEAD 时请求 `/git/log`。Mock / Demo 模式显示三项，「历史」为「示例模式不提供提交历史」空态，不发请求。
 
+历史列表每行左侧有泳道图（116，2026-11-28）：输入只有 `/git/log` 已返回的 `parents` 与 `--topo-order` 顺序，布局是前端纯函数，不新增接口或字段。图是装饰性的（`aria-hidden`，不进入可访问名，不增加 Tab 停靠点）：圆点表示该提交，竖线表示仍在等待父提交的列，曲线表示分叉与合流；「合并」的语义仍由徽标与列表文本表达。列可复用，宽度由同时活跃的分支数决定；列号与边只依赖已加载的前缀，加载更多不会重排已渲染行。颜色按列号循环 `accent` / `warning` / `success` / `ink-3`，只表示列、不表示状态，无新增颜色 token。展开文件列表处泳道线中断（展开区不画图）。DOM 钩子为 `data-testid="git-graph"` 与 `data-lane` / `data-lanes`，仅用于调试与回归断言。
+
 非 Git 仓库项目不显示分段（115，2026-11-28）：`GET /api/projects/:id/git/presence` 返回 `{ available, repository }`，`repository` 为「项目路径在某个 Git 工作树内」（含仓库子目录），`available` 只表示服务端能运行 Git。探测是一次 `rev-parse --show-prefix`，仅失败时再查 `git --version` 区分未安装；任何探测失败都收敛为 `repository: false`，未知项目仍 404、未认证仍 401。前端按 15s 轮询并在窗口聚焦 / 切换项目时立即刷新，后台标签页不轮询；`repository: false`（含加载中与失败）时不渲染 `tablist` 与两个 Git 面板，文件面板独占资源区且不带 `tabpanel` 语义；确认非仓库时把 `resourceTab` 复位为 `files`，加载中与失败不复位以免丢弃已选分段。因此「文件」分段并非零 Git 请求：除该探测外不请求 `/git/status` 与 `/git/log`。Demo 模式按快照项目的 `git` 字段判断，不发请求。仓库消失时未提交的提交信息随面板卸载丢失，属于已知限制。
 
 pull / push 创建 L2 资源动作后显示面板内审批：params / 风险 / 到期、批准 / 拒绝、批准后“执行一次”；重复点击禁用，执行后重新读取状态。L2 动作未批准不能执行；失败 / 过期 / 快照变化保留可恢复错误，不自动重试远端副作用。模型离线时整个 Git 区仍可用。

@@ -47,7 +47,7 @@ Git 资源区目前只能看工作区和暂存区：`GitPanel` 展示 status / d
 
 ## 3. 非目标
 
-- NG-1：不画提交泳道图 / 分支拓扑，不做 incoming / outgoing 标记，不做任意两提交比较。
+- NG-1：不画提交泳道图 / 分支拓扑，不做 incoming / outgoing 标记，不做任意两提交比较。**（2026-11-28 由 [116](../116-git-lane-graph/spec.md) 部分取代：历史列表已增加装饰性泳道图；incoming / outgoing 与两提交比较仍不做。）**
 - NG-2：不提供历史搜索、按作者 / 路径 / 日期过滤，不做 `--all` 或分支选择器（只列当前分支 HEAD 可达的提交）。
 - NG-3：不提供任何历史写操作：checkout / detached HEAD / revert / cherry-pick / reset / tag / 删除分支都不做。
 - NG-4：不显示提交正文（body）、签名验证、blame、VSCode 风格的本地文件历史（Local History）。

@@ -220,6 +220,74 @@ it("disables file rows until the window layer wires them and reports detail fail
   expect(await screen.findByText("该提交已不在本地仓库，请刷新历史。")).toBeVisible();
 });
 
+it("draws one lane per live branch and keeps the row semantics untouched", async () => {
+  const [mergeHash, mainHash, featureHash, baseHash] = ["1", "2", "3", "4"].map((c) =>
+    c.repeat(40),
+  );
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (!url.includes("/git/log")) return new Response(JSON.stringify({}), { status: 404 });
+      return new Response(
+        JSON.stringify({
+          items: [
+            entry({
+              hash: mergeHash,
+              subject: "Merge branch 'feat'",
+              parents: [mainHash, featureHash],
+            }),
+            entry({ hash: mainHash, subject: "main advances", parents: [baseHash] }),
+            entry({ hash: featureHash, subject: "feature work", parents: [baseHash] }),
+            entry({ hash: baseHash, subject: "shared base", parents: [] }),
+          ],
+        }),
+        { status: 200 },
+      );
+    }),
+  );
+  renderList();
+
+  const graphs = await screen.findAllByTestId("git-graph");
+  expect(graphs).toHaveLength(4);
+  for (const graph of graphs) {
+    expect(graph).toHaveAttribute("aria-hidden", "true");
+    expect(graph).toHaveAttribute("data-lanes", "2");
+    // Decorative only: no text the reader or a query could pick up.
+    expect(graph.textContent).toBe("");
+  }
+  // The merge opens both lanes; the shared base closes both into one dot.
+  expect(graphs[0]).toHaveAttribute("data-lane", "0");
+  expect(graphs[0]?.querySelectorAll("path")).toHaveLength(2);
+  expect(graphs[3]).toHaveAttribute("data-lane", "0");
+  expect(graphs[3]?.querySelectorAll("path")).toHaveLength(2);
+  // A side-branch row draws top edge, bottom edge and the passing lane.
+  expect(graphs[2]).toHaveAttribute("data-lane", "1");
+  expect(graphs[2]?.querySelectorAll("path")).toHaveLength(3);
+  expect(screen.getByRole("button", { name: /Merge branch 'feat'/ })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+});
+
+it("draws no lane graph without history or after a read failure", async () => {
+  const fetchMock = vi.fn(
+    async (_url: string) => new Response(JSON.stringify({}), { status: 404 }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const empty = renderList({ head: null });
+  expect(screen.getByText("还没有提交")).toBeVisible();
+  expect(screen.queryByTestId("git-graph")).toBeNull();
+  empty.unmount();
+
+  fetchMock.mockImplementation(
+    async () =>
+      new Response(JSON.stringify({ error: { code: "GIT_UNAVAILABLE" } }), { status: 503 }),
+  );
+  renderList();
+  expect(await screen.findByText("历史读取失败，请重试。")).toBeVisible();
+  expect(screen.queryByTestId("git-graph")).toBeNull();
+});
+
 it("hands the selected revision file to the window layer", async () => {
   const hash = "a".repeat(40);
   const onOpenFile = vi.fn();
