@@ -17,6 +17,7 @@ import { FileManagerError, OutputRedactor, selectShell } from "@larness/resource
 import {
   type AssistantDeltaEvent,
   type AssistantReasoningDeltaEvent,
+  type CommandRequest,
   CommandRequestSchema,
   FileResultTargetSchema,
   normalizeCommandRequest,
@@ -116,8 +117,7 @@ import {
 import { collectTurnFileResults, type TurnFileChange } from "./turnResults.js";
 import { FetchUrlToolSchema, WEB_TOOL_NAMES, WebSearchToolSchema } from "./webTool.js";
 
-function commandDisplay(params: unknown) {
-  const request = CommandRequestSchema.parse(normalizeCommandRequest(params));
+function commandDisplay(request: CommandRequest) {
   const redact = (value: string) => new OutputRedactor([]).push(value, true);
 
   if (request.mode === "shell") {
@@ -137,6 +137,16 @@ function commandDisplay(params: unknown) {
       return hide ? "[Redacted]" : redact(value);
     }),
   };
+}
+
+/**
+ * Display helpers must never fail the Turn. Invalid tool arguments are already
+ * reported to the model; parsing them here again used to throw a ZodError and
+ * turn the whole Turn into an opaque INTERNAL failure.
+ */
+function commandDisplayForArgs(params: unknown): ReturnType<typeof commandDisplay> | undefined {
+  const parsed = CommandRequestSchema.safeParse(normalizeCommandRequest(params));
+  return parsed.success ? commandDisplay(parsed.data) : undefined;
 }
 
 const APPROVAL_POLL_MS = 100;
@@ -665,13 +675,15 @@ export class TurnRunner {
                       throw new Error("Execution no longer authorized");
                   },
                   isBudgetExpired: () => deadlineReached,
-                  onCreated: (commandId) =>
+                  onCreated: (commandId) => {
+                    if (!parsedRequest.success) return;
                     this.#emit(turn, session, "tool.command.created", {
                       turnId: turn.id,
                       toolCallId: request.id,
                       commandId,
-                      command: commandDisplay(params),
-                    }),
+                      command: commandDisplay(parsedRequest.data),
+                    });
+                  },
                 },
                 params,
               );
@@ -2372,16 +2384,20 @@ export class TurnRunner {
           if (risk !== "L0") {
             const redact = (text: string) =>
               redactOperationText(text, loadSecrets(), this.#options.secretStore);
+            const commandDataValue = result.result.data;
             const commandData =
               (request.name === "run_command" || request.name === "run_shell") &&
-              result.result.data !== undefined
-                ? (result.result.data as {
+              typeof commandDataValue === "object" &&
+              commandDataValue !== null &&
+              ("exitCode" in commandDataValue || "output" in commandDataValue)
+                ? (commandDataValue as {
                     exitCode?: unknown;
                     output?: unknown;
                     truncated?: unknown;
                   })
                 : undefined;
-            const display = commandData === undefined ? undefined : commandDisplay(request.args);
+            const display =
+              commandData === undefined ? undefined : commandDisplayForArgs(request.args);
             const displayText =
               display === undefined
                 ? undefined

@@ -543,3 +543,22 @@ it("normalizes structured command and shell aliases before validation", async ()
     expect(shells[0]).toEqual({ command: "echo ok", cwd: ".", timeoutMs: 1000 });
   });
 });
+
+it("keeps the turn alive when run_command receives only a shell-style cmd alias", async () => {
+  await withTempDir(async (dir) => {
+    const f = await fixture(dir, "", 3000, {
+      toolName: "run_command",
+      toolArgs: { cmd: "echo ok" },
+    });
+    try {
+      const result = await f.runner.run(f.turn.turnId);
+      expect(result.status).toBe("COMPLETED");
+      expect(f.events.find((event) => event.type === "tool.failed")?.payload).toMatchObject({
+        errorCode: "VALIDATION_ERROR",
+      });
+      expect(f.events.some((event) => event.type === "turn.failed")).toBe(false);
+    } finally {
+      await stopAuthorizedServer(f.started);
+    }
+  });
+});
