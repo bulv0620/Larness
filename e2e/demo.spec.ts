@@ -43,10 +43,16 @@ test.describe("Larness S0 视觉 Demo", () => {
     await expect(page.getByRole("banner")).toContainText("docs-site");
     const aside = page.getByLabel("项目资源", { exact: true });
     await expect(aside.getByText("当前项目暂无文件", { exact: true })).toBeVisible();
-    await aside.getByRole("tab", { name: /^更改/ }).click();
-    await expect(
-      aside.locator("#resource-changes").getByText("暂无 Git 仓库", { exact: true }),
-    ).toBeVisible();
+    // docs-site is not a Git repository: there is no segment row to switch.
+    await expect(aside.getByRole("tablist")).toHaveCount(0);
+    await expect(aside.locator("#resource-changes")).toHaveCount(0);
+    await expect(aside.locator("#resource-history")).toHaveCount(0);
+
+    // A repository project gets the segments back without a page reload.
+    await page.getByText("实现 Agent 工具调用审批", { exact: true }).first().click();
+    await expect(aside.getByRole("tablist")).toHaveCount(1);
+    await expect(aside.getByRole("tab", { name: /^更改/ })).toBeVisible();
+    await expect(aside.getByRole("tab", { name: /^历史/ })).toBeVisible();
     await aside.getByRole("tab", { name: /^历史/ }).click();
     await expect(
       aside.locator("#resource-history").getByText("示例模式不提供提交历史"),

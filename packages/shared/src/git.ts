@@ -111,6 +111,15 @@ export interface GitStatusView {
   conflicts: { path: string; origPath: string | null; status: string }[];
   snapshotVersion: string;
 }
+/**
+ * Cheap "is this project a Git repository" answer for the resource sidebar.
+ * `available` only reports that the server can run Git at all; a missing
+ * binary and a plain directory both mean "no Git segments".
+ */
+export interface GitPresenceView {
+  available: boolean;
+  repository: boolean;
+}
 export interface GitDiffView {
   path: string;
   staged: boolean;

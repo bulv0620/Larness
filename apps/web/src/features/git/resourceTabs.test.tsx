@@ -56,6 +56,7 @@ function calls(fetchMock: ReturnType<typeof vi.fn>, path: string) {
 it("reads Git status only when a Git segment is active and history only in history", async () => {
   useWindowStore.setState({ windows: [], focusedId: null, lastFilters: {} });
   const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/git/presence")) return json({ available: true, repository: true });
     if (url.includes("/git/status")) return json(statusBody());
     if (url.includes("/git/branches")) return json({ items: [] });
     if (url.includes("/git/log"))
@@ -82,7 +83,7 @@ it("reads Git status only when a Git segment is active and history only in histo
   expect(calls(fetchMock, "/git/status")).toBe(0);
   expect(calls(fetchMock, "/git/log")).toBe(0);
 
-  fireEvent.mouseDown(screen.getByRole("tab", { name: /^更改/ }));
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: /^更改/ }));
   await waitFor(() => expect(screen.getByText("a.txt")).toBeVisible());
   expect(calls(fetchMock, "/git/status")).toBe(1);
   expect(calls(fetchMock, "/git/log")).toBe(0);
@@ -95,6 +96,7 @@ it("reads Git status only when a Git segment is active and history only in histo
 it("keeps the commit draft and expanded commits while switching segments", async () => {
   useWindowStore.setState({ windows: [], focusedId: null, lastFilters: {} });
   const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/git/presence")) return json({ available: true, repository: true });
     if (url.includes("/git/status")) return json(statusBody());
     if (url.includes("/git/branches")) return json({ items: [] });
     if (url.includes("/git/log"))
@@ -130,7 +132,7 @@ it("keeps the commit draft and expanded commits while switching segments", async
   vi.stubGlobal("fetch", fetchMock);
 
   renderSidebar();
-  fireEvent.mouseDown(screen.getByRole("tab", { name: /^更改/ }));
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: /^更改/ }));
   const draft = await screen.findByLabelText("提交信息");
   fireEvent.change(draft, { target: { value: "half typed message" } });
 
@@ -149,13 +151,14 @@ it("keeps the commit draft and expanded commits while switching segments", async
 
 it("shows the same quiet empty state in both Git segments", async () => {
   const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/git/presence")) return json({ available: true, repository: true });
     if (url.includes("/git/status")) return json({ error: { code: "GIT_UNAVAILABLE" } }, 503);
     return json({}, 404);
   });
   vi.stubGlobal("fetch", fetchMock);
 
   renderSidebar();
-  fireEvent.mouseDown(screen.getByRole("tab", { name: /^更改/ }));
+  fireEvent.mouseDown(await screen.findByRole("tab", { name: /^更改/ }));
   const changesPanel = document.getElementById("resource-changes");
   if (!changesPanel) throw new Error("Missing resource-changes panel");
   expect(await within(changesPanel).findByText("Git 暂不可用")).toBeVisible();
@@ -172,6 +175,7 @@ it("polls Git status from exactly one segment", async () => {
   vi.useFakeTimers();
   try {
     const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/git/presence")) return json({ available: true, repository: true });
       if (url.includes("/git/status")) return json(statusBody());
       if (url.includes("/git/branches")) return json({ items: [] });
       if (url.includes("/git/log"))
@@ -217,4 +221,101 @@ it("polls Git status from exactly one segment", async () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("shows only files outside a Git repository and reads no Git state", async () => {
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/git/presence")) return json({ available: true, repository: false });
+    return json({}, 404);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  renderSidebar();
+  await waitFor(() => expect(calls(fetchMock, "/git/presence")).toBe(1));
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(document.getElementById("resource-changes")).toBeNull();
+  expect(document.getElementById("resource-history")).toBeNull();
+  expect(screen.getByText("file body")).toBeVisible();
+  expect(calls(fetchMock, "/git/status")).toBe(0);
+  expect(calls(fetchMock, "/git/log")).toBe(0);
+});
+
+it("adds the segments when the project becomes a Git repository", async () => {
+  vi.useFakeTimers();
+  try {
+    let probes = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/git/presence")) {
+        probes += 1;
+        return json({ available: true, repository: probes > 1 });
+      }
+      if (url.includes("/git/status")) return json(statusBody());
+      if (url.includes("/git/branches")) return json({ items: [] });
+      return json({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderSidebar();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByText("file body")).toBeVisible();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_100);
+    });
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    expect(screen.getByRole("tab", { name: /^文件/ })).toHaveAttribute("aria-selected", "true");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("drops the segments and returns to files when the repository disappears", async () => {
+  vi.useFakeTimers();
+  try {
+    let probes = 0;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/git/presence")) {
+        probes += 1;
+        return json({ available: true, repository: probes === 1 });
+      }
+      if (url.includes("/git/status")) return json(statusBody());
+      if (url.includes("/git/branches")) return json({ items: [] });
+      return json({}, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    useNavigationStore.setState({ resourceTab: "changes" });
+    renderSidebar();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
+    expect(useNavigationStore.getState().resourceTab).toBe("changes");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(15_100);
+    });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(useNavigationStore.getState().resourceTab).toBe("files");
+    expect(screen.getByText("file body")).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("treats a failing presence probe as a non-repository", async () => {
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/git/presence")) return json({ error: { code: "INTERNAL" } }, 500);
+    return json({}, 404);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  renderSidebar();
+  await waitFor(() => expect(calls(fetchMock, "/git/presence")).toBe(1));
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("file body")).toBeVisible();
 });

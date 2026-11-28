@@ -796,6 +796,19 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 828 文件；server 1081 通过 / 15 跳过；web 346 通过）、`pnpm build`、`pnpm test:e2e demo.spec.ts` 19/19；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096。见 [tasks](114-git-resource-tabs/tasks.md#验收记录)。
 
+### 8.39 发布后：非 Git 项目隐藏资源分区（115，CT-1～CT-4 done，待人类验收）
+
+非 Git 项目的资源区不再显示「文件 / 更改 / 历史」切换条，文件面板独占整个资源区；项目成为 Git 仓库后分段自动恢复。判断来自新增只读 `GET /git/presence`（一次 `rev-parse --show-prefix`，失败才多跑一次 `git --version`），前端 15s 轮询 + 聚焦 / 切项目即刷，仓库消失时回落到文件区。只新增一个只读接口，无数据库、无布局迁移、无新依赖。规格见 [115](115-conditional-resource-tabs/spec.md)，技术方案见 [plan](115-conditional-resource-tabs/plan.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| CT-1 | [服务端 /git/presence 与只读测试](115-conditional-resource-tabs/tasks.md#ct-1-服务端-gitpresence-与只读测试) | 114 done | `done` |
+| CT-2 | [前端红测试：三形态、回落、轮询出现](115-conditional-resource-tabs/tasks.md#ct-2-前端红测试三形态回落轮询出现) | CT-1 | `done` |
+| CT-3 | [useGitPresence 与侧栏条件渲染](115-conditional-resource-tabs/tasks.md#ct-3-usegitpresence-与侧栏条件渲染) | CT-2 | `done` |
+| CT-4 | [Demo E2E、契约同步与整仓验证](115-conditional-resource-tabs/tasks.md#ct-4-demo-e2e契约同步与整仓验证) | CT-3 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 830 文件；server 195 文件 / 1083 通过 / 15 跳过；web 全量）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096。见 [tasks](115-conditional-resource-tabs/tasks.md#验收记录)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

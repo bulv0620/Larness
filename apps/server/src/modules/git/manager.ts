@@ -25,6 +25,7 @@ import {
   type GitCommitView,
   type GitDiffView,
   type GitLogView,
+  type GitPresenceView,
   type GitRemoteActionRequest,
   type GitStatusView,
 } from "@larness/shared";
@@ -44,6 +45,7 @@ const ACTION_TTL_MS = 5 * 60_000;
 // slow on spinning disks, and `git push` / `git pull` can wait on the network.
 const READ_TIMEOUT_MS = 30_000;
 const WRITE_TIMEOUT_MS = 300_000;
+const PRESENCE_TIMEOUT_MS = 5_000;
 const COMMIT_FILE_LIMIT = 2_000;
 const COMMIT_UNAVAILABLE = "Commit is not available in the local repository";
 const COMMIT_HASH = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
@@ -111,6 +113,28 @@ export class GitManager {
       conflicts: data.conflicts.map(({ path, origPath, status }) => ({ path, origPath, status })),
       snapshotVersion,
     };
+  }
+  /**
+   * Whether the project is inside a Git working tree. The resource sidebar polls
+   * this to decide if the "changes" / "history" segments exist at all, so it
+   * must stay a single cheap plumbing call that never reads the index.
+   *
+   * Every probe failure (plain directory, timeout, permissions, deleted path)
+   * collapses into `repository: false`: turning a transient probe error into a
+   * 4xx/5xx would make the sidebar render an error it cannot act on, and would
+   * audit a denial on every poll.
+   */
+  async presence(projectId: string): Promise<GitPresenceView> {
+    const project = this.#project(projectId);
+    try {
+      await gitPrefix(project.realPath, { timeoutMs: PRESENCE_TIMEOUT_MS });
+      return { available: true, repository: true };
+    } catch (error) {
+      if (!(error instanceof GitError)) throw error;
+      // Only the failing path pays for a second spawn, and only so a missing
+      // binary is reported as such instead of as an ordinary directory.
+      return { available: await this.available(), repository: false };
+    }
   }
   /**
    * `git diff` only compares the index with the worktree, so a file that is not

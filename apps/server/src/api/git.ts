@@ -57,6 +57,9 @@ export function registerGitRoutes(app: FastifyInstance, deps: AppServices, git: 
       throw failure;
     }
   }
+  app.get("/api/projects/:id/git/presence", (request) =>
+    run(request, () => git.presence(projectId(request))),
+  );
   app.get("/api/projects/:id/git/status", (request) =>
     run(request, () => git.status(projectId(request))),
   );

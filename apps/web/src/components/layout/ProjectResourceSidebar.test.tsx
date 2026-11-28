@@ -15,8 +15,19 @@ vi.mock("@/components/sections/GitChangesPanel", () => ({
 vi.mock("@/components/sections/GitHistoryPanel", () => ({
   GitHistoryPanel: () => <span>history body</span>,
 }));
+const presence = vi.hoisted(() => ({ repository: true }));
+vi.mock("@/features/git/useGitPresence", () => ({
+  useGitPresence: () => ({
+    available: true,
+    repository: presence.repository,
+    confirmedAbsent: !presence.repository,
+  }),
+}));
 
-beforeEach(() => useNavigationStore.getState().setResourceTab("files"));
+beforeEach(() => {
+  presence.repository = true;
+  useNavigationStore.getState().setResourceTab("files");
+});
 
 function panel(id: "files" | "changes" | "history"): HTMLElement {
   const element = document.getElementById(`resource-${id}`);
@@ -84,4 +95,42 @@ it("keeps the navigation store in sync with the selected segment", () => {
   expect(useNavigationStore.getState().resourceTab).toBe("changes");
   fireEvent.mouseDown(screen.getByRole("tab", { name: /^历史/ }));
   expect(useNavigationStore.getState().resourceTab).toBe("history");
+});
+
+it("drops the segment row and shows only files outside a Git repository", () => {
+  presence.repository = false;
+  render(<ProjectResourceSidebar />);
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.queryByRole("tab")).toBeNull();
+  expect(document.getElementById("resource-changes")).toBeNull();
+  expect(document.getElementById("resource-history")).toBeNull();
+  expect(screen.queryByText("changes body")).toBeNull();
+  expect(screen.getByText("file body")).toBeVisible();
+});
+
+it("returns to files when the project stops being a Git repository", () => {
+  useNavigationStore.getState().setResourceTab("history");
+  presence.repository = false;
+  render(<ProjectResourceSidebar />);
+  expect(useNavigationStore.getState().resourceTab).toBe("files");
+  expect(screen.queryByRole("tablist")).toBeNull();
+  expect(screen.getByText("file body")).toBeVisible();
+});
+
+it("keeps the segment row while the project is a Git repository", () => {
+  render(<ProjectResourceSidebar />);
+  expect(screen.getAllByRole("tablist")).toHaveLength(1);
+  expect(screen.getAllByRole("tab")).toHaveLength(3);
+});
+
+it("shows only files when no project is selected", () => {
+  presence.repository = false;
+  useNavigationStore.setState({ projectId: null });
+  try {
+    render(<ProjectResourceSidebar />);
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByText("file body")).toBeVisible();
+  } finally {
+    useNavigationStore.setState({ projectId: "prj_tabs" });
+  }
 });

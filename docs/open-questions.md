@@ -63,6 +63,7 @@
 | Q-099 | 113 的提交范围与 ref 展示？ | 只列当前分支 HEAD 可达提交、`--topo-order`；`refs` 只作徽标，不提供分支切换或 `--all`；子目录项目按项目路径限定 | 已确认 2026-11-28 | [113 spec §13](../specs/113-git-history/spec.md#13-开放问题) |
 | Q-100 | 113 的修订 Diff Tab 身份？ | 沿用 `kind=git-diff`，`git` 改为 `worktree \| commit` 判别联合，viewKey 带 commit；持久化版本 5，旧 Tab 迁移为 worktree | 已确认 2026-11-28 | [113 spec §13](../specs/113-git-history/spec.md#13-开放问题) |
 | Q-101 | 113 首版的显示范围？ | 不显示提交正文、增删行数、blame、本地历史、任意两提交比较；不做虚拟滚动 | 已确认 2026-11-28 | [113 spec §13](../specs/113-git-history/spec.md#13-开放问题) |
+| Q-102 | 115 非 Git 项目的判断信号与自动恢复？ | 新增只读 `GET /git/presence`（一次 `rev-parse --show-prefix`，失败才查 `git --version`）；没装 Git 与「非仓库」一样收起分段；15s 轮询 + 聚焦 / 切项目即刷，后台不轮询；首版不给 UI 初始化入口，`git init` 走终端或 Agent | 已确认 2026-11-28 | [115 spec §12](../specs/115-conditional-resource-tabs/spec.md#12-开放问题) |
 
 ## 已解决
 - Q-085（2026-11-27）：文件工具按 T2 拆读不拆写——`read_file` / `list_files` / `search_code` 接受项目外 canonical 绝对路径，写入类工具与 `run_command.cwd` 仍限当前项目根；只保留 `<dataDir>` 与伪文件系统硬闸，不按文件类型或凭据目录名拒绝。见 [109](../specs/109-external-read-scope/spec.md)。

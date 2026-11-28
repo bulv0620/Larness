@@ -6,6 +6,7 @@ import type {
   GitCommitView,
   GitDiffView,
   GitLogView,
+  GitPresenceView,
   GitRemoteActionRequest,
   GitStatusView,
 } from "@larness/shared";
@@ -13,6 +14,9 @@ import { apiFetch } from "@/lib/api";
 
 export const gitKey = (projectId: string) => ["git", projectId] as const;
 
+export async function readGitPresence(projectId: string): Promise<GitPresenceView> {
+  return apiFetch(`/api/projects/${encodeURIComponent(projectId)}/git/presence`);
+}
 export async function readGitStatus(projectId: string): Promise<GitStatusView> {
   return apiFetch(`/api/projects/${encodeURIComponent(projectId)}/git/status`);
 }
