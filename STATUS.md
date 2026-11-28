@@ -48,7 +48,7 @@
 
 ## 交付基线
 
-- 当前 npm `latest` 为 `0.4.2`（2026-11-26）；0.4.0 全局安装缺文档解析运行时依赖（`mammoth` 等）的问题已在 0.4.1 修复。`0.5.0` 准备中：自 `v0.4.2` 起 44 个提交（生命周期命令、Agent 读写与项目外只读、审批默认继承、停止呈现、会话分页）；本机 `pnpm check` / `pnpm build` / `platform-smoke` / `verify-npm-pack --install` 与空数据目录实际启动均通过，待发布。
+- 当前 npm `latest` 为 `0.5.0`（2026-11-28，tag `v0.5.0` 已推送）；0.4.0 全局安装缺文档解析运行时依赖（`mammoth` 等）的问题已在 0.4.1 修复。`0.5.1` 准备中：修复无效 `run_command` 参数（如只给 `cmd`）导致命令展示层抛 `ZodError`、整个 Turn 以 `INTERNAL` 失败的问题；本机 `pnpm check`（Server 1072 + 15 跳过）/ `pnpm build` / `platform-smoke` / `verify-npm-pack --install` 与空数据目录实际启动均通过，待发布。
 - 迁移至 `0038`（schemaVersion 38）。
 
 ## 维护记录（已收口）

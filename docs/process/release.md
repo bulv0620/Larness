@@ -1,7 +1,7 @@
 # 本地发布与升级清单
 
 > 仓库不配置 CI；发布由维护者在本机执行。目标是可重复、可回滚，不把未验证平台写成支持。
-> 当前已发布：`larness@0.4.2`（公共 npm，MIT，2026-11-26，`latest`，tag `v0.4.2` 已推送）。`0.5.0` 为准备中的次版本：自 `v0.4.2` 起 44 个提交，新增服务生命周期命令与一批 Agent / 会话 / Web 改进；仓库版本号已 bump，本机发布检查通过，待维护者 staged publish。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
+> 当前已发布：`larness@0.5.0`（公共 npm，MIT，2026-11-28，`latest`，tag `v0.5.0` 已推送）。`0.5.1` 为准备中的补丁版：修复 `run_command` 收到无效参数时命令展示层再次解析抛错、导致整个 Turn 以 `INTERNAL` 失败的问题；仓库版本号已 bump，本机发布检查已通过，待维护者 staged publish。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
 > 发布记录与 0.2.1 复盘见第 11、12 节；发布前先读第 4 节的 2FA / staged publish 流程。
 
 ## 1. 发布前
@@ -220,7 +220,8 @@ npm install -g larness@<old-version>
 | 0.4.0 | 2026-11-25 | 已发布；全局安装缺少文档解析运行时依赖，无法启动 |
 | 0.4.1 | 2026-11-26 | 已发布（staged publish → approve；`latest`；tag `v0.4.1`） |
 | 0.4.2 | 2026-11-26 | 已发布（`latest`；tag `v0.4.2`） |
-| 0.5.0 | — | 准备中（`v0.4.2` 之后 44 个提交；本机检查通过，待发布） |
+| 0.5.0 | 2026-11-28 | 已发布（`latest`；tag `v0.5.0`；命令参数无效时的 Turn 崩溃见 0.5.1） |
+| 0.5.1 | — | 准备中（修复无效 `run_command` 参数导致 `INTERNAL`；待发布） |
 
 0.3.0：包含 0.2.1 之后的 67 个提交（文件树双击打开、右键新建、定位居中、Git 与模型连接等）。发布前 `pnpm check`（Web 249、Agent 59、Server 703、14 跳过）、`pnpm build`、`platform-smoke`、`verify-npm-pack --install` 通过；stage id `0a65fb43-3931-4359-9c47-489d11d7870e`，registry `latest=0.3.0`，临时全局安装后 `larness --version` 返回 `0.3.0`。
 
@@ -230,7 +231,9 @@ npm install -g larness@<old-version>
 
 0.4.2（2026-11-26 已发布，registry 时间 06:09Z，`latest`，tag `v0.4.2` 已推送）：只补 `c17e254`（`fix(web): ignore late deltas after terminal and retry backfill`）——已收到终态的 Turn 忽略迟到 `assistant.delta` / 旧 socket 帧，补拉失败最多重试两次并设 15 秒请求超时，避免界面重新显示 generating。发布前检查（Windows 11 x64，Node `24.19.0`、pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check`（`VITEST_MAX_WORKERS=2`；Web 322 项、Agent 63 + 1 跳过、Server 186 文件 / 952 项 + 31 跳过，biome 与 typecheck 通过）；`pnpm build`；`scripts/platform-smoke.mjs`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack --install`（867 文件，`larness 0.4.2`）通过；重新 pack 后临时全局安装，用空数据目录实际启动 server，`schemaVersion 38`、`/api/health` 返回 200。
 
-0.5.0（准备中，2026-11-28）：自 `v0.4.2` 起 44 个提交。用户可见变化：新增 `larness start` / `stop` / `restart` / `tui` / `status` / `logs` 生命周期命令，裸 `larness` 改为只打印帮助，`stop` 经 IPC 停止管理面且不影响 PM2 正式服务，退出控制面板不再停止服务；Agent 支持行号读取、精确编辑与整文件覆盖、项目外只读、上一 Turn 操作日志、单一模式常开计划与项目约定、验证命令复用审批、流式读取预取，搜索跳过常见构建目录；新会话继承最近一次审批策略；Web 手动停止按失败呈现、失败回合步骤保持折叠、项目会话列表分页与折叠重置。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check` 退出码 0（biome 821 文件、Web 328、Agent 80 + 1 跳过、Server 193 文件 / 1071 + 15 跳过，typecheck 通过）；`pnpm build`；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（875 文件，4.5 MB）；`verify-npm-pack --install` 临时全局安装后 `larness 0.5.0`，安装包内 `node-pty` 可加载；重新 pack 后临时全局安装，用空数据目录执行 `larness start` 就绪、`/api/health` 返回 200、`status` 显示 `schemaVersion 38` 与 `db.ok`，`larness stop` 退出码 0。待维护者 staged publish 后补 stage id、registry 验证与 `v0.5.0` tag。
+0.5.0（2026-11-28 已发布，registry 时间 12:25Z，`latest`，tag `v0.5.0` 已推送）：自 `v0.4.2` 起 44 个提交。用户可见变化：新增 `larness start` / `stop` / `restart` / `tui` / `status` / `logs` 生命周期命令，裸 `larness` 改为只打印帮助，`stop` 经 IPC 停止管理面且不影响 PM2 正式服务，退出控制面板不再停止服务；Agent 支持行号读取、精确编辑与整文件覆盖、项目外只读、上一 Turn 操作日志、单一模式常开计划与项目约定、验证命令复用审批、流式读取预取，搜索跳过常见构建目录；新会话继承最近一次审批策略；Web 手动停止按失败呈现、失败回合步骤保持折叠、项目会话列表分页与折叠重置。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check` 退出码 0（biome 821 文件、Web 328、Agent 80 + 1 跳过、Server 193 文件 / 1071 + 15 跳过，typecheck 通过）；`pnpm build`；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（875 文件，4.5 MB）；`verify-npm-pack --install` 临时全局安装后 `larness 0.5.0`，安装包内 `node-pty` 可加载；重新 pack 后临时全局安装，用空数据目录执行 `larness start` 就绪、`/api/health` 返回 200、`status` 显示 `schemaVersion 38` 与 `db.ok`，`larness stop` 退出码 0。**已知问题**：模型给 `run_command` 传入 `cmd` 等无效参数时，`executeTool` 已正确返回 `VALIDATION_ERROR`，但 TurnRunner 的命令展示层随后又对原始参数执行 `CommandRequestSchema.parse`，抛出的 `ZodError` 被外层捕获成 `INTERNAL`，整个 Turn 失败；0.5.1 修复。
+
+0.5.1（准备中，2026-11-28）：修复无效 `run_command` 参数击穿命令展示层的问题。`commandDisplay` 改为接收已解析的 `CommandRequest`，新增 `commandDisplayForArgs` 用 `safeParse` 兜底；命令结果展示只把带 `exitCode` / `output` 的数据当作命令输出，不再把 `VALIDATION_ERROR` 的 `{ issues }` 误判为命令结果。`run_command` 收到 `{ cmd: "echo ok" }` 时现在返回 `VALIDATION_ERROR` 并让模型重试，Turn 保持 `COMPLETED`，不再出现 `INTERNAL: [{...}]`。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm check` 退出码 0（biome 821 文件、Web 328、Agent 80 + 1 跳过、Server 193 文件 / 1072 + 15 跳过）；`pnpm build`；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（875 文件，4.5 MB）；`verify-npm-pack --install` 临时全局安装后 `larness 0.5.1`、包内 `node-pty` 可加载；重新 pack 后空数据目录执行 `larness start` 就绪、`/api/health` 返回 200、`status` 显示 `version 0.5.1` / `schemaVersion 38`、`larness stop` 退出码 0。待维护者 staged publish 后补 stage id、registry 验证与 `v0.5.1` tag。
 
 ## 12. 已知坑（0.2.1 复盘）
 
