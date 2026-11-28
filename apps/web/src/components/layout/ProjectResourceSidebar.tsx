@@ -1,14 +1,16 @@
 import { Tabs, TabsList, TabsTrigger } from "@larness/ui";
-import { Files, GitBranch } from "lucide-react";
+import { Files, GitCompare, History } from "lucide-react";
 import { FileTreePanel } from "@/components/sections/FileTreePanel";
-import { GitPanel } from "@/components/sections/GitPanel";
+import { GitChangesPanel } from "@/components/sections/GitChangesPanel";
+import { GitHistoryPanel } from "@/components/sections/GitHistoryPanel";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
 
 const resources = [
   { id: "files", label: "文件", icon: Files },
-  { id: "git", label: "Git", icon: GitBranch },
+  { id: "changes", label: "更改", icon: GitCompare },
+  { id: "history", label: "历史", icon: History },
 ] as const;
 
 type ResourceId = (typeof resources)[number]["id"];
@@ -22,7 +24,8 @@ export function ProjectResourceSidebar({ onQuickOpen }: { onQuickOpen?: () => vo
   const projectChanges = projectId === "prj_larness" ? data.gitChanges : [];
   const counts: Record<ResourceId, number | undefined> = {
     files: USE_MOCKS ? (projectId === "prj_larness" ? 22 : 0) : undefined,
-    git: USE_MOCKS ? projectChanges.length : undefined,
+    changes: USE_MOCKS ? projectChanges.length : undefined,
+    history: undefined,
   };
 
   return (
@@ -70,12 +73,21 @@ export function ProjectResourceSidebar({ onQuickOpen }: { onQuickOpen?: () => vo
         </div>
         <div
           role="tabpanel"
-          id="resource-git"
-          aria-labelledby="resource-tab-git"
-          hidden={active !== "git"}
+          id="resource-changes"
+          aria-labelledby="resource-tab-changes"
+          hidden={active !== "changes"}
           className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-2"
         >
-          <GitPanel projectId={projectId} />
+          <GitChangesPanel projectId={projectId} active={active === "changes"} />
+        </div>
+        <div
+          role="tabpanel"
+          id="resource-history"
+          aria-labelledby="resource-tab-history"
+          hidden={active !== "history"}
+          className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-2"
+        >
+          <GitHistoryPanel projectId={projectId} active={active === "history"} />
         </div>
       </Tabs>
     </aside>

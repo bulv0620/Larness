@@ -42,10 +42,13 @@ export function relativeTime(timestamp: number, now = Date.now()): string {
 export function GitHistoryList({
   projectId,
   head,
+  active = true,
   onOpenFile,
 }: {
   projectId: string;
   head: string | null;
+  /** The list stays mounted; only the active segment may read history. */
+  active?: boolean;
   /** Wired by the window layer; without it file rows stay inert. */
   onOpenFile?: (file: GitHistoryFile) => void;
 }) {
@@ -56,7 +59,7 @@ export function GitHistoryList({
     initialPageParam: 0,
     getNextPageParam: (lastPage, _pages, lastPageParam) =>
       lastPage.length === PAGE_SIZE ? lastPageParam + PAGE_SIZE : undefined,
-    enabled: head !== null,
+    enabled: head !== null && active,
     retry: false,
   });
   const toggle = (hash: string) =>

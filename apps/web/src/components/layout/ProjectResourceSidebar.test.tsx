@@ -9,50 +9,79 @@ vi.mock("@/lib/queries", () => ({
 vi.mock("@/components/sections/FileTreePanel", () => ({
   FileTreePanel: () => <span>file body</span>,
 }));
-vi.mock("@/components/sections/GitPanel", () => ({ GitPanel: () => <span>git body</span> }));
+vi.mock("@/components/sections/GitChangesPanel", () => ({
+  GitChangesPanel: () => <span>changes body</span>,
+}));
+vi.mock("@/components/sections/GitHistoryPanel", () => ({
+  GitHistoryPanel: () => <span>history body</span>,
+}));
 
 beforeEach(() => useNavigationStore.getState().setResourceTab("files"));
 
-function panel(id: "files" | "git"): HTMLElement {
-  const panel = document.getElementById(`resource-${id}`);
-  if (!panel) throw new Error(`Missing resource-${id} panel`);
-  return panel;
+function panel(id: "files" | "changes" | "history"): HTMLElement {
+  const element = document.getElementById(`resource-${id}`);
+  if (!element) throw new Error(`Missing resource-${id} panel`);
+  return element;
 }
 
-it("renders resource tabs with files active and no section header row", () => {
+it("renders one tablist with files, changes and history and no nested segment row", () => {
   render(<ProjectResourceSidebar />);
   expect(screen.queryByText("项目资源")).toBeNull();
+  expect(screen.getAllByRole("tablist")).toHaveLength(1);
+  const tabs = screen.getAllByRole("tab");
+  expect(tabs.map((tab) => tab.textContent)).toEqual(["文件", "更改", "历史"]);
   expect(screen.getByRole("tab", { name: /^文件/ })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tab", { name: /^Git/ })).toHaveAttribute("aria-selected", "false");
-  expect(screen.getByRole("tabpanel", { name: /^文件/ })).toBeVisible();
+  expect(screen.getByRole("tab", { name: /^更改/ })).toHaveAttribute("aria-selected", "false");
+  expect(screen.getByRole("tab", { name: /^历史/ })).toHaveAttribute("aria-selected", "false");
+  expect(screen.queryByRole("button", { name: "更改" })).toBeNull();
   expect(panel("files")).toHaveAttribute("aria-labelledby", "resource-tab-files");
-  expect(panel("git")).not.toBeVisible();
+  expect(panel("changes")).not.toBeVisible();
+  expect(panel("history")).not.toBeVisible();
   expect(screen.getByText("file body")).toBeVisible();
-  expect(screen.getByText("git body")).not.toBeVisible();
+  expect(screen.getByText("changes body")).not.toBeVisible();
+  expect(screen.getByText("history body")).not.toBeVisible();
 });
 
-it("switches the visible panel by tab and keeps both panels mounted", () => {
+it("switches the visible panel by tab and keeps all three mounted", () => {
   render(<ProjectResourceSidebar />);
   const files = screen.getByRole("tab", { name: /^文件/ });
-  const git = screen.getByRole("tab", { name: /^Git/ });
-  fireEvent.mouseDown(git);
-  expect(git).toHaveAttribute("aria-selected", "true");
+  const changes = screen.getByRole("tab", { name: /^更改/ });
+  const history = screen.getByRole("tab", { name: /^历史/ });
+
+  fireEvent.mouseDown(changes);
+  expect(changes).toHaveAttribute("aria-selected", "true");
   expect(files).toHaveAttribute("aria-selected", "false");
-  expect(screen.getByRole("tabpanel", { name: /^Git/ })).toBeVisible();
+  expect(panel("changes")).toBeVisible();
   expect(panel("files")).not.toBeVisible();
-  expect(screen.getByText("git body")).toBeVisible();
+  expect(panel("history")).not.toBeVisible();
+  expect(screen.getByText("changes body")).toBeVisible();
   expect(screen.getByText("file body")).toBeInTheDocument();
+  expect(screen.getByText("history body")).toBeInTheDocument();
+
+  fireEvent.mouseDown(history);
+  expect(history).toHaveAttribute("aria-selected", "true");
+  expect(panel("history")).toBeVisible();
+  expect(panel("changes")).not.toBeVisible();
+  expect(screen.getByText("history body")).toBeVisible();
 
   fireEvent.mouseDown(files);
-  expect(screen.getByRole("tabpanel", { name: /^文件/ })).toBeVisible();
-  expect(panel("git")).not.toBeVisible();
-  expect(screen.getByText("git body")).toBeInTheDocument();
+  expect(panel("files")).toBeVisible();
+  expect(panel("history")).not.toBeVisible();
 });
 
 it("activates a tab with the keyboard", () => {
   render(<ProjectResourceSidebar />);
-  fireEvent.keyDown(screen.getByRole("tab", { name: /^Git/ }), { key: " " });
-  expect(screen.getByRole("tab", { name: /^Git/ })).toHaveAttribute("aria-selected", "true");
-  expect(screen.getByRole("tabpanel", { name: /^Git/ })).toBeVisible();
+  fireEvent.keyDown(screen.getByRole("tab", { name: /^历史/ }), { key: " " });
+  expect(screen.getByRole("tab", { name: /^历史/ })).toHaveAttribute("aria-selected", "true");
+  expect(panel("history")).toBeVisible();
   expect(panel("files")).not.toBeVisible();
+  expect(panel("changes")).not.toBeVisible();
+});
+
+it("keeps the navigation store in sync with the selected segment", () => {
+  render(<ProjectResourceSidebar />);
+  fireEvent.mouseDown(screen.getByRole("tab", { name: /^更改/ }));
+  expect(useNavigationStore.getState().resourceTab).toBe("changes");
+  fireEvent.mouseDown(screen.getByRole("tab", { name: /^历史/ }));
+  expect(useNavigationStore.getState().resourceTab).toBe("history");
 });

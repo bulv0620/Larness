@@ -22,13 +22,13 @@ interface NavigationState {
   mobileSidebarOpen: boolean;
   expandedProjects: Record<string, boolean>;
   expandedFileDirectories: Record<string, string[]>;
-  resourceTab: "files" | "git";
+  resourceTab: "files" | "changes" | "history";
   fileReveal: {
     scope: string;
     path: string;
     scroll?: "nearest" | "center" | "none";
   } | null;
-  setResourceTab: (tab: "files" | "git") => void;
+  setResourceTab: (tab: "files" | "changes" | "history") => void;
   revealFile: (
     scope: string,
     path: string,

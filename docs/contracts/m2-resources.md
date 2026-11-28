@@ -434,7 +434,7 @@ Terminal DTO 新增 `writeBlocked: boolean`，从资源创建记录的 canonical
 
 Diff Tab 使用 `kind=git-diff`；`git` 是 `{ kind: "worktree", path, staged }` 或 `{ kind: "commit", path, commit, base, origPath }` 的判别联合。工作区身份按 projectId + 文件复用（staged / worktree 共享同一文件身份），修订身份按 projectId + commit + 文件复用；同一文件的不同提交与工作区 Diff 互不覆盖。修订视图标题带 `@ <shortHash>`，二进制 / 超 1 MiB / 空改动明确提示，不写文件。窗口关闭只隐藏，不停止 Git / 终端资源；布局不保存 Diff 正文。
 
-Git 资源区顶部有「更改 / 历史」分段：历史列表只读展示当前分支 HEAD 可达的提交（含合并），展开行懒加载第一父基准的文件列表，点文件打开该修订 Diff。切换分段不丢失未提交的提交信息；历史读取失败不影响「更改」分段与现有写操作。Mock / Demo 模式不提供历史分段。
+资源区只有一层 `tablist`，三项为「文件 / 更改 / 历史」（114，2026-11-28 取代 113 的「Git 内第二层分段」）。DOM 契约为 `#resource-files` / `#resource-changes` / `#resource-history`，`#resource-git` 已退役；三个面板同时挂载，用 `hidden` 切换，提交草稿、历史展开状态与文件树展开状态跨分段保留。历史列表只读展示当前分支 HEAD 可达的提交（含合并），展开行懒加载第一父基准的文件列表，点文件打开该修订 Diff；历史读取失败不影响「更改」分段与现有写操作。Git 状态查询两个分段共享同一 query key，只有激活分段带 3s 轮询，历史只在历史分段激活且存在 HEAD 时请求 `/git/log`。Mock / Demo 模式显示三项，「历史」为「示例模式不提供提交历史」空态，不发请求。
 
 pull / push 创建 L2 资源动作后显示面板内审批：params / 风险 / 到期、批准 / 拒绝、批准后“执行一次”；重复点击禁用，执行后重新读取状态。L2 动作未批准不能执行；失败 / 过期 / 快照变化保留可恢复错误，不自动重试远端副作用。模型离线时整个 Git 区仍可用。
 

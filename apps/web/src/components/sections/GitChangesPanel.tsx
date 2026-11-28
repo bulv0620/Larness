@@ -19,11 +19,10 @@ import {
   createGitAction,
   executeGitAction,
   readGitBranches,
-  readGitStatus,
   runGitRemoteAction,
 } from "@/features/git/api";
 import { GitChangeTree, type GitTreeChange } from "@/features/git/GitChangeTree";
-import { type GitHistoryFile, GitHistoryList } from "@/features/git/GitHistoryList";
+import { useGitStatus } from "@/features/git/useGitStatus";
 import { ApiError, operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
@@ -36,9 +35,17 @@ const statusTone = {
   renamed: "info",
 } as const;
 
-export function GitPanel({ projectId }: { projectId: string | null }) {
-  if (!USE_MOCKS) return <RealGitPanel key={projectId ?? "none"} projectId={projectId} />;
-  return <DemoGitPanel projectId={projectId} />;
+export function GitChangesPanel({
+  projectId,
+  active,
+}: {
+  projectId: string | null;
+  /** Only the visible resource segment reads Git. */
+  active: boolean;
+}) {
+  if (!USE_MOCKS)
+    return <RealGitChangesPanel key={projectId ?? "none"} projectId={projectId} active={active} />;
+  return <DemoGitChangesPanel projectId={projectId} />;
 }
 
 function diffId(projectId: string, path: string) {
@@ -91,30 +98,23 @@ function localError(failure: unknown) {
   return operationError(failure, "Git 操作失败，请核对状态后重试。");
 }
 
-function RealGitPanel({ projectId }: { projectId: string | null }) {
+function RealGitChangesPanel({ projectId, active }: { projectId: string | null; active: boolean }) {
   const [discardTarget, setDiscardTarget] = useState<GitTreeChange | null>(null);
   const open = useWindowStore((state) => state.open);
   const queryClient = useQueryClient();
-  const [mode, setMode] = useState<"changes" | "history">("changes");
   const [branchOpen, setBranchOpen] = useState(false);
   const [message, setMessage] = useState("");
   const running = useRef(false);
-  const [active, setActive] = useState<"local" | GitRemoteActionRequest["action"] | null>(null);
-  const busy = active !== null;
+  const [pending, setPending] = useState<"local" | GitRemoteActionRequest["action"] | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [branchName, setBranchName] = useState("");
-  const status = useQuery({
-    queryKey: ["git", "status", projectId],
-    queryFn: () => readGitStatus(projectId ?? ""),
-    enabled: projectId !== null,
-    refetchInterval: 3000,
-    retry: false,
-  });
+  const status = useGitStatus(projectId, active);
   const branches = useQuery({
     queryKey: ["git", "branches", projectId],
     queryFn: () => readGitBranches(projectId ?? ""),
-    enabled: projectId !== null,
+    enabled: projectId !== null && active,
     retry: false,
   });
   const closeDiscard = () => {
@@ -144,10 +144,10 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
   const refresh = async () => {
     await Promise.all([status.refetch(), branches.refetch()]);
   };
-  const run = async (action: () => Promise<void>, kind: NonNullable<typeof active> = "local") => {
+  const run = async (action: () => Promise<void>, kind: NonNullable<typeof pending> = "local") => {
     if (running.current) return;
     running.current = true;
-    setActive(kind);
+    setPending(kind);
     setError("");
     setAnnouncement("");
     try {
@@ -159,7 +159,7 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
       await refresh();
     } finally {
       running.current = false;
-      setActive(null);
+      setPending(null);
     }
   };
   const runL1 = (action: GitAction) =>
@@ -196,134 +196,84 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
       source: "project",
       git: { kind: "worktree", path: change.path, staged: change.staged },
     });
-  const openCommitDiff = (file: GitHistoryFile) =>
-    open({
-      kind: "git-diff",
-      resourceId: `diff:${projectId}:${file.commit}:${file.path}`,
-      title: `${file.path.split("/").pop() ?? file.path} @ ${file.commit.slice(0, 7)}`,
-      projectId,
-      source: "project",
-      git: {
-        kind: "commit",
-        path: file.path,
-        commit: file.commit,
-        base: file.base,
-        origPath: file.origPath,
-      },
-    });
   const commit = () => {
     if (!disabled && message.trim() && staged.length)
       void runL1({ action: "commit", message: message.trim() });
   };
   return (
     <div data-testid="git-panel" className="relative flex h-full min-h-0 flex-col px-1 pb-1">
-      <fieldset
-        aria-label="Git 视图"
-        className="mb-1 flex shrink-0 gap-1 rounded-lg border-0 bg-surface-2/60 p-0.5 text-[10.5px]"
-      >
+      <div className="shrink-0 px-1 pb-2">
+        <div className="relative">
+          <Textarea
+            aria-label="提交信息"
+            value={message}
+            disabled={busy}
+            onChange={(event) => setMessage(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                commit();
+              }
+            }}
+            rows={2}
+            placeholder="提交信息（⌘ / Ctrl + Enter）"
+            className="block resize-none border-line-strong bg-surface pt-2 pb-10 text-[11px]"
+          />
+          <button
+            type="button"
+            title="仅提交已暂存的更改"
+            aria-label={`提交已暂存 (${staged.length})`}
+            disabled={disabled || !message.trim() || !staged.length}
+            onClick={commit}
+            className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-accent text-white transition-opacity enabled:hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+          >
+            <Check size={14} />
+          </button>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto">
         {(
           [
-            ["changes", "更改"],
-            ["history", "历史"],
+            { title: "已暂存", rows: staged },
+            { title: "更改", rows: worktree },
           ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={mode === value}
-            onClick={() => setMode(value)}
-            className={
-              mode === value
-                ? "flex-1 rounded-md bg-surface px-2 py-1 text-ink-2 shadow-sm"
-                : "flex-1 rounded-md px-2 py-1 text-ink-3 hover:text-ink-2"
-            }
-          >
-            {label}
-          </button>
+        ).map((group) => (
+          <details key={group.title} open hidden={!group.rows.length} className="mb-1">
+            <summary className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[11px] font-medium text-ink-2">
+              <span>{group.title}</span>
+              <span className="ml-auto rounded-full bg-accent-soft px-1.5 text-[10px] text-accent">
+                {group.rows.length}
+              </span>
+            </summary>
+            <GitChangeTree
+              changes={group.rows}
+              disabled={disabled}
+              onOpen={openDiff}
+              onStage={(path) => void runL1({ action: "add", paths: [path] })}
+              onUnstage={(path) => void runL1({ action: "unstage", paths: [path] })}
+              onStageFolder={(paths) =>
+                void runL1({
+                  action: "stageFiles",
+                  paths,
+                  expectedSnapshot: data.snapshotVersion,
+                })
+              }
+              onUnstageFolder={(paths) =>
+                void runL1({
+                  action: "unstageFiles",
+                  paths,
+                  expectedSnapshot: data.snapshotVersion,
+                })
+              }
+              onDiscard={(change) => {
+                setError("");
+                setDiscardTarget(change);
+              }}
+            />
+          </details>
         ))}
-      </fieldset>
-      {mode === "changes" ? (
-        <>
-          <div className="shrink-0 px-1 pb-2">
-            <div className="relative">
-              <Textarea
-                aria-label="提交信息"
-                value={message}
-                disabled={busy}
-                onChange={(event) => setMessage(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                    event.preventDefault();
-                    commit();
-                  }
-                }}
-                rows={2}
-                placeholder="提交信息（⌘ / Ctrl + Enter）"
-                className="block resize-none border-line-strong bg-surface pt-2 pb-10 text-[11px]"
-              />
-              <button
-                type="button"
-                title="仅提交已暂存的更改"
-                aria-label={`提交已暂存 (${staged.length})`}
-                disabled={disabled || !message.trim() || !staged.length}
-                onClick={commit}
-                className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-accent text-white transition-opacity enabled:hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
-              >
-                <Check size={14} />
-              </button>
-            </div>
-          </div>
-          <div className="min-h-0 flex-1 overflow-auto">
-            {(
-              [
-                { title: "已暂存", rows: staged },
-                { title: "更改", rows: worktree },
-              ] as const
-            ).map((group) => (
-              <details key={group.title} open hidden={!group.rows.length} className="mb-1">
-                <summary className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[11px] font-medium text-ink-2">
-                  <span>{group.title}</span>
-                  <span className="ml-auto rounded-full bg-accent-soft px-1.5 text-[10px] text-accent">
-                    {group.rows.length}
-                  </span>
-                </summary>
-                <GitChangeTree
-                  changes={group.rows}
-                  disabled={disabled}
-                  onOpen={openDiff}
-                  onStage={(path) => void runL1({ action: "add", paths: [path] })}
-                  onUnstage={(path) => void runL1({ action: "unstage", paths: [path] })}
-                  onStageFolder={(paths) =>
-                    void runL1({
-                      action: "stageFiles",
-                      paths,
-                      expectedSnapshot: data.snapshotVersion,
-                    })
-                  }
-                  onUnstageFolder={(paths) =>
-                    void runL1({
-                      action: "unstageFiles",
-                      paths,
-                      expectedSnapshot: data.snapshotVersion,
-                    })
-                  }
-                  onDiscard={(change) => {
-                    setError("");
-                    setDiscardTarget(change);
-                  }}
-                />
-              </details>
-            ))}
-            {!changes.length ? (
-              <p className="px-2 py-3 text-[11px] text-ink-3">工作区干净</p>
-            ) : null}
-          </div>
-        </>
-      ) : (
-        <div className="min-h-0 flex-1 overflow-auto px-0.5">
-          <GitHistoryList projectId={projectId} head={data.head} onOpenFile={openCommitDiff} />
-        </div>
-      )}
+        {!changes.length ? <p className="px-2 py-3 text-[11px] text-ink-3">工作区干净</p> : null}
+      </div>
       <div
         className="relative mt-1 flex shrink-0 items-center gap-1 border-t border-line px-1 pt-1.5 text-ink-3"
         role="toolbar"
@@ -351,12 +301,12 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
           type="button"
           disabled={remoteDisabled}
           aria-label="拉取（仅快进）"
-          aria-busy={active === "pull"}
+          aria-busy={pending === "pull"}
           title={data.upstream ? `从 ${data.upstream} 拉取（仅快进）` : "当前分支未设置上游"}
           onClick={() => void runRemote("pull")}
           className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
         >
-          {active === "pull" ? (
+          {pending === "pull" ? (
             <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
           ) : (
             <ArrowDown size={13} />
@@ -366,12 +316,12 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
           type="button"
           disabled={remoteDisabled}
           aria-label="推送"
-          aria-busy={active === "push"}
+          aria-busy={pending === "push"}
           title={data.upstream ? `推送到 ${data.upstream}` : "当前分支未设置上游"}
           onClick={() => void runRemote("push")}
           className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
         >
-          {active === "push" ? (
+          {pending === "push" ? (
             <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
           ) : (
             <ArrowUp size={13} />
@@ -381,14 +331,14 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
           type="button"
           disabled={busy}
           aria-label="刷新 Git"
-          aria-busy={active === "local"}
+          aria-busy={pending === "local"}
           title="刷新 Git"
           onClick={() => void run(async () => {})}
           className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
         >
           <RefreshCw
             size={12}
-            className={active === "local" ? "animate-spin motion-reduce:animate-none" : ""}
+            className={pending === "local" ? "animate-spin motion-reduce:animate-none" : ""}
           />
         </button>
         {branchOpen ? (
@@ -488,7 +438,7 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
   );
 }
 
-function DemoGitPanel({ projectId }: { projectId: string | null }) {
+function DemoGitChangesPanel({ projectId }: { projectId: string | null }) {
   const { data } = useSnapshot();
   const open = useWindowStore((state) => state.open);
   const project = data.projects.find((item) => item.id === projectId);

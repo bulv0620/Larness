@@ -783,6 +783,19 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：Q-097～Q-101 于 2026-11-28 按推荐默认确认；`pnpm check`（server 1081 通过 / 15 跳过、web 全量）、`pnpm build`、`pnpm test:e2e` 25/25 与新增认证 E2E 通过。
 
+### 8.38 发布后：Git 资源区扁平分段（114，GT-1～GT-4 done，待人类验收）
+
+113 把历史做成 Git 面板内的第二层分段，用户反馈「上面一个 tab，内部又一个 tab，很奇怪」。按用户确认的方案 A 扁平成资源区三项：**文件 / 更改 / 历史**，只有一层 `tablist`；「更改」保留原 Git 面板全部能力，「历史」保留 113 的提交浏览。面板保持挂载以保留草稿与展开状态，状态查询共享且只由激活分段轮询。只改前端，无 REST / 数据库 / 布局迁移。规格见 [114](114-git-resource-tabs/spec.md)，技术方案见 [plan](114-git-resource-tabs/plan.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| GT-1 | [三分段红测试与 E2E 选择器](114-git-resource-tabs/tasks.md#gt-1-三分段红测试与-e2e-选择器) | 113 done | `done` |
+| GT-2 | [拆分更改 / 历史面板与共享状态查询](114-git-resource-tabs/tasks.md#gt-2-拆分更改--历史面板与共享状态查询) | GT-1 | `done` |
+| GT-3 | [资源区三 Tab 与 Demo 空态](114-git-resource-tabs/tasks.md#gt-3-资源区三-tab-与-demo-空态) | GT-2 | `done` |
+| GT-4 | [验证、契约文档与状态回填](114-git-resource-tabs/tasks.md#gt-4-验证契约文档与状态回填) | GT-3 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 828 文件；server 1081 通过 / 15 跳过；web 346 通过）、`pnpm build`、`pnpm test:e2e demo.spec.ts` 19/19；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096。见 [tasks](114-git-resource-tabs/tasks.md#验收记录)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

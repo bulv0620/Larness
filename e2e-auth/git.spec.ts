@@ -64,8 +64,8 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     await page.getByLabel("项目目录").fill(repo);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
     await page.getByRole("button", { name: "在 repo 中新建会话" }).click();
+    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: /^更改/ }).click();
     await expect.poll(() => page.getByText("main").count(), { timeout: 15000 }).toBeGreaterThan(0);
-    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: "Git" }).click();
     const gitPanel = page.getByTestId("git-panel");
     await expect(gitPanel.getByText("a.txt").first()).toBeVisible();
     mkdirSync(path.join(repo, "src", "nested"), { recursive: true });
@@ -238,19 +238,20 @@ test("browses read-only history and opens a revision diff beside the worktree di
     await page.getByLabel("项目目录").fill(repo);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
     await page.getByRole("button", { name: "在 repo 中新建会话" }).click();
-    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: "Git" }).click();
+    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: /^更改/ }).click();
     const gitPanel = page.getByTestId("git-panel");
     await expect(gitPanel.getByText("a.txt").first()).toBeVisible({ timeout: 15000 });
 
-    await gitPanel.getByRole("button", { name: "历史" }).click();
-    const history = gitPanel.getByRole("list", { name: "提交历史" });
+    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: /^历史/ }).click();
+    const historyPanel = page.getByTestId("git-history-panel");
+    const history = historyPanel.getByRole("list", { name: "提交历史" });
     await expect(history.getByText("Merge branch 'feat'")).toBeVisible({ timeout: 15000 });
     await expect(history.getByText("main changes a")).toBeVisible();
     await expect(history.getByText("合并")).toBeVisible();
 
     const mergeRow = history.getByRole("button", { name: /Merge branch 'feat'/ });
     await mergeRow.click();
-    await gitPanel.getByRole("button", { name: /b\.txt/ }).click();
+    await historyPanel.getByRole("button", { name: /b\.txt/ }).click();
     let diffWindow = page.getByRole("dialog", { name: /b\.txt @/ });
     await expect(diffWindow).toContainText("+feature file", { timeout: 15000 });
     await diffWindow.getByRole("button", { name: "隐藏窗口" }).click();
@@ -258,13 +259,13 @@ test("browses read-only history and opens a revision diff beside the worktree di
 
     const mainRow = history.getByRole("button", { name: /main changes a/ });
     await mainRow.click();
-    await gitPanel.getByRole("button", { name: /a\.txt/ }).click();
+    await historyPanel.getByRole("button", { name: /a\.txt/ }).click();
     diffWindow = page.getByRole("dialog", { name: /a\.txt @/ });
     await expect(diffWindow).toContainText("+two", { timeout: 15000 });
     await diffWindow.getByRole("button", { name: "隐藏窗口" }).click();
     await expect(diffWindow).toHaveCount(0);
 
-    await gitPanel.getByRole("button", { name: "更改" }).click();
+    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: /^更改/ }).click();
     await gitPanel.getByText("a.txt").first().click();
     diffWindow = page.getByRole("dialog").filter({ hasText: "工作区" });
     await expect(diffWindow).toContainText("+three", { timeout: 15000 });

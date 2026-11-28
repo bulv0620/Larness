@@ -22,19 +22,19 @@ test.describe("Larness S0 视觉 Demo", () => {
 
   test("切换资源分区 Tab 时仅显示当前面板", async ({ page }) => {
     const aside = page.getByLabel("项目资源", { exact: true });
-    const gitTab = aside.getByRole("tab", { name: /^Git/ });
-    await gitTab.click();
-    await expect(gitTab).toHaveAttribute("aria-selected", "true");
+    const changesTab = aside.getByRole("tab", { name: /^更改/ });
+    await changesTab.click();
+    await expect(changesTab).toHaveAttribute("aria-selected", "true");
     await expect(aside.getByRole("tab", { name: /^文件/ })).toHaveAttribute(
       "aria-selected",
       "false",
     );
     await expect(aside.locator("#resource-files")).toBeHidden();
     await expect(aside.locator("#resource-files")).toHaveCount(1);
-    await expect(aside.locator("#resource-git")).toBeVisible();
+    await expect(aside.locator("#resource-changes")).toBeVisible();
     await aside.getByRole("tab", { name: /^文件/ }).click();
     await expect(aside.locator("#resource-files")).toBeVisible();
-    await expect(aside.locator("#resource-git")).toBeHidden();
+    await expect(aside.locator("#resource-changes")).toBeHidden();
   });
 
   test("切换项目时资源栏与空态跟随", async ({ page }) => {
@@ -43,17 +43,25 @@ test.describe("Larness S0 视觉 Demo", () => {
     await expect(page.getByRole("banner")).toContainText("docs-site");
     const aside = page.getByLabel("项目资源", { exact: true });
     await expect(aside.getByText("当前项目暂无文件", { exact: true })).toBeVisible();
-    await aside.getByRole("tab", { name: /^Git/ }).click();
-    await expect(aside.getByText("暂无 Git 仓库", { exact: true })).toBeVisible();
+    await aside.getByRole("tab", { name: /^更改/ }).click();
+    await expect(
+      aside.locator("#resource-changes").getByText("暂无 Git 仓库", { exact: true }),
+    ).toBeVisible();
+    await aside.getByRole("tab", { name: /^历史/ }).click();
+    await expect(
+      aside.locator("#resource-history").getByText("示例模式不提供提交历史"),
+    ).toBeVisible();
   });
 
-  test("右侧资源区以 Tab 切换文件与 Git", async ({ page }) => {
+  test("右侧资源区以 Tab 切换文件、更改与历史", async ({ page }) => {
     const aside = page.getByLabel("项目资源", { exact: true });
     await expect(aside.getByRole("tablist")).toHaveCount(1);
     await expect(aside.getByRole("tab", { name: /^文件/ })).toBeVisible();
-    await expect(aside.getByRole("tab", { name: /^Git/ })).toBeVisible();
+    await expect(aside.getByRole("tab", { name: /^更改/ })).toBeVisible();
+    await expect(aside.getByRole("tab", { name: /^历史/ })).toBeVisible();
     await expect(aside.locator("#resource-files")).toBeVisible();
-    await expect(aside.locator("#resource-git")).toBeHidden();
+    await expect(aside.locator("#resource-changes")).toBeHidden();
+    await expect(aside.locator("#resource-history")).toBeHidden();
     await expect(aside.getByText("AppShell.tsx", { exact: true })).toBeVisible();
     await expect(page.getByLabel("项目窗口")).toBeVisible();
   });
@@ -68,20 +76,35 @@ test.describe("Larness S0 视觉 Demo", () => {
     await expect(tree.getByText("AppShell.tsx", { exact: true })).toBeVisible();
   });
 
-  test("切到 Git 后文件面板隐藏且 Git 填满右栏", async ({ page }) => {
+  test("切到更改后文件面板隐藏且更改填满右栏", async ({ page }) => {
     const aside = page.getByLabel("项目资源", { exact: true });
-    await aside.getByRole("tab", { name: /^Git/ }).click();
-    const gitPanel = aside.locator("#resource-git");
-    await expect(gitPanel).toBeVisible();
+    await aside.getByRole("tab", { name: /^更改/ }).click();
+    const changesPanel = aside.locator("#resource-changes");
+    await expect(changesPanel).toBeVisible();
     await expect(aside.locator("#resource-files")).toBeHidden();
 
     const asideBox = await aside.boundingBox();
-    const gitBox = await gitPanel.boundingBox();
+    const changesBox = await changesPanel.boundingBox();
     expect(asideBox).not.toBeNull();
-    expect(gitBox).not.toBeNull();
+    expect(changesBox).not.toBeNull();
     const gap =
-      (asideBox?.y ?? 0) + (asideBox?.height ?? 0) - ((gitBox?.y ?? 0) + (gitBox?.height ?? 0));
+      (asideBox?.y ?? 0) +
+      (asideBox?.height ?? 0) -
+      ((changesBox?.y ?? 0) + (changesBox?.height ?? 0));
     expect(gap).toBeLessThan(20);
+  });
+
+  test("历史分段在 Demo 中给空态且与更改互斥", async ({ page }) => {
+    const aside = page.getByLabel("项目资源", { exact: true });
+    const history = aside.getByRole("tab", { name: /^历史/ });
+    await history.click();
+    await expect(history).toHaveAttribute("aria-selected", "true");
+    await expect(aside.locator("#resource-history")).toBeVisible();
+    await expect(aside.locator("#resource-changes")).toBeHidden();
+    await expect(aside.getByText("示例模式不提供提交历史", { exact: true })).toBeVisible();
+    await aside.getByRole("tab", { name: /^更改/ }).click();
+    await expect(aside.locator("#resource-changes")).toBeVisible();
+    await expect(aside.locator("#resource-history")).toBeHidden();
   });
 
   test("项目窗口独立且没有 header 入口或项目筛选", async ({ page }) => {

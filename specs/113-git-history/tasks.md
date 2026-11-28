@@ -72,6 +72,7 @@
 - 状态：`done`
 - 依赖：GH-1
 - 目标：Git 资源区增加「更改 / 历史」分段，展示提交列表并可展开文件列表。
+- 后续偏差：2026-11-28 [114](../114-git-resource-tabs/spec.md) 把入口改为资源区同层三项「文件 / 更改 / 历史」，删除 Git 面板内的第二层分段；`GitHistoryList` 与懒加载 / 缓存 / 分页行为不变，测试迁到 `gitHistoryPanel.test.tsx` 与 `resourceTabs.test.tsx`。
 - 交付物：
   - `GitHistoryList` 组件：subject / 作者 / 相对时间 / 短 hash / 合并徽标 / ref 徽标；加载更多与到底提示；空仓库、非仓库、失败与重试；
   - `GitPanel` 分段接线，历史与更改互不影响；
