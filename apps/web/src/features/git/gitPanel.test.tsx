@@ -321,3 +321,123 @@ it("names the writer that holds the project lock instead of generic retry advice
     "项目正被其他写入者占用（Agent 运行或终端命令），请等它结束后重试。",
   );
 });
+
+it("keeps the commit draft while switching to the history segment", async () => {
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/git/status"))
+      return new Response(JSON.stringify(statusView(false)), { status: 200 });
+    if (url.includes("/git/branches"))
+      return new Response(
+        JSON.stringify({ items: [{ name: "main", current: true, head: "a".repeat(40) }] }),
+        { status: 200 },
+      );
+    if (url.includes("/git/log"))
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              hash: "c".repeat(40),
+              shortHash: "ccccccc",
+              author: "Ada",
+              email: "ada@example.com",
+              timestamp: Date.now() - 60_000,
+              subject: "history commit",
+              parents: ["d".repeat(40)],
+              refs: ["HEAD -> main"],
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    return new Response(JSON.stringify({}), { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  renderPanel();
+  const input = await screen.findByLabelText("提交信息");
+  fireEvent.change(input, { target: { value: "half typed message" } });
+  fireEvent.click(screen.getByRole("button", { name: "历史" }));
+  expect(await screen.findByText("history commit")).toBeVisible();
+  expect(screen.getByRole("button", { name: "历史" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByLabelText("提交信息")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "更改" }));
+  expect(screen.getByLabelText("提交信息")).toHaveValue("half typed message");
+  expect(screen.getByText("a.txt")).toBeVisible();
+});
+
+it("opens a revision tab for the file picked in the history segment", async () => {
+  useWindowStore.setState({ windows: [], focusedId: null, lastFilters: {} });
+  const hash = "e".repeat(40);
+  const base = "f".repeat(40);
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/git/status"))
+      return new Response(JSON.stringify(statusView(false)), { status: 200 });
+    if (url.includes("/git/branches"))
+      return new Response(
+        JSON.stringify({ items: [{ name: "main", current: true, head: "a".repeat(40) }] }),
+        { status: 200 },
+      );
+    if (url.includes("/git/log"))
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              hash,
+              shortHash: hash.slice(0, 7),
+              author: "Ada",
+              email: "ada@example.com",
+              timestamp: Date.now() - 60_000,
+              subject: "rename commit",
+              parents: [base],
+              refs: [],
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    if (url.includes(`/git/commits/${hash}/diff`))
+      return new Response(
+        JSON.stringify({
+          path: "new.txt",
+          commit: hash,
+          base,
+          origPath: null,
+          diff: "+new line\n",
+          binary: false,
+          truncated: false,
+        }),
+        { status: 200 },
+      );
+    if (url.includes(`/git/commits/${hash}`))
+      return new Response(
+        JSON.stringify({
+          hash,
+          shortHash: hash.slice(0, 7),
+          parents: [base],
+          base,
+          author: "Ada",
+          email: "ada@example.com",
+          timestamp: Date.now() - 60_000,
+          subject: "rename commit",
+          filesTruncated: false,
+          files: [{ path: "new.txt", origPath: null, status: "added" }],
+        }),
+        { status: 200 },
+      );
+    return new Response(JSON.stringify({}), { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  renderPanel();
+  await screen.findByText("a.txt");
+  fireEvent.click(screen.getByRole("button", { name: "历史" }));
+  fireEvent.click(await screen.findByRole("button", { name: /rename commit/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /new\.txt/ }));
+  const tab = useWindowStore.getState().windows[0]?.tabs[0];
+  expect(tab?.git).toEqual({
+    kind: "commit",
+    path: "new.txt",
+    commit: hash,
+    base,
+    origPath: null,
+  });
+  expect(tab?.title).toBe(`new.txt @ ${hash.slice(0, 7)}`);
+});

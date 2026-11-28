@@ -4,8 +4,10 @@ import { lstat, open, realpath } from "node:fs/promises";
 import path from "node:path";
 import {
   GitError,
+  type GitLogEntry,
   gitPrefix,
   parseBranches,
+  parseCommitFiles,
   parseLog,
   parseStatus,
   runGit,
@@ -19,6 +21,8 @@ import {
   type GitActionView,
   type GitBatchAction,
   type GitBranchView,
+  type GitCommitDiffView,
+  type GitCommitView,
   type GitDiffView,
   type GitLogView,
   type GitRemoteActionRequest,
@@ -40,6 +44,9 @@ const ACTION_TTL_MS = 5 * 60_000;
 // slow on spinning disks, and `git push` / `git pull` can wait on the network.
 const READ_TIMEOUT_MS = 30_000;
 const WRITE_TIMEOUT_MS = 300_000;
+const COMMIT_FILE_LIMIT = 2_000;
+const COMMIT_UNAVAILABLE = "Commit is not available in the local repository";
+const COMMIT_HASH = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 
 export interface GitManagerOptions {
   db: Database;
@@ -55,6 +62,7 @@ function fail(
 
 export class GitManager {
   constructor(readonly options: GitManagerOptions) {}
+  readonly #emptyTrees = new Map<string, Promise<string>>();
   #now() {
     return this.options.now?.() ?? Date.now();
   }
@@ -155,17 +163,181 @@ export class GitManager {
   }
   async log(projectId: string, limit: number, cursor: number): Promise<GitLogView[]> {
     const project = this.#project(projectId);
+    // An unborn branch has no commits at all; `git log` would fail instead of
+    // returning an empty history.
+    if ((await this.#head(project.realPath)) === null) return [];
+    const prefix = await gitPrefix(project.realPath);
     const { stdout } = await runGit(
       project.realPath,
       [
+        "--literal-pathspecs",
         "log",
+        "-z",
+        "--topo-order",
+        "--decorate=short",
         `--max-count=${limit}`,
         `--skip=${cursor}`,
-        "--format=%H%x1f%h%x1f%an%x1f%ae%x1f%at%x1f%s%x1e",
+        "--format=%H%x1f%h%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%D%x1f%s",
+        // A project can be a subdirectory: keep merges without listing commits
+        // that never touched it. `-- .` is project-relative because Git runs
+        // with the project as its working directory.
+        ...(prefix ? ["--full-history", "--", "."] : []),
       ],
       { readOnly: true, timeoutMs: READ_TIMEOUT_MS },
     );
     return parseLog(stdout);
+  }
+  async #head(root: string): Promise<string | null> {
+    const { stdout } = await runGit(root, ["rev-parse", "--verify", "--quiet", "HEAD"], {
+      readOnly: true,
+      timeoutMs: READ_TIMEOUT_MS,
+      allowedExitCodes: [1],
+    });
+    return stdout.trim() || null;
+  }
+  /**
+   * Only complete, HEAD reachable commit OIDs are accepted so a hash cannot be
+   * used to probe arbitrary objects in the repository.
+   */
+  async #resolveCommit(root: string, hash: string): Promise<GitLogEntry> {
+    if (!COMMIT_HASH.test(hash)) throw new HttpError("VALIDATION_ERROR", "Invalid Git commit hash");
+    try {
+      const { stdout } = await runGit(
+        root,
+        ["rev-parse", "--verify", "--quiet", `${hash}^{commit}`],
+        { readOnly: true, timeoutMs: READ_TIMEOUT_MS },
+      );
+      const oid = stdout.trim();
+      if (!oid) throw new Error("unresolved commit");
+      await runGit(root, ["merge-base", "--is-ancestor", oid, "HEAD"], {
+        readOnly: true,
+        timeoutMs: READ_TIMEOUT_MS,
+      });
+      const meta = await runGit(
+        root,
+        ["log", "-1", "-z", "--format=%H%x1f%h%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%D%x1f%s", oid],
+        { readOnly: true, timeoutMs: READ_TIMEOUT_MS },
+      );
+      const entry = parseLog(meta.stdout)[0];
+      if (!entry) throw new Error("unresolved commit metadata");
+      return entry;
+    } catch (error) {
+      if (error instanceof HttpError) throw error;
+      throw new GitError("GIT_UNAVAILABLE", COMMIT_UNAVAILABLE);
+    }
+  }
+  /**
+   * The empty tree object id depends on the repository hash format (SHA-1 or
+   * SHA-256), so it is asked from Git instead of being hard coded.
+   */
+  #emptyTree(root: string): Promise<string> {
+    const cached = this.#emptyTrees.get(root);
+    if (cached) return cached;
+    const pending = runGit(root, ["hash-object", "-t", "tree", "--stdin"], {
+      readOnly: true,
+      timeoutMs: READ_TIMEOUT_MS,
+      stdin: "",
+    }).then(({ stdout }) => stdout.trim());
+    this.#emptyTrees.set(root, pending);
+    pending.catch(() => this.#emptyTrees.delete(root));
+    return pending;
+  }
+  async commit(projectId: string, hash: string): Promise<GitCommitView> {
+    const project = this.#project(projectId);
+    const entry = await this.#resolveCommit(project.realPath, hash);
+    const base = entry.parents[0] ?? null;
+    const from = base ?? (await this.#emptyTree(project.realPath));
+    const { stdout } = await runGit(
+      project.realPath,
+      [
+        "--literal-pathspecs",
+        "diff",
+        "--name-status",
+        "-z",
+        "--find-renames",
+        "--relative",
+        from,
+        entry.hash,
+      ],
+      { readOnly: true, timeoutMs: READ_TIMEOUT_MS },
+    );
+    const files = parseCommitFiles(stdout);
+    return {
+      hash: entry.hash,
+      shortHash: entry.shortHash,
+      parents: entry.parents,
+      base,
+      author: entry.author,
+      email: entry.email,
+      timestamp: entry.timestamp,
+      subject: entry.subject,
+      filesTruncated: files.length > COMMIT_FILE_LIMIT,
+      files: files.slice(0, COMMIT_FILE_LIMIT),
+    };
+  }
+  /**
+   * History paths come from the client, so they get the same boundary checks as
+   * the worktree diff; a rejected path is a validation error, not a Git
+   * conflict.
+   */
+  #historyPath(root: string, value: string): string {
+    try {
+      return validateGitPath(root, value);
+    } catch {
+      throw new HttpError("VALIDATION_ERROR", "Invalid Git path");
+    }
+  }
+  async commitDiff(
+    projectId: string,
+    hash: string,
+    value: string,
+    origValue?: string,
+  ): Promise<GitCommitDiffView> {
+    const project = this.#project(projectId);
+    const path = this.#historyPath(project.realPath, value);
+    const origPath =
+      origValue === undefined ? null : this.#historyPath(project.realPath, origValue);
+    const entry = await this.#resolveCommit(project.realPath, hash);
+    const base = entry.parents[0] ?? null;
+    const from = base ?? (await this.#emptyTree(project.realPath));
+    const targets = origPath === null ? [path] : [origPath, path];
+    const args = [
+      "--literal-pathspecs",
+      "diff",
+      "--no-ext-diff",
+      "--no-textconv",
+      "--no-color",
+      "--relative",
+      "--find-renames",
+      from,
+      entry.hash,
+    ];
+    const numstat = await runGit(project.realPath, [...args, "--numstat", "--", ...targets], {
+      readOnly: true,
+      timeoutMs: READ_TIMEOUT_MS,
+    });
+    const binary = numstat.stdout.split("\n").some((line) => line.startsWith("-\t-\t"));
+    const result: GitCommitDiffView = {
+      path,
+      commit: entry.hash,
+      base,
+      origPath,
+      diff: "",
+      binary,
+      truncated: false,
+    };
+    try {
+      const patch = await runGit(project.realPath, [...args, "--", ...targets], {
+        readOnly: true,
+        timeoutMs: READ_TIMEOUT_MS,
+        maxBuffer: 1024 * 1024,
+      });
+      return { ...result, diff: binary ? "" : patch.stdout };
+    } catch (error) {
+      if (error instanceof GitError && error.code === "PAYLOAD_TOO_LARGE")
+        return { ...result, truncated: true };
+      throw error;
+    }
   }
   async branches(projectId: string, limit: number, cursor: number): Promise<GitBranchView[]> {
     const project = this.#project(projectId);

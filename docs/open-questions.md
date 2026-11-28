@@ -57,7 +57,12 @@
 | Q-093 | 112 是否做开机自启或崩溃自动重启？ | 都不做；主机重启后需手动 `start`，PM2 正式服务按既有能力 | 已确认 2026-11-28 | [112 spec](../specs/112-lifecycle-commands/spec.md#13-开放问题) |
 | Q-094 | 112 的 dev（`pnpm dev`）实例与生命周期命令边界？ | `pnpm dev` 保持前台受管；`start` 只运行打包产物；`tui` / `stop` 可作用于 dev 实例；`restart` 对 dev 拒绝并提示在 `pnpm dev` 终端重启 | 已确认 2026-11-28 | [112 spec §7.7](../specs/112-lifecycle-commands/spec.md#77-开发模式dev行为) |
 | Q-095 | 112 的 `larness logs` 形态？ | 2026-11-28 用户确认要做但保持简单，并增加 `--follow`：`logs [--lines 1–1000] [--daemon] [--follow]`，默认主日志 200 行、最新在后、人读格式化；无过滤 / 上传；无文件退出 3 | 已确认 2026-11-28 | [112 spec](../specs/112-lifecycle-commands/spec.md#13-开放问题) |
-| Q-096 | 112 复跑发现 `pnpm test:e2e:prod` 的 `e2e-auth` 套件落后于已发布行为：期望的 “Agent Profile” 切换已由 094 移除、“设置与模型” 已改名 “模型与凭据”、Toast 改为固定层后对 alert 断言 `position: fixed` 失效。20 项中 12 通过、8 失败，全部集中在这些过期期望。 | 本切片不改测试、不放宽断言；`test:e2e`（Mock）25/25 通过仍作为回归项。需单开任务按当前 UI 重写 / 删除过期用例，之后才能把 prod E2E 作为发布门禁。 | prod E2E 门禁可信度、发布清单 | [112 tasks LC-8](../specs/112-lifecycle-commands/tasks.md#lc-8-契约安装文档与整仓验证) |
+| Q-096 | 112 复跑发现 `pnpm test:e2e:prod` 的 `e2e-auth` 套件落后于已发布行为：期望的 “Agent Profile” 切换已由 094 移除、“设置与模型” 已改名 “模型与凭据”、Toast 改为固定层后对 alert 断言 `position: fixed` 失效。20 项中 12 通过、8 失败，全部集中在这些过期期望。113 复跑 `playwright.auth.config.ts git.spec.ts` 时同一 Toast 断言仍失败（`e2e-auth/git.spec.ts:131`，alert 计算值 `static`，固定层在宿主 `div` 上）；113 新增的历史用例通过。 | 本切片不改测试、不放宽断言；`test:e2e`（Mock）25/25 通过仍作为回归项。需单开任务按当前 UI 重写 / 删除过期用例，之后才能把 prod E2E 作为发布门禁。 | prod E2E 门禁可信度、发布清单 | [112 tasks LC-8](../specs/112-lifecycle-commands/tasks.md#lc-8-契约安装文档与整仓验证) |
+| Q-097 | 113 的历史入口放在哪里？ | 现有 Git 资源区增加「更改 / 历史」分段，历史列表在面板内展开文件；不新增窗口类型 | 已确认 2026-11-28 | [113 spec §13](../specs/113-git-history/spec.md#13-开放问题) |
+| Q-098 | 113 的合并提交基准与空合并呈现？ | 一律相对第一父；纯合并显示「未引入额外文件改动」；不提供对第二父 / 合并前的切换 | 已确认 2026-11-28 | [113 spec §13](../specs/113-git-history/spec.md#13-开放问题) |
+| Q-099 | 113 的提交范围与 ref 展示？ | 只列当前分支 HEAD 可达提交、`--topo-order`；`refs` 只作徽标，不提供分支切换或 `--all`；子目录项目按项目路径限定 | 已确认 2026-11-28 | [113 spec §13](../specs/113-git-history/spec.md#13-开放问题) |
+| Q-100 | 113 的修订 Diff Tab 身份？ | 沿用 `kind=git-diff`，`git` 改为 `worktree \| commit` 判别联合，viewKey 带 commit；持久化版本 5，旧 Tab 迁移为 worktree | 已确认 2026-11-28 | [113 spec §13](../specs/113-git-history/spec.md#13-开放问题) |
+| Q-101 | 113 首版的显示范围？ | 不显示提交正文、增删行数、blame、本地历史、任意两提交比较；不做虚拟滚动 | 已确认 2026-11-28 | [113 spec §13](../specs/113-git-history/spec.md#13-开放问题) |
 
 ## 已解决
 - Q-085（2026-11-27）：文件工具按 T2 拆读不拆写——`read_file` / `list_files` / `search_code` 接受项目外 canonical 绝对路径，写入类工具与 `run_command.cwd` 仍限当前项目根；只保留 `<dataDir>` 与伪文件系统硬闸，不按文件类型或凭据目录名拒绝。见 [109](../specs/109-external-read-scope/spec.md)。

@@ -36,7 +36,8 @@
 | Service | `serviceId`（卡片 / 详情选择键，不是 Tab key） | 筛选后的卡片列表，点击服务进入详情 |
 | Browser | `browser:<serviceId>:<normalizedUrl>` | 每登记服务 + URL 一个页面 Tab |
 | File | `file:<realpath>` | 同 realpath 跨项目 / 来源复用 Tab |
-| Git Diff | `diff:<projectId>:<path>` | 同项目同文件复用 Tab |
+| Git Diff（工作区） | `diff:<projectId>:worktree:<path>` | 同项目同文件复用 Tab；staged / worktree 共享身份 |
+| Git Diff（修订） | `diff:<projectId>:<commit>:<path>` | 同一提交同一文件复用；不同提交与工作区互不覆盖 |
 
 Browser URL 归一化：host 小写、去默认端口、解析点路径、保留 path/search、忽略 hash；身份归一化不授权任意 upstream。文件必须先通过后端 scope 授权才能返回 realpath。独立会话来源展示“独立会话”，不因 projectId=null 扩大权限。
 
@@ -57,6 +58,10 @@ interface WindowTab {
   projectId: string | null;
   origin: ResourceOrigin;
   createdAt: number;
+  // Git Diff only: identity is the discriminator plus the revision.
+  git?:
+    | { kind: "worktree"; path: string; staged: boolean }
+    | { kind: "commit"; path: string; commit: string; base: string | null; origPath: string | null };
 }
 type ProjectFilter =
   | { mode: "all" }

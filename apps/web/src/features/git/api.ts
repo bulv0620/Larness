@@ -2,6 +2,8 @@ import type {
   GitAction,
   GitActionView,
   GitBranchView,
+  GitCommitDiffView,
+  GitCommitView,
   GitDiffView,
   GitLogView,
   GitRemoteActionRequest,
@@ -28,6 +30,23 @@ export async function readGitLog(projectId: string, limit = 50, cursor = 0): Pro
     `/api/projects/${encodeURIComponent(projectId)}/git/log?limit=${limit}&cursor=${cursor}`,
   );
   return result.items;
+}
+export async function readGitCommit(projectId: string, hash: string): Promise<GitCommitView> {
+  return apiFetch(
+    `/api/projects/${encodeURIComponent(projectId)}/git/commits/${encodeURIComponent(hash)}`,
+  );
+}
+export async function readGitCommitDiff(
+  projectId: string,
+  hash: string,
+  path: string,
+  origPath?: string | null,
+): Promise<GitCommitDiffView> {
+  const query = new URLSearchParams({ path });
+  if (origPath) query.set("origPath", origPath);
+  return apiFetch(
+    `/api/projects/${encodeURIComponent(projectId)}/git/commits/${encodeURIComponent(hash)}/diff?${query}`,
+  );
 }
 export async function readGitBranches(
   projectId: string,

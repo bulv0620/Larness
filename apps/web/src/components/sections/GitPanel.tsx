@@ -1,6 +1,6 @@
 import type { GitAction, GitRemoteActionRequest } from "@larness/shared";
 import { ConfirmDialog, ErrorMessage, FormSelect, Input, Textarea } from "@larness/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
@@ -23,6 +23,7 @@ import {
   runGitRemoteAction,
 } from "@/features/git/api";
 import { GitChangeTree, type GitTreeChange } from "@/features/git/GitChangeTree";
+import { type GitHistoryFile, GitHistoryList } from "@/features/git/GitHistoryList";
 import { ApiError, operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
@@ -93,6 +94,8 @@ function localError(failure: unknown) {
 function RealGitPanel({ projectId }: { projectId: string | null }) {
   const [discardTarget, setDiscardTarget] = useState<GitTreeChange | null>(null);
   const open = useWindowStore((state) => state.open);
+  const queryClient = useQueryClient();
+  const [mode, setMode] = useState<"changes" | "history">("changes");
   const [branchOpen, setBranchOpen] = useState(false);
   const [message, setMessage] = useState("");
   const running = useRef(false);
@@ -149,6 +152,7 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
     setAnnouncement("");
     try {
       await action();
+      await queryClient.invalidateQueries({ queryKey: ["git", "history", projectId] });
       await refresh();
     } catch (failure) {
       setError(kind === "local" ? localError(failure) : remoteError(failure));
@@ -190,7 +194,22 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
       title: change.path.split("/").pop() ?? change.path,
       projectId,
       source: "project",
-      git: { path: change.path, staged: change.staged },
+      git: { kind: "worktree", path: change.path, staged: change.staged },
+    });
+  const openCommitDiff = (file: GitHistoryFile) =>
+    open({
+      kind: "git-diff",
+      resourceId: `diff:${projectId}:${file.commit}:${file.path}`,
+      title: `${file.path.split("/").pop() ?? file.path} @ ${file.commit.slice(0, 7)}`,
+      projectId,
+      source: "project",
+      git: {
+        kind: "commit",
+        path: file.path,
+        commit: file.commit,
+        base: file.base,
+        origPath: file.origPath,
+      },
     });
   const commit = () => {
     if (!disabled && message.trim() && staged.length)
@@ -198,74 +217,113 @@ function RealGitPanel({ projectId }: { projectId: string | null }) {
   };
   return (
     <div data-testid="git-panel" className="relative flex h-full min-h-0 flex-col px-1 pb-1">
-      <div className="shrink-0 px-1 pb-2">
-        <div className="relative">
-          <Textarea
-            aria-label="提交信息"
-            value={message}
-            disabled={busy}
-            onChange={(event) => setMessage(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                event.preventDefault();
-                commit();
-              }
-            }}
-            rows={2}
-            placeholder="提交信息（⌘ / Ctrl + Enter）"
-            className="block resize-none border-line-strong bg-surface pt-2 pb-10 text-[11px]"
-          />
-          <button
-            type="button"
-            title="仅提交已暂存的更改"
-            aria-label={`提交已暂存 (${staged.length})`}
-            disabled={disabled || !message.trim() || !staged.length}
-            onClick={commit}
-            className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-accent text-white transition-opacity enabled:hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
-          >
-            <Check size={14} />
-          </button>
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <fieldset
+        aria-label="Git 视图"
+        className="mb-1 flex shrink-0 gap-1 rounded-lg border-0 bg-surface-2/60 p-0.5 text-[10.5px]"
+      >
         {(
           [
-            { title: "已暂存", rows: staged },
-            { title: "更改", rows: worktree },
+            ["changes", "更改"],
+            ["history", "历史"],
           ] as const
-        ).map((group) => (
-          <details key={group.title} open hidden={!group.rows.length} className="mb-1">
-            <summary className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[11px] font-medium text-ink-2">
-              <span>{group.title}</span>
-              <span className="ml-auto rounded-full bg-accent-soft px-1.5 text-[10px] text-accent">
-                {group.rows.length}
-              </span>
-            </summary>
-            <GitChangeTree
-              changes={group.rows}
-              disabled={disabled}
-              onOpen={openDiff}
-              onStage={(path) => void runL1({ action: "add", paths: [path] })}
-              onUnstage={(path) => void runL1({ action: "unstage", paths: [path] })}
-              onStageFolder={(paths) =>
-                void runL1({ action: "stageFiles", paths, expectedSnapshot: data.snapshotVersion })
-              }
-              onUnstageFolder={(paths) =>
-                void runL1({
-                  action: "unstageFiles",
-                  paths,
-                  expectedSnapshot: data.snapshotVersion,
-                })
-              }
-              onDiscard={(change) => {
-                setError("");
-                setDiscardTarget(change);
-              }}
-            />
-          </details>
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={mode === value}
+            onClick={() => setMode(value)}
+            className={
+              mode === value
+                ? "flex-1 rounded-md bg-surface px-2 py-1 text-ink-2 shadow-sm"
+                : "flex-1 rounded-md px-2 py-1 text-ink-3 hover:text-ink-2"
+            }
+          >
+            {label}
+          </button>
         ))}
-        {!changes.length ? <p className="px-2 py-3 text-[11px] text-ink-3">工作区干净</p> : null}
-      </div>
+      </fieldset>
+      {mode === "changes" ? (
+        <>
+          <div className="shrink-0 px-1 pb-2">
+            <div className="relative">
+              <Textarea
+                aria-label="提交信息"
+                value={message}
+                disabled={busy}
+                onChange={(event) => setMessage(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                    event.preventDefault();
+                    commit();
+                  }
+                }}
+                rows={2}
+                placeholder="提交信息（⌘ / Ctrl + Enter）"
+                className="block resize-none border-line-strong bg-surface pt-2 pb-10 text-[11px]"
+              />
+              <button
+                type="button"
+                title="仅提交已暂存的更改"
+                aria-label={`提交已暂存 (${staged.length})`}
+                disabled={disabled || !message.trim() || !staged.length}
+                onClick={commit}
+                className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-accent text-white transition-opacity enabled:hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+              >
+                <Check size={14} />
+              </button>
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto">
+            {(
+              [
+                { title: "已暂存", rows: staged },
+                { title: "更改", rows: worktree },
+              ] as const
+            ).map((group) => (
+              <details key={group.title} open hidden={!group.rows.length} className="mb-1">
+                <summary className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[11px] font-medium text-ink-2">
+                  <span>{group.title}</span>
+                  <span className="ml-auto rounded-full bg-accent-soft px-1.5 text-[10px] text-accent">
+                    {group.rows.length}
+                  </span>
+                </summary>
+                <GitChangeTree
+                  changes={group.rows}
+                  disabled={disabled}
+                  onOpen={openDiff}
+                  onStage={(path) => void runL1({ action: "add", paths: [path] })}
+                  onUnstage={(path) => void runL1({ action: "unstage", paths: [path] })}
+                  onStageFolder={(paths) =>
+                    void runL1({
+                      action: "stageFiles",
+                      paths,
+                      expectedSnapshot: data.snapshotVersion,
+                    })
+                  }
+                  onUnstageFolder={(paths) =>
+                    void runL1({
+                      action: "unstageFiles",
+                      paths,
+                      expectedSnapshot: data.snapshotVersion,
+                    })
+                  }
+                  onDiscard={(change) => {
+                    setError("");
+                    setDiscardTarget(change);
+                  }}
+                />
+              </details>
+            ))}
+            {!changes.length ? (
+              <p className="px-2 py-3 text-[11px] text-ink-3">工作区干净</p>
+            ) : null}
+          </div>
+        </>
+      ) : (
+        <div className="min-h-0 flex-1 overflow-auto px-0.5">
+          <GitHistoryList projectId={projectId} head={data.head} onOpenFile={openCommitDiff} />
+        </div>
+      )}
       <div
         className="relative mt-1 flex shrink-0 items-center gap-1 border-t border-line px-1 pt-1.5 text-ink-3"
         role="toolbar"

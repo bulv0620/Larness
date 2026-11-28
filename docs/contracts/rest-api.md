@@ -624,6 +624,9 @@ Session / Turn 的模型选择：
 | POST | `/api/terminals/:id/resize` | M2 |
 | POST | `/api/terminals/:id/lease` | M2 |
 | GET | `/api/projects/:id/git/status` | M2 |
+| GET | `/api/projects/:id/git/log` | 113 历史列表（含 `parents` / `refs`） |
+| GET | `/api/projects/:id/git/commits/:hash` | 113 提交详情与项目内文件列表 |
+| GET | `/api/projects/:id/git/commits/:hash/diff?path=&origPath=` | 113 单文件修订 patch |
 | POST | `/api/projects/:id/git/actions` | M2 |
 | GET | `/api/services` | M3 历史开发服务查询；083 起 `POST` 登记入口已移除 |
 | GET | `/api/services/:id/logs?cursor=` | M3 引用终端日志 |

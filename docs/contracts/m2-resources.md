@@ -90,7 +90,9 @@ Windows 按 [ADR-061](../adr/ADR-061-windows-terminal-shell.md) 依次探测 Pow
 |---|---|
 | GET `/api/projects/:id/git/status` | 分支、HEAD、ahead/behind、staged / unstaged / untracked；含 snapshotVersion |
 | GET `/api/projects/:id/git/diff` | `path`、`staged=true/false`；返回文本差异、二进制标志和 truncated |
-| GET `/api/projects/:id/git/log` | limit ≤ 100、cursor；仅结构化 commit 信息 |
+| GET `/api/projects/:id/git/log` | limit ≤ 100、cursor；结构化 commit 信息，含 `parents` / `refs` |
+| GET `/api/projects/:id/git/commits/:hash` | 完整 OID；第一父为基准的项目内文件列表 |
+| GET `/api/projects/:id/git/commits/:hash/diff` | `path`、`origPath?`；该提交相对第一父的单文件 patch |
 | GET `/api/projects/:id/git/branches` | 本地分支与当前分支，分页 |
 | POST `/api/projects/:id/git/actions` | 规范化结构化 action，创建资源动作（201），不立即执行 |
 | GET `/api/resource-actions/:id` | 状态、风险、脱敏摘要、paramsHash、snapshotVersion、expiresAt、结果 |
@@ -102,6 +104,10 @@ Windows 按 [ADR-061](../adr/ADR-061-windows-terminal-shell.md) 依次探测 Pow
 所有 Git 路径（status 输出的 path / origPath、diff 的 `path`、actions 的 `paths` / `path`）都以**项目根**为基准。项目可以是仓库的子目录：服务端用 `git rev-parse --show-prefix` 把 `git status` 的仓库根相对路径折回项目相对路径，并丢弃项目目录之外的条目；快照 `snapshotVersion` 基于折回后的状态流，兄弟目录的改动不会使其漂移。
 
 `git diff` 只比较 index 与 worktree，未跟踪文件在两侧都没有基准：服务端对这类路径用 `git diff --no-index -- /dev/null <path>` 返回与空文件的差异，响应结构与其它 diff 相同（`diff` / `binary` / `truncated`）；被 `.gitignore` 忽略的文件不属于变更集，仍返回空 `diff`。`staged=true` 只表示 index 与 HEAD 的差异，未跟踪文件在该侧为空。
+
+`git log` 按 `--topo-order` 从当前 HEAD 出发，`limit ≤ 100` 与 `cursor` 分页；每行带全部父提交（`parents.length > 1` 即合并）与装饰短名（只作展示，不构成身份或过滤条件）。项目是仓库子目录时列表以 `--full-history -- .` 限定：只列触及项目目录的提交；2026-11-28 用真实仓库确认合并提交不会因路径简化被丢弃（113 PoC）。无 HEAD 的空仓库返回空列表，不返回错误。
+
+提交详情一律以**第一父**为基准（`base`，根提交为 `null` 并对空树比较），不使用 `git show` 对 merge 的 combined diff，也不对第二父另出结果；纯合并因此得到空文件列表。单文件 patch 只比较该提交与 `base` 中的该路径，重命名条目把旧、新路径一起作为 pathspec，跨项目边界重命名按新增处理。`hash` 只接受完整 40 / 64 位小写十六进制且必须是 HEAD 祖先，其余为 `VALIDATION_ERROR` 或 `GIT_UNAVAILABLE`。
 
 `POST /api/resource-actions/:id/execute` 失败时保留资源层稳定错误码，不折叠为 `INTERNAL`：`GIT_CONFLICT`（执行前快照变化、Git 拒绝操作、写锁被其他写入者占用）、`VERSION_CONFLICT`（批量动作所选快照已过期）、`RESOURCE_LOCKED`（执行租约丢失）、`APPROVAL_INVALID`（未批准或已过期）、`GIT_UNAVAILABLE`。错误码只用于提示原因，不构成授权判断。
 
@@ -426,7 +432,9 @@ Terminal DTO 新增 `writeBlocked: boolean`，从资源创建记录的 canonical
 
 真实模式 Git 区直接使用 M2-5 REST，不经模型：状态每 3s 查询，展示 branch / upstream / ahead / behind、staged / unstaged / untracked / conflicts；只有未暂存 / 未跟踪项带选择框，add 只提交显式选中路径，commit 只提交已暂存内容。分支下拉来自本地 branches，创建 / 切换到干净分支为 L1 直接执行；脏工作区错误显示并刷新，不自动 stash / merge / reset。
 
-Diff Tab 使用 `kind=git-diff` 与 `{ path, staged }`，按 projectId + path 复用（staged / worktree 视图共享同一文件身份），只读展示统一 Diff；二进制 / 超 1 MiB 明确提示，不写文件。窗口关闭只隐藏，不停止 Git / 终端资源；布局不保存 Diff 正文。
+Diff Tab 使用 `kind=git-diff`；`git` 是 `{ kind: "worktree", path, staged }` 或 `{ kind: "commit", path, commit, base, origPath }` 的判别联合。工作区身份按 projectId + 文件复用（staged / worktree 共享同一文件身份），修订身份按 projectId + commit + 文件复用；同一文件的不同提交与工作区 Diff 互不覆盖。修订视图标题带 `@ <shortHash>`，二进制 / 超 1 MiB / 空改动明确提示，不写文件。窗口关闭只隐藏，不停止 Git / 终端资源；布局不保存 Diff 正文。
+
+Git 资源区顶部有「更改 / 历史」分段：历史列表只读展示当前分支 HEAD 可达的提交（含合并），展开行懒加载第一父基准的文件列表，点文件打开该修订 Diff。切换分段不丢失未提交的提交信息；历史读取失败不影响「更改」分段与现有写操作。Mock / Demo 模式不提供历史分段。
 
 pull / push 创建 L2 资源动作后显示面板内审批：params / 风险 / 到期、批准 / 拒绝、批准后“执行一次”；重复点击禁用，执行后重新读取状态。L2 动作未批准不能执行；失败 / 过期 / 快照变化保留可恢复错误，不自动重试远端副作用。模型离线时整个 Git 区仍可用。
 
@@ -434,9 +442,9 @@ pull / push 创建 L2 资源动作后显示面板内审批：params / 风险 / �
 
 ## 22. M2-6 统一资源身份与布局恢复（2026-11-03）
 
-资源 Tab 增加可选 `viewKey` / `createdAt`：文件 `file:<realpath>`、终端 `terminal:<terminalId>`、Git Diff `diff:<projectId>:<path>`；同一 viewKey 跨来源复用并更新展示项目 / 来源，文件 / Git Diff 在同项目内更新已打开 Tab 的 scope / staged 元数据，不复制视图。Git Diff 不再以 staged / worktree 拆成两个身份；不同项目同路径仍各自成 Tab。分组成员保持按首次出现顺序，新 Tab 插对应项目组末尾。
+资源 Tab 增加可选 `viewKey` / `createdAt`：文件 `file:<realpath>`、终端 `terminal:<terminalId>`、Git Diff `diff:<projectId>:worktree:<path>`（修订：`diff:<projectId>:<commit>:<path>`）；同一 viewKey 跨来源复用并更新展示项目 / 来源，文件 / Git Diff 在同项目内更新已打开 Tab 的 scope / staged 元数据，不复制视图。Git Diff 不以 staged / worktree 拆成两个身份，但不同 commit 各自成 Tab；不同项目同路径仍各自成 Tab。分组成员保持按首次出现顺序，新 Tab 插对应项目组末尾。
 
-本地布局键仍为 `larness.windows.v2`，版本升到 3；迁移补 `viewKey` / `createdAt`、修正失效 activeTab、移除空窗口。真实模式迁移丢弃 `prj_larness`、Demo 终端 / 服务 / Browser、无 file 元数据的文件 Tab 与无 git 元数据的 Diff Tab；服务 / Browser 真实资源在 M3 前不显示假状态。Demo 模式保留旧 Tab。顶部真实模式只枚举文件 / 终端，已有窗口恢复 filter / activeTab / 最小化状态；不因恢复创建或终止资源。
+本地布局键仍为 `larness.windows.v2`，版本升到 5（113 起）；迁移补 `viewKey` / `createdAt`、修正失效 activeTab、移除空窗口。113 的 v4 → v5 迁移把旧 `{ path, staged }` 补成 `{ kind: "worktree" }`，按 `git` 元数据重建 viewKey（不解析旧字符串），未知 `git.kind` 只丢弃该 Tab。真实模式迁移丢弃 `prj_larness`、Demo 终端 / 服务 / Browser、无 file 元数据的文件 Tab 与无 git 元数据的 Diff Tab；服务 / Browser 真实资源在 M3 前不显示假状态。Demo 模式保留旧 Tab。顶部真实模式只枚举文件 / 终端，已有窗口恢复 filter / activeTab / 最小化状态；不因恢复创建或终止资源。
 
 窗口 close / minimize、文件 / Diff 关闭不停止资源；终端 Tab 主动关闭仍走已确认 terminate。Git 区当前 3s 查询轮询，未新增 git WS 事件；其他资源事件保持既有订阅 / 补拉。验证覆盖 viewKey 去重、跨项目 Diff、布局迁移 / Demo 清理、既有文件 realpath 去重与终端关闭 / 恢复；仅 macOS Chromium。
 

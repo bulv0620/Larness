@@ -74,6 +74,18 @@ export const GitDiffQuerySchema = z
     staged: z.enum(["true", "false"]).default("false"),
   })
   .strict();
+const GitCommitHashSchema = z
+  .string()
+  .regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/, "Invalid Git commit hash");
+export const GitCommitParamsSchema = z
+  .object({ id: z.string().min(1).max(128), hash: GitCommitHashSchema })
+  .strict();
+export const GitCommitDiffQuerySchema = z
+  .object({
+    path: z.string().min(1).max(4096),
+    origPath: z.string().min(1).max(4096).optional(),
+  })
+  .strict();
 export const GitLogQuerySchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(100).default(50),
@@ -113,6 +125,45 @@ export interface GitLogView {
   email: string;
   timestamp: number;
   subject: string;
+  /** Complete parent OIDs; more than one means a merge commit. */
+  parents: string[];
+  /** Decoration names such as `HEAD -> main` or `tag: v0.5.0`; display only. */
+  refs: string[];
+}
+export type GitCommitFileStatus =
+  | "added"
+  | "modified"
+  | "deleted"
+  | "renamed"
+  | "copied"
+  | "typechange"
+  | "unknown";
+export interface GitCommitFileView {
+  path: string;
+  origPath: string | null;
+  status: GitCommitFileStatus;
+}
+export interface GitCommitView {
+  hash: string;
+  shortHash: string;
+  parents: string[];
+  /** First parent; `null` for a root commit, which is compared with the empty tree. */
+  base: string | null;
+  author: string;
+  email: string;
+  timestamp: number;
+  subject: string;
+  filesTruncated: boolean;
+  files: GitCommitFileView[];
+}
+export interface GitCommitDiffView {
+  path: string;
+  commit: string;
+  base: string | null;
+  origPath: string | null;
+  diff: string;
+  binary: boolean;
+  truncated: boolean;
 }
 export interface GitBranchView {
   name: string;

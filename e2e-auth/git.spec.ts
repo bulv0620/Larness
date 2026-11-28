@@ -207,3 +207,95 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
+
+test("browses read-only history and opens a revision diff beside the worktree diff", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const dir = mkdtempSync(path.join(tmpdir(), "larness-history-ui-"));
+  const repo = path.join(dir, "repo");
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  git(repo, "config", "user.name", "HISTORY UI");
+  git(repo, "config", "user.email", "history-ui@example.com");
+  writeFileSync(path.join(repo, "a.txt"), "one\n");
+  git(repo, "add", "a.txt");
+  git(repo, "commit", "-q", "-m", "initial commit");
+  git(repo, "checkout", "-qb", "feat");
+  writeFileSync(path.join(repo, "b.txt"), "feature file\n");
+  git(repo, "add", "b.txt");
+  git(repo, "commit", "-q", "-m", "feat adds b");
+  git(repo, "checkout", "-q", "main");
+  writeFileSync(path.join(repo, "a.txt"), "two\n");
+  git(repo, "commit", "-qam", "main changes a");
+  git(repo, "merge", "-q", "--no-ff", "feat", "-m", "Merge branch 'feat'");
+  writeFileSync(path.join(repo, "a.txt"), "three\n");
+
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await pair(page);
+    await page.getByRole("button", { name: "添加项目" }).click();
+    await page.getByLabel("项目目录").fill(repo);
+    await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
+    await page.getByRole("button", { name: "在 repo 中新建会话" }).click();
+    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: "Git" }).click();
+    const gitPanel = page.getByTestId("git-panel");
+    await expect(gitPanel.getByText("a.txt").first()).toBeVisible({ timeout: 15000 });
+
+    await gitPanel.getByRole("button", { name: "历史" }).click();
+    const history = gitPanel.getByRole("list", { name: "提交历史" });
+    await expect(history.getByText("Merge branch 'feat'")).toBeVisible({ timeout: 15000 });
+    await expect(history.getByText("main changes a")).toBeVisible();
+    await expect(history.getByText("合并")).toBeVisible();
+
+    const mergeRow = history.getByRole("button", { name: /Merge branch 'feat'/ });
+    await mergeRow.click();
+    await gitPanel.getByRole("button", { name: /b\.txt/ }).click();
+    let diffWindow = page.getByRole("dialog", { name: /b\.txt @/ });
+    await expect(diffWindow).toContainText("+feature file", { timeout: 15000 });
+    await diffWindow.getByRole("button", { name: "隐藏窗口" }).click();
+    await expect(diffWindow).toHaveCount(0);
+
+    const mainRow = history.getByRole("button", { name: /main changes a/ });
+    await mainRow.click();
+    await gitPanel.getByRole("button", { name: /a\.txt/ }).click();
+    diffWindow = page.getByRole("dialog", { name: /a\.txt @/ });
+    await expect(diffWindow).toContainText("+two", { timeout: 15000 });
+    await diffWindow.getByRole("button", { name: "隐藏窗口" }).click();
+    await expect(diffWindow).toHaveCount(0);
+
+    await gitPanel.getByRole("button", { name: "更改" }).click();
+    await gitPanel.getByText("a.txt").first().click();
+    diffWindow = page.getByRole("dialog").filter({ hasText: "工作区" });
+    await expect(diffWindow).toContainText("+three", { timeout: 15000 });
+    const tabs = diffWindow.getByRole("tablist", { name: "窗口 Tab" }).getByRole("tab");
+    await expect(tabs).toHaveCount(3);
+    await expect(tabs.nth(0)).toContainText("@");
+
+    await page.reload();
+    const restored = page.getByRole("dialog").filter({ hasText: "工作区" });
+    await expect(restored).toContainText("+three", { timeout: 15000 });
+    await expect(restored.getByRole("tablist", { name: "窗口 Tab" }).getByRole("tab")).toHaveCount(
+      3,
+    );
+  } finally {
+    await page.evaluate(async (rootPath) => {
+      const response = await fetch("/api/auth/session");
+      if (!response.ok) return;
+      const session = (await response.json()) as { csrfToken: string };
+      const { projects } = (await (await fetch("/api/projects")).json()) as {
+        projects: { id: string; rootPath: string; realPath: string }[];
+      };
+      const project = projects.find(
+        (item) => item.rootPath === rootPath || item.realPath === rootPath,
+      );
+      if (project) {
+        await fetch(`/api/projects/${project.id}`, {
+          method: "DELETE",
+          headers: { "x-csrf-token": session.csrfToken },
+        });
+      }
+    }, repo);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});

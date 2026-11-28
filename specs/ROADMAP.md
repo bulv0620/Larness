@@ -770,6 +770,19 @@ live benchmark 发现模型把 `expectedVersion` 带进 `edit`，strict schema �
 
 **已收口（2026-11-28）**：LC-1～LC-8 完成，`pnpm check` / `pnpm build` / `pnpm test:e2e` 通过，用户在 Windows 实机验证通过；`test:e2e:prod` 的 8 项失败属既有过期断言（Q-096），不计入本切片。见 [tasks](112-lifecycle-commands/tasks.md)。
 
+### 8.37 发布后：Git 历史浏览（113，GH-1～GH-4 done，待人类验收）
+
+Git 资源区补「历史」视图：按当前分支列出提交（含合并提交），展开看该提交相对第一父的文件列表，点文件看那一次的修订 diff。只读、不取写锁；不做泳道图、历史写操作、blame 与本地历史。规格见 [113](113-git-history/spec.md)，技术方案见 [plan](113-git-history/plan.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| GH-1 | [服务端历史列表与提交详情](113-git-history/tasks.md#gh-1-服务端历史列表与提交详情) | — | `done` |
+| GH-2 | [单文件修订 diff](113-git-history/tasks.md#gh-2-单文件修订-diff) | GH-1 | `done` |
+| GH-3 | [历史面板与文件列表](113-git-history/tasks.md#gh-3-历史面板与文件列表) | GH-1 | `done` |
+| GH-4 | [修订 Diff 视图、持久化迁移与契约同步](113-git-history/tasks.md#gh-4-修订-diff-视图持久化迁移与契约同步) | GH-2、GH-3 | `done` |
+
+**门禁**：Q-097～Q-101 于 2026-11-28 按推荐默认确认；`pnpm check`（server 1081 通过 / 15 跳过、web 全量）、`pnpm build`、`pnpm test:e2e` 25/25 与新增认证 E2E 通过。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

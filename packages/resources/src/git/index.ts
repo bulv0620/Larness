@@ -58,6 +58,21 @@ export interface GitLogEntry {
   email: string;
   timestamp: number;
   subject: string;
+  parents: string[];
+  refs: string[];
+}
+export type GitCommitFileStatus =
+  | "added"
+  | "modified"
+  | "deleted"
+  | "renamed"
+  | "copied"
+  | "typechange"
+  | "unknown";
+export interface GitCommitFileEntry {
+  path: string;
+  origPath: string | null;
+  status: GitCommitFileStatus;
 }
 export interface GitBranchEntry {
   name: string;
@@ -366,12 +381,16 @@ export function snapshotOf(status: GitStatusData, raw: string): string {
 
 export function parseLog(raw: string): GitLogEntry[] {
   return raw
-    .split("\x1e")
-    .map((record) => record.trim())
-    .filter(Boolean)
+    .split("\0")
+    .filter((record) => record !== "")
     .map((record) => {
-      const [hash = "", shortHash = "", author = "", email = "", timestamp = "0", subject = ""] =
-        record.split("\x1f");
+      const fields = record.split("\x1f");
+      const [hash = "", shortHash = "", parents = "", author = "", email = "", timestamp = "0"] =
+        fields;
+      // `%D` sits before `%s` so a subject containing the field separator stays
+      // inside the subject instead of shifting every later field.
+      const refs = fields[6] ?? "";
+      const subject = fields.slice(7).join("\x1f");
       return {
         hash,
         shortHash,
@@ -379,8 +398,56 @@ export function parseLog(raw: string): GitLogEntry[] {
         email,
         timestamp: Number(timestamp) * 1000,
         subject,
+        parents: parents.split(" ").filter(Boolean),
+        refs: refs
+          .split(",")
+          .map((ref) => ref.trim())
+          .filter(Boolean),
       };
     });
+}
+
+const COMMIT_FILE_STATUS: Record<string, GitCommitFileStatus> = {
+  A: "added",
+  M: "modified",
+  D: "deleted",
+  R: "renamed",
+  C: "copied",
+  T: "typechange",
+};
+/**
+ * Parses `git diff --name-status -z`. Records are NUL terminated and a rename /
+ * copy record carries two paths, so the stream cannot be split into lines.
+ */
+export function parseCommitFiles(raw: string): GitCommitFileEntry[] {
+  const tokens = raw.split("\0");
+  const files: GitCommitFileEntry[] = [];
+  for (let index = 0; index < tokens.length; index++) {
+    const code = tokens[index] ?? "";
+    if (!code) continue;
+    const letter = code[0] ?? "?";
+    if (letter === "R" || letter === "C") {
+      const origPath = tokens[index + 1] ?? "";
+      const pathValue = tokens[index + 2] ?? "";
+      index += 2;
+      if (!pathValue) continue;
+      files.push({
+        path: pathValue,
+        origPath: origPath || null,
+        status: letter === "R" ? "renamed" : "copied",
+      });
+      continue;
+    }
+    const pathValue = tokens[index + 1] ?? "";
+    index += 1;
+    if (!pathValue) continue;
+    files.push({
+      path: pathValue,
+      origPath: null,
+      status: COMMIT_FILE_STATUS[letter] ?? "unknown",
+    });
+  }
+  return files;
 }
 
 export function parseBranches(raw: string): GitBranchEntry[] {

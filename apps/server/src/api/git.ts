@@ -1,6 +1,8 @@
 import {
   GitActionSchema,
   GitBranchesQuerySchema,
+  GitCommitDiffQuerySchema,
+  GitCommitParamsSchema,
   GitDiffQuerySchema,
   GitLogQuerySchema,
   GitRemoteActionRequestSchema,
@@ -70,6 +72,22 @@ export function registerGitRoutes(app: FastifyInstance, deps: AppServices, git: 
       const parsed = GitLogQuerySchema.safeParse(request.query);
       if (!parsed.success) throw new HttpError("VALIDATION_ERROR", "Invalid Git log query");
       return { items: await git.log(projectId(request), parsed.data.limit, parsed.data.cursor) };
+    }),
+  );
+  app.get("/api/projects/:id/git/commits/:hash", (request) =>
+    run(request, () => {
+      const parsed = GitCommitParamsSchema.safeParse(request.params);
+      if (!parsed.success) throw new HttpError("VALIDATION_ERROR", "Invalid Git commit");
+      return git.commit(parsed.data.id, parsed.data.hash);
+    }),
+  );
+  app.get("/api/projects/:id/git/commits/:hash/diff", (request) =>
+    run(request, () => {
+      const params = GitCommitParamsSchema.safeParse(request.params);
+      if (!params.success) throw new HttpError("VALIDATION_ERROR", "Invalid Git commit");
+      const query = GitCommitDiffQuerySchema.safeParse(request.query);
+      if (!query.success) throw new HttpError("VALIDATION_ERROR", "Invalid Git commit diff query");
+      return git.commitDiff(params.data.id, params.data.hash, query.data.path, query.data.origPath);
     }),
   );
   app.get("/api/projects/:id/git/branches", (request) =>

@@ -1,0 +1,246 @@
+import type { GitCommitFileView, GitCommitView } from "@larness/shared";
+import { ErrorMessage } from "@larness/ui";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { ChevronDown, ChevronRight, GitMerge, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { ApiError } from "@/lib/api";
+import { readGitCommit, readGitLog } from "./api";
+
+/** Matches the server's default page size so "load more" can derive the cursor. */
+const PAGE_SIZE = 50;
+
+export interface GitHistoryFile {
+  commit: string;
+  base: string | null;
+  path: string;
+  origPath: string | null;
+  status: GitCommitFileView["status"];
+}
+
+const FILE_STATUS_LABEL: Record<GitCommitFileView["status"], string> = {
+  added: "新增",
+  modified: "修改",
+  deleted: "删除",
+  renamed: "重命名",
+  copied: "复制",
+  typechange: "类型",
+  unknown: "变更",
+};
+
+export function relativeTime(timestamp: number, now = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - timestamp) / 1000));
+  if (seconds < 60) return "刚刚";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} 分钟前`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} 小时前`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days} 天前`;
+  return new Date(timestamp).toLocaleDateString("zh-CN");
+}
+
+export function GitHistoryList({
+  projectId,
+  head,
+  onOpenFile,
+}: {
+  projectId: string;
+  head: string | null;
+  /** Wired by the window layer; without it file rows stay inert. */
+  onOpenFile?: (file: GitHistoryFile) => void;
+}) {
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const history = useInfiniteQuery({
+    queryKey: ["git", "history", projectId, head],
+    queryFn: ({ pageParam }) => readGitLog(projectId, PAGE_SIZE, pageParam),
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, _pages, lastPageParam) =>
+      lastPage.length === PAGE_SIZE ? lastPageParam + PAGE_SIZE : undefined,
+    enabled: head !== null,
+    retry: false,
+  });
+  const toggle = (hash: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(hash)) next.delete(hash);
+      else next.add(hash);
+      return next;
+    });
+
+  if (head === null) return <p className="px-2 py-3 text-[11px] text-ink-3">还没有提交</p>;
+  if (history.isPending)
+    return (
+      <p className="flex items-center gap-2 px-2 py-3 text-[11px] text-ink-3">
+        <Loader2 size={12} className="animate-spin motion-reduce:animate-none" /> 读取历史…
+      </p>
+    );
+  if (history.isError && !history.data)
+    return (
+      <ErrorMessage
+        message="历史读取失败，请重试。"
+        retry={{ label: "重试", run: () => void history.refetch() }}
+      />
+    );
+  const seen = new Set<string>();
+  const items = (history.data?.pages ?? []).flat().filter((item) => {
+    if (seen.has(item.hash)) return false;
+    seen.add(item.hash);
+    return true;
+  });
+  if (!items.length) return <p className="px-2 py-3 text-[11px] text-ink-3">还没有提交</p>;
+  return (
+    <div className="min-h-0 space-y-0.5">
+      <ul aria-label="提交历史">
+        {items.map((item) => {
+          const open = expanded.has(item.hash);
+          const merge = item.parents.length > 1;
+          return (
+            <li key={item.hash}>
+              <button
+                type="button"
+                aria-expanded={open}
+                onClick={() => toggle(item.hash)}
+                className="flex w-full items-start gap-1 rounded px-1.5 py-1 text-left hover:bg-surface-2"
+              >
+                {open ? (
+                  <ChevronDown size={12} className="mt-0.5 shrink-0 text-ink-3" />
+                ) : (
+                  <ChevronRight size={12} className="mt-0.5 shrink-0 text-ink-3" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="flex min-w-0 items-center gap-1">
+                    <span className="truncate text-[11px] text-ink-2">{item.subject}</span>
+                    {merge ? (
+                      <span
+                        title="合并提交"
+                        className="flex shrink-0 items-center gap-0.5 rounded-full border border-line bg-surface-2 px-1 text-[9px] text-ink-3"
+                      >
+                        <GitMerge size={9} /> 合并
+                      </span>
+                    ) : null}
+                    {item.refs.map((ref) => (
+                      <span
+                        key={ref}
+                        title={ref}
+                        className="max-w-24 shrink-0 truncate rounded-full bg-accent-soft px-1 text-[9px] text-accent"
+                      >
+                        {ref}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="flex min-w-0 items-center gap-2 text-[9.5px] text-ink-3">
+                    <span className="shrink-0 font-mono">{item.shortHash}</span>
+                    <span className="truncate">{item.author}</span>
+                    <span title={new Date(item.timestamp).toLocaleString("zh-CN")}>
+                      {relativeTime(item.timestamp)}
+                    </span>
+                  </span>
+                </span>
+              </button>
+              {open ? (
+                <CommitFiles projectId={projectId} hash={item.hash} onOpenFile={onOpenFile} />
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      {history.hasNextPage ? (
+        <button
+          type="button"
+          onClick={() => void history.fetchNextPage()}
+          disabled={history.isFetchingNextPage}
+          aria-busy={history.isFetchingNextPage}
+          className="mt-1 w-full rounded px-2 py-1 text-[10.5px] text-ink-3 hover:bg-surface-2 disabled:opacity-50"
+        >
+          {history.isFetchingNextPage ? "加载中…" : "加载更多"}
+        </button>
+      ) : (
+        <p className="px-2 py-1 text-center text-[10px] text-ink-3">没有更多</p>
+      )}
+      {history.isError ? (
+        <ErrorMessage
+          message="加载更多失败，已保留已加载的提交。"
+          retry={{ label: "重试", run: () => void history.fetchNextPage() }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function CommitFiles({
+  projectId,
+  hash,
+  onOpenFile,
+}: {
+  projectId: string;
+  hash: string;
+  onOpenFile?: (file: GitHistoryFile) => void;
+}) {
+  const commit = useQuery({
+    queryKey: ["git", "commit", projectId, hash],
+    queryFn: () => readGitCommit(projectId, hash),
+    // Expanding is a read of immutable data; keep it cached for the session.
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
+  if (commit.isPending)
+    return (
+      <p className="flex items-center gap-2 px-7 py-1 text-[10.5px] text-ink-3">
+        <Loader2 size={11} className="animate-spin motion-reduce:animate-none" /> 读取文件…
+      </p>
+    );
+  if (commit.isError)
+    return (
+      <div className="px-6 py-1">
+        <ErrorMessage
+          message={
+            commit.error instanceof ApiError && commit.error.code === "GIT_UNAVAILABLE"
+              ? "该提交已不在本地仓库，请刷新历史。"
+              : "提交详情读取失败，请重试。"
+          }
+          retry={{ label: "重试", run: () => void commit.refetch() }}
+        />
+      </div>
+    );
+  const value: GitCommitView = commit.data;
+  if (!value.files.length)
+    return (
+      <p className="px-7 py-1 text-[10.5px] text-ink-3">
+        {value.parents.length > 1 ? "该合并未引入额外文件改动" : "该提交没有文件改动"}
+      </p>
+    );
+  return (
+    <div className="pb-1">
+      <ul aria-label={`提交 ${value.shortHash} 的文件`} className="space-y-px">
+        {value.files.map((file) => (
+          <li key={`${file.origPath ?? ""}:${file.path}`}>
+            <button
+              type="button"
+              disabled={onOpenFile === undefined}
+              onClick={() =>
+                onOpenFile?.({
+                  commit: value.hash,
+                  base: value.base,
+                  path: file.path,
+                  origPath: file.origPath,
+                  status: file.status,
+                })
+              }
+              className="flex w-full items-center gap-2 rounded py-0.5 pl-7 pr-2 text-left hover:bg-surface-2 disabled:hover:bg-transparent"
+            >
+              <span className="w-8 shrink-0 text-[9px] text-ink-3">
+                {FILE_STATUS_LABEL[file.status]}
+              </span>
+              <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-ink-2">
+                {file.origPath ? `${file.origPath} → ${file.path}` : file.path}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {value.filesTruncated ? (
+        <p className="px-7 pt-1 text-[10px] text-warning">仅显示前 2000 个文件</p>
+      ) : null}
+    </div>
+  );
+}

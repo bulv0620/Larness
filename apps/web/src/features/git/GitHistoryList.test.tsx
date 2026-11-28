@@ -1,0 +1,255 @@
+import type { GitCommitView, GitLogView } from "@larness/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { GitHistoryList } from "@/features/git/GitHistoryList";
+
+const projectId = "prj_history";
+const head = "a".repeat(40);
+
+function entry(overrides: Partial<GitLogView> & Pick<GitLogView, "hash" | "subject">): GitLogView {
+  return {
+    shortHash: overrides.hash.slice(0, 7),
+    author: "Ada",
+    email: "ada@example.com",
+    timestamp: Date.now() - 2 * 60 * 60 * 1000,
+    parents: ["b".repeat(40)],
+    refs: [],
+    ...overrides,
+  };
+}
+function commit(overrides: Partial<GitCommitView> & Pick<GitCommitView, "hash">): GitCommitView {
+  return {
+    shortHash: overrides.hash.slice(0, 7),
+    parents: ["b".repeat(40)],
+    base: "b".repeat(40),
+    author: "Ada",
+    email: "ada@example.com",
+    timestamp: Date.now() - 2 * 60 * 60 * 1000,
+    subject: "subject",
+    filesTruncated: false,
+    files: [{ path: "a.ts", origPath: null, status: "modified" }],
+    ...overrides,
+  };
+}
+
+function renderList(options: { head?: string | null; onOpenFile?: () => void } = {}) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <GitHistoryList
+        projectId={projectId}
+        head={options.head === undefined ? head : options.head}
+        onOpenFile={options.onOpenFile}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+it("lists commits with merge and ref badges, expands lazily and caches the detail", async () => {
+  const mergeHash = "1".repeat(40);
+  const normalHash = "2".repeat(40);
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/git/log")) {
+      const items =
+        new URL(url, "http://localhost").searchParams.get("cursor") === "0"
+          ? [
+              entry({
+                hash: mergeHash,
+                subject: "Merge branch 'feat'",
+                parents: ["3".repeat(40), "4".repeat(40)],
+                refs: ["HEAD -> main", "tag: v1"],
+              }),
+              entry({ hash: normalHash, subject: "ordinary commit" }),
+            ]
+          : [];
+      return new Response(JSON.stringify({ items }), { status: 200 });
+    }
+    if (url.includes(`/git/commits/${mergeHash}`))
+      return new Response(
+        JSON.stringify(
+          commit({
+            hash: mergeHash,
+            parents: ["3".repeat(40), "4".repeat(40)],
+            files: [{ path: "src/a.ts", origPath: null, status: "added" }],
+          }),
+        ),
+        { status: 200 },
+      );
+    return new Response(JSON.stringify({}), { status: 404 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  renderList();
+  expect(await screen.findByText("Merge branch 'feat'")).toBeVisible();
+  expect(screen.getByText("合并")).toBeVisible();
+  expect(screen.getByText("HEAD -> main")).toBeVisible();
+  expect(screen.getByText("tag: v1")).toBeVisible();
+  expect(screen.getByText(mergeHash.slice(0, 7))).toBeVisible();
+  expect(screen.getAllByText("2 小时前")).toHaveLength(2);
+  expect(screen.getByText("没有更多")).toBeVisible();
+  expect(fetchMock).not.toHaveBeenCalledWith(
+    expect.stringContaining(`/git/commits/${mergeHash}`),
+    expect.anything(),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: /Merge branch/ }));
+  expect(await screen.findByText("src/a.ts")).toBeVisible();
+  expect(screen.getByText("新增")).toBeVisible();
+  expect(screen.getByRole("button", { name: /src\/a\.ts/ })).toBeDisabled();
+  const detailCalls = fetchMock.mock.calls.filter(([url]) =>
+    String(url).includes(`/git/commits/${mergeHash}`),
+  );
+  expect(detailCalls).toHaveLength(1);
+
+  fireEvent.click(screen.getByRole("button", { name: /Merge branch/ }));
+  expect(screen.queryByText("src/a.ts")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Merge branch/ }));
+  expect(await screen.findByText("src/a.ts")).toBeVisible();
+  expect(
+    fetchMock.mock.calls.filter(([url]) => String(url).includes(`/git/commits/${mergeHash}`)),
+  ).toHaveLength(1);
+});
+
+it("explains a pure merge instead of rendering an empty file list", async () => {
+  const hash = "5".repeat(40);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/log"))
+        return new Response(
+          JSON.stringify({
+            items: [
+              entry({ hash, subject: "Merge pull request", parents: [head, "6".repeat(40)] }),
+            ],
+          }),
+          { status: 200 },
+        );
+      return new Response(
+        JSON.stringify(commit({ hash, parents: [head, "6".repeat(40)], files: [] })),
+        { status: 200 },
+      );
+    }),
+  );
+  renderList();
+  fireEvent.click(await screen.findByRole("button", { name: /Merge pull request/ }));
+  expect(await screen.findByText("该合并未引入额外文件改动")).toBeVisible();
+  expect(screen.queryByRole("list", { name: /的文件/ })).toBeNull();
+});
+
+it("keeps loaded commits when loading more fails and retries", async () => {
+  let failNext = true;
+  const fetchMock = vi.fn(async (url: string) => {
+    if (!url.includes("/git/log")) return new Response(JSON.stringify({}), { status: 404 });
+    const cursor = new URL(url, "http://localhost").searchParams.get("cursor");
+    if (cursor === "50") {
+      if (failNext) {
+        failNext = false;
+        return new Response(JSON.stringify({ error: { code: "GIT_UNAVAILABLE" } }), {
+          status: 503,
+        });
+      }
+      return new Response(
+        JSON.stringify({ items: [entry({ hash: "8".repeat(40), subject: "older commit" })] }),
+        { status: 200 },
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        items: Array.from({ length: 50 }, (_, index) =>
+          entry({
+            hash: `${String(index).padStart(2, "0")}${"9".repeat(38)}`,
+            subject: `c${index}`,
+          }),
+        ),
+      }),
+      { status: 200 },
+    );
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  renderList();
+  expect(await screen.findByText("c0")).toBeVisible();
+  expect(screen.queryByText("没有更多")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "加载更多" }));
+  expect(await screen.findByText("加载更多失败，已保留已加载的提交。")).toBeVisible();
+  expect(screen.getByText("c0")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  expect(await screen.findByText("older commit")).toBeVisible();
+});
+
+it("shows an empty repository without calling Git and reports list failures", async () => {
+  const fetchMock = vi.fn(
+    async (_url: string) => new Response(JSON.stringify({}), { status: 404 }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const empty = renderList({ head: null });
+  expect(screen.getByText("还没有提交")).toBeVisible();
+  expect(fetchMock).not.toHaveBeenCalled();
+  empty.unmount();
+
+  fetchMock.mockImplementation(
+    async () =>
+      new Response(JSON.stringify({ error: { code: "GIT_UNAVAILABLE" } }), { status: 503 }),
+  );
+  renderList();
+  expect(await screen.findByText("历史读取失败，请重试。")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/git/log"))).toHaveLength(
+      2,
+    ),
+  );
+});
+
+it("disables file rows until the window layer wires them and reports detail failures", async () => {
+  const hash = "9".repeat(40);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/log"))
+        return new Response(
+          JSON.stringify({ items: [entry({ hash, subject: "broken detail" })] }),
+          { status: 200 },
+        );
+      return new Response(JSON.stringify({ error: { code: "GIT_UNAVAILABLE", message: "gone" } }), {
+        status: 503,
+      });
+    }),
+  );
+  renderList();
+  fireEvent.click(await screen.findByRole("button", { name: /broken detail/ }));
+  expect(await screen.findByText("该提交已不在本地仓库，请刷新历史。")).toBeVisible();
+});
+
+it("hands the selected revision file to the window layer", async () => {
+  const hash = "a".repeat(40);
+  const onOpenFile = vi.fn();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/log"))
+        return new Response(
+          JSON.stringify({ items: [entry({ hash, subject: "rename commit" })] }),
+          { status: 200 },
+        );
+      return new Response(
+        JSON.stringify(
+          commit({
+            hash,
+            files: [{ path: "new.ts", origPath: "old.ts", status: "renamed" }],
+          }),
+        ),
+        { status: 200 },
+      );
+    }),
+  );
+  renderList({ onOpenFile });
+  fireEvent.click(await screen.findByRole("button", { name: /rename commit/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /old\.ts → new\.ts/ }));
+  expect(onOpenFile).toHaveBeenCalledWith({
+    commit: hash,
+    base: "b".repeat(40),
+    path: "new.ts",
+    origPath: "old.ts",
+    status: "renamed",
+  });
+});

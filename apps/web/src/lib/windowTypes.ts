@@ -20,9 +20,24 @@ export interface WindowTab {
   originType: TabOrigin;
   preview?: boolean;
   file?: { scope: FileScope; path: string };
-  git?: { path: string; staged: boolean };
+  git?: GitTabTarget;
   browser?: { serviceId: string; path: string; targetKind?: "service" | "process" };
 }
+
+/**
+ * A Git diff tab either compares the worktree / index with HEAD or one file of
+ * a specific commit with that commit's first parent. The commit is part of the
+ * identity so two revisions of the same file never share a tab.
+ */
+export type GitTabTarget =
+  | { kind: "worktree"; path: string; staged: boolean }
+  | {
+      kind: "commit";
+      path: string;
+      commit: string;
+      base: string | null;
+      origPath: string | null;
+    };
 
 export interface Rect {
   x: number;

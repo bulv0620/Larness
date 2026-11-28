@@ -6,6 +6,7 @@ import { animateMinimize, cancelMinimize } from "@/lib/minimizeWindow";
 import { activeWindowTab, filterTabs, insertIntoTabGroup, isTabVisible } from "@/lib/windowFilters";
 import { clampRect, defaultRect, type Viewport } from "@/lib/windowGeometry";
 import type {
+  GitTabTarget,
   ManagedWindow,
   ProjectFilter,
   Rect,
@@ -103,6 +104,37 @@ interface PersistedLayout {
 
 const DEMO_RESOURCE_IDS = new Set(["ter_1", "svc_web_dev", "browser_preview"]);
 
+export function gitViewKey(projectId: string | null, git: GitTabTarget): string {
+  return git.kind === "worktree"
+    ? `diff:${projectId}:worktree:${git.path}`
+    : `diff:${projectId}:${git.commit}:${git.path}`;
+}
+
+/**
+ * Layouts written before v5 stored `{ path, staged }` without a discriminator.
+ * Unknown shapes and unknown kinds are dropped instead of being guessed.
+ */
+function normalizeGitTarget(value: unknown): GitTabTarget | null | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as Record<string, unknown>;
+  if (record.kind === "commit") {
+    if (typeof record.path !== "string" || typeof record.commit !== "string") return null;
+    return {
+      kind: "commit",
+      path: record.path,
+      commit: record.commit,
+      base: typeof record.base === "string" ? record.base : null,
+      origPath: typeof record.origPath === "string" ? record.origPath : null,
+    };
+  }
+  if (record.kind === undefined || record.kind === "worktree") {
+    if (typeof record.path !== "string" || typeof record.staged !== "boolean") return null;
+    return { kind: "worktree", path: record.path, staged: record.staged };
+  }
+  return null;
+}
+
 function isDemoTab(tab: WindowTab): boolean {
   return (
     tab.projectId === "prj_larness" ||
@@ -120,21 +152,25 @@ export function migrateWindowLayout(persisted: unknown, _version: number): unkno
   const now = Date.now();
   let counter = 0;
   const windows = value.windows.flatMap((win) => {
-    const tabs = win.tabs
-      .filter((tab) => USE_MOCKS || !isDemoTab(tab))
-      .map((tab) => ({
-        ...tab,
-        viewKey:
-          tab.viewKey ??
-          (tab.kind === "files" && tab.file
-            ? `file:${tab.resourceId}`
-            : tab.kind === "git-diff" && tab.git
-              ? `diff:${tab.projectId}:${tab.git.path}`
+    const tabs: WindowTab[] = [];
+    for (const raw of win.tabs) {
+      if (!USE_MOCKS && isDemoTab(raw)) continue;
+      const git = normalizeGitTarget(raw.git);
+      // An unrecognized `git.kind` cannot be rendered; drop just that tab.
+      if (git === null) continue;
+      const tab = { ...raw, ...(git === undefined ? {} : { git }) };
+      tab.viewKey =
+        tab.kind === "git-diff" && git
+          ? gitViewKey(tab.projectId, git)
+          : (raw.viewKey ??
+            (tab.kind === "files" && tab.file
+              ? `file:${tab.resourceId}`
               : tab.kind === "browser" && tab.browser
                 ? `browser:${tab.browser.serviceId}:${tab.browser.path}`
-                : `${tab.kind}:${tab.resourceId}`),
-        createdAt: tab.createdAt ?? now + counter++,
-      }));
+                : `${tab.kind}:${tab.resourceId}`));
+      tab.createdAt = raw.createdAt ?? now + counter++;
+      tabs.push(tab);
+    }
     if (!tabs.length) return [];
     const groups = new Map<string, WindowTab[]>();
     for (const tab of tabs) {
@@ -188,7 +224,7 @@ export const useWindowStore = create<WindowState>()(
           kind === "files" && file
             ? `file:${resourceId}`
             : kind === "git-diff" && git
-              ? `diff:${projectId}:${git.path}`
+              ? gitViewKey(projectId, git)
               : kind === "browser" && browser
                 ? `browser:${browser.serviceId}:${browser.path}`
                 : `${kind}:${resourceId}`;
@@ -507,7 +543,7 @@ export const useWindowStore = create<WindowState>()(
     }),
     {
       name: "larness.windows.v2",
-      version: 4,
+      version: 5,
       migrate: migrateWindowLayout,
       partialize: (state) => ({
         windows: state.windows,
