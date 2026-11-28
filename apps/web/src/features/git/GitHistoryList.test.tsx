@@ -1,6 +1,6 @@
 import type { GitCommitView, GitLogView } from "@larness/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { GitHistoryList } from "@/features/git/GitHistoryList";
 
@@ -320,4 +320,80 @@ it("hands the selected revision file to the window layer", async () => {
     origPath: "old.ts",
     status: "renamed",
   });
+});
+
+it("caps ref chips, drops remote aliases and keeps the subject intact", async () => {
+  const hash = "b".repeat(40);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/log"))
+        return new Response(
+          JSON.stringify({
+            items: [
+              entry({
+                hash,
+                subject: "feat(web): draw a lane graph for the history list",
+                refs: ["origin/main", "HEAD -> main", "origin/HEAD", "tag: v1"],
+              }),
+            ],
+          }),
+          { status: 200 },
+        );
+      return new Response(JSON.stringify({}), { status: 404 });
+    }),
+  );
+  renderList();
+  // A 340px sidebar must show the whole subject, not four badges.
+  expect(
+    await screen.findByText("feat(web): draw a lane graph for the history list"),
+  ).toBeVisible();
+  expect(screen.getByText("HEAD -> main")).toBeVisible();
+  expect(screen.getByText("origin/main")).toBeVisible();
+  expect(screen.queryByText("origin/HEAD")).toBeNull();
+  expect(screen.getByText("+1")).toHaveAttribute("title", "tag: v1");
+});
+
+it("puts the merge badge on the metadata line and aligns file rows under the subject", async () => {
+  const mergeHash = "c".repeat(40);
+  const parent = "d".repeat(40);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/log"))
+        return new Response(
+          JSON.stringify({
+            items: [
+              entry({
+                hash: mergeHash,
+                subject: "Merge branch 'feat'",
+                parents: [parent, "e".repeat(40)],
+              }),
+            ],
+          }),
+          { status: 200 },
+        );
+      return new Response(
+        JSON.stringify(
+          commit({
+            hash: mergeHash,
+            parents: [parent, "e".repeat(40)],
+            files: [{ path: "src/a.ts", origPath: null, status: "modified" }],
+          }),
+        ),
+        { status: 200 },
+      );
+    }),
+  );
+  renderList();
+  const meta = await screen.findByTestId("commit-meta");
+  expect(within(meta).getByText("合并")).toBeVisible();
+  expect(within(meta).getByText(mergeHash.slice(0, 7))).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: /Merge branch 'feat'/ }));
+  const fileRow = await screen.findByRole("button", { name: /src\/a\.ts/ });
+  // 6px button padding + lanes × 10px + 6px gap + 12px chevron + 6px gap.
+  const lanes = Number(screen.getByTestId("git-graph").getAttribute("data-lanes"));
+  expect(lanes).toBe(2);
+  expect((fileRow as HTMLElement).style.paddingLeft).toBe(`${lanes * 10 + 30}px`);
 });

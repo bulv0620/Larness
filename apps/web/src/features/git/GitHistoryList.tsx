@@ -6,7 +6,11 @@ import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { readGitCommit, readGitLog } from "./api";
 import { GitGraphCell } from "./GitGraphCell";
-import { layoutGitGraph } from "./gitGraph";
+import { LANE_WIDTH, layoutGitGraph } from "./gitGraph";
+import { visibleHistoryRefs } from "./historyRefs";
+
+/** Row padding plus the chevron column; file rows start where the subject does. */
+const SUBJECT_OFFSET = 30;
 
 /** Matches the server's default page size so "load more" can derive the cursor. */
 const PAGE_SIZE = 50;
@@ -97,59 +101,91 @@ export function GitHistoryList({
   // depends on the rows above, appending a page cannot reshuffle this part.
   const graph = layoutGitGraph(items);
   const graphRows = new Map(graph.rows.map((row) => [row.hash, row]));
+  const indent = graph.lanes * LANE_WIDTH + SUBJECT_OFFSET;
   return (
-    <div className="min-h-0 space-y-0.5">
+    <div className="min-h-0">
       <ul aria-label="提交历史">
         {items.map((item) => {
           const open = expanded.has(item.hash);
           const merge = item.parents.length > 1;
           const graphRow = graphRows.get(item.hash);
+          const refs = visibleHistoryRefs(item.refs);
           return (
             <li key={item.hash}>
               <button
                 type="button"
                 aria-expanded={open}
                 onClick={() => toggle(item.hash)}
-                className="flex w-full items-stretch gap-1 rounded px-1.5 py-1 text-left hover:bg-surface-2"
+                className="flex w-full items-stretch gap-1.5 rounded px-1.5 text-left hover:bg-surface-2"
               >
                 {graphRow ? <GitGraphCell row={graphRow} lanes={graph.lanes} /> : null}
                 {open ? (
-                  <ChevronDown size={12} className="mt-0.5 shrink-0 text-ink-3" />
+                  <ChevronDown size={12} className="mt-2 shrink-0 text-ink-3" />
                 ) : (
-                  <ChevronRight size={12} className="mt-0.5 shrink-0 text-ink-3" />
+                  <ChevronRight size={12} className="mt-2 shrink-0 text-ink-3" />
                 )}
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 py-1.5">
+                  {/* The subject keeps every pixel the refs do not need. */}
                   <span className="flex min-w-0 items-center gap-1">
-                    <span className="truncate text-[11px] text-ink-2">{item.subject}</span>
-                    {merge ? (
-                      <span
-                        title="合并提交"
-                        className="flex shrink-0 items-center gap-0.5 rounded-full border border-line bg-surface-2 px-1 text-[9px] text-ink-3"
-                      >
-                        <GitMerge size={9} /> 合并
-                      </span>
-                    ) : null}
-                    {item.refs.map((ref) => (
+                    <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2">
+                      {item.subject}
+                    </span>
+                    {refs.shown.map((ref) => (
                       <span
                         key={ref}
                         title={ref}
-                        className="max-w-24 shrink-0 truncate rounded-full bg-accent-soft px-1 text-[9px] text-accent"
+                        className={
+                          ref.startsWith("HEAD -> ")
+                            ? "max-w-[72px] shrink-0 truncate rounded bg-accent-soft px-1 text-[9px] text-accent"
+                            : "max-w-[72px] shrink-0 truncate rounded border border-line bg-surface-2 px-1 text-[9px] text-ink-3"
+                        }
                       >
                         {ref}
                       </span>
                     ))}
+                    {refs.hidden.length ? (
+                      <span
+                        title={refs.hidden.join(", ")}
+                        className="shrink-0 rounded border border-line px-1 text-[9px] text-ink-3"
+                      >
+                        +{refs.hidden.length}
+                        <span className="sr-only">
+                          另有 {refs.hidden.length} 个引用：{refs.hidden.join("、")}
+                        </span>
+                      </span>
+                    ) : null}
                   </span>
-                  <span className="flex min-w-0 items-center gap-2 text-[9.5px] text-ink-3">
+                  {/* Metadata is its own line so badges never squeeze the subject. */}
+                  <span
+                    data-testid="commit-meta"
+                    className="flex min-w-0 items-center gap-1.5 text-[9.5px] text-ink-3"
+                  >
                     <span className="shrink-0 font-mono">{item.shortHash}</span>
-                    <span className="truncate">{item.author}</span>
-                    <span title={new Date(item.timestamp).toLocaleString("zh-CN")}>
+                    <span className="min-w-0 truncate">{item.author}</span>
+                    {merge ? (
+                      <span
+                        title="合并提交"
+                        className="flex shrink-0 items-center gap-0.5 text-[9px] text-ink-3"
+                      >
+                        <GitMerge size={9} /> 合并
+                      </span>
+                    ) : null}
+                    <span
+                      className="ml-auto shrink-0"
+                      title={new Date(item.timestamp).toLocaleString("zh-CN")}
+                    >
                       {relativeTime(item.timestamp)}
                     </span>
                   </span>
                 </span>
               </button>
               {open ? (
-                <CommitFiles projectId={projectId} hash={item.hash} onOpenFile={onOpenFile} />
+                <CommitFiles
+                  projectId={projectId}
+                  hash={item.hash}
+                  indent={indent}
+                  onOpenFile={onOpenFile}
+                />
               ) : null}
             </li>
           );
@@ -181,10 +217,13 @@ export function GitHistoryList({
 function CommitFiles({
   projectId,
   hash,
+  indent,
   onOpenFile,
 }: {
   projectId: string;
   hash: string;
+  /** Left edge of the subject, so file rows line up under it. */
+  indent: number;
   onOpenFile?: (file: GitHistoryFile) => void;
 }) {
   const commit = useQuery({
@@ -196,13 +235,16 @@ function CommitFiles({
   });
   if (commit.isPending)
     return (
-      <p className="flex items-center gap-2 px-7 py-1 text-[10.5px] text-ink-3">
+      <p
+        style={{ paddingLeft: indent }}
+        className="flex items-center gap-2 py-1 pr-2 text-[10.5px] text-ink-3"
+      >
         <Loader2 size={11} className="animate-spin motion-reduce:animate-none" /> 读取文件…
       </p>
     );
   if (commit.isError)
     return (
-      <div className="px-6 py-1">
+      <div style={{ paddingLeft: indent }} className="py-1 pr-2">
         <ErrorMessage
           message={
             commit.error instanceof ApiError && commit.error.code === "GIT_UNAVAILABLE"
@@ -216,7 +258,7 @@ function CommitFiles({
   const value: GitCommitView = commit.data;
   if (!value.files.length)
     return (
-      <p className="px-7 py-1 text-[10.5px] text-ink-3">
+      <p style={{ paddingLeft: indent }} className="py-1 pr-2 text-[10.5px] text-ink-3">
         {value.parents.length > 1 ? "该合并未引入额外文件改动" : "该提交没有文件改动"}
       </p>
     );
@@ -237,7 +279,8 @@ function CommitFiles({
                   status: file.status,
                 })
               }
-              className="flex w-full items-center gap-2 rounded py-0.5 pl-7 pr-2 text-left hover:bg-surface-2 disabled:hover:bg-transparent"
+              style={{ paddingLeft: indent }}
+              className="flex w-full items-center gap-2 rounded py-0.5 pr-2 text-left hover:bg-surface-2 disabled:hover:bg-transparent"
             >
               <span className="w-8 shrink-0 text-[9px] text-ink-3">
                 {FILE_STATUS_LABEL[file.status]}
@@ -250,7 +293,9 @@ function CommitFiles({
         ))}
       </ul>
       {value.filesTruncated ? (
-        <p className="px-7 pt-1 text-[10px] text-warning">仅显示前 2000 个文件</p>
+        <p style={{ paddingLeft: indent }} className="pt-1 pr-2 text-[10px] text-warning">
+          仅显示前 2000 个文件
+        </p>
       ) : null}
     </div>
   );

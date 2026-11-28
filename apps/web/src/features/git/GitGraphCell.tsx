@@ -8,8 +8,11 @@ const DOT_SIZE = 6;
  *
  * The SVG uses a fixed horizontal extent (so lane x-coordinates are real
  * pixels) and a normalised vertical extent (so the drawing follows whatever
- * height the row ends up with). The dot is HTML rather than an SVG circle
- * because that vertical scaling would squash it into an ellipse.
+ * height the row ends up with). It is absolutely positioned on purpose: an
+ * SVG with a `viewBox` but no definite parent height falls back to its
+ * intrinsic aspect ratio, which used to stretch every row to 100px. The dot is
+ * HTML rather than an SVG circle because that vertical scaling would squash it
+ * into an ellipse.
  */
 export function GitGraphCell({ row, lanes }: { row: GitGraphRow; lanes: number }) {
   if (lanes <= 0) return null;
@@ -29,16 +32,15 @@ export function GitGraphCell({ row, lanes }: { row: GitGraphRow; lanes: number }
       data-testid="git-graph"
       data-lane={row.lane}
       data-lanes={lanes}
-      // The negative vertical margin cancels the row's `py-1`, so adjacent
-      // rows meet edge to edge and the lanes look continuous. `relative` is
-      // what anchors the absolutely positioned dot below.
-      className="relative -my-1 shrink-0 self-stretch"
+      // The row button has no vertical padding: the cell stretches to the full
+      // row, so adjacent rows meet edge to edge and the lanes look continuous.
+      className="relative shrink-0 self-stretch"
       style={{ width }}
     >
       <svg
         viewBox={`0 0 ${width} 100`}
         preserveAspectRatio="none"
-        className="h-full w-full"
+        className="absolute inset-0 h-full w-full"
         aria-hidden="true"
         focusable="false"
       >

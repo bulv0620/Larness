@@ -269,6 +269,10 @@ test("browses read-only history and opens a revision diff beside the worktree di
     expect(dotBox).not.toBeNull();
     expect(rowBox).not.toBeNull();
     if (!cellBox || !dotBox || !rowBox) throw new Error("graph geometry missing");
+    // Compact rows: an SVG that falls back to its 10x100 viewBox used to
+    // stretch every row to 100px, which is what made the list unreadable.
+    expect(rowBox.height).toBeGreaterThan(24);
+    expect(rowBox.height).toBeLessThan(48);
     expect(Math.abs(cellBox.height - rowBox.height)).toBeLessThan(1);
     expect(Math.abs(dotBox.x + dotBox.width / 2 - (cellBox.x + 5))).toBeLessThan(1.5);
     expect(Math.abs(dotBox.y + dotBox.height / 2 - (cellBox.y + cellBox.height / 2))).toBeLessThan(

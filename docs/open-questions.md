@@ -65,6 +65,7 @@
 | Q-101 | 113 首版的显示范围？ | 不显示提交正文、增删行数、blame、本地历史、任意两提交比较；不做虚拟滚动 | 已确认 2026-11-28 | [113 spec §13](../specs/113-git-history/spec.md#13-开放问题) |
 | Q-102 | 115 非 Git 项目的判断信号与自动恢复？ | 新增只读 `GET /git/presence`（一次 `rev-parse --show-prefix`，失败才查 `git --version`）；没装 Git 与「非仓库」一样收起分段；15s 轮询 + 聚焦 / 切项目即刷，后台不轮询；首版不给 UI 初始化入口，`git init` 走终端或 Agent | 已确认 2026-11-28 | [115 spec §12](../specs/115-conditional-resource-tabs/spec.md#12-开放问题) |
 | Q-103 | 116 泳道图的视觉与性能边界？ | 列宽 10px、圆点 6px；颜色按列号循环 `accent` / `warning` / `success` / `ink-3`，仅表示列、不表示状态；不封顶列宽（列多时图变宽、subject 变窄）；展开文件列表处泳道线中断；不做缩放 / 分支过滤 / 虚拟化 | 已按推荐默认实现 2026-11-28，观感待人类验收 | [116 spec §12](../specs/116-git-lane-graph/spec.md#12-开放问题) |
+| Q-104 | 116 行高异常的归因与处置？ | 图单元格的 `<svg viewBox="0 0 10 100" class="h-full">` 在 auto 高度父级下退回固有宽高比，撑出 10×100 的固有高度，再由 `items-stretch` 把行撑到 100px；单开 117 修渲染，不改 `layoutGitGraph` 与后端 | 已按推荐处置 2026-11-28 | [117 spec §12](../specs/117-history-row-layout/spec.md#12-开放问题) |
 
 ## 已解决
 - Q-085（2026-11-27）：文件工具按 T2 拆读不拆写——`read_file` / `list_files` / `search_code` 接受项目外 canonical 绝对路径，写入类工具与 `run_command.cwd` 仍限当前项目根；只保留 `<dataDir>` 与伪文件系统硬闸，不按文件类型或凭据目录名拒绝。见 [109](../specs/109-external-read-scope/spec.md)。

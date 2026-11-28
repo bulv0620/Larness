@@ -822,6 +822,19 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 833 文件；web 59 文件 / 365 项；server 195 文件 / 1083 通过 / 15 跳过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（4 行图、2 列、merge 行 2 条出边），同文件既有 Toast 断言仍属 Q-096。见 [tasks](116-git-lane-graph/tasks.md#验收记录)。
 
+### 8.41 发布后：历史列表行布局（117，HR-1～HR-4 done，待人类验收）
+
+116 交付后用户附截图反馈行高约 100px、圆点落到标题下方。根因是图单元格里的 `svg` 用 `viewBox="0 0 10 100"` + `h-full`，父级高度为 auto 时退回固有宽高比，把整行撑到 100px。本切片把 SVG 改为绝对定位，不参与行高计算；同时重排行内信息：标题优先、`<remote>/HEAD` 别名过滤、ref 最多 2 个加 `+N`、合并标记移到第二行、文件行按泳道宽度缩进。只改前端渲染，无接口、数据库、持久化变更。实测行高 41.7px。规格见 [117](117-history-row-layout/spec.md)，技术方案见 [plan](117-history-row-layout/plan.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| HR-1 | [红测试：ref 折叠、行高与缩进](117-history-row-layout/tasks.md#hr-1-红测试ref-折叠行高与缩进) | 116 done | `done` |
+| HR-2 | [图单元格绝对定位，消除 100px 行高](117-history-row-layout/tasks.md#hr-2-图单元格绝对定位消除-100px-行高) | HR-1 | `done` |
+| HR-3 | [两行行布局、ref 胶囊与文件行对齐](117-history-row-layout/tasks.md#hr-3-两行行布局ref-胶囊与文件行对齐) | HR-2 | `done` |
+| HR-4 | [验证、契约同步与状态回填](117-history-row-layout/tasks.md#hr-4-验证契约同步与状态回填) | HR-3 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件 / 374 项通过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（行高 41.7px、圆点居中、相邻行相接），同文件既有 Toast 断言仍属 Q-096。见 [tasks](117-history-row-layout/tasks.md#验收记录)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo
