@@ -61,5 +61,5 @@
 - **流程偏差**：本切片由试版转正。用户 2026-11-29 要求「先按这版提交」，实现与测试在同一次改动内完成，**没有单独记录红状态**；行为由 13 项组件用例、7 项纯函数用例与认证 E2E 覆盖，但不等同于测试先行记录。
 - **组件**：`GitHistoryList.test.tsx` 13/13；`historyRefs.test.ts` 7/7。
 - **认证 E2E**：`git.spec.ts -g "history"` 通过（5.6s）；合并标记按 `data-testid="commit-merge"` 与 `title="合并提交"` 断言，行高 24–48px、圆点居中、相邻行相接、轨道 2 列等几何断言保留。用 `LARNESS_E2E_PORT=3340` / `LARNESS_E2E_WEB_PORT=5276`，未停本机 3210 实例；日志中 3211 预览网关 `EADDRINUSE` 为既有占用，不影响该用例。
-- **整仓**：`pnpm check` 中 biome 与 web 全量通过；server 一次全量里 `m2-poc` 原生 watcher 用例超时，单文件复跑 4/4 通过（既有脆用例，与本次改动无关）。`pnpm build` 通过。`pnpm test:e2e` 26/26。
+- **整仓**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件全绿）；提交前一次较早的全量里 `m2-poc` 原生 watcher 用例超时，单文件复跑 4/4 通过、末次全量亦全绿，属既有脆用例。`pnpm build` 通过。`pnpm test:e2e` 26/26。
 - **未覆盖**：未做像素级 / 截图比对；深浅色、280px 窄侧栏与多分支下的观感待人工确认。未在 Windows / Ubuntu 复跑。

@@ -859,7 +859,7 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 | HD-3 | [测试同步](119-history-row-density/tasks.md#hd-3-测试同步) | HD-2 | `done` |
 | HD-4 | [契约同步与整仓验证](119-history-row-density/tasks.md#hd-4-契约同步与整仓验证) | HD-3 | `done` |
 
-**门禁**：biome 与 web 定向 / 全量通过（`GitHistoryList` 13/13、`historyRefs` 7/7）；`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（合并图标按 `data-testid`、行高与轨道几何保留）。`pnpm check` 一次全量里 server `m2-poc` 原生 watcher 用例超时，单文件复跑 4/4 通过（既有脆用例）。见 [tasks](119-history-row-density/tasks.md#验收记录)。
+**门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 全绿）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（合并图标按 `data-testid`、行高与轨道几何保留）。提交前一次较早全量里 server `m2-poc` 原生 watcher 用例超时，单文件复跑 4/4 通过、末次全量亦全绿。见 [tasks](119-history-row-density/tasks.md#验收记录)。
 
 ## 9. 门禁
 
