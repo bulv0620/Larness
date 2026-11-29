@@ -397,3 +397,108 @@ it("puts the merge badge on the metadata line and aligns file rows under the sub
   expect(lanes).toBe(2);
   expect((fileRow as HTMLElement).style.paddingLeft).toBe(`${lanes * 10 + 30}px`);
 });
+
+it("keeps the descending lanes drawn under an expanded commit", async () => {
+  const hash = "d".repeat(40);
+  const firstParent = "e".repeat(40);
+  const secondParent = "f".repeat(40);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/log"))
+        return new Response(
+          JSON.stringify({
+            items: [
+              entry({
+                hash,
+                subject: "Merge branch 'feat'",
+                parents: [firstParent, secondParent],
+              }),
+            ],
+          }),
+          { status: 200 },
+        );
+      return new Response(
+        JSON.stringify(
+          commit({
+            hash,
+            parents: [firstParent, secondParent],
+            files: [{ path: "src/a.ts", origPath: null, status: "modified" }],
+          }),
+        ),
+        { status: 200 },
+      );
+    }),
+  );
+  renderList();
+  expect(screen.queryByTestId("git-graph-rail")).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: /Merge branch 'feat'/ }));
+  await screen.findByRole("button", { name: /src\/a\.ts/ });
+
+  const rail = screen.getByTestId("git-graph-rail");
+  expect(rail).toHaveAttribute("aria-hidden", "true");
+  expect(rail).toHaveAttribute("data-lanes", "2");
+  // Both parents are still open below the merge, so both lanes continue.
+  expect(rail).toHaveAttribute("data-columns", "0,1");
+  expect(rail.querySelectorAll("path")).toHaveLength(2);
+  // Decorative: no text a reader or query could pick up.
+  expect(rail.textContent).toBe("");
+});
+
+it("keeps the rail under a root commit but draws no lines", async () => {
+  const hash = "7".repeat(40);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/log"))
+        return new Response(
+          JSON.stringify({ items: [entry({ hash, subject: "initial commit", parents: [] })] }),
+          { status: 200 },
+        );
+      return new Response(
+        JSON.stringify(
+          commit({
+            hash,
+            parents: [],
+            base: null,
+            files: [{ path: "README.md", origPath: null, status: "added" }],
+          }),
+        ),
+        { status: 200 },
+      );
+    }),
+  );
+  renderList();
+  fireEvent.click(await screen.findByRole("button", { name: /initial commit/ }));
+  const fileRow = await screen.findByRole("button", { name: /README\.md/ });
+
+  const rail = screen.getByTestId("git-graph-rail");
+  expect(rail).toHaveAttribute("data-lanes", "1");
+  expect(rail).toHaveAttribute("data-columns", "");
+  expect(rail.querySelectorAll("path")).toHaveLength(0);
+  // The rail is an overlay: the file rows keep their 117 indentation.
+  expect((fileRow as HTMLElement).style.paddingLeft).toBe("40px");
+});
+
+it("removes the rail when the commit collapses", async () => {
+  const hash = "8".repeat(40);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/log"))
+        return new Response(
+          JSON.stringify({ items: [entry({ hash, subject: "single commit" })] }),
+          { status: 200 },
+        );
+      return new Response(JSON.stringify(commit({ hash })), { status: 200 });
+    }),
+  );
+  renderList();
+  const row = await screen.findByRole("button", { name: /single commit/ });
+  fireEvent.click(row);
+  await screen.findByTestId("git-graph-rail");
+  expect(screen.getByTestId("git-graph-rail").querySelectorAll("path")).toHaveLength(1);
+
+  fireEvent.click(row);
+  expect(screen.queryByTestId("git-graph-rail")).toBeNull();
+});

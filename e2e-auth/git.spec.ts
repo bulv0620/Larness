@@ -285,6 +285,28 @@ test("browses read-only history and opens a revision diff beside the worktree di
 
     const mergeRow = history.getByRole("button", { name: /Merge branch 'feat'/ });
     await mergeRow.click();
+
+    // Expanding must not cut the lanes: both parents are still open below the
+    // merge, so the rail continues exactly those two columns.
+    const rail = history.getByTestId("git-graph-rail");
+    await expect(rail).toHaveCount(1, { timeout: 15000 });
+    await expect(rail).toHaveAttribute("data-lanes", "2");
+    await expect(rail).toHaveAttribute("data-columns", "0,1");
+    await expect(rail.locator("path")).toHaveCount(2);
+    const railBox = await rail.boundingBox();
+    expect(railBox).not.toBeNull();
+    if (!railBox) throw new Error("rail geometry missing");
+    // Same columns as the row above: 5px + lane * 10px from the same left edge.
+    expect(Math.abs(railBox.x - cellBox.x)).toBeLessThan(1.5);
+    expect(Math.abs(railBox.width - cellBox.width)).toBeLessThan(1.5);
+    // The rail starts at the row's bottom edge and ends where the next row starts.
+    expect(Math.abs(railBox.y - (cellBox.y + cellBox.height))).toBeLessThan(1);
+    const afterRail = await graph.nth(1).boundingBox();
+    expect(afterRail).not.toBeNull();
+    if (afterRail) {
+      expect(Math.abs(railBox.y + railBox.height - afterRail.y)).toBeLessThan(1);
+    }
+
     await historyPanel.getByRole("button", { name: /b\.txt/ }).click();
     let diffWindow = page.getByRole("dialog", { name: /b\.txt @/ });
     await expect(diffWindow).toContainText("+feature file", { timeout: 15000 });

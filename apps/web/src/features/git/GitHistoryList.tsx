@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, GitMerge, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { readGitCommit, readGitLog } from "./api";
-import { GitGraphCell } from "./GitGraphCell";
+import { GitGraphCell, GitGraphRail } from "./GitGraphCell";
 import { LANE_WIDTH, layoutGitGraph } from "./gitGraph";
 import { visibleHistoryRefs } from "./historyRefs";
 
@@ -180,12 +180,15 @@ export function GitHistoryList({
                 </span>
               </button>
               {open ? (
-                <CommitFiles
-                  projectId={projectId}
-                  hash={item.hash}
-                  indent={indent}
-                  onOpenFile={onOpenFile}
-                />
+                <div className="relative">
+                  {graphRow ? <GitGraphRail row={graphRow} lanes={graph.lanes} /> : null}
+                  <CommitFiles
+                    projectId={projectId}
+                    hash={item.hash}
+                    indent={indent}
+                    onOpenFile={onOpenFile}
+                  />
+                </div>
               ) : null}
             </li>
           );

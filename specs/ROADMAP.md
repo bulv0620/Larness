@@ -835,6 +835,19 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件 / 374 项通过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（行高 41.7px、圆点居中、相邻行相接），同文件既有 Toast 断言仍属 Q-096。见 [tasks](117-history-row-layout/tasks.md#验收记录)。
 
+### 8.42 发布后：展开提交时泳道线连续（118，EL-1～EL-4 done，待人类验收）
+
+117 之后用户附截图反馈「展开修改列表后，连线会断掉」。本切片在展开区左侧加一条绝对定位的泳道轨道，列 = 该行 `through ∪ outgoing`（仍在向下延续的列），宽度与横坐标同图单元格，`pointer-events-none` 且不参与布局，文件行缩进保持 117 的公式；没有延续列（如根提交）时仍渲染同宽空轨道。只改前端渲染，无接口、数据库、持久化变更。规格见 [118](118-expanded-row-lanes/spec.md)，技术方案见 [plan](118-expanded-row-lanes/plan.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| EL-1 | [组件与 E2E 红测试](118-expanded-row-lanes/tasks.md#el-1-组件与-e2e-红测试) | 117 done | `done` |
+| EL-2 | [GitGraphRail 组件与共享描边](118-expanded-row-lanes/tasks.md#el-2-gitgraphrail-组件与共享描边) | EL-1 | `done` |
+| EL-3 | [展开区接入轨道](118-expanded-row-lanes/tasks.md#el-3-展开区接入轨道) | EL-2 | `done` |
+| EL-4 | [契约同步与整仓验证](118-expanded-row-lanes/tasks.md#el-4-契约同步与整仓验证) | EL-3 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件 / 377 项通过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（轨道 2 列、横坐标与图单元格一致、上下相接）。见 [tasks](118-expanded-row-lanes/tasks.md#验收记录)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo
