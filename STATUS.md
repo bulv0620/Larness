@@ -1,6 +1,6 @@
 # STATUS
 
-> 最后更新：2026-11-28
+> 最后更新：2026-11-29
 > 规格入口见 [规格与工程入口](specs/README.md)。待决事项和未验证范围见 [遗留问题](docs/open-questions.md)。
 > **本文件只记录当前状态**（进行中、阻塞、当前有效基线）。已收口任务的明细不进这里，见 [历史状态日志](docs/log/2026-11.md) 与各切片的 `tasks.md` / `acceptance.md`。
 
@@ -16,12 +16,13 @@
 - **TR-3 恢复入口视觉**：已实现，待用户确认。
 - **TR-4 删除粒度**：默认保留 `sessions` 行，`deleteSessions=true` 才连会话行一起删；`maxBytes` 仅入配置、未强制淘汰。待用户复核。
 - **`test:e2e:prod` 套件过期（Q-096）**：真实 Server + Chromium 20 项中 8 项失败，全部是 `e2e-auth` 仍在断言已移除 / 已改名的 UI（Agent Profile 切换、设置与模型、Toast `position: fixed`）。未修改或放宽断言；重写前不把 prod E2E 作为发布门禁。
-- **116 / 117 / 118 泳道图观感**：已实现并通过结构与几何测试（含展开区轨道上下相接），但未做像素级 / 截图比对，深浅色、窄侧栏与多分支宽度待目视验收（Q-103 / Q-105）。
+- **116 / 117 / 118 / 119 泳道图与历史行观感**：已实现并通过结构与几何测试（含展开区轨道上下相接、行高 24–48px），但未做像素级 / 截图比对，深浅色、280px 窄侧栏、多分支宽度与「单 ref 胶囊 + 合并图标」的实际观感待目视验收（Q-103 / Q-105 / Q-106）。
 
 ## 最近收口（滚动保留最近 10 项）
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-11-29 | 119 历史行信息密度重排（HD-1～HD-4） | 117 / 118 之后用户反馈历史列表「很拥挤」。按 340px 侧栏实测，第一行要在 268px 内放标题、2 个 ref 胶囊、`+N` 与合并徽标，标题只剩约 96px。采用方案 A：ref 默认只显示 1 个（最宽 88px，`HEAD -> …` 优先，其余纯文本 `+N` 带 `title` / `sr-only`），合并标记改为标题前 10px 图标（`title="合并提交"`、图标 `aria-hidden`），标题提级 `text-ink` 并带完整 `title`，元信息改为 `hash · 作者` + 右对齐 `tabular-nums` 时间（9.5 → 10.5px），展开行 `bg-accent-soft` + 左缘 2px 色条，箭头 10px、`gap-1`、文件行偏移 30 → 24px。只改前端渲染，无接口 / 数据库 / 持久化变更。组件 13/13、纯函数 7/7；`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（合并图标按 `data-testid`、行高与轨道几何保留）。`pnpm check` 一次全量里 server `m2-poc` 原生 watcher 用例超时，单文件复跑 4/4 通过（既有脆用例）。试版转正，未单独记录红状态。待人类验收 | [119](specs/119-history-row-density/tasks.md) |
 | 2026-11-29 | 118 展开提交时泳道线连续（EL-1～EL-4） | 117 之后用户附截图反馈「展开修改列表后，连线会断掉」。展开区左侧新增绝对定位泳道轨道 `GitGraphRail`：列 = 该行 `through ∪ outgoing`（仍在向下延续的列），宽度与横坐标同图单元格（`left-1.5`），`pointer-events-none` 且不参与布局，文件行 `indent` 保持 117 的 `lanes × 10 + 30`；没有延续列（如根提交）时仍渲染同宽空轨道；收起即移除。只改前端渲染，无接口 / 数据库 / 持久化变更。组件 3 项先红后 13/13；认证 E2E 先红（轨道数 0）后通过，断言轨道 2 列、横坐标差 < 1.5px、上下边界相接。`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件 / 377 项）、`pnpm build`、`pnpm test:e2e` 26/26。未做像素级比对；同文件另一条认证用例仍属 Q-096。待人类验收 | [118](specs/118-expanded-row-lanes/tasks.md) |
 | 2026-11-28 | 117 历史列表行布局（HR-1～HR-4） | 116 的图单元格 `<svg viewBox="0 0 10 100" class="h-full">` 在 auto 高度父级下退回固有宽高比，把每行从 41.7px 撑到 110px、圆点落到标题下方。改为 SVG 绝对定位不参与行高；行按钮去掉纵向内边距，两行文本放内容列，图单元格 `self-stretch` 铺满整行。行内改为标题优先：第一行标题 + 最多 2 个 ref 胶囊（最宽 72px，过滤 `<remote>/HEAD`，超出折叠 `+N` 并带 `title` / `sr-only` 说明），第二行 hash / 作者 / 合并 / 右对齐时间；合并标记从第一行移走；文件行按泳道宽度缩进。新增 `historyRefs` 纯函数与 7 项单测，列表组件 10 项，认证 E2E 增加行高 24–48px 与圆点居中、相邻行相接断言。`pnpm check` 退出码 0（biome 835 文件；web 60 文件 / 374 项；server 195 文件 / 1083 通过 / 15 跳过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（实测行高 41.7px）。只改前端渲染，无接口 / 数据库 / 持久化变更。待人类验收 | [117](specs/117-history-row-layout/tasks.md) |
 | 2026-11-28 | 116 Git 历史泳道图（GG-1～GG-4） | 历史列表每行左侧增加装饰性泳道图：圆点、贯穿竖线、合流与分叉曲线。布局是前端纯函数 `layoutGitGraph`，输入只有 113 已返回的 `parents` 与 `--topo-order` 顺序，不改服务端、不加依赖、不加接口；列可复用（宽度由同时活跃分支数决定），已渲染行的列号与边在加载更多后不变（对每个前缀有单测），非拓扑序 / 已渲染父提交跳过以免悬空线。图 `aria-hidden`、不改变行可访问名与交互；颜色按列号循环 `accent` / `warning` / `success` / `ink-3`，仅表示列、不含状态含义，无新增 token。`pnpm check` 退出码 0（biome 833 文件；web 59 文件 / 365 项；server 195 文件 / 1083 通过 / 15 跳过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（4 行图、2 列、merge 行 2 条出边，并用 `boundingBox` 校验圆点居中与相邻行无缝隙），同文件既有 Toast 断言仍属 Q-096。无截图 / 像素比对 | [116](specs/116-git-lane-graph/tasks.md) |
@@ -31,7 +32,6 @@
 | 2026-11-28 | 112 服务生命周期命令（LC-1～LC-8） | 拆出 `start` / `stop` / `tui` / `status` / `logs` / `restart`：后台 detached 启动并等待 IPC + `/api/health` 就绪、`stop` 走 IPC `server.shutdown` 且不动 PM2 正式服务、`tui` 只附加（`q` / Ctrl+C 只退面板）、`status` 默认人读 + `--json`、`logs` 尾部与 `--follow`、裸命令只打印帮助；`pnpm dev` 保持前台受管。收口前修两处实测缺陷：旧管理面缺新字段时 `status` 崩溃（按字段回退本地快照，4 项测试）、退出确认光标与 Enter 动作相反且前台模式无光标（默认取消，2 项回归）。`pnpm check` 退出码 0（server 193 文件 / 1069 通过 / 15 跳过）、`pnpm build` 通过、`pnpm test:e2e` 25/25，用户在 Windows 实机验证通过；`test:e2e:prod` 8 项失败属既有过期断言（Q-096） | [112](specs/112-lifecycle-commands/tasks.md) |
 | 2026-11-27 / 11-28 | 111 手动停止按失败效果呈现（MS-1～MS-5） | `turn.cancelled` 现在按失败读：摘要 `Failed`、提示用失败边框并保留「重试」、被截断的 `running` 计划步骤显示「已中断」；失败回合不再平铺失败工具行，明细留在可展开的执行过程里；服务端 `CANCELLED`、事件、审计、Job 与恢复条件零改动，取消仍不提供继续入口。`Timeline.test.tsx` 先红后 32/32，web 全量 326 项、`pnpm check` 退出码 0（server 188 文件 / 1018 项通过 / 15 跳过）、`pnpm build` 通过 | [111](specs/111-manual-stop-failure/tasks.md) |
 | 2026-11-27 | 110 新会话继承最近选择的审批策略（AD-1～AD-3） | 项目 `settings.defaultApprovalPolicyId` 与默认工作区 `app_meta` 分别记住最后一次用户修改的策略；`POST /api/sessions` 创建时继承，`PATCH /api/sessions/:id` 改策略时在同一事务更新默认，旧会话不回写；Web 草稿显示项目默认，未主动改选时不回传策略；`sessions/service` 9 项、`sessions/api` 1 项、`projects/api` 3 项、web `SessionModel` 14 项 / `Composer` 9 项 / `timelineSendScroll` 3 项通过；`pnpm check` 退出码 0（server 188 文件、1018 项通过 / 15 跳过）、`pnpm build` 通过；无 DB 列/迁移 | [110](specs/110-session-approval-default/tasks.md) |
-| 2026-11-27 | 109 文件工具作用域：放开项目外读取（ER-1～ER-3） | `read_file` / `list_files` / `search_code` 接受项目外 canonical 绝对路径（`ToolContext.readScope`），结果带 `rootScope=primary|external`，外部 `path` 为绝对路径；写入类工具与 `run_command.cwd` 仍限项目根；硬闸只保留 `<dataDir>` 与 `/proc`、`/sys`、`/dev`，文件系统根 / 主目录本身 / 盘符根返回 `INVALID_PATH`，不按文件类型或凭据目录名拒绝；`TurnRunner` 按 dataDir realpath 注入，dataDir 缺失则失败关闭；`PROMPT_VERSION=109-1`。`pathGuard` 7+1 跳过、`fileService`/`fileTools` 37 项、`toolExecutor` 5 项、`contextAssembler` 15 项、新增 `externalRead` 1 项通过；`pnpm check` 退出码 0（web 322、agent 37、server 1016+15 跳过）、`pnpm build` 通过；P4 `run_command.cwd` 未开始 | [109](specs/109-external-read-scope/tasks.md) |
 
 > 更早的收口记录（含同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [历史状态日志](docs/log/2026-11.md)，按原文顺序保留。
 

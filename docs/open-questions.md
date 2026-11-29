@@ -66,7 +66,8 @@
 | Q-102 | 115 非 Git 项目的判断信号与自动恢复？ | 新增只读 `GET /git/presence`（一次 `rev-parse --show-prefix`，失败才查 `git --version`）；没装 Git 与「非仓库」一样收起分段；15s 轮询 + 聚焦 / 切项目即刷，后台不轮询；首版不给 UI 初始化入口，`git init` 走终端或 Agent | 已确认 2026-11-28 | [115 spec §12](../specs/115-conditional-resource-tabs/spec.md#12-开放问题) |
 | Q-103 | 116 泳道图的视觉与性能边界？ | 列宽 10px、圆点 6px；颜色按列号循环 `accent` / `warning` / `success` / `ink-3`，仅表示列、不表示状态；不封顶列宽（列多时图变宽、subject 变窄）；展开文件列表处泳道线续画仍向下延续的列（2026-11-29 由 118 取代原「中断」决策）；不做缩放 / 分支过滤 / 虚拟化 | 已按推荐默认实现 2026-11-28，观感待人类验收 | [116 spec §12](../specs/116-git-lane-graph/spec.md#12-开放问题) |
 | Q-104 | 116 行高异常的归因与处置？ | 图单元格的 `<svg viewBox="0 0 10 100" class="h-full">` 在 auto 高度父级下退回固有宽高比，撑出 10×100 的固有高度，再由 `items-stretch` 把行撑到 100px；单开 117 修渲染，不改 `layoutGitGraph` 与后端 | 已按推荐处置 2026-11-28 | [117 spec §12](../specs/117-history-row-layout/spec.md#12-开放问题) |
-| Q-105 | 117 之后展开行仍断线，怎么补？ | 展开区左侧加绝对定位轨道，列 = 该行 `through ∪ outgoing`（仍在向下延续的列），宽度与位置同图单元格，`pointer-events-none`；轨道不参与布局，文件行缩进保持 117 的 `lanes × 10 + 30`；没有延续列（如根提交）时仍渲染同宽空轨道 | 已按推荐实现 2026-11-29 | [118 spec §12](../specs/118-expanded-row-lanes/spec.md#12-开放问题) |
+| Q-105 | 117 之后展开行仍断线，怎么补？ | 展开区左侧加绝对定位轨道，列 = 该行 `through ∪ outgoing`（仍在向下延续的列），宽度与位置同图单元格，`pointer-events-none`；轨道不参与布局，文件行缩进保持 117 的 `lanes × 10 + 30`（119 于 2026-11-29 把常量改为 24，公式不变）；没有延续列（如根提交）时仍渲染同宽空轨道 | 已按推荐实现 2026-11-29 | [118 spec §12](../specs/118-expanded-row-lanes/spec.md#12-开放问题) |
+| Q-106 | 历史行「拥挤」选哪种密度方案？ | 方案 A：ref 默认只显示 1 个（最宽 88px，其余 `+N`），合并标记改为标题前 10px 图标，标题 `text-ink` + `title`，元信息 `hash · 作者` + 右对齐时间（10.5px），展开行 `bg-accent-soft` + 2px 色条，文件行偏移 24px；日期分组（方案 B）留待真实使用后评估，单行模式与密度开关不做 | 用户 2026-11-29 选定 A 并要求按推荐落地 | [119 spec §12](../specs/119-history-row-density/spec.md#12-开放问题) |
 
 ## 已解决
 - Q-085（2026-11-27）：文件工具按 T2 拆读不拆写——`read_file` / `list_files` / `search_code` 接受项目外 canonical 绝对路径，写入类工具与 `run_command.cwd` 仍限当前项目根；只保留 `<dataDir>` 与伪文件系统硬闸，不按文件类型或凭据目录名拒绝。见 [109](../specs/109-external-read-scope/spec.md)。

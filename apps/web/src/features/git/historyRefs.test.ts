@@ -16,10 +16,10 @@ describe("visibleHistoryRefs", () => {
     });
   });
 
-  it("puts the checked-out ref first so it survives the cap", () => {
+  it("spends the only default chip on the checked-out ref", () => {
     expect(visibleHistoryRefs(["origin/main", "HEAD -> main", "tag: v1"])).toEqual({
-      shown: ["HEAD -> main", "origin/main"],
-      hidden: ["tag: v1"],
+      shown: ["HEAD -> main"],
+      hidden: ["origin/main", "tag: v1"],
     });
   });
 
@@ -31,7 +31,7 @@ describe("visibleHistoryRefs", () => {
   });
 
   it("dedupes repeated names", () => {
-    expect(visibleHistoryRefs(["main", "main", "origin/main"])).toEqual({
+    expect(visibleHistoryRefs(["main", "main", "origin/main"], 2)).toEqual({
       shown: ["main", "origin/main"],
       hidden: [],
     });

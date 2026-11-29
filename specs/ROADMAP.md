@@ -848,6 +848,19 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件 / 377 项通过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（轨道 2 列、横坐标与图单元格一致、上下相接）。见 [tasks](118-expanded-row-lanes/tasks.md#验收记录)。
 
+### 8.43 发布后：历史行信息密度重排（119，HD-1～HD-4 done，待人类验收）
+
+117 之后用户反馈历史列表「感觉很拥挤」。按 340px 侧栏实测，第一行要在 268px 可用宽度里放标题、2 个 ref 胶囊、`+N` 与合并徽标，标题只剩约 96px。本切片采用方案 A 重排：ref 默认只显示 1 个（最宽 88px，其余纯文本 `+N`）、合并标记改为标题前 10px 图标、标题提级到 `text-ink` 并带 `title`、元信息改为 `hash · 作者` + 右对齐时间（10.5px）、展开行 `bg-accent-soft` + 2px 色条、文件行偏移 30 → 24px。只改前端渲染，无接口、数据库、持久化变更。规格见 [119](119-history-row-density/spec.md)，技术方案见 [plan](119-history-row-density/plan.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| HD-1 | [ref 默认名额收紧到 1](119-history-row-density/tasks.md#hd-1-ref-默认名额收紧到-1) | 117 done | `done` |
+| HD-2 | [行结构重排](119-history-row-density/tasks.md#hd-2-行结构重排) | HD-1 | `done` |
+| HD-3 | [测试同步](119-history-row-density/tasks.md#hd-3-测试同步) | HD-2 | `done` |
+| HD-4 | [契约同步与整仓验证](119-history-row-density/tasks.md#hd-4-契约同步与整仓验证) | HD-3 | `done` |
+
+**门禁**：biome 与 web 定向 / 全量通过（`GitHistoryList` 13/13、`historyRefs` 7/7）；`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（合并图标按 `data-testid`、行高与轨道几何保留）。`pnpm check` 一次全量里 server `m2-poc` 原生 watcher 用例超时，单文件复跑 4/4 通过（既有脆用例）。见 [tasks](119-history-row-density/tasks.md#验收记录)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

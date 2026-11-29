@@ -9,8 +9,14 @@
  * always duplicates another ref of the same row — dropping it loses nothing.
  */
 
-/** Chips rendered inline; the rest become a `+N` chip. */
-export const MAX_HISTORY_REFS = 2;
+/**
+ * Chips rendered inline; the rest become a `+N` chip.
+ *
+ * One is deliberate: the lane graph, the chevron and the ref chip all sit in
+ * the same 268px, so a second chip costs the subject a whole word. The
+ * checked-out ref wins the slot; everything else is one hover away.
+ */
+export const MAX_HISTORY_REFS = 1;
 
 function isRemoteHead(ref: string): boolean {
   return /^[^/]+\/HEAD$/.test(ref);

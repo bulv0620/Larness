@@ -81,9 +81,11 @@ it("lists commits with merge and ref badges, expands lazily and caches the detai
   vi.stubGlobal("fetch", fetchMock);
   renderList();
   expect(await screen.findByText("Merge branch 'feat'")).toBeVisible();
-  expect(screen.getByText("合并")).toBeVisible();
+  expect(screen.getByTestId("commit-merge")).toHaveAttribute("title", "合并提交");
   expect(screen.getByText("HEAD -> main")).toBeVisible();
-  expect(screen.getByText("tag: v1")).toBeVisible();
+  // The second ref folds away: one chip keeps the subject readable.
+  expect(screen.queryByText("tag: v1")).toBeNull();
+  expect(screen.getByText("+1")).toHaveAttribute("title", "tag: v1");
   expect(screen.getByText(mergeHash.slice(0, 7))).toBeVisible();
   expect(screen.getAllByText("2 小时前")).toHaveLength(2);
   expect(screen.getByText("没有更多")).toBeVisible();
@@ -345,16 +347,18 @@ it("caps ref chips, drops remote aliases and keeps the subject intact", async ()
   );
   renderList();
   // A 340px sidebar must show the whole subject, not four badges.
-  expect(
-    await screen.findByText("feat(web): draw a lane graph for the history list"),
-  ).toBeVisible();
+  const subject = await screen.findByText("feat(web): draw a lane graph for the history list");
+  expect(subject).toBeVisible();
+  // Full text stays reachable through the tooltip when it has to truncate.
+  expect(subject).toHaveAttribute("title", "feat(web): draw a lane graph for the history list");
   expect(screen.getByText("HEAD -> main")).toBeVisible();
-  expect(screen.getByText("origin/main")).toBeVisible();
+  // Only the checked-out ref gets a chip; the rest folds into +N.
+  expect(screen.queryByText("origin/main")).toBeNull();
   expect(screen.queryByText("origin/HEAD")).toBeNull();
-  expect(screen.getByText("+1")).toHaveAttribute("title", "tag: v1");
+  expect(screen.getByText("+2")).toHaveAttribute("title", "origin/main, tag: v1");
 });
 
-it("puts the merge badge on the metadata line and aligns file rows under the subject", async () => {
+it("puts the merge icon beside the subject and aligns file rows under it", async () => {
   const mergeHash = "c".repeat(40);
   const parent = "d".repeat(40);
   vi.stubGlobal(
@@ -387,15 +391,17 @@ it("puts the merge badge on the metadata line and aligns file rows under the sub
   );
   renderList();
   const meta = await screen.findByTestId("commit-meta");
-  expect(within(meta).getByText("合并")).toBeVisible();
   expect(within(meta).getByText(mergeHash.slice(0, 7))).toBeVisible();
+  // The merge marker moved out of the metadata line and lost its label.
+  expect(within(meta).queryByText("合并提交")).toBeNull();
+  expect(screen.getByTestId("commit-merge")).toHaveAttribute("title", "合并提交");
 
   fireEvent.click(screen.getByRole("button", { name: /Merge branch 'feat'/ }));
   const fileRow = await screen.findByRole("button", { name: /src\/a\.ts/ });
-  // 6px button padding + lanes × 10px + 6px gap + 12px chevron + 6px gap.
+  // 6px button padding + lanes × 10px + 4px gap + 10px chevron + 4px gap.
   const lanes = Number(screen.getByTestId("git-graph").getAttribute("data-lanes"));
   expect(lanes).toBe(2);
-  expect((fileRow as HTMLElement).style.paddingLeft).toBe(`${lanes * 10 + 30}px`);
+  expect((fileRow as HTMLElement).style.paddingLeft).toBe(`${lanes * 10 + 24}px`);
 });
 
 it("keeps the descending lanes drawn under an expanded commit", async () => {
@@ -477,7 +483,7 @@ it("keeps the rail under a root commit but draws no lines", async () => {
   expect(rail).toHaveAttribute("data-columns", "");
   expect(rail.querySelectorAll("path")).toHaveLength(0);
   // The rail is an overlay: the file rows keep their 117 indentation.
-  expect((fileRow as HTMLElement).style.paddingLeft).toBe("40px");
+  expect((fileRow as HTMLElement).style.paddingLeft).toBe("34px");
 });
 
 it("removes the rail when the commit collapses", async () => {

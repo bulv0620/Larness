@@ -9,8 +9,8 @@ import { GitGraphCell, GitGraphRail } from "./GitGraphCell";
 import { LANE_WIDTH, layoutGitGraph } from "./gitGraph";
 import { visibleHistoryRefs } from "./historyRefs";
 
-/** Row padding plus the chevron column; file rows start where the subject does. */
-const SUBJECT_OFFSET = 30;
+/** Padding, both gaps and the chevron; file rows start where the subject does. */
+const SUBJECT_OFFSET = 24;
 
 /** Matches the server's default page size so "load more" can derive the cursor. */
 const PAGE_SIZE = 50;
@@ -116,18 +116,40 @@ export function GitHistoryList({
                 type="button"
                 aria-expanded={open}
                 onClick={() => toggle(item.hash)}
-                className="flex w-full items-stretch gap-1.5 rounded px-1.5 text-left hover:bg-surface-2"
+                className={`relative flex w-full items-stretch gap-1 rounded px-1.5 text-left ${
+                  open ? "bg-accent-soft" : "hover:bg-surface-2"
+                }`}
               >
+                {/* A 2px rail in the gutter marks the open commit without stealing width. */}
+                {open ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-y-0 left-0 w-0.5 rounded-full bg-accent"
+                  />
+                ) : null}
                 {graphRow ? <GitGraphCell row={graphRow} lanes={graph.lanes} /> : null}
                 {open ? (
-                  <ChevronDown size={12} className="mt-2 shrink-0 text-ink-3" />
+                  <ChevronDown size={10} className="mt-2 shrink-0 text-ink-3" />
                 ) : (
-                  <ChevronRight size={12} className="mt-2 shrink-0 text-ink-3" />
+                  <ChevronRight size={10} className="mt-2 shrink-0 text-ink-3" />
                 )}
                 <span className="min-w-0 flex-1 py-1.5">
-                  {/* The subject keeps every pixel the refs do not need. */}
+                  {/* The graph, one chip and a merge icon frame the subject. */}
                   <span className="flex min-w-0 items-center gap-1">
-                    <span className="min-w-0 flex-1 truncate text-[11px] text-ink-2">
+                    {merge ? (
+                      <span
+                        data-testid="commit-merge"
+                        title="合并提交"
+                        className="shrink-0 text-ink-3"
+                      >
+                        <GitMerge size={10} aria-hidden="true" />
+                        <span className="sr-only">合并提交</span>
+                      </span>
+                    ) : null}
+                    <span
+                      className="min-w-0 flex-1 truncate text-[11px] text-ink"
+                      title={item.subject}
+                    >
                       {item.subject}
                     </span>
                     {refs.shown.map((ref) => (
@@ -136,8 +158,8 @@ export function GitHistoryList({
                         title={ref}
                         className={
                           ref.startsWith("HEAD -> ")
-                            ? "max-w-[72px] shrink-0 truncate rounded bg-accent-soft px-1 text-[9px] text-accent"
-                            : "max-w-[72px] shrink-0 truncate rounded border border-line bg-surface-2 px-1 text-[9px] text-ink-3"
+                            ? "max-w-[88px] shrink-0 truncate rounded bg-accent-soft px-1 text-[9px] text-accent"
+                            : "max-w-[88px] shrink-0 truncate rounded border border-line px-1 text-[9px] text-ink-3"
                         }
                       >
                         {ref}
@@ -146,7 +168,7 @@ export function GitHistoryList({
                     {refs.hidden.length ? (
                       <span
                         title={refs.hidden.join(", ")}
-                        className="shrink-0 rounded border border-line px-1 text-[9px] text-ink-3"
+                        className="shrink-0 text-[9px] text-ink-3"
                       >
                         +{refs.hidden.length}
                         <span className="sr-only">
@@ -155,23 +177,18 @@ export function GitHistoryList({
                       </span>
                     ) : null}
                   </span>
-                  {/* Metadata is its own line so badges never squeeze the subject. */}
+                  {/* Metadata is quiet: hash, author, time. Nothing here needs a badge. */}
                   <span
                     data-testid="commit-meta"
-                    className="flex min-w-0 items-center gap-1.5 text-[9.5px] text-ink-3"
+                    className="flex min-w-0 items-center gap-1 text-[10.5px] text-ink-3"
                   >
                     <span className="shrink-0 font-mono">{item.shortHash}</span>
+                    <span aria-hidden="true" className="shrink-0">
+                      ·
+                    </span>
                     <span className="min-w-0 truncate">{item.author}</span>
-                    {merge ? (
-                      <span
-                        title="合并提交"
-                        className="flex shrink-0 items-center gap-0.5 text-[9px] text-ink-3"
-                      >
-                        <GitMerge size={9} /> 合并
-                      </span>
-                    ) : null}
                     <span
-                      className="ml-auto shrink-0"
+                      className="ml-auto shrink-0 tabular-nums"
                       title={new Date(item.timestamp).toLocaleString("zh-CN")}
                     >
                       {relativeTime(item.timestamp)}

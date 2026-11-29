@@ -247,7 +247,11 @@ test("browses read-only history and opens a revision diff beside the worktree di
     const history = historyPanel.getByRole("list", { name: "提交历史" });
     await expect(history.getByText("Merge branch 'feat'")).toBeVisible({ timeout: 15000 });
     await expect(history.getByText("main changes a")).toBeVisible();
-    await expect(history.getByText("合并")).toBeVisible();
+    // The merge marker is an icon now; its meaning lives in the tooltip and the
+    // screen-reader text instead of taking a labelled slot from the metadata.
+    const mergeBadge = history.getByTestId("commit-merge");
+    await expect(mergeBadge).toHaveCount(1);
+    await expect(mergeBadge).toHaveAttribute("title", "合并提交");
 
     // The fixture is merge + main + feat + initial, so the graph needs exactly
     // two lanes and the merge opens both of them from lane 0.
