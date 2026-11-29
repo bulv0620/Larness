@@ -324,13 +324,14 @@
 .file-tree-toolbar::before {
   content: "";
   position: absolute;
-  inset: 0 0 -8px -12px;
+  /* Flush with the bar on both sides: the scroll container clips anything wider,
+     which would square off a rounded corner. */
+  inset: 0 0 -8px;
   z-index: -1;
   pointer-events: none;
+  border-radius: 8px;
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
-  mask-image:
-    linear-gradient(to right, transparent, black 16px),
-    linear-gradient(to bottom, black 75%, transparent);
-  mask-composite: intersect;
+  /* The bar now spans the panel, so only the bottom edge needs to fade. */
+  mask-image: linear-gradient(to bottom, black 75%, transparent);
 }

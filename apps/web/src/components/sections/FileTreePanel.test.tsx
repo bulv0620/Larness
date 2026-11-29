@@ -11,7 +11,12 @@ import { FileTreePanel } from "./FileTreePanel";
 vi.mock("@/features/files/useFileWatch", () => ({ useFileWatch: vi.fn() }));
 vi.mock("@/lib/queries", async (original) => ({
   ...(await original<typeof import("@/lib/queries")>()),
-  useSnapshot: () => ({ data: { sessions: [] } }),
+  useSnapshot: () => ({
+    data: {
+      projects: [{ id: "p1", name: "alpha-project" }],
+      sessions: [{ id: "ses_1", title: "审批流", workspaceKind: "session" }],
+    },
+  }),
 }));
 vi.mock("@/features/files/api", { spy: true });
 
@@ -25,7 +30,7 @@ beforeEach(() => {
   vi.mocked(api.listDirectory).mockReset();
 });
 
-function tree(projectId: string) {
+function tree(projectId: string | null) {
   return (
     <QueryClientProvider client={queryClient}>
       <div data-file-tree-scroll>
@@ -34,6 +39,40 @@ function tree(projectId: string) {
     </QueryClientProvider>
   );
 }
+
+it("labels the toolbar with the scope and the selected path", async () => {
+  const deep = {
+    path: "apps/web/src/components/sections/FileTreePanel.tsx",
+    name: "FileTreePanel.tsx",
+    type: "file",
+  } as const;
+  vi.mocked(api.listDirectory).mockResolvedValue({
+    revision,
+    items: [deep],
+    nextCursor: null,
+  });
+  render(tree("p1"));
+  const label = await screen.findByTestId("file-tree-scope");
+  expect(label).toHaveTextContent("alpha-project");
+  expect(label).toHaveAttribute("title", "alpha-project");
+
+  fireEvent.click(await screen.findByRole("button", { name: "打开文件 FileTreePanel.tsx" }));
+  expect(label).toHaveTextContent("…/sections/FileTreePanel.tsx");
+  expect(label).toHaveAttribute("title", deep.path);
+  // A label is not a control: it must stay out of the tab order.
+  expect(label).not.toHaveAttribute("tabindex");
+
+  // The row menu still copies; the toolbar no longer duplicates it.
+  expect(screen.queryByRole("button", { name: "复制相对路径" })).toBeNull();
+});
+
+it("falls back to the session title for a session workspace", async () => {
+  vi.mocked(api.listDirectory).mockResolvedValue({ revision, items: [], nextCursor: null });
+  useNavigationStore.setState({ sessionId: "ses_1" });
+  render(tree(null));
+  expect(await screen.findByTestId("file-tree-scope")).toHaveTextContent("审批流");
+  useNavigationStore.setState({ sessionId: "" });
+});
 
 it("reveals a file beyond the first page and keeps expansion scoped to the project", async () => {
   vi.mocked(api.listDirectory).mockImplementation(async (_scope, path, cursor) => ({

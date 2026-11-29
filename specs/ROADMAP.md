@@ -861,6 +861,19 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 全绿）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（合并图标按 `data-testid`、行高与轨道几何保留）。提交前一次较早全量里 server `m2-poc` 原生 watcher 用例超时，单文件复跑 4/4 通过、末次全量亦全绿。见 [tasks](119-history-row-density/tasks.md#验收记录)。
 
+### 8.44 发布后：文件树工具行作用域标签与毛玻璃圆角（120，FH-1～FH-4 done，待人类验收）
+
+用户附截图反馈文件树「左上角有点空」：工具行只有右对齐的图标组，340px 侧栏里左侧约 179px 全空。本切片采用方案 A——工具行铺满，左侧显示作用域标签（未选中 = 项目名 / 会话标题 / 默认工作区，选中 = 缩短后的路径尾部，`title` 给完整值），高度 36 → 32px，删除与行菜单重复的「复制相对路径」；随后按用户追加要求把毛玻璃背景改为 8px 圆角，并同步 `inset` 左右归零，否则溢出部分会被滚动容器裁成直边。Demo 模式补同样的工具行。只改前端渲染与样式，无接口、数据库、持久化变更。规格见 [120](120-file-tree-scope-header/spec.md)，技术方案见 [plan](120-file-tree-scope-header/plan.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| FH-1 | [`shortenPath` 纯函数与单测](120-file-tree-scope-header/tasks.md#fh-1-shortenpath-纯函数与单测) | 114 done | `done` |
+| FH-2 | [工具行作用域标签与按钮组重构](120-file-tree-scope-header/tasks.md#fh-2-工具行作用域标签与按钮组重构) | FH-1 | `done` |
+| FH-3 | [Demo 对齐、scroll-pt 与毛玻璃圆角](120-file-tree-scope-header/tasks.md#fh-3-demo-对齐scroll-pt-与毛玻璃圆角) | FH-2 | `done` |
+| FH-4 | [契约同步与整仓验证](120-file-tree-scope-header/tasks.md#fh-4-契约同步与整仓验证) | FH-3 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 837 文件；server 195 文件 / 1083 通过 / 15 跳过；web 61 文件 / 385 项）、`pnpm build`、`pnpm test:e2e demo.spec.ts` 19/19（含标签、32px 高度、四角圆角与 `left: 0px` 断言）。`e2e-auth/files.spec.ts` 的工具行断言因该 spec 仍被 114 / 115 的过期断言挡住（Q-108），未纳入本切片。见 [tasks](120-file-tree-scope-header/tasks.md#验收记录)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

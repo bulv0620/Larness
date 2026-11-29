@@ -1,11 +1,10 @@
-import type { FileAction, FileScope } from "@larness/shared";
+import type { FileAction, FileScope, GatewaySnapshot } from "@larness/shared";
 import { cn, ErrorMessage } from "@larness/ui";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
-  Copy,
   FilePlus2,
   Folder,
   FolderPlus,
@@ -29,11 +28,12 @@ import {
   MoveFileDialog,
 } from "@/features/files/FileTreeActions";
 import { FileTypeIcon } from "@/features/files/FileTypeIcon";
+import { shortenPath } from "@/features/files/pathLabel";
 import { useFileWatch } from "@/features/files/useFileWatch";
 import { ApiError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { queryClient, useSnapshot } from "@/lib/queries";
-import { activeWorkspaceScope } from "@/lib/workspaceScope";
+import { activeWorkspaceScope, unassignedWorkspaceLabel } from "@/lib/workspaceScope";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { DemoFileTreePanel } from "./DemoFileTreePanel";
@@ -60,10 +60,37 @@ export function FileTreePanel({
   const { data } = useSnapshot();
   if (USE_MOCKS) return <DemoFileTreePanel projectId={projectId} />;
   const scope = activeWorkspaceScope(projectId, sessionId, data.sessions);
-  return <RealFileTree key={scopeId(scope)} scope={scope} onQuickOpen={onQuickOpen} />;
+  return (
+    <RealFileTree
+      key={scopeId(scope)}
+      scope={scope}
+      label={scopeLabel(scope, sessionId, data)}
+      onQuickOpen={onQuickOpen}
+    />
+  );
 }
 
-function RealFileTree({ scope, onQuickOpen }: { scope: FileScope; onQuickOpen?: () => void }) {
+/**
+ * Name the workspace the tree is scoped to. The toolbar shows it while no row is
+ * selected, which used to be the emptiest spot of the resource sidebar.
+ */
+function scopeLabel(scope: FileScope, sessionId: string, snapshot: GatewaySnapshot) {
+  if ("projectId" in scope)
+    return snapshot.projects.find((project) => project.id === scope.projectId)?.name ?? "";
+  if ("sessionId" in scope)
+    return snapshot.sessions.find((session) => session.id === scope.sessionId)?.title ?? "";
+  return unassignedWorkspaceLabel(sessionId, snapshot.sessions);
+}
+
+function RealFileTree({
+  scope,
+  label,
+  onQuickOpen,
+}: {
+  scope: FileScope;
+  label: string;
+  onQuickOpen?: () => void;
+}) {
   const id = scopeId(scope);
   const treeWidth = useNavigationStore((state) => state.resourceWidth);
   const expanded = useNavigationStore((state) => state.expandedFileDirectories[id] ?? root);
@@ -368,72 +395,75 @@ function RealFileTree({ scope, onQuickOpen }: { scope: FileScope; onQuickOpen?: 
     }
   };
 
+  // A selected row names itself; otherwise the toolbar names the workspace.
+  const selectedPath = selected && selected !== "." ? selected : null;
+  const scopeTitle = selectedPath ?? label;
+
   return (
     <div className="p-1.5 text-[11px] text-ink-2">
       <div
         role="toolbar"
         aria-label="文件操作"
-        className="file-tree-toolbar sticky top-0 isolate z-10 -mt-1.5 -mr-1.5 mb-1 ml-auto flex w-fit min-h-9 items-center gap-0.5 px-1.5"
+        data-testid="file-tree-header"
+        className="file-tree-toolbar sticky top-0 isolate z-10 -mt-1.5 -mr-1.5 -ml-1.5 mb-1 flex min-h-8 items-center gap-1 px-1.5"
       >
-        <button
-          type="button"
-          aria-label="新建文件"
-          title="新建文件"
-          disabled={busy}
-          className="rounded p-1.5 hover:bg-surface-2"
-          onPointerDown={rememberScroll}
-          onClick={() => startCreate("createFile")}
+        {/* Left-aligned so the sticky row is not an empty strip above the tree. */}
+        <span
+          data-testid="file-tree-scope"
+          title={scopeTitle}
+          className="min-w-0 flex-1 truncate pl-1.5 text-[10.5px] text-ink-3"
         >
-          <FilePlus2 size={13} />
-        </button>
-        <button
-          type="button"
-          aria-label="新建目录"
-          title="新建目录"
-          disabled={busy}
-          className="rounded p-1.5 hover:bg-surface-2"
-          onPointerDown={rememberScroll}
-          onClick={() => startCreate("createDirectory")}
-        >
-          <FolderPlus size={13} />
-        </button>
-        {onQuickOpen ? (
+          {selectedPath ? shortenPath(selectedPath) : label}
+        </span>
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
-            aria-label="快速打开文件"
-            aria-keyshortcuts="Meta+P Control+P"
-            title="快速打开文件（⌘P / Ctrl+P）"
+            aria-label="新建文件"
+            title="新建文件"
+            disabled={busy}
             className="rounded p-1.5 hover:bg-surface-2"
-            onClick={onQuickOpen}
+            onPointerDown={rememberScroll}
+            onClick={() => startCreate("createFile")}
           >
-            <Search size={13} />
+            <FilePlus2 size={13} />
           </button>
-        ) : null}
-        <button
-          type="button"
-          aria-label="复制相对路径"
-          title="复制相对路径"
-          disabled={!selected}
-          className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
-          onClick={() => {
-            if (selected) void copyPath(selected);
-          }}
-        >
-          <Copy size={13} />
-        </button>
-        <button
-          type="button"
-          aria-label="全部折叠"
-          title="全部折叠"
-          disabled={expanded.length === 1}
-          className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
-          onClick={() => {
-            if (selected?.includes("/")) setSelected(null);
-            useNavigationStore.getState().setExpandedFileDirectories(id, root);
-          }}
-        >
-          <ChevronsDownUp size={13} />
-        </button>
+          <button
+            type="button"
+            aria-label="新建目录"
+            title="新建目录"
+            disabled={busy}
+            className="rounded p-1.5 hover:bg-surface-2"
+            onPointerDown={rememberScroll}
+            onClick={() => startCreate("createDirectory")}
+          >
+            <FolderPlus size={13} />
+          </button>
+          {onQuickOpen ? (
+            <button
+              type="button"
+              aria-label="快速打开文件"
+              aria-keyshortcuts="Meta+P Control+P"
+              title="快速打开文件（⌘P / Ctrl+P）"
+              className="rounded p-1.5 hover:bg-surface-2"
+              onClick={onQuickOpen}
+            >
+              <Search size={13} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            aria-label="全部折叠"
+            title="全部折叠"
+            disabled={expanded.length === 1}
+            className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
+            onClick={() => {
+              if (selected?.includes("/")) setSelected(null);
+              useNavigationStore.getState().setExpandedFileDirectories(id, root);
+            }}
+          >
+            <ChevronsDownUp size={13} />
+          </button>
+        </div>
       </div>
       <ErrorMessage
         message={

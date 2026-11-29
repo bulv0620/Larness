@@ -116,6 +116,7 @@
 - [117 历史列表行布局：去掉异常行高与 ref 干扰](117-history-row-layout/spec.md)（done）
 - [118 展开提交时泳道线连续](118-expanded-row-lanes/spec.md)（done）
 - [119 历史行信息密度重排](119-history-row-density/spec.md)（done）
+- [120 文件树工具行作用域标签与毛玻璃圆角](120-file-tree-scope-header/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 

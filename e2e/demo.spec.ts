@@ -76,6 +76,28 @@ test.describe("Larness S0 视觉 Demo", () => {
     await expect(page.getByRole("button", { name: "添加上下文" })).toHaveCount(0);
 
     const tree = page.getByLabel("项目资源", { exact: true });
+    // The toolbar now names the scope on the left instead of leaving it empty.
+    const scope = tree.getByTestId("file-tree-scope");
+    await expect(scope).toHaveText("larness-web");
+    const toolbar = tree.getByTestId("file-tree-header");
+    const toolbarBox = await toolbar.boundingBox();
+    expect(Math.round(toolbarBox?.height ?? 0)).toBe(32);
+    // The frosted glass is a rounded card: no sharp corners, and it must align
+    // with the bar so the scroll container cannot clip a rounded side.
+    const glass = await toolbar.evaluate((element) => {
+      const style = getComputedStyle(element, "::before");
+      return {
+        radii: [
+          style.borderTopLeftRadius,
+          style.borderTopRightRadius,
+          style.borderBottomLeftRadius,
+          style.borderBottomRightRadius,
+        ].map(Number.parseFloat),
+        left: style.left,
+      };
+    });
+    expect(glass.radii.every((radius) => radius >= 6)).toBe(true);
+    expect(glass.left).toBe("0px");
     await tree.getByText("apps", { exact: true }).click();
     await expect(tree.getByText("AppShell.tsx", { exact: true })).toHaveCount(0);
     await tree.getByText("apps", { exact: true }).click();
