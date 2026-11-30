@@ -1,0 +1,124 @@
+import type { ErrorItem, MessageItem } from "@larness/shared";
+import { cn } from "@larness/ui";
+
+type SettledOutcome = MessageItem["turnOutcome"];
+
+/**
+ * Only a failure is an incident. An interruption comes from outside the
+ * conversation and a stop is the press the user just made, so both take the
+ * neutral fill the plan card already uses; a failed turn is the only one that
+ * spends the red tint.
+ */
+type NoticeTone = "neutral" | "danger";
+
+interface NoticeCopy {
+  /** What happened, in one short phrase. */
+  label: string;
+  /** Why it happened: the stored cause, or the provider's own detail. */
+  reason?: string;
+  /** Stable error code from `turn.failed`, shown in mono ahead of the detail. */
+  code?: string;
+  tone: NoticeTone;
+}
+
+/**
+ * The reducer stores the cause rather than a full sentence, so the header can
+ * say what happened and the body only has to explain why.
+ * `PROVIDER_UNAVAILABLE: provider request timed out` keeps its code, which is
+ * the useful half when the provider message is a wall of text.
+ */
+function failureCopy(message: string): NoticeCopy {
+  const match = /^([A-Z][A-Z0-9_]*):\s*([\s\S]+)$/.exec(message);
+  if (match === null) return { label: "执行失败", reason: message, tone: "danger" };
+  return { label: "执行失败", code: match[1], reason: match[2], tone: "danger" };
+}
+
+/**
+ * Client-level errors are written as `发送失败：<detail>` by the store. Split
+ * the prefix off when it reads as one, so the card keeps the same shape as
+ * server-side notices; anything else stays a single line.
+ */
+function clientCopy(message: string): NoticeCopy {
+  const index = message.indexOf("：");
+  if (index < 2 || index > 6 || index === message.length - 1) {
+    return { label: message, tone: "danger" };
+  }
+  return { label: message.slice(0, index), reason: message.slice(index + 1), tone: "danger" };
+}
+
+function describe(item: ErrorItem, outcome: SettledOutcome): NoticeCopy {
+  // A client-level error has no turn slice and states its own condition; it
+  // must not inherit the slice's outcome wording.
+  if (item.turnId === undefined) return clientCopy(item.message);
+  if (outcome === "interrupted") {
+    return { label: "上次执行被中断", reason: item.message || undefined, tone: "neutral" };
+  }
+  if (outcome === "cancelled") return { label: item.message, tone: "neutral" };
+  return failureCopy(item.message);
+}
+
+/**
+ * A settled turn closes the step, it does not open a document: the notice is a
+ * small block that hugs its own text instead of a full-width band, so it reads
+ * as one more record in the turn. A notice without an error code stays a single
+ * sentence with the retry at the end of it; only a failed turn spends a second
+ * row on the machine code. Still `role="alert"` and still in the document flow:
+ * a settled turn is region state, not a transient toast.
+ */
+export function SettleNotice({
+  item,
+  turnOutcome,
+  onRetry,
+}: {
+  item: ErrorItem;
+  turnOutcome?: SettledOutcome;
+  onRetry?: () => void;
+}) {
+  const notice = describe(item, turnOutcome);
+  // A code already owns the second row, so keep the reason there with it; a
+  // reason on its own rides along in the sentence instead of doubling the card.
+  const inlineReason = notice.code === undefined ? notice.reason : undefined;
+  return (
+    <div
+      role="alert"
+      data-testid="timeline-error"
+      data-tone={notice.tone}
+      className={cn(
+        "mb-2 w-fit min-w-0 max-w-full rounded-lg px-2.5 py-1.5 text-[12px] leading-5 text-ink-2 sm:max-w-[22rem]",
+        notice.tone === "danger" ? "bg-danger/[0.045]" : "bg-surface-3",
+      )}
+    >
+      <p className="min-w-0 [overflow-wrap:anywhere]">
+        <span className="text-ink">{notice.label}</span>
+        {inlineReason === undefined ? null : (
+          <>
+            <span aria-hidden="true" className="text-ink-3">
+              {" · "}
+            </span>
+            <span className="text-ink-3">{inlineReason}</span>
+          </>
+        )}
+        {onRetry === undefined ? null : (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="ml-2 align-baseline text-[11px] text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            重试
+          </button>
+        )}
+      </p>
+      {notice.code === undefined ? null : (
+        <p className="mt-0.5 min-w-0 text-[11.5px] leading-[1.5] text-ink-3 [overflow-wrap:anywhere]">
+          <span className="font-mono">{notice.code}</span>
+          {notice.reason === undefined ? null : (
+            <>
+              <span aria-hidden="true"> · </span>
+              {notice.reason}
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}

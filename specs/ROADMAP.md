@@ -909,7 +909,19 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | 123-2 | [错误卡片与继续入口下线](123-interrupted-as-error/tasks.md#123-2-错误卡片与继续入口下线) | 123-1 | `done` |
 | 123-3 | [ADR / 契约同步与整仓门禁](123-interrupted-as-error/tasks.md#123-3-adr--契约同步与整仓门禁) | 123-2 | `done` |
 
-**门禁**：`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增 2 项中断用例与 1 项 reducer 用例先红后绿，删除只覆盖已下线动作的 late-resume 用例。见 [tasks](123-interrupted-as-error/tasks.md#验收记录)。
+**门禁**：`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增 2 项中断用例与 1 项 reducer 用例先红后绿，删除只覆盖已下线动作的 late-resume 用例。见 [tasks](123-interrupted-as-error/tasks.md#验收记录)。终态卡片的描边视觉已由 [124](124-settled-notice-card/spec.md) 取代，语义不变。
+
+### 8.48 发布后：终态提示改为左侧淡色小卡片（124，2026-11-30 实现完成，待人类复核观感）
+
+123 交付的 `rounded-xl border-danger/30 bg-surface` 错误卡片被用户判为「还是不是很好看」。逐轮定位到四个问题：盒子是时间线里的第四种容器语言；定宽 + `flex-1` 把重试推到 300px 之外，读起来像表格行；近白胶囊在淡底上没有轮廓；用户亲手按的停止与服务重启都被涂成危险色，12px 中文加 `font-medium` 也偏粗。经三轮实机反馈（收尾行 → 左侧淡红卡片 → 收敛）改为：新增 `SettleNotice.tsx`，`w-fit` 贴合文本、`rounded-lg` 无边框无阴影、无图标、重试为句中 `text-accent` 行内动作，只有带错误码的失败才占第二行；语气上仅 `turn.failed` 与客户端错误用 `bg-danger/[0.045]`，`turn.interrupted` / `turn.cancelled` 用中性 `bg-surface-3`；`eventReducer` 的 `turn.interrupted` 只存原因「服务重启或退出」，「上次执行被中断」由视图拼接。只改 Web 渲染层，切片归属与重试语义不变，无接口、事件、数据库或恢复语义变更，见 [124 spec](124-settled-notice-card/spec.md)、[tasks](124-settled-notice-card/tasks.md)、[ADR-079 修订](../../docs/adr/ADR-079-interrupted-as-error.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| 124-1 | [卡片用例改写](124-settled-notice-card/tasks.md#124-1-卡片用例改写) | 123 done | `done` |
+| 124-2 | [SettleNotice 抽取与三态语气](124-settled-notice-card/tasks.md#124-2-settlenotice-抽取与三态语气) | 124-1 | `done` |
+| 124-3 | [ADR 修订、文档收口与整仓门禁](124-settled-notice-card/tasks.md#124-3-adr-修订文档收口与整仓门禁) | 124-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 850 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build` 通过、`pnpm test:e2e` 26/26；用例随三轮视觉调整同步改写，未新增 E2E，未做像素级比对。见 [tasks](124-settled-notice-card/tasks.md#验收记录)。
 
 ## 9. 门禁
 

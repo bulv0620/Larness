@@ -845,7 +845,7 @@ it("shows Thinking... without rendering reasoning text", () => {
   expect(screen.queryByText("先分析目录结构。")).toBeNull();
 });
 
-it("presents an interrupted turn as a retryable error instead of a resume entry", () => {
+it("settles an interrupted turn with a neutral line that carries the retry", () => {
   useTimelineStore.setState({
     items: [
       {
@@ -861,7 +861,7 @@ it("presents an interrupted turn as a retryable error instead of a resume entry"
         id: "interrupted_turn-1",
         kind: "error",
         turnId: "turn-1",
-        message: "上次执行被中断（服务重启或退出）。",
+        message: "服务重启或退出",
         createdAt: 2,
       },
     ],
@@ -873,8 +873,17 @@ it("presents an interrupted turn as a retryable error instead of a resume entry"
   expect(screen.queryByRole("button", { name: "确认继续" })).toBeNull();
   const notice = screen.getByRole("alert");
   expect(notice).toHaveAttribute("data-testid", "timeline-error");
-  expect(notice).toHaveTextContent("上次执行被中断（服务重启或退出）。");
+  // What happened and why are separate nodes, so the copy cannot drift apart.
+  expect(within(notice).getByText("上次执行被中断")).toBeTruthy();
+  expect(within(notice).getByText("服务重启或退出")).toBeTruthy();
+  // The notice hugs its own sentence instead of stretching to a fixed width
+  // with the retry pushed to the far edge of the card.
+  expect(notice).toHaveAttribute("data-tone", "neutral");
+  expect(notice.className).toContain("bg-surface-3");
+  expect(notice.className).toContain("w-fit");
+  expect(notice.className).toContain("sm:max-w-[22rem]");
   expect(within(notice).getByRole("button", { name: "重试" })).toBeTruthy();
+  expect(within(notice).getByRole("button", { name: "重试" }).className).toContain("text-accent");
 });
 
 it("retries the interrupted slice's own input", () => {
@@ -895,7 +904,7 @@ it("retries the interrupted slice's own input", () => {
         id: "interrupted_turn-1",
         kind: "error",
         turnId: "turn-1",
-        message: "上次执行被中断（服务重启或退出）。",
+        message: "服务重启或退出",
         createdAt: 2,
       },
     ],
@@ -944,10 +953,14 @@ it("presents a manually stopped turn with the failure effect", () => {
 
   // The settled summary says Failed, exactly like a failed turn.
   expect(screen.getByRole("button", { name: /执行过程 · Failed/ })).toBeTruthy();
-  // The stop notice keeps its wording and shares the error card with failures.
+  // The stop notice keeps its wording, but the user pressed stop: the card
+  // stays neutral instead of spending the failure tint on their own action.
   const notice = screen.getByText("已停止当前执行。").closest('[data-testid="timeline-error"]');
   expect(notice?.getAttribute("role")).toBe("alert");
-  expect(notice?.className).toContain("border-danger/30");
+  expect(notice?.getAttribute("data-tone")).toBe("neutral");
+  expect(notice?.className).toContain("bg-surface-3");
+  expect(notice?.className).not.toContain("bg-danger");
+  expect(notice?.className).not.toContain("border");
   expect(screen.queryByRole("button", { name: "继续这个任务" })).toBeNull();
   expect(within(notice as HTMLElement).getByRole("button", { name: "重试" })).toBeTruthy();
 });
@@ -976,8 +989,15 @@ it("keeps the retry entry when a turn failed", () => {
 
   render(<Timeline />);
 
-  expect(screen.getByText(/provider request timed out/)).toBeTruthy();
-  expect(screen.getByRole("button", { name: "重试" })).toBeTruthy();
+  const notice = screen.getByRole("alert");
+  // Only a real failure spends the red tint; the machine code drops to the body
+  // row so the provider's long message stops competing with the verdict.
+  expect(notice).toHaveAttribute("data-tone", "danger");
+  expect(notice.className).toContain("bg-danger/[0.045]");
+  expect(within(notice).getByText("执行失败")).toBeTruthy();
+  expect(within(notice).getByText("PROVIDER_UNAVAILABLE")).toBeTruthy();
+  expect(within(notice).getByText(/provider request timed out/)).toBeTruthy();
+  expect(within(notice).getByRole("button", { name: "重试" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "继续这个任务" })).toBeNull();
 });
 

@@ -48,6 +48,7 @@ import { Toast } from "@larness/ui";
 - **数据内容**：任务运行 `errorMessage`、服务 `reasonCode`、文件冲突提示等属于记录或状态，不是操作反馈。
 - **持久安全提示**：例如截图输入不被当前模型支持、审批已过期等需要持续可见的区域说明。
 - **会话内轻量开关反馈**：输入框上方的模型切换、思考强度与联网搜索开关，沿用 Composer 上方的 10.5px 小字浮标（`absolute bottom-full`，4 秒后自动消失）。动作就发生在输入框内，视口顶部的 Toast 距离过远且会打断连续调整；不要迁到 Toast，也不要扩大成占位提示条。
+- **时间线终态提示**：中断 / 失败 / 手动停止是 Turn 的结算记录（`apps/web/src/features/chat/SettleNotice.tsx`），渲染为左侧 `w-fit` 淡色小卡片，`role="alert"` 留在文档流内，重试是句中行内动作。不要改成 Toast（会消失、无法回看），也不要改成整行横幅或描边盒子；失败用 `bg-danger/[0.045]`，中断与停止用 `bg-surface-3`（用户按下的停止不是事故）。
 
 判断标准：提示是否由一次用户动作产生、完成后即可消失？是则用 Toast；否则留在区域内。
 
@@ -76,3 +77,4 @@ import { Toast } from "@larness/ui";
 - 2026-11-20：把联网搜索弹窗的局部 `Toast` 与 `ErrorMessage` 合并为 `@larness/ui` 的单一 `Toast`；`ErrorMessage` 变为 `error` 别名。
 - 同日把终端打开结果、文件结果变化、配对错误、移动目录错误与快速打开搜索错误从行内提示迁到顶部 Toast；按人工验收反馈，模型切换与联网搜索开关保留输入框上方小字。
 - 2026-11-23：修复提示被顶栏遮挡（附件数量超限报错）。提示改为经 portal 渲染进 body 级提示层，层级提到 `z-[360]` 并下移到顶栏之下；弹窗内提示由 `DialogContent` 的 `ToastHost` 承载。回归用例：`apps/web/src/components/common/Toast.test.tsx` 的 `stacking` 用例。
+- 2026-11-30：123 把时间线终态提示从 2px 左边框小字条改为 `Toast` 同款描边卡片；124 当日又按实机反馈收敛为 `SettleNotice` 的 `w-fit` 淡色小卡片（无边框、无图标、行内重试，失败淡红 / 中断与停止中性），并把该形态写入 §3 的区域状态清单。

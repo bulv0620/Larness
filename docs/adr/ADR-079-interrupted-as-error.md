@@ -2,7 +2,7 @@
 
 - 状态：**accepted（2026-11-30）**
 - 批准记录：2026-11-30 用户按真实使用路径报告「继续失败：this turn has no recoverable progress to carry over」，提出取消「继续这个任务」入口、统一为报错 + 重试，并指出错误与重试样式与现有画风割裂。Larness 给出根因与取舍后，用户选择：**移除 UI 入口、保留 API**、**错误卡片式**、**本切片不扩事实提取**。
-- 关联：[ADR-058](ADR-058-turn-recovery-retention.md)（被本 ADR 部分取代）、[ADR-059](ADR-059-long-task-budget-and-continuation.md)、[071 Turn 恢复](../../specs/071-turn-recovery/spec.md)、[111 手动停止按失败效果呈现](../../specs/111-manual-stop-failure/spec.md)、[122 继续后的终态提示与重试语义](../../specs/122-turn-slice-notices/spec.md)、[123 spec](../../specs/123-interrupted-as-error/spec.md)、[统一消息反馈](../architecture/ui-feedback.md)。
+- 关联：[ADR-058](ADR-058-turn-recovery-retention.md)（被本 ADR 部分取代）、[ADR-059](ADR-059-long-task-budget-and-continuation.md)、[071 Turn 恢复](../../specs/071-turn-recovery/spec.md)、[111 手动停止按失败效果呈现](../../specs/111-manual-stop-failure/spec.md)、[122 继续后的终态提示与重试语义](../../specs/122-turn-slice-notices/spec.md)、[123 spec](../../specs/123-interrupted-as-error/spec.md)、[124 spec](../../specs/124-settled-notice-card/spec.md)（修订第 5、6 条的呈现方式）、[统一消息反馈](../architecture/ui-feedback.md)。
 
 ## 背景
 
@@ -50,3 +50,13 @@ ADR-058 决策 1/2 让「中断 Turn」通过 `POST /api/turns/:id/resume` 新�
 
 - 是否彻底移除恢复接口与模块：保留到有明确替代需求时再决策。
 - 是否扩大事实提取（`list_files` / `search_code` 等只读工具）：与 checkpoint 预算一起另起切片评估。
+
+## 修订（2026-11-30，124 切片）
+
+第 5、6 条只约束「终态提示是区域内状态、与失败 / 停止共用同一入口」这一层语义；本日实机反馈表明其具体呈现（描边卡片、危险色、图标、按钮式重试）与时间线割裂。经用户逐轮确认，呈现方式改为 [124](../../specs/124-settled-notice-card/spec.md) 的形态，**决策 1–4 与 7 不变**：
+
+1. **视觉（取代第 5 条的描边卡片描述）**：终态提示渲染为左对齐、贴合自身文本宽度的小卡片——`role="alert"`、`data-testid="timeline-error"`、`data-tone`、`mb-2 w-fit min-w-0 max-w-full rounded-lg px-2.5 py-1.5 text-[12px] leading-5`、`sm:max-w-[22rem]`，无边框、无阴影、无图标；重试是句中行内动作（`ml-2 text-[11px] text-accent hover:underline` 的 `button`），不再使用 `Button size="sm"`。仍留在文档流内，仍是区域状态而非 `Toast`。
+2. **语气（补充第 5 条）**：只有 `turn.failed` 与 `turnId` 缺失的客户端错误使用 `bg-danger/[0.045]`（`data-tone="danger"`）；`turn.interrupted` / `turn.cancelled` 使用 `bg-surface-3`（`data-tone="neutral"`）——用户按下的停止与服务重启都不属于需要红色的事件。
+3. **文案（修订第 6 条的承载方式）**：`eventReducer` 的 `turn.interrupted` 只存原因「服务重启或退出」，「上次执行被中断」由视图拼接，避免 reducer 与视图各写半句；`turn.cancelled` 仍为「已停止当前执行。」；`turn.failed` 仍保留错误码与消息，并在有错误码时把 `CODE · detail` 放到第二行。页面仍不混入服务端英文异常原文。
+
+验证与回滚：见 [124 tasks](../../specs/124-settled-notice-card/tasks.md#验收记录)；`git revert` 该提交即回到 123 的描边卡片，服务端与数据未变。

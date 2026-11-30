@@ -120,7 +120,7 @@
 - [121 Agent 询问用户与结构化回答](121-agent-user-input/spec.md)（done）
 - [122 继续后的终态提示与重试语义](122-turn-slice-notices/spec.md)（done）
 - [123 中断 Turn 统一为错误与重试](123-interrupted-as-error/spec.md)（done）
-- [122 继续后的终态提示与重试语义](122-turn-slice-notices/spec.md)（done）
+- [124 终态提示改为左侧淡色小卡片](124-settled-notice-card/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 

@@ -516,6 +516,7 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
             <TimelineItemView
               key={item.id}
               item={item}
+              turnOutcome={stateUser?.turnOutcome}
               onRetry={input === undefined ? undefined : () => void send(input)}
             />
           );

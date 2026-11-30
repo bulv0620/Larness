@@ -395,13 +395,13 @@ function reduceServerEvent(items: TimelineItem[], event: ServerEvent): TimelineI
       return upsert(items, error);
     }
     case "turn.interrupted": {
-      // The notice is the retry entry point now: it explains what happened
-      // instead of telling the user to resend what the button already sends.
+      // The timeline line already says the turn was interrupted, so the item
+      // only carries the reason it stopped being watched.
       return upsert(items, {
         id: `interrupted_${turnId}`,
         kind: "error",
         turnId,
-        message: "上次执行被中断（服务重启或退出）。",
+        message: "服务重启或退出",
         createdAt: event.timestamp,
       });
     }
