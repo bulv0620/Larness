@@ -899,6 +899,18 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增 4 项组件用例先红后绿，未新增 E2E，未做像素级比对。见 [tasks](122-turn-slice-notices/tasks.md#验收记录)。
 
+### 8.47 发布后：中断 Turn 统一为错误与重试（123，2026-11-30 实现完成，待人类复核）
+
+用户按真实路径遇到「继续失败：this turn has no recoverable progress to carry over」：`/resume` 要求从已持久化事件重建可恢复事实，而事实只覆盖 `read_file`、`run_command` 完成结果、`file.changed`、`tool.failed`、`plan.updated` 与资源目标；服务重启打断在飞行中的工具、或刚继续出来的 checkpoint Turn 再次被停，事实都为空，服务端以 409 透传英文原文。用户确认取消「继续这个任务」入口、统一为报错 + 重试，并要求统一错误 / 重试视觉。本切片移除继续条与二次确认、删除 `timelineStore.resumeTurn`（保留 `workspaceApi.resumeTurn` 与服务端接口），`visibleErrors` 不再隐藏最新切片的 `interrupted_<turnId>`，中断 / 失败 / 停止统一渲染为 `role="alert"` 错误卡片（`rounded-xl border-danger/30`、13px 图标、`Button size="sm"` 重试），重试仍按切片重发输入。`turn.interrupted` 文案改为「上次执行被中断（服务重启或退出）。」。只改 Web 渲染层，无接口、事件、数据库或恢复语义变更，见 [123 spec](123-interrupted-as-error/spec.md)、[plan](123-interrupted-as-error/plan.md)、[ADR-079](../../docs/adr/ADR-079-interrupted-as-error.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| 123-1 | [中断用例先红](123-interrupted-as-error/tasks.md#123-1-中断用例先红) | 122 done | `done` |
+| 123-2 | [错误卡片与继续入口下线](123-interrupted-as-error/tasks.md#123-2-错误卡片与继续入口下线) | 123-1 | `done` |
+| 123-3 | [ADR / 契约同步与整仓门禁](123-interrupted-as-error/tasks.md#123-3-adr--契约同步与整仓门禁) | 123-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增 2 项中断用例与 1 项 reducer 用例先红后绿，删除只覆盖已下线动作的 late-resume 用例。见 [tasks](123-interrupted-as-error/tasks.md#验收记录)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

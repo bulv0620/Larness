@@ -3,11 +3,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { turnState, useTimelineStore } from "@/stores/timelineStore";
 import { Timeline } from "./Timeline";
 
-vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/workspaceApi")>()),
-  resumeTurn: vi.fn(),
-}));
-
 const realSend = useTimelineStore.getState().send;
 
 beforeEach(() => {
@@ -412,7 +407,7 @@ it("hides a superseded slice's interrupted notice once the task continues", () =
         id: "interrupted_t1",
         kind: "error",
         turnId: "t1",
-        message: "执行已中断，请重新发送任务。",
+        message: "上次执行被中断（服务重启或退出）。",
         createdAt: 2,
       },
       {
@@ -432,7 +427,7 @@ it("hides a superseded slice's interrupted notice once the task continues", () =
   // slice may speak: the old interruption is already answered by continuing.
   expect(screen.getAllByLabelText("对话轮次")).toHaveLength(1);
   expect(screen.getByRole("button", { name: /执行过程 · Starting\.\.\./ })).toBeTruthy();
-  expect(screen.queryByText("执行已中断，请重新发送任务。")).toBeNull();
+  expect(screen.queryByText("上次执行被中断（服务重启或退出）。")).toBeNull();
   expect(screen.queryByRole("button", { name: "重试" })).toBeNull();
 });
 
@@ -452,7 +447,7 @@ it("keeps only the current slice's stop notice after stopping a continuation", (
         id: "interrupted_t1",
         kind: "error",
         turnId: "t1",
-        message: "执行已中断，请重新发送任务。",
+        message: "上次执行被中断（服务重启或退出）。",
         createdAt: 2,
       },
       {
@@ -487,7 +482,7 @@ it("keeps only the current slice's stop notice after stopping a continuation", (
   render(<Timeline />);
 
   expect(screen.getByText("已停止当前执行。")).toBeTruthy();
-  expect(screen.queryByText("执行已中断，请重新发送任务。")).toBeNull();
+  expect(screen.queryByText("上次执行被中断（服务重启或退出）。")).toBeNull();
   expect(screen.getAllByRole("button", { name: "重试" })).toHaveLength(1);
   expect(screen.getByRole("button", { name: /执行过程 · Failed/ })).toBeTruthy();
 });
@@ -511,7 +506,7 @@ it("retries the slice that stopped instead of the task's first prompt", () => {
         id: "interrupted_t1",
         kind: "error",
         turnId: "t1",
-        message: "执行已中断，请重新发送任务。",
+        message: "上次执行被中断（服务重启或退出）。",
         createdAt: 2,
       },
       {
@@ -541,6 +536,58 @@ it("retries the slice that stopped instead of the task's first prompt", () => {
   // facts instead of restarting from the task's original wording.
   expect(send).toHaveBeenCalledWith(resumedInput);
   expect(send).not.toHaveBeenCalledWith("原始任务");
+});
+
+it("retries a checkpoint slice that was interrupted again instead of resuming it", () => {
+  const send = vi.fn(async () => {});
+  useTimelineStore.setState({ send });
+  const resumedInput = checkpoint("跑完测试", 3);
+  useTimelineStore.setState({
+    items: [
+      {
+        id: "u1",
+        kind: "message",
+        role: "user",
+        text: "原始任务",
+        createdAt: 1,
+        turnId: "t1",
+        turnOutcome: "interrupted",
+      },
+      {
+        id: "interrupted_t1",
+        kind: "error",
+        turnId: "t1",
+        message: "上次执行被中断（服务重启或退出）。",
+        createdAt: 2,
+      },
+      {
+        id: "u2",
+        kind: "message",
+        role: "user",
+        text: resumedInput,
+        createdAt: 3,
+        turnId: "t2",
+        turnOutcome: "interrupted",
+      },
+      {
+        id: "interrupted_t2",
+        kind: "error",
+        turnId: "t2",
+        message: "上次执行被中断（服务重启或退出）。",
+        createdAt: 4,
+      },
+    ],
+  });
+
+  render(<Timeline />);
+
+  // A continuation stopped before it could rebuild facts has nothing for the
+  // server to resume, so the slice is retried with the checkpoint it already
+  // carries instead of offering a resume that would answer 409.
+  expect(screen.getAllByText("上次执行被中断（服务重启或退出）。")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(resumedInput);
 });
 
 it("keeps a client-level error and retries the latest slice", () => {

@@ -106,18 +106,16 @@ function activeGroupOf(groups: TurnGroup[], activeTurnId: string | null): TurnGr
  * slice still speaks for the task: an earlier slice's notice would read as a
  * second, stale failure under the one that actually ended the current work.
  * Client-level errors (send / resume / replay failures) have no slice and stay
- * visible. The resume banner replaces the current slice's generic interruption
- * notice, which offers a weaker action than continuing with the facts.
+ * visible. Every notice carries its own retry, so an interruption needs no
+ * separate resume entry.
  */
 function visibleErrors(group: TurnGroup, stateUser: MessageItem | undefined): TimelineItem[] {
   // Partial replays can leave a group without its user message; there is no
   // slice to own the notices, so keep them rather than hiding diagnostics.
   if (stateUser === undefined) return group.items.filter((item) => item.kind === "error");
-  const interrupted = stateUser.turnOutcome === "interrupted";
   return group.items.filter((item) => {
     if (item.kind !== "error") return false;
-    if (item.turnId !== undefined && item.turnId !== stateUser.turnId) return false;
-    return !(interrupted && item.id === `interrupted_${item.turnId}`);
+    return item.turnId === undefined || item.turnId === stateUser.turnId;
   });
 }
 
@@ -223,7 +221,6 @@ function runningToolLabel(tool: ToolItem): string {
 
 function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
   const send = useTimelineStore((state) => state.send);
-  const resumeTurn = useTimelineStore((state) => state.resumeTurn);
   const items = group.items;
   const user = items.find(isUserMessage);
   // The chain reports the latest slice: the first one usually settled on a
@@ -232,7 +229,6 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
   const stateUser = group.users.at(-1) ?? user;
   const turnActive = active && stateUser?.turnOutcome === undefined;
   const [expanded, setExpanded] = useState(false);
-  const [confirmResume, setConfirmResume] = useState(false);
   const [allResults, setAllResults] = useState(false);
   const tools = items.filter(
     (item): item is ToolItem => item.kind === "tool" && item.name !== "update_plan",
@@ -504,45 +500,6 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
                 ))}
               </div>
             ) : null}
-          </div>
-        ) : null}
-        {stateUser?.turnOutcome === "interrupted" && stateUser.turnId !== undefined ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-2 px-2.5 py-1.5 text-[12px] text-ink-2">
-            {confirmResume ? (
-              <>
-                <span className="min-w-0 flex-1">
-                  继续会新建一轮，并带上已完成文件、命令与失败诊断的核对事实；原轮次保持原样。
-                </span>
-                <button
-                  type="button"
-                  className="rounded border border-line px-2 py-0.5 text-ink transition-colors hover:text-accent"
-                  onClick={() => {
-                    setConfirmResume(false);
-                    void resumeTurn(stateUser.turnId ?? "");
-                  }}
-                >
-                  确认继续
-                </button>
-                <button
-                  type="button"
-                  className="rounded px-2 py-0.5 text-ink-3 transition-colors hover:text-ink"
-                  onClick={() => setConfirmResume(false)}
-                >
-                  取消
-                </button>
-              </>
-            ) : (
-              <>
-                <span className="min-w-0 flex-1">上次执行被中断（服务重启或退出）。</span>
-                <button
-                  type="button"
-                  className="rounded border border-line px-2 py-0.5 text-ink transition-colors hover:text-accent"
-                  onClick={() => setConfirmResume(true)}
-                >
-                  继续这个任务
-                </button>
-              </>
-            )}
           </div>
         ) : null}
         {latestCommentary ? <TimelineItemView item={latestCommentary} commentary /> : null}

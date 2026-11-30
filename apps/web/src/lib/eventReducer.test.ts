@@ -231,6 +231,18 @@ describe("event reducer", () => {
     expect(isTerminalTurnEvent(event("tool.completed", {}))).toBe(false);
   });
 
+  it("names the cause of an interruption instead of telling the user to resend", () => {
+    const items = eventsToTimeline([event("turn.interrupted", { turnId: "trn_9" })]);
+
+    // The stop notice is now the retry entry point, so it states what happened
+    // rather than instructing a resend the retry button already performs.
+    expect(items[0]).toMatchObject({
+      id: "interrupted_trn_9",
+      kind: "error",
+      message: "上次执行被中断（服务重启或退出）。",
+    });
+  });
+
   it("appends streaming assistant deltas into the final message id", () => {
     let items = applyAssistantDelta([], {
       messageId: "msg_stream",

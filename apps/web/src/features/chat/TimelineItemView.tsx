@@ -6,8 +6,9 @@ import type {
   TimelineItem,
   ToolItem,
 } from "@larness/shared";
-import { cn } from "@larness/ui";
+import { Button, cn } from "@larness/ui";
 import {
+  AlertTriangle,
   Check,
   ChevronRight,
   Circle,
@@ -58,20 +59,21 @@ export function TimelineItemView({
     case "artifact":
       return <ArtifactResult item={item} />;
     case "error":
+      // A settled turn's notice is region state, not a transient toast: it stays
+      // in the timeline and carries the retry that replaces the old resume entry.
+      // Same tokens as `Toast` error so both read as one family.
       return (
         <div
-          role="status"
-          className="border-l-2 border-danger/50 pl-3 text-[12px] leading-5 text-ink-2"
+          role="alert"
+          data-testid="timeline-error"
+          className="flex items-start gap-2 rounded-xl border border-danger/30 bg-surface px-3 py-2 text-[12px] leading-5 text-ink-2 shadow-[var(--shadow-card)]"
         >
-          {item.message}
+          <AlertTriangle size={13} aria-hidden="true" className="mt-[3px] shrink-0 text-danger" />
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.message}</span>
           {onRetry ? (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="ml-2 text-[11px] text-accent hover:underline"
-            >
+            <Button size="sm" variant="secondary" className="-my-0.5 shrink-0" onClick={onRetry}>
               重试
-            </button>
+            </Button>
           ) : null}
         </div>
       );

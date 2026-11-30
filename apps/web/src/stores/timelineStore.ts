@@ -38,7 +38,6 @@ import {
   fetchAllEvents,
   getSession,
   type ModelSelection,
-  resumeTurn as requestResumeTurn,
   transcribeAttachment,
   updateSession,
   uploadAttachments,
@@ -248,7 +247,6 @@ interface TimelineState {
     acceptsImages?: boolean,
   ) => Promise<void>;
   stop: () => void;
-  resumeTurn: (turnId: string) => Promise<void>;
   resolveApproval: (approvalId: string, decision: "approve" | "reject") => Promise<void>;
   answerInput: (
     inputRequestId: string,
@@ -839,28 +837,6 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
         items: [...state.items, errorItem(`停止失败：${message}`)],
       }));
     });
-  },
-
-  resumeTurn: async (turnId) => {
-    const sessionId = get().sessionId;
-
-    if (USE_MOCKS) {
-      set({ turn: turnState("pending", turnId, Date.now()) });
-      return;
-    }
-
-    try {
-      const resumed = await requestResumeTurn(turnId);
-      if (get().sessionId !== sessionId) return;
-      set({ turn: turnState("pending", resumed.turnId, Date.now()) });
-      await get().syncEvents();
-    } catch (error) {
-      if (get().sessionId !== sessionId) return;
-      const message = error instanceof Error ? error.message : "无法继续该任务";
-      useTimelineStore.setState((state) => ({
-        items: [...state.items, errorItem(`继续失败：${message}`)],
-      }));
-    }
   },
 
   resolveApproval: async (approvalId, decision) => {

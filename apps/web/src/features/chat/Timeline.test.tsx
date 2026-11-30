@@ -5,18 +5,6 @@ import { applyServerEvent, eventsToTimeline } from "@/lib/eventReducer";
 import { turnState, useTimelineStore } from "@/stores/timelineStore";
 import { Timeline } from "./Timeline";
 
-const resumeTurn = vi.fn(async () => ({
-  turnId: "turn-resumed",
-  status: "QUEUED",
-  sessionId: "s1",
-  resumedFromTurnId: "turn-1",
-}));
-
-vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/workspaceApi")>()),
-  resumeTurn: () => resumeTurn(),
-}));
-
 vi.mock("./CommandCard", () => ({
   CommandCard: ({ commandId }: { commandId: string }) => (
     <div role="log" aria-label="命令输出">
@@ -857,7 +845,7 @@ it("shows Thinking... without rendering reasoning text", () => {
   expect(screen.queryByText("先分析目录结构。")).toBeNull();
 });
 
-it("offers to resume an interrupted turn after an explicit confirmation", () => {
+it("presents an interrupted turn as a retryable error instead of a resume entry", () => {
   useTimelineStore.setState({
     items: [
       {
@@ -869,31 +857,12 @@ it("offers to resume an interrupted turn after an explicit confirmation", () => 
         turnId: "turn-1",
         turnOutcome: "interrupted",
       },
-    ],
-  });
-
-  render(<Timeline />);
-
-  expect(screen.queryByRole("button", { name: "确认继续" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "继续这个任务" }));
-  expect(screen.getByText(/继续会新建一轮/)).toBeTruthy();
-  expect(resumeTurn).not.toHaveBeenCalled();
-
-  fireEvent.click(screen.getByRole("button", { name: "确认继续" }));
-  expect(resumeTurn).toHaveBeenCalledTimes(1);
-});
-
-it("does not offer resume for a cancelled turn", () => {
-  useTimelineStore.setState({
-    items: [
       {
-        id: "user",
-        kind: "message",
-        role: "user",
-        text: "停一下",
-        createdAt: 1,
+        id: "interrupted_turn-1",
+        kind: "error",
         turnId: "turn-1",
-        turnOutcome: "cancelled",
+        message: "上次执行被中断（服务重启或退出）。",
+        createdAt: 2,
       },
     ],
   });
@@ -901,6 +870,42 @@ it("does not offer resume for a cancelled turn", () => {
   render(<Timeline />);
 
   expect(screen.queryByRole("button", { name: "继续这个任务" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "确认继续" })).toBeNull();
+  const notice = screen.getByRole("alert");
+  expect(notice).toHaveAttribute("data-testid", "timeline-error");
+  expect(notice).toHaveTextContent("上次执行被中断（服务重启或退出）。");
+  expect(within(notice).getByRole("button", { name: "重试" })).toBeTruthy();
+});
+
+it("retries the interrupted slice's own input", () => {
+  const send = vi.fn(async () => {});
+  useTimelineStore.setState({ send });
+  useTimelineStore.setState({
+    items: [
+      {
+        id: "user",
+        kind: "message",
+        role: "user",
+        text: "跑完测试",
+        createdAt: 1,
+        turnId: "turn-1",
+        turnOutcome: "interrupted",
+      },
+      {
+        id: "interrupted_turn-1",
+        kind: "error",
+        turnId: "turn-1",
+        message: "上次执行被中断（服务重启或退出）。",
+        createdAt: 2,
+      },
+    ],
+  });
+
+  render(<Timeline />);
+
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith("跑完测试");
 });
 
 it("presents a manually stopped turn with the failure effect", () => {
@@ -939,39 +944,12 @@ it("presents a manually stopped turn with the failure effect", () => {
 
   // The settled summary says Failed, exactly like a failed turn.
   expect(screen.getByRole("button", { name: /执行过程 · Failed/ })).toBeTruthy();
-  // The stop notice keeps its wording but uses the failure treatment.
-  const notice = screen.getByText("已停止当前执行。");
-  expect(notice.closest('[role="status"]')?.className).toContain("border-danger/50");
-  expect(screen.getByRole("button", { name: "重试" })).toBeTruthy();
-});
-
-it("leaves only the resume entry on an interrupted turn", () => {
-  useTimelineStore.setState({
-    items: [
-      {
-        id: "user",
-        kind: "message",
-        role: "user",
-        text: "跑完测试",
-        createdAt: 1,
-        turnId: "turn-1",
-        turnOutcome: "interrupted",
-      },
-      {
-        id: "interrupted_turn-1",
-        kind: "error",
-        turnId: "turn-1",
-        message: "执行已中断，请重新发送任务。",
-        createdAt: 2,
-      },
-    ],
-  });
-
-  render(<Timeline />);
-
-  expect(screen.getByRole("button", { name: "继续这个任务" })).toBeTruthy();
-  expect(screen.queryByText("执行已中断，请重新发送任务。")).toBeNull();
-  expect(screen.queryByRole("button", { name: "重试" })).toBeNull();
+  // The stop notice keeps its wording and shares the error card with failures.
+  const notice = screen.getByText("已停止当前执行。").closest('[data-testid="timeline-error"]');
+  expect(notice?.getAttribute("role")).toBe("alert");
+  expect(notice?.className).toContain("border-danger/30");
+  expect(screen.queryByRole("button", { name: "继续这个任务" })).toBeNull();
+  expect(within(notice as HTMLElement).getByRole("button", { name: "重试" })).toBeTruthy();
 });
 
 it("keeps the retry entry when a turn failed", () => {

@@ -1,6 +1,6 @@
 import type { ServerEvent } from "@larness/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { fetchAllEvents, getSession, resumeTurn } from "@/lib/workspaceApi";
+import { fetchAllEvents, getSession } from "@/lib/workspaceApi";
 import {
   selectActiveTurnId,
   selectIsStreaming,
@@ -13,7 +13,6 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/workspaceApi")>()),
   fetchAllEvents: vi.fn(),
   getSession: vi.fn(),
-  resumeTurn: vi.fn(),
 }));
 
 let socket: FakeSocket;
@@ -102,30 +101,6 @@ it("activates a session as idle when its history already contains the terminal e
   await useTimelineStore.getState().load("s");
 
   expect(useTimelineStore.getState().lastSeq).toBe(3);
-  expect(selectIsStreaming(useTimelineStore.getState())).toBe(false);
-  expect(selectActiveTurnId(useTimelineStore.getState())).toBeNull();
-});
-
-it("does not apply a late resume result to another session", async () => {
-  let resolveResume: ((value: Awaited<ReturnType<typeof resumeTurn>>) => void) | undefined;
-  vi.mocked(resumeTurn).mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        resolveResume = resolve;
-      }),
-  );
-
-  const pending = useTimelineStore.getState().resumeTurn("turn_old");
-  useTimelineStore.setState({ sessionId: "s2", turn: turnState() });
-  resolveResume?.({
-    turnId: "turn_new",
-    status: "QUEUED",
-    sessionId: "s",
-    resumedFromTurnId: "turn_old",
-  });
-  await pending;
-
-  expect(useTimelineStore.getState().sessionId).toBe("s2");
   expect(selectIsStreaming(useTimelineStore.getState())).toBe(false);
   expect(selectActiveTurnId(useTimelineStore.getState())).toBeNull();
 });

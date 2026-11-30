@@ -242,3 +242,7 @@ accepted，2026-11-28 用户确认恢复「服务与 TUI 分离」：`start` 以
 ## ADR-078 · 问答与审批分离（2026-11-29）
 
 accepted，2026-11-29 用户要求参考 opencode 等 harness 的询问弹窗并给出建议方案，随后明确「按照你推荐的来」：新增与 `approvals` 完全分离的 `input_requests` / `input.requested` / `input.resolved` / `GET|POST /api/input-requests/:id`，以及 L0 `ask_user` 工具（1–4 问、每题 0 或 2–5 个选项、客户端自动加「其他」）。回答作为工具结果返回，Turn 从 `WAITING_INPUT` 原地继续；跳过与超时返回 `ok=true + status`，不计错误预算。`autonomous` / `readonly` 仍可提问，但问答不授予任何权限；`origin=scheduled` 不提供工具；默认 TTL 5 分钟、每 Turn 最多 3 次；pending 在停止 / 关闭 / 重启时取消或过期。UI 为输入框上方浮动卡片（窄屏 sheet），时间线只保留已结算的紧凑卡片。见 [ADR-078](ADR-078-user-input-separation.md) 与 [121 规格](../../specs/121-agent-user-input/spec.md)。
+
+## ADR-079 · 中断 Turn 统一为错误与重试（2026-11-30）
+
+accepted，2026-11-30 用户报告「继续失败：this turn has no recoverable progress to carry over」并提出取消「继续这个任务」入口、统一为报错 + 重试、统一错误与重试的视觉；Larness 给出根因与取舍后，用户选择「移除 UI、保留 API」「错误卡片式」「本切片不扩事实提取」。Web 时间线不再显示继续入口与二次确认，中断 Turn 与失败 / 手动停止一样呈现为 `role="alert"` 错误卡片 + 重试，重试重发该错误所属切片的输入（首切片原任务、checkpoint 切片 checkpoint）；`turn.interrupted` 展示为「上次执行被中断（服务重启或退出）。」。`POST /api/turns/:id/resume`、`turn.resumed`、`turns.resumed_from_turn_id` 与恢复模块保留且不改判定，ADR-058 决策 1、3–6 继续有效，决策 2 的 UI 入口被取代；不自动续跑，预算自动继续不受影响。错误卡片与 `Toast` error 共用 token 但留在文档流内（ui-feedback §3 区域状态）。单提交、仅 Web 渲染层，无契约 / 数据 / 迁移变更。见 [ADR-079](ADR-079-interrupted-as-error.md) 与 [123 规格](../../specs/123-interrupted-as-error/spec.md)。
