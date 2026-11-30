@@ -116,13 +116,30 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
     }
   };
 
+  const total = item.questions.length;
+  const last = active === total - 1;
+  const goTo = (index: number) => {
+    setActive(index);
+    setHighlight(0);
+  };
+  // Multi-question requests are answered one step at a time: the primary button
+  // advances until the last question, where it submits the whole set.
+  const primary = () => {
+    if (busy || expired) return;
+    if (!last) {
+      goTo(active + 1);
+      return;
+    }
+    void submit();
+  };
+
   const keyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
     const typing = target.tagName === "TEXTAREA" || target.tagName === "INPUT";
 
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
       event.preventDefault();
-      void submit();
+      primary();
       return;
     }
 
@@ -166,7 +183,6 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
   };
 
   const remainingSeconds = Math.max(0, Math.ceil((item.expiresAt - now) / 1_000));
-  const total = item.questions.length;
 
   return (
     <section
@@ -196,10 +212,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
               role="tab"
               aria-selected={index === active}
               title={entry.header}
-              onClick={() => {
-                setActive(index);
-                setHighlight(0);
-              }}
+              onClick={() => goTo(index)}
               className={cn(
                 "max-w-[9rem] truncate rounded-md px-2 py-0.5 text-[11px] transition-colors",
                 index === active ? "bg-accent-soft text-ink" : "text-ink-3 hover:text-ink",
@@ -325,13 +338,18 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
           </button>
         ) : null}
         <span className="flex-1" />
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={busy || expired}
-          onClick={() => void submit()}
-        >
-          {busy ? "提交中…" : "提交"}
+        {total > 1 && active > 0 ? (
+          <button
+            type="button"
+            disabled={busy || expired}
+            onClick={() => goTo(active - 1)}
+            className="rounded-md border border-line px-2 py-1 text-[11px] text-ink-2 transition-colors hover:text-ink disabled:opacity-40"
+          >
+            上一个
+          </button>
+        ) : null}
+        <Button variant="primary" size="sm" disabled={busy || expired} onClick={primary}>
+          {busy ? "提交中…" : last ? "提交" : "下一个"}
         </Button>
       </div>
     </section>

@@ -35,11 +35,20 @@ beforeEach(() => {
   useTimelineStore.setState({ items: [question], sessionId: "ses_1" });
 });
 
-it("answers a single question and submits every question in one request", async () => {
+it("walks multiple questions one at a time and submits on the last step", async () => {
   render(<PendingQuestion />);
+
+  expect(screen.getByText("用哪个包管理器？")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "上一个" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "提交" })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: /pnpm/ }));
   expect(screen.getByRole("button", { name: /pnpm/ }).getAttribute("aria-pressed")).toBe("true");
+
+  fireEvent.click(screen.getByRole("button", { name: "下一个" }));
+  expect(screen.getByText("还要改哪些？")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "下一个" })).toBeNull();
+  expect(screen.getByRole("button", { name: "上一个" })).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "提交" }));
 
@@ -55,7 +64,34 @@ it("answers a single question and submits every question in one request", async 
   });
 });
 
-it("supports multiple choices plus free text", async () => {
+it("keeps earlier answers when stepping back", async () => {
+  render(<PendingQuestion />);
+
+  fireEvent.click(screen.getByRole("button", { name: /pnpm/ }));
+  fireEvent.click(screen.getByRole("button", { name: "下一个" }));
+  fireEvent.click(screen.getByRole("button", { name: /api/ }));
+  fireEvent.click(screen.getByRole("button", { name: "上一个" }));
+
+  expect(screen.getByText("用哪个包管理器？")).toBeVisible();
+  expect(screen.getByRole("button", { name: /pnpm/ }).getAttribute("aria-pressed")).toBe("true");
+
+  fireEvent.click(screen.getByRole("button", { name: "下一个" }));
+  expect(screen.getByRole("button", { name: /api/ }).getAttribute("aria-pressed")).toBe("true");
+
+  fireEvent.click(screen.getByRole("button", { name: "提交" }));
+
+  await waitFor(() => {
+    expect(useTimelineStore.getState().items[0]).toMatchObject({
+      status: "answered",
+      answers: [
+        { questionIndex: 0, selected: ["pnpm"] },
+        { questionIndex: 1, selected: ["api"] },
+      ],
+    });
+  });
+});
+
+it("jumps to a question with the header tabs", async () => {
   render(<PendingQuestion />);
 
   fireEvent.click(screen.getByRole("tab", { name: "范围" }));
@@ -88,6 +124,7 @@ it("replaces an option with free text in single-choice mode", async () => {
   });
 
   expect(screen.getByRole("button", { name: /pnpm/ }).getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(screen.getByRole("button", { name: "下一个" }));
   fireEvent.click(screen.getByRole("button", { name: "提交" }));
 
   await waitFor(() => {
@@ -113,16 +150,18 @@ it("skips only after a second confirmation", async () => {
   });
 });
 
-it("selects options with number keys and submits with Cmd/Ctrl+Enter", async () => {
+it("selects options with number keys and advances or submits with Cmd/Ctrl+Enter", async () => {
   render(<PendingQuestion />);
+  const panel = screen.getByRole("region", { name: "需要你的选择" });
 
-  fireEvent.keyDown(screen.getByRole("region", { name: "需要你的选择" }), { key: "2" });
+  fireEvent.keyDown(panel, { key: "2" });
   expect(screen.getByRole("button", { name: "npm" }).getAttribute("aria-pressed")).toBe("true");
 
-  fireEvent.keyDown(screen.getByRole("region", { name: "需要你的选择" }), {
-    key: "Enter",
-    metaKey: true,
-  });
+  fireEvent.keyDown(panel, { key: "Enter", metaKey: true });
+  expect(useTimelineStore.getState().items[0]).toMatchObject({ status: "pending" });
+  expect(screen.getByText("还要改哪些？")).toBeVisible();
+
+  fireEvent.keyDown(panel, { key: "Enter", ctrlKey: true });
 
   await waitFor(() => {
     expect(useTimelineStore.getState().items[0]).toMatchObject({
