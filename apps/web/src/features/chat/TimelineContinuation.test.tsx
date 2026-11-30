@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { turnState, useTimelineStore } from "@/stores/timelineStore";
 import { Timeline } from "./Timeline";
 
@@ -8,12 +8,18 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   resumeTurn: vi.fn(),
 }));
 
+const realSend = useTimelineStore.getState().send;
+
 beforeEach(() => {
   useTimelineStore.setState({
     items: [],
     loading: false,
     turn: turnState(),
   });
+});
+
+afterEach(() => {
+  useTimelineStore.setState({ send: realSend });
 });
 
 const checkpoint = (goal: string, at: number) =>
@@ -387,4 +393,192 @@ it("names a stall guard instead of hinting at a continuation", () => {
   render(<Timeline />);
 
   expect(screen.getByRole("button", { name: /执行超时中止/ })).toBeTruthy();
+});
+
+it("hides a superseded slice's interrupted notice once the task continues", () => {
+  useTimelineStore.setState({
+    turn: turnState("running", "t2", 1),
+    items: [
+      {
+        id: "u1",
+        kind: "message",
+        role: "user",
+        text: "跑完测试",
+        createdAt: 1,
+        turnId: "t1",
+        turnOutcome: "interrupted",
+      },
+      {
+        id: "interrupted_t1",
+        kind: "error",
+        turnId: "t1",
+        message: "执行已中断，请重新发送任务。",
+        createdAt: 2,
+      },
+      {
+        id: "u2",
+        kind: "message",
+        role: "user",
+        text: checkpoint("跑完测试", 3),
+        createdAt: 3,
+        turnId: "t2",
+      },
+    ],
+  });
+
+  render(<Timeline />);
+
+  // The continuation and its predecessor read as one task, but only the live
+  // slice may speak: the old interruption is already answered by continuing.
+  expect(screen.getAllByLabelText("对话轮次")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: /执行过程 · Starting\.\.\./ })).toBeTruthy();
+  expect(screen.queryByText("执行已中断，请重新发送任务。")).toBeNull();
+  expect(screen.queryByRole("button", { name: "重试" })).toBeNull();
+});
+
+it("keeps only the current slice's stop notice after stopping a continuation", () => {
+  useTimelineStore.setState({
+    items: [
+      {
+        id: "u1",
+        kind: "message",
+        role: "user",
+        text: "跑完测试",
+        createdAt: 1,
+        turnId: "t1",
+        turnOutcome: "interrupted",
+      },
+      {
+        id: "interrupted_t1",
+        kind: "error",
+        turnId: "t1",
+        message: "执行已中断，请重新发送任务。",
+        createdAt: 2,
+      },
+      {
+        id: "u2",
+        kind: "message",
+        role: "user",
+        text: checkpoint("跑完测试", 3),
+        createdAt: 3,
+        turnId: "t2",
+        turnOutcome: "cancelled",
+      },
+      {
+        id: "tool_t2",
+        kind: "tool",
+        name: "read_file",
+        summary: "读取配置",
+        args: "",
+        status: "done",
+        createdAt: 4,
+        turnId: "t2",
+      },
+      {
+        id: "cancelled_t2",
+        kind: "error",
+        turnId: "t2",
+        message: "已停止当前执行。",
+        createdAt: 5,
+      },
+    ],
+  });
+
+  render(<Timeline />);
+
+  expect(screen.getByText("已停止当前执行。")).toBeTruthy();
+  expect(screen.queryByText("执行已中断，请重新发送任务。")).toBeNull();
+  expect(screen.getAllByRole("button", { name: "重试" })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: /执行过程 · Failed/ })).toBeTruthy();
+});
+
+it("retries the slice that stopped instead of the task's first prompt", () => {
+  const send = vi.fn(async () => {});
+  useTimelineStore.setState({ send });
+  const resumedInput = checkpoint("跑完测试", 3);
+  useTimelineStore.setState({
+    items: [
+      {
+        id: "u1",
+        kind: "message",
+        role: "user",
+        text: "原始任务",
+        createdAt: 1,
+        turnId: "t1",
+        turnOutcome: "interrupted",
+      },
+      {
+        id: "interrupted_t1",
+        kind: "error",
+        turnId: "t1",
+        message: "执行已中断，请重新发送任务。",
+        createdAt: 2,
+      },
+      {
+        id: "u2",
+        kind: "message",
+        role: "user",
+        text: resumedInput,
+        createdAt: 3,
+        turnId: "t2",
+        turnOutcome: "cancelled",
+      },
+      {
+        id: "cancelled_t2",
+        kind: "error",
+        turnId: "t2",
+        message: "已停止当前执行。",
+        createdAt: 4,
+      },
+    ],
+  });
+
+  render(<Timeline />);
+
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  expect(send).toHaveBeenCalledTimes(1);
+  // A continued slice retries its checkpoint, keeping the already verified
+  // facts instead of restarting from the task's original wording.
+  expect(send).toHaveBeenCalledWith(resumedInput);
+  expect(send).not.toHaveBeenCalledWith("原始任务");
+});
+
+it("keeps a client-level error and retries the latest slice", () => {
+  const send = vi.fn(async () => {});
+  useTimelineStore.setState({ send });
+  const resumedInput = checkpoint("整理文档", 3);
+  useTimelineStore.setState({
+    items: [
+      {
+        id: "u1",
+        kind: "message",
+        role: "user",
+        text: "整理文档",
+        createdAt: 1,
+        turnId: "t1",
+        turnOutcome: "interrupted",
+      },
+      {
+        id: "u2",
+        kind: "message",
+        role: "user",
+        text: resumedInput,
+        createdAt: 2,
+        turnId: "t2",
+        turnOutcome: "cancelled",
+      },
+      {
+        id: "error_client",
+        kind: "error",
+        message: "发送失败：网络中断",
+        createdAt: 3,
+      },
+    ],
+  });
+
+  render(<Timeline />);
+
+  expect(screen.getByText("发送失败：网络中断")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  expect(send).toHaveBeenCalledWith(resumedInput);
 });

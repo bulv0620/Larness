@@ -887,6 +887,18 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 397 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增单测 / 集成 / Web 组件用例，未新增 `ask_user` 专用 E2E。验收期间按用户反馈把多问题改为逐步作答、时间线记录改为计划同款 `问答` 卡片。见 [tasks](121-agent-user-input/tasks.md#验收记录)。
 
+### 8.46 发布后：继续后的终态提示与重试语义（122，2026-11-30 实现完成，待人类复核）
+
+用户按真实路径复现：服务中断后点击「继续」，新 Turn 以 checkpoint 合并进旧 Turn 分组；再次停止时同时出现旧切片的「执行已中断，请重新发送任务。重试」与新切片的「已停止当前执行。重试」。根因是时间线只按 `stateUser` 判断当前切片，却把组内所有终态错误项都渲染；两个「重试」也都重发整组最初的任务文本。本切片改为按 turn 切片归属终态提示（只保留最新切片；客户端级 `turnId` 缺失错误不受影响），并让「重试」发送该 error 所属切片的输入，checkpoint 切片重试 checkpoint；「继续」仍只走 `resumeTurn`。只改 Web 渲染，无接口、事件、数据库或恢复语义变更。见 [122 spec](122-turn-slice-notices/spec.md)、[plan](122-turn-slice-notices/plan.md) 与 [tasks](122-turn-slice-notices/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| 122-1 | [复现用例先红](122-turn-slice-notices/tasks.md#122-1-复现用例先红) | — | `done` |
+| 122-2 | [终态提示按切片归属与按切片重试](122-turn-slice-notices/tasks.md#122-2-终态提示按切片归属与按切片重试) | 122-1 | `done` |
+| 122-3 | [整仓门禁与收口](122-turn-slice-notices/tasks.md#122-3-整仓门禁与收口) | 122-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增 4 项组件用例先红后绿，未新增 E2E，未做像素级比对。见 [tasks](122-turn-slice-notices/tasks.md#验收记录)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

@@ -102,6 +102,44 @@ function activeGroupOf(groups: TurnGroup[], activeTurnId: string | null): TurnGr
 }
 
 /**
+ * A continuation answers the stop that came before it, so only the latest
+ * slice still speaks for the task: an earlier slice's notice would read as a
+ * second, stale failure under the one that actually ended the current work.
+ * Client-level errors (send / resume / replay failures) have no slice and stay
+ * visible. The resume banner replaces the current slice's generic interruption
+ * notice, which offers a weaker action than continuing with the facts.
+ */
+function visibleErrors(group: TurnGroup, stateUser: MessageItem | undefined): TimelineItem[] {
+  // Partial replays can leave a group without its user message; there is no
+  // slice to own the notices, so keep them rather than hiding diagnostics.
+  if (stateUser === undefined) return group.items.filter((item) => item.kind === "error");
+  const interrupted = stateUser.turnOutcome === "interrupted";
+  return group.items.filter((item) => {
+    if (item.kind !== "error") return false;
+    if (item.turnId !== undefined && item.turnId !== stateUser.turnId) return false;
+    return !(interrupted && item.id === `interrupted_${item.turnId}`);
+  });
+}
+
+/**
+ * Retry replays the input that produced the failed slice. A continued slice
+ * retries its checkpoint, not the prompt the whole chain started from, so the
+ * facts already verified are not thrown away. Client-level errors belong to the
+ * newest slice; without one there is nothing to resend, hence no retry entry.
+ */
+function retryInput(
+  group: TurnGroup,
+  item: TimelineItem,
+  stateUser: MessageItem | undefined,
+): string | undefined {
+  const slice =
+    item.turnId === undefined
+      ? stateUser
+      : group.users.find((candidate) => candidate.turnId === item.turnId);
+  return slice?.text;
+}
+
+/**
  * The cause separates a continuable stop (`tokens` / `context`) from a stall
  * guard, so the label names the limit that actually fired instead of a generic
  * "budget". Older turns carry no cause and keep the old wording.
@@ -238,11 +276,6 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
   // A manual stop takes the failure treatment instead of a neutral "Stopped".
   const failed = stateUser?.turnOutcome === "failed" || stateUser?.turnOutcome === "cancelled";
   const continuing = stateUser?.terminalReason === "continued";
-  // The resume banner states the interruption and offers the way forward, so
-  // the generic notice underneath would only repeat it and add a weaker second
-  // action: resending the original text without the facts already gathered.
-  const interruptedNotice =
-    interrupted && stateUser.turnId !== undefined ? `interrupted_${stateUser.turnId}` : undefined;
   // A turn can end "completed" yet still be incomplete: budget stop or truncated output.
   const budgetStopped = stateUser?.terminalReason === "budget";
   const truncated = stateUser?.terminalReason === "output_truncated";
@@ -520,15 +553,16 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
         ) : (
           results
         )}
-        {items
-          .filter((item) => item.kind === "error" && item.id !== interruptedNotice)
-          .map((item) => (
+        {visibleErrors(group, stateUser).map((item) => {
+          const input = retryInput(group, item, stateUser);
+          return (
             <TimelineItemView
               key={item.id}
               item={item}
-              onRetry={user ? () => void send(user.text) : undefined}
+              onRetry={input === undefined ? undefined : () => void send(input)}
             />
-          ))}
+          );
+        })}
       </div>
     </section>
   );

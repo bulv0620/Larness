@@ -118,6 +118,7 @@
 - [119 历史行信息密度重排](119-history-row-density/spec.md)（done）
 - [120 文件树工具行作用域标签与毛玻璃圆角](120-file-tree-scope-header/spec.md)（done）
 - [121 Agent 询问用户与结构化回答](121-agent-user-input/spec.md)（done）
+- [122 继续后的终态提示与重试语义](122-turn-slice-notices/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 
