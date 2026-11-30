@@ -7,7 +7,16 @@ import type {
   ToolItem,
 } from "@larness/shared";
 import { cn } from "@larness/ui";
-import { Check, ChevronRight, Circle, CircleHelp, Copy, Loader2, X } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  Circle,
+  CircleHelp,
+  Copy,
+  CornerDownRight,
+  Loader2,
+  X,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { FileResultCard } from "@/features/files/FileResultCard";
 import { PreviewResultCard } from "@/features/services/PreviewResultCard";
@@ -385,51 +394,65 @@ function ToolCard({ item }: { item: ToolItem }) {
 }
 
 function QuestionCard({ item }: { item: QuestionItem }) {
-  const [expanded, setExpanded] = useState(false);
-
   // The pending card lives above the composer; the timeline only keeps the
   // settled record, so the two never render the same question twice.
   if (item.status === "pending") return null;
 
-  const answered = (item.answers ?? []).filter(
-    (answer) => answer.selected.length > 0 || (answer.other ?? "").length > 0,
-  ).length;
-  const label =
-    item.status === "answered"
-      ? `已回答 ${answered} 个问题`
-      : item.status === "cancelled"
-        ? "已跳过"
-        : "问答已超时";
+  const total = item.questions.length;
+  const answers = new Map((item.answers ?? []).map((answer) => [answer.questionIndex, answer]));
+  const valuesFor = (index: number): string[] => {
+    const answer = answers.get(index);
+    if (answer === undefined) return [];
+    return [...answer.selected, ...(answer.other ? [answer.other] : [])];
+  };
+  const answered = item.questions.filter((question) => valuesFor(question.index).length > 0).length;
+  const unanswered = total - answered;
+  // The card reads like the plan: a titled block that keeps the whole record
+  // visible instead of hiding it behind a one-line toggle.
+  const statusLabel =
+    item.status === "cancelled"
+      ? "已跳过"
+      : item.status === "expired"
+        ? "已超时"
+        : unanswered > 0
+          ? `${unanswered} 题未回答`
+          : "";
+  const summary = ["问答", `${answered}/${total}`, statusLabel].filter(Boolean).join(" · ");
 
   return (
-    <div className="mb-2 min-w-0 text-[12px] text-ink-3">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((value) => !value)}
-        className="flex w-full items-center gap-1.5 rounded-md py-1 text-left transition-colors hover:text-accent"
-      >
-        <ChevronRight size={13} className={cn("shrink-0", expanded && "rotate-90")} />
-        <CircleHelp size={13} className="shrink-0" />
-        <span>{label}</span>
-      </button>
-      {expanded ? (
-        <ol className="ml-5 space-y-1.5 border-l border-line pl-3">
-          {item.questions.map((question, index) => {
-            const answer = item.answers?.find((entry) => entry.questionIndex === index);
-            const values = [...(answer?.selected ?? [])];
-            if (answer?.other) values.push(answer.other);
-            return (
-              <li key={question.index} className="min-w-0">
-                <div className="break-words text-ink-2">{question.question}</div>
-                <div className="break-words text-ink-3">
+    <div className="mb-2 min-w-0 rounded-lg bg-surface-3 px-2.5 py-2 text-[12px] text-ink-2 sm:max-w-[32rem]">
+      <div aria-hidden="true" className="mb-1.5 flex items-center gap-2">
+        <span className="shrink-0 font-medium">问答</span>
+        <span className="shrink-0 text-[11px] tabular-nums">
+          {answered}/{total}
+        </span>
+        <span className="flex-1" />
+        {statusLabel === "" ? null : <span className="shrink-0 text-[10.5px]">{statusLabel}</span>}
+      </div>
+      <ul aria-label={summary} className="space-y-2">
+        {item.questions.map((question) => {
+          const values = valuesFor(question.index);
+          return (
+            <li key={question.index} className="min-w-0">
+              <div className="flex items-start gap-1.5">
+                <CircleHelp size={13} className="mt-[2px] shrink-0 text-ink-3" />
+                <span className="min-w-0 break-words text-ink-2">{question.question}</span>
+              </div>
+              <div className="mt-[3px] flex items-start gap-1.5">
+                <CornerDownRight size={13} className="mt-[2px] shrink-0 text-ink-3" />
+                <span
+                  className={cn(
+                    "min-w-0 break-words",
+                    values.length > 0 ? "text-ink" : "text-ink-3",
+                  )}
+                >
                   {values.length > 0 ? values.join("、") : "未回答"}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      ) : null}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

@@ -18,12 +18,12 @@
 - REST：`GET/POST /api/input-requests/:id`；事件在写库后广播；`InputRequestError.eventRows` 保证惰性过期事件也能广播。
 - 工具：`createAskUserTool`（L0、无项目锁、无 prefetch），`interaction` pack；`PROMPT_VERSION=121-1`；scheduled 会话在上下文与执行层双重排除。
 - TurnRunner：`WAITING_INPUT` 等待复用 100 ms 轮询与 Turn deadline；回答后回 `RUNNING` 并作为工具结果继续；停止 / 关闭 / 终态统一取消 pending；重启先把 pending 置 `expired`，再由 `repairInterruptedTurns` 标 `INTERRUPTED`。
-- Web：`input.requested/resolved` 驱动 `QuestionItem`；顶部浮动 `PendingQuestion` 支持单选 / 多选 / 其他 / 跳过二次确认 / 计时 / 数字键与 Cmd+Enter；多问题一次一步，`下一个` / `上一个` 逐步作答，最后一步才出现 `提交`；已结算卡片进时间线；待答也出现在顶部通知。
+- Web：`input.requested/resolved` 驱动 `QuestionItem`；顶部浮动 `PendingQuestion` 支持单选 / 多选 / 其他 / 跳过二次确认 / 计时 / 数字键与 Cmd+Enter；多问题一次一步，`下一个` / `上一个` 逐步作答，最后一步才出现 `提交`；已结算记录在时间线渲染为与计划同款的 `问答` 填充卡片（头部「问答」+ `2/2` + 状态，每题问 / 答两行，内容始终可见），不再是一行折叠控件；待答也出现在顶部通知。
 - 未做：审批与问答共用外壳（分别渲染）；窄屏底部 sheet（卡片已限高可滚动）；MCP elicitation / 通用 form；E2E Mock Provider 用例未新增。以上按 spec 非目标或待后续处理。
 
 ## 验证
 
-- `pnpm check` 退出码 0（2026-11-29）：biome 848 文件；typecheck 6 个 workspace 包全部通过；server 198 文件 / 1097 通过 / 15 跳过；web 62 文件 / 393 通过。
+- `pnpm check` 退出码 0（2026-11-30）：biome 849 文件；typecheck 6 个 workspace 包全部通过；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 397 通过。
 - `pnpm build` 通过：server tsdown 五入口（`index` / `tui` / `cli` / `status` / `doctor`）与 web Vite 生产构建；仅既有 chunk >500 kB 警告。
 - `pnpm test:e2e` 26/26 通过（Demo / 新会话 / 联网开关既有 Mock 用例；未新增 `ask_user` 专用 E2E）。
 - 新增用例：
@@ -31,7 +31,7 @@
   - server `test/agent/askUser.test.ts` 6 项（Turn 内继续、跳过继续、autonomous 仍提问且无 approval、scheduled 拒绝、别名与 schema、秘密拦截）；
   - server `test/api/input-requests.test.ts` 2 项（GET/POST、幂等、冲突、401/404、跳过与非法答案）；
   - `toolContract` / `profiles` / `contextAssembler` 覆盖 `ask_user` 注册、正反例、interaction pack 与 scheduled 排除；
-  - web `PendingQuestion.test.tsx` 6 项（逐步作答与末步提交、返回保留答案、标签跳转 + 多选 + 其他、单选替换、跳过二次确认、数字键 + Cmd+Enter 前进 / 提交）与 `eventReducer` 2 项（requested→answered、Turn 终态收起）；
+  - web `PendingQuestion.test.tsx` 6 项（逐步作答与末步提交、返回保留答案、标签跳转 + 多选 + 其他、单选替换、跳过二次确认、数字键 + Cmd+Enter 前进 / 提交）、`TimelineItemView.test.tsx` 4 项（问答卡片 Q/A、跳过 / 未回答、超时、pending 不重复渲染）与 `eventReducer` 2 项（requested→answered、Turn 终态收起）；
   - 迁移、cleanup、startup、status、IPC 等版本断言同步到 schemaVersion 39。
 - **未运行 / 未交付**：
   - 未新增 Playwright Mock Provider 的 `ask_user` E2E；卡片出现 → 回答 → 继续仅由组件与 TurnRunner 集成用例覆盖。

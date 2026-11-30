@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **121 Agent 询问用户与结构化回答（review）**：按用户 2026-11-29「按照你推荐的来」实现 `ask_user` + `input_requests` + `WAITING_INPUT` + Web 问答卡片；`pnpm check` 退出码 0（biome 848 文件；server 198 文件 / 1097 通过 / 15 跳过；web 62 文件 / 392 项）、`pnpm build` 通过；`pnpm test:e2e` 26/26（既有 Mock 用例，未新增 `ask_user` 专用 E2E）。实现与验证记录见 [tasks](specs/121-agent-user-input/tasks.md)，待人类验收。决策见 [ADR-078](docs/adr/ADR-078-user-input-separation.md)。
+- **121 Agent 询问用户与结构化回答（review）**：按用户 2026-11-29「按照你推荐的来」实现 `ask_user` + `input_requests` + `WAITING_INPUT` + Web 问答卡片，并按 2026-11-30 反馈把时间线记录改成与计划同款的 `问答` 填充卡片、多问题逐步作答；`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 397 项）、`pnpm build` 通过；`pnpm test:e2e` 26/26（既有 Mock 用例，未新增 `ask_user` 专用 E2E）。实现与验证记录见 [tasks](specs/121-agent-user-input/tasks.md)，待人类验收。决策见 [ADR-078](docs/adr/ADR-078-user-input-separation.md)。
 
 ## 阻塞与待确认
 
