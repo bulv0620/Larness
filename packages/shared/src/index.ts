@@ -8,6 +8,7 @@ export * from "./events";
 export * from "./files";
 export * from "./gateway";
 export * from "./git";
+export * from "./input";
 export * from "./jobs";
 export * from "./memory";
 export * from "./plans";

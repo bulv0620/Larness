@@ -267,6 +267,13 @@
       "when": 1795416397025,
       "tag": "0038_document_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "6",
+      "when": 1796035039087,
+      "tag": "0039_user_input_requests",
+      "breakpoints": true
     }
   ]
 }

@@ -238,3 +238,7 @@ accepted，2026-11-27 人类选择「allowlist + 本轮批量」：默认仍 `st
 ## ADR-077 · 服务生命周期命令与 TUI 附加模式（2026-11-28）
 
 accepted，2026-11-28 用户确认恢复「服务与 TUI 分离」：`start` 以 detached 子进程后台启动打包管理面并写 `daemon.log`；`stop` 经 IPC `server.shutdown` 优雅关闭并等待锁 / 端口 / IPC 释放，未运行幂等成功；`tui` 只附加，`q` / Ctrl+C 只退出面板；`status` 默认人读、`--json` 保留；`logs` 只读当前数据目录的 `larness.log` / `daemon.log`，支持 `--lines 1–1000`、`--daemon`、`--follow`；新增 `restart`，对 dev 实例拒绝；裸 `larness` 只打印帮助。`pnpm dev` 保持前台受管（Vite + 源码 Server，退出即停止），`start` 只运行构建产物。替代 ADR-023 的前台单入口 / 退出停全部条款，补充 ADR-028 / ADR-046；PM2 守护与正式服务不被 `stop` 触碰。见 [ADR-077](ADR-077-service-lifecycle-commands.md) 与 [112 spec](../../specs/112-lifecycle-commands/spec.md)。
+
+## ADR-078 · 问答与审批分离（2026-11-29）
+
+accepted，2026-11-29 用户要求参考 opencode 等 harness 的询问弹窗并给出建议方案，随后明确「按照你推荐的来」：新增与 `approvals` 完全分离的 `input_requests` / `input.requested` / `input.resolved` / `GET|POST /api/input-requests/:id`，以及 L0 `ask_user` 工具（1–4 问、每题 0 或 2–5 个选项、客户端自动加「其他」）。回答作为工具结果返回，Turn 从 `WAITING_INPUT` 原地继续；跳过与超时返回 `ok=true + status`，不计错误预算。`autonomous` / `readonly` 仍可提问，但问答不授予任何权限；`origin=scheduled` 不提供工具；默认 TTL 5 分钟、每 Turn 最多 3 次；pending 在停止 / 关闭 / 重启时取消或过期。UI 为输入框上方浮动卡片（窄屏 sheet），时间线只保留已结算的紧凑卡片。见 [ADR-078](ADR-078-user-input-separation.md) 与 [121 规格](../../specs/121-agent-user-input/spec.md)。

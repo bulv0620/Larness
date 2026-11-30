@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { InputAnswer, InputQuestion, InputRequestStatus } from "./input";
 import type { ResourceTarget } from "./terminals";
 
 export const WORKSPACE_SESSIONS_CHANGED = "workspace.sessions.changed";
@@ -197,6 +198,19 @@ export interface ApprovalItem {
   createdAt: number;
 }
 
+export interface QuestionItem {
+  turnId?: string;
+  id: string;
+  kind: "question";
+  toolCallId?: string;
+  questions: InputQuestion[];
+  answers?: InputAnswer[];
+  status: InputRequestStatus;
+  expiresAt: number;
+  resolvedAt?: number;
+  createdAt: number;
+}
+
 export interface ArtifactItem {
   turnId?: string;
   id: string;
@@ -231,6 +245,7 @@ export type TimelineItem =
   | PlanItem
   | ToolItem
   | ApprovalItem
+  | QuestionItem
   | ArtifactItem
   | ReasoningItem
   | ErrorItem;
@@ -244,6 +259,8 @@ export type TurnEvent =
   | { type: "tool.update"; id: string; patch: Partial<ToolItem> }
   | { type: "approval"; item: ApprovalItem }
   | { type: "approval.update"; id: string; status: ApprovalItem["status"] }
+  | { type: "question"; item: QuestionItem }
+  | { type: "question.update"; id: string; patch: Partial<QuestionItem> }
   | { type: "artifact"; item: ArtifactItem }
   | { type: "error"; item: ErrorItem }
   | { type: "turn.done" };

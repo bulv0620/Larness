@@ -74,7 +74,7 @@ interface ServerEvent<T = unknown> {
 规则：
 
 - 同一 `streamId` 的 `sequence` 由服务端在事务中分配，不允许回退或重复。
-- 关键事件（Turn 状态、工具调用、审批、服务状态、文件变更）必须先落库再广播。
+- 关键事件（Turn 状态、工具调用、审批、问答、服务状态、文件变更）必须先落库再广播。
 - 客户端检测到 `sequence` 跳号时，暂停该 stream 的渲染并通过 REST 补拉；补拉失败则全量重同步。
 - 事件 `payload` 不得包含秘密、Cookie、完整命令环境或未脱敏路径。
 
@@ -94,6 +94,8 @@ interface ServerEvent<T = unknown> {
 | `tool.requested` | `toolCallId, name, argsSummary` | 是 |
 | `tool.approval.required` | `toolCallId, approvalId, summary, scope, expiresAt` | 是 |
 | `tool.approval.resolved` | `approvalId, decision` | 是 |
+| `input.requested` | `turnId, inputRequestId, toolCallId, kind:"question", questions:[{index,header,question,options?,multiple?}], expiresAt`（121：问答与审批分离；正文不含秘密，但仍按会话内容处理） | 是 |
+| `input.resolved` | `turnId, inputRequestId, status:"answered"\|"cancelled"\|"expired", answers?, resolvedAt`（121；`answers` 只在 `answered` 时出现） | 是 |
 | `tool.started` | `toolCallId, name` | 是 |
 | `tool.completed` | `toolCallId, resultSummary, truncated, resourceTarget?, closedTerminalTarget?, originClientSessionId?, supersedes?, fileRead?`（M2-2 成功文件修改附授权 scope / path / version，074 起 `write_file` 同样生成；`supersedes` 为同一 `(tool, 规范化参数)` 之前失败、本次成功的 callId 列表；M6-13 起 `read_file` 附 `fileRead: {path, version}`，只含相对路径与版本哈希，供检查点与接续记录「已查看」事实） | 是 |
 | `tool.failed` | `toolCallId, errorCode, message, issues?, repeatCount?`（M6-10：同一 `(tool, 规范化参数)` 连续失败次数；`issues` 为最多 5 条 `{path,message}` 的参数校验原因） | 是 |
@@ -121,6 +123,8 @@ interface ServerEvent<T = unknown> {
 `repeatCount` 只在同一调用连续失败达到阈值时由后端记录，并同时在 tool result 之后追加一条模型可见的事实说明；它不改变执行策略、授权或审批。
 
 `turn.continued` 由自动接续写入：`depth` 是接续链深度（原始 Turn 为 0），ADR-071 起不再有固定的 3 次上限；`reason=context_rollover` 表示正常上下文换页，其他值表示显式启用的预算分片。`turn.resumed` 由恢复操作写入新 Turn：`fromTurnId` 是被中断的原 Turn，原 Turn 本身不被改写。
+
+121 起 `input.requested` 与 `input.resolved` 也必须先落库再广播；旧客户端按未知事件忽略即可，不得要求事件类型封闭。`input.requested` 与 `turn.status(WAITING_INPUT)` 的先后不作保证，客户端对两者都做幂等更新；Turn 已终态而仍为 pending 的问题由客户端收起，并以后端 `input.resolved` / 重启对账为准。问题与回答正文属于会话记录，不写日志、审计或错误消息。
 
 `budgetCause`（ADR-059，ADR-071 后默认不再出现）说明是哪一项预算结束了本轮：`tokens`（显式花费上限，可自动接续）/ `context`（物理窗口放不下，可自动接续）/ `duration`（紧急兜底，不接续）/ `steps` / `tool_calls`（仅在显式配置上限时出现）。默认任务级 token 上限已关闭，正常长任务通过 85% 输入窗口换页继续；`tokens` 的额度按**整个任务**计算：接续轮累加其前序切片已花的 token，共用同一份上限，不会每片重新领满额。若某片以 `tokens` 结束但自身花费为 0（额度此前已被前序切片用尽），不再接续，避免链尾堆出空轮。历史事件缺少 `budgetCause` 时，客户端按 `terminalReason=budget` 回落到笼统的「预算停止」文案。
 

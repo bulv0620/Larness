@@ -874,6 +874,19 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 837 文件；server 195 文件 / 1083 通过 / 15 跳过；web 61 文件 / 385 项）、`pnpm build`、`pnpm test:e2e demo.spec.ts` 19/19（含标签、32px 高度、四角圆角与 `left: 0px` 断言）。`e2e-auth/files.spec.ts` 的工具行断言因该 spec 仍被 114 / 115 的过期断言挡住（Q-108），未纳入本切片。见 [tasks](120-file-tree-scope-header/tasks.md#验收记录)。
 
+### 8.45 发布后：Agent 询问用户与结构化回答（121，121-1～121-4 done，待人类验收）
+
+Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 Turn 用自然语言提问。本切片参考 opencode / Claude Code 把「问答」与「审批」分开：新增 `input_requests`、`input.requested` / `input.resolved`、`GET|POST /api/input-requests/:id` 与 L0 `ask_user` 工具；回答作为工具结果返回，Turn 从 `WAITING_INPUT` 原地继续，跳过 / 超时返回 `ok=true + status` 且不计错误预算。`autonomous` / `readonly` 仍可提问但不授予任何权限；`origin=scheduled` 不提供；问题命中秘密索取模式时拒绝。UI 为输入框上方浮动卡片，支持单选 / 多选 / 其他 / 跳过 / 计时 / 键盘，时间线保留已结算卡片。见 [121 spec](121-agent-user-input/spec.md)、[ADR-078](../../docs/adr/ADR-078-user-input-separation.md) 与 [tasks](121-agent-user-input/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| 121-1 | [数据与协议](121-agent-user-input/tasks.md#任务) | — | `done` |
+| 121-2 | [工具与执行层](121-agent-user-input/tasks.md#任务) | 121-1 | `done` |
+| 121-3 | [Web 问答 UI](121-agent-user-input/tasks.md#任务) | 121-1/2 | `done` |
+| 121-4 | [契约与验证](121-agent-user-input/tasks.md#任务) | 121-3 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 848 文件；server 198 文件 / 1097 通过 / 15 跳过；web 62 文件 / 392 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增单测 / 集成 / Web 组件用例，未新增 `ask_user` 专用 E2E。见 [tasks](121-agent-user-input/tasks.md#验证)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

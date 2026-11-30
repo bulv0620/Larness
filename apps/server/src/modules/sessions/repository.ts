@@ -19,6 +19,7 @@ export const ACTIVE_TURN_STATUSES: TurnStatus[] = [
   "PREPARING",
   "RUNNING",
   "WAITING_APPROVAL",
+  "WAITING_INPUT",
   "CANCELLING",
 ];
 

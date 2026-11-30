@@ -30,6 +30,7 @@ export const TOOL_PACK_CATALOG: ToolPackCatalog = {
     "core.write": pack("core.write", "核心写入", ["write_file", "edit", "apply_patch"]),
     "core.command": pack("core.command", "核心命令", ["run_command", "run_shell"]),
     plan: pack("plan", "计划", ["update_plan"]),
+    interaction: pack("interaction", "询问用户", ["ask_user"]),
     process: pack("process", "后台进程", [
       "start_process",
       "list_processes",
@@ -61,6 +62,7 @@ export const TOOL_PACK_CATALOG: ToolPackCatalog = {
       "web",
       "attachments",
       "plan",
+      "interaction",
     ]),
     // Legacy alias kept so old sessions keep working; it is behaviorally
     // identical to coding and is no longer selectable in the UI (ADR-075).
@@ -74,6 +76,7 @@ export const TOOL_PACK_CATALOG: ToolPackCatalog = {
       "web",
       "attachments",
       "plan",
+      "interaction",
     ]),
   },
 };

@@ -9,6 +9,7 @@ import { registerFileRoutes } from "./api/files.js";
 import { registerFsRoutes } from "./api/fs.js";
 import { registerGitRoutes } from "./api/git.js";
 import { registerHealthRoute } from "./api/health.js";
+import { registerInputRequestRoutes } from "./api/input-requests.js";
 import { registerJobRoutes } from "./api/jobs.js";
 import { registerMemoryRoutes } from "./api/memories.js";
 import { registerModelRoutes } from "./api/models.js";
@@ -191,6 +192,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
       });
     }
     registerApprovalRoutes(app, { db: options.services.db });
+    registerInputRequestRoutes(app, { db: options.services.db });
     registerFsRoutes(app);
     registerCommandRoutes(app, options.services, commands);
     registerTerminalRoutes(app, options.services, terminals);

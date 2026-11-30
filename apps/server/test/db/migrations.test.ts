@@ -27,7 +27,7 @@ describe("migrations", () => {
         expect(opened.sqlite.pragma("foreign_keys", { simple: true })).toBe(1);
         expect(opened.sqlite.pragma("busy_timeout", { simple: true })).toBe(5000);
         expect(quickCheck(opened.sqlite)).toBe(true);
-        expect(appliedMigrationCount(opened.sqlite)).toBe(38);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(39);
 
         const sessionColumns = opened.sqlite.prepare("PRAGMA table_info(sessions)").all() as {
           name: string;
@@ -98,7 +98,7 @@ describe("migrations", () => {
       const journal = JSON.parse(journalText) as { entries: unknown[] };
       await writeFile(
         journalPath,
-        JSON.stringify({ ...journal, entries: journal.entries.slice(0, -8) }),
+        JSON.stringify({ ...journal, entries: journal.entries.slice(0, -9) }),
       );
       const { db, sqlite, close } = openDatabase(path.join(dir, "larness.db"));
       try {
@@ -158,7 +158,7 @@ describe("migrations", () => {
 
       try {
         runMigrations(opened.db);
-        expect(appliedMigrationCount(opened.sqlite)).toBe(38);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(39);
       } finally {
         opened.close();
       }
@@ -267,7 +267,7 @@ describe("migrations", () => {
         const copy = openDatabase(target);
 
         try {
-          expect(appliedMigrationCount(copy.sqlite)).toBe(38);
+          expect(appliedMigrationCount(copy.sqlite)).toBe(39);
         } finally {
           copy.close();
         }
@@ -288,7 +288,7 @@ describe("migrations", () => {
       const latest = journal.entries.at(-1);
       if (latest === undefined) throw new Error("missing migration journal entry");
       // Stop before the coding/plan normalization so the upgrade replays 0034.
-      journal.entries = journal.entries.slice(0, -5);
+      journal.entries = journal.entries.slice(0, -6);
       await writeFile(journalPath, JSON.stringify(journal));
       await rm(path.join(oldMigrations, `${latest.tag}.sql`));
 
@@ -304,7 +304,7 @@ describe("migrations", () => {
 
         runMigrations(opened.db);
 
-        expect(appliedMigrationCount(opened.sqlite)).toBe(38);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(39);
         expect(
           opened.sqlite.prepare("SELECT agent_profile FROM sessions WHERE id = ?").get("ses_old"),
         ).toMatchObject({ agent_profile: "coding" });
@@ -324,7 +324,7 @@ describe("migrations", () => {
       };
       const latest = journal.entries.at(-1);
       if (latest === undefined) throw new Error("missing migration journal entry");
-      journal.entries = journal.entries.slice(0, -1);
+      journal.entries = journal.entries.slice(0, -2);
       await writeFile(journalPath, JSON.stringify(journal));
       await rm(path.join(migrations, `${latest.tag}.sql`));
 
@@ -345,7 +345,7 @@ describe("migrations", () => {
           .run("att_legacy", "ses_legacy", "image/png", "digest", png, 320, 200, 5);
 
         runMigrations(opened.db);
-        expect(appliedMigrationCount(opened.sqlite)).toBe(38);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(39);
 
         const columns = (
           opened.sqlite.prepare("PRAGMA table_info(session_attachments)").all() as {

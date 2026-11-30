@@ -63,6 +63,7 @@ describe("cleanupExpired", () => {
           sessions: 1,
           requests: 1,
           approvals: 0,
+          inputs: 0,
           memories: 0,
         });
 

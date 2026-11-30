@@ -13,6 +13,7 @@ import { Bell, Monitor, Moon, PanelLeft, Sun } from "lucide-react";
 import { useTheme } from "@/app/ThemeProvider";
 import { StatusDot } from "@/components/common/StatusDot";
 import { HostMetricsIndicator } from "@/components/layout/HostMetricsIndicator";
+import { pendingInputRequests } from "@/lib/pendingInputRequests";
 import { useSnapshot } from "@/lib/queries";
 import { useHostMetrics } from "@/lib/useHostMetrics";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -29,6 +30,7 @@ export function TopBar({ version }: { version?: string }) {
   const pendingApprovals = timelineItems.filter(
     (item): item is ApprovalItem => item.kind === "approval" && item.status === "pending",
   );
+  const pendingQuestions = pendingInputRequests(timelineItems);
   const isStreaming = useTimelineStore(selectIsStreaming);
   const metrics = useHostMetrics(data.host);
   const project = data.projects.find((item) => item.id === projectId) ?? null;
@@ -110,31 +112,46 @@ export function TopBar({ version }: { version?: string }) {
           <DropdownMenuTrigger asChild>
             <IconButton label="通知" className="relative">
               <Bell size={15} />
-              {pendingApprovals.length > 0 ? (
+              {pendingApprovals.length > 0 || pendingQuestions.length > 0 ? (
                 <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-danger ring-2 ring-surface" />
               ) : null}
             </IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-[280px]">
             <DropdownMenuLabel>通知</DropdownMenuLabel>
-            {pendingApprovals.length > 0 ? (
-              pendingApprovals.map((approval) => (
-                <DropdownMenuItem key={approval.id} className="items-start gap-2 py-2">
-                  <StatusDot tone="waiting" className="mt-1" />
-                  <span>
-                    <span className="block text-[12px] font-medium text-ink">
-                      {approval.serviceName
-                        ? `${approval.serviceName} 部署待批准`
-                        : approval.toolName
-                          ? `${approval.toolName} 待批准`
-                          : "操作待批准"}
+            {pendingApprovals.length > 0 || pendingQuestions.length > 0 ? (
+              <>
+                {pendingApprovals.map((approval) => (
+                  <DropdownMenuItem key={approval.id} className="items-start gap-2 py-2">
+                    <StatusDot tone="waiting" className="mt-1" />
+                    <span>
+                      <span className="block text-[12px] font-medium text-ink">
+                        {approval.serviceName
+                          ? `${approval.serviceName} 部署待批准`
+                          : approval.toolName
+                            ? `${approval.toolName} 待批准`
+                            : "操作待批准"}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-ink-3">
+                        {approval.summary ?? "等待你的批准。"}
+                      </span>
                     </span>
-                    <span className="mt-0.5 block text-[11px] text-ink-3">
-                      {approval.summary ?? "等待你的批准。"}
+                  </DropdownMenuItem>
+                ))}
+                {pendingQuestions.map((question) => (
+                  <DropdownMenuItem key={question.id} className="items-start gap-2 py-2">
+                    <StatusDot tone="waiting" className="mt-1" />
+                    <span>
+                      <span className="block text-[12px] font-medium text-ink">
+                        Agent 在等待你的回答
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-ink-3">
+                        {question.questions[0]?.header ?? "需要你的选择"}
+                      </span>
                     </span>
-                  </span>
-                </DropdownMenuItem>
-              ))
+                  </DropdownMenuItem>
+                ))}
+              </>
             ) : (
               <DropdownMenuItem disabled>暂无新通知</DropdownMenuItem>
             )}

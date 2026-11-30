@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- 当前没有进行中任务。
+- **121 Agent 询问用户与结构化回答（review）**：按用户 2026-11-29「按照你推荐的来」实现 `ask_user` + `input_requests` + `WAITING_INPUT` + Web 问答卡片；`pnpm check` 退出码 0（biome 848 文件；server 198 文件 / 1097 通过 / 15 跳过；web 62 文件 / 392 项）、`pnpm build` 通过；`pnpm test:e2e` 26/26（既有 Mock 用例，未新增 `ask_user` 专用 E2E）。实现与验证记录见 [tasks](specs/121-agent-user-input/tasks.md)，待人类验收。决策见 [ADR-078](docs/adr/ADR-078-user-input-separation.md)。
 
 ## 阻塞与待确认
 
@@ -51,7 +51,7 @@
 ## 交付基线
 
 - 当前 npm `latest` 为 `0.5.0`（2026-11-28，tag `v0.5.0` 已推送）；0.4.0 全局安装缺文档解析运行时依赖（`mammoth` 等）的问题已在 0.4.1 修复。`0.5.1` 准备中：修复无效 `run_command` 参数（如只给 `cmd`）导致命令展示层抛 `ZodError`、整个 Turn 以 `INTERNAL` 失败的问题；本机 `pnpm check`（Server 1072 + 15 跳过）/ `pnpm build` / `platform-smoke` / `verify-npm-pack --install` 与空数据目录实际启动均通过，待发布。
-- 迁移至 `0038`（schemaVersion 38）。
+- 迁移至 `0039`（schemaVersion 39，121 `input_requests`）。
 
 ## 维护记录（已收口）
 

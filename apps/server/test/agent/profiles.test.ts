@@ -1,9 +1,12 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { createFileToolRegistry } from "@larness/agent";
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { type OpenedDatabase, openDatabase } from "../../src/db/client.js";
 import { runMigrations } from "../../src/db/migrate.js";
+import { sessions } from "../../src/db/schema.js";
+import { createAskUserTool } from "../../src/modules/agent/askUserTool.js";
 import { createCommandTool, createShellTool } from "../../src/modules/agent/commandTool.js";
 import { assembleContext } from "../../src/modules/agent/contextAssembler.js";
 import { createMemoryTools } from "../../src/modules/agent/memoryTool.js";
@@ -30,6 +33,7 @@ function openWorkspace(dir: string): OpenedDatabase {
 
 const codingTools = [
   "apply_patch",
+  "ask_user",
   "control_service_ops",
   "edit",
   "list_files",
@@ -59,6 +63,7 @@ const fullPacks = [
   "web",
   "attachments",
   "plan",
+  "interaction",
 ] as const;
 
 describe("agent profile assembly", () => {
@@ -85,6 +90,7 @@ describe("agent profile assembly", () => {
         const registry = createFileToolRegistry();
         for (const tool of [
           createPlanTool({ db: opened.db }),
+          createAskUserTool(),
           createCommandTool({}),
           createShellTool({}),
           ...createProcessTools({}),
@@ -121,6 +127,7 @@ describe("agent profile assembly", () => {
         expect(codingSystem).toContain("Project background task contract");
         expect(codingSystem).toContain("Persistent PM2 service contract");
         expect(codingSystem).toContain("isolated PM2_HOME");
+        expect(codingSystem).toContain("ask_user asks for information");
         expect(codingSystem).toContain("Project instructions may set a stricter verification gate");
         expect(codingSystem).not.toContain("PM2 runtime");
 
@@ -129,8 +136,8 @@ describe("agent profile assembly", () => {
         expect(planSystem).toContain("For tasks with 3 or more distinct steps");
         expect(planSystem).toContain("Project instructions may set a stricter verification gate");
 
-        expect([...toolNamesForProfile("coding")]).toHaveLength(23);
-        expect([...toolNamesForProfile("plan")]).toHaveLength(23);
+        expect([...toolNamesForProfile("coding")]).toHaveLength(24);
+        expect([...toolNamesForProfile("plan")]).toHaveLength(24);
         expect(TOOL_PACK_CATALOG.profiles.coding.packs).toEqual([...fullPacks]);
         expect(TOOL_PACK_CATALOG.profiles.plan.packs).toEqual([...fullPacks]);
         expect(Object.keys(TOOL_PACK_CATALOG.profiles).sort()).toEqual(["coding", "plan"]);
@@ -175,6 +182,48 @@ describe("agent profile assembly", () => {
         expect(names).not.toContain("list_processes");
         expect(names).toContain("read_file");
         expect(names).toContain("run_command");
+      } finally {
+        opened.close();
+      }
+    });
+  });
+
+  it("does not offer ask_user to scheduled sessions", async () => {
+    await withTempDir(async (dir) => {
+      const opened = openWorkspace(dir);
+      try {
+        const sessionOptions = { db: opened.db, dataDir: dir };
+        const session = await createSession(sessionOptions, {});
+        opened.db
+          .update(sessions)
+          .set({ origin: "scheduled" })
+          .where(eq(sessions.id, session.id))
+          .run();
+        const created = createTurn(sessionOptions, {
+          sessionId: session.id,
+          text: "scheduled",
+        });
+        const sessionRow = getSessionById(opened.db, session.id);
+        const turn = getTurnById(opened.db, created.turnId);
+        if (!sessionRow || !turn) throw new Error("fixture missing");
+
+        const registry = createFileToolRegistry();
+        registry.register(createPlanTool({ db: opened.db }));
+
+        const context = assembleContext(
+          {
+            db: opened.db,
+            registry,
+            maxContextTokens: 128_000,
+            policy: "standard",
+            agentProfile: "coding",
+          },
+          sessionRow,
+          turn,
+        );
+
+        expect(context.tools.map((tool) => tool.name)).not.toContain("ask_user");
+        expect(context.messages[0]?.content ?? "").not.toContain("ask_user asks for information");
       } finally {
         opened.close();
       }

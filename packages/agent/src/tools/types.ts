@@ -33,6 +33,7 @@ export interface ToolContext {
   };
   signal?: AbortSignal;
   updatePlan?: (args: unknown) => Promise<ToolResult>;
+  askUser?: (args: unknown) => Promise<ToolResult>;
   runCommand?: (args: unknown) => Promise<ToolResult>;
   startProcess?: (args: unknown) => Promise<ToolResult>;
   listProcesses?: (args: unknown) => Promise<ToolResult>;

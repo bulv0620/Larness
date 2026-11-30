@@ -14,6 +14,7 @@ export type ToolPackId =
   | "core.write"
   | "core.command"
   | "plan"
+  | "interaction"
   | "process"
   | "observation"
   | "serviceOps"

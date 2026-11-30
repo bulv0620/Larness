@@ -41,7 +41,14 @@ export function rootHasWriter(
       const turn = db.select().from(turns).where(eq(turns.id, lock.executionId)).get();
       return (
         turn !== undefined &&
-        ["QUEUED", "PREPARING", "RUNNING", "WAITING_APPROVAL", "CANCELLING"].includes(turn.status)
+        [
+          "QUEUED",
+          "PREPARING",
+          "RUNNING",
+          "WAITING_APPROVAL",
+          "WAITING_INPUT",
+          "CANCELLING",
+        ].includes(turn.status)
       );
     });
 }

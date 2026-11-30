@@ -45,6 +45,7 @@ export interface ExecuteToolInput {
   policySnapshotId?: string;
   attachments?: NonNullable<ToolContext["attachments"]>;
   updatePlan?: (args: unknown) => Promise<ToolResult>;
+  askUser?: (args: unknown) => Promise<ToolResult>;
   runCommand?: (args: unknown, assertAuthorized: () => void) => Promise<ToolResult>;
   startProcess?: (args: unknown, assertAuthorized: () => void) => Promise<ToolResult>;
   listProcesses?: (args: unknown) => Promise<ToolResult>;
@@ -272,6 +273,14 @@ export async function executeTool(
   }
 
   const context: ToolContext = {
+    ...(input.askUser
+      ? {
+          askUser: async (args: unknown) => {
+            assertAuthorized();
+            return input.askUser?.(args) ?? denied("FORBIDDEN", "User input context unavailable");
+          },
+        }
+      : {}),
     ...(input.updatePlan
       ? {
           updatePlan: async (args: unknown) => {

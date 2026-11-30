@@ -246,7 +246,7 @@ app.js          # 稳定入口（M0-9 创建）
 
 生产入口在 bootstrap 注册工具，注册表只向模型提供当前会话适用的工具。按 [ADR-075](../adr/ADR-075-single-agent-mode.md) 已移除 coding / plan 的可见切换：`coding` 是唯一模式，工具面固定包含 `plan` pack；旧 `agent_profile='plan'` 仅作行为一致的兼容别名保留。终端与 Git 不在模型面（082 K-4 / K-5），`refresh_observations` 保留实现但不属于任何 Profile。
 
-`coding` 注册 23 个工具：`core.read`（`list_files`、`read_file`、`search_code`）、`core.write`（`write_file`、`edit`、`apply_patch`）、`core.command`（`run_command`、`run_shell`）、`plan`（`update_plan`）、`process`（`start_process`、`list_processes`、`read_process_output`、`stop_process`）、`serviceOps`（`list_service_ops`、`read_service_ops_logs`、`control_service_ops`）、`memory`（`remember`、`read_memory`）、`web`（`web_search`、`fetch_url`）、`attachments`（`read_attachment`、`search_attachment`、`list_attachments`）。其中 `web` 仅在会话开启联网且搜索连接可用时注入，`attachments` 仅在当前会话存在 ready 附件时注入；catalog 之外的未启用工具在执行层返回 `TOOL_NOT_FOUND`。工具名与 pack 归属以 [profiles.ts](../../apps/server/src/modules/agent/profiles.ts) 为准，注册见 `apps/server/src/bootstrap/start.ts`。
+`coding` 注册 24 个工具：`core.read`（`list_files`、`read_file`、`search_code`）、`core.write`（`write_file`、`edit`、`apply_patch`）、`core.command`（`run_command`、`run_shell`）、`plan`（`update_plan`）、`interaction`（`ask_user`）、`process`（`start_process`、`list_processes`、`read_process_output`、`stop_process`）、`serviceOps`（`list_service_ops`、`read_service_ops_logs`、`control_service_ops`）、`memory`（`remember`、`read_memory`）、`web`（`web_search`、`fetch_url`）、`attachments`（`read_attachment`、`search_attachment`、`list_attachments`）。其中 `web` 仅在会话开启联网且搜索连接可用时注入，`attachments` 仅在当前会话存在 ready 附件时注入，`ask_user` 仅在 `origin=user` 的交互会话注入；catalog 之外的未启用工具在执行层返回 `TOOL_NOT_FOUND`。工具名与 pack 归属以 [profiles.ts](../../apps/server/src/modules/agent/profiles.ts) 为准，注册见 `apps/server/src/bootstrap/start.ts`。
 
 `start_process` 声明 `port` / `healthPath` 后，项目服务窗口可在用户点击时按需生成预览；服务运维的人工启动/停止/重启按 [ADR-051](../adr/ADR-051-human-pm2-service-control.md) 经独立 REST 调用 ServiceOpsRuntime，在项目→服务锁内复核身份并控制已有 PM2 应用，使用资源操作表持久化幂等意图。该入口不依赖当前聊天；模型侧通过 `serviceOps` 三个工具按需读取与控制，不在 Turn 起点注入 PM2 快照。
 
@@ -262,6 +262,7 @@ TurnQueue 默认最多同时执行两个不同会话，同一会话保持单个�
 | 文件写入 | write_file、edit、apply_patch |
 | 通用命令 | run_command、run_shell |
 | 任务计划 | update_plan |
+| 询问用户（交互会话） | ask_user |
 | 后台进程 | start_process、list_processes、read_process_output、stop_process |
 | 服务运维（PM2） | list_service_ops、read_service_ops_logs、control_service_ops |
 | 项目记忆 | remember、read_memory |

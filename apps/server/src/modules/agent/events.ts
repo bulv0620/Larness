@@ -18,6 +18,8 @@ export type AgentEventType =
   | "tool.requested"
   | "tool.approval.required"
   | "tool.approval.resolved"
+  | "input.requested"
+  | "input.resolved"
   | "tool.started"
   | "tool.completed"
   | "tool.failed"

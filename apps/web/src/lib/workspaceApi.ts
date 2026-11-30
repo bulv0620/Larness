@@ -773,6 +773,24 @@ export async function decideApproval(
   });
 }
 
+export interface InputAnswerInput {
+  questionIndex: number;
+  selected: string[];
+  other?: string;
+}
+
+export async function answerInputRequest(
+  id: string,
+  action: "answer" | "cancel",
+  answers?: InputAnswerInput[],
+): Promise<void> {
+  await apiFetch(`/api/input-requests/${encodeURIComponent(id)}`, {
+    method: "POST",
+    body: action === "answer" ? { action, answers } : { action },
+    csrf: true,
+  });
+}
+
 export function toProjectView(project: ApiProject) {
   const accents = ["#0A84FF", "#FF9F0A", "#30D158", "#BF5AF2", "#64D2FF"];
   const index = Array.from(project.id).reduce((sum, char) => sum + char.charCodeAt(0), 0);

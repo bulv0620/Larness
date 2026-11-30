@@ -70,6 +70,7 @@
 | Q-106 | 历史行「拥挤」选哪种密度方案？ | 方案 A：ref 默认只显示 1 个（最宽 88px，其余 `+N`），合并标记改为标题前 10px 图标，标题 `text-ink` + `title`，元信息 `hash · 作者` + 右对齐时间（10.5px），展开行 `bg-accent-soft` + 2px 色条，文件行偏移 24px；日期分组（方案 B）留待真实使用后评估，单行模式与密度开关不做 | 用户 2026-11-29 选定 A 并要求按推荐落地 | [119 spec §12](../specs/119-history-row-density/spec.md#12-开放问题) |
 | Q-107 | 文件树工具行左侧空白的解法？ | 方案 A：工具行铺满，左侧显示作用域标签（未选中 = 项目名 / 会话标题 / 默认工作区，选中 = 路径尾部，`title` 给完整值），高度 32px，删除与行菜单重复的「复制相对路径」，毛玻璃改 8px 圆角并与工具行齐平；静态标题、动作收进菜单、内联筛选不做 | 用户 2026-11-29 选定 A 并要求按推荐实现 | [120 spec §12](../specs/120-file-tree-scope-header/spec.md#12-开放问题) |
 | Q-108 | `e2e-auth/files.spec.ts` 在 114 / 115 之后无法跑到工具行断言？ | 该 spec 仍断言非仓库项目有 `tablist` 并点击「Git」页签，114 / 115 之后必然失败；120 只撤出工具行宽度断言（`< 60%` → `> 90%`），等该 spec 的过期断言整体修复时一并更新，不单独放宽 | 待修（Q-096 同类） | [120 tasks 验收记录](../specs/120-file-tree-scope-header/tasks.md#验收记录) |
+| Q-109 | Agent 询问用户（121）的交互形态与边界？ | 2026-11-29 用户确认「按照你推荐的来」：`ask_user` + 浮动问答卡片（窄屏 sheet）+ `input.requested/resolved` + 新表 `input_requests`；1–4 问、5 分钟 TTL、每 Turn 最多 3 次；问答与审批分离，`autonomous` 仍可提问；`scheduled` 不提供；时间线保留已结算卡片。见 [ADR-078](adr/ADR-078-user-input-separation.md) | 已确认 2026-11-29 | [121 spec](../specs/121-agent-user-input/spec.md)、[tasks](../specs/121-agent-user-input/tasks.md) |
 
 ## 已解决
 - Q-085（2026-11-27）：文件工具按 T2 拆读不拆写——`read_file` / `list_files` / `search_code` 接受项目外 canonical 绝对路径，写入类工具与 `run_command.cwd` 仍限当前项目根；只保留 `<dataDir>` 与伪文件系统硬闸，不按文件类型或凭据目录名拒绝。见 [109](../specs/109-external-read-scope/spec.md)。

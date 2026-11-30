@@ -7,6 +7,7 @@ const catalog: ToolPackCatalog = {
     "core.write": { id: "core.write", label: "write", tools: ["write_file"] },
     "core.command": { id: "core.command", label: "command", tools: ["run_command"] },
     plan: { id: "plan", label: "plan", tools: ["update_plan"] },
+    interaction: { id: "interaction", label: "interaction", tools: ["ask_user"] },
     process: { id: "process", label: "process", tools: ["start_process"] },
     observation: { id: "observation", label: "observation", tools: ["refresh_observations"] },
     serviceOps: { id: "serviceOps", label: "serviceOps", tools: ["list_service_ops"] },

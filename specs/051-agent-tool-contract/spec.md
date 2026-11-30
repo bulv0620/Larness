@@ -72,6 +72,8 @@ created: 2026-11-06
 
    088 DA-10（2026-11-24）：三个附件工具扩展为多视图契约。`read_attachment` 增加 `view`（`text`|`source`，默认 `text`）与 `line`，统一返回 `view`/`mime`/`nextAnchor`；`source` 只对文本类附件开放、按行分页，二进制文档返回 `ATTACHMENT_VIEW_UNSUPPORTED`。`search_attachment` 的 `attachmentId` 改为可选，新增 `attachmentIds`（≤20，互斥）与 `scope`（`text`|`source`|`auto`），省略 ID 时检索本会话全部 ready 附件并返回带 `attachmentId` 的命中；`list_attachments` 增加 `mime`/`sizeBytes`/`views`。模型侧描述、schema 与执行层绑定同步更新，`toolContract` 矩阵继续覆盖正反例。
 
+   121（2026-11-29）：新增 `ask_user`（L0、无项目锁、不进入本轮审批复用、不创建 approval）。输入 `questions[1–4]{header ≤30, question ≤500, options? 2–5{label ≤60,description ≤200}, multiple?}`；`repairArgs` 只归一 `multi_select`/`multiSelect`/`choices`/空 options/缺 header，未知字段与非法类型仍 `VALIDATION_ERROR`。结果 `{status: answered|cancelled|expired, answers[{questionIndex,selected,other?}]}`：answered 时 `ok=true` 并按题序补齐；cancelled/expired 也 `ok=true`，不计工具失败或错误预算，`modelText` 要求模型说明假设继续。Turn 新增 `WAITING_INPUT`，同一 Turn 最多 1 个 pending、每 Turn 3 次、TTL 5/15 分钟；`autonomous`/`readonly` 仍可提问，`origin=scheduled` 不注入且执行层返回 `USER_INPUT_UNAVAILABLE`；问题命中秘密索取模式返回 `FORBIDDEN`。Profile 新增 `interaction` pack（coding/plan 均含），`PROMPT_VERSION=121-1`；`toolContract`、`profiles`、`contextAssembler` 与 TurnRunner 集成用例覆盖正反例。见 [ADR-078](../../docs/adr/ADR-078-user-input-separation.md) 与 [121 spec](../121-agent-user-input/spec.md)。
+
 M4 当前按 [ADR-050](../../docs/adr/ADR-050-pm2-cli-deployment.md) 使用通用命令工具完成部署，系统上下文提供真实 PM2 环境与服务/项目关联。原 ADR-048 的资源、REST、事件和预览边界继续适用。专用正式服务模型工具与运维 Turn 入口已撤回，普通项目会话可以部署。实际上下文、命令策略与关系验证见 [命令上下文契约](../../docs/contracts/agent-command-context.md) 和 [M4 验收](../050-deploy/spec.md#验收场景)。
 
 ## 验收场景

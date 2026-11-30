@@ -145,6 +145,7 @@ Passkey 的 RP ID / Origin 来自配置，不入库；`webauthn_challenges` 由�
 | `credential_profiles` | `id, provider, label, secret_ref, created_at` | 密钥在 SecretStore |
 | `secrets` | `id, ciphertext, nonce, tag, created_at` | AES-256-GCM；主密钥在文件系统 |
 | `approvals` | `id, turn_id, tool_call_id, tool_name, risk, status, scope_json, params_hash, expires_at, decided_at, decided_by, created_at` | `status`: `pending / approved / denied / expired`；审批参数绑定与审计 |
+| `input_requests` | `id, turn_id, session_id, tool_call_id, kind, status, questions_json, answers_json, expires_at, resolved_at, resolved_by, created_at` | 121：Agent 问答（与审批分离）；`kind` v1 固定 `question`；`status`: `pending / answered / cancelled / expired`；问题与答案正文 ≤32 KiB，随 `turns` / `sessions` 级联删除 |
 | `resource_locks` | `id, resource_type, resource_id, owner, execution_id, fencing_token, expires_at, heartbeat_at, created_at`；`UNIQUE(resource_type, resource_id)` | 082 K-11 起实际业务锁只创建 `project` / `service`；`file` / `git` / `global-maintenance` 类型仅为旧记录/预留，不再创建 |
 | 后台进程 | 无新表；运行状态在 `ProcessManager` 内存中，生命周期写入 `agent_events` | 083：项目服务唯一开发任务源；重启后临时开发进程不恢复。`services` 表只保留旧终端服务历史读取，不再新增登记 |
 

@@ -21,6 +21,7 @@ import { useNavigationStore } from "@/stores/navigationStore";
 import { useTimelineStore } from "@/stores/timelineStore";
 import { Composer } from "./Composer";
 import { PendingApproval } from "./PendingApproval";
+import { PendingQuestion } from "./PendingQuestion";
 import { RenameSessionDialog } from "./RenameSessionDialog";
 import { Timeline } from "./Timeline";
 import { WelcomeBackdrop, WelcomeHeading, WelcomeSuggestions } from "./Welcome";
@@ -151,6 +152,7 @@ export function ConversationWorkspace() {
           {centered ? <WelcomeHeading workspaceLabel={workspaceLabel} /> : null}
           {centered ? null : <ResourceDock />}
           <PendingApproval />
+          <PendingQuestion />
           <div ref={composerRef} data-composer-motion className="relative z-10 min-w-0">
             <Composer centered={centered} onSubmit={captureComposerPosition} />
           </div>

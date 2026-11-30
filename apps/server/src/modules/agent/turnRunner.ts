@@ -15,11 +15,17 @@ import {
 } from "@larness/agent";
 import { FileManagerError, OutputRedactor, selectShell } from "@larness/resources";
 import {
+  AskUserParamsSchema,
   type AssistantDeltaEvent,
   type AssistantReasoningDeltaEvent,
   type CommandRequest,
   CommandRequestSchema,
+  DEFAULT_INPUT_TTL_MS,
   FileResultTargetSchema,
+  type InputAnswer,
+  type InputQuestion,
+  MAX_ASK_USER_PER_TURN,
+  MAX_INPUT_TTL_MS,
   normalizeCommandRequest,
   PlanParamsSchema,
   ProcessIdSchema,
@@ -53,6 +59,12 @@ import { type ApprovalDto, getApproval, invalidateTurnApprovals } from "./approv
 import { assembleContext, PROMPT_VERSION } from "./contextAssembler.js";
 import { compressContext, shouldCompress } from "./contextCompressor.js";
 import { appendAgentEvent, toServerEvent } from "./events.js";
+import {
+  cancelTurnInputRequests,
+  createInputRequest,
+  getInputRequest,
+  InputRequestError,
+} from "./inputService.js";
 import { buildObservationSnapshot } from "./observationSnapshot.js";
 import { disabledToolsForProfile } from "./profiles.js";
 import { ProjectWriteLock } from "./projectWriteLock.js";
@@ -270,6 +282,41 @@ function approvalPolicy(value: string): ApprovalPolicy {
   return value === "strict" || value === "readonly" || value === "autonomous" ? value : "standard";
 }
 
+function answerLine(question: InputQuestion, answer: InputAnswer): string {
+  const parts = [...answer.selected];
+
+  if (answer.other !== undefined && answer.other.trim().length > 0) {
+    parts.push(answer.other.trim());
+  }
+
+  const value = parts.length === 0 ? "(unanswered)" : parts.map((part) => `"${part}"`).join(", ");
+  return `${question.index + 1}. "${question.question}" = ${value}`;
+}
+
+function answeredModelText(questions: InputQuestion[], answers: InputAnswer[]): string {
+  return [
+    "User answered your questions:",
+    ...questions.map((question) =>
+      answerLine(
+        question,
+        answers[question.index] ?? { questionIndex: question.index, selected: [] },
+      ),
+    ),
+    "Continue with these answers in mind.",
+  ].join("\n");
+}
+
+const SKIPPED_MODEL_TEXT =
+  "The user skipped the question. Continue with your best assumption and state it, or ask again in your final reply.";
+const EXPIRED_MODEL_TEXT =
+  "The question expired before the user answered. Continue with your best assumption and state it, or ask again in your final reply.";
+
+type InputWaitDecision =
+  | { kind: "answered"; answers: InputAnswer[] }
+  | { kind: "cancelled" }
+  | { kind: "expired" }
+  | { kind: "interrupted" };
+
 function delay(ms: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) {
     return Promise.resolve();
@@ -440,6 +487,8 @@ export class TurnRunner {
     let missingUsageSteps = 0;
     let steps = 0;
     let toolCalls = 0;
+    let inputCalls = 0;
+    let inputInterrupted = false;
     let planNudged = false;
     const approvedApprovalKeys = new Set<string>();
     let finalized = false;
@@ -619,6 +668,120 @@ export class TurnRunner {
           ...(projectIgnore === undefined || projectIgnore.length === 0
             ? {}
             : { ignore: projectIgnore }),
+          askUser: async (args) => {
+            if (session.origin !== "user" || snapshot === undefined) {
+              return {
+                ok: false,
+                errorCode: "USER_INPUT_UNAVAILABLE",
+                summary: "This session cannot ask the user a question",
+              };
+            }
+
+            if (inputCalls >= MAX_ASK_USER_PER_TURN) {
+              return {
+                ok: false,
+                errorCode: "USER_INPUT_BUDGET_EXHAUSTED",
+                summary: `This turn already asked ${MAX_ASK_USER_PER_TURN} questions`,
+              };
+            }
+
+            const parsed = AskUserParamsSchema.safeParse(args);
+
+            if (!parsed.success) {
+              return {
+                ok: false,
+                errorCode: "VALIDATION_ERROR",
+                summary: "invalid ask_user arguments",
+                data: {
+                  issues: parsed.error.issues.map((issue) => ({
+                    path: issue.path.join("."),
+                    message: issue.message,
+                  })),
+                },
+              };
+            }
+
+            const remainingMs = startedAt + this.#budget.maxDurationMs - this.#now();
+
+            if (remainingMs <= 0) {
+              return {
+                ok: false,
+                errorCode: "USER_INPUT_UNAVAILABLE",
+                summary: "The turn is ending and cannot wait for an answer",
+              };
+            }
+
+            inputCalls += 1;
+            const ttlMs = Math.max(
+              1,
+              Math.min(DEFAULT_INPUT_TTL_MS, MAX_INPUT_TTL_MS, remainingMs),
+            );
+            let created: ReturnType<typeof createInputRequest>;
+
+            try {
+              created = createInputRequest(
+                { db: this.#options.db, now: this.#options.now },
+                {
+                  sessionId: session.id,
+                  turnId: turn.id,
+                  toolCallId: request.id,
+                  questions: parsed.data.questions,
+                  ttlMs,
+                },
+              );
+            } catch (error) {
+              if (error instanceof InputRequestError) {
+                return { ok: false, errorCode: error.code, summary: error.message };
+              }
+              throw error;
+            }
+
+            for (const row of created.eventRows) this.#publish(row, session);
+
+            const decision = await this.#waitForInput(
+              created.request.id,
+              turn.id,
+              session,
+              controller.signal,
+              startedAt + this.#budget.maxDurationMs,
+            );
+
+            if (decision.kind === "interrupted") {
+              inputInterrupted = true;
+              return {
+                ok: true,
+                summary: "问答已中断",
+                data: { status: "cancelled", answers: [] },
+              };
+            }
+
+            this.#transition(turn, session, "RUNNING");
+
+            if (decision.kind === "answered") {
+              return {
+                ok: true,
+                summary: `用户已回答（${created.request.questions.length} 个问题）`,
+                data: { status: "answered", answers: decision.answers },
+                modelText: answeredModelText(created.request.questions, decision.answers),
+              };
+            }
+
+            if (decision.kind === "cancelled") {
+              return {
+                ok: true,
+                summary: "用户跳过",
+                data: { status: "cancelled", answers: [] },
+                modelText: SKIPPED_MODEL_TEXT,
+              };
+            }
+
+            return {
+              ok: true,
+              summary: "问答已超时",
+              data: { status: "expired", answers: [] },
+              modelText: EXPIRED_MODEL_TEXT,
+            };
+          },
           signal: controller.signal,
           approvedParams: approvedApprovalKeys,
           clientSessionId: snapshot?.clientSessionId,
@@ -2165,6 +2328,21 @@ export class TurnRunner {
 
           timing.toolMs += this.#now() - toolStartedAt;
 
+          if (inputInterrupted) {
+            inputInterrupted = false;
+            const state = checkBudget();
+
+            if (state === "budget") {
+              return await finalize("COMPLETED", {
+                eventType: "turn.completed",
+                budgetExhausted: true,
+                budgetCause: "duration",
+              });
+            }
+
+            return await finalizeStop(this.#stopReason === "shutdown" ? "shutdown" : "cancel");
+          }
+
           if (outcome.status === "approval_required") {
             this.#transition(turn, session, "WAITING_APPROVAL");
             this.#emit(turn, session, "tool.approval.required", {
@@ -2602,6 +2780,70 @@ export class TurnRunner {
     }
   }
 
+  async #waitForInput(
+    requestId: string,
+    turnId: string,
+    session: SessionRow,
+    signal: AbortSignal,
+    deadline: number,
+  ): Promise<InputWaitDecision> {
+    const pollMs = this.#options.approvalPollMs ?? APPROVAL_POLL_MS;
+
+    for (;;) {
+      if (signal.aborted) {
+        this.#cancelPendingInput(turnId, session);
+        return { kind: "interrupted" };
+      }
+
+      const now = this.#now();
+
+      if (now >= deadline) {
+        this.#cancelPendingInput(turnId, session);
+        return { kind: "interrupted" };
+      }
+
+      let current: ReturnType<typeof getInputRequest>;
+
+      try {
+        current = getInputRequest({ db: this.#options.db, now: this.#options.now }, requestId);
+      } catch (error) {
+        if (error instanceof InputRequestError && error.code === "NOT_FOUND") {
+          return { kind: "cancelled" };
+        }
+        throw error;
+      }
+
+      for (const row of current.eventRows) this.#publish(row, session);
+
+      if (current.request.status === "answered") {
+        return { kind: "answered", answers: current.request.answers ?? [] };
+      }
+      if (current.request.status === "cancelled") {
+        return { kind: "cancelled" };
+      }
+      if (current.request.status === "expired") {
+        return { kind: "expired" };
+      }
+
+      await delay(
+        Math.max(1, Math.min(pollMs, current.request.expiresAt - now, deadline - now)),
+        signal,
+      );
+    }
+  }
+
+  #cancelPendingInput(turnId: string, session: SessionRow): void {
+    try {
+      const result = cancelTurnInputRequests(
+        { db: this.#options.db, now: this.#options.now },
+        turnId,
+      );
+      for (const row of result.eventRows) this.#publish(row, session);
+    } catch {
+      // The request expires lazily; failing to cancel now must not mask a stop.
+    }
+  }
+
   async #waitForApproval(
     approval: ApprovalDto,
     signal: AbortSignal,
@@ -2740,6 +2982,9 @@ export class TurnRunner {
     },
   ): TurnRunResult {
     const now = this.#now();
+    // A terminal turn must not leave a pending question behind: clients would
+    // keep the card and the restart recovery would have to expire it later.
+    this.#cancelPendingInput(turn.id, session);
     const terminalReason = options.terminalReason ?? deriveTerminalReason(status, options);
     const errorJson =
       options.errorCode === undefined

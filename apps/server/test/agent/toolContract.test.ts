@@ -4,6 +4,7 @@ import { createFileToolRegistry, type ToolRegistry } from "@larness/agent";
 import { describe, expect, it } from "vitest";
 import { type OpenedDatabase, openDatabase } from "../../src/db/client.js";
 import { runMigrations } from "../../src/db/migrate.js";
+import { createAskUserTool } from "../../src/modules/agent/askUserTool.js";
 import { createCommandTool, createShellTool } from "../../src/modules/agent/commandTool.js";
 import { createMemoryTools } from "../../src/modules/agent/memoryTool.js";
 import { createObservationTool } from "../../src/modules/agent/observationTool.js";
@@ -26,6 +27,7 @@ async function openWorkspace(dir: string): Promise<OpenedDatabase> {
 function buildRegistry(opened: OpenedDatabase): ToolRegistry {
   const registry = createFileToolRegistry();
   registry.register(createPlanTool({ db: opened.db }));
+  registry.register(createAskUserTool());
   registry.register(createCommandTool({}));
   registry.register(createShellTool({}));
   for (const tool of createProcessTools({})) registry.register(tool);
@@ -40,6 +42,7 @@ function buildRegistry(opened: OpenedDatabase): ToolRegistry {
 type HandlerKey = keyof Pick<
   ExecuteToolInput,
   | "updatePlan"
+  | "askUser"
   | "runCommand"
   | "startProcess"
   | "listProcesses"
@@ -73,6 +76,20 @@ const BOUND_TOOLS: BoundToolCase[] = [
     handler: "updatePlan",
     args: { title: "t", steps: [{ id: "a", title: "x", status: "pending" }] },
     invalid: { title: "", steps: [] },
+  },
+  {
+    name: "ask_user",
+    handler: "askUser",
+    args: {
+      questions: [
+        {
+          header: "包管理器",
+          question: "用哪个包管理器？",
+          options: [{ label: "pnpm" }, { label: "npm" }],
+        },
+      ],
+    },
+    invalid: { questions: [] },
   },
   {
     name: "run_command",
@@ -257,6 +274,7 @@ describe("tool contract matrix", () => {
             projectRoot: realRoot,
             // Every tool gets every handler; the one it needs must be bound.
             updatePlan: handlerStub("updatePlan"),
+            askUser: handlerStub("askUser"),
             runCommand: handlerStub("runCommand"),
             startProcess: handlerStub("startProcess"),
             listProcesses: handlerStub("listProcesses"),

@@ -1,21 +1,24 @@
-import type {
-  ApprovalItem,
-  ArtifactItem,
-  ErrorItem,
-  MessageAttachmentRef,
-  MessageItem,
-  ServerEvent,
-  TimelineItem,
-  ToolItem,
-  TurnBudgetCause,
-  TurnTerminalReason,
-} from "@larness/shared";
 import {
+  type ApprovalItem,
+  type ArtifactItem,
   CommandParamsSchema,
+  type ErrorItem,
+  type InputAnswer,
+  InputAnswerSchema,
+  type InputQuestion,
+  InputQuestionSchema,
+  type MessageAttachmentRef,
+  type MessageItem,
   PlanItemSchema,
+  type QuestionItem,
   ResourceTargetSchema,
+  type ServerEvent,
+  type TimelineItem,
+  type ToolItem,
   TURN_BUDGET_CAUSES,
+  type TurnBudgetCause,
   TurnFileResultsSchema,
+  type TurnTerminalReason,
 } from "@larness/shared";
 
 type Payload = Record<string, unknown>;
@@ -87,6 +90,23 @@ function patchApproval(
   return items.map((item) =>
     item.kind === "approval" && item.id === id ? { ...item, status } : item,
   );
+}
+
+function parseQuestions(value: unknown): InputQuestion[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry) => {
+    const parsed = InputQuestionSchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+function parseAnswers(value: unknown): InputAnswer[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const answers = value.flatMap((entry) => {
+    const parsed = InputAnswerSchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return answers.length === 0 ? undefined : answers;
 }
 
 function toolId(event: ServerEvent, source: Payload): string {
@@ -313,6 +333,47 @@ function reduceServerEvent(items: TimelineItem[], event: ServerEvent): TimelineI
         ? patchApproval(items, id, status)
         : items;
     }
+    case "input.requested": {
+      const id = stringField(data, "inputRequestId");
+      const questions = parseQuestions(data.questions);
+      const expiresAt = numberField(data, "expiresAt");
+
+      if (id === undefined || questions.length === 0 || expiresAt === undefined) return items;
+
+      const question: QuestionItem = {
+        id,
+        kind: "question",
+        turnId,
+        toolCallId: stringField(data, "toolCallId"),
+        questions,
+        status: "pending",
+        expiresAt,
+        createdAt: event.timestamp,
+      };
+      return upsert(items, question);
+    }
+    case "input.resolved": {
+      const id = stringField(data, "inputRequestId");
+      const status = stringField(data, "status");
+
+      if (
+        id === undefined ||
+        (status !== "answered" && status !== "cancelled" && status !== "expired")
+      )
+        return items;
+
+      const answers = parseAnswers(data.answers);
+      return items.map((item) =>
+        item.kind === "question" && item.id === id
+          ? {
+              ...item,
+              status,
+              ...(answers === undefined ? {} : { answers }),
+              resolvedAt: numberField(data, "resolvedAt") ?? event.timestamp,
+            }
+          : item,
+      );
+    }
     case "plan.updated": {
       const plan = PlanItemSchema.safeParse(data.plan);
       return plan.success ? upsert(items, plan.data) : items;
@@ -399,6 +460,16 @@ export function applyServerEvent(items: TimelineItem[], event: ServerEvent): Tim
       // 回合已到终态但缺少 tool.approval.resolved（例如回合被取消）：
       // 把滞留的待批准项落为终态，避免通知区一直挂着失效的批准提示。
       return { ...item, status: "rejected" };
+    }
+    if (
+      item.kind === "question" &&
+      item.status === "pending" &&
+      turnId !== null &&
+      item.turnId === turnId
+    ) {
+      // The turn ended without input.resolved (cancel, crash, forced stop):
+      // close the card instead of leaving a permanent ghost question.
+      return { ...item, status: "cancelled", resolvedAt: event.timestamp };
     }
     return item;
   });

@@ -512,4 +512,70 @@ describe("turn file results", () => {
     });
     expect(items[0]).not.toHaveProperty("attachments");
   });
+
+  it("tracks a question from requested to answered", () => {
+    let items = applyServerEvent(
+      [],
+      event("input.requested", {
+        turnId: "trn_1",
+        inputRequestId: "inp_1",
+        toolCallId: "call_ask",
+        kind: "question",
+        expiresAt: 10_000,
+        questions: [
+          {
+            index: 0,
+            header: "包管理器",
+            question: "用哪个？",
+            options: [{ label: "pnpm" }, { label: "npm" }],
+          },
+          { index: 1, header: "范围", question: "还要改哪些？", multiple: true },
+        ],
+      }),
+    );
+
+    expect(items[0]).toMatchObject({
+      kind: "question",
+      id: "inp_1",
+      turnId: "trn_1",
+      status: "pending",
+      expiresAt: 10_000,
+    });
+    expect(items[0]).toHaveProperty("questions.1.multiple", true);
+
+    items = applyServerEvent(
+      items,
+      event("input.resolved", {
+        turnId: "trn_1",
+        inputRequestId: "inp_1",
+        status: "answered",
+        answers: [{ questionIndex: 0, selected: ["pnpm"] }],
+        resolvedAt: 2_000,
+      }),
+    );
+
+    expect(items[0]).toMatchObject({
+      status: "answered",
+      answers: [{ questionIndex: 0, selected: ["pnpm"] }],
+      resolvedAt: 2_000,
+    });
+  });
+
+  it("closes a pending question when the turn settles without a resolution", () => {
+    let items = applyServerEvent(
+      [],
+      event("input.requested", {
+        turnId: "trn_1",
+        inputRequestId: "inp_1",
+        kind: "question",
+        expiresAt: 10_000,
+        questions: [
+          { index: 0, header: "h", question: "q", options: [{ label: "a" }, { label: "b" }] },
+        ],
+      }),
+    );
+
+    items = applyServerEvent(items, event("turn.cancelled", { turnId: "trn_1", reason: "user" }));
+    expect(items[0]).toMatchObject({ kind: "question", status: "cancelled" });
+  });
 });

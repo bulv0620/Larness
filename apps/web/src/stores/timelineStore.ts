@@ -3,6 +3,7 @@ import type {
   AssistantDeltaEvent,
   AssistantReasoningDeltaEvent,
   ErrorItem,
+  QuestionItem,
   ServerEvent,
   TimelineItem,
 } from "@larness/shared";
@@ -28,6 +29,7 @@ import {
 import { appendAssistantMessage, applyReasoningDelta, applyTurnEvent } from "@/lib/timeline";
 import {
   type ApiSession,
+  answerInputRequest,
   archiveSession,
   cancelTurn,
   createSession,
@@ -125,7 +127,13 @@ function isAuthCloseReason(reason: string): boolean {
   return /unauthenticated|authorization|session|revoked|expired|device/i.test(reason);
 }
 
-export type TurnPhase = "idle" | "pending" | "running" | "waiting_approval" | "cancelling";
+export type TurnPhase =
+  | "idle"
+  | "pending"
+  | "running"
+  | "waiting_approval"
+  | "waiting_input"
+  | "cancelling";
 
 export interface TurnState {
   id: string | null;
@@ -163,6 +171,8 @@ function phaseFromStatus(status: string | null): TurnPhase {
       return "running";
     case "WAITING_APPROVAL":
       return "waiting_approval";
+    case "WAITING_INPUT":
+      return "waiting_input";
     case "CANCELLING":
       return "cancelling";
     default:
@@ -240,6 +250,11 @@ interface TimelineState {
   stop: () => void;
   resumeTurn: (turnId: string) => Promise<void>;
   resolveApproval: (approvalId: string, decision: "approve" | "reject") => Promise<void>;
+  answerInput: (
+    inputRequestId: string,
+    action: "answer" | "cancel",
+    answers?: Array<{ questionIndex: number; selected: string[]; other?: string }>,
+  ) => Promise<void>;
 }
 
 function contextNoticeFromEvents(
@@ -893,6 +908,48 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     await decideApproval(approvalId, decision);
     if (get().sessionId !== sessionId) return;
     update(status);
+    await get().syncEvents();
+  },
+
+  answerInput: async (inputRequestId, action, answers) => {
+    const update = (status: "answered" | "cancelled") =>
+      set((state) => ({
+        items: state.items.map((item) =>
+          item.kind === "question" && item.id === inputRequestId
+            ? {
+                ...item,
+                status,
+                ...(answers === undefined ? {} : { answers }),
+                resolvedAt: Date.now(),
+              }
+            : item,
+        ),
+      }));
+
+    const question = get().items.find(
+      (item): item is QuestionItem => item.kind === "question" && item.id === inputRequestId,
+    );
+    if (question?.status !== "pending") return;
+
+    const sessionId = get().sessionId;
+
+    if (USE_MOCKS) {
+      update(action === "answer" ? "answered" : "cancelled");
+      return;
+    }
+
+    try {
+      await answerInputRequest(inputRequestId, action, answers);
+    } catch (error) {
+      // Another client may have answered first: refresh so the 409 is explained
+      // by the effective answer instead of a stale pending card.
+      await get()
+        .syncEvents()
+        .catch(() => undefined);
+      throw error;
+    }
+    if (get().sessionId !== sessionId) return;
+    update(action === "answer" ? "answered" : "cancelled");
     await get().syncEvents();
   },
 }));

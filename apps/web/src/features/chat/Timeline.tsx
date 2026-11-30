@@ -13,6 +13,7 @@ import { FileResultCard } from "@/features/files/FileResultCard";
 import { PreviewResultCard } from "@/features/services/PreviewResultCard";
 import { TerminalResultCard } from "@/features/terminals/TerminalResultCard";
 import { pendingApprovals } from "@/lib/pendingApprovals";
+import { pendingInputRequests } from "@/lib/pendingInputRequests";
 import { useNavigationStore } from "@/stores/navigationStore";
 import {
   selectActiveTurnId,
@@ -222,6 +223,9 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
       : undefined;
   // Each slice publishes its own plan id; a merged chain shows only the latest.
   const plan = items.filter((item): item is PlanItem => item.kind === "plan").at(-1);
+  const questions = items.filter(
+    (item): item is Extract<TimelineItem, { kind: "question" }> => item.kind === "question",
+  );
   const process = items.filter(
     (item) =>
       item !== user &&
@@ -249,6 +253,7 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
   );
   const elapsed = useElapsedSeconds(turnActive);
   const waiting = turnActive && pendingApprovals(items).length > 0;
+  const waitingInput = turnActive && pendingInputRequests(items).length > 0;
   const runningTool = [...items]
     .reverse()
     .find(
@@ -262,15 +267,17 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
     turnActive && items.some((item) => item.kind === "reasoning" && item.streaming);
   let status: string;
   if (turnActive) {
-    status = waiting
-      ? "Waiting for approval..."
-      : runningTool
-        ? "Running..."
-        : streamingReply
-          ? "Generating..."
-          : streamingReasoning
-            ? "Thinking..."
-            : "Starting...";
+    status = waitingInput
+      ? "Waiting for answer..."
+      : waiting
+        ? "Waiting for approval..."
+        : runningTool
+          ? "Running..."
+          : streamingReply
+            ? "Generating..."
+            : streamingReasoning
+              ? "Thinking..."
+              : "Starting...";
   } else {
     status = continuing
       ? "Continuing..."
@@ -401,6 +408,9 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
   return (
     <section aria-label="对话轮次" className="min-w-0">
       {user ? <TimelineItemView item={user} /> : null}
+      {questions.map((item) => (
+        <TimelineItemView key={item.id} item={item} />
+      ))}
       {plan ? (
         <TimelineItemView
           key={plan.id}

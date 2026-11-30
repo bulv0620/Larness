@@ -1,6 +1,13 @@
-import type { ArtifactItem, MessageItem, PlanItem, TimelineItem, ToolItem } from "@larness/shared";
+import type {
+  ArtifactItem,
+  MessageItem,
+  PlanItem,
+  QuestionItem,
+  TimelineItem,
+  ToolItem,
+} from "@larness/shared";
 import { cn } from "@larness/ui";
-import { Check, ChevronRight, Circle, Copy, Loader2, X } from "lucide-react";
+import { Check, ChevronRight, Circle, CircleHelp, Copy, Loader2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { FileResultCard } from "@/features/files/FileResultCard";
 import { PreviewResultCard } from "@/features/services/PreviewResultCard";
@@ -37,6 +44,8 @@ export function TimelineItemView({
       return null;
     case "approval":
       return null;
+    case "question":
+      return <QuestionCard item={item} />;
     case "artifact":
       return <ArtifactResult item={item} />;
     case "error":
@@ -370,6 +379,56 @@ function ToolCard({ item }: { item: ToolItem }) {
           ) : null}
           {item.commandId ? <CommandCard commandId={item.commandId} /> : null}
         </div>
+      ) : null}
+    </div>
+  );
+}
+
+function QuestionCard({ item }: { item: QuestionItem }) {
+  const [expanded, setExpanded] = useState(false);
+
+  // The pending card lives above the composer; the timeline only keeps the
+  // settled record, so the two never render the same question twice.
+  if (item.status === "pending") return null;
+
+  const answered = (item.answers ?? []).filter(
+    (answer) => answer.selected.length > 0 || (answer.other ?? "").length > 0,
+  ).length;
+  const label =
+    item.status === "answered"
+      ? `已回答 ${answered} 个问题`
+      : item.status === "cancelled"
+        ? "已跳过"
+        : "问答已超时";
+
+  return (
+    <div className="mb-2 min-w-0 text-[12px] text-ink-3">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((value) => !value)}
+        className="flex w-full items-center gap-1.5 rounded-md py-1 text-left transition-colors hover:text-accent"
+      >
+        <ChevronRight size={13} className={cn("shrink-0", expanded && "rotate-90")} />
+        <CircleHelp size={13} className="shrink-0" />
+        <span>{label}</span>
+      </button>
+      {expanded ? (
+        <ol className="ml-5 space-y-1.5 border-l border-line pl-3">
+          {item.questions.map((question, index) => {
+            const answer = item.answers?.find((entry) => entry.questionIndex === index);
+            const values = [...(answer?.selected ?? [])];
+            if (answer?.other) values.push(answer.other);
+            return (
+              <li key={question.index} className="min-w-0">
+                <div className="break-words text-ink-2">{question.question}</div>
+                <div className="break-words text-ink-3">
+                  {values.length > 0 ? values.join("、") : "未回答"}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
       ) : null}
     </div>
   );

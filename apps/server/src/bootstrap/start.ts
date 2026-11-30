@@ -32,8 +32,10 @@ import { managedWebFiles } from "../dev-web/managed.js";
 import { recoverInitialization } from "../init/recovery.js";
 import { createIpcHandler } from "../ipc/handlers.js";
 import { type IpcServer, startIpcServer } from "../ipc/server.js";
+import { createAskUserTool } from "../modules/agent/askUserTool.js";
 import { createCommandTool, createShellTool } from "../modules/agent/commandTool.js";
 import { appendAgentEvent, toServerEvent } from "../modules/agent/events.js";
+import { expirePendingInputRequests } from "../modules/agent/inputService.js";
 import { createMemoryTools } from "../modules/agent/memoryTool.js";
 import { createObservationTool } from "../modules/agent/observationTool.js";
 import { createPlanTool } from "../modules/agent/planTool.js";
@@ -365,6 +367,11 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
     const schemaVersion = appliedMigrationCount(opened.sqlite);
     ensureInstanceId(opened.db);
 
+    const expiredInputs = expirePendingInputRequests({ db: opened.db });
+    if (expiredInputs > 0) {
+      activeLogger.warn({ expiredInputs }, "expired pending user input requests");
+    }
+
     const repairedTurns = repairInterruptedTurns({ db: opened.db });
 
     if (repairedTurns > 0) {
@@ -595,6 +602,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
     if (options.turnRunner !== false) {
       const registry = createFileToolRegistry();
       registry.register(createPlanTool({ db: opened.db, secretStore }));
+      registry.register(createAskUserTool());
       registry.register(createCommandTool({ secretStore }));
       registry.register(createShellTool({ secretStore }));
       for (const tool of createProcessTools({ secretStore })) registry.register(tool);

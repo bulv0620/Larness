@@ -115,6 +115,10 @@ ACTIVE → REVOKED
 
 审批记录必须绑定：能力、资源范围、参数摘要、作用域、过期时间、审批人（客户端会话）、Turn / ToolCall。执行前把最终参数与审批参数做规范化比对；不一致则拒绝并审计。
 
+### 3.1 问答不是授权（ADR-078）
+
+`ask_user` 只收集信息：L0、不取项目锁、不创建 / 消费 `approvals`、不修改 policy snapshot，回答也不能作为 `assertAuthorized` 的依据。`autonomous` / `readonly` 下仍可出现询问卡片；`origin=scheduled` 不注入该工具且执行层返回 `USER_INPUT_UNAVAILABLE`。问题 / 标题 / 选项命中 password、api key、secret、private key、credential、密码、密钥等模式时拒绝；日志与审计只记 `inputRequestId`、Turn、问题数、状态与耗时，不记问答正文；回答正文按会话内容保存并按用户消息同等保护，自由输入旁提示不要粘贴密钥。同一 Turn 最多 3 次、同时最多 1 个 pending、默认 TTL 5 分钟，避免用提问代替工作。
+
 ## 4. 路径与文件授权
 
 - 项目根路径在登记时解析为 `realpath` 并保存。

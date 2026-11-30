@@ -50,6 +50,8 @@
 | `SHELL_UNAVAILABLE` | 503 | 平台 shell 不可用 |
 | `INTERACTIVE_COMMAND` | 400 | 交互式 TUI 命令被拒绝；需改用非交互参数 |
 | `APPROVAL_INVALID` | 409 | 审批过期 / 被撤销 / 参数不一致 |
+| `INPUT_REQUEST_INVALID` | 409 | 问答已被回答 / 取消，或提交内容与当前状态冲突 |
+| `INPUT_REQUEST_EXPIRED` | 410 | 问答已过期 |
 | `PREVIEW_TARGET_INVALID` | 403 | 代理目标未登记或被禁止 |
 | `PREVIEW_DISABLED` | 503 | 预览网关未启用 |
 | `PREVIEW_UNAVAILABLE` | 503 | 服务或预览来源当前不可用 |
@@ -365,6 +367,8 @@
 | GET | `/api/sessions/:id/usage` | 会话级只读用量聚合：终态 Turn 的 input/output/total 已知和、cache 已知值（不完整时为 `null`）、`turns`、`missingTurns`、`partial` 与 `updatedAt`；`cache` 另含按 `model.usage` 请求计算的 `hitRate`（未知请求不进分母）、`readTokens`、`missTokens`、`knownRequests`、`unknownRequests`，以及按 `prefixBreak` 分组的 `breaks: [{ reason, requests, readTokens, missTokens }]`（固定枚举顺序、只统计 Provider 回报缓存的请求）；不返回 prompt 或密钥 |
 | GET | `/api/approvals/:id` | 审批详情（参数摘要、范围、过期时间） |
 | POST | `/api/approvals/:id` | `{ decision: "approve" \| "reject" }`；校验参数哈希与范围 |
+| GET | `/api/input-requests/:id` | 121：问答详情；读取时把过期 pending 置为 `expired` 并补写 `input.resolved` |
+| POST | `/api/input-requests/:id` | 121：`{ action: "answer", answers: [...] }` 或 `{ action: "cancel" }` |
 | GET | `/api/models` | **deprecated（061）**：旧模型 Profile 列表，UI 不再使用；数据保留 |
 | POST | `/api/models` | 新建 Profile（`secretRef` 或提交密钥到 SecretStore）；保留兼容 |
 | POST | `/api/models/:id/test` | 可选：连通性 / 工具调用冒烟 |
@@ -493,6 +497,29 @@ Turn 创建成功返回 `202`：
 ```
 
 `POST /api/approvals/:id` 接受 `{ "decision": "approve" | "reject" }`；仅 `pending` 可决策，重复决策 / 超时返回 `409 APPROVAL_INVALID`。过期审批在读取或清理时置为 `expired`，默认拒绝。执行前必须用同一参数重新计算哈希并与 `paramsHash` 比较，不一致拒绝并审计。
+
+`GET /api/input-requests/:id` 返回问答详情（121；问答与审批分离）：
+
+```json
+{
+  "id": "inp_…",
+  "sessionId": "ses_…",
+  "turnId": "trn_…",
+  "toolCallId": "call_…",
+  "kind": "question",
+  "status": "pending",
+  "questions": [
+    { "index": 0, "header": "包管理器", "question": "用哪个包管理器？", "options": [{ "label": "pnpm" }], "multiple": false }
+  ],
+  "answers": null,
+  "expiresAt": 1790000300000,
+  "resolvedAt": null,
+  "resolvedBy": null,
+  "createdAt": 1790000000000
+}
+```
+
+`POST /api/input-requests/:id` 接受 `{ "action": "answer", "answers": [{ "questionIndex": 0, "selected": ["pnpm"], "other": "…" }] }` 或 `{ "action": "cancel" }`。`selected` 必须是该题 label 的子集；`multiple:false` 最多 1 项且不能与 `other` 同时出现；单题自由输入 trim 后 ≤ 2000 字符；缺失的题由服务端补 `{ questionIndex, selected: [] }`，答案总 JSON ≤ 32 KiB。第一次提交生效，相同答案重试幂等，不同答案返回 `409 INPUT_REQUEST_INVALID`，已过期返回 `410 INPUT_REQUEST_EXPIRED`；跨会话 / 不存在按 404，不泄露存在性。认证、Origin 与 CSRF 沿用现有守卫，`resolvedBy=clientSession.id`；读取时把过期 pending 置为 `expired` 并补写 `input.resolved`。
 
 `GET /api/models` 返回不含密钥的模型 Profile：
 

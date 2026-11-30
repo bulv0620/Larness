@@ -1,4 +1,4 @@
-import type { TurnTerminalReason } from "@larness/shared";
+import type { InputRequestKind, InputRequestStatus, TurnTerminalReason } from "@larness/shared";
 import { sql } from "drizzle-orm";
 import {
   blob,
@@ -34,6 +34,7 @@ export type TurnStatus =
   | "PREPARING"
   | "RUNNING"
   | "WAITING_APPROVAL"
+  | "WAITING_INPUT"
   | "CANCELLING"
   | "COMPLETED"
   | "FAILED"
@@ -250,6 +251,33 @@ export const approvals = sqliteTable(
   (table) => [
     index("idx_approvals_turn_status").on(table.turnId, table.status),
     index("idx_approvals_expiry").on(table.expiresAt),
+  ],
+);
+
+export const inputRequests = sqliteTable(
+  "input_requests",
+  {
+    id: text("id").primaryKey(),
+    turnId: text("turn_id")
+      .notNull()
+      .references(() => turns.id, { onDelete: "cascade" }),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => sessions.id, { onDelete: "cascade" }),
+    toolCallId: text("tool_call_id").notNull(),
+    kind: text("kind").$type<InputRequestKind>().notNull().default("question"),
+    status: text("status").$type<InputRequestStatus>().notNull().default("pending"),
+    questionsJson: text("questions_json").notNull(),
+    answersJson: text("answers_json"),
+    expiresAt: integer("expires_at").notNull(),
+    resolvedAt: integer("resolved_at"),
+    resolvedBy: text("resolved_by"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    index("idx_input_requests_turn_status").on(table.turnId, table.status),
+    index("idx_input_requests_session_status").on(table.sessionId, table.status),
+    index("idx_input_requests_expiry").on(table.expiresAt),
   ],
 );
 
@@ -619,6 +647,7 @@ export type SessionRow = typeof sessions.$inferSelect;
 export type TurnRow = typeof turns.$inferSelect;
 export type AgentEventRow = typeof agentEvents.$inferSelect;
 export type ApprovalRow = typeof approvals.$inferSelect;
+export type InputRequestRow = typeof inputRequests.$inferSelect;
 export type ResourceLockRow = typeof resourceLocks.$inferSelect;
 export const fileVersions = sqliteTable(
   "file_versions",

@@ -1,6 +1,7 @@
 import { type CleanupConfig, RESOURCE_EVENT_RETENTION_MS } from "@larness/shared";
 import { and, inArray, lt } from "drizzle-orm";
 import { expirePendingApprovals } from "../modules/agent/approvalService.js";
+import { expirePendingInputRequests } from "../modules/agent/inputService.js";
 import { purgeMemoryRetention } from "../modules/memory/retention.js";
 import { pruneResourceEvents } from "../modules/resources/repository.js";
 import { runRetentionCleanup } from "../modules/system/retention.js";
@@ -12,6 +13,7 @@ export interface CleanupResult {
   sessions: number;
   requests: number;
   approvals: number;
+  inputs: number;
   memories: number;
 }
 
@@ -37,6 +39,7 @@ export function cleanupExpired(db: Database, now = Date.now()): CleanupResult {
     .run().changes;
 
   const approvals = expirePendingApprovals({ db, now: () => now });
+  const inputs = expirePendingInputRequests({ db, now: () => now });
   pruneResourceEvents(db, now - RESOURCE_EVENT_RETENTION_MS);
   const memory = purgeMemoryRetention(db, now);
 
@@ -45,6 +48,7 @@ export function cleanupExpired(db: Database, now = Date.now()): CleanupResult {
     sessions,
     requests,
     approvals,
+    inputs,
     memories:
       memory.expired + memory.revisions + memory.reviews + memory.statuses + memory.suppressions,
   };
@@ -102,7 +106,12 @@ export function startCleanupScheduler(
     try {
       const result = cleanupExpired(db, (options.now ?? Date.now)());
       const removed =
-        result.challenges + result.sessions + result.requests + result.approvals + result.memories;
+        result.challenges +
+        result.sessions +
+        result.requests +
+        result.approvals +
+        result.inputs +
+        result.memories;
 
       if (removed > 0) {
         options.logger?.info({ ...result }, "expired rows cleaned");
