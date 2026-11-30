@@ -1,12 +1,12 @@
 # STATUS
 
-> 最后更新：2026-11-29
+> 最后更新：2026-11-30
 > 规格入口见 [规格与工程入口](specs/README.md)。待决事项和未验证范围见 [遗留问题](docs/open-questions.md)。
 > **本文件只记录当前状态**（进行中、阻塞、当前有效基线）。已收口任务的明细不进这里，见 [历史状态日志](docs/log/2026-11.md) 与各切片的 `tasks.md` / `acceptance.md`。
 
 ## 当前进行中
 
-- **121 Agent 询问用户与结构化回答（review）**：按用户 2026-11-29「按照你推荐的来」实现 `ask_user` + `input_requests` + `WAITING_INPUT` + Web 问答卡片，并按 2026-11-30 反馈把时间线记录改成与计划同款的 `问答` 填充卡片、多问题逐步作答；`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 397 项）、`pnpm build` 通过；`pnpm test:e2e` 26/26（既有 Mock 用例，未新增 `ask_user` 专用 E2E）。实现与验证记录见 [tasks](specs/121-agent-user-input/tasks.md)，待人类验收。决策见 [ADR-078](docs/adr/ADR-078-user-input-separation.md)。
+当前没有进行中任务。下一个切片由真实使用问题驱动，在 [路线图](specs/ROADMAP.md) 选 `todo` 且依赖已 `done` 的最小任务。
 
 ## 阻塞与待确认
 
@@ -23,6 +23,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-11-30 | 121 Agent 询问用户与结构化回答（121-1～121-4） | 参考 opencode v2.4.2 / Claude Code 把「问答」与「审批」分开：L0 `ask_user`（1–4 问、0 或 2–5 选项、`multiple`、自动附加「其他」）+ 新表 `input_requests` + `input.requested` / `input.resolved` + `GET\|POST /api/input-requests/:id`；Turn 新增 `WAITING_INPUT`，回答作为工具结果原地继续，跳过 / 超时返回 `ok=true + status` 且不计错误预算；TTL 5 分钟（上限 15 分钟）、每 Turn 最多 3 次、同 Turn 最多 1 个 pending。`autonomous` / `readonly` 仍可提问但不授予任何权限，`origin=scheduled` 在上下文与执行层双重排除，问题命中秘密索取模式时拒绝，问答正文不进日志与审计。UI 为输入框上方浮动卡片：多问题 `下一个` / `上一个` 逐步作答、最后一步才 `提交`，支持标签跳转、其他自由输入、跳过二次确认、计时、数字键 / 方向键 / Space / Cmd+Enter；时间线已结算记录按计划同款渲染为 `问答` 填充卡片（头部「问答」+ `2/2` + 状态，每题问 / 答两行常显）。`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 397 项）、`pnpm build` 通过、`pnpm test:e2e` 26/26。未新增 `ask_user` 专用 E2E、未做窄屏 sheet 与像素级比对、未做真实 Provider 端到端 | [121](specs/121-agent-user-input/tasks.md) |
 | 2026-11-29 | 120 文件树工具行作用域标签与毛玻璃圆角（FH-1～FH-4） | 用户附截图反馈文件树工具行「左上角有点空」。340px 侧栏里左侧约 179px 为空，改为铺满工具行 + 左侧作用域标签：未选中显示项目名 / 会话标题 / 默认工作区，选中显示 `shortenPath` 后的路径尾部（上限 28 字符、`…/` 前缀、`title` 给完整值），标签为非交互文本、不进 Tab 顺序；高度 36 → 32px、`scroll-pt-11` → `scroll-pt-10`；删除与行菜单重复的「复制相对路径」。随后按用户追加要求把毛玻璃改为 8px 圆角，并把 `::before` 的 `inset` 左右归零——原左溢 12px 会被滚动容器裁成直边；只保留底部渐隐。Demo 模式补同样的工具行。只改前端渲染与样式，无接口 / 数据库 / 持久化变更。`pathLabel` 6 项、组件 7 项（新增 2 项先红）；Demo E2E 19/19（标签、32px、四角 ≥ 6px、`left: 0px`）；`pnpm check` 退出码 0（biome 837 文件；server 195 文件 / 1083 通过 / 15 跳过；web 61 文件 / 385 项）、`pnpm build` 通过。`e2e-auth/files.spec.ts` 的工具行断言因该 spec 仍被 114 / 115 过期断言挡住而撤出（Q-108）。未做像素级比对，观感待人工确认 | [120](specs/120-file-tree-scope-header/tasks.md) |
 | 2026-11-29 | 119 历史行信息密度重排（HD-1～HD-4） | 117 / 118 之后用户反馈历史列表「很拥挤」。按 340px 侧栏实测，第一行要在 268px 内放标题、2 个 ref 胶囊、`+N` 与合并徽标，标题只剩约 96px。采用方案 A：ref 默认只显示 1 个（最宽 88px，`HEAD -> …` 优先，其余纯文本 `+N` 带 `title` / `sr-only`），合并标记改为标题前 10px 图标（`title="合并提交"`、图标 `aria-hidden`），标题提级 `text-ink` 并带完整 `title`，元信息改为 `hash · 作者` + 右对齐 `tabular-nums` 时间（9.5 → 10.5px），展开行 `bg-accent-soft` + 左缘 2px 色条，箭头 10px、`gap-1`、文件行偏移 30 → 24px。只改前端渲染，无接口 / 数据库 / 持久化变更。组件 13/13、纯函数 7/7；`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（合并图标按 `data-testid`、行高与轨道几何保留）。`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 全绿）；更早一次全量里 server `m2-poc` 原生 watcher 用例超时，单文件复跑 4/4 通过，属既有脆用例。试版转正，未单独记录红状态。待人类验收 | [119](specs/119-history-row-density/tasks.md) |
 | 2026-11-29 | 118 展开提交时泳道线连续（EL-1～EL-4） | 117 之后用户附截图反馈「展开修改列表后，连线会断掉」。展开区左侧新增绝对定位泳道轨道 `GitGraphRail`：列 = 该行 `through ∪ outgoing`（仍在向下延续的列），宽度与横坐标同图单元格（`left-1.5`），`pointer-events-none` 且不参与布局，文件行 `indent` 保持 117 的 `lanes × 10 + 30`；没有延续列（如根提交）时仍渲染同宽空轨道；收起即移除。只改前端渲染，无接口 / 数据库 / 持久化变更。组件 3 项先红后 13/13；认证 E2E 先红（轨道数 0）后通过，断言轨道 2 列、横坐标差 < 1.5px、上下边界相接。`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件 / 377 项）、`pnpm build`、`pnpm test:e2e` 26/26。未做像素级比对；同文件另一条认证用例仍属 Q-096。待人类验收 | [118](specs/118-expanded-row-lanes/tasks.md) |
@@ -32,9 +33,8 @@
 | 2026-11-28 | 114 Git 资源区扁平分段（GT-1～GT-4） | 资源区从「文件 / Git → 更改 / 历史」两层控件改为同层三项「文件 / 更改 / 历史」：只有 1 个 `tablist`，`#resource-git` 退役为 `#resource-changes` / `#resource-history`；三个面板保持挂载，草稿与历史展开状态跨分段保留；Git 状态共享同一 query key，只有激活分段 3s 轮询，`/git/log` 只在历史分段激活时读取。`GitPanel` 拆为 `GitChangesPanel` / `GitHistoryPanel`，删除内层分段；Mock / Demo 历史为说明性空态。`pnpm check` 退出码 0（biome 828 文件；server 1081 通过 / 15 跳过；web 346 通过）、`pnpm build`、`pnpm test:e2e demo.spec.ts` 19/19；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096（3310 / 5273 端口复跑，未停本机 3210 实例）。无 REST / 数据库 / 布局迁移。待人类验收 | [114](specs/114-git-resource-tabs/tasks.md) |
 | 2026-11-28 | 113 Git 历史浏览（GH-1～GH-4） | Git 资源区新增「更改 / 历史」分段：只读提交 / 合并列表（`parents` / `refs`、拓扑序、分页、子目录项目按项目路径限定）、展开看第一父基准的文件列表、点开单文件修订 diff；`git` Tab 改为 `worktree \| commit` 判别联合，viewKey 带 commit，持久化 4 → 5 并迁移旧 Diff Tab。服务端只增字段与只读 GET，不取写锁、不写数据库；二进制空 diff、1 MiB 截断、2000 文件截断、失效 / 非法 hash 与越界路径均有稳定表现。`pnpm check` 退出码 0（server 194 文件 / 1081 通过 / 15 跳过、web 全量）、`pnpm build` 通过、`pnpm test:e2e` 25/25；新增认证 Chromium 用例（历史 → 两个修订 + 工作区 Diff 三 Tab 并存 → 刷新恢复）通过，同文件既有用例因 2026-11-20 起 Toast 断言过期仍失败（Q-096 类，未改断言）。入口形态于同日由 114 取代。待人类验收 | [113](specs/113-git-history/tasks.md) |
 | 2026-11-28 | 112 服务生命周期命令（LC-1～LC-8） | 拆出 `start` / `stop` / `tui` / `status` / `logs` / `restart`：后台 detached 启动并等待 IPC + `/api/health` 就绪、`stop` 走 IPC `server.shutdown` 且不动 PM2 正式服务、`tui` 只附加（`q` / Ctrl+C 只退面板）、`status` 默认人读 + `--json`、`logs` 尾部与 `--follow`、裸命令只打印帮助；`pnpm dev` 保持前台受管。收口前修两处实测缺陷：旧管理面缺新字段时 `status` 崩溃（按字段回退本地快照，4 项测试）、退出确认光标与 Enter 动作相反且前台模式无光标（默认取消，2 项回归）。`pnpm check` 退出码 0（server 193 文件 / 1069 通过 / 15 跳过）、`pnpm build` 通过、`pnpm test:e2e` 25/25，用户在 Windows 实机验证通过；`test:e2e:prod` 8 项失败属既有过期断言（Q-096） | [112](specs/112-lifecycle-commands/tasks.md) |
-| 2026-11-27 / 11-28 | 111 手动停止按失败效果呈现（MS-1～MS-5） | `turn.cancelled` 现在按失败读：摘要 `Failed`、提示用失败边框并保留「重试」、被截断的 `running` 计划步骤显示「已中断」；失败回合不再平铺失败工具行，明细留在可展开的执行过程里；服务端 `CANCELLED`、事件、审计、Job 与恢复条件零改动，取消仍不提供继续入口。`Timeline.test.tsx` 先红后 32/32，web 全量 326 项、`pnpm check` 退出码 0（server 188 文件 / 1018 项通过 / 15 跳过）、`pnpm build` 通过 | [111](specs/111-manual-stop-failure/tasks.md) |
 
-> 更早的收口记录（含同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [历史状态日志](docs/log/2026-11.md)，按原文顺序保留。
+> 更早的收口记录（含 111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [历史状态日志](docs/log/2026-11.md)，按原文顺序保留。
 
 ## 环境与验证基线
 

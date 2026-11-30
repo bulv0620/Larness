@@ -2,16 +2,16 @@
 id: 121-agent-user-input
 title: Agent 询问用户与结构化回答
 milestone: 发布后
-status: review
+status: done
 depends_on: [051-agent-tool-contract, 095-single-agent-mode]
 owners: [human]
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 ---
 
 # 121 Agent 询问用户与结构化回答
 
-> 状态：`review`（2026-11-29）。方案与第 13 节推荐默认已由用户确认（「按照你推荐的来」），按 ADR-078 实施；实现与验证记录见 [tasks](tasks.md)。
+> 状态：`done`（2026-11-30 人类验收通过）。方案与第 13 节推荐默认已由用户确认（「按照你推荐的来」），按 ADR-078 实施；实现与验证记录见 [tasks](tasks.md)。
 
 ## 1. 背景与问题
 

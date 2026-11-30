@@ -1,6 +1,6 @@
 # 121 实施任务与验收记录
 
-> 规格见 [spec](spec.md)，决策见 [ADR-078](../../docs/adr/ADR-078-user-input-separation.md)。状态：`review`（实现完成，待人类验收）。
+> 规格见 [spec](spec.md)，决策见 [ADR-078](../../docs/adr/ADR-078-user-input-separation.md)。状态：`done`（2026-11-30 人类验收通过，代码已推送）。
 
 ## 任务
 
@@ -37,4 +37,12 @@
   - 未新增 Playwright Mock Provider 的 `ask_user` E2E；卡片出现 → 回答 → 继续仅由组件与 TurnRunner 集成用例覆盖。
   - 未做窄屏底部 sheet、审批与问答共用 `PendingInteraction` 外壳（当前分别渲染）、像素级视觉比对与 reduced-motion 手动检查。
   - 未做真实 Provider 的 `ask_user` 端到端调用（本环境无凭据）。
+
+## 验收记录
+
+- **2026-11-30 人类验收通过**，要求「提交推送代码」。验收范围是 `ask_user` + `input_requests` + `WAITING_INPUT` 与 Web 问答 UI（浮动卡片、逐步作答、时间线 `问答` 填充卡片）。
+- 验收期间按用户反馈产生的两处调整（均只改前端渲染，无接口 / 数据库 / 迁移变更）：
+  1. 多问题改为 `下一个` / `上一个` 逐步作答，最后一步才出现 `提交`（`b85eb27`）；
+  2. 时间线已结算记录从一行折叠控件改为与计划同款的 `问答` 填充卡片，内容常显（`bba71f0`）。
+- 未改变 spec 第 13 节已确认的边界；未验证项维持上文「未运行 / 未交付」，不在本次验收范围内。
 
