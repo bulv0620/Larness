@@ -34,11 +34,8 @@ test("M2-15 real plan updates, replay, compact composer, reading position and re
   await page.getByRole("button", { name: "兑换配对码" }).click();
   await expect(page.getByTestId("workspace-home")).toBeVisible();
   await page.getByRole("button", { name: "在 默认工作区 中新建会话" }).click();
-  // K-8: planning belongs to the explicit plan profile; coding/workspace no
-  // longer advertise or execute update_plan.
-  await page.getByRole("button", { name: "Agent Profile：Coding" }).click();
-  await page.getByRole("menuitemradio", { name: /Plan/ }).click();
-  await expect(page.getByRole("button", { name: "Agent Profile：Plan" })).toBeVisible();
+  // ADR-075 removed the per-session profile switch: one general mode keeps
+  // `update_plan` resident, so the plan flow no longer needs a selection.
   const input = page.getByLabel("对话输入");
   const composerDock = page.getByTestId("composer-dock");
   await expect(composerDock).toHaveAttribute("data-placement", "center");
@@ -120,11 +117,13 @@ test("M2-15 real plan updates, replay, compact composer, reading position and re
   await page.getByRole("button", { name: "停止执行" }).click();
   await expect(page.getByText("已停止当前执行。")).toBeVisible();
   await expect(steps.locator(".animate-spin")).toHaveCount(0);
-  // PT-1: a cancelled turn labels the open step as stopped, not failed.
-  await expect(steps.getByText("已停止", { exact: true })).toBeVisible();
-  await expect(unfinished).toContainText("另有 2 步未完成");
+  // A cancelled turn keeps the open step honest: it reads 已中断, never 失败.
+  await expect(steps.getByText("已中断", { exact: true })).toBeVisible();
+  // The open-step count lives in the list's accessible name; the steps
+  // themselves are always visible, so there is no collapsed summary row.
+  await expect(unfinished).toHaveAccessibleName(/另有 2 步未完成/);
   await page.reload();
-  await expect(steps.getByText("已停止", { exact: true })).toBeVisible();
+  await expect(steps.getByText("已中断", { exact: true })).toBeVisible();
   await expect(steps.locator(".animate-spin")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

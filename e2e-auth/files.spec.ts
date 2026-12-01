@@ -68,13 +68,11 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
     await page.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
     const resources = page.getByLabel("项目资源", { exact: true });
-    await expect(resources.getByRole("tablist")).toHaveCount(1);
+    // A plain directory has no Git segments, so only the file tree renders
+    // (114/115). Git states are covered by git.spec.ts on a real repository.
+    await expect(resources.getByRole("tablist")).toHaveCount(0);
     await expect(resources.getByRole("button", { name: "刷新文件树" })).toHaveCount(0);
     await expect(resources.getByText(/文件监听|正在连接文件/)).toHaveCount(0);
-    await resources.getByRole("tab", { name: "Git" }).click();
-    const gitEmpty = resources.getByText("Git 暂不可用", { exact: true });
-    await expect(gitEmpty).toBeVisible();
-    await expect(gitEmpty).not.toHaveClass(/text-danger/);
     await page.screenshot({ path: path.join(tmpdir(), "larness-m2-12-resource-sidebar.png") });
     await page.getByRole("button", { name: "折叠项目资源" }).click();
     const composer = page.getByRole("textbox", { name: "对话输入" });
@@ -101,8 +99,10 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await page.getByRole("button", { name: "关闭 child.txt" }).click();
     await composer.fill("");
     await page.getByRole("button", { name: "展开项目资源" }).click();
-    await resources.getByRole("tab", { name: "文件" }).click();
-    const filePanel = resources.getByRole("tabpanel", { name: "文件" });
+    // Without segments the tree is not wrapped in tabpanel semantics, so the
+    // scroll container is the stable handle for the file panel.
+    const filePanel = resources.locator("[data-file-tree-scroll]");
+    await expect(filePanel).toBeVisible();
     const tools = filePanel.getByRole("toolbar", { name: "文件操作" });
     const newFileButton = tools.getByRole("button", { name: "新建文件" });
     await expect(newFileButton).toBeVisible();
@@ -119,17 +119,17 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     expect(blur).toContain("blur(");
     const toolbarBounds = await tools.boundingBox();
     const panelBounds = await filePanel.boundingBox();
-    expect(toolbarBounds?.width).toBeLessThan((panelBounds?.width ?? 0) * 0.6);
+    // 120: the toolbar spans the panel — scope label on the left, actions on the
+    // right — instead of hugging the buttons to the edge.
+    expect(toolbarBounds?.width).toBeGreaterThan((panelBounds?.width ?? 0) * 0.9);
     expect(
       await tools.evaluate((element) => getComputedStyle(element, "::before").background),
     ).toMatch(/^rgba\(0, 0, 0, 0\) /);
     await expect(newFileButton).toBeEnabled();
     const newFolderButton = tools.getByRole("button", { name: "新建目录" });
-    const newFolderBox = await newFolderButton.boundingBox();
-    await page.mouse.click(
-      (newFolderBox?.x ?? 0) + (newFolderBox?.width ?? 0) / 2,
-      (newFolderBox?.y ?? 0) + (newFolderBox?.height ?? 0) / 2,
-    );
+    // A raw coordinate click skipped actionability checks, so a momentary
+    // overlay silently swallowed it and the inline input never appeared.
+    await newFolderButton.click();
     const scrollFolder = resources.getByRole("textbox", { name: "新目录名" });
     await scrollFolder.fill("zz-scroll-folder");
     await scrollFolder.press("Enter");
@@ -225,7 +225,12 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await page.route("**/api/files", rejectSave);
     await saveButton.click();
     const failure = page.getByRole("alert").filter({ hasText: /项目正在写入/ });
-    await expect(failure).toHaveCSS("position", "fixed");
+    // Feedback floats in one fixed layer below the 48px header (`top-14`) and
+    // never takes layout space; the alert itself is in flow inside it.
+    const toastLayer = page.locator("[data-larness-toast-layer]");
+    await expect(toastLayer).toHaveCSS("position", "fixed");
+    await expect(toastLayer).toHaveCSS("top", "56px");
+    await expect(toastLayer.getByRole("alert").filter({ hasText: /项目正在写入/ })).toBeVisible();
     expect(await editorSurface.boundingBox()).toEqual(editorPosition);
     await failure.getByRole("button", { name: "关闭错误消息" }).click();
     await expect(failure).toHaveCount(0);
@@ -298,7 +303,6 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await confirm.getByRole("button", { name: "放弃改动", exact: true }).click();
     await expect(page.locator(".view-lines").first()).toContainText("child");
     await resources.getByRole("button", { name: "全部折叠" }).click();
-    await resources.getByRole("tab", { name: "Git" }).click();
     await page.getByRole("button", { name: "在文件树中定位" }).click();
     const childRow = resources.getByRole("button", { name: "打开文件 child.txt" });
     await expect(childRow).toBeFocused();

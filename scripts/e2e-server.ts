@@ -417,6 +417,9 @@ running = await startServer({
   logDestination: process.stderr,
   providerResolver: fakeProviderResolver,
   catalogFetcher,
+  // The title summary races the turn and shares its resolved provider, so it
+  // would consume the first scripted step of every session's opening turn.
+  titleSummarizer: false,
 });
 
 const e2eSecretStore = await SecretStore.open(dataDir);

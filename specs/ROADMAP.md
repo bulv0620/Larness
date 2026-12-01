@@ -937,6 +937,19 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 857 文件；server 202 文件 / 1138 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build` 通过、`pnpm test:e2e` 26/26；新增 41 项用例，既有存活 PID 屏障断言保持通过。见 [tasks](125-lock-settlement/tasks.md#验收记录2026-12-01)。
 
+### 8.50 发布后：过期 auth E2E 修复（126，2026-12-02 实现完成）
+
+`pnpm test:e2e:auth` 与 `test:e2e:prod` 长期停在 13/21。逐项取证后确认 6 项是选择器过期（Agent Profile 切换已按 ADR-075 下线、非仓库项目不再有 Git 分段、`设置与模型` 改名 `模型与凭据`、附件改标签芯片、提示改挂固定层），1 项是夹具缺陷：`titleSummarizer` 与 Turn 共用同一个 `ResolvedProvider`，FakeProvider 的脚本首步被标题摘要吃掉，`commands.spec.ts` 的审批与工具调用因此根本没发生。按当前 UI 重写断言并给 E2E 关闭标题摘要（`startServer` 已有该开关）；语义覆盖不减：仓库三段由 `git.spec.ts` 承接，附件改为在预览中按真实字节校验解码，审批用例仍验证批准前无副作用与只执行一次。无产品行为、接口、数据库变更。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| 126-1 | 夹具：关闭标题摘要 | — | `done` |
+| 126-2 | 8 处断言重写 | 126-1 | `done` |
+| 126-3 | `test:e2e:auth` / `test:e2e:prod` / `pnpm check` | 126-2 | `done` |
+| 126-4 | 文档收口与提交 | 126-3 | `done` |
+
+**门禁**：`pnpm test:e2e:auth` 21/21（3.0m）、`pnpm test:e2e:prod` 21/21（2.6m）、`pnpm check` 退出码 0（biome 857 文件；server 202 文件 / 1138 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build` 通过。见 [tasks](126-stale-auth-e2e/tasks.md#验收记录2026-12-02)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

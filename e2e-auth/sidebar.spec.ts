@@ -31,6 +31,28 @@ test("项目会话独立显示后台任务，并按需展开历史", async ({ pa
   expect(session.ok()).toBe(true);
   const { csrfToken } = (await session.json()) as { csrfToken: string };
   const headers = { origin: new URL(page.url()).origin, "x-csrf-token": csrfToken };
+  // Every auth spec shares one data dir, and the earlier specs leave sessions in
+  // the default workspace. Start from an empty list so the five-per-page math
+  // below does not depend on what ran before this test.
+  const listed = await page.request.get("/api/sessions");
+  expect(listed.ok()).toBe(true);
+  const existing = (
+    (await listed.json()) as { sessions: { id: string; projectId: string | null }[] }
+  ).sessions;
+  for (const session of existing) {
+    if (session.projectId !== null) continue;
+    const removed = await page.request.delete(`/api/sessions/${session.id}`, { headers });
+    expect(removed.ok()).toBe(true);
+  }
+  const afterCleanup = await page.request.get("/api/sessions");
+  const remaining = (
+    (await afterCleanup.json()) as {
+      sessions: { projectId: string | null }[];
+    }
+  ).sessions.filter((session) => session.projectId === null);
+  // A session with a live turn would refuse to archive and silently break the
+  // pagination math below, so state the precondition instead.
+  expect(remaining).toHaveLength(0);
   const ids: string[] = [];
   for (let number = 1; number <= 7; number++) {
     const created = await page.request.post("/api/sessions", {

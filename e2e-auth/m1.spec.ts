@@ -127,7 +127,7 @@ test("synchronizes models after a Key is added", async ({ page }) => {
   await page.getByRole("button", { name: "兑换配对码" }).click();
   await expect(page.getByTestId("workspace-home")).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole("button", { name: "设置与模型" }).click();
+  await page.getByRole("button", { name: "模型与凭据" }).click();
   const dialog = page.getByRole("dialog", { name: "模型与凭据" });
   await dialog.getByRole("button", { name: "添加 Key" }).click();
   const add = page.getByRole("dialog", { name: "添加 Key" });
@@ -203,7 +203,11 @@ test("keeps a screenshot draft across model switches and replays the sent image"
       new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
     );
   });
-  await expect(page.getByRole("img", { name: "fixture.png" })).toBeVisible();
+  // 088 renders a pasted image as a one-line tag, not an inline <img>.
+  const draftChip = page
+    .getByTestId("attachment-chip")
+    .getByRole("button", { name: "fixture.png", exact: true });
+  await expect(draftChip).toBeVisible();
   const select = async (name: string) => {
     const trigger = page.getByRole("button", { name: /^模型与思考：/ });
     await expect(trigger).not.toContainText("E2E Key");
@@ -218,13 +222,26 @@ test("keeps a screenshot draft across model switches and replays the sent image"
     await picker.getByRole("button", { name, exact: true }).click();
   };
   await select("DeepSeek Chat");
-  await expect(page.getByRole("button", { name: "发送消息" })).toBeDisabled();
-  await expect(page.getByRole("img", { name: "fixture.png" })).toBeVisible();
+  // A text-only model no longer blocks the composer: 088 transcribes a raw
+  // image before send, so the tag and the draft survive the switch.
+  await expect(page.getByRole("button", { name: /^模型与思考：DeepSeek Chat/ })).toBeVisible();
+  await expect(draftChip).toBeVisible();
   await select("DeepSeek Flash");
+  await expect(draftChip).toBeVisible();
   await page.getByRole("button", { name: "发送消息" }).click();
-  await expect(page.getByRole("img", { name: "用户截图" })).toBeVisible();
+  const timeline = page.getByRole("log", { name: "会话时间线" });
+  const sentChip = timeline
+    .getByTestId("attachment-chip")
+    .getByRole("button", { name: "fixture.png", exact: true });
+  await expect(sentChip).toBeVisible();
   await page.reload();
-  const screenshot = page.getByRole("img", { name: "用户截图" });
+  // The tag survives the reload and opens the stored bytes: the preview decodes
+  // the 1×1 PNG, so the image itself is still served after a refresh.
+  await expect(sentChip).toBeVisible();
+  await sentChip.click();
+  const preview = page.getByRole("dialog", { name: "附件预览：fixture.png" });
+  await expect(preview).toBeVisible();
+  const screenshot = preview.getByRole("img", { name: "fixture.png" });
   await expect(screenshot).toBeVisible();
   await expect
     .poll(() => screenshot.evaluate((element) => (element as HTMLImageElement).naturalWidth))
@@ -270,16 +287,11 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
 
     const resources = page.getByRole("complementary", { name: "项目资源" });
     await expect(resources).toBeVisible();
-    const filesTab = resources.getByRole("tab", { name: /^文件/ });
-    await expect(filesTab).toHaveAttribute("aria-selected", "true");
-    await expect(resources.locator("#resource-files")).toBeVisible();
-    const gitTab = resources.getByRole("tab", { name: /^Git/ });
-    await gitTab.click();
-    await expect(gitTab).toHaveAttribute("aria-selected", "true");
-    await expect(resources.locator("#resource-git")).toBeVisible();
-    await filesTab.click();
-    await expect(filesTab).toHaveAttribute("aria-selected", "true");
-    await expect(resources.locator("#resource-files")).toBeVisible();
+    // No project is selected yet, so there is no repository and no segment row:
+    // the sidebar shows the file tree only (114/115). Tab semantics for a real
+    // repository are covered by git.spec.ts.
+    await expect(resources.getByRole("tablist")).toHaveCount(0);
+    await expect(resources.locator("[data-file-tree-scroll]")).toBeVisible();
 
     await page.getByRole("main").getByRole("button", { name: "折叠项目资源" }).click();
     await expect(resources).toHaveCount(0);
@@ -363,7 +375,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(page.getByRole("button", { name: "批准执行" })).toHaveCount(0);
     await expect(page.getByRole("progressbar", { name: "上下文用量" })).toHaveAttribute(
       "aria-valuetext",
-      /单次输入：12,000 \/ 1,048,576/,
+      /本轮请求输入：12,000 \/ 1,048,576/,
     );
 
     await page.getByRole("button", { name: /模型与思考：/ }).click();
@@ -390,7 +402,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await page.getByRole("button", { name: "停止执行" }).click({ timeout: 10_000 });
     await expect(page.getByText("已停止当前执行。")).toBeVisible({ timeout: 20_000 });
 
-    await page.getByRole("button", { name: "设置与模型" }).click();
+    await page.getByRole("button", { name: "模型与凭据" }).click();
     const modelSettings = page.getByRole("dialog", { name: "模型与凭据" });
     await modelSettings.getByRole("button", { name: /E2E.*2 个模型/ }).click();
     const defaultModel = modelSettings.getByRole("button", { name: "DeepSeek Flash", exact: true });
@@ -417,7 +429,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(modelControl).toHaveAccessibleName(/DeepSeek Chat/);
     await expect(page.getByText("草稿")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "设置与模型" }).click();
+    await page.getByRole("button", { name: "模型与凭据" }).click();
     await modelSettings.getByRole("button", { name: /E2E.*2 个模型/ }).click();
     const showFlash = modelSettings.getByRole("button", { name: "DeepSeek Flash 在会话中显示" });
     await showFlash.click();
@@ -433,7 +445,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(modelControl).toHaveAccessibleName(/DeepSeek Chat/);
     await sidebar.getByRole("button", { name: "Renamed chat", exact: true }).first().click();
 
-    await page.getByRole("button", { name: "设置与模型" }).click();
+    await page.getByRole("button", { name: "模型与凭据" }).click();
     await modelSettings.getByRole("button", { name: /E2E.*2 个模型/ }).click();
     await showFlash.click();
     await expect(showFlash).toHaveAttribute("aria-pressed", "true");
@@ -445,7 +457,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(actions).toBeHidden();
     await page.keyboard.press("Escape");
     await expect(modelSettings).toBeHidden();
-    await page.getByRole("button", { name: "设置与模型" }).click();
+    await page.getByRole("button", { name: "模型与凭据" }).click();
     await modelSettings.getByRole("button", { name: "添加 Key" }).click();
     const add = page.getByRole("dialog", { name: "添加 Key" });
     await add.getByLabel("凭据名称").fill("E2E secret");
