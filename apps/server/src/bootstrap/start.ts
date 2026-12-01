@@ -58,6 +58,11 @@ import { GitManager } from "../modules/git/manager.js";
 import { AgentJobExecutor } from "../modules/jobs/agentRunner.js";
 import { JobRuntime } from "../modules/jobs/runtime.js";
 import { JobService } from "../modules/jobs/service.js";
+import {
+  retainedCount,
+  type SettlementReport,
+  settleWriteBarriers,
+} from "../modules/locks/settlement.js";
 import { MemoryService } from "../modules/memory/service.js";
 import { type DeepSeekCatalogFetcher, resolveCatalogProvider } from "../modules/models/catalog.js";
 import { assertSafeEndpoint } from "../modules/models/endpoint.js";
@@ -68,10 +73,7 @@ import { ModelError, resolveModel } from "../modules/models/service.js";
 import { PreviewRegistry } from "../modules/previews/registry.js";
 import { ProcessManager } from "../modules/processes/manager.js";
 import { ResourceEventBus } from "../modules/resources/events.js";
-import {
-  finalizeUnreconciledOperations,
-  markOperationsInterrupted,
-} from "../modules/resources/recovery.js";
+import { markOperationsInterrupted } from "../modules/resources/recovery.js";
 import { DeploymentAuthorizationService } from "../modules/service-ops/authorization.js";
 import { pm2CommandContext, pm2CommandEnvironment } from "../modules/service-ops/commandContext.js";
 import { DeploymentManager } from "../modules/service-ops/deployments.js";
@@ -146,6 +148,7 @@ export interface RunningServer {
   pm2Global: Pm2Global;
   previews: PreviewRegistry | null;
   resourceEvents: ResourceEventBus;
+  settlement: SettlementReport;
 }
 
 export function createDefaultProviderResolver(
@@ -469,17 +472,21 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
       db: opened.db,
     });
     serviceActionAuthorizations.recoverExpired();
-    // Sweep orphan operations after resource recovery has recorded any
-    // process outcomes that still require reconciliation.
-    const swept = finalizeUnreconciledOperations({ db: opened.db, logger: activeLogger });
-    if (swept.finalizedOperations > 0 || swept.releasedLocks > 0) {
+    // Settle write barriers after resource recovery has recorded any process
+    // outcome it could not prove, and before the server accepts work.
+    const settlement = await settleWriteBarriers({
+      db: opened.db,
+      mode: "startup",
+      logger: activeLogger,
+    });
+    if (settlement.finalizedOperations > 0 || settlement.releasedLocks > 0) {
       activeLogger.warn(
         {
-          finalizedOperations: swept.finalizedOperations,
-          releasedLocks: swept.releasedLocks,
-          retainedFileOperations: swept.retainedFileOperations,
+          finalizedOperations: settlement.finalizedOperations,
+          releasedLocks: settlement.releasedLocks,
+          retainedBarriers: retainedCount(settlement.retained),
         },
-        "startup sweep finalized stale resource operations",
+        "startup write barrier settlement",
       );
     }
     if (options.pm2Global !== undefined) {
@@ -873,6 +880,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
       pm2Global,
       previews,
       resourceEvents,
+      settlement,
     };
   } catch (error) {
     logger?.error({ err: error }, "server failed to start");

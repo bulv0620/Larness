@@ -151,6 +151,14 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         const { tuiCommand } = await import("./lifecycle.js");
         return await tuiCommand(io);
       }
+      case "unlock": {
+        const { unlockCommand } = await import("./unlock.js");
+        return await unlockCommand(io, {
+          force: parsed.force,
+          allowLive: parsed.allowLive,
+          json: parsed.json,
+        });
+      }
     }
   } catch (error) {
     io.stderr(`[larness] ${parsed.name} failed: ${safeMessage(error)}\n`);

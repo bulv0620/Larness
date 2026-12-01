@@ -260,8 +260,15 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
     const barriers = inspectPendingResourceOperations(path.join(dataDir, "larness.db"));
     if (barriers === null) {
       add("resource-operations", "写屏障（资源操作/锁）", "skip", "schema not available");
-    } else if (barriers.groups.length === 0) {
+    } else if (barriers.groups.length === 0 && barriers.locks === 0) {
       add("resource-operations", "写屏障（资源操作/锁）", "ok", "no pending operations");
+    } else if (barriers.groups.length === 0) {
+      add(
+        "resource-operations",
+        "写屏障（资源操作/锁）",
+        "warn",
+        `non-tombstone locks: ${barriers.locks}; run larness unlock for reasons`,
+      );
     } else {
       const summary = barriers.groups
         .map(
@@ -275,8 +282,8 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
         "写屏障（资源操作/锁）",
         "warn",
         instance?.alive
-          ? `server running; ${summary} may be live (non-tombstone locks: ${barriers.locks}); GET /api/system/resource-state for details`
-          : `stale after shutdown; next startup finalizes non-file.save rows (${summary}; non-tombstone locks: ${barriers.locks})`,
+          ? `server running; ${summary} may be live (non-tombstone locks: ${barriers.locks}); GET /api/system/resource-state for details; larness unlock lists each reason`
+          : `stale after shutdown; startup only clears provable orphans and keeps unknown outcomes (${summary}; non-tombstone locks: ${barriers.locks}); run larness unlock for reasons, or larness unlock --force after verifying`,
       );
     }
   }

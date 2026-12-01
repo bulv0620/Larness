@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { formatStatus } from "../../src/cli/format.js";
-import { completeStatus } from "../../src/cli/status.js";
+import { completeStatus, readBarrierSummary } from "../../src/cli/status.js";
 import type { StatusReport } from "../../src/status.js";
+import { withTempDir } from "../helpers.js";
 
 const fallback: StatusReport = {
   version: "0.4.3",
@@ -81,5 +82,20 @@ describe("status IPC fallback", () => {
     expect(merged.pid).toBe(99);
     expect(merged.mode).toBe("foreground");
     expect(merged.dev).toBe(true);
+  });
+
+  it("keeps local write barriers when an older server omits them", () => {
+    const merged = completeStatus(legacyPayload, {
+      ...fallback,
+      resourceBarriers: { items: [], retained: 0, settleable: 0 },
+    });
+
+    expect(merged.resourceBarriers).toEqual({ items: [], retained: 0, settleable: 0 });
+  });
+
+  it("reports no barrier summary without an initialized database", async () => {
+    await withTempDir(async (dir) => {
+      expect(await readBarrierSummary(dir)).toBeNull();
+    });
   });
 });

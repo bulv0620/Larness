@@ -509,6 +509,23 @@ M2/G2已验收，代码不因本次文档改变。M3只消费终端真实执行/
 
 启动时各资源先执行专用恢复。后续通用清扫与关闭排空保留待对账的文件保存，以及仍有关联命令或终端执行记录且处于待对账状态或已有进程身份的未完成操作。保留操作继续参与共同根写入判定。无对应执行记录的孤立操作仍由通用清扫收尾。见 [任务记录](../../specs/030-dev-resources/tasks.md#m2-r1-保留未核实进程的写入屏障)。
 
+## 写屏障结算与 `larness unlock`（ADR-080，2026-12-01）
+
+M2-R1 的保留规则不变，但新增一条本机出口。[125 spec](../../specs/125-lock-settlement/spec.md) 把每个项目根的**写屏障**定义为 `resource_operations` 中 `PREPARED` / `WRITING` / `RECONCILIATION_REQUIRED` 的行，以及 `resource_locks` 中 `expires_at > 0` 的行；`expires_at = 0` 是释放 tombstone，不阻塞写入。
+
+服务启动（含 `larness restart`、`pnpm dev`）在资源专用恢复与对账之后、HTTP 监听之前执行一次结算，只清「能证明无主」的屏障：
+
+- 非文件、非进程类操作（如 `git.action`、`service.action`）：无外部进程语义，可结算；
+- `command.run` / `terminal.create`：`PREPARED` 且无进程身份 → 可结算；有身份时探测记录的 PID，POSIX 还要求同 pgid 无存活成员，Windows 只判 leader（沿用 `STOP_UNCONFIRMED` 口径）；探测失败（`ps` 异常 / 超时）按不可证明处理；
+- 锁：没有保留操作引用且 owner Turn 非活跃 → 释放；释放仍校验 fencing token，失败不计成功。
+
+`file.save` / `file.action` 在启动结算中一律保留（`file_uncertain`），磁盘结果只能人工核实。结算把操作置 `FAILED` + `OUTCOME_UNKNOWN`（`resultJson.reconciledBy=startup-sweep`），`git.action` 同步 `INTERRUPTED`，锁写 tombstone；不删行、不迁移、不杀进程。
+
+不能证明的屏障逐条写 warn 日志（`operationId` / `lockId` / `kind` / `status` / `reason` / `pid` / `rootRealPath`），并由 `larness start` 提示、`larness status`（`Locks` 行与可选 `resourceBarriers` JSON）与 `larness doctor` 给出同一原因码：`live_process`、`process_unknown`、`probe_failed`、`file_uncertain`、`pending_operation`、`active_turn`。诊断接口 `GET /api/system/resource-state` 不变。
+
+`larness unlock` 默认只读预览，不写库；`--force` 要求实例未运行（先 `larness stop`），把未终态操作置 `FAILED` + `FORCE_UNLOCKED` 并清掉全部未 tombstone 锁；记录的 PID 仍存活时默认保留并以 1 退出，`--allow-live` 才清理，且**不杀进程**。审计写 `resource.locks.settled`（info，`source=startup`）与 `resource.locks.unlocked`（allow，`source=cli-offline`），不含命令行、参数、环境、输出正文或 token 字段。退出码 0 / 1 / 2 / 3 分别表示成功、失败或仍有保留、用法错误、无可用数据。
+
+
 ## GX-1 人工一键 Git 推拉（ADR-066）
 
 `POST /api/projects/:id/git/remote-actions` 仅接受 `{ action: "pull" | "push", expectedSnapshot, requestId }`。`expectedSnapshot` 取项目 Git status 的 `snapshotVersion`，`requestId` 为 UUID。后端鉴权、校验 Origin/CSRF，绑定同一会话内的请求标识、项目、动作与快照，持久化显式人工意图后执行。获取项目锁后重验快照，启动远端 Git 前复查会话和锁。推送使用当前 HEAD 与配置上游，拉取使用指定上游且仅允许快进。Git 凭据沿用 Server 主机配置。

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_LOG_LINES, parseArgs, UnknownCommandError, UsageError } from "../../src/cli/args.js";
+import { helpText } from "../../src/cli/help.js";
 
 describe("CLI argument parsing", () => {
   it("treats an empty command line as help", () => {
@@ -52,5 +53,11 @@ describe("CLI argument parsing", () => {
   it("reports unknown commands separately from usage errors", () => {
     expect(() => parseArgs(["deploy"])).toThrow(UnknownCommandError);
     expect(() => parseArgs(["--nope"])).toThrow(UnknownCommandError);
+  });
+
+  it("documents unlock in the help text", () => {
+    const text = helpText("9.9.9");
+    expect(text).toContain("larness unlock");
+    expect(text).toContain("--allow-live");
   });
 });

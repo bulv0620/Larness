@@ -246,3 +246,7 @@ accepted，2026-11-29 用户要求参考 opencode 等 harness 的询问弹窗并
 ## ADR-079 · 中断 Turn 统一为错误与重试（2026-11-30）
 
 accepted，2026-11-30 用户报告「继续失败：this turn has no recoverable progress to carry over」并提出取消「继续这个任务」入口、统一为报错 + 重试、统一错误与重试的视觉；Larness 给出根因与取舍后，用户选择「移除 UI、保留 API」「错误卡片式」「本切片不扩事实提取」。Web 时间线不再显示继续入口与二次确认，中断 Turn 与失败 / 手动停止一样呈现为 `role="alert"` 错误卡片 + 重试，重试重发该错误所属切片的输入（首切片原任务、checkpoint 切片 checkpoint）；`turn.interrupted` 展示为「上次执行被中断（服务重启或退出）。」。`POST /api/turns/:id/resume`、`turn.resumed`、`turns.resumed_from_turn_id` 与恢复模块保留且不改判定，ADR-058 决策 1、3–6 继续有效，决策 2 的 UI 入口被取代；不自动续跑，预算自动继续不受影响。错误卡片与 `Toast` error 共用 token 但留在文档流内（ui-feedback §3 区域状态）。单提交、仅 Web 渲染层，无契约 / 数据 / 迁移变更。见 [ADR-079](ADR-079-interrupted-as-error.md) 与 [123 规格](../../specs/123-interrupted-as-error/spec.md)。
+
+## ADR-080 · 写屏障结算与 larness unlock（2026-12-01）
+
+accepted，2026-12-01 用户要求「启动或者重启清空锁」：把所有能证明无主的锁结算掉、把不能证明的显式暴露、并增加 `larness unlock` 强制清理；Larness 给出证明规则与四个待决项后，用户回复「都按照你的推荐来，开始吧」。写屏障定义为未终态 `resource_operations` + `expires_at > 0` 的 `resource_locks`；启动在监听前只结算能证明无主的屏障（非文件非进程类操作、`PREPARED` 且无身份、有身份但 PID 与 pgid 均不在、无保留操作引用且 owner Turn 非活跃的锁），探测失败按不可证明处理；文件类操作启动时永不自动清理。保留项写 warn 日志并经 `larness start` / `status` / `doctor` 暴露原因码与 `larness unlock`。`larness unlock` 默认只读预览，`--force` 要求实例未运行（离线单写者），存活 PID 默认跳过、`--allow-live` 才清；不杀进程、不删行、不执行迁移、不动 PM2 与实例锁，释放仍校验 fencing。审计为 `resource.locks.settled`（info）/ `resource.locks.unlocked`（allow），无 REST / WS / IPC 写方法与迁移，`finalizeUnreconciledOperations` 既有行为保留。见 [ADR-080](ADR-080-write-barrier-settlement.md) 与 [125 规格](../../specs/125-lock-settlement/spec.md)。

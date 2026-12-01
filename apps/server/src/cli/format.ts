@@ -72,6 +72,17 @@ export function formatStatus(report: StatusReport): string {
 
   lines.push(`PM2      ${report.formalServices.note}`);
 
+  if (report.resourceBarriers !== undefined) {
+    const { retained, settleable } = report.resourceBarriers;
+    if (retained === 0 && settleable === 0) {
+      lines.push("Locks    no write barriers");
+    } else {
+      lines.push(
+        `Locks    ${retained + settleable} barrier(s) · ${retained} need attention · run \`larness unlock\``,
+      );
+    }
+  }
+
   for (const warning of report.warnings) {
     lines.push(`! ${warning}`);
   }

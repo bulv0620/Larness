@@ -1,8 +1,14 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { connectIpc } from "../ipc/client.js";
+import { inspectBarriersFile } from "../modules/locks/settlement.js";
 import { resolveDataDir } from "../platform/paths.js";
-import { collectStatus, type StatusReport } from "../status.js";
+import {
+  collectStatus,
+  type ResourceBarrierItem,
+  type ResourceBarrierSummary,
+  type StatusReport,
+} from "../status.js";
 
 export interface ReadStatusOptions {
   dataDir?: string;
@@ -31,8 +37,47 @@ export function completeStatus(
   };
 }
 
+/**
+ * Barrier classification stays in the CLI: `system.status` must not spawn `ps`
+ * on every poll, and the read-only inspector works whether or not the server is
+ * running.
+ */
+export async function readBarrierSummary(dataDir: string): Promise<ResourceBarrierSummary | null> {
+  const audit = await inspectBarriersFile(path.join(dataDir, "larness.db"));
+  if (audit === null) return null;
+  const items: ResourceBarrierItem[] = [
+    ...audit.operations.map((operation) => ({
+      id: operation.id,
+      type: "operation" as const,
+      kind: operation.kind,
+      status: operation.status,
+      reason: operation.reason,
+      pid: operation.pid,
+      rootRealPath: operation.rootRealPath,
+    })),
+    ...audit.locks.map((lock) => ({
+      id: lock.id,
+      type: "lock" as const,
+      kind: `${lock.resourceType}:${lock.resourceId}`,
+      status: "LOCKED",
+      reason: lock.reason,
+      pid: null,
+      rootRealPath: lock.rootRealPath,
+    })),
+  ];
+  return {
+    items,
+    retained: items.filter((item) => item.reason !== "settleable").length,
+    settleable: items.filter((item) => item.reason === "settleable").length,
+  };
+}
+
 export async function readStatus(options: ReadStatusOptions = {}): Promise<StatusReport> {
   const dataDir = options.dataDir ?? resolveDataDir(options.env ?? process.env);
+  const barriers = await readBarrierSummary(dataDir).catch(() => null);
+
+  const withBarriers = (report: StatusReport): StatusReport =>
+    barriers === null ? report : { ...report, resourceBarriers: barriers };
 
   try {
     const client = await connectIpc({ dataDir, client: "status", timeoutMs: 1_500 });
@@ -43,12 +88,16 @@ export async function readStatus(options: ReadStatusOptions = {}): Promise<Statu
         dataDir,
         ...(options.env === undefined ? {} : { env: options.env }),
       });
-      return completeStatus(remote, local);
+      return withBarriers(completeStatus(remote, local));
     } finally {
       client.close();
     }
   } catch {
-    return collectStatus({ dataDir, ...(options.env === undefined ? {} : { env: options.env }) });
+    const local = await collectStatus({
+      dataDir,
+      ...(options.env === undefined ? {} : { env: options.env }),
+    });
+    return withBarriers(local);
   }
 }
 

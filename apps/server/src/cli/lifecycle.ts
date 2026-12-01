@@ -214,6 +214,14 @@ export async function startCommand(
   io.stdout(`[larness] server started, pid ${pid}\n`);
   io.stdout(`[larness] web ${webUrl}\n`);
   io.stdout(`[larness] logs ${daemonLogPath(dataDir)}\n`);
+
+  const { readBarrierSummary } = await import("./status.js");
+  const barriers = await readBarrierSummary(dataDir).catch(() => null);
+  if (barriers !== null && barriers.retained > 0) {
+    io.stdout(
+      `[larness] ${barriers.retained} write barrier(s) cannot be proven orphaned; run \`larness unlock\`\n`,
+    );
+  }
   return EXIT_OK;
 }
 

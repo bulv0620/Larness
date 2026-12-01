@@ -74,6 +74,9 @@
 | Q-110 | 中断 Turn 的「继续」入口为何失败，如何统一？ | 2026-11-30 用户确认：Web 下线「继续这个任务」入口，中断 / 失败 / 手动停止统一为错误卡片 + 重试（重试重发该切片输入），`POST /api/turns/:id/resume` 与恢复模块保留不改；见 [ADR-079](adr/ADR-079-interrupted-as-error.md) | 已确认 2026-11-30，待人类复核观感 | [123 spec §12](../specs/123-interrupted-as-error/spec.md#12-开放问题) |
 | Q-111 | checkpoint 事实面是否扩大到 `list_files` / `search_code` 等只读工具？ | 当前只记 `read_file`、`run_command` 完成结果、`file.changed`、`tool.failed`、`plan.updated` 与资源目标；扩大后压缩与恢复更完整，但会改变 checkpoint 预算与内容 | 待定：需与上下文预算一起评估，123 不做 | [123 spec §12](../specs/123-interrupted-as-error/spec.md#12-开放问题)、[turnCheckpoint](../../apps/server/src/modules/agent/turnCheckpoint.ts) |
 | Q-112 | 终态提示（124）的观感是否还要继续调？ | 当前取值：`w-fit` + `sm:max-w-[22rem]`、无图标、`bg-surface-3`（中断 / 停止）与 `bg-danger/[0.045]`（失败）、标签常规字重、行内 `text-accent` 重试；未做像素级比对 | 待用户实机复核；可调项：底色深浅、卡片宽度、失败第二行是否加代码块底色、停止文案是否保留句号（改字需同步 `e2e-auth` 两处断言） | [124 spec §12](../specs/124-settled-notice-card/spec.md#12-开放问题) |
+| Q-113 | 写屏障结算（125）在 Windows 上把「leader 已退出」判为可结算，是否足够？ | 沿用 `STOP_UNCONFIRMED` 口径：Windows 无进程组探测，leader 退出即可结算；若旧进程已脱离原 PID 但仍存活，可能短暂出现两个写者。POSIX 已核对 pgid 成员 | 待 Windows 实机复测；如需更强证明，可引入启动时间 / launchId 身份或进程树快照 | [125 spec §10](../specs/125-lock-settlement/spec.md#10-失败边界与恢复)、[ADR-080](adr/ADR-080-write-barrier-settlement.md) |
+| Q-114 | `RESOURCE_LOCKED` 的 Web 提示是否要显示阻塞原因与 `larness unlock`？ | 125 只做 CLI / `status` / `doctor`；Web 仍只显示通用「project is locked」 | 待定：需要把屏障原因纳入项目只读视图，或在错误 payload 增加 reason（契约变更） | [125 spec §3](../specs/125-lock-settlement/spec.md#3-非目标) |
+
 
 ## 已解决
 - Q-085（2026-11-27）：文件工具按 T2 拆读不拆写——`read_file` / `list_files` / `search_code` 接受项目外 canonical 绝对路径，写入类工具与 `run_command.cwd` 仍限当前项目根；只保留 `<dataDir>` 与伪文件系统硬闸，不按文件类型或凭据目录名拒绝。见 [109](../specs/109-external-read-scope/spec.md)。

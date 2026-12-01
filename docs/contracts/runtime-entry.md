@@ -74,11 +74,15 @@ Vite 退出/控制通道中断使 dev 运行环境失败；supervisor 停止本�
 | `larness status` | 默认人读摘要；`--json` 输出 `StatusReport` | 0 / 1 / 2 / 3 |
 | `larness logs` | 读当前数据目录的最近日志；`--lines 1–1000`、`--daemon`、`--follow` | 0 / 1 / 2 / 3 |
 | `larness doctor` | 保持既有本机诊断 | 0 / 1 / 2 |
+| `larness unlock` | 只读列出写屏障与原因；`--json` 机器可读 | 0 / 1 / 2 / 3 |
+| `larness unlock --force` | 实例未运行时清理写屏障；`--allow-live` 才清记录 PID 仍存活的项（不杀进程） | 0 / 1 / 2 / 3 |
 
 - 后台启动继承现有 `LARNESS_*` 覆盖，并注入 `LARNESS_LIFECYCLE_MODE=background`、`LARNESS_LOG_STDERR=0`、`LARNESS_PM2_AUTO_INSTALL`（用户值优先，默认 `1`）。不经过 shell，不接受用户脚本路径。
 - 就绪失败时只尝试 IPC 优雅关闭本次 pid，不发送 SIGKILL；错误输出包含 PID 与 `daemon.log` 路径。超过 5 MiB 的 `daemon.log` 在下次 `start` 时轮换为 `daemon.log.1`。
 - `stop` 只停管理面与临时开发资源，不停止 PM2 守护或正式服务（ADR-046）。审计记录 `server.shutdown` 与 `source=cli|tui`。
 - 主机重启不自动恢复管理面；不提供开机自启或崩溃自动重启。
+- `unlock --force` 与 `start` 共用同一份结算实现（ADR-080）：不删行、不迁移、不停止 PM2 服务、不动 `larness.lock`；实例仍在运行时只允许只读预览。`start` 就绪后如仍有无法证明无主的屏障，会打印数量并指向 `larness unlock`。
+- `status --json` 增加可选的 `resourceBarriers`（由 CLI 本地只读计算，新旧 server 双向兼容）；人读摘要增加 `Locks` 行。
 
 ### 开发模式边界
 

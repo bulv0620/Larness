@@ -4,6 +4,7 @@ import { loadConfig } from "./bootstrap/config.js";
 import { inspectInstanceLock } from "./bootstrap/lock.js";
 import { inspectDatabase } from "./db/inspect.js";
 import { findMainLogFile } from "./log-files.js";
+import type { BarrierReason } from "./modules/locks/barriers.js";
 import { resolveDataDir } from "./platform/paths.js";
 import { SERVER_VERSION } from "./version.js";
 
@@ -31,6 +32,25 @@ export interface StatusReport {
   logPath: string | null;
   daemonLogPath: string | null;
   formalServices: { managedSeparately: true; note: string };
+  /** Present when the database has resource tables; omitted on old servers. */
+  resourceBarriers?: ResourceBarrierSummary;
+}
+
+/** Read-only summary of durable write barriers; computed by the CLI only. */
+export interface ResourceBarrierItem {
+  id: string;
+  type: "operation" | "lock";
+  kind: string;
+  status: string;
+  reason: BarrierReason;
+  pid: number | null;
+  rootRealPath: string | null;
+}
+
+export interface ResourceBarrierSummary {
+  items: ResourceBarrierItem[];
+  retained: number;
+  settleable: number;
 }
 
 const FORMAL_SERVICES_NOTE =

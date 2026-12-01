@@ -29,9 +29,12 @@ larness logs --lines 50    # 最近日志；--daemon 看后台输出；-f 跟随
 larness tui                # 打开控制面板；退出面板不会停止服务
 larness stop               # 停止管理面；PM2 正式服务继续运行
 larness restart            # 配置修改需要重启时使用
+larness unlock             # 项目一直提示被锁：列出写屏障与原因（只读）
 ```
 
 `larness` / `node app.js` 不带参数时只打印帮助，不再直接启动服务。`pnpm dev` 仍是前台开发入口：Vite + 源码 Server + TUI 绑定在同一终端，退出即停止；`larness start` 只运行构建产物。
+
+启动与重启会自动清掉能证明无主的写屏障（旧命令 / 终端进程已退出）；需要保留的屏障会在 `larness start`、`larness status` 的 `Locks` 行与 `larness doctor` 中给出原因。确认没有 Larness 在运行后，`larness stop` + `larness unlock --force` 可以强制清理；记录的进程仍在运行时默认跳过，`--allow-live` 才清理且不会杀进程。
 
 Windows 原生（PowerShell / cmd）直接运行同一命令。不要用 WSL 结果替代 Windows 原生验证：
 

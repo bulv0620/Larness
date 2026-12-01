@@ -923,6 +923,20 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 850 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build` 通过、`pnpm test:e2e` 26/26；用例随三轮视觉调整同步改写，未新增 E2E，未做像素级比对。见 [tasks](124-settled-notice-card/tasks.md#验收记录)。
 
+### 8.49 发布后：写屏障结算与 larness unlock（125，2026-12-01 实现完成，待人类实机复核）
+
+用户报告「启动或者重启清空锁」：项目根一旦残留未终态操作或锁就永久 `RESOURCE_LOCKED`，`larness doctor` 还错误声称下次启动会清掉这些行。本切片把写屏障定义为「未终态 `resource_operations` + 未 tombstone 的 `resource_locks`」，在监听前只结算能证明无主的屏障：非文件 / 非进程类操作、`PREPARED` 且无进程身份、有身份但 PID 与 pgid 都不存在（Windows 只判 leader）、无保留操作引用且 owner Turn 非活跃的锁；`ps` 探测失败按不可证明处理，文件类操作启动时永不自动清理。不能证明的屏障逐条写 warn 日志，并经 `larness start` / `status`（`Locks` 行与可选 `resourceBarriers`）/ `doctor` 暴露原因码与下一步。新增 `larness unlock`：默认只读预览；`--force` 要求实例已停止，存活 PID 默认跳过，`--allow-live` 才清理；不杀进程、不删行、不迁移、不动 PM2 与实例锁，释放仍校验 fencing。见 [125 spec](125-lock-settlement/spec.md)、[plan](125-lock-settlement/plan.md)、[tasks](125-lock-settlement/tasks.md)、[ADR-080](../../docs/adr/ADR-080-write-barrier-settlement.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| 125-1 | [分类矩阵与探测单测](125-lock-settlement/tasks.md#125-1-分类矩阵与探测单测) | — | `done` |
+| 125-2 | [结算核心 + 启动接线](125-lock-settlement/tasks.md#125-2-结算核心--启动接线) | 125-1 | `done` |
+| 125-3 | [暴露：日志 / start / status / doctor](125-lock-settlement/tasks.md#125-3-暴露) | 125-2 | `done` |
+| 125-4 | [larness unlock](125-lock-settlement/tasks.md#125-4-larness-unlock) | 125-2 | `done` |
+| 125-5 | [契约与整仓门禁](125-lock-settlement/tasks.md#125-5-文档与门禁) | 125-3, 125-4 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 857 文件；server 202 文件 / 1138 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build` 通过、`pnpm test:e2e` 26/26；新增 41 项用例，既有存活 PID 屏障断言保持通过。见 [tasks](125-lock-settlement/tasks.md#验收记录2026-12-01)。
+
 ## 9. 门禁
 
 ### G-S0 视觉 Demo

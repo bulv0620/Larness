@@ -11,6 +11,7 @@ export type CommandName =
   | "status"
   | "logs"
   | "doctor"
+  | "unlock"
   | "help"
   | "version";
 
@@ -20,6 +21,8 @@ export interface ParsedCommand {
   lines: number;
   daemon: boolean;
   follow: boolean;
+  force: boolean;
+  allowLive: boolean;
 }
 
 export class UnknownCommandError extends Error {
@@ -44,6 +47,7 @@ const COMMANDS = new Set<CommandName>([
   "status",
   "logs",
   "doctor",
+  "unlock",
 ]);
 
 const DEFAULT_LOG_LINES = 200;
@@ -68,6 +72,18 @@ function parseLines(value: string): number {
   return lines;
 }
 
+function baseCommand(name: ParsedCommand["name"]): ParsedCommand {
+  return {
+    name,
+    json: false,
+    lines: DEFAULT_LOG_LINES,
+    daemon: false,
+    follow: false,
+    force: false,
+    allowLive: false,
+  };
+}
+
 export function parseArgs(argv: string[]): ParsedCommand {
   const [first, ...rest] = argv;
 
@@ -75,26 +91,14 @@ export function parseArgs(argv: string[]): ParsedCommand {
     if (rest.length > 0) {
       throw new UsageError(`unexpected arguments after help: ${rest.join(" ")}`);
     }
-    return {
-      name: "help",
-      json: false,
-      lines: DEFAULT_LOG_LINES,
-      daemon: false,
-      follow: false,
-    };
+    return baseCommand("help");
   }
 
   if (first === "--version" || first === "-v") {
     if (rest.length > 0) {
       throw new UsageError("--version does not accept arguments");
     }
-    return {
-      name: "version",
-      json: false,
-      lines: DEFAULT_LOG_LINES,
-      daemon: false,
-      follow: false,
-    };
+    return baseCommand("version");
   }
 
   if (!COMMANDS.has(first as CommandName)) {
@@ -102,19 +106,28 @@ export function parseArgs(argv: string[]): ParsedCommand {
   }
 
   const command = first as Exclude<CommandName, "help" | "version">;
-  const parsed: ParsedCommand = {
-    name: command,
-    json: false,
-    lines: DEFAULT_LOG_LINES,
-    daemon: false,
-    follow: false,
-  };
+  const parsed = baseCommand(command);
 
   for (let index = 0; index < rest.length; index += 1) {
     const arg = rest[index] ?? "";
 
     if (command === "status" && arg === "--json") {
       parsed.json = true;
+      continue;
+    }
+
+    if (command === "unlock" && arg === "--json") {
+      parsed.json = true;
+      continue;
+    }
+
+    if (command === "unlock" && arg === "--force") {
+      parsed.force = true;
+      continue;
+    }
+
+    if (command === "unlock" && arg === "--allow-live") {
+      parsed.allowLive = true;
       continue;
     }
 
@@ -147,6 +160,10 @@ export function parseArgs(argv: string[]): ParsedCommand {
     }
 
     throw new UsageError(`unexpected argument for ${command}: ${arg}`);
+  }
+
+  if (parsed.allowLive && !parsed.force) {
+    throw new UsageError("--allow-live requires --force");
   }
 
   return parsed;

@@ -1,27 +1,14 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "../../db/client.js";
-import {
-  type ResourceLockRow,
-  type ResourceOperationRow,
-  resourceActions,
-  resourceLocks,
-  turns,
-} from "../../db/schema.js";
+import { type ResourceOperationRow, resourceActions, resourceLocks } from "../../db/schema.js";
 import { immediateTransaction } from "../../db/transaction.js";
 import { commandByOperation } from "../commands/repository.js";
+import { isFileOperationKind } from "../locks/barriers.js";
 import { LeaseManager } from "../locks/lease.js";
 import { quarantinedRoots } from "../locks/quarantine.js";
+import { lockOwnerIsActive, reconciledResultJson } from "../locks/settlement.js";
 import { terminalByOperation } from "../terminals/repository.js";
 import { pendingOperations, updateOperation } from "./repository.js";
-
-const ACTIVE_TURN_STATUSES = new Set([
-  "QUEUED",
-  "PREPARING",
-  "RUNNING",
-  "WAITING_APPROVAL",
-  "WAITING_INPUT",
-  "CANCELLING",
-]);
 
 export interface RecoveryLogger {
   warn(fields: Record<string, unknown>, message?: string): void;
@@ -40,26 +27,6 @@ export interface SweepSummary {
   retainedFileOperations: number;
 }
 
-// Keep whatever the row already carried (e.g. commandId) and add the sweep trail.
-function reconciledResult(operation: ResourceOperationRow, reconciledBy: string): string {
-  let existing: Record<string, unknown> = {};
-  if (operation.resultJson !== null) {
-    try {
-      const parsed: unknown = JSON.parse(operation.resultJson);
-      if (typeof parsed === "object" && parsed !== null)
-        existing = parsed as Record<string, unknown>;
-    } catch {
-      existing = {};
-    }
-  }
-  return JSON.stringify({
-    ...existing,
-    reconciledBy,
-    previousStatus: operation.status,
-    ...(operation.errorCode === null ? {} : { previousErrorCode: operation.errorCode }),
-  });
-}
-
 function finalizeOperation(
   options: RecoveryOptions,
   operation: ResourceOperationRow,
@@ -71,7 +38,7 @@ function finalizeOperation(
     updateOperation(tx, operation.id, {
       status: "FAILED",
       errorCode,
-      resultJson: reconciledResult(operation, reconciledBy),
+      resultJson: reconciledResultJson(operation, reconciledBy),
       updatedAt: now,
     });
     if (operation.kind === "git.action") {
@@ -90,13 +57,8 @@ function releaseOperationLock(options: RecoveryOptions, operation: ResourceOpera
   }).releaseById(operation.lockId, operation.fencingToken);
 }
 
-function lockOwnerIsActive(db: Database, lock: ResourceLockRow): boolean {
-  const turn = db.select().from(turns).where(eq(turns.id, lock.executionId)).get();
-  return turn !== undefined && ACTIVE_TURN_STATUSES.has(turn.status);
-}
-
 function isFileOperation(operation: ResourceOperationRow) {
-  return operation.kind === "file.save" || operation.kind === "file.action";
+  return isFileOperationKind(operation.kind);
 }
 
 function requiresProcessReconciliation(db: Database, operation: ResourceOperationRow): boolean {

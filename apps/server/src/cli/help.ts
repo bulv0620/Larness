@@ -9,6 +9,8 @@ Usage:
   larness status [--json]    Show a readable status summary or the machine-readable report
   larness logs [options]     Show recent logs from this data directory
   larness doctor             Run local diagnostics (non-zero on failure)
+  larness unlock [--json]    List write barriers that block project writes (read-only)
+  larness unlock --force     Clear them while the server is stopped
   larness --version          Print the version
   larness --help             Show this help
 
@@ -17,8 +19,14 @@ Log options:
   --daemon                   Read the background stdout/stderr log instead
   --follow, -f               Keep printing new lines until Ctrl+C
 
+Unlock options:
+  --force                    Clear write barriers; requires \`larness stop\` first
+  --allow-live               Also clear a barrier whose recorded process still runs
+                             (the process itself is never killed)
+  --json                     Machine-readable output
+
 Exit codes:
-  0 success   1 failure   2 usage error   3 not running / no logs
+  0 success   1 failure   2 usage error   3 not running / no logs / no data
 
 Environment:
   LARNESS_DATA_DIR, LARNESS_HOST, LARNESS_PORT, LARNESS_PUBLIC_URL,

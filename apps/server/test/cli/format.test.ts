@@ -63,6 +63,47 @@ describe("status formatting", () => {
     });
     expect(text).toContain("Mode     foreground (dev)");
   });
+
+  it("omits the lock line for servers that do not report barriers", () => {
+    expect(formatStatus(base)).not.toContain("Locks");
+  });
+
+  it("summarizes readable and blocked write barriers", () => {
+    const clear = formatStatus({
+      ...base,
+      resourceBarriers: { items: [], retained: 0, settleable: 0 },
+    });
+    expect(clear).toContain("Locks    no write barriers");
+
+    const blocked = formatStatus({
+      ...base,
+      resourceBarriers: {
+        items: [
+          {
+            id: "rop_1",
+            type: "operation" as const,
+            kind: "command.run",
+            status: "RECONCILIATION_REQUIRED",
+            reason: "live_process" as const,
+            pid: 99,
+            rootRealPath: "/tmp/project",
+          },
+          {
+            id: "lck_1",
+            type: "lock" as const,
+            kind: "project:prj_1",
+            status: "LOCKED",
+            reason: "pending_operation" as const,
+            pid: null,
+            rootRealPath: "/tmp/project",
+          },
+        ],
+        retained: 2,
+        settleable: 0,
+      },
+    });
+    expect(blocked).toContain("2 barrier(s) · 2 need attention · run `larness unlock`");
+  });
 });
 
 describe("log line formatting", () => {
