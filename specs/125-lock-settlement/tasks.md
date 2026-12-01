@@ -55,6 +55,8 @@ updated: 2026-12-01
 - `pnpm check` 退出码 0：biome 857 文件；server 202 文件 / 1138 通过 / 15 跳过；web 63 文件 / 401 项。
 - `pnpm build` 通过（server 四入口 + web）。
 - `pnpm test:e2e` 26/26 通过。
-- 复跑记录：一次全量里 `test/resources/m2-poc.test.ts` 的原生 watcher 用例超时（`PoC timeout: native watcher change`），单文件复跑 4/4 通过、末次全量 1138 通过；与 [119 验收记录](../119-history-row-density/tasks.md) 记录的同一类既有脆用例。
+- 复跑记录：修复 native watcher 用例前，连续两次全量在 `test/resources/m2-poc.test.ts` 超时（`PoC timeout: native watcher change`），单文件 4/4 通过。根因已定位并修复，见下条。
+- native watcher 脆用例（2026-12-01 修复）：直接观察 fs.watch 正常投递（1500 次创建 + 立即写入 0 丢失，p50 12.3ms / max 15.7ms），并用 SIGSTOP 冻结进程 6s 实测事件在恢复后投递（`elapsedMs 6016`、收到 2 次）。因此不是事件丢失，而是 `waitFor` 的 5s 挂钟上限在 worker 被调度饥饿时误报。`waitFor` 增加可选超时参数，三处 watcher 等待改为 15s，该用例超时 20s→60s；断言仍要求「必须收到事件」，只放宽时间预算。
+- `pnpm test:e2e:auth` / `pnpm test:e2e:prod`（3310/5273 备用端口，避开本机 3210 实例）：13 / 21 通过，8 项失败全部是 [Q-096](../../docs/open-questions.md) 已登记的过期断言（`批准执行`、`Agent Profile：Coding`、`设置与模型`、`项目资源` tablist、Toast `position: fixed`、附件图片），与本切片无关；按既有结论，重写前不作为发布门禁。
 - 新增用例：分类 18、结算 6、启动集成 2、CLI 10、status / format / args 共 5 → 净增 41 项；既有 `commands.test.ts`（13）与 `terminals.test.ts`（15）的「存活 PID 保持屏障」断言保持通过。
 - 未验证范围：Windows 实机的 leader 退出 / 孤儿子进程行为（Q-113）；Web 侧 `RESOURCE_LOCKED` 提示未改（Q-114）；未做真实服务异常退出后的手工复现（死 / 活进程场景由真实子进程 fixture 覆盖）。

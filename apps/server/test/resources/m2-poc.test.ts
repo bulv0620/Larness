@@ -33,7 +33,7 @@ describe.skipIf(process.platform !== "darwin")("M2-0 real macOS resource feasibi
       externalRaceDemonstrated: true,
       watcherLimit: true,
     });
-  }, 20_000);
+  }, 60_000);
 
   it("persists root conflicts and blocks expired unknown writers across reopen", async () => {
     expect(await probeRoots()).toEqual({

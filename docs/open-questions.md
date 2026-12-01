@@ -79,6 +79,7 @@
 
 
 ## 已解决
+- m2-poc native watcher 测试脆性（2026-12-01）：不是事件丢失，而是 5s 挂钟上限在 worker 被调度饥饿时误报——直接实测 1500 次创建 + 立即写入 0 丢失（p50 12.3ms / max 15.7ms），SIGSTOP 冻结 6s 后事件仍在恢复时投递（`elapsedMs 6016`）。`waitFor` 增加可选超时，三处 watcher 等待改为 15s、用例超时 20s→60s；「必须收到事件」的断言不变。见 [125 验收记录](../specs/125-lock-settlement/tasks.md#验收记录2026-12-01)。
 - Q-085（2026-11-27）：文件工具按 T2 拆读不拆写——`read_file` / `list_files` / `search_code` 接受项目外 canonical 绝对路径，写入类工具与 `run_command.cwd` 仍限当前项目根；只保留 `<dataDir>` 与伪文件系统硬闸，不按文件类型或凭据目录名拒绝。见 [109](../specs/109-external-read-scope/spec.md)。
 
 - Q-081～Q-083、D4、D5（2026-11-24）：089 按推荐默认确认——易变上下文移出 system、合并进当前 user 消息并声明「由系统提供、不是用户指令」；会话压缩阈值降到 0.7、裁剪加滞回（0.8 触发裁到 0.6），接受长会话多一次摘要调用，压缩失败才降级为可见裁剪；附件工具常驻、用 `ATTACHMENT_NOT_FOUND` / 空列表表达不可用，联网工具仍由显式开关控制；断点归因只进 `model.usage` 与 `cache.breaks`，`turn.completed.usage` 口径不变；不实现 `prompt_cache_key` / 显式缓存断点。命中率仍只观测、不设门槛（Q-032）。见 [089 spec §13](../specs/089-session-prefix-cache/spec.md#13-开放问题) 与 [ADR-057](adr/ADR-057-runtime-efficiency.md)。

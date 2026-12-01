@@ -129,15 +129,21 @@ export async function probeFiles() {
       queue.push(filename);
     });
     watcher.on("error", () => queue.invalidate("WATCH_ERROR"));
+    // FSEvents buffers deliveries per process: a worker descheduled by other
+    // test suites gets its events on resume (~12ms normally, ~6s after a
+    // forced 6s freeze), so a 5s wall-clock deadline reported a false loss
+    // under full-suite load. Keep the "an event must arrive" assertion and
+    // widen only the deadline.
+    const watchTimeout = 15_000;
     try {
       await writeFile(file, "external modification");
-      await waitFor(() => observed > 0, "native watcher change");
+      await waitFor(() => observed > 0, "native watcher change", watchTimeout);
       const count = observed;
       await rename(file, path.join(project, "renamed.txt"));
-      await waitFor(() => observed > count, "native watcher rename");
+      await waitFor(() => observed > count, "native watcher rename", watchTimeout);
       const beforeDelete = observed;
       await rm(path.join(project, "renamed.txt"));
-      await waitFor(() => observed > beforeDelete, "native watcher delete");
+      await waitFor(() => observed > beforeDelete, "native watcher delete", watchTimeout);
       // Deterministic queue overflow + OS error injection; not a claim that
       // the OS delivered a reliable event for every write.
       for (let i = 0; i < 32; i++) queue.push(`burst-${i}`);

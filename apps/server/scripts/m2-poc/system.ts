@@ -9,8 +9,12 @@ import { z } from "zod";
 
 const exec = promisify(execFile);
 export const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-export async function waitFor(test: () => boolean | Promise<boolean>, label: string) {
-  const deadline = Date.now() + 5_000;
+export async function waitFor(
+  test: () => boolean | Promise<boolean>,
+  label: string,
+  timeoutMs = 5_000,
+) {
+  const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (await test()) return;
     await delay(20);
