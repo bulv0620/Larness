@@ -223,6 +223,7 @@ npm install -g larness@<old-version>
 | 0.2.0 | — | 未发布；发布尝试在 npm 侧留下版本占用，改用 0.2.1 |
 | 0.2.1 | 2026-11-12 | 已发布（staged publish → approve） |
 | 0.3.0 | 2026-11-16 | 已发布（staged publish → approve） |
+| 0.3.1 | 2026-11-25 | 已发布（registry 14:39Z）；本机 tarball 直接 publish，无 bump 提交、无 tag、无 `gitHead`，内容未复核；2 分钟后被 0.4.0 取代 |
 | 0.4.0 | 2026-11-25 | 已发布；全局安装缺少文档解析运行时依赖，无法启动 |
 | 0.4.1 | 2026-11-26 | 已发布（staged publish → approve；`latest`；tag `v0.4.1`） |
 | 0.4.2 | 2026-11-26 | 已发布（`latest`；tag `v0.4.2`） |
