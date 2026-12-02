@@ -59,6 +59,44 @@ it("counts a queued upload as active", () => {
   expect(screen.getByTestId("transfer-download-count")).toHaveTextContent("0");
 });
 
+it("marks a direction as active only while it still has work", () => {
+  useTransferStore.setState({
+    transfers: [transfer("a", "upload", "running"), transfer("b", "download", "done")],
+  });
+  render(<TransferStatusBar />);
+
+  // The zero direction keeps its slot but drops emphasis, so the readout does
+  // not shift when a transfer starts or finishes.
+  expect(screen.getByTestId("transfer-upload-count-group")).toHaveAttribute("data-active", "true");
+  expect(screen.getByTestId("transfer-download-count-group")).toHaveAttribute(
+    "data-active",
+    "false",
+  );
+});
+
+it("counts failed and conflicting records that need action", () => {
+  useTransferStore.setState({
+    transfers: [
+      transfer("a", "upload", "failed"),
+      transfer("b", "upload", "conflict"),
+      transfer("c", "download", "done"),
+    ],
+  });
+  render(<TransferStatusBar />);
+
+  expect(screen.getByTestId("transfer-issue-count")).toHaveTextContent("2");
+  // The accessible name stays the counts only; E2E and the window read this.
+  expect(screen.getByTestId("transfer-status")).toHaveAccessibleName(
+    "查看传输详情：共 3 项，上传 0，下载 0",
+  );
+});
+
+it("hides the attention badge when nothing needs action", () => {
+  useTransferStore.setState({ transfers: [transfer("a", "download", "done")] });
+  render(<TransferStatusBar />);
+  expect(screen.queryByTestId("transfer-issue-count")).toBeNull();
+});
+
 it("drops the total once finished records are cleared", () => {
   useTransferStore.setState({ transfers: [transfer("a", "upload", "done")] });
   const view = render(<TransferStatusBar />);

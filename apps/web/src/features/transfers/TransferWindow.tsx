@@ -1,12 +1,22 @@
 import { cn } from "@larness/ui";
-import { ArrowDownToLine, ArrowUpFromLine, List, RotateCw, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ArrowUpDown,
+  ArrowUpFromLine,
+  ChevronRight,
+  RotateCw,
+  X,
+} from "lucide-react";
 import { openTransferWindow } from "./open";
-import { transferPercent, useTransferStore } from "./store";
+import { type Transfer, transferPercent, useTransferStore } from "./store";
 
 /**
- * Footer summary under the file segment: every record in the leftmost total,
- * then how many uploads and downloads are still running. Progress and failures
- * live in the transfers window.
+ * Footer summary under the file segment. Left of the rule: every record in the
+ * store. Right of it: how many uploads and downloads are still running, in the
+ * accent colour only while that direction has work. Progress, failure detail
+ * and retry live in the transfers window.
  */
 export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
   const transfers = useTransferStore((state) => state.transfers);
@@ -15,6 +25,10 @@ export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
   const active = transfers.filter((item) => item.status === "queued" || item.status === "running");
   const uploads = active.filter((item) => item.direction === "upload").length;
   const downloads = active.length - uploads;
+  // Same set the dock badges as needing action: a conflict waits for an overwrite.
+  const issues = transfers.filter(
+    (item) => item.status === "failed" || item.status === "conflict",
+  ).length;
 
   return (
     <button
@@ -23,26 +37,66 @@ export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
       aria-label={`查看传输详情：共 ${transfers.length} 项，上传 ${uploads}，下载 ${downloads}`}
       title="查看传输详情"
       onClick={openTransferWindow}
-      className="flex min-h-8 shrink-0 items-center gap-1 border-t border-line/60 px-3 text-[10.5px] tabular-nums text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+      className="group mx-3 mb-3 flex min-h-8 shrink-0 items-center gap-2 border-t border-line px-1 text-[11px] transition-colors hover:bg-surface-2"
     >
-      <List size={12} strokeWidth={1.8} aria-hidden className="shrink-0 text-ink-2" />
-      <span data-testid="transfer-total-count" className="min-w-2 text-ink-2">
-        {transfers.length}
+      <span className="flex shrink-0 items-center gap-1 text-ink-3">
+        <ArrowUpDown size={12} strokeWidth={1.7} aria-hidden className="shrink-0" />
+        <span
+          data-testid="transfer-total-count"
+          className="min-w-[1.5ch] font-medium tabular-nums text-ink-2"
+        >
+          {transfers.length}
+        </span>
       </span>
-      <ArrowUpFromLine size={12} strokeWidth={1.8} aria-hidden className="shrink-0 text-accent" />
-      <span data-testid="transfer-upload-count" className="min-w-2">
-        {uploads}
+      <span aria-hidden className="h-3 w-px shrink-0 bg-line/70" />
+      <span className="flex shrink-0 items-center gap-1.5">
+        <DirectionCount direction="upload" count={uploads} testId="transfer-upload-count" />
+        <DirectionCount direction="download" count={downloads} testId="transfer-download-count" />
       </span>
-      <ArrowDownToLine
-        size={12}
-        strokeWidth={1.8}
+      {issues > 0 ? (
+        <span
+          data-testid="transfer-issue-count"
+          title={`${issues} 项需处理`}
+          className="shrink-0 rounded bg-danger/15 px-1 text-[10px] font-medium tabular-nums text-danger"
+        >
+          {issues}
+        </span>
+      ) : null}
+      <ChevronRight
+        size={11}
+        strokeWidth={1.7}
         aria-hidden
-        className="ml-1.5 shrink-0 text-accent"
+        className="ml-auto shrink-0 text-ink-3/70 opacity-0 transition-opacity group-hover:opacity-100"
       />
-      <span data-testid="transfer-download-count" className="min-w-2">
-        {downloads}
-      </span>
     </button>
+  );
+}
+
+/**
+ * One direction of the running summary. A zero keeps its slot at reduced
+ * emphasis so the readout does not shift when a transfer starts or finishes.
+ */
+function DirectionCount({
+  direction,
+  count,
+  testId,
+}: {
+  direction: Transfer["direction"];
+  count: number;
+  testId: string;
+}) {
+  const Icon = direction === "upload" ? ArrowUp : ArrowDown;
+  return (
+    <span
+      data-testid={`${testId}-group`}
+      data-active={count > 0 ? "true" : "false"}
+      className={cn("flex items-center gap-0.5", count > 0 ? "text-accent" : "text-ink-3/50")}
+    >
+      <Icon size={12} strokeWidth={1.7} aria-hidden className="shrink-0" />
+      <span data-testid={testId} className="min-w-[1.5ch] font-medium tabular-nums">
+        {count}
+      </span>
+    </span>
   );
 }
 

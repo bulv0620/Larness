@@ -599,6 +599,11 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
         `查看传输详情：共 ${total} 项，上传 ${uploads}，下载 ${downloads}`,
       );
     await expect(status).toBeVisible();
+    // 132: the summary rule is inset from the sidebar edges like the Git
+    // toolbar, instead of sealing both edges with a full-bleed line.
+    const statusBox = await status.boundingBox();
+    const sidebarBox = await resources.boundingBox();
+    expect((statusBox?.x ?? 0) - (sidebarBox?.x ?? 0)).toBeGreaterThanOrEqual(12);
     await expectCounts(1, 0, 0);
     await status.click();
     const transferWindow = page.getByRole("dialog", { name: "传输" });

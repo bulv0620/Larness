@@ -1208,3 +1208,14 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 - 完成：更新 `tasks.md` 与本节状态，把该任务移入 `STATUS.md` 的「最近收口」，提交。
 - 阻塞：`blocked` + 原因 + 需要谁决策；解除后回到 `todo`。
 - 新增 / 拆分任务：先改本表与对应 `tasks.md`，保持 ID 稳定；不使用“临时任务”绕过依赖。
+
+### 2026-12-02 传输摘要视觉重做与分隔线统一（132，done）
+
+131 之后用户按真实使用反馈两点：① 底部三个图标观感不佳，要求先给方案；② 文件分段的底部分隔线是封闭的、「更改」分段的内缩，要求统一。按确认的方案 B 重做摘要渲染：`ArrowUpDown`（总数）+ `ArrowUp` / `ArrowDown`（方向）替换 `List` 与带基线的箭头，颜色改为表示状态（方向有任务才 `accent`，为 0 降到 `ink-3/50` 并保留占位，失败 / 待确认追加 `danger` 徽标），左侧总数 / 1px 分隔 / 右侧方向计数分区，数字统一 11px 等宽；分隔线以「更改」为准改为左右各内缩 12px、距底边 12px。`aria-label`、`data-testid` 与点击行为不变，无接口 / 事件 / 数据库 / 持久化变更。规格见 [132](132-transfer-footer-visuals/spec.md)，任务见 [tasks](132-transfer-footer-visuals/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| TV-1 | [状态色与需处理徽标的组件用例](132-transfer-footer-visuals/tasks.md#tv-1-状态色与需处理徽标的组件用例) | 131 done | `done` |
+| TV-2 | [摘要渲染重做：同族图标 + 状态色 + 分区](132-transfer-footer-visuals/tasks.md#tv-2-摘要渲染重做) | TV-1 | `done` |
+| TV-3 | [分隔线内缩到与 Git 工具行对齐](132-transfer-footer-visuals/tasks.md#tv-3-分隔线内缩到与-git-工具行对齐) | TV-2 | `done` |
+| TV-4 | [E2E 几何断言、契约与状态回填](132-transfer-footer-visuals/tasks.md#tv-4-e2e-几何断言契约与状态回填) | TV-3 | `done` |
