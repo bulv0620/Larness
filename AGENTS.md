@@ -102,6 +102,9 @@ pnpm exec biome ci packages/ui/src/tabs.tsx   # 只读、CI 用；写作 `pnpm c
 - 提交信息：Conventional Commits，例如 `feat(web): add app shell layout (D0-2)`。
 - 提交前必须通过 `pnpm check`；不得提交 `node_modules`、构建产物、数据库、日志、秘密。
 - 不 force push 共享分支；不重写他人提交。
+- **发布准备（bump 版本号 + 补发布记录 + 打 tag）必须是最后一个提交**：代码、测试、文档全部提交并推送后，才 bump 与打 tag；tag 之后再落提交会让 tag 落后 tip，此时要么重新打 `v<version>`（annotated，并说明旧 tag 作废），要么在发布记录中写明「从 tip 发布」并复核 `npm pack` 内容一致。
+- 打包只在 git 工作树内执行（registry 才会写 `gitHead`）；发布后核对 `npm view larness@<version> gitHead` 等于 `git rev-parse HEAD`。详见 [发布清单](docs/process/release.md)。
+- 发布期顺手的修复也要有归属：能挂切片就挂 `(NNN)`，纯发布流程问题用 `chore(release)` / `docs(release)` / `test(...)`，不要无前缀裸提交。
 
 ## 9. 何时停下来问人
 
