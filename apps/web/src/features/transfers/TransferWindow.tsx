@@ -1,28 +1,34 @@
 import { cn } from "@larness/ui";
-import { ArrowDownToLine, ArrowUpFromLine, RotateCw, X } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, List, RotateCw, X } from "lucide-react";
 import { openTransferWindow } from "./open";
 import { transferPercent, useTransferStore } from "./store";
 
 /**
- * Footer summary under the file segment: how many uploads and downloads ran,
- * nothing else. Progress and failures live in the transfers window.
+ * Footer summary under the file segment: every record in the leftmost total,
+ * then how many uploads and downloads are still running. Progress and failures
+ * live in the transfers window.
  */
 export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
   const transfers = useTransferStore((state) => state.transfers);
   if (hidden || !transfers.length) return null;
 
-  const uploads = transfers.filter((item) => item.direction === "upload").length;
-  const downloads = transfers.length - uploads;
+  const active = transfers.filter((item) => item.status === "queued" || item.status === "running");
+  const uploads = active.filter((item) => item.direction === "upload").length;
+  const downloads = active.length - uploads;
 
   return (
     <button
       type="button"
       data-testid="transfer-status"
-      aria-label={`查看传输详情：上传 ${uploads}，下载 ${downloads}`}
+      aria-label={`查看传输详情：共 ${transfers.length} 项，上传 ${uploads}，下载 ${downloads}`}
       title="查看传输详情"
       onClick={openTransferWindow}
       className="flex min-h-8 shrink-0 items-center gap-1 border-t border-line/60 px-3 text-[10.5px] tabular-nums text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
     >
+      <List size={12} strokeWidth={1.8} aria-hidden className="shrink-0 text-ink-2" />
+      <span data-testid="transfer-total-count" className="min-w-2 text-ink-2">
+        {transfers.length}
+      </span>
       <ArrowUpFromLine size={12} strokeWidth={1.8} aria-hidden className="shrink-0 text-accent" />
       <span data-testid="transfer-upload-count" className="min-w-2">
         {uploads}

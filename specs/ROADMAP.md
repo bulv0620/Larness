@@ -1192,4 +1192,19 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 - 开始任务：`todo → in_progress`，在 `STATUS.md` 的「当前进行中」登记。
 - 完成：更新 `tasks.md` 与本节状态，把该任务移入 `STATUS.md` 的「最近收口」，提交。
 - 阻塞：`blocked` + 原因 + 需要谁决策；解除后回到 `todo`。
-- 新增 / 拆分任务：先改本表与对应 `tasks.md`，保持 ID 稳定；不使用“临时任务”绕过依赖。*** End Patch
+- 新增 / 拆分任务：先改本表与对应 `tasks.md`，保持 ID 稳定；不使用“临时任务”绕过依赖。
+
+### 2026-12-02 传输摘要区分总数与进行中（131，done）
+
+130 之后用户按真实使用反馈：底部的上传 / 下载数字要表示「正在传的数量」，另在最左加一个记录总数，用列表图标、与箭头不同的颜色；清空已完成记录后总数随之减少，记录清空时整条摘要消失。改为 `total = transfers.length`，上传 / 下载只统计 `queued ∪ running`（完成、失败、待确认都不计入）；总数字用 `List` 图标与 `ink-2` 中性色，箭头保持 `accent` 色，`aria-label` 改为 `查看传输详情：共 N 项，上传 A，下载 B`。只改 `TransferStatusBar` 的派生计数与渲染，无接口 / 事件 / 数据库 / 持久化变更。规格见 [131](131-transfer-counts/spec.md)，任务见 [tasks](131-transfer-counts/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| TC-1 | [总数与进行中计数的用例](131-transfer-counts/tasks.md#tc-1-总数与进行中计数的用例) | 130 done | `done` |
+| TC-2 | [摘要渲染：列表图标 + 总数 + 进行中箭头](131-transfer-counts/tasks.md#tc-2-摘要渲染) | TC-1 | `done` |
+| TC-3 | [E2E、契约与状态回填](131-transfer-counts/tasks.md#tc-3-e2e契约与状态回填) | TC-2 | `done` |
+
+- 开始任务：`todo → in_progress`，在 `STATUS.md` 的「当前进行中」登记。
+- 完成：更新 `tasks.md` 与本节状态，把该任务移入 `STATUS.md` 的「最近收口」，提交。
+- 阻塞：`blocked` + 原因 + 需要谁决策；解除后回到 `todo`。
+- 新增 / 拆分任务：先改本表与对应 `tasks.md`，保持 ID 稳定；不使用“临时任务”绕过依赖。

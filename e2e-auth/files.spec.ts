@@ -588,15 +588,18 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
     expect(file.suggestedFilename()).toBe("note.txt");
     expect(readFileSync((await file.path()) ?? "", "utf8")).toBe("seed");
 
-    // The footer summary is two totals and opens the red-light window; yellow
-    // sends the window to the dock.
+    // The footer summary is the record total plus how many uploads and
+    // downloads still run, and opens the red-light window; yellow sends the
+    // window to the dock.
     const status = resources.getByTestId("transfer-status");
     const expectFile = (target: string, body: string) =>
       expect.poll(() => (existsSync(target) ? readFileSync(target, "utf8") : "")).toBe(body);
-    const expectTotals = (uploads: number, downloads: number) =>
-      expect(status).toHaveAccessibleName(`查看传输详情：上传 ${uploads}，下载 ${downloads}`);
+    const expectCounts = (total: number, uploads: number, downloads: number) =>
+      expect(status).toHaveAccessibleName(
+        `查看传输详情：共 ${total} 项，上传 ${uploads}，下载 ${downloads}`,
+      );
     await expect(status).toBeVisible();
-    await expectTotals(0, 1);
+    await expectCounts(1, 0, 0);
     await status.click();
     const transferWindow = page.getByRole("dialog", { name: "传输" });
     const transferRow = (name: string) =>
@@ -645,7 +648,8 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
     const rootDrop = await dragFile("note.txt", "dropped");
     await filePanel.dispatchEvent("dragover", { dataTransfer: rootDrop });
     await filePanel.dispatchEvent("drop", { dataTransfer: rootDrop });
-    await expectTotals(2, 1);
+    // Finished records stay in the total but nothing is running any more.
+    await expectCounts(3, 0, 0);
     expect(readFileSync(path.join(root, "note.txt"), "utf8")).toBe("seed");
     await status.click();
     await expect(
@@ -695,7 +699,7 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
     await expect(resources.locator("[data-file-path][aria-current]")).toHaveCount(0);
     await paste("rooted.txt", "rooted");
     await expectFile(path.join(root, "rooted.txt"), "rooted");
-    await expectTotals(7, 1);
+    await expectCounts(8, 0, 0);
 
     await transferWindow.getByRole("button", { name: "关闭窗口" }).click();
     expect(errors).toEqual([]);
