@@ -2,16 +2,16 @@
 id: 113-git-history
 title: Git 历史浏览：提交、合并与单文件修订
 milestone: 发布后
-status: ready
+status: done
 depends_on: [030-dev-resources, 078-git-workflow]
 owners: []
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-02
 ---
 
 # 113 Git 历史浏览：提交、合并与单文件修订
 
-> 状态：`ready`（2026-11-28）。人类按推荐默认确认 Q-097～Q-101，见 §13。
+> 状态：`done`（2026-11-28 实现，2026-12-02 用户确认实机目视通过）。人类按推荐默认确认 Q-097～Q-101，见 §13。
 > 图（提交泳道 / 分支拓扑）明确不在本切片：只做「列表 → 文件 → 那一次 diff」的只读链路。
 > **入口形态已被 [114](../114-git-resource-tabs/spec.md) 取代（2026-11-28）**：历史提升为资源区同层分段「文件 / 更改 / 历史」，不再有 Git 面板内的第二层分段；R-14 的「分段」按同层 Tab 理解，其余数据、只读与 Diff 身份要求不变。
 > 相关契约：[M2 资源契约](../../docs/contracts/m2-resources.md) §5 / §21 / §22、[资源视图契约](../../docs/contracts/resource-views.md) §2、[REST 摘要](../../docs/contracts/rest-api.md) §8。

@@ -11,7 +11,7 @@ updated: 2026-11-30
 
 # 123 中断 Turn 统一为错误与重试
 
-> 状态：`done`（2026-11-30，待人类复核观感）。用户在真实使用中遇到「继续失败：this turn has no recoverable progress to carry over 重试」，提出取消「继续这个任务」入口、把中断统一呈现为错误 + 重试，并要求统一错误 / 重试的视觉。方案经用户确认：移除 UI 入口、保留服务端接口，错误改为卡片式。技术方案见 [plan](plan.md)，任务与验证见 [tasks](tasks.md)。
+> 状态：`done`（2026-11-30 实现，观感 2026-12-02 用户实机确认通过）。用户在真实使用中遇到「继续失败：this turn has no recoverable progress to carry over 重试」，提出取消「继续这个任务」入口、把中断统一呈现为错误 + 重试，并要求统一错误 / 重试的视觉。方案经用户确认：移除 UI 入口、保留服务端接口，错误改为卡片式。技术方案见 [plan](plan.md)，任务与验证见 [tasks](tasks.md)。
 
 ## 1. 背景与问题
 

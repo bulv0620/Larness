@@ -189,4 +189,4 @@ And 它的「重试」发送最新切片的用户输入
 - [x] `pnpm check`、`pnpm build`、`pnpm test:e2e` 通过（未运行项记录在 [tasks](tasks.md#验收记录)）；
 - [x] `tasks.md` / `ROADMAP.md` / `STATUS.md` 更新；
 - [x] 无接口、数据库、安全边界变更；
-- [ ] 用户确认重试语义（checkpoint 重试 checkpoint）与隐藏旧提示的观感。
+- [x] 用户确认重试语义（checkpoint 重试 checkpoint）与隐藏旧提示的观感（2026-12-02）。

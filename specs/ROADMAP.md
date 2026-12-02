@@ -770,7 +770,7 @@ live benchmark 发现模型把 `expectedVersion` 带进 `edit`，strict schema �
 
 **已收口（2026-11-28）**：LC-1～LC-8 完成，`pnpm check` / `pnpm build` / `pnpm test:e2e` 通过，用户在 Windows 实机验证通过；`test:e2e:prod` 的 8 项失败属既有过期断言（Q-096），不计入本切片。见 [tasks](112-lifecycle-commands/tasks.md)。
 
-### 8.37 发布后：Git 历史浏览（113，GH-1～GH-4 done，待人类验收）
+### 8.37 发布后：Git 历史浏览（113，GH-1～GH-4 done，2026-12-02 验收通过）
 
 Git 资源区补「历史」视图：按当前分支列出提交（含合并提交），展开看该提交相对第一父的文件列表，点文件看那一次的修订 diff。只读、不取写锁；不做泳道图、历史写操作、blame 与本地历史。规格见 [113](113-git-history/spec.md)，技术方案见 [plan](113-git-history/plan.md)。
 
@@ -783,7 +783,7 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：Q-097～Q-101 于 2026-11-28 按推荐默认确认；`pnpm check`（server 1081 通过 / 15 跳过、web 全量）、`pnpm build`、`pnpm test:e2e` 25/25 与新增认证 E2E 通过。
 
-### 8.38 发布后：Git 资源区扁平分段（114，GT-1～GT-4 done，待人类验收）
+### 8.38 发布后：Git 资源区扁平分段（114，GT-1～GT-4 done，2026-12-02 验收通过）
 
 113 把历史做成 Git 面板内的第二层分段，用户反馈「上面一个 tab，内部又一个 tab，很奇怪」。按用户确认的方案 A 扁平成资源区三项：**文件 / 更改 / 历史**，只有一层 `tablist`；「更改」保留原 Git 面板全部能力，「历史」保留 113 的提交浏览。面板保持挂载以保留草稿与展开状态，状态查询共享且只由激活分段轮询。只改前端，无 REST / 数据库 / 布局迁移。规格见 [114](114-git-resource-tabs/spec.md)，技术方案见 [plan](114-git-resource-tabs/plan.md)。
 
@@ -796,7 +796,7 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 828 文件；server 1081 通过 / 15 跳过；web 346 通过）、`pnpm build`、`pnpm test:e2e demo.spec.ts` 19/19；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096。见 [tasks](114-git-resource-tabs/tasks.md#验收记录)。
 
-### 8.39 发布后：非 Git 项目隐藏资源分区（115，CT-1～CT-4 done，待人类验收）
+### 8.39 发布后：非 Git 项目隐藏资源分区（115，CT-1～CT-4 done，2026-12-02 验收通过）
 
 非 Git 项目的资源区不再显示「文件 / 更改 / 历史」切换条，文件面板独占整个资源区；项目成为 Git 仓库后分段自动恢复。判断来自新增只读 `GET /git/presence`（一次 `rev-parse --show-prefix`，失败才多跑一次 `git --version`），前端 15s 轮询 + 聚焦 / 切项目即刷，仓库消失时回落到文件区。只新增一个只读接口，无数据库、无布局迁移、无新依赖。规格见 [115](115-conditional-resource-tabs/spec.md)，技术方案见 [plan](115-conditional-resource-tabs/plan.md)。
 
@@ -809,7 +809,7 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 830 文件；server 195 文件 / 1083 通过 / 15 跳过；web 全量）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096。见 [tasks](115-conditional-resource-tabs/tasks.md#验收记录)。
 
-### 8.40 发布后：Git 历史泳道图（116，GG-1～GG-4 done，待人类验收）
+### 8.40 发布后：Git 历史泳道图（116，GG-1～GG-4 done，2026-12-02 验收通过）
 
 113 把泳道图列为非目标，2026-11-28 用户要求实现。历史列表每行左侧增加装饰性泳道图：圆点、贯穿竖线、合流与分叉曲线。布局是前端纯函数，输入就是 113 已返回的 `parents` 与 `--topo-order` 顺序，**不改服务端、不加依赖、不加接口**；列可复用、已渲染行的列号与边在加载更多后不变（前缀稳定）。颜色按列号循环现有 token，仅表示列不含语义。规格见 [116](116-git-lane-graph/spec.md)，技术方案见 [plan](116-git-lane-graph/plan.md)。
 
@@ -822,7 +822,7 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 833 文件；web 59 文件 / 365 项；server 195 文件 / 1083 通过 / 15 跳过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（4 行图、2 列、merge 行 2 条出边），同文件既有 Toast 断言仍属 Q-096。见 [tasks](116-git-lane-graph/tasks.md#验收记录)。
 
-### 8.41 发布后：历史列表行布局（117，HR-1～HR-4 done，待人类验收）
+### 8.41 发布后：历史列表行布局（117，HR-1～HR-4 done，2026-12-02 验收通过）
 
 116 交付后用户附截图反馈行高约 100px、圆点落到标题下方。根因是图单元格里的 `svg` 用 `viewBox="0 0 10 100"` + `h-full`，父级高度为 auto 时退回固有宽高比，把整行撑到 100px。本切片把 SVG 改为绝对定位，不参与行高计算；同时重排行内信息：标题优先、`<remote>/HEAD` 别名过滤、ref 最多 2 个加 `+N`、合并标记移到第二行、文件行按泳道宽度缩进。只改前端渲染，无接口、数据库、持久化变更。实测行高 41.7px。规格见 [117](117-history-row-layout/spec.md)，技术方案见 [plan](117-history-row-layout/plan.md)。
 
@@ -835,7 +835,7 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件 / 374 项通过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（行高 41.7px、圆点居中、相邻行相接），同文件既有 Toast 断言仍属 Q-096。见 [tasks](117-history-row-layout/tasks.md#验收记录)。
 
-### 8.42 发布后：展开提交时泳道线连续（118，EL-1～EL-4 done，待人类验收）
+### 8.42 发布后：展开提交时泳道线连续（118，EL-1～EL-4 done，2026-12-02 验收通过）
 
 117 之后用户附截图反馈「展开修改列表后，连线会断掉」。本切片在展开区左侧加一条绝对定位的泳道轨道，列 = 该行 `through ∪ outgoing`（仍在向下延续的列），宽度与横坐标同图单元格，`pointer-events-none` 且不参与布局，文件行缩进保持 117 的公式；没有延续列（如根提交）时仍渲染同宽空轨道。只改前端渲染，无接口、数据库、持久化变更。规格见 [118](118-expanded-row-lanes/spec.md)，技术方案见 [plan](118-expanded-row-lanes/plan.md)。
 
@@ -848,7 +848,7 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件 / 377 项通过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（轨道 2 列、横坐标与图单元格一致、上下相接）。见 [tasks](118-expanded-row-lanes/tasks.md#验收记录)。
 
-### 8.43 发布后：历史行信息密度重排（119，HD-1～HD-4 done，待人类验收）
+### 8.43 发布后：历史行信息密度重排（119，HD-1～HD-4 done，2026-12-02 验收通过）
 
 117 之后用户反馈历史列表「感觉很拥挤」。按 340px 侧栏实测，第一行要在 268px 可用宽度里放标题、2 个 ref 胶囊、`+N` 与合并徽标，标题只剩约 96px。本切片采用方案 A 重排：ref 默认只显示 1 个（最宽 88px，其余纯文本 `+N`）、合并标记改为标题前 10px 图标、标题提级到 `text-ink` 并带 `title`、元信息改为 `hash · 作者` + 右对齐时间（10.5px）、展开行 `bg-accent-soft` + 2px 色条、文件行偏移 30 → 24px。只改前端渲染，无接口、数据库、持久化变更。规格见 [119](119-history-row-density/spec.md)，技术方案见 [plan](119-history-row-density/plan.md)。
 
@@ -861,7 +861,7 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 全绿）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（合并图标按 `data-testid`、行高与轨道几何保留）。提交前一次较早全量里 server `m2-poc` 原生 watcher 用例超时，单文件复跑 4/4 通过、末次全量亦全绿。见 [tasks](119-history-row-density/tasks.md#验收记录)。
 
-### 8.44 发布后：文件树工具行作用域标签与毛玻璃圆角（120，FH-1～FH-4 done，待人类验收）
+### 8.44 发布后：文件树工具行作用域标签与毛玻璃圆角（120，FH-1～FH-4 done，2026-12-02 验收通过）
 
 用户附截图反馈文件树「左上角有点空」：工具行只有右对齐的图标组，340px 侧栏里左侧约 179px 全空。本切片采用方案 A——工具行铺满，左侧显示作用域标签（未选中 = 项目名 / 会话标题 / 默认工作区，选中 = 缩短后的路径尾部，`title` 给完整值），高度 36 → 32px，删除与行菜单重复的「复制相对路径」；随后按用户追加要求把毛玻璃背景改为 8px 圆角，并同步 `inset` 左右归零，否则溢出部分会被滚动容器裁成直边。Demo 模式补同样的工具行。只改前端渲染与样式，无接口、数据库、持久化变更。规格见 [120](120-file-tree-scope-header/spec.md)，技术方案见 [plan](120-file-tree-scope-header/plan.md)。
 
@@ -887,7 +887,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 397 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增单测 / 集成 / Web 组件用例，未新增 `ask_user` 专用 E2E。验收期间按用户反馈把多问题改为逐步作答、时间线记录改为计划同款 `问答` 卡片。见 [tasks](121-agent-user-input/tasks.md#验收记录)。
 
-### 8.46 发布后：继续后的终态提示与重试语义（122，2026-11-30 实现完成，待人类复核）
+### 8.46 发布后：继续后的终态提示与重试语义（122，2026-11-30 实现完成，2026-12-02 验收通过）
 
 用户按真实路径复现：服务中断后点击「继续」，新 Turn 以 checkpoint 合并进旧 Turn 分组；再次停止时同时出现旧切片的「执行已中断，请重新发送任务。重试」与新切片的「已停止当前执行。重试」。根因是时间线只按 `stateUser` 判断当前切片，却把组内所有终态错误项都渲染；两个「重试」也都重发整组最初的任务文本。本切片改为按 turn 切片归属终态提示（只保留最新切片；客户端级 `turnId` 缺失错误不受影响），并让「重试」发送该 error 所属切片的输入，checkpoint 切片重试 checkpoint；「继续」仍只走 `resumeTurn`。只改 Web 渲染，无接口、事件、数据库或恢复语义变更。见 [122 spec](122-turn-slice-notices/spec.md)、[plan](122-turn-slice-notices/plan.md) 与 [tasks](122-turn-slice-notices/tasks.md)。
 
@@ -899,7 +899,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增 4 项组件用例先红后绿，未新增 E2E，未做像素级比对。见 [tasks](122-turn-slice-notices/tasks.md#验收记录)。
 
-### 8.47 发布后：中断 Turn 统一为错误与重试（123，2026-11-30 实现完成，待人类复核）
+### 8.47 发布后：中断 Turn 统一为错误与重试（123，2026-11-30 实现完成，2026-12-02 验收通过）
 
 用户按真实路径遇到「继续失败：this turn has no recoverable progress to carry over」：`/resume` 要求从已持久化事件重建可恢复事实，而事实只覆盖 `read_file`、`run_command` 完成结果、`file.changed`、`tool.failed`、`plan.updated` 与资源目标；服务重启打断在飞行中的工具、或刚继续出来的 checkpoint Turn 再次被停，事实都为空，服务端以 409 透传英文原文。用户确认取消「继续这个任务」入口、统一为报错 + 重试，并要求统一错误 / 重试视觉。本切片移除继续条与二次确认、删除 `timelineStore.resumeTurn`（保留 `workspaceApi.resumeTurn` 与服务端接口），`visibleErrors` 不再隐藏最新切片的 `interrupted_<turnId>`，中断 / 失败 / 停止统一渲染为 `role="alert"` 错误卡片（`rounded-xl border-danger/30`、13px 图标、`Button size="sm"` 重试），重试仍按切片重发输入。`turn.interrupted` 文案改为「上次执行被中断（服务重启或退出）。」。只改 Web 渲染层，无接口、事件、数据库或恢复语义变更，见 [123 spec](123-interrupted-as-error/spec.md)、[plan](123-interrupted-as-error/plan.md)、[ADR-079](../../docs/adr/ADR-079-interrupted-as-error.md)。
 
@@ -911,7 +911,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 849 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build`、`pnpm test:e2e` 26/26；新增 2 项中断用例与 1 项 reducer 用例先红后绿，删除只覆盖已下线动作的 late-resume 用例。见 [tasks](123-interrupted-as-error/tasks.md#验收记录)。终态卡片的描边视觉已由 [124](124-settled-notice-card/spec.md) 取代，语义不变。
 
-### 8.48 发布后：终态提示改为左侧淡色小卡片（124，2026-11-30 实现完成，待人类复核观感）
+### 8.48 发布后：终态提示改为左侧淡色小卡片（124，2026-11-30 实现完成，2026-12-02 验收通过）
 
 123 交付的 `rounded-xl border-danger/30 bg-surface` 错误卡片被用户判为「还是不是很好看」。逐轮定位到四个问题：盒子是时间线里的第四种容器语言；定宽 + `flex-1` 把重试推到 300px 之外，读起来像表格行；近白胶囊在淡底上没有轮廓；用户亲手按的停止与服务重启都被涂成危险色，12px 中文加 `font-medium` 也偏粗。经三轮实机反馈（收尾行 → 左侧淡红卡片 → 收敛）改为：新增 `SettleNotice.tsx`，`w-fit` 贴合文本、`rounded-lg` 无边框无阴影、无图标、重试为句中 `text-accent` 行内动作，只有带错误码的失败才占第二行；语气上仅 `turn.failed` 与客户端错误用 `bg-danger/[0.045]`，`turn.interrupted` / `turn.cancelled` 用中性 `bg-surface-3`；`eventReducer` 的 `turn.interrupted` 只存原因「服务重启或退出」，「上次执行被中断」由视图拼接。只改 Web 渲染层，切片归属与重试语义不变，无接口、事件、数据库或恢复语义变更，见 [124 spec](124-settled-notice-card/spec.md)、[tasks](124-settled-notice-card/tasks.md)、[ADR-079 修订](../../docs/adr/ADR-079-interrupted-as-error.md)。
 
@@ -923,7 +923,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 850 文件；server 198 文件 / 1097 通过 / 15 跳过；web 63 文件 / 401 项）、`pnpm build` 通过、`pnpm test:e2e` 26/26；用例随三轮视觉调整同步改写，未新增 E2E，未做像素级比对。见 [tasks](124-settled-notice-card/tasks.md#验收记录)。
 
-### 8.49 发布后：写屏障结算与 larness unlock（125，2026-12-01 实现完成，待人类实机复核）
+### 8.49 发布后：写屏障结算与 larness unlock（125，2026-12-01 实现完成，2026-12-02 验收通过）
 
 用户报告「启动或者重启清空锁」：项目根一旦残留未终态操作或锁就永久 `RESOURCE_LOCKED`，`larness doctor` 还错误声称下次启动会清掉这些行。本切片把写屏障定义为「未终态 `resource_operations` + 未 tombstone 的 `resource_locks`」，在监听前只结算能证明无主的屏障：非文件 / 非进程类操作、`PREPARED` 且无进程身份、有身份但 PID 与 pgid 都不存在（Windows 只判 leader）、无保留操作引用且 owner Turn 非活跃的锁；`ps` 探测失败按不可证明处理，文件类操作启动时永不自动清理。不能证明的屏障逐条写 warn 日志，并经 `larness start` / `status`（`Locks` 行与可选 `resourceBarriers`）/ `doctor` 暴露原因码与下一步。新增 `larness unlock`：默认只读预览；`--force` 要求实例已停止，存活 PID 默认跳过，`--allow-live` 才清理；不杀进程、不删行、不迁移、不动 PM2 与实例锁，释放仍校验 fencing。见 [125 spec](125-lock-settlement/spec.md)、[plan](125-lock-settlement/plan.md)、[tasks](125-lock-settlement/tasks.md)、[ADR-080](../../docs/adr/ADR-080-write-barrier-settlement.md)。
 
