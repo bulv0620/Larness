@@ -1,7 +1,7 @@
 # 本地发布与升级清单
 
 > 仓库不配置 CI；发布由维护者在本机执行。目标是可重复、可回滚，不把未验证平台写成支持。
-> 当前已发布：`larness@0.6.0`（公共 npm，MIT，2026-12-02T08:54Z，`latest`）。该版本从本仓库之外的构建发布，仓库里没有对应的版本 bump 提交与 `v0.6.0` tag，发布记录按 registry 补登。`0.6.1` 为准备中的补丁版：自 `0.6.0` 起 3 个切片（答复中的文件链接改为应用内打开、移除 Git 历史泳道图、侧栏底部显示服务端主机身份）；仓库版本号已 bump，本机发布检查通过，待维护者 staged publish。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
+> 当前已发布：`larness@0.6.0`（公共 npm，MIT，2026-12-02T08:54Z，`latest`）。该版本由另一台 Windows 机器从**非 git 目录**（`E:\others\Larness`）打包发布，仓库里没有对应的版本 bump 提交与 `v0.6.0` tag；按 tarball 逐文件核对，其内容等于 `main@23d6a09`（132）加版本号，没有本仓库缺失的改动（取证见第 11 节）。`0.6.1` 为准备中的补丁版：133 / 134 / 135 三个切片，是 0.6.0 的严格超集；仓库版本号已 bump，本机发布检查通过，待维护者 staged publish。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
 >
 > 版本号唯一以 registry 为准：`0.5.1` / `0.6.0` 均已占用，不要复用。
 > 发布记录与 0.2.1 复盘见第 11、12 节；发布前先读第 4 节的 2FA / staged publish 流程。
@@ -20,6 +20,8 @@
   - 目标版本必须是 registry 上不存在的新版本；默认应大于 `latest`，若维护旧版本线需在发布记录中说明。
   - 不要为了“对齐 tag”而复用一个未发布的旧版本号；直接前进一个新版本。
 - [ ] 更新版本号（`package.json`，semver；已发布版本不可重复）。
+- [ ] **只在 git 工作树里打包发布**：发布目录必须带本仓库 `.git`（`git rev-parse HEAD` 可用），提交已推送，`npm pack` 从该工作树产出。
+  registry 会给这样的 tarball 自动写入 `gitHead`；从拷贝目录发布则没有该字段，事后无法确认产物对应哪个提交（0.6.0 就是这样，见第 11 节）。
 - [ ] 更新 README / 安装文档 / 已知限制中受影响的版本或平台说明。
 - [ ] 确认 `publishConfig.registry=https://registry.npmjs.org`、`license: MIT`、`files` 白名单。
 - [ ] 确认 Node / npm 可用且在支持矩阵内：
@@ -143,11 +145,13 @@ git push origin v<version>
 
 ```bash
 npm view larness version dist-tags
+npm view larness@<version> gitHead   # 必须等于发布时的 git rev-parse HEAD
 npm install -g --prefix /tmp/larness-check larness@<version>
 /tmp/larness-check/bin/larness --version
 ```
 
 - `npm view` 必须是目标版本，`latest` 必须指向它。
+- `gitHead` 为空说明不是从 git 工作树发布，产物与 tag 的对应关系不可验证，必须在发布记录中写明原因。
 - 临时 prefix 安装后 `larness --version` 必须等于目标版本。
 - 在 macOS Apple Silicon 上启动 TUI，验证项目/会话/终端/PM2。
 - Windows / Ubuntu 按 [已知限制](../known-limitations.md) 的矩阵实机验证；未验证项保持“未验证”。
@@ -224,8 +228,8 @@ npm install -g larness@<old-version>
 | 0.4.2 | 2026-11-26 | 已发布（`latest`；tag `v0.4.2`） |
 | 0.5.0 | 2026-11-28 | 已发布（`latest`；tag `v0.5.0`；命令参数无效时的 Turn 崩溃见 0.5.1） |
 | 0.5.1 | 2026-11-28 | 已发布（registry 13:45Z；`latest`；tag `v0.5.1`） |
-| 0.6.0 | 2026-12-02 | 已发布（registry 08:54Z，`latest`）；不在本仓库发布：无 bump 提交、无 tag，tarball 含 132 及之前、不含 133–135 |
-| 0.6.1 | — | 准备中（133 / 134 / 135；待发布） |
+| 0.6.0 | 2026-12-02 | 已发布（registry 08:54Z，`latest`）；另一台 Windows 机器从非 git 目录打包，无 bump 提交、无 tag、无 `gitHead`；逐文件核对等于 `main@23d6a09`（132），不含 133–135 |
+| 0.6.1 | — | 准备中（133 / 134 / 135；0.6.0 的严格超集；待发布） |
 
 0.3.0：包含 0.2.1 之后的 67 个提交（文件树双击打开、右键新建、定位居中、Git 与模型连接等）。发布前 `pnpm check`（Web 249、Agent 59、Server 703、14 跳过）、`pnpm build`、`platform-smoke`、`verify-npm-pack --install` 通过；stage id `0a65fb43-3931-4359-9c47-489d11d7870e`，registry `latest=0.3.0`，临时全局安装后 `larness --version` 返回 `0.3.0`。
 
@@ -239,9 +243,13 @@ npm install -g larness@<old-version>
 
 0.5.1（2026-11-28 已发布，registry 时间 13:45Z，`latest`，tag `v0.5.1`）：修复无效 `run_command` 参数击穿命令展示层的问题。`commandDisplay` 改为接收已解析的 `CommandRequest`，新增 `commandDisplayForArgs` 用 `safeParse` 兜底；命令结果展示只把带 `exitCode` / `output` 的数据当作命令输出，不再把 `VALIDATION_ERROR` 的 `{ issues }` 误判为命令结果。`run_command` 收到 `{ cmd: "echo ok" }` 时现在返回 `VALIDATION_ERROR` 并让模型重试，Turn 保持 `COMPLETED`，不再出现 `INTERNAL: [{...}]`。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm check` 退出码 0（biome 821 文件、Web 328、Agent 80 + 1 跳过、Server 193 文件 / 1072 + 15 跳过）；`pnpm build`；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（875 文件，4.5 MB）；`verify-npm-pack --install` 临时全局安装后 `larness 0.5.1`、包内 `node-pty` 可加载；重新 pack 后空数据目录执行 `larness start` 就绪、`/api/health` 返回 200、`status` 显示 `version 0.5.1` / `schemaVersion 38`、`larness stop` 退出码 0。
 
-0.6.0（2026-12-02 已发布，registry 时间 08:54Z，`latest`）：**本仓库没有对应的发布提交与 tag**，版本号来自 registry 查询；按 tarball 内容核对，包含 132（传输摘要视觉重做）及之前的改动，不含 133（答复文件链接）、134（移除 Git 泳道图）、135（侧栏服务端主机身份）。本记录仅按 registry 补登，未复核该版本的检查项。后续版本不要复用 0.6.0。
+0.6.0（2026-12-02 已发布，registry 时间 08:54Z，`latest`）：**本仓库没有对应的发布提交与 tag**。发布来自另一台 Windows 机器（Node `24.19.0` / npm `11.17.0`），registry 元数据 `_resolved` 为 `E:\others\Larness\larness-0.6.0.tgz`，且**没有 `gitHead`**，说明是在一个非 git 目录里打包发布的，事后无法用提交号定位源码。
 
-0.6.1（准备中，2026-12-02）：自 `0.6.0` 起 3 个切片的补丁版。用户可见变化：答复里的文件链接改为在应用内打开（只识别当前工作区根相对路径，外部链接与附件预览不变）；移除 Git 历史泳道图与展开行轨道，文件行缩进固定 24px；侧栏底部改为显示运行 Larness 的服务端主机名与平台/架构，删除写死的 `bulv`、`本机操作者` 和常亮在线点，新增已认证只读 `GET /api/system/host`。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check` 退出码 0（biome 874 文件、Web 67 文件 / 458 项、Server 204 文件 / 1161 通过 / 15 跳过，typecheck 通过）；`pnpm build` 通过；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（880 文件）与 `npm pack --dry-run`（22.4 MB 解包 / 4.77 MB tarball）一致；`verify-npm-pack --install` 临时全局安装后 `larness 0.6.1`；重新 pack 后安装到临时 prefix，空数据目录执行 `larness start`（端口 3999）就绪、`/api/health` 返回 200、`status` 显示 `Larness 0.6.1` / `Database ok · schema 39`、`larness stop` 退出码 0 且端口不再响应。待维护者 staged publish 后补 stage id、registry 验证与 `v0.6.1` tag（仓库已先打 `v0.6.1` 指向本准备提交，与 `v0.5.1` 的做法一致）。未跑完整 auth E2E / `test:e2e:prod` / Demo E2E / Windows / Ubuntu。
+取证方式与结论（2026-12-02，单点核对）：把 `larness@0.6.0` 的 tarball 解包，与本仓库 `main@5c9168c` 的构建产物逐文件比对 880 个文件——843 个字节完全一致；`apps/server/drizzle/*.sql`（9 个）与 `apps/web/dist/favicon.svg` 的差异**仅为 CRLF 换行**（`tr -d '\r'` 后无差异），即没有 schema 变化；`package.json` 除版本号外完全一致（依赖与 lockfile 相同）；`apps/web/dist/index.html` 仅资源哈希名不同。真实差异只有两类：`apps/server/dist/index.js` 多出 135 的 `modules/system/host.ts` 与路由（其余 43 行差异均为该模块引用与重编号），以及 web 产物哈希（`main-*` 差约 1.9 KB，monaco / editor 等分包仅差交叉引用的哈希名）。产物内特征串同样印证：0.6.0 的 web 包含 `git-graph` 与 `本机操作者`、不含 `server-host-name`，服务端包不含 `/api/system/host`。
+
+结论：0.6.0 的内容等于 `main@23d6a09`（132）加版本号，**没有本仓库缺失的改动**，不需要、也无法找回那台机器上的“未推送提交”（它是拷贝目录，不是 git 克隆）。本记录仅按 registry 补登，未复核该版本的 `pnpm check` / 打包冒烟。后续版本不要复用 0.6.0，也不要再从非 git 目录发布。
+
+0.6.1（准备中，2026-12-02）：自 `0.6.0` 起 3 个切片的补丁版，相对 0.6.0 是**严格超集**（0.6.0 的内容等于 132，见上节取证），用户不会因此回退任何 0.6.0 的行为。用户可见变化：答复里的文件链接改为在应用内打开（只识别当前工作区根相对路径，外部链接与附件预览不变）；移除 Git 历史泳道图与展开行轨道，文件行缩进固定 24px；侧栏底部改为显示运行 Larness 的服务端主机名与平台/架构，删除写死的 `bulv`、`本机操作者` 和常亮在线点，新增已认证只读 `GET /api/system/host`。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check` 退出码 0（biome 874 文件、Web 67 文件 / 458 项、Server 204 文件 / 1161 通过 / 15 跳过，typecheck 通过）；`pnpm build` 通过；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（880 文件）与 `npm pack --dry-run`（22.4 MB 解包 / 4.77 MB tarball）一致；`verify-npm-pack --install` 临时全局安装后 `larness 0.6.1`；重新 pack 后安装到临时 prefix，空数据目录执行 `larness start`（端口 3999）就绪、`/api/health` 返回 200、`status` 显示 `Larness 0.6.1` / `Database ok · schema 39`、`larness stop` 退出码 0 且端口不再响应。待维护者 staged publish 后补 stage id、registry 验证与 `v0.6.1` tag（仓库已先打 `v0.6.1` 指向本准备提交，与 `v0.5.1` 的做法一致）。未跑完整 auth E2E / `test:e2e:prod` / Demo E2E / Windows / Ubuntu。
 
 ## 12. 已知坑（0.2.1 复盘）
 
