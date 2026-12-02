@@ -1219,3 +1219,13 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | TV-2 | [摘要渲染重做：同族图标 + 状态色 + 分区](132-transfer-footer-visuals/tasks.md#tv-2-摘要渲染重做) | TV-1 | `done` |
 | TV-3 | [分隔线内缩到与 Git 工具行对齐](132-transfer-footer-visuals/tasks.md#tv-3-分隔线内缩到与-git-工具行对齐) | TV-2 | `done` |
 | TV-4 | [E2E 几何断言、契约与状态回填](132-transfer-footer-visuals/tasks.md#tv-4-e2e-几何断言契约与状态回填) | TV-3 | `done` |
+
+### 2026-12-02 答复中的文件链接改为应用内打开（133，done）
+
+用户按真实使用反馈：答复里的文件链接点开后会新开一个浏览器标签、重新建立连接，期望直接弹出应用内的文件窗口。`MarkdownText` 把所有 `<a>` 渲染成 `target="_blank"`，而工作区根相对路径在生产环境会命中 SPA fallback，等于又打开一个 Larness 页面。本切片新增 `parseFileHref` 识别当前工作区根相对路径（支持 `./`、百分号编码与 `:12` / `#L12` 行号后缀），经 `FileLinkProvider` 调用现有 `openFile()` 在当前 `files` 窗口打开普通 Tab；外部链接、危险协议、越界路径、附件预览与 Demo 行为不变，失败走既有 Toast。首版不跳行号，也不支持绝对路径 / `file://` / 项目外文件。无 REST / WS / IPC / 数据库 / 配置 / 依赖变更。规格见 [133](133-answer-file-links/spec.md)，任务见 [tasks](133-answer-file-links/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| AFL-1 | [链接识别解析器与正反例](133-answer-file-links/tasks.md#afl-1-链接识别解析器与正反例) | — | `done` |
+| AFL-2 | [Provider、MarkdownText 与 AppShell 接线](133-answer-file-links/tasks.md#afl-2-provider-markdowntext-与-appshell-接线) | AFL-1 | `done` |
+| AFL-3 | [E2E、文档与状态回填](133-answer-file-links/tasks.md#afl-3-e2e文档与状态回填) | AFL-2 | `done` |

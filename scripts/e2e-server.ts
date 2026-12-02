@@ -365,6 +365,16 @@ const fakeProviderResolver: ProviderResolver = async (session, turn) => {
     }
   }
 
+  if (input === "file link") {
+    return {
+      adapter: createFakeProvider([
+        textStep("文件链接：[linked.txt](linked.txt)、[missing.txt](missing.txt)"),
+      ]),
+      model: turn.model ?? "deepseek-flash",
+      contextWindow: 1_048_576,
+    };
+  }
+
   if (input.includes("list")) {
     return {
       adapter: createFakeProvider([

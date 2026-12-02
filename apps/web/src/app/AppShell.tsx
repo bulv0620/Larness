@@ -9,7 +9,10 @@ import { TopBar } from "@/components/layout/TopBar";
 import { WindowLayer } from "@/components/windows/WindowLayer";
 import { ConversationWorkspace } from "@/features/chat/ConversationWorkspace";
 import { useSessionEvents } from "@/features/chat/useSessionEvents";
+import { openFile } from "@/features/files/actions";
 import { scopeId } from "@/features/files/api";
+import { FileLinkProvider } from "@/features/files/FileLinkProvider";
+import { fileLinkError } from "@/features/files/fileLinks";
 import { QuickOpenFiles } from "@/features/files/QuickOpenFiles";
 import { USE_MOCKS } from "@/lib/env";
 import { queryClient, useSnapshot } from "@/lib/queries";
@@ -59,7 +62,19 @@ export function AppShell({ version }: { version?: string }) {
   const quickOpenOrigin = useRef<HTMLElement | null>(null);
   const scope = activeWorkspaceScope(projectId, sessionId, data.sessions);
   const fileScopeId = scopeId(scope);
+  const fileTreeWidth = resourceCollapsed || window.innerWidth < 1280 ? undefined : resourceWidth;
   const quickOpen = quickOpenScope === fileScopeId;
+  const openLinkedFile = useCallback(
+    (path: string) => {
+      const target = activeWorkspaceScope(projectId, sessionId, data.sessions);
+      void openFile(target, path, "agent", { treeWidth: fileTreeWidth }).catch((error: unknown) => {
+        window.dispatchEvent(
+          new CustomEvent("larness:workspace-error", { detail: fileLinkError(error) }),
+        );
+      });
+    },
+    [projectId, sessionId, data.sessions, fileTreeWidth],
+  );
   if (quickOpenScope !== null && !quickOpen) setQuickOpenScope(null);
   const openQuickSearch = useCallback(() => {
     quickOpenOrigin.current =
@@ -162,7 +177,9 @@ export function AppShell({ version }: { version?: string }) {
           collapsed={sidebarCollapsed}
           className="hidden md:block"
         />
-        <ConversationWorkspace />
+        <FileLinkProvider onOpen={USE_MOCKS ? null : openLinkedFile}>
+          <ConversationWorkspace />
+        </FileLinkProvider>
         <SidebarResizeHandle
           side="right"
           label="调整资源侧栏宽度"
@@ -188,7 +205,7 @@ export function AppShell({ version }: { version?: string }) {
       {!USE_MOCKS ? (
         <QuickOpenFiles
           scope={scope}
-          treeWidth={resourceCollapsed || window.innerWidth < 1280 ? undefined : resourceWidth}
+          treeWidth={fileTreeWidth}
           open={quickOpen}
           close={() => setQuickOpenScope(null)}
           restoreFocus={() => {

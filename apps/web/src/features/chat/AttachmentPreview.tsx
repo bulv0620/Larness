@@ -185,7 +185,7 @@ export function AttachmentPreview({
             </p>
           ) : (
             <>
-              <MarkdownText text={markdown} />
+              <MarkdownText text={markdown} fileLinks={false} />
               {truncated ? (
                 <p className="mt-3 text-[11px] text-ink-3">
                   预览已截断，完整内容可由 Agent 分页读取。
