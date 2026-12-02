@@ -250,7 +250,7 @@ npm install -g larness@<old-version>
 
 结论：0.6.0 的内容等于 `main@23d6a09`（132）加版本号，**没有本仓库缺失的改动**，不需要、也无法找回那台机器上的“未推送提交”（它是拷贝目录，不是 git 克隆）。本记录仅按 registry 补登，未复核该版本的 `pnpm check` / 打包冒烟。后续版本不要复用 0.6.0，也不要再从非 git 目录发布。
 
-0.6.1（准备中，2026-12-02）：自 `0.6.0` 起 3 个切片的补丁版，相对 0.6.0 是**严格超集**（0.6.0 的内容等于 132，见上节取证），用户不会因此回退任何 0.6.0 的行为。用户可见变化：答复里的文件链接改为在应用内打开（只识别当前工作区根相对路径，外部链接与附件预览不变）；移除 Git 历史泳道图与展开行轨道，文件行缩进固定 24px；侧栏底部改为显示运行 Larness 的服务端主机名与平台/架构，删除写死的 `bulv`、`本机操作者` 和常亮在线点，新增已认证只读 `GET /api/system/host`。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check` 退出码 0（biome 874 文件、Web 67 文件 / 458 项、Server 204 文件 / 1161 通过 / 15 跳过，typecheck 通过）；`pnpm build` 通过；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（880 文件）与 `npm pack --dry-run`（22.4 MB 解包 / 4.77 MB tarball）一致；`verify-npm-pack --install` 临时全局安装后 `larness 0.6.1`；重新 pack 后安装到临时 prefix，空数据目录执行 `larness start`（端口 3999）就绪、`/api/health` 返回 200、`status` 显示 `Larness 0.6.1` / `Database ok · schema 39`、`larness stop` 退出码 0 且端口不再响应。待维护者 staged publish 后补 stage id、registry 验证与 `v0.6.1` tag（仓库已先打 `v0.6.1` 指向本准备提交，与 `v0.5.1` 的做法一致）。未跑完整 auth E2E / `test:e2e:prod` / Demo E2E / Windows / Ubuntu。
+0.6.1（准备中，2026-12-02）：自 `0.6.0` 起 3 个切片的补丁版，相对 0.6.0 是**严格超集**（0.6.0 的内容等于 132，见上节取证），用户不会因此回退任何 0.6.0 的行为。用户可见变化：答复里的文件链接改为在应用内打开（只识别当前工作区根相对路径，外部链接与附件预览不变）；移除 Git 历史泳道图与展开行轨道，文件行缩进固定 24px；侧栏底部改为显示运行 Larness 的服务端主机名与平台/架构，删除写死的 `bulv`、`本机操作者` 和常亮在线点，新增已认证只读 `GET /api/system/host`。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check` 退出码 0（biome 874 文件、Web 67 文件 / 458 项、Server 204 文件 / 1161 通过 / 15 跳过，typecheck 通过）；`pnpm build` 通过；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（880 文件）与 `npm pack --dry-run`（22.4 MB 解包 / 4.77 MB tarball）一致；`verify-npm-pack --install` 临时全局安装后 `larness 0.6.1`；重新 pack 后安装到临时 prefix，空数据目录执行 `larness start`（端口 3999）就绪、`/api/health` 返回 200、`status` 显示 `Larness 0.6.1` / `Database ok · schema 39`、`larness stop` 退出码 0 且端口不再响应。待维护者 staged publish 后补 stage id、registry 验证与 `v0.6.1` tag（仓库已先打 `v0.6.1` 指向本准备提交，与 `v0.5.1` 的做法一致）。未跑完整 auth E2E / `test:e2e:prod` / Demo E2E / Windows / Ubuntu。tag 之后又落了 `a92e4f0` / `113cc5a`（发布取证）、`af20186`（另一台 Windows 机器推入的 3 处测试假设修复）与 `6637022`（文档）；本机在 tip `6637022` 重跑 `pnpm check`（1161 通过 / 15 跳过）与 `npm pack --dry-run`（仍 880 文件 / 4.8 MB / 22.4 MB 解包）确认它们只动 `docs/process/release.md` 与测试文件、不在 `files` 白名单内，因此 `v0.6.1`（`5c9168c`）与 tip 的打包内容一致，可直接从 tip 发布。
 
 ## 12. 已知坑（0.2.1 复盘）
 
@@ -265,3 +265,10 @@ npm install -g larness@<old-version>
    以 `npm view larness version dist-tags` 为准。
 5. **批准后立刻验证。** 本次在 22:37 已发布，但继续等待后台任务输出，
    直到后来查 registry 才发现成功；以后 approve 后第一步就是 `npm view`。
+6. **不要在 tag 之后继续提交发布准备。** `v0.6.1` 打在 `5c9168c`，之后又落了
+   4 个提交（含 `af20186` 的测试修复），tag 落后 tip，才需要额外核对「打包内容是否
+   一致」。正确顺序：代码 / 测试 / 文档全部提交并推送 → `pnpm check` / `build` /
+   pack 检查 → 最后一并 bump 版本号 + 打 tag + 发布，tag 之后不再提交。
+7. **发布准备期间的临时修复也要有归属。** `af20186`（修 Windows 测试假设）直接落在
+   `main`，没有切片号和 `tasks.md` 记录，事后只能靠提交信息追溯。这类修复应并入
+   对应切片提交，或单开最小切片，和业务改动一样走「一提交一任务」。
