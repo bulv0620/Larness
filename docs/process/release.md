@@ -1,7 +1,7 @@
 # 本地发布与升级清单
 
 > 仓库不配置 CI；发布由维护者在本机执行。目标是可重复、可回滚，不把未验证平台写成支持。
-> 当前已发布：`larness@0.6.0`（公共 npm，MIT，2026-12-02T08:54Z，`latest`）。该版本由另一台 Windows 机器从**非 git 目录**（`E:\others\Larness`）打包发布，仓库里没有对应的版本 bump 提交与 `v0.6.0` tag；按 tarball 逐文件核对，其内容等于 `main@23d6a09`（132）加版本号，没有本仓库缺失的改动（取证见第 11 节）。`0.6.1` 为准备中的补丁版：133 / 134 / 135 三个切片，是 0.6.0 的严格超集；仓库版本号已 bump，本机发布检查通过，待维护者 staged publish。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
+> 当前已发布：`larness@0.6.0`（公共 npm，MIT，2026-12-02T08:54Z，`latest`）。该版本由另一台 Windows 机器从**非 git 目录**（`E:\others\Larness`）打包发布，仓库里没有对应的版本 bump 提交；按 tarball 逐文件核对，其内容等于 `main@23d6a09`（132）加版本号，没有本仓库缺失的改动（取证见第 11 节）。`v0.6.0` tag 事后补打在 `23d6a09`，与该 tarball 对应，不代表一次版本 bump 提交。`0.6.1` 为准备中的补丁版：133 / 134 / 135 三个切片，是 0.6.0 的严格超集；仓库版本号已 bump，本机发布检查通过，待维护者 staged publish。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
 >
 > 版本号唯一以 registry 为准：`0.5.1` / `0.6.0` 均已占用，不要复用。
 > 发布记录与 0.2.1 复盘见第 11、12 节；发布前先读第 4 节的 2FA / staged publish 流程。
