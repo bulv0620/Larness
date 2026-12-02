@@ -44,7 +44,7 @@
 
 ## 交付基线
 
-- 当前 npm `latest` 为 `0.6.0`（registry 2026-12-02T08:54Z；该版本不是本仓库发布的，无 bump 提交与 tag，内容止于 132）。`0.6.1` 准备中：自 `0.6.0` 起 3 个切片（133 答复文件链接改为应用内打开、134 移除 Git 历史泳道图、135 侧栏底部显示服务端主机身份）；本机 `pnpm check` / `pnpm build` / `platform-smoke` / `verify-npm-pack --install` 与空数据目录实际启动均通过，待维护者 staged publish。
+- 当前 npm `latest` 为 `0.6.1`（registry 2026-12-02T14:49Z，tag `v0.6.1` → `10d023b`；含 133 答复文件链接改为应用内打开、134 移除 Git 历史泳道图、135 侧栏底部显示服务端主机身份）。该版本用仓库根目录的预打 tarball 发布，registry 无 `gitHead`；已把已发布产物与该 tag 的全新打包逐文件比对（880 文件 sha256 全等）确认对应。上一版本 `0.6.0`（08:54Z）不是本仓库发布的，无 bump 提交，内容止于 132。
 - 迁移至 `0039`（schemaVersion 39，121 `input_requests`）。
 
 ## 维护记录（已收口）

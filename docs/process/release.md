@@ -1,9 +1,13 @@
 # 本地发布与升级清单
 
 > 仓库不配置 CI；发布由维护者在本机执行。目标是可重复、可回滚，不把未验证平台写成支持。
-> 当前已发布：`larness@0.6.0`（公共 npm，MIT，2026-12-02T08:54Z，`latest`）。该版本由另一台 Windows 机器从**非 git 目录**（`E:\others\Larness`）打包发布，仓库里没有对应的版本 bump 提交；按 tarball 逐文件核对，其内容等于 `main@23d6a09`（132）加版本号，没有本仓库缺失的改动（取证见第 11 节）。`v0.6.0` tag 事后补打在 `23d6a09`，与该 tarball 对应，不代表一次版本 bump 提交。`0.6.1` 为准备中的补丁版：133 / 134 / 135 三个切片，是 0.6.0 的严格超集；仓库版本号已 bump，本机发布检查通过，待维护者 staged publish。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
+> 当前已发布：`larness@0.6.1`（公共 npm，MIT，2026-12-02T14:49Z，`latest`，tag `v0.6.1` → `10d023b`）。133 / 134 / 135 三个切片的补丁版，是 0.6.0 的严格超集。该版本由维护者从仓库根目录的**预打 tarball** 发布（`_from: file:larness-0.6.1.tgz`），因此 registry 上没有 `gitHead`；事后把已发布产物与该 tag 的全新打包逐文件比对（880 文件、每个文件 sha256 全等），内容确认等于 `v0.6.1`，但追溯仍只能靠本次比对，详见第 11 节。
 >
-> 版本号唯一以 registry 为准：`0.5.1` / `0.6.0` 均已占用，不要复用。
+> 上一版本 `0.6.0` 由另一台 Windows 机器从**非 git 目录**（`E:\others\Larness`）打包发布，仓库里没有对应的版本 bump 提交；按 tarball 逐文件核对，其内容等于 `main@23d6a09`（132）加版本号，没有本仓库缺失的改动（取证见第 11 节）。`v0.6.0` tag 事后补打在 `23d6a09`，与该 tarball 对应，不代表一次版本 bump 提交。
+>
+> 所以 `0.6.0` / `0.6.1` 都没有 `gitHead`：两个版本的可追溯性都是靠逐文件比对补回来的，不是 registry 给的。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
+>
+> 版本号唯一以 registry 为准：`0.5.1` / `0.6.0` / `0.6.1` 均已占用，下一个版本至少 `0.6.2`，不要复用。
 > 发布记录与 0.2.1 复盘见第 11、12 节；发布前先读第 4 节的 2FA / staged publish 流程。
 
 ## 1. 发布前
@@ -22,7 +26,8 @@
 - [ ] 更新版本号（`package.json`，semver；已发布版本不可重复）。
 - [ ] **只在 git 工作树里发布**：发布目录必须带本仓库 `.git`（`git rev-parse HEAD` 可用），提交已推送。
   `gitHead` 不在 tarball 内，而是 npm **发布时**读取发布目录的 `.git/HEAD` 写进 registry 元数据（`@npmcli/package-json` 的 `gitHead` 步骤）。
-  因此从拷贝目录发布、或直接发布一个预先打好的 `*.tgz` 都不会有该字段，事后无法确认产物对应哪个提交（0.6.0 就是这样，见第 11 节）。
+  因此从拷贝目录发布、或直接发布一个预先打好的 `*.tgz` 都不会有该字段，事后无法确认产物对应哪个提交（0.6.0、0.6.1 都是这样，见第 11 节）。
+  正确做法：在仓库根目录执行 `npm stage publish --access public`，发布后核对 `npm view larness@<version> gitHead` 等于 `git rev-parse HEAD`。
 - [ ] 更新 README / 安装文档 / 已知限制中受影响的版本或平台说明。
 - [ ] 确认 `publishConfig.registry=https://registry.npmjs.org`、`license: MIT`、`files` 白名单。
 - [ ] 确认 Node / npm 可用且在支持矩阵内：
@@ -94,7 +99,10 @@ npm stage view <stage-id>
 ```
 
 **不要**先 `npm pack` 再 `npm stage publish ./larness-<version>.tgz`：从 tarball 发布时
-npm 没有 `.git` 可读，registry 上的版本会缺失 `gitHead`（0.6.0 即如此）。
+npm 没有 `.git` 可读，registry 上的版本会缺失 `gitHead`（0.6.0 与 0.6.1 都是这样，
+后者改成了事后逐文件比对才能确认产物对应哪个提交）。
+发布后立刻 `npm view larness@<version> gitHead`：为空就说明走错了路径，要在发布记录里
+写明，并考虑补一次比对。
 需要 tarball 做安装冒烟时用 `scripts/verify-npm-pack.mjs --install`，正式发布仍从目录执行。
 
 `npm stage publish` 会输出 stage id，并把版本上传到 npm 的 staged 区。
@@ -235,7 +243,7 @@ npm install -g larness@<old-version>
 | 0.5.0 | 2026-11-28 | 已发布（`latest`；tag `v0.5.0`；命令参数无效时的 Turn 崩溃见 0.5.1） |
 | 0.5.1 | 2026-11-28 | 已发布（registry 13:45Z；`latest`；tag `v0.5.1`） |
 | 0.6.0 | 2026-12-02 | 已发布（registry 08:54Z，`latest`）；另一台 Windows 机器从非 git 目录打包，无 bump 提交、无 tag、无 `gitHead`；逐文件核对等于 `main@23d6a09`（132），不含 133–135 |
-| 0.6.1 | — | 准备中（133 / 134 / 135；0.6.0 的严格超集；待发布） |
+| 0.6.1 | 2026-12-02 | 已发布（registry 14:49Z，`latest`；tag `v0.6.1` → `10d023b`）；从预打 tarball 直接 publish（无 stage 记录），**无 `gitHead`**；产物与该 tag 全新打包逐文件一致（880 文件 / 22.4 MB） |
 
 0.3.0：包含 0.2.1 之后的 67 个提交（文件树双击打开、右键新建、定位居中、Git 与模型连接等）。发布前 `pnpm check`（Web 249、Agent 59、Server 703、14 跳过）、`pnpm build`、`platform-smoke`、`verify-npm-pack --install` 通过；stage id `0a65fb43-3931-4359-9c47-489d11d7870e`，registry `latest=0.3.0`，临时全局安装后 `larness --version` 返回 `0.3.0`。
 
@@ -255,7 +263,7 @@ npm install -g larness@<old-version>
 
 结论：0.6.0 的内容等于 `main@23d6a09`（132）加版本号，**没有本仓库缺失的改动**，不需要、也无法找回那台机器上的“未推送提交”（它是拷贝目录，不是 git 克隆）。本记录仅按 registry 补登，未复核该版本的 `pnpm check` / 打包冒烟。后续版本不要复用 0.6.0，也不要再从非 git 目录发布。
 
-0.6.1（准备中，2026-12-02）：自 `0.6.0` 起 3 个切片的补丁版，相对 0.6.0 是**严格超集**（0.6.0 的内容等于 132，见上节取证），用户不会因此回退任何 0.6.0 的行为。用户可见变化：答复里的文件链接改为在应用内打开（只识别当前工作区根相对路径，外部链接与附件预览不变）；移除 Git 历史泳道图与展开行轨道，文件行缩进固定 24px；侧栏底部改为显示运行 Larness 的服务端主机名与平台/架构，删除写死的 `bulv`、`本机操作者` 和常亮在线点，新增已认证只读 `GET /api/system/host`。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check` 退出码 0（biome 874 文件、Web 67 文件 / 458 项、Server 204 文件 / 1161 通过 / 15 跳过，typecheck 通过）；`pnpm build` 通过；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（880 文件）与 `npm pack --dry-run`（22.4 MB 解包 / 4.77 MB tarball）一致；`verify-npm-pack --install` 临时全局安装后 `larness 0.6.1`；重新 pack 后安装到临时 prefix，空数据目录执行 `larness start`（端口 3999）就绪、`/api/health` 返回 200、`status` 显示 `Larness 0.6.1` / `Database ok · schema 39`、`larness stop` 退出码 0 且端口不再响应。待维护者从仓库根目录执行 `npm stage publish --access public`（**不带 tarball 参数**，否则 registry 版本没有 `gitHead`），approve 后补 stage id、registry 时间与 `gitHead`，并把 `v0.6.1` 重打到该发布提交（原 tag 指向 `5c9168c`，见下）。未跑完整 auth E2E / `test:e2e:prod` / Demo E2E / Windows / Ubuntu。tag 之后又落了 `a92e4f0` / `113cc5a`（发布取证）、`af20186`（另一台 Windows 机器推入的 3 处测试假设修复）、`6637022` / `a57953e`（文档）、`39dbbf1`（AGENTS.md 发布规则）与本条说明；本机在 tip 重跑 `pnpm check`（1161 通过 / 15 跳过）与 `npm pack --dry-run`（仍 880 文件 / 4.8 MB / 22.4 MB 解包），确认它们只动文档与测试、不在 `files` 白名单内，因此 tag 与 tip 的打包内容一致，可直接从 tip 发布。
+0.6.1（2026-12-02 已发布，registry 时间 14:49Z，`latest`，tag `v0.6.1` → `10d023b`）：自 `0.6.0` 起 3 个切片的补丁版，相对 0.6.0 是**严格超集**（0.6.0 的内容等于 132，见上节取证），用户不会因此回退任何 0.6.0 的行为。用户可见变化：答复里的文件链接改为在应用内打开（只识别当前工作区根相对路径，外部链接与附件预览不变）；移除 Git 历史泳道图与展开行轨道，文件行缩进固定 24px；侧栏底部改为显示运行 Larness 的服务端主机名与平台/架构，删除写死的 `bulv`、`本机操作者` 和常亮在线点，新增已认证只读 `GET /api/system/host`。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check` 退出码 0（biome 874 文件、Web 67 文件 / 458 项、Server 204 文件 / 1161 通过 / 15 跳过，typecheck 通过）；`pnpm build` 通过；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（880 文件）与 `npm pack --dry-run`（22.4 MB 解包 / 4.77 MB tarball）一致；`verify-npm-pack --install` 临时全局安装后 `larness 0.6.1`；重新 pack 后安装到临时 prefix，空数据目录执行 `larness start`（端口 3999）就绪、`/api/health` 返回 200、`status` 显示 `Larness 0.6.1` / `Database ok · schema 39`、`larness stop` 退出码 0 且端口不再响应。实际发布方式与事后核验：维护者从仓库根目录用预打 tarball 直接 publish（registry 显示 `_from: file:larness-0.6.1.tgz`、`_resolved: /Users/bulv/Desktop/Larness/larness-0.6.1.tgz`、`dist.shasum 66a551ea`、`npm stage list` 为空），所以该版本**没有 `gitHead`**——第 12 节第 8 条的流程没被采用。为确认产物对应源码，事后把 registry tarball 与 `10d023b`（`v0.6.1`）的全新 `npm pack` 各解包，880 个文件逐个比对 sha256：文件清单一致、哈希零差异（`dist.fileCount 880`、`unpackedSize 22,394,723`）。发布后另做安装冒烟：临时 prefix 安装 `larness@0.6.1` 后 `--version` 返回 `0.6.1`；空数据目录在端口 3999 执行 `start`，`/api/health` 返回 200，`status` 显示 `Larness 0.6.1` / `Database ok · schema 39` / `not initialized`，`stop` 退出码 0 且端口不再响应。发布用的 `larness-0.6.1.tgz` 仍留在仓库根目录（未跟踪，不要提交）。**下次必须从 git 工作树直接发布**，让 `gitHead` 由 registry 记录，而不是每次事后靠逐文件比对补追溯。未跑完整 auth E2E / `test:e2e:prod` / Demo E2E / Windows / Ubuntu。tag 之后落过 `a92e4f0` / `113cc5a`（发布取证）、`af20186`（另一台 Windows 机器推入的 3 处测试假设修复）、`6637022` / `a57953e`（文档）、`39dbbf1`（AGENTS.md 发布规则）与 `10d023b`（`gitHead` 说明）；这些提交只动文档与测试、不在 `files` 白名单内，`v0.6.1` 先重打到 `10d023b`（原 tag 指向 `5c9168c`，已作废），本次发布的 tarball 与该提交的全新打包逐文件一致，所以 tag、tip 与已发布产物三者对应。
 
 ## 12. 已知坑（0.2.1 复盘）
 
@@ -270,10 +278,11 @@ npm install -g larness@<old-version>
    以 `npm view larness version dist-tags` 为准。
 5. **批准后立刻验证。** 本次在 22:37 已发布，但继续等待后台任务输出，
    直到后来查 registry 才发现成功；以后 approve 后第一步就是 `npm view`。
-6. **不要在 tag 之后继续提交发布准备。** `v0.6.1` 打在 `5c9168c`，之后又落了
+6. **不要在 tag 之后继续提交发布准备。** `v0.6.1` 最初打在 `5c9168c`，之后又落了
    4 个提交（含 `af20186` 的测试修复），tag 落后 tip，才需要额外核对「打包内容是否
-   一致」。正确顺序：代码 / 测试 / 文档全部提交并推送 → `pnpm check` / `build` /
-   pack 检查 → 最后一并 bump 版本号 + 打 tag + 发布，tag 之后不再提交。
+   一致」并重打 tag（最终指向 `10d023b`）。正确顺序：代码 / 测试 / 文档全部提交并推送 →
+   `pnpm check` / `build` / pack 检查 → 最后一并 bump 版本号 + 打 tag + 发布，
+   tag 之后不再提交。
 7. **发布准备期间的临时修复也要有归属。** `af20186`（修 Windows 测试假设）直接落在
    `main`，没有切片号和 `tasks.md` 记录，事后只能靠提交信息追溯。这类修复应并入
    对应切片提交，或单开最小切片，和业务改动一样走「一提交一任务」。
@@ -281,3 +290,7 @@ npm install -g larness@<old-version>
    工作树里产物也没有 `gitHead`（`@npmcli/package-json` 的 `gitHead` 步骤由 publish
    触发）。所以「先 pack、再 `npm publish ./x.tgz`」会得到没有 `gitHead` 的版本，
    和 0.6.0 一样无法追溯；要得到 `gitHead` 必须从仓库根目录直接发布。
+   **这条写好之后仍然踩了：** 0.6.1 就是 `npm publish ./larness-0.6.1.tgz` 发的，
+   registry 上没有 `gitHead`，只能事后解包 880 个文件逐个比对 sha256 才确认它等于
+   `v0.6.1`。publish 前先执行 `npm view larness@<version> gitHead`，发布后立刻再查一次，
+   为空就说明又用了 tarball。
