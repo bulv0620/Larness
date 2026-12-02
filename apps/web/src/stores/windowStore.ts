@@ -154,6 +154,8 @@ export function migrateWindowLayout(persisted: unknown, _version: number): unkno
   const windows = value.windows.flatMap((win) => {
     const tabs: WindowTab[] = [];
     for (const raw of win.tabs) {
+      // Transfers are client-only records: a restored window would be empty.
+      if (raw.kind === "transfers") continue;
       if (!USE_MOCKS && isDemoTab(raw)) continue;
       const git = normalizeGitTarget(raw.git);
       // An unrecognized `git.kind` cannot be rendered; drop just that tab.
@@ -546,7 +548,7 @@ export const useWindowStore = create<WindowState>()(
       version: 5,
       migrate: migrateWindowLayout,
       partialize: (state) => ({
-        windows: state.windows,
+        windows: state.windows.filter((win) => win.tabs[0]?.kind !== "transfers"),
         focusedId: state.focusedId,
         zCounter: state.zCounter,
         lastFilters: state.lastFilters,

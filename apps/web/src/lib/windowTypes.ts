@@ -1,5 +1,5 @@
 import type { FileScope } from "@larness/shared";
-export type WindowKind = "files" | "terminal" | "services" | "browser" | "git-diff";
+export type WindowKind = "files" | "terminal" | "services" | "browser" | "git-diff" | "transfers";
 
 export type TabOrigin = "global" | "project" | "session" | "agent" | "artifact";
 

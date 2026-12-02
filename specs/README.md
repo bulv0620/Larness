@@ -125,6 +125,7 @@
 - [126 过期 auth E2E 修复](126-stale-auth-e2e/spec.md)（done）
 - [127 计划即时更新提醒与结果回显](127-plan-liveness/spec.md)（done）
 - [128 文件树点击空白取消选中](128-file-tree-deselect/spec.md)（done）
+- [129 文件上传下载与传输面板](129-file-transfers/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 

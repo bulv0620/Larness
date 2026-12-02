@@ -1,5 +1,6 @@
-import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { MAX_UPLOAD_FILE_BYTES } from "@larness/shared";
 import { describe, expect, it } from "vitest";
 import { ProjectWriteLock } from "../../src/modules/agent/projectWriteLock.js";
 import { withTempDir } from "../helpers.js";
@@ -679,5 +680,270 @@ it("recursively deletes the confirmed directory and leaves symlink destinations 
     } finally {
       await stopAuthorizedServer(started);
     }
+  });
+});
+
+describe("129 raw file transfers", () => {
+  const headers = (started: Awaited<ReturnType<typeof startAuthorizedServer>>) => ({
+    cookie: started.cookie,
+    origin: started.origin,
+    "x-csrf-token": started.csrf,
+  });
+
+  it("downloads original bytes with attachment headers and refuses non-files", async () => {
+    await withTempDir(async (dir) => {
+      const started = await startAuthorizedServer(path.join(dir, "data"));
+      try {
+        const root = path.join(dir, "project");
+        await mkdir(root);
+        await mkdir(path.join(root, "folder"));
+        await mkdir(path.join(dir, "outside"));
+        const bytes = Buffer.from([0, 1, 2, 3, 255, 254, 10, 13]);
+        await writeFile(path.join(root, "logo.png"), bytes);
+        await writeFile(path.join(root, "图标.png"), bytes);
+        await writeFile(path.join(dir, "outside", "leak.bin"), bytes);
+        await symlink(path.join(dir, "outside", "leak.bin"), path.join(root, "link.bin"));
+        const auth = headers(started);
+        const projectId = (
+          await started.running.app.inject({
+            method: "POST",
+            url: "/api/projects",
+            headers: auth,
+            payload: { rootPath: root },
+          })
+        ).json().id as string;
+        const download = (file: string, extra: Record<string, string> = {}) =>
+          started.running.app.inject({
+            url: `/api/files/raw?projectId=${projectId}&path=${encodeURIComponent(file)}`,
+            headers: { ...auth, ...extra },
+          });
+        const downloaded = await download("logo.png");
+        expect(downloaded.statusCode).toBe(200);
+        expect(downloaded.rawPayload.equals(bytes)).toBe(true);
+        expect(downloaded.headers["content-type"]).toBe("application/octet-stream");
+        expect(downloaded.headers["content-disposition"]).toBe(
+          "attachment; filename*=UTF-8''logo.png",
+        );
+        expect(downloaded.headers["x-content-type-options"]).toBe("nosniff");
+        expect(downloaded.headers["cache-control"]).toBe("no-store");
+        expect(downloaded.headers["content-length"]).toBe(String(bytes.length));
+        expect(downloaded.headers["x-larness-file-version"]).toMatch(/^[a-f0-9]{64}$/);
+        const renamed = await download("图标.png");
+        expect(renamed.statusCode).toBe(200);
+        expect(renamed.headers["content-disposition"]).toBe(
+          `attachment; filename*=UTF-8''${encodeURIComponent("图标.png")}`,
+        );
+        expect((await download("folder")).json().error.code).toBe("VALIDATION_ERROR");
+        expect((await download("missing.bin")).json().error.code).toBe("NOT_FOUND");
+        expect((await download("link.bin")).json().error.code).toBe("PATH_OUTSIDE_PROJECT");
+        expect((await download("../outside/leak.bin")).statusCode).toBe(400);
+        const anonymous = await started.running.app.inject({
+          url: `/api/files/raw?projectId=${projectId}&path=logo.png`,
+        });
+        expect(anonymous.statusCode).toBe(401);
+        // Reads are protected by session cookies + SameSite, not by Origin.
+        expect((await download("logo.png", { origin: "http://evil.example" })).statusCode).toBe(
+          200,
+        );
+      } finally {
+        await stopAuthorizedServer(started);
+      }
+    });
+  });
+
+  it("uploads raw bytes without overwriting unless If-Match matches", async () => {
+    await withTempDir(async (dir) => {
+      const started = await startAuthorizedServer(path.join(dir, "data"));
+      try {
+        const root = path.join(dir, "project");
+        await mkdir(root);
+        await mkdir(path.join(root, "assets"));
+        await mkdir(path.join(root, "docs"));
+        const auth = headers(started);
+        const projectId = (
+          await started.running.app.inject({
+            method: "POST",
+            url: "/api/projects",
+            headers: auth,
+            payload: { rootPath: root },
+          })
+        ).json().id as string;
+        const upload = (input: {
+          path: string;
+          bytes: Buffer;
+          key?: string;
+          match?: string;
+          headers?: Record<string, string>;
+        }) =>
+          started.running.app.inject({
+            method: "PUT",
+            url: `/api/files/raw?projectId=${projectId}&path=${encodeURIComponent(input.path)}`,
+            headers: {
+              ...auth,
+              "content-type": "application/octet-stream",
+              "idempotency-key": input.key ?? crypto.randomUUID(),
+              ...(input.match === undefined ? {} : { "if-match": input.match }),
+              ...input.headers,
+            },
+            payload: input.bytes,
+          });
+        const first = Buffer.from([0, 9, 8, 7, 255]);
+        const created = await upload({ path: "assets/logo.bin", bytes: first, key: "upload-1" });
+        expect(created.statusCode).toBe(200);
+        expect(created.json()).toMatchObject({ path: "assets/logo.bin", size: 5, created: true });
+        expect(await readFile(path.join(root, "assets", "logo.bin"))).toEqual(first);
+        expect(
+          (await upload({ path: "assets/logo.bin", bytes: first, key: "upload-1" })).json(),
+        ).toEqual(created.json());
+        expect(
+          (
+            await upload({ path: "assets/logo.bin", bytes: Buffer.from("other"), key: "upload-1" })
+          ).json().error.code,
+        ).toBe("CONFLICT");
+        const existing = await upload({ path: "assets/logo.bin", bytes: Buffer.from("next") });
+        expect(existing.statusCode).toBe(409);
+        expect(existing.json().error).toMatchObject({
+          code: "CONFLICT",
+          details: { currentVersion: created.json().version, size: 5 },
+        });
+        expect(await readFile(path.join(root, "assets", "logo.bin"))).toEqual(first);
+        const stale = await upload({
+          path: "assets/logo.bin",
+          bytes: Buffer.from("next"),
+          match: "a".repeat(64),
+        });
+        expect(stale.json().error.code).toBe("VERSION_CONFLICT");
+        expect(await readFile(path.join(root, "assets", "logo.bin"))).toEqual(first);
+        const replaced = await upload({
+          path: "assets/logo.bin",
+          bytes: Buffer.from("next"),
+          match: created.json().version,
+        });
+        expect(replaced.statusCode).toBe(200);
+        expect(replaced.json()).toMatchObject({
+          created: false,
+          previousVersion: created.json().version,
+        });
+        expect(await readFile(path.join(root, "assets", "logo.bin"), "utf8")).toBe("next");
+        const empty = await upload({ path: "docs/empty.txt", bytes: Buffer.alloc(0) });
+        expect(empty.statusCode).toBe(200);
+        expect(await readFile(path.join(root, "docs", "empty.txt"))).toEqual(Buffer.alloc(0));
+        expect((await upload({ path: "missing/a.txt", bytes: first })).json().error.code).toBe(
+          "NOT_FOUND",
+        );
+        expect((await upload({ path: ".", bytes: first })).json().error.code).toBe(
+          "VALIDATION_ERROR",
+        );
+        expect((await upload({ path: "docs", bytes: first })).json().error.code).toBe("CONFLICT");
+        expect((await upload({ path: "docs/bad:name.txt", bytes: first })).statusCode).toBe(400);
+        expect(
+          (
+            await upload({
+              path: "docs/no-key.txt",
+              bytes: first,
+              headers: { "idempotency-key": "" },
+            })
+          ).statusCode,
+        ).toBe(400);
+        expect(
+          (
+            await upload({
+              path: "docs/no-csrf.txt",
+              bytes: first,
+              headers: { "x-csrf-token": "" },
+            })
+          ).json().error.code,
+        ).toBe("CSRF_INVALID");
+        expect(
+          (
+            await started.running.app.inject({
+              method: "PUT",
+              url: `/api/files/raw?projectId=${projectId}&path=docs/anonymous.txt`,
+              headers: {
+                "content-type": "application/octet-stream",
+                "idempotency-key": "x",
+                origin: started.origin,
+              },
+              payload: first,
+            })
+          ).json().error.code,
+        ).toBe("UNAUTHENTICATED");
+        expect(
+          (
+            await started.running.app.inject({
+              method: "PUT",
+              url: `/api/files/raw?projectId=${projectId}&path=docs/cross-origin.txt`,
+              headers: {
+                ...auth,
+                "content-type": "application/octet-stream",
+                "idempotency-key": "cross-origin",
+                origin: "http://evil.example",
+              },
+              payload: first,
+            })
+          ).json().error.code,
+        ).toBe("ORIGIN_INVALID");
+        const events = started.running.sqlite
+          .prepare("SELECT payload_json FROM resource_events ORDER BY seq")
+          .all() as { payload_json: string }[];
+        expect(events.map((event) => JSON.parse(event.payload_json).changeType)).toEqual([
+          "created",
+          "modified",
+          "created",
+        ]);
+        expect(Object.keys(JSON.parse(events[0]?.payload_json ?? "{}")).sort()).toEqual([
+          "changeType",
+          "path",
+          "version",
+        ]);
+        const audits = started.running.sqlite
+          .prepare("SELECT action FROM audit_logs WHERE action = 'file.uploaded'")
+          .all() as { action: string }[];
+        expect(audits).toHaveLength(3);
+        const operations = started.running.sqlite
+          .prepare("SELECT kind, status FROM resource_operations")
+          .all() as { kind: string; status: string }[];
+        expect(new Set(operations.map((row) => row.kind))).toEqual(new Set(["file.upload"]));
+        expect(operations.filter((row) => row.status === "COMPLETED")).toHaveLength(3);
+        expect((await readdir(path.join(root, "assets"))).sort()).toEqual(["logo.bin"]);
+        expect((await readdir(path.join(root, "docs"))).sort()).toEqual(["empty.txt"]);
+      } finally {
+        await stopAuthorizedServer(started);
+      }
+    });
+  });
+
+  it("rejects uploads above the transfer limit without touching the target", async () => {
+    await withTempDir(async (dir) => {
+      const started = await startAuthorizedServer(path.join(dir, "data"));
+      try {
+        const root = path.join(dir, "project");
+        await mkdir(root);
+        const auth = headers(started);
+        const projectId = (
+          await started.running.app.inject({
+            method: "POST",
+            url: "/api/projects",
+            headers: auth,
+            payload: { rootPath: root },
+          })
+        ).json().id as string;
+        const oversized = await started.running.app.inject({
+          method: "PUT",
+          url: `/api/files/raw?projectId=${projectId}&path=big.bin`,
+          headers: {
+            ...auth,
+            "content-type": "application/octet-stream",
+            "idempotency-key": "too-big",
+          },
+          payload: Buffer.alloc(MAX_UPLOAD_FILE_BYTES + 1),
+        });
+        expect(oversized.statusCode).toBe(413);
+        expect(oversized.json().error.code).toBe("PAYLOAD_TOO_LARGE");
+        expect(await readdir(root)).toEqual([]);
+      } finally {
+        await stopAuthorizedServer(started);
+      }
+    });
   });
 });

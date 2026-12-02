@@ -74,6 +74,7 @@
 | Q-112 | 终态提示（124）的观感是否还要继续调？ | 当前取值：`w-fit` + `sm:max-w-[22rem]`、无图标、`bg-surface-3`（中断 / 停止）与 `bg-danger/[0.045]`（失败）、标签常规字重、行内 `text-accent` 重试；未做像素级比对 | 待用户实机复核；可调项：底色深浅、卡片宽度、失败第二行是否加代码块底色、停止文案是否保留句号（改字需同步 `e2e-auth` 两处断言） | [124 spec §12](../specs/124-settled-notice-card/spec.md#12-开放问题) |
 | Q-113 | 写屏障结算（125）在 Windows 上把「leader 已退出」判为可结算，是否足够？ | 沿用 `STOP_UNCONFIRMED` 口径：Windows 无进程组探测，leader 退出即可结算；若旧进程已脱离原 PID 但仍存活，可能短暂出现两个写者。POSIX 已核对 pgid 成员 | 待 Windows 实机复测；如需更强证明，可引入启动时间 / launchId 身份或进程树快照 | [125 spec §10](../specs/125-lock-settlement/spec.md#10-失败边界与恢复)、[ADR-080](adr/ADR-080-write-barrier-settlement.md) |
 | Q-114 | `RESOURCE_LOCKED` 的 Web 提示是否要显示阻塞原因与 `larness unlock`？ | 125 只做 CLI / `status` / `doctor`；Web 仍只显示通用「project is locked」 | 待定：需要把屏障原因纳入项目只读视图，或在错误 payload 增加 reason（契约变更） | [125 spec §3](../specs/125-lock-settlement/spec.md#3-非目标) |
+| Q-115 | 原字节下载（129）的保存体验与上限是否合适？ | 下载走浏览器另存，文件名取 `filename*=UTF-8''`；上限 64 MiB、上传 25 MiB，文本凭据扫描只覆盖 ≤1 MiB 的 UTF-8 正文 | 待 macOS / Windows 实机复核保存对话框、中文文件名与大文件表现；目录打包下载、断点续传、拖拽目录不在 129 | [129 spec §12](../specs/129-file-transfers/spec.md#12-开放问题) |
 
 
 ## 已解决

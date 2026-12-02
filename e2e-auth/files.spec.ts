@@ -485,6 +485,7 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await expect(page.getByRole("menuitem")).toHaveText([
       "复制相对路径",
       "发送到聊天框",
+      "上传文件…",
       "新建文件",
       "新建文件夹",
       "重命名",
@@ -533,6 +534,156 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     ).toThrow();
     // Monaco reports a benign console error when the diff model is disposed after merge.
     expect(errors.filter((error) => !error.includes("no diff result available"))).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("129 transfers download, upload, drop, paste and minimize to the dock", async ({ page }) => {
+  const root = mkdtempSync(path.join(tmpdir(), "larness-transfers-e2e-"));
+  writeFileSync(path.join(root, "note.txt"), "seed");
+  mkdirSync(path.join(root, "sub"));
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/pair");
+    const panel = page.locator("[data-request-id]");
+    await expect(panel).toHaveAttribute("data-stage", "waiting");
+    const id = await panel.getAttribute("data-request-id");
+    const approved = JSON.parse(
+      execFileSync(
+        "pnpm",
+        [
+          "--silent",
+          "--filter",
+          "@larness/server",
+          "exec",
+          "tsx",
+          "../../scripts/e2e-ipc.ts",
+          "approve",
+          id ?? "",
+          "allow_once",
+        ],
+        { encoding: "utf8" },
+      ),
+    );
+    await page.getByLabel("配对码").fill(approved.code);
+    await page.getByRole("button", { name: "兑换配对码" }).click();
+    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await page.getByRole("button", { name: "添加项目" }).click();
+    await page.getByLabel("项目目录").fill(root);
+    await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
+    await page.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
+    const resources = page.getByLabel("项目资源", { exact: true });
+    const filePanel = resources.locator("[data-file-tree-scroll]");
+    await expect(filePanel).toBeVisible();
+
+    // Download original bytes through the row menu.
+    const noteRow = resources.getByRole("button", { name: "打开文件 note.txt" });
+    await noteRow.click({ button: "right" });
+    const downloaded = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "下载文件" }).click();
+    const file = await downloaded;
+    expect(file.suggestedFilename()).toBe("note.txt");
+    expect(readFileSync((await file.path()) ?? "", "utf8")).toBe("seed");
+
+    // The footer summary opens the red-light window; yellow sends it to the dock.
+    const status = resources.getByTestId("transfer-status");
+    const expectFile = (target: string, body: string) =>
+      expect.poll(() => (existsSync(target) ? readFileSync(target, "utf8") : "")).toBe(body);
+    await expect(status).toBeVisible();
+    await status.click();
+    const transferWindow = page.getByRole("dialog", { name: "传输" });
+    const transferRow = (name: string) =>
+      transferWindow.getByTestId("transfer-row").filter({ hasText: name });
+    await expect(transferWindow).toBeVisible();
+    await expect(transferRow("note.txt")).toContainText("已完成");
+    await expect(transferWindow.getByRole("tab")).toHaveCount(0);
+    await transferWindow.getByRole("button", { name: "隐藏窗口" }).click();
+    await expect(transferWindow).toBeHidden();
+    await page.getByRole("button", { name: "打开传输窗口" }).click();
+    await expect(transferWindow).toBeVisible();
+    await transferWindow.getByRole("button", { name: "关闭窗口" }).click();
+    await expect(transferWindow).toBeHidden();
+
+    // Upload into a folder through the row menu and the real file chooser.
+    const subRow = resources.getByRole("button", { name: "目录 sub", exact: true });
+    await subRow.click({ button: "right" });
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("menuitem", { name: "上传文件…" }).click();
+    await (await chooser).setFiles({
+      name: "up.bin",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from([0, 1, 2, 255]),
+    });
+    await expect
+      .poll(() =>
+        existsSync(path.join(root, "sub", "up.bin"))
+          ? readFileSync(path.join(root, "sub", "up.bin")).toString("hex")
+          : "",
+      )
+      .toBe("000102ff");
+    const uploadedRow = resources.getByRole("button", { name: "打开文件 up.bin" });
+    await expect(uploadedRow).toBeVisible();
+
+    // Dropping on the blank area targets the root; an existing target waits for
+    // an explicit overwrite instead of being clobbered.
+    const dragFile = async (name: string, body: string) =>
+      page.evaluateHandle(
+        ({ name, body }) => {
+          const data = new DataTransfer();
+          data.items.add(new File([body], name, { type: "text/plain" }));
+          return data;
+        },
+        { name, body },
+      );
+    const rootDrop = await dragFile("note.txt", "dropped");
+    await filePanel.dispatchEvent("dragover", { dataTransfer: rootDrop });
+    await filePanel.dispatchEvent("drop", { dataTransfer: rootDrop });
+    await expect(status).toContainText("待确认");
+    expect(readFileSync(path.join(root, "note.txt"), "utf8")).toBe("seed");
+    await status.click();
+    await expect(
+      transferWindow.getByTestId("transfer-row").filter({ hasText: "目标文件已存在。" }),
+    ).toContainText("note.txt");
+    await transferWindow.getByRole("button", { name: "覆盖" }).click();
+    await expectFile(path.join(root, "note.txt"), "dropped");
+
+    // Dropping on a directory row targets that directory.
+    const folderedDrop = await dragFile("dropped.txt", "in-sub");
+    await subRow.dispatchEvent("dragover", { dataTransfer: folderedDrop });
+    await subRow.dispatchEvent("drop", { dataTransfer: folderedDrop });
+    await expectFile(path.join(root, "sub", "dropped.txt"), "in-sub");
+
+    // Dropping on a file row targets its directory.
+    const rowDrop = await dragFile("on-file.txt", "next-to-file");
+    await uploadedRow.dispatchEvent("dragover", { dataTransfer: rowDrop });
+    await uploadedRow.dispatchEvent("drop", { dataTransfer: rowDrop });
+    await expectFile(path.join(root, "sub", "on-file.txt"), "next-to-file");
+
+    // Paste follows the selection. Focusing a row selects it without hit-testing
+    // through the sticky toolbar when the tree is scrolled deep.
+    const paste = (name: string, body: string) =>
+      page.evaluate(
+        ({ name, body }) => {
+          const data = new DataTransfer();
+          data.items.add(new File([body], name, { type: "text/plain" }));
+          document.dispatchEvent(
+            new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
+          );
+        },
+        { name, body },
+      );
+    await subRow.focus();
+    await paste("pasted.txt", "pasted");
+    await expectFile(path.join(root, "sub", "pasted.txt"), "pasted");
+    await uploadedRow.focus();
+    await paste("beside.txt", "beside");
+    await expectFile(path.join(root, "sub", "beside.txt"), "beside");
+
+    await transferWindow.getByRole("button", { name: "关闭窗口" }).click();
+    expect(errors).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

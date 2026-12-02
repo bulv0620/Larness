@@ -6,8 +6,9 @@ import {
   FileSaveResultSchema,
   type FileScope,
   FileSearchResultSchema,
+  FileUploadResultSchema,
 } from "@larness/shared";
-import { ApiError, apiFetch } from "@/lib/api";
+import { ApiError, apiDownload, apiFetch, apiUpload, type TransferProgress } from "@/lib/api";
 export function scopeId(scope: FileScope) {
   return "projectId" in scope
     ? `project:${scope.projectId}`
@@ -61,6 +62,37 @@ export async function applyFileAction(input: FileAction, idempotencyKey: string)
       body: input,
     }),
   );
+}
+function rawQuery(scope: FileScope, path: string) {
+  return new URLSearchParams({ ...scope, path });
+}
+/** Original bytes: the editor protocol above stays UTF-8 only. */
+export async function downloadFile(scope: FileScope, path: string, options: TransferProgress = {}) {
+  return apiDownload(`/api/files/raw?${rawQuery(scope, path)}`, options);
+}
+export async function uploadFile(
+  scope: FileScope,
+  path: string,
+  body: Blob,
+  options: TransferProgress & { idempotencyKey: string; ifMatch?: string },
+) {
+  return FileUploadResultSchema.parse(
+    await apiUpload(`/api/files/raw?${rawQuery(scope, path)}`, { ...options, body }),
+  );
+}
+export function transferError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === "PAYLOAD_TOO_LARGE")
+      return "文件超过传输上限（上传 25 MiB / 下载 64 MiB）。";
+    if (error.code === "RESOURCE_LOCKED") return "项目正在写入，请稍后重试。";
+    if (error.code === "NOT_FOUND") return "目标目录不存在或已不可用。";
+    if (error.code === "FILE_NOT_EDITABLE") return "文件包含受保护凭据，已拒绝传输。";
+    if (error.code === "VALIDATION_ERROR") return "文件名或路径无效。";
+    if (error.code === "PATH_OUTSIDE_PROJECT" || error.code === "FORBIDDEN")
+      return "文件不在可访问范围内。";
+    if (error.code === "UNAUTHENTICATED") return "登录已过期，请重新登录。";
+  }
+  return "传输失败，请稍后重试。";
 }
 export function fileError(error: unknown): string {
   if (error instanceof ApiError) {

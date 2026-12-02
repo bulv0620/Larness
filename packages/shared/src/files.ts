@@ -24,6 +24,33 @@ export const FilePathSchema = z
   }, "Expected a relative path inside the authorized root")
   .transform((value) => value.replaceAll("\\", "/"));
 export const FileVersionSchema = z.string().regex(/^[a-f0-9]{64}$/);
+
+/** Binary transfer limits. Editing keeps its own 512 KiB UTF-8 ceiling. */
+export const MAX_UPLOAD_FILE_BYTES = 25 * 1024 * 1024;
+export const MAX_DOWNLOAD_FILE_BYTES = 64 * 1024 * 1024;
+/** Text bodies at or below this size are scanned for saved credentials. */
+export const MAX_CREDENTIAL_SCAN_BYTES = 1024 * 1024;
+
+/**
+ * Raw byte transfers take the same scope + relative path shape as reads, but
+ * never negotiate an editor version in the query: overwrites carry it in
+ * `If-Match` so a plain download URL stays idempotent.
+ */
+export const FileRawQuerySchema = z.union([
+  z.object({ workspace: z.literal("default"), path: FilePathSchema }).strict(),
+  z.object({ projectId: resourceId, path: FilePathSchema }).strict(),
+  z.object({ sessionId: resourceId, path: FilePathSchema }).strict(),
+]);
+export const FileUploadResultSchema = z.object({
+  path: FilePathSchema,
+  realPath: z.string(),
+  version: FileVersionSchema,
+  size: z.number().int().nonnegative(),
+  created: z.boolean(),
+  previousVersion: FileVersionSchema.optional(),
+});
+export type FileUploadResult = z.infer<typeof FileUploadResultSchema>;
+
 export const FileSaveSchema = z
   .object({
     scope: FileScopeSchema,

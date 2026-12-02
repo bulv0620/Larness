@@ -138,17 +138,111 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
   }
 
   if (!response.ok) {
-    const error = (payload as { error?: { code?: string; message?: string; details?: unknown } })
-      ?.error;
-    const code = error?.code ?? "INTERNAL";
-    const message = error?.message ?? `Request failed with ${response.status}`;
-
-    if (response.status === 401 && path !== "/api/auth/session") {
-      window.dispatchEvent(new Event("larness:unauthenticated"));
-    }
-
-    throw new ApiError(response.status, code, message, error?.details);
+    throw responseError(response.status, payload, path);
   }
 
   return payload as T;
+}
+
+function responseError(status: number, payload: unknown, path: string): ApiError {
+  const error = (payload as { error?: { code?: string; message?: string; details?: unknown } })
+    ?.error;
+  const code = error?.code ?? "INTERNAL";
+  const message = error?.message ?? `Request failed with ${status}`;
+
+  if (status === 401 && path !== "/api/auth/session") {
+    window.dispatchEvent(new Event("larness:unauthenticated"));
+  }
+
+  return new ApiError(status, code, message, error?.details);
+}
+
+export interface TransferProgress {
+  signal?: AbortSignal;
+  onProgress?: (loaded: number, total: number | null) => void;
+}
+
+/**
+ * Streams a raw download so the transfer panel can report progress. The bytes
+ * stay a Blob; the caller decides where to save it.
+ */
+export async function apiDownload(path: string, options: TransferProgress = {}): Promise<Blob> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    credentials: "same-origin",
+    signal: options.signal,
+  });
+  if (!response.ok) {
+    let payload: unknown;
+    try {
+      payload = JSON.parse(await response.text());
+    } catch {
+      payload = undefined;
+    }
+    throw responseError(response.status, payload, path);
+  }
+  const header = response.headers.get("content-length");
+  const total = header === null ? null : Number(header);
+  if (!response.body) {
+    const blob = await response.blob();
+    options.onProgress?.(blob.size, total ?? blob.size);
+    return blob;
+  }
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    chunks.push(value);
+    loaded += value.byteLength;
+    options.onProgress?.(loaded, total);
+  }
+  return new Blob(chunks.map((chunk) => new Uint8Array(chunk)));
+}
+
+export interface UploadOptions extends TransferProgress {
+  body: Blob;
+  idempotencyKey: string;
+  ifMatch?: string;
+}
+
+/**
+ * XHR is the only browser API with upload progress. CSRF stays private to this
+ * module so callers cannot forget or leak it.
+ */
+export function apiUpload<T>(path: string, options: UploadOptions): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("PUT", `${API_BASE}${path}`);
+    request.responseType = "text";
+    request.setRequestHeader("accept", "application/json");
+    request.setRequestHeader("content-type", "application/octet-stream");
+    request.setRequestHeader("x-csrf-token", csrfToken ?? "");
+    request.setRequestHeader("idempotency-key", options.idempotencyKey);
+    if (options.ifMatch !== undefined) request.setRequestHeader("if-match", options.ifMatch);
+    request.upload.onprogress = (event) =>
+      options.onProgress?.(event.loaded, event.lengthComputable ? event.total : null);
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) {
+        try {
+          resolve(JSON.parse(request.responseText) as T);
+        } catch {
+          reject(new ApiError(request.status, "INTERNAL", "Invalid upload response"));
+        }
+        return;
+      }
+      let payload: unknown;
+      try {
+        payload = JSON.parse(request.responseText);
+      } catch {
+        payload = undefined;
+      }
+      reject(responseError(request.status, payload, path));
+    };
+    request.onerror = () => reject(new ApiError(0, "INTERNAL", "Upload failed"));
+    request.onabort = () => reject(new DOMException("Upload aborted", "AbortError"));
+    options.signal?.addEventListener("abort", () => request.abort(), { once: true });
+    request.send(options.body);
+  });
 }

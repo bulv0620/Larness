@@ -1,7 +1,9 @@
 import { cn } from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
-import { FileCode2, GitCompare, Globe2, Server, SquareTerminal } from "lucide-react";
+import { ArrowUpDown, FileCode2, GitCompare, Globe2, Server, SquareTerminal } from "lucide-react";
 import { listProcesses, processesKey } from "@/features/processes/api";
+import { openTransferWindow } from "@/features/transfers/open";
+import { useTransferStore } from "@/features/transfers/store";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import type { WindowKind } from "@/lib/windowTypes";
@@ -15,11 +17,19 @@ const icons = {
   services: Server,
   browser: Globe2,
   "git-diff": GitCompare,
+  transfers: ArrowUpDown,
 };
 export function ResourceDock() {
   const { data } = useSnapshot();
   const { projectId, sessionId } = useNavigationStore();
   const { windows, focusedId, open, restore } = useWindowStore();
+  const transfers = useTransferStore((state) => state.transfers);
+  const runningTransfers = transfers.filter(
+    (item) => item.status === "queued" || item.status === "running",
+  ).length;
+  const failedTransfers = transfers.filter(
+    (item) => item.status === "failed" || item.status === "conflict",
+  ).length;
   const processes = useQuery({
     queryKey: processesKey(),
     queryFn: () => listProcesses(),
@@ -107,9 +117,38 @@ export function ResourceDock() {
             </button>
           );
         })}
+        {transfers.length ? (
+          <button
+            type="button"
+            aria-label="打开传输窗口"
+            title="传输"
+            onClick={openTransferWindow}
+            className={cn(
+              "flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium transition-colors [@media(pointer:coarse)]:h-11",
+              transfers.some((item) => item.status === "queued" || item.status === "running")
+                ? "text-accent"
+                : "text-ink-2 hover:bg-surface-2 hover:text-ink",
+            )}
+          >
+            <ArrowUpDown size={12} strokeWidth={1.7} className="text-accent" />
+            传输
+            {runningTransfers > 0 ? (
+              <span className="rounded bg-black/[.045] px-1 font-mono text-[9px] dark:bg-white/[.08]">
+                {runningTransfers}
+              </span>
+            ) : null}
+            {failedTransfers > 0 ? (
+              <span className="rounded bg-danger/15 px-1 font-mono text-[9px] text-danger">
+                {failedTransfers}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
         {current
           .filter(
-            (win) => win.minimized && !["terminal", "services"].includes(win.tabs[0]?.kind ?? ""),
+            (win) =>
+              win.minimized &&
+              !["terminal", "services", "transfers"].includes(win.tabs[0]?.kind ?? ""),
           )
           .map((win) => {
             const tab = win.tabs.find((item) => item.id === win.activeTabId) ?? win.tabs[0];

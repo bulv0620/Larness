@@ -30,7 +30,10 @@ import {
 import { FileTypeIcon } from "@/features/files/FileTypeIcon";
 import { shortenPath } from "@/features/files/pathLabel";
 import { useDeselectOnBlank } from "@/features/files/useDeselectOnBlank";
+import { useFileDrop, useFilePaste } from "@/features/files/useFileDrop";
 import { useFileWatch } from "@/features/files/useFileWatch";
+import { useTransferStore } from "@/features/transfers/store";
+import { uploadDirectory } from "@/features/transfers/targets";
 import { ApiError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { queryClient, useSnapshot } from "@/lib/queries";
@@ -119,6 +122,32 @@ function RealFileTree({
   useFileWatch(scope, expanded);
   const clearSelection = useCallback(() => setSelected(null), []);
   useDeselectOnBlank(tree, clearSelection);
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const uploadTarget = useRef(".");
+  const pickUpload = useCallback((directory: string) => {
+    uploadTarget.current = directory;
+    uploadInput.current?.click();
+  }, []);
+  const enqueueFiles = useCallback(
+    (directory: string, files: File[]) => {
+      if (files.length) useTransferStore.getState().enqueueUpload(scope, directory, files);
+    },
+    [scope],
+  );
+  const download = useCallback(
+    (path: string) => useTransferStore.getState().enqueueDownload(scope, path),
+    [scope],
+  );
+  const dropTarget = useFileDrop(tree, enqueueFiles);
+  // Paste follows the selection: a folder takes it, a file's folder takes it.
+  const pasteDirectory = () => {
+    if (!selected) return ".";
+    const row = [
+      ...(tree.current?.querySelectorAll<HTMLButtonElement>("[data-file-path]") ?? []),
+    ].find((node) => node.dataset.filePath === selected);
+    return uploadDirectory(selected, row?.hasAttribute("aria-expanded") ?? false);
+  };
+  useFilePaste(tree, pasteDirectory, enqueueFiles);
 
   const open = (path: string) => {
     pendingOpen.current?.abort();
@@ -501,6 +530,18 @@ function RealFileTree({
         />
       ) : null}
       <fieldset ref={tree} aria-label="文件树" className="min-w-0" onKeyDown={handleKeys}>
+        <input
+          ref={uploadInput}
+          type="file"
+          multiple
+          hidden
+          data-testid="file-upload-input"
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = "";
+            enqueueFiles(uploadTarget.current, files);
+          }}
+        />
         <Directory
           scope={scope}
           path="."
@@ -510,6 +551,9 @@ function RealFileTree({
           selected={selected}
           select={setSelected}
           copy={(path) => void copyPath(path)}
+          upload={pickUpload}
+          download={download}
+          dropTarget={dropTarget}
           chat={(path) => {
             const { draft, setDraft } = useComposerStore.getState();
             setDraft(`${draft}${draft && !/\s$/.test(draft) ? " " : ""}${path} `);
@@ -542,6 +586,9 @@ interface DirectoryProps {
   selected: string | null;
   select: (path: string) => void;
   copy: (path: string) => void;
+  upload: (directory: string) => void;
+  download: (path: string) => void;
+  dropTarget: string | null;
   chat: (path: string) => void;
   open: (path: string) => void;
   reveal: string | null;
@@ -564,6 +611,9 @@ function Directory(props: DirectoryProps) {
     selected,
     select,
     copy,
+    upload,
+    download,
+    dropTarget,
     chat,
     open,
     reveal,
@@ -640,6 +690,7 @@ function Directory(props: DirectoryProps) {
             className={cn(
               "flex h-[26px] w-full items-center gap-1.5 rounded px-1.5 text-left hover:bg-accent-soft",
               selected === entry.path && "bg-accent-soft text-accent",
+              directory && dropTarget === entry.path && "ring-1 ring-inset ring-accent/60",
             )}
             style={{ paddingLeft: 6 + depth * 12 }}
             onFocus={() => select(entry.path)}
@@ -682,6 +733,8 @@ function Directory(props: DirectoryProps) {
               <FileRowActions
                 copy={() => copy(entry.path)}
                 chat={() => chat(entry.path)}
+                upload={directory ? () => upload(entry.path) : undefined}
+                download={directory ? undefined : () => download(entry.path)}
                 createFile={directory ? () => beginCreate("createFile", entry.path) : undefined}
                 createDirectory={
                   directory ? () => beginCreate("createDirectory", entry.path) : undefined

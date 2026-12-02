@@ -392,6 +392,8 @@
 | GET | `/api/sessions/:id/files` | M2-1：仅真实独立会话 workspace；参数同项目目录 |
 | GET | `/api/files?projectId=&path=&version=` | M2-1：projectId / sessionId 二选一；完整 UTF-8 / 原字节 SHA-256 |
 | PUT | `/api/files` | M2-1：`{ scope, path, content, expectedVersion }`，scope 为 `{ projectId }` 或 `{ sessionId }`；可选 Idempotency-Key |
+| GET | `/api/files/raw?projectId=&path=` | 129：原字节下载；`projectId` / `sessionId` / `workspace=default` 三选一；上限 64 MiB |
+| PUT | `/api/files/raw?projectId=&path=` | 129：`application/octet-stream` 原字节上传；必带 `Idempotency-Key`，覆盖需 `If-Match`；上限 25 MiB |
 
 `GET /api/fs/directories` 省略 `path` 时读取服务端主目录。`entries` 与 `roots` 均为 `{ name, path }[]`，路径为服务端绝对路径。`roots` 在 Windows 返回可检测的盘符，在 macOS 返回文件系统根及 `/Volumes` 下的目录，其他平台返回文件系统根。目录和磁盘入口均不返回文件内容。
 
@@ -890,3 +892,14 @@ type JobInput = {
 - `POST /api/sessions` 不提供显式策略参数；创建时按目标项目/默认工作区解析默认值。非法或损坏的设置按 `standard` 失败关闭。
 - 项目设置 PATCH 仍可局部合并该字段；默认项目不可写，写入返回 `FORBIDDEN`。
 - 无新 REST 路径、DB 列或迁移。
+
+## 129 原字节文件传输（2026-12-02）
+
+编辑器协议（`GET|PUT /api/files`）仍然只接受 ≤512 KiB 的 UTF-8 文本；二进制与更大的文件走独立原字节接口。
+
+- `GET /api/files/raw?projectId=&path=`（或 `sessionId` / `workspace=default`）：返回常规文件的原始字节，`Content-Type: application/octet-stream`、`Content-Length`、`Content-Disposition: attachment; filename*=UTF-8''…`、`X-Content-Type-Options: nosniff`、`X-Larness-File-Version`。全局 API 钩子统一加 `Cache-Control: no-store`。目录返回 `VALIDATION_ERROR`，符号链接与保护目录沿用 `PATH_OUTSIDE_PROJECT` / `FORBIDDEN`，超过 64 MiB 返回 `PAYLOAD_TOO_LARGE`。
+- `PUT /api/files/raw?…&path=<目标文件>`：请求体为 `application/octet-stream` 原始字节，必须带 `Idempotency-Key`；需认证、Origin 与 CSRF。上限 25 MiB（含 body 解析）。父目录必须已存在且为目录；文件名沿用服务端校验（拒绝 `.`、`..`、分隔符、控制字符与 Windows 保留名）。
+- 覆盖默认拒绝：目标存在且没有 `If-Match` 返回 `CONFLICT`，`details.currentVersion`（sha256）与 `details.size` 指向当前内容；`If-Match` 不匹配返回 `VERSION_CONFLICT`。两者都不写盘。
+- 成功返回 `{ path, realPath, version, size, created, previousVersion? }`；写入在共同根写锁内完成，持久化 `resource_operations`（kind `file.upload`）、`file.changed` 事件（`created | modified`，只含路径与版本）与审计 `file.uploaded`；失败写 `file.write.failed`，结果不确定时保留 `RECONCILIATION_REQUIRED` 与写屏障。
+- 凭据扫描：只对 ≤1 MiB 且为 UTF-8、无 NUL 的正文执行；二进制跳过。路径始终参与扫描。命中返回 `FILE_NOT_EDITABLE` 且不回显正文。
+- 客户端：文件行菜单「下载文件」、目录行菜单「上传文件…」、`⌘V` / `Ctrl+V` 与 HTML5 拖拽（目录行 = 该目录，文件行 = 其父目录，空白 = 工作区根目录）。传输记录只存在内存，不写数据库与窗口布局。

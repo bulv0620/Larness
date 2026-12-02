@@ -2,10 +2,13 @@ import { FileManagerError } from "@larness/resources";
 import {
   FileActionSchema,
   FileListQuerySchema,
+  FileRawQuerySchema,
   FileReadQuerySchema,
   FileSaveSchema,
   FileScopeSchema,
   FileSearchQuerySchema,
+  FileVersionSchema,
+  MAX_UPLOAD_FILE_BYTES,
 } from "@larness/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -16,11 +19,13 @@ import { HttpError } from "../errors.js";
 import { applyFileAction } from "../modules/files/actions.js";
 import { knownCredentialGuard } from "../modules/files/credentials.js";
 import {
+  downloadFile,
   type FileServiceOptions,
   findFiles,
   getDirectory,
   getFile,
   saveFile,
+  uploadFile,
 } from "../modules/files/service.js";
 import type { ResourceEventBus } from "../modules/resources/events.js";
 
@@ -34,6 +39,18 @@ export function registerFileRoutes(
   deps: AppServices,
   events?: ResourceEventBus,
 ) {
+  const scopeOf = (query: z.infer<typeof FileRawQuerySchema>) =>
+    "projectId" in query
+      ? { projectId: query.projectId }
+      : "sessionId" in query
+        ? { sessionId: query.sessionId }
+        : { workspace: "default" as const };
+  // Raw uploads carry bytes as-is; base64 would inflate memory by a third.
+  app.addContentTypeParser(
+    "application/octet-stream",
+    { parseAs: "buffer", bodyLimit: MAX_UPLOAD_FILE_BYTES },
+    (_request, body, done) => done(null, body),
+  );
   const options = (request: FastifyRequest): FileServiceOptions => ({
     db: deps.db,
     dataDir: deps.dataDir,
@@ -106,6 +123,52 @@ export function registerFileRoutes(
       const key = parse(z.string().trim().min(1).max(128), request.headers["idempotency-key"]);
       if (!request.clientSession) throw new HttpError("UNAUTHENTICATED", "Authentication required");
       return applyFileAction(options(request), input, request.clientSession.id, key);
+    }),
+  );
+  app.get("/api/files/raw", async (request, reply) =>
+    run(request, async () => {
+      const query = parse(FileRawQuerySchema, request.query);
+      const file = await downloadFile(options(request), scopeOf(query), { path: query.path });
+      const name = file.path.split("/").at(-1) ?? "download";
+      return reply
+        .type("application/octet-stream")
+        .header("Content-Length", String(file.size))
+        .header("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(name)}`)
+        .header("X-Content-Type-Options", "nosniff")
+        .header("Cache-Control", "private, no-store")
+        .header("X-Larness-File-Version", file.version)
+        .send(file.bytes);
+    }),
+  );
+  app.put("/api/files/raw", async (request) =>
+    run(request, async () => {
+      const query = parse(FileRawQuerySchema, request.query);
+      const key = parse(z.string().trim().min(1).max(128), request.headers["idempotency-key"]);
+      const client = request.clientSession;
+      if (!client) throw new HttpError("UNAUTHENTICATED", "Authentication required");
+      const body =
+        request.body === undefined || request.body === null ? Buffer.alloc(0) : request.body;
+      if (!Buffer.isBuffer(body))
+        throw new HttpError("VALIDATION_ERROR", "Expected an application/octet-stream body");
+      const match = request.headers["if-match"];
+      const expectedVersion =
+        match === undefined
+          ? undefined
+          : parse(
+              FileVersionSchema,
+              Array.isArray(match) ? match[0] : match.replace(/^W\//, "").replaceAll('"', ""),
+            );
+      return uploadFile(
+        options(request),
+        {
+          scope: scopeOf(query),
+          path: query.path,
+          bytes: body,
+          ...(expectedVersion === undefined ? {} : { expectedVersion }),
+        },
+        client.id,
+        key,
+      );
     }),
   );
   for (const kind of ["projects", "sessions", "workspaces"] as const) {

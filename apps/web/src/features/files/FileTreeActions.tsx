@@ -28,6 +28,8 @@ export function FileRowActions({
   remove,
   createFile,
   createDirectory,
+  upload,
+  download,
 }: {
   children: ReactElement<ComponentPropsWithoutRef<"button">>;
   rename?: () => void;
@@ -37,6 +39,8 @@ export function FileRowActions({
   remove?: () => void;
   createFile?: () => void;
   createDirectory?: () => void;
+  upload?: () => void;
+  download?: () => void;
 }) {
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const [open, setOpen] = useState(false);
@@ -75,6 +79,8 @@ export function FileRowActions({
         >
           <DropdownMenuItem onSelect={copy}>复制相对路径</DropdownMenuItem>
           <DropdownMenuItem onSelect={chat}>发送到聊天框</DropdownMenuItem>
+          {upload ? <DropdownMenuItem onSelect={upload}>上传文件…</DropdownMenuItem> : null}
+          {download ? <DropdownMenuItem onSelect={download}>下载文件</DropdownMenuItem> : null}
           <DropdownMenuSeparator />
           {createFile ? <DropdownMenuItem onSelect={createFile}>新建文件</DropdownMenuItem> : null}
           {createDirectory ? (

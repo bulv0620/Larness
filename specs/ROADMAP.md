@@ -1162,6 +1162,18 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | FD-2 | [Demo 对齐与 E2E 断言](128-file-tree-deselect/tasks.md#fd-2-demo-对齐与-e2e-断言) | FD-1 | `done` |
 | FD-3 | [验证、契约与状态回填](128-file-tree-deselect/tasks.md#fd-3-验证契约与状态回填) | FD-2 | `done` |
 
+### 2026-12-02 文件上传下载与传输面板（129，done）
+
+用户要求：文件夹右键「上传文件」、文件右键「下载文件」，选中目录 / 文件时 `⌘V` 上传到该目录或所在目录，拖拽到目录行上传到该目录、拖到空白上传到根目录；文件栏下方显示传输摘要，点击打开可最小化到悬浮栏的红绿灯窗口。现有文件接口是 UTF-8 文本专用（512 KiB），本切片新增原字节 `GET|PUT /api/files/raw`（下载 64 MiB / 上传 25 MiB）、默认不覆盖与显式覆盖、写锁 / 操作 / 审计 / `file.changed` 事件，以及客户端内存传输记录、底部状态条、`transfers` 窗口与 dock 入口。目录打包下载不做。规格见 [129](129-file-transfers/spec.md)，任务见 [tasks](129-file-transfers/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| FT-1 | [原字节下载接口、菜单与测试](129-file-transfers/tasks.md#ft-1-原字节下载接口菜单与测试) | 128 done | `done` |
+| FT-2 | [原字节上传接口、冲突语义与测试](129-file-transfers/tasks.md#ft-2-原字节上传接口冲突语义与测试) | FT-1 | `done` |
+| FT-3 | [传输 store、状态条与传输窗口](129-file-transfers/tasks.md#ft-3-传输-store状态条与传输窗口) | FT-2 | `done` |
+| FT-4 | [粘贴、拖拽落点与覆盖确认](129-file-transfers/tasks.md#ft-4-粘贴拖拽落点与覆盖确认) | FT-3 | `done` |
+| FT-5 | [验证、契约与状态回填](129-file-transfers/tasks.md#ft-5-验证契约与状态回填) | FT-4 | `done` |
+
 - 开始任务：`todo → in_progress`，在 `STATUS.md` 的「当前进行中」登记。
 - 完成：更新 `tasks.md` 与本节状态，把该任务移入 `STATUS.md` 的「最近收口」，提交。
 - 阻塞：`blocked` + 原因 + 需要谁决策；解除后回到 `todo`。

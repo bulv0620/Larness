@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { constants } from "node:fs";
-import { lstat, open, opendir, readdir, realpath, rename, rm, stat } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { constants, createReadStream } from "node:fs";
+import { link, lstat, open, opendir, readdir, realpath, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import {
   type ErrorCode,
@@ -8,6 +8,7 @@ import {
   type FileReadResult,
   type FileSearchResult,
   MAX_EDITABLE_FILE_BYTES,
+  MAX_UPLOAD_FILE_BYTES,
 } from "@larness/shared";
 import { z } from "zod";
 import { hashContent, isIgnoredFile } from "./fileService.js";
@@ -17,7 +18,7 @@ export class FileManagerError extends Error {
   constructor(
     readonly code: ErrorCode,
     message: string,
-    readonly details?: { currentVersion: string },
+    readonly details?: { currentVersion: string; size?: number },
     readonly requiresReconciliation = false,
   ) {
     super(message);
@@ -232,6 +233,279 @@ export async function saveEditableFile(
   }
   if (failed) filesystemError(failure);
   if (!result) reject("INTERNAL", "File save did not produce a result");
+  return result;
+}
+
+export interface RawFile {
+  path: string;
+  realPath: string;
+  bytes: Buffer;
+  version: string;
+  size: number;
+  mtimeMs: number;
+}
+
+/**
+ * Read one regular file as raw bytes. Binary content is expected here, so the
+ * only opinions are: no symbolic links, no directories, and a caller-supplied
+ * ceiling. Identity is re-checked after the read, like `readEditableFile`.
+ */
+export async function readRawFile(
+  root: string,
+  relative: string,
+  maxBytes: number,
+): Promise<RawFile> {
+  try {
+    const normalized = normalizeFilePath(relative);
+    const target = await resolveFilePath(root, normalized);
+    if (!(await lstat(target)).isFile())
+      reject("VALIDATION_ERROR", "Only regular files can be downloaded");
+    const fd = await open(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      const before = await fd.stat();
+      if (!before.isFile()) reject("VALIDATION_ERROR", "Only regular files can be downloaded");
+      if (before.size > maxBytes) reject("PAYLOAD_TOO_LARGE", "File exceeds transfer limit");
+      const bytes = Buffer.alloc(before.size + 1);
+      let size = 0;
+      while (size < bytes.length) {
+        const read = await fd.read(bytes, size, bytes.length - size, size);
+        if (read.bytesRead === 0) break;
+        size += read.bytesRead;
+      }
+      if (size > maxBytes) reject("PAYLOAD_TOO_LARGE", "File exceeds transfer limit");
+      const snapshot = await lstat(await resolveFilePath(root, normalized));
+      const after = await fd.stat();
+      if (
+        snapshot.ino !== before.ino ||
+        snapshot.dev !== before.dev ||
+        snapshot.size !== size ||
+        before.size !== after.size ||
+        before.mtimeMs !== after.mtimeMs
+      )
+        reject("CONFLICT", "File identity changed while reading");
+      const buffer = bytes.subarray(0, size);
+      return {
+        path: normalized,
+        realPath: target,
+        bytes: buffer,
+        version: hashContent(buffer),
+        size,
+        mtimeMs: before.mtimeMs,
+      };
+    } finally {
+      await fd.close();
+    }
+  } catch (error) {
+    filesystemError(error);
+  }
+}
+
+function hashFile(target: string): Promise<{ version: string; size: number }> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const hash = createHash("sha256");
+    let size = 0;
+    createReadStream(target)
+      .on("data", (chunk: string | Buffer) => {
+        const bytes = typeof chunk === "string" ? Buffer.from(chunk) : chunk;
+        hash.update(bytes);
+        size += bytes.length;
+      })
+      .on("error", rejectPromise)
+      .on("end", () => resolvePromise({ version: hash.digest("hex"), size }));
+  });
+}
+
+async function identity(target: string) {
+  try {
+    return await lstat(target);
+  } catch (error) {
+    if (z.object({ code: z.literal("ENOENT") }).safeParse(error).success) return null;
+    filesystemError(error);
+  }
+}
+
+/** Control characters are not valid in a portable file name. */
+function hasControlCharacters(value: string): boolean {
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+/**
+ * Write an uploaded buffer to `relative`. Creation uses `link` (or an exclusive
+ * open on filesystems without hard links) so an existing path is never
+ * clobbered; replacement requires the caller's `expectedVersion` and re-checks
+ * it immediately before `rename`. Temporary files are removed on failure when
+ * their identity still matches.
+ */
+export async function writeUploadedFile(
+  root: string,
+  relative: string,
+  bytes: Buffer,
+  hooks: {
+    expectedVersion?: string;
+    assertFence?: () => void;
+    temporaryName?: string;
+  } = {},
+): Promise<{
+  path: string;
+  realPath: string;
+  version: string;
+  size: number;
+  created: boolean;
+  previousVersion?: string;
+}> {
+  if (bytes.length > MAX_UPLOAD_FILE_BYTES)
+    reject("PAYLOAD_TOO_LARGE", "File exceeds transfer limit");
+  let created = false;
+  let result:
+    | {
+        path: string;
+        realPath: string;
+        version: string;
+        size: number;
+        created: boolean;
+        previousVersion?: string;
+      }
+    | undefined;
+  let temporary: string | undefined;
+  let temporaryIdentity: { ino: number; dev: number } | undefined;
+  let failed = false;
+  let failure: unknown;
+  try {
+    const normalized = normalizeFilePath(relative);
+    if (normalized === ".") reject("VALIDATION_ERROR", "A file path is required");
+    const segments = normalized.split("/");
+    const name = segments.at(-1) ?? "";
+    if (
+      !name ||
+      name === "." ||
+      name === ".." ||
+      /[\\/:*?"<>|]/.test(name) ||
+      hasControlCharacters(name)
+    )
+      reject("VALIDATION_ERROR", "Invalid file name");
+    const parent = segments.slice(0, -1).join("/") || ".";
+    const parentPath = await resolveFilePath(root, parent);
+    if (!(await lstat(parentPath)).isDirectory())
+      reject("NOT_FOUND", "Target directory is unavailable");
+    const target = path.join(parentPath, name);
+    const existing = await identity(target);
+    if (existing && !existing.isFile()) reject("CONFLICT", "Target is not a regular file");
+    let previousVersion: string | undefined;
+    if (existing) {
+      const current = await hashFile(target);
+      previousVersion = current.version;
+      if (hooks.expectedVersion === undefined)
+        throw new FileManagerError("CONFLICT", "Target already exists", {
+          currentVersion: current.version,
+          size: current.size,
+        });
+      if (hooks.expectedVersion !== current.version)
+        throw new FileManagerError("VERSION_CONFLICT", "File version changed", {
+          currentVersion: current.version,
+        });
+    } else if (hooks.expectedVersion !== undefined) {
+      throw new FileManagerError("VERSION_CONFLICT", "File no longer exists", {
+        currentVersion: hashContent(Buffer.alloc(0)),
+      });
+    }
+    const temporaryName = hooks.temporaryName ?? `.larness-save-${randomUUID()}`;
+    if (!/^\.larness-save-[a-zA-Z0-9_-]+$/.test(temporaryName))
+      reject("INTERNAL", "Invalid upload operation identity");
+    temporary = path.join(parentPath, temporaryName);
+    hooks.assertFence?.();
+    const fd = await open(temporary, "wx", 0o600);
+    try {
+      temporaryIdentity = await fd.stat();
+      hooks.assertFence?.();
+      await fd.writeFile(bytes);
+      await fd.sync();
+    } finally {
+      await fd.close();
+    }
+    if (existing) {
+      const current = await hashFile(target);
+      if (current.version !== previousVersion)
+        throw new FileManagerError("VERSION_CONFLICT", "File version changed", {
+          currentVersion: current.version,
+        });
+      // No awaits between the final fence check and rename dispatch.
+      hooks.assertFence?.();
+      await rename(temporary, target);
+      temporaryIdentity = undefined;
+    } else {
+      hooks.assertFence?.();
+      try {
+        await link(temporary, target);
+      } catch (error) {
+        const code = z.object({ code: z.string() }).safeParse(error);
+        if (code.success && code.data.code === "EEXIST")
+          throw new FileManagerError("CONFLICT", "Target already exists");
+        if (!code.success || !["EPERM", "ENOTSUP", "EOPNOTSUPP"].includes(code.data.code))
+          throw error;
+        // Filesystems without hard links: exclusive create is still atomic.
+        let out: Awaited<ReturnType<typeof open>> | undefined;
+        try {
+          out = await open(target, "wx", 0o600);
+          await out.writeFile(bytes);
+          await out.sync();
+        } catch (writeError) {
+          await out?.close();
+          out = undefined;
+          const writeCode = z.object({ code: z.string() }).safeParse(writeError);
+          if (writeCode.success && writeCode.data.code === "EEXIST")
+            throw new FileManagerError("CONFLICT", "Target already exists");
+          throw writeError;
+        } finally {
+          await out?.close();
+        }
+      }
+      created = true;
+    }
+    result = {
+      path: normalized,
+      realPath: target,
+      version: hashContent(bytes),
+      size: bytes.length,
+      created,
+      ...(previousVersion === undefined ? {} : { previousVersion }),
+    };
+  } catch (error) {
+    failed = true;
+    failure = error;
+  }
+  if (temporary !== undefined) {
+    try {
+      const current = await identity(temporary);
+      if (current !== null) {
+        if (
+          !temporaryIdentity ||
+          current.ino !== temporaryIdentity.ino ||
+          current.dev !== temporaryIdentity.dev
+        ) {
+          throw new FileManagerError(
+            "RESOURCE_UNAVAILABLE",
+            "Temporary upload identity changed",
+            undefined,
+            true,
+          );
+        }
+        await rm(temporary);
+      }
+    } catch {
+      throw new FileManagerError(
+        "RESOURCE_UNAVAILABLE",
+        "File upload cleanup requires reconciliation",
+        undefined,
+        true,
+      );
+    }
+  }
+  if (failed) filesystemError(failure);
+  if (!result) reject("INTERNAL", "File upload did not produce a result");
   return result;
 }
 

@@ -116,7 +116,9 @@ export function WindowFrame({ window: win }: { window: ManagedWindow }) {
         </div>
       </div>
 
-      {activeTab?.kind !== "services" ? <WindowTabs window={win} /> : null}
+      {activeTab?.kind !== "services" && activeTab?.kind !== "transfers" ? (
+        <WindowTabs window={win} />
+      ) : null}
       <div className="min-h-0 flex-1 overflow-hidden">
         {activeTab ? (
           <WindowContent tab={activeTab} visible={!win.minimized} />
@@ -142,6 +144,8 @@ function kindLabel(kind: string | undefined): string {
       return "预览";
     case "git-diff":
       return "Diff";
+    case "transfers":
+      return "传输";
     default:
       return "";
   }

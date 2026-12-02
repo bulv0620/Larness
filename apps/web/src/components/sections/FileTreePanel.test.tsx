@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as api from "@/features/files/api";
+import { useTransferStore } from "@/features/transfers/store";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore } from "@/stores/windowStore";
@@ -301,4 +302,35 @@ it("clears the selection when the blank area of the file panel is clicked", asyn
   expect(row).not.toHaveAttribute("aria-current");
   expect(scope).toHaveTextContent("alpha-project");
   expect(scope).toHaveAttribute("title", "alpha-project");
+});
+
+it("offers uploads on folders and downloads on files", async () => {
+  vi.mocked(api.listDirectory).mockResolvedValue({
+    revision,
+    items: [{ path: "folder", name: "folder", type: "directory", entryVersion: revision }, file],
+    nextCursor: null,
+  });
+  const store = useTransferStore.getState();
+  const upload = vi.spyOn(store, "enqueueUpload");
+  const download = vi.spyOn(store, "enqueueDownload");
+  render(tree("p1"));
+
+  const folder = await screen.findByRole("button", { name: "目录 folder" });
+  fireEvent.contextMenu(folder);
+  const folderMenu = await screen.findByRole("menu");
+  expect(within(folderMenu).getByRole("menuitem", { name: "上传文件…" })).toBeVisible();
+  expect(within(folderMenu).queryByRole("menuitem", { name: "下载文件" })).toBeNull();
+  fireEvent.click(within(folderMenu).getByRole("menuitem", { name: "上传文件…" }));
+  const picker = screen.getByTestId("file-upload-input") as HTMLInputElement;
+  const picked = new File(["logo"], "logo.png", { type: "image/png" });
+  fireEvent.change(picker, { target: { files: [picked] } });
+  expect(upload).toHaveBeenCalledWith({ projectId: "p1" }, "folder", [picked]);
+
+  const note = await screen.findByRole("button", { name: "打开文件 note.txt" });
+  fireEvent.contextMenu(note);
+  const fileMenu = await screen.findByRole("menu");
+  expect(within(fileMenu).getByRole("menuitem", { name: "下载文件" })).toBeVisible();
+  expect(within(fileMenu).queryByRole("menuitem", { name: "上传文件…" })).toBeNull();
+  fireEvent.click(within(fileMenu).getByRole("menuitem", { name: "下载文件" }));
+  expect(download).toHaveBeenCalledWith({ projectId: "p1" }, "folder/note.txt");
 });

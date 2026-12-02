@@ -1,3 +1,4 @@
+import { TransferWindow } from "@/features/transfers/TransferWindow";
 import { BrowserView } from "@/features/windows/BrowserView";
 import { DiffView } from "@/features/windows/DiffView";
 import { FileWindow } from "@/features/windows/FileWindow";
@@ -18,6 +19,8 @@ export function WindowContent({ tab, visible }: { tab: WindowTab | undefined; vi
       return <BrowserView tab={tab} />;
     case "git-diff":
       return <DiffView tab={tab} />;
+    case "transfers":
+      return <TransferWindow />;
     default:
       return null;
   }

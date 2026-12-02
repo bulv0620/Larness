@@ -5,6 +5,7 @@ import { FileTreePanel } from "@/components/sections/FileTreePanel";
 import { GitChangesPanel } from "@/components/sections/GitChangesPanel";
 import { GitHistoryPanel } from "@/components/sections/GitHistoryPanel";
 import { useGitPresence } from "@/features/git/useGitPresence";
+import { TransferStatusBar } from "@/features/transfers/TransferWindow";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -102,13 +103,17 @@ export function ProjectResourceSidebar({ onQuickOpen }: { onQuickOpen?: () => vo
           >
             <GitHistoryPanel projectId={projectId} active={active === "history"} />
           </div>
+          <TransferStatusBar hidden={active !== "files"} />
         </Tabs>
       ) : (
         // Without segments there is no tab to label a panel, so the file tree
         // is not wrapped in tabpanel semantics it cannot honour.
-        <div data-file-tree-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-2.5">
-          <FileTreePanel projectId={projectId} onQuickOpen={onQuickOpen} />
-        </div>
+        <>
+          <div data-file-tree-scroll className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-2.5">
+            <FileTreePanel projectId={projectId} onQuickOpen={onQuickOpen} />
+          </div>
+          <TransferStatusBar />
+        </>
       )}
     </aside>
   );

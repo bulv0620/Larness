@@ -10,6 +10,7 @@ export const DEFAULT_WINDOW_SIZE: Record<WindowKind, { width: number; height: nu
   services: { width: 620, height: 460 },
   browser: { width: 760, height: 540 },
   "git-diff": { width: 720, height: 480 },
+  transfers: { width: 560, height: 420 },
 };
 
 export interface Viewport {
