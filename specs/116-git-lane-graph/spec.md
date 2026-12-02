@@ -2,7 +2,7 @@
 id: 116-git-lane-graph
 title: Git 历史泳道图
 milestone: 发布后
-status: done
+status: dropped
 depends_on: [113-git-history, 114-git-resource-tabs]
 owners: [human]
 created: 2026-11-28
@@ -11,7 +11,7 @@ updated: 2026-11-28
 
 # 116 Git 历史泳道图
 
-> 状态：`done`（2026-11-28）。113 把泳道图列为非目标（NG-4），2026-11-28 用户要求「在 git 历史中实现泳道图」。数据已经在手：113 的 `/git/log` 已返回完整 `parents`，因此本切片**不动服务端**，只新增前端布局纯函数与一列装饰性 SVG。验收记录见 [tasks](tasks.md#验收记录)。
+> 状态：`dropped`（2026-11-28 交付，2026-12-02 由 [134](../134-git-graph-removal/spec.md) 移除）。113 把泳道图列为非目标（NG-4），2026-11-28 用户要求「在 git 历史中实现泳道图」。数据已经在手：113 的 `/git/log` 已返回完整 `parents`，因此本切片**不动服务端**，只新增前端布局纯函数与一列装饰性 SVG。验收记录见 [tasks](tasks.md#验收记录)。
 
 ## 1. 背景与问题
 

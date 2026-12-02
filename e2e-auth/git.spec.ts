@@ -271,63 +271,23 @@ test("browses read-only history and opens a revision diff beside the worktree di
     await expect(mergeBadge).toHaveCount(1);
     await expect(mergeBadge).toHaveAttribute("title", "合并提交");
 
-    // The fixture is merge + main + feat + initial, so the graph needs exactly
-    // two lanes and the merge opens both of them from lane 0.
-    const graph = history.getByTestId("git-graph");
-    await expect(graph).toHaveCount(4, { timeout: 15000 });
-    const mergeGraph = graph.first();
-    await expect(mergeGraph).toHaveAttribute("data-lanes", "2");
-    await expect(mergeGraph).toHaveAttribute("data-lane", "0");
-    // One path per parent: two outgoing curves on the merge row.
-    await expect(mergeGraph.locator("path")).toHaveCount(2);
-    await expect(graph.last()).toHaveAttribute("data-lane", "0");
+    // The decorative lane graph is gone: no cell and no rail anywhere.
+    await expect(history.getByTestId("git-graph")).toHaveCount(0);
+    await expect(history.getByTestId("git-graph-rail")).toHaveCount(0);
 
-    // Real geometry: the dot is centred on lane 0 inside its own cell, and the
-    // cell spans the full row height so lanes join across rows.
-    const cellBox = await mergeGraph.boundingBox();
-    const dotBox = await mergeGraph.locator("span").boundingBox();
-    const rowBox = await history.getByRole("button", { name: /Merge branch 'feat'/ }).boundingBox();
-    expect(cellBox).not.toBeNull();
-    expect(dotBox).not.toBeNull();
+    // Compact rows: an SVG that fell back to its viewBox used to stretch every
+    // row to 100px, which is what made the list unreadable.
+    const mergeRow = history.getByRole("button", { name: /Merge branch 'feat'/ });
+    const rowBox = await mergeRow.boundingBox();
     expect(rowBox).not.toBeNull();
-    if (!cellBox || !dotBox || !rowBox) throw new Error("graph geometry missing");
-    // Compact rows: an SVG that falls back to its 10x100 viewBox used to
-    // stretch every row to 100px, which is what made the list unreadable.
+    if (!rowBox) throw new Error("history row geometry missing");
     expect(rowBox.height).toBeGreaterThan(24);
     expect(rowBox.height).toBeLessThan(48);
-    expect(Math.abs(cellBox.height - rowBox.height)).toBeLessThan(1);
-    expect(Math.abs(dotBox.x + dotBox.width / 2 - (cellBox.x + 5))).toBeLessThan(1.5);
-    expect(Math.abs(dotBox.y + dotBox.height / 2 - (cellBox.y + cellBox.height / 2))).toBeLessThan(
-      1.5,
-    );
-    // Adjacent rows meet exactly: no 1px seam where a lane would look broken.
-    const nextBox = await graph.nth(1).boundingBox();
-    expect(nextBox).not.toBeNull();
-    if (nextBox) expect(Math.abs(nextBox.y - (cellBox.y + cellBox.height))).toBeLessThan(1);
 
-    const mergeRow = history.getByRole("button", { name: /Merge branch 'feat'/ });
     await mergeRow.click();
-
-    // Expanding must not cut the lanes: both parents are still open below the
-    // merge, so the rail continues exactly those two columns.
-    const rail = history.getByTestId("git-graph-rail");
-    await expect(rail).toHaveCount(1, { timeout: 15000 });
-    await expect(rail).toHaveAttribute("data-lanes", "2");
-    await expect(rail).toHaveAttribute("data-columns", "0,1");
-    await expect(rail.locator("path")).toHaveCount(2);
-    const railBox = await rail.boundingBox();
-    expect(railBox).not.toBeNull();
-    if (!railBox) throw new Error("rail geometry missing");
-    // Same columns as the row above: 5px + lane * 10px from the same left edge.
-    expect(Math.abs(railBox.x - cellBox.x)).toBeLessThan(1.5);
-    expect(Math.abs(railBox.width - cellBox.width)).toBeLessThan(1.5);
-    // The rail starts at the row's bottom edge and ends where the next row starts.
-    expect(Math.abs(railBox.y - (cellBox.y + cellBox.height))).toBeLessThan(1);
-    const afterRail = await graph.nth(1).boundingBox();
-    expect(afterRail).not.toBeNull();
-    if (afterRail) {
-      expect(Math.abs(railBox.y + railBox.height - afterRail.y)).toBeLessThan(1);
-    }
+    // Expanding must not bring a lane rail back.
+    await expect(history.getByTestId("git-graph")).toHaveCount(0);
+    await expect(history.getByTestId("git-graph-rail")).toHaveCount(0);
 
     await historyPanel.getByRole("button", { name: /b\.txt/ }).click();
     let diffWindow = page.getByRole("dialog", { name: /b\.txt @/ });

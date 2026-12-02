@@ -809,9 +809,11 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 830 文件；server 195 文件 / 1083 通过 / 15 跳过；web 全量）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过，同文件既有 Toast 断言仍属 Q-096。见 [tasks](115-conditional-resource-tabs/tasks.md#验收记录)。
 
-### 8.40 发布后：Git 历史泳道图（116，GG-1～GG-4 done，2026-12-02 验收通过）
+### 8.40 发布后：Git 历史泳道图（116，GG-1～GG-4 done，2026-12-02 由 134 移除）
 
 113 把泳道图列为非目标，2026-11-28 用户要求实现。历史列表每行左侧增加装饰性泳道图：圆点、贯穿竖线、合流与分叉曲线。布局是前端纯函数，输入就是 113 已返回的 `parents` 与 `--topo-order` 顺序，**不改服务端、不加依赖、不加接口**；列可复用、已渲染行的列号与边在加载更多后不变（前缀稳定）。颜色按列号循环现有 token，仅表示列不含语义。规格见 [116](116-git-lane-graph/spec.md)，技术方案见 [plan](116-git-lane-graph/plan.md)。
+
+> 2026-12-02 用户反馈真实仓库里的图不对，要求直接去掉；[134](134-git-graph-removal/spec.md) 已删除实现，规格状态改为 `dropped`，以下任务保留交付记录。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
@@ -835,9 +837,11 @@ Git 资源区补「历史」视图：按当前分支列出提交（含合并提�
 
 **门禁**：`pnpm check` 退出码 0（biome 835 文件；server 195 文件 / 1083 通过 / 15 跳过；web 60 文件 / 374 项通过）、`pnpm build`、`pnpm test:e2e` 26/26；认证 E2E 历史用例通过（行高 41.7px、圆点居中、相邻行相接），同文件既有 Toast 断言仍属 Q-096。见 [tasks](117-history-row-layout/tasks.md#验收记录)。
 
-### 8.42 发布后：展开提交时泳道线连续（118，EL-1～EL-4 done，2026-12-02 验收通过）
+### 8.42 发布后：展开提交时泳道线连续（118，EL-1～EL-4 done，2026-12-02 随泳道图移除）
 
 117 之后用户附截图反馈「展开修改列表后，连线会断掉」。本切片在展开区左侧加一条绝对定位的泳道轨道，列 = 该行 `through ∪ outgoing`（仍在向下延续的列），宽度与横坐标同图单元格，`pointer-events-none` 且不参与布局，文件行缩进保持 117 的公式；没有延续列（如根提交）时仍渲染同宽空轨道。只改前端渲染，无接口、数据库、持久化变更。规格见 [118](118-expanded-row-lanes/spec.md)，技术方案见 [plan](118-expanded-row-lanes/plan.md)。
+
+> 2026-12-02 [134](134-git-graph-removal/spec.md) 随泳道图一起删除轨道，规格状态改为 `dropped`，以下任务保留交付记录。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1231,3 +1235,15 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | AFL-3 | [E2E、文档与状态回填](133-answer-file-links/tasks.md#afl-3-e2e文档与状态回填) | AFL-2 | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 872 文件；web 67 文件 / 459 项；server 203 文件 / 1154 通过 / 15 跳过）、`pnpm build` 通过、`pnpm test:e2e` 26/26、完整认证 E2E 23/23（含新增 `file-links.spec.ts`）；2026-12-02 用户实机验收通过。见 [tasks](133-answer-file-links/tasks.md#验收记录)。
+
+### 2026-12-02 移除 Git 历史泳道图（134，done）
+
+用户按真实使用反馈：「git历史显示的泳道图不对，直接把这个去掉吧」。116 引入、118 扩展、117 / 119 调整过的装饰性泳道图在真实仓库的合并 / 分页场景下与拓扑对不上，用户选择去掉而不是修正。本切片删除 `gitGraph.ts`、`GitGraphCell.tsx` 与对应单测，`GitHistoryList` 不再计算图布局、不渲染单元格与展开区轨道，文件行缩进固定为 24px；行布局、合并图标、ref 折叠、Diff 打开与 `/git/log` 返回的 `parents` 全部不变，无 REST / WS / 数据库 / 配置 / 依赖变更。规格见 [134](134-git-graph-removal/spec.md)，任务见 [tasks](134-git-graph-removal/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| GR-1 | [先改用例：断言不再渲染图](134-git-graph-removal/tasks.md#gr-1-先改用例断言不再渲染图) | — | `done` |
+| GR-2 | [删除图实现并恢复固定缩进](134-git-graph-removal/tasks.md#gr-2-删除图实现并恢复固定缩进) | GR-1 | `done` |
+| GR-3 | [E2E、文档与状态回填](134-git-graph-removal/tasks.md#gr-3-e2e文档与状态回填) | GR-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 869 文件；web 66 文件 / 449 项；server 203 文件 / 1154 通过 / 15 跳过）、`pnpm build` 通过、认证 E2E `git.spec.ts` 2/2。见 [tasks](134-git-graph-removal/tasks.md#验收记录)。

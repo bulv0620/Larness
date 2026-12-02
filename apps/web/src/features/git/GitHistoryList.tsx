@@ -5,8 +5,6 @@ import { ChevronDown, ChevronRight, GitMerge, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { readGitCommit, readGitLog } from "./api";
-import { GitGraphCell, GitGraphRail } from "./GitGraphCell";
-import { LANE_WIDTH, layoutGitGraph } from "./gitGraph";
 import { visibleHistoryRefs } from "./historyRefs";
 
 /** Padding, both gaps and the chevron; file rows start where the subject does. */
@@ -97,18 +95,13 @@ export function GitHistoryList({
     return true;
   });
   if (!items.length) return <p className="px-2 py-3 text-[11px] text-ink-3">还没有提交</p>;
-  // The layout is derived from the commits already loaded; because it only
-  // depends on the rows above, appending a page cannot reshuffle this part.
-  const graph = layoutGitGraph(items);
-  const graphRows = new Map(graph.rows.map((row) => [row.hash, row]));
-  const indent = graph.lanes * LANE_WIDTH + SUBJECT_OFFSET;
+  const indent = SUBJECT_OFFSET;
   return (
     <div className="min-h-0">
       <ul aria-label="提交历史">
         {items.map((item) => {
           const open = expanded.has(item.hash);
           const merge = item.parents.length > 1;
-          const graphRow = graphRows.get(item.hash);
           const refs = visibleHistoryRefs(item.refs);
           return (
             <li key={item.hash}>
@@ -127,7 +120,6 @@ export function GitHistoryList({
                     className="absolute inset-y-0 left-0 w-0.5 rounded-full bg-accent"
                   />
                 ) : null}
-                {graphRow ? <GitGraphCell row={graphRow} lanes={graph.lanes} /> : null}
                 {open ? (
                   <ChevronDown size={10} className="mt-2 shrink-0 text-ink-3" />
                 ) : (
@@ -197,8 +189,7 @@ export function GitHistoryList({
                 </span>
               </button>
               {open ? (
-                <div className="relative">
-                  {graphRow ? <GitGraphRail row={graphRow} lanes={graph.lanes} /> : null}
+                <div>
                   <CommitFiles
                     projectId={projectId}
                     hash={item.hash}
