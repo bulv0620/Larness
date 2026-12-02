@@ -10,7 +10,7 @@ import {
   FolderPlus,
   Search,
 } from "lucide-react";
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { openFile, relocateOpenDirectory, relocateOpenFile } from "@/features/files/actions";
 import {
   applyFileAction,
@@ -29,6 +29,7 @@ import {
 } from "@/features/files/FileTreeActions";
 import { FileTypeIcon } from "@/features/files/FileTypeIcon";
 import { shortenPath } from "@/features/files/pathLabel";
+import { useDeselectOnBlank } from "@/features/files/useDeselectOnBlank";
 import { useFileWatch } from "@/features/files/useFileWatch";
 import { ApiError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
@@ -116,6 +117,8 @@ function RealFileTree({
     };
   }, []);
   useFileWatch(scope, expanded);
+  const clearSelection = useCallback(() => setSelected(null), []);
+  useDeselectOnBlank(tree, clearSelection);
 
   const open = (path: string) => {
     pendingOpen.current?.abort();

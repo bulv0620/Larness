@@ -98,10 +98,18 @@ test.describe("Larness S0 视觉 Demo", () => {
     });
     expect(glass.radii.every((radius) => radius >= 6)).toBe(true);
     expect(glass.left).toBe("0px");
-    await tree.getByText("apps", { exact: true }).click();
+    const apps = tree.getByRole("button", { name: "apps", exact: true });
+    await apps.click();
+    await expect(apps).toHaveAttribute("aria-current", "true");
     await expect(tree.getByText("AppShell.tsx", { exact: true })).toHaveCount(0);
-    await tree.getByText("apps", { exact: true }).click();
+    await apps.click();
     await expect(tree.getByText("AppShell.tsx", { exact: true })).toBeVisible();
+    // 128: blank space clears the selected row and restores the scope label.
+    // x=12 lands in the tree's own padding; the resize separator covers the
+    // sidebar's 8px gutter.
+    await tree.locator("#resource-files").click({ position: { x: 12, y: 120 } });
+    await expect(apps).not.toHaveAttribute("aria-current");
+    await expect(scope).toHaveText("larness-web");
   });
 
   test("切到更改后文件面板隐藏且更改填满右栏", async ({ page }) => {

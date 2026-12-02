@@ -276,3 +276,29 @@ it("ignores a slower open when the user clicks a different file", async () => {
   await act(async () => resolveSlow({ ...document, path: "slow.txt", realPath: "/p/slow.txt" }));
   expect(useWindowStore.getState().windows[0]?.tabs.map((tab) => tab.title)).toEqual(["fast.txt"]);
 });
+
+it("clears the selection when the blank area of the file panel is clicked", async () => {
+  vi.mocked(api.listDirectory).mockResolvedValue({
+    revision,
+    items: [{ path: "folder/note.txt", name: "note.txt", type: "file" }],
+    nextCursor: null,
+  });
+  const view = render(tree("p1"));
+  const row = await screen.findByRole("button", { name: "打开文件 note.txt" });
+  const scope = screen.getByTestId("file-tree-scope");
+
+  fireEvent.click(row);
+  expect(row).toHaveAttribute("aria-current", "true");
+  expect(scope).toHaveTextContent("folder/note.txt");
+
+  // The toolbar names the selection; it is not blank and must keep it.
+  fireEvent.click(screen.getByTestId("file-tree-header"));
+  expect(row).toHaveAttribute("aria-current", "true");
+
+  const panel = view.container.querySelector<HTMLElement>("[data-file-tree-scroll]");
+  if (!panel) throw new Error("missing scroll container");
+  fireEvent.click(panel);
+  expect(row).not.toHaveAttribute("aria-current");
+  expect(scope).toHaveTextContent("alpha-project");
+  expect(scope).toHaveAttribute("title", "alpha-project");
+});

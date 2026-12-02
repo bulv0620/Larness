@@ -1152,6 +1152,16 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | PL-3 | [多 `running` 修复与收尾文案](127-plan-liveness/tasks.md#pl-3-多-running-修复与收尾文案) | PL-2 | `done` |
 | PL-4 | [验证、契约与状态回填](127-plan-liveness/tasks.md#pl-4-验证契约与状态回填) | PL-3 | `done` |
 
+### 2026-12-02 文件树点击空白取消选中（128）
+
+用户要求：右侧文件树选中一项后，点空白的地方取消选中。当前选中态只有删除、嵌套全部折叠与切换工作区三种清除方式；工具行路径与新建目标会一直跟着上次选中。本切片把文件面板滚动容器的空白点击接到 `setSelected(null)`，排除行、工具行、表单、弹窗、菜单与错误提示，真实与 Demo 共用同一判定；只改 Web 选择态，无接口 / 数据库 / 持久化变更。规格见 [128](128-file-tree-deselect/spec.md)，任务见 [tasks](128-file-tree-deselect/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| FD-1 | [空白点击判定与真实文件树接线](128-file-tree-deselect/tasks.md#fd-1-空白点击判定与真实文件树接线) | 120 done | `done` |
+| FD-2 | [Demo 对齐与 E2E 断言](128-file-tree-deselect/tasks.md#fd-2-demo-对齐与-e2e-断言) | FD-1 | `done` |
+| FD-3 | [验证、契约与状态回填](128-file-tree-deselect/tasks.md#fd-3-验证契约与状态回填) | FD-2 | `done` |
+
 - 开始任务：`todo → in_progress`，在 `STATUS.md` 的「当前进行中」登记。
 - 完成：更新 `tasks.md` 与本节状态，把该任务移入 `STATUS.md` 的「最近收口」，提交。
 - 阻塞：`blocked` + 原因 + 需要谁决策；解除后回到 `todo`。

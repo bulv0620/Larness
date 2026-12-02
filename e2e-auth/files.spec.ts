@@ -191,6 +191,11 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     const noteRow = page.getByRole("button", { name: "打开文件 note.txt", exact: true });
     await noteRow.click();
     await expect(page.getByRole("tab", { name: /^note\.txt/ })).toHaveCount(0);
+    await expect(noteRow).toHaveAttribute("aria-current", "true");
+    // 128: clicking the tree's blank padding clears the selected row without
+    // opening it; x=12 is inside the panel but outside the resize separator.
+    await filePanel.click({ position: { x: 12, y: 200 } });
+    await expect(noteRow).not.toHaveAttribute("aria-current");
     await noteRow.dblclick();
     const noteTab = page.getByRole("tab", { name: /^note\.txt/ });
     await expect(noteTab).toBeVisible();

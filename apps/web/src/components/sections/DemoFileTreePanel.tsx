@@ -1,6 +1,7 @@
 import { cn } from "@larness/ui";
 import { ChevronDown, ChevronRight, FileCode2, FileText, Folder } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useDeselectOnBlank } from "@/features/files/useDeselectOnBlank";
 import { fileTree, projects as projectFixtures } from "@/mocks/fixtures";
 import { useWindowStore } from "@/stores/windowStore";
 
@@ -32,6 +33,9 @@ export function DemoFileTreePanel({ projectId }: { projectId: string | null }) {
   const open = useWindowStore((state) => state.open);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [selected, setSelected] = useState<string | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const clearSelection = useCallback(() => setSelected(null), []);
+  useDeselectOnBlank(panel, clearSelection);
 
   const toggleDirectory = (path: string) => {
     setCollapsed((current) => {
@@ -48,7 +52,7 @@ export function DemoFileTreePanel({ projectId }: { projectId: string | null }) {
 
   if (projectId !== "prj_larness") {
     return (
-      <div className="p-1.5 text-[11px] text-ink-2">
+      <div ref={panel} className="p-1.5 text-[11px] text-ink-2">
         <DemoTreeHeader projectId={projectId} />
         <p className="px-2 py-3 text-[10.5px] text-ink-3">当前项目暂无文件</p>
       </div>
@@ -56,7 +60,7 @@ export function DemoFileTreePanel({ projectId }: { projectId: string | null }) {
   }
 
   return (
-    <div className="p-1.5 text-[11px] text-ink-2">
+    <div ref={panel} className="p-1.5 text-[11px] text-ink-2">
       <DemoTreeHeader projectId={projectId} />
       <div className="space-y-px">
         {visible.map((node) => {
