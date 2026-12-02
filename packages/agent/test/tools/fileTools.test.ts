@@ -410,7 +410,7 @@ describe("file tools", () => {
           content: "# api\nneedle\n",
         },
       });
-      expect(read.summary).toContain(path.join(outsideReal, "api.md"));
+      expect(read.summary).toContain(path.join(outsideReal, "api.md").split(path.sep).join("/"));
 
       const searched = await registry.execute(
         "search_code",

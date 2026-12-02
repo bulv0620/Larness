@@ -69,20 +69,26 @@ describe("start command", () => {
       const env = { LARNESS_DATA_DIR: path.join(dir, "data"), LARNESS_PORT: String(port) };
       const io = makeIo(env);
 
-      const first = await startCommand(io.io, { root, webDist, readyTimeoutMs: 5_000 });
-      expect(first).toBe(0);
-      expect(io.stdout()).toContain("server started");
-      expect(io.stdout()).toContain("daemon.log");
-
-      const lock = await inspectInstanceLock(env.LARNESS_DATA_DIR);
-      expect(lock?.alive).toBe(true);
-      expect(lock?.record).toMatchObject({ mode: "background" });
       running.push(env.LARNESS_DATA_DIR);
+      try {
+        const first = await startCommand(io.io, { root, webDist, readyTimeoutMs: 5_000 });
+        expect(first).toBe(0);
+        expect(io.stdout()).toContain("server started");
+        expect(io.stdout()).toContain("daemon.log");
 
-      const secondIo = makeIo(env);
-      const second = await startCommand(secondIo.io, { root, webDist, readyTimeoutMs: 5_000 });
-      expect(second).toBe(0);
-      expect(secondIo.stdout()).toContain("already running");
+        const lock = await inspectInstanceLock(env.LARNESS_DATA_DIR);
+        expect(lock?.alive).toBe(true);
+        expect(lock?.record).toMatchObject({ mode: "background" });
+
+        const secondIo = makeIo(env);
+        const second = await startCommand(secondIo.io, { root, webDist, readyTimeoutMs: 5_000 });
+        expect(second).toBe(0);
+        expect(secondIo.stdout()).toContain("already running");
+      } finally {
+        // Stop the daemon before the temp dir is removed: Windows cannot delete a live
+        // process working directory, so the cleanup would block until the test times out.
+        await stopFixture(env.LARNESS_DATA_DIR);
+      }
     });
   });
 

@@ -51,13 +51,17 @@ describe("external benchmark repo", () => {
   });
 
   it("requires repo, prompt and verify", () => {
+    // Use the current working directory: `/tmp` does not exist on Windows.
+    const existingDir = process.cwd();
     expect(() => createExternalTask({ repo: "", prompt: "x", verify: "node --test" })).toThrow(
       /repo/,
     );
-    expect(() => createExternalTask({ repo: "/tmp", prompt: " ", verify: "node --test" })).toThrow(
-      /prompt/,
+    expect(() =>
+      createExternalTask({ repo: existingDir, prompt: " ", verify: "node --test" }),
+    ).toThrow(/prompt/);
+    expect(() => createExternalTask({ repo: existingDir, prompt: "x", verify: " " })).toThrow(
+      /verify/,
     );
-    expect(() => createExternalTask({ repo: "/tmp", prompt: "x", verify: " " })).toThrow(/verify/);
   });
 
   it("copies the working tree but excludes metadata and top-level tmp", async () => {
