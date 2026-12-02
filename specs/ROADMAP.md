@@ -1247,3 +1247,15 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | GR-3 | [E2E、文档与状态回填](134-git-graph-removal/tasks.md#gr-3-e2e文档与状态回填) | GR-2 | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 869 文件；web 66 文件 / 449 项；server 203 文件 / 1154 通过 / 15 跳过）、`pnpm build` 通过、认证 E2E `git.spec.ts` 2/2。见 [tasks](134-git-graph-removal/tasks.md#验收记录)。
+
+### 2026-12-02 侧栏底部显示服务端主机身份（135，done）
+
+用户按真实使用反馈确认侧栏左下角的头像字母、`bulv` 与「本机操作者」都是写死的静态文本，要求改为显示运行 Larness 的服务端计算机名并去掉无意义副标题。方案经人类确认：新增已认证只读 `GET /api/system/host` 返回 `hostname` / `platform` / `arch`，服务端清洗控制字符并按 64 字符截断、空值回退 `Larness`；侧栏第一行显示去掉 `.local` 并把 `-` / `_` 转空格的美化主机名（`title` 保留原值），第二行显示 `macOS · arm64` 形式的平台与架构，头像取主机名首字母并删除写死的在线绿点，取不到时显示 `Larness 主机` 占位。主机名只对已认证会话返回，不进 `/api/bootstrap`、日志与审计；无数据库 / WS / 配置 / 依赖变更。规格见 [135](135-server-host-label/spec.md)，任务见 [tasks](135-server-host-label/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| HL-1 | [服务端主机信息与只读接口](135-server-host-label/tasks.md#hl-1-服务端主机信息与只读接口) | — | `done` |
+| HL-2 | [Web 格式化与侧栏渲染](135-server-host-label/tasks.md#hl-2-web-格式化与侧栏渲染) | HL-1 | `done` |
+| HL-3 | [契约、文档与状态回填](135-server-host-label/tasks.md#hl-3-契约文档与状态回填) | HL-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 874 文件；web 67 文件 / 458 项；server 204 文件 / 1161 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](135-server-host-label/tasks.md#验收记录)。

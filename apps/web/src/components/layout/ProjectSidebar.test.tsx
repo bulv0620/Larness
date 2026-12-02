@@ -7,6 +7,7 @@ import { ProjectSidebar } from "./ProjectSidebar";
 
 const mocks = vi.hoisted(() => ({
   snapshot: {} as GatewaySnapshot,
+  serverHost: null as null | { hostname: string; platform: string; arch: string },
   reorderProjects: vi.fn(async () => undefined),
   getJobsSummary: vi.fn(async () => ({
     total: 0,
@@ -18,6 +19,10 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/queries", () => ({
   useSnapshot: () => ({ data: mocks.snapshot }),
+}));
+
+vi.mock("@/lib/useServerHost", () => ({
+  useServerHost: () => mocks.serverHost,
 }));
 
 vi.mock("@/lib/workspaceApi", async (importOriginal) => {
@@ -114,6 +119,54 @@ function renderSidebar() {
     </QueryClientProvider>,
   );
 }
+
+describe("ProjectSidebar server host identity", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.snapshot = sidebarSnapshot();
+    mocks.serverHost = null;
+    useNavigationStore.setState({
+      projectId: null,
+      sessionId: "",
+      draftSession: null,
+      expandedProjects: {},
+    });
+  });
+
+  it("shows the prettified server hostname and platform instead of the fixed operator label", () => {
+    mocks.serverHost = { hostname: "bulvs-MacBook-Pro.local", platform: "macos", arch: "arm64" };
+    renderSidebar();
+
+    const name = screen.getByTestId("server-host-name");
+    expect(name).toHaveTextContent("bulvs MacBook Pro");
+    expect(name).toHaveAttribute("title", "bulvs-MacBook-Pro.local");
+    expect(screen.getByTestId("server-host-platform")).toHaveTextContent("macOS · arm64");
+    expect(screen.getByTestId("server-host-avatar")).toHaveTextContent("B");
+    expect(screen.queryByText("bulv")).toBeNull();
+    expect(screen.queryByText("本机操作者")).toBeNull();
+    expect(screen.queryByTestId("server-host-online")).toBeNull();
+  });
+
+  it("falls back to a neutral label without a platform line when the host is unavailable", () => {
+    renderSidebar();
+
+    expect(screen.getByTestId("server-host-name")).toHaveTextContent("Larness 主机");
+    expect(screen.getByTestId("server-host-avatar")).toHaveTextContent("L");
+    expect(screen.queryByTestId("server-host-platform")).toBeNull();
+    expect(screen.getByRole("button", { name: "默认工作区" })).toBeVisible();
+  });
+
+  it("keeps a long hostname on one line and exposes the raw value in the title", () => {
+    const raw = `${"a".repeat(60)}.local`;
+    mocks.serverHost = { hostname: raw, platform: "linux", arch: "x64" };
+    renderSidebar();
+
+    const name = screen.getByTestId("server-host-name");
+    expect(name).toHaveAttribute("title", raw);
+    expect(name.textContent?.endsWith("…")).toBe(true);
+    expect(name).toHaveClass("truncate");
+  });
+});
 
 describe("ProjectSidebar project ordering", () => {
   beforeEach(() => {

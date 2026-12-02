@@ -338,7 +338,22 @@
 - `memoryUsedBytes` / `memoryTotalBytes`：`totalmem - freemem`。
 - `diskUsedBytes` / `diskTotalBytes`：Server 数据目录所在卷的 `statfs` 结果；读取失败时两者为 `0`，客户端显示 `—`。
 - 响应带 `cache-control: no-store`；服务端缓存采样至少 1 秒，避免多客户端轮询造成抖动。
-- 不返回主机名、路径、进程列表或任何凭据；仍要求已认证会话。
+- 不返回主机名、路径、进程列表或任何凭据；主机身份见 `/api/system/host`，仍要求已认证会话。
+
+### GET `/api/system/host`（已认证）
+
+运行 Server 的机器的身份，用于侧栏底部；不是浏览器所在设备的数据。
+
+```json
+{ "hostname": "bulvs-MacBook-Pro.local", "platform": "macos", "arch": "arm64" }
+```
+
+- `hostname`：`os.hostname()` 清洗后的值 —— 去掉控制字符、压缩空白、trim、最长 64 字符；读不到或清洗后为空时回退 `Larness`。
+- `platform`：`os.platform()` 归一为 `macos` / `windows` / `linux` / `other`。
+- `arch`：`os.arch()` 原值（如 `arm64` / `x64`）；读不到时为 `unknown`。
+- 主机名常含人名，只对已认证会话返回；不进 `/api/bootstrap`、日志、审计详情或 Agent 上下文。
+- 响应带 `cache-control: no-store`；主机名在进程生命周期内稳定，Web 端只请求一次。
+
 
 ## 6. WebSocket
 

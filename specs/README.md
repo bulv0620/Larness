@@ -130,6 +130,7 @@
 - [131 传输摘要区分总数与进行中](131-transfer-counts/spec.md)（done）
 - [132 传输摘要视觉重做与分隔线统一](132-transfer-footer-visuals/spec.md)（done）
 - [133 答复中的文件链接改为应用内打开](133-answer-file-links/spec.md)（done）
+- [135 侧栏底部显示服务端主机身份](135-server-host-label/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 

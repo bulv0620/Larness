@@ -220,6 +220,12 @@ export const host = {
   sampledAt: now,
 };
 
+export const serverHost = {
+  hostname: "larness-demo.local",
+  platform: "macos" as const,
+  arch: "arm64",
+};
+
 export const fileTree: FileNode[] = [
   { path: "apps", name: "apps", type: "directory", depth: 0 },
   { path: "apps/web", name: "web", type: "directory", depth: 1 },

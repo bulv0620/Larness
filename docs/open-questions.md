@@ -66,6 +66,7 @@
 | Q-109 | Agent 询问用户（121）的交互形态与边界？ | 2026-11-29 用户确认「按照你推荐的来」：`ask_user` + 浮动问答卡片（窄屏 sheet）+ `input.requested/resolved` + 新表 `input_requests`；1–4 问、5 分钟 TTL、每 Turn 最多 3 次；问答与审批分离，`autonomous` 仍可提问；`scheduled` 不提供；时间线保留已结算卡片。见 [ADR-078](adr/ADR-078-user-input-separation.md) | 已确认 2026-11-29，2026-11-30 人类验收通过 | [121 spec](../specs/121-agent-user-input/spec.md)、[tasks](../specs/121-agent-user-input/tasks.md) |
 | Q-111 | checkpoint 事实面是否扩大到 `list_files` / `search_code` 等只读工具？ | 当前只记 `read_file`、`run_command` 完成结果、`file.changed`、`tool.failed`、`plan.updated` 与资源目标；扩大后压缩与恢复更完整，但会改变 checkpoint 预算与内容 | 待定：需与上下文预算一起评估，123 不做 | [123 spec §12](../specs/123-interrupted-as-error/spec.md#12-开放问题)、[turnCheckpoint](../../apps/server/src/modules/agent/turnCheckpoint.ts) |
 | Q-114 | `RESOURCE_LOCKED` 的 Web 提示是否要显示阻塞原因与 `larness unlock`？ | 125 只做 CLI / `status` / `doctor`；Web 仍只显示通用「project is locked」 | 待定：需要把屏障原因纳入项目只读视图，或在错误 payload 增加 reason（契约变更） | [125 spec §3](../specs/125-lock-settlement/spec.md#3-非目标) |
+| Q-117 | `docs/contracts/rest-api.md` 的 `GET /api/system/info` 有文档但代码里没有该路由？ | 135 新增 `/api/system/host` 时发现该漂移：契约仍描述 `version` / `node` / `platform` / `arch` / `dataDir` / `initializedAt` / `uptimeMs`，`apps/server/src` 无 `system/info` 路由 | 待定：要么删除该契约段，要么按契约补实现（会新增指纹面，需评估） | [135 tasks](../specs/135-server-host-label/tasks.md)、[rest-api](contracts/rest-api.md) |
 
 
 ## 已解决

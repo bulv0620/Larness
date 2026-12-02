@@ -45,3 +45,40 @@ describe("GET /api/system/metrics", () => {
     });
   });
 });
+
+describe("GET /api/system/host", () => {
+  it("returns the server host identity only to an authenticated session", async () => {
+    await withTempDir(async (dir) => {
+      const started = await startAuthorizedServer(dir);
+
+      try {
+        const anonymous = await started.running.app.inject({
+          method: "GET",
+          url: "/api/system/host",
+        });
+        expect(anonymous.statusCode).toBe(401);
+        expect(anonymous.json()).not.toHaveProperty("hostname");
+
+        const response = await started.running.app.inject({
+          method: "GET",
+          url: "/api/system/host",
+          headers: { cookie: started.cookie },
+        });
+
+        expect(response.statusCode).toBe(200);
+        expect(response.headers["cache-control"]).toBe("no-store");
+        const host = response.json() as Record<string, unknown>;
+        expect(Object.keys(host).sort()).toEqual(["arch", "hostname", "platform"]);
+        expect(typeof host.hostname).toBe("string");
+        expect(host.hostname).not.toBe("");
+        expect((host.hostname as string).length).toBeLessThanOrEqual(64);
+        expect(["macos", "windows", "linux", "other"]).toContain(host.platform);
+        expect(typeof host.arch).toBe("string");
+        expect(host.arch).not.toBe("");
+        expect(response.body).not.toContain(dir);
+      } finally {
+        await stopAuthorizedServer(started);
+      }
+    });
+  });
+});

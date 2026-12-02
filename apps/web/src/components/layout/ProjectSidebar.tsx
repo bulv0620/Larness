@@ -42,7 +42,9 @@ import { USE_MOCKS } from "@/lib/env";
 import { relativeTime } from "@/lib/format";
 import { applyProjectOrder, moveProjectId } from "@/lib/projectOrder";
 import { useSnapshot } from "@/lib/queries";
+import { formatServerHost } from "@/lib/serverHost";
 import { useNewSession } from "@/lib/useNewSession";
+import { useServerHost } from "@/lib/useServerHost";
 import { archiveSession, deleteProject, reorderProjects } from "@/lib/workspaceApi";
 import { useLocalSessionsStore } from "@/stores/localSessionsStore";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -92,6 +94,7 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
   );
   const newSession = useNewSession();
   const logout = useLogout();
+  const serverHost = formatServerHost(useServerHost());
   const queryClient = useQueryClient();
   const focusComposer = useNavigationStore((state) => state.focusComposer);
   const [query, setQuery] = useState("");
@@ -735,13 +738,25 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
           </div>
         </fieldset>
         <div className="mt-1 flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-black/[.035] dark:hover:bg-white/[.05]">
-          <div className="relative flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#ffd60a] to-[#ff9f0a] text-[10px] font-semibold text-[#1d1d1f]">
-            B
-            <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-success ring-2 ring-surface" />
+          <div
+            data-testid="server-host-avatar"
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ffd60a] to-[#ff9f0a] text-[10px] font-semibold text-[#1d1d1f]"
+          >
+            {serverHost.initial}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[11.5px] font-medium text-ink">bulv</div>
-            <div className="truncate text-[9.5px] text-ink-3">本机操作者</div>
+            <div
+              data-testid="server-host-name"
+              title={serverHost.rawHostname ?? undefined}
+              className="truncate text-[11.5px] font-medium text-ink"
+            >
+              {serverHost.name}
+            </div>
+            {serverHost.detail === null ? null : (
+              <div data-testid="server-host-platform" className="truncate text-[9.5px] text-ink-3">
+                {serverHost.detail}
+              </div>
+            )}
           </div>
           {USE_MOCKS ? (
             <UserRound size={13} className="text-ink-3" />
