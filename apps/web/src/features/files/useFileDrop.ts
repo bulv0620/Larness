@@ -55,8 +55,10 @@ export function useFileDrop(
 
 /**
  * Clipboard uploads. Browsers only expose file bytes inside a paste event, so
- * the tree listens on the document but takes over only when focus is inside the
- * file panel and not in a text field — the composer keeps its own paste path.
+ * the tree listens on the document but takes over only when the last press or
+ * the focus is inside the file panel and not in a text field — the composer
+ * keeps its own paste path. Tracking the press (not just focus) lets a blank
+ * click clear the selection and still paste into the workspace root.
  */
 export function useFilePaste(
   tree: RefObject<HTMLElement | null>,
@@ -71,16 +73,25 @@ export function useFilePaste(
   useEffect(() => {
     const panel = panelOf(tree);
     if (!panel) return;
+    let pressedInside = false;
+    const onPointerDown = (event: Event) => {
+      pressedInside = event.target instanceof Node && panel.contains(event.target);
+    };
     const onPaste = (event: ClipboardEvent) => {
       const files = [...(event.clipboardData?.files ?? [])];
       if (!files.length) return;
       const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || !panel.contains(active)) return;
+      if (!(active instanceof HTMLElement)) return;
       if (active.closest("input, textarea, [contenteditable='true']")) return;
+      if (!pressedInside && !panel.contains(active)) return;
       event.preventDefault();
       callback.current(target.current(), files);
     };
+    document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("paste", onPaste);
-    return () => document.removeEventListener("paste", onPaste);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("paste", onPaste);
+    };
   }, [tree]);
 }

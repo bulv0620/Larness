@@ -334,3 +334,33 @@ it("offers uploads on folders and downloads on files", async () => {
   fireEvent.click(within(fileMenu).getByRole("menuitem", { name: "下载文件" }));
   expect(download).toHaveBeenCalledWith({ projectId: "p1" }, "folder/note.txt");
 });
+
+it("pastes into the root after clicking the blank panel without a selection", async () => {
+  vi.mocked(api.listDirectory).mockResolvedValue({
+    revision,
+    items: [file],
+    nextCursor: null,
+  });
+  const upload = vi.spyOn(useTransferStore.getState(), "enqueueUpload");
+  const view = render(tree("p1"));
+  await screen.findByRole("button", { name: "打开文件 note.txt" });
+  const panel = view.container.querySelector<HTMLElement>("[data-file-tree-scroll]");
+  if (!panel) throw new Error("missing scroll container");
+  const pasted = new File(["pasted"], "pasted.txt", { type: "text/plain" });
+  const paste = () => {
+    const event = new Event("paste", { bubbles: true }) as Event & { clipboardData: unknown };
+    Object.defineProperty(event, "clipboardData", { value: { files: [pasted] } });
+    fireEvent(document, event);
+  };
+
+  // Nothing pressed the panel yet: the tree leaves the clipboard to the page.
+  paste();
+  expect(upload).not.toHaveBeenCalled();
+
+  // A blank click clears the selection, but the press keeps ⌘V on the tree and
+  // the missing selection means the workspace root.
+  fireEvent.pointerDown(panel);
+  fireEvent.click(panel);
+  paste();
+  expect(upload).toHaveBeenCalledWith({ projectId: "p1" }, ".", [pasted]);
+});

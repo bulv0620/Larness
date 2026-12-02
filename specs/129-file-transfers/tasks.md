@@ -80,3 +80,4 @@
 - **E2E**：`e2e-auth/files.spec.ts` 2/2（原用例更新目录菜单文案；新增 129 用例覆盖下载 → 摘要 / 红绿灯窗口 / 最小化 dock / 关闭、菜单上传、拖到空白冲突 → 显式覆盖、拖到目录行、拖到文件行、选中目录 / 选中文件粘贴）。首次发现 `expect.poll` 内 `readFileSync` 在文件出现前抛 ENOENT 会中止轮询，改为 `existsSync` 守卫；深滚动时行被 sticky 工具行遮挡导致 `click` 等待 120s，改为 `focus()` 选择行。连跑 3 次通过（22–24s）。demo `pnpm test:e2e` 26/26。
 - **整仓**：`pnpm check` 退出码 0（biome 867 文件；web 65 文件 / 412 项；server 208 文件 / 1154 通过 / 15 跳过）。`pnpm build` 通过（server 四入口 + web）。
 - **未运行 / 未覆盖**：完整 auth 21 项与 `test:e2e:prod`；Windows / Ubuntu 实机；上传 25 MiB / 下载 64 MiB 以上的真实交互；粘贴到输入框时附件路径的回归（只由既有 Composer 用例覆盖）；像素级 / 深浅色比对。E2E 曾两次在原 `M2 files` 用例的滚动断言遇到 0（机器 RAM 22.9/24 GB），随后连跑 3 次通过，按既有脆用例记录。
+- **2026-12-02 由 130 修订**：底部摘要改为只显示上传 / 下载总数，`e2e-auth/files.spec.ts` 的摘要断言随之改为 `aria-label` 总数并追加「空白点击后粘贴到根」；粘贴接管条件放宽为「最后一次按下在面板内」。见 [130 tasks](../130-transfer-paste-footer/tasks.md#验收记录)。

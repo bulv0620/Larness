@@ -1,71 +1,40 @@
 import { cn } from "@larness/ui";
-import { ArrowDownToLine, ArrowUpDown, ArrowUpFromLine, RotateCw, X } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, RotateCw, X } from "lucide-react";
 import { openTransferWindow } from "./open";
 import { transferPercent, useTransferStore } from "./store";
 
 /**
- * Footer summary under the file segment. It is the only always-visible entry to
- * the transfers window, so it stays compact and quiet when nothing runs.
+ * Footer summary under the file segment: how many uploads and downloads ran,
+ * nothing else. Progress and failures live in the transfers window.
  */
 export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
   const transfers = useTransferStore((state) => state.transfers);
   if (hidden || !transfers.length) return null;
 
-  const active = transfers.filter((item) => item.status === "queued" || item.status === "running");
-  const failed = transfers.filter((item) => item.status === "failed").length;
-  const conflicts = transfers.filter((item) => item.status === "conflict").length;
-  const uploads = active.filter((item) => item.direction === "upload").length;
-  const downloads = active.filter((item) => item.direction === "download").length;
-  const labels: string[] = [];
-  if (uploads) labels.push(`上传 ${uploads}`);
-  if (downloads) labels.push(`下载 ${downloads}`);
-  const known = active.filter((item) => item.size > 0);
-  const percent =
-    known.length && known.length === active.length
-      ? Math.min(
-          100,
-          Math.round(
-            (known.reduce((sum, item) => sum + item.loaded, 0) /
-              known.reduce((sum, item) => sum + item.size, 0)) *
-              100,
-          ),
-        )
-      : null;
-  const summary = labels.length
-    ? `${labels.join(" · ")}${percent === null ? "" : ` · ${percent}%`}`
-    : conflicts
-      ? `${conflicts} 项待确认`
-      : failed
-        ? `${failed} 项失败`
-        : transfers.length === 1
-          ? transfers[0]?.direction === "download"
-            ? "下载 1"
-            : "上传 1"
-          : "传输详情";
+  const uploads = transfers.filter((item) => item.direction === "upload").length;
+  const downloads = transfers.length - uploads;
 
   return (
     <button
       type="button"
       data-testid="transfer-status"
-      aria-label="查看传输详情"
+      aria-label={`查看传输详情：上传 ${uploads}，下载 ${downloads}`}
       title="查看传输详情"
       onClick={openTransferWindow}
-      className="group flex min-h-8 shrink-0 items-center gap-1.5 border-t border-line/60 px-3 text-[10.5px] text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
+      className="flex min-h-8 shrink-0 items-center gap-1 border-t border-line/60 px-3 text-[10.5px] tabular-nums text-ink-3 transition-colors hover:bg-surface-2 hover:text-ink"
     >
-      <ArrowUpDown size={12} strokeWidth={1.8} className="shrink-0 text-accent" />
-      <span className="truncate">{summary}</span>
-      {failed ? (
-        <span className="shrink-0 rounded bg-danger/15 px-1 font-mono text-[9px] text-danger">
-          {failed}
-        </span>
-      ) : null}
-      {conflicts ? (
-        <span className="shrink-0 rounded bg-warning/20 px-1 font-mono text-[9px] text-warning">
-          {conflicts}
-        </span>
-      ) : null}
-      <span className="ml-auto shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
-        详情
+      <ArrowUpFromLine size={12} strokeWidth={1.8} aria-hidden className="shrink-0 text-accent" />
+      <span data-testid="transfer-upload-count" className="min-w-2">
+        {uploads}
+      </span>
+      <ArrowDownToLine
+        size={12}
+        strokeWidth={1.8}
+        aria-hidden
+        className="ml-1.5 shrink-0 text-accent"
+      />
+      <span data-testid="transfer-download-count" className="min-w-2">
+        {downloads}
       </span>
     </button>
   );
