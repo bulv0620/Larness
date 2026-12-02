@@ -58,4 +58,4 @@
 - **单元 / 组件**：`fileLinks` 34/34；`MarkdownText` 7/7（文件链接阻止默认导航并调用 opener、外部链接保持 `_blank`、无 Provider 与 `fileLinks={false}` 保持旧行为）。
 - **门禁**：`pnpm check` 退出码 0（biome 872 文件；web 67 文件 / 459 项；server 203 文件 / 1154 通过 / 15 跳过；shared / ui / resources / agent / server typecheck 通过）；`pnpm build` 通过。
 - **E2E**：Demo 26/26（端口 5191，16.3s）；完整 auth 23/23（3.2m，端口 5192 / 3232 / 3233，含新增 `file-links.spec.ts`）；单跑新用例 1/1（5.1s，端口 5190 / 3230 / 3231）。补 `missing.txt` 的失败 Toast / 不开窗 / 不导航断言后单跑 1/1（5.5s，端口 5193 / 3234 / 3235），`biome` 复检通过。默认端口 3210 被本机运行的 dev server 占用，改用备用端口，未停该进程。
-- **未验证**：`test:e2e:prod`、Windows / Ubuntu、真实 Provider；行号跳转与项目外 / `file://` 路径按 spec NG-1 / NG-2 不做。文件窗口观感与真实答复中的链接密度待用户实机复核。
+- **未验证**：`test:e2e:prod`、Windows / Ubuntu、真实 Provider；行号跳转与项目外 / `file://` 路径按 spec NG-1 / NG-2 不做。文件窗口观感与真实答复中的链接密度已由用户在 2026-12-02 实机验收通过（点击即打开应用内文件窗口，无新标签页）。

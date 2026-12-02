@@ -1229,3 +1229,5 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | AFL-1 | [链接识别解析器与正反例](133-answer-file-links/tasks.md#afl-1-链接识别解析器与正反例) | — | `done` |
 | AFL-2 | [Provider、MarkdownText 与 AppShell 接线](133-answer-file-links/tasks.md#afl-2-provider-markdowntext-与-appshell-接线) | AFL-1 | `done` |
 | AFL-3 | [E2E、文档与状态回填](133-answer-file-links/tasks.md#afl-3-e2e文档与状态回填) | AFL-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 872 文件；web 67 文件 / 459 项；server 203 文件 / 1154 通过 / 15 跳过）、`pnpm build` 通过、`pnpm test:e2e` 26/26、完整认证 E2E 23/23（含新增 `file-links.spec.ts`）；2026-12-02 用户实机验收通过。见 [tasks](133-answer-file-links/tasks.md#验收记录)。
