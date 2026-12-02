@@ -59,6 +59,8 @@ created: 2026-11-06
 
    082 K-8（2026-11-18）：计划降级为可选 `plan` Profile；`coding` 与 `workspace` 都不注册 `update_plan`、不注入计划提示或陈旧提醒；`plan` Profile 只读文件 + 计划元数据，不能编辑普通项目文件。旧 `plan.updated` 事件与 UI 回放保留。`turn/planReminder.ts` 与 `PLAN_STALE_TOOL_CALLS` 移除；`PROMPT_VERSION` 升至 `m6-6`。
 
+   127（2026-12-02，用户反馈）：`update_plan` 常驻之后，真实数据里 31/40 个有计划 Turn 的最后一次 `plan.updated` 晚于最后一次非计划工具调用。恢复中途陈旧提醒（`turn/planReminder.ts`，`PLAN_STALE_TOOL_CALLS = 6`、每个计划版本一次、最多引用 5 个未完成步骤，上一 Turn 留下的未完成计划同样作为基线），提醒只作为追加的 user 消息，不改步骤状态；`update_plan` 工具结果从固定文案改为回显 `已完成 n/N` 与进行中 / 待做 / 失败分组；收尾 nudge 只允许勾选已完成且验证的步骤；`repairArgs` 遇到多个 `running` 保留第一个、其余降级为 `pending`。模型可见 schema 与 `plan.updated` 载荷不变，`PROMPT_VERSION` 不动；`planReminder`、`turnRunner`、`plan` 用例覆盖正反例。见 [127 spec](../127-plan-liveness/spec.md)。
+
    082 K-11（2026-11-18）：锁收敛为 `LeaseManager.acquireProject` / `acquireService` / `renew` / `release`；Files/Git/Commands/ServiceOps/Deployments 不再直接操作 `resource_locks`，Agent 终端租约已退出。审计新增 `AuditSink.required/resource/debug`；`tool.requested`、`tool.completed`、`terminal.input`、`terminal.resize` 不再写审计，`tool.denied` 保持 required 且审计失败关闭。`dev-web.rejected` 按分钟聚合，`git.denied` 跳过 `VALIDATION_ERROR`。
 
    082 K-9（2026-11-18）：`sessions.agent_profile` 迁移默认 `coding`，新会话与存量会话统一归一到 `coding`；`workspace` 仅显式选择。会话 DTO / `POST /api/sessions` / `PATCH /api/sessions/:id` 暴露 Profile，Composer 增加 Profile 选择与当前模式提示；Turn 开始时按会话 Profile 装配工具集。旧事件、旧终端/服务记录与旧 Git/计划回放保留。

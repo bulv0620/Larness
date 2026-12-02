@@ -97,7 +97,7 @@ it("persists each real plan update before publishing and replays the same turn p
   });
 });
 
-it("rejects duplicate IDs, multiple running steps, invalid/oversized plans and unavailable context", async () => {
+it("rejects duplicate IDs, invalid/oversized plans and unavailable context", async () => {
   await withTempDir(async (dir) => {
     const opened = openDatabase(path.join(dir, "test.db"));
     runMigrations(opened.db);
@@ -106,7 +106,6 @@ it("rejects duplicate IDs, multiple running steps, invalid/oversized plans and u
       const step = { id: "a", title: "检查", status: "running" };
       for (const steps of [
         [step, step],
-        [step, { ...step, id: "b" }],
         [],
         Array.from({ length: 13 }, (_, i) => ({ ...step, id: String(i), status: "pending" })),
         [{ ...step, status: "invented" }],
@@ -234,6 +233,80 @@ it("normalizes the model's status vocabulary before validating a plan", async ()
           ],
         },
       ]);
+    } finally {
+      opened.close();
+    }
+  });
+});
+
+it("keeps one running step and demotes the extras instead of rejecting the update", async () => {
+  await withTempDir(async (dir) => {
+    const opened = openDatabase(path.join(dir, "test.db"));
+    runMigrations(opened.db);
+    try {
+      const tool = createPlanTool({ db: opened.db });
+      const updates: unknown[] = [];
+      const result = await tool.execute(
+        {
+          title: "计划",
+          steps: [
+            { id: "a", title: "检查", status: "running" },
+            { id: "b", title: "修改", status: "running" },
+            { id: "c", title: "验证", status: "pending" },
+          ],
+        },
+        {
+          projectRoot: dir,
+          updatePlan: async (args) => {
+            updates.push(args);
+            return { ok: true, summary: "updated" };
+          },
+        },
+      );
+
+      expect(result).toMatchObject({ ok: true });
+      expect(updates).toEqual([
+        {
+          title: "计划",
+          steps: [
+            { id: "a", title: "检查", status: "running" },
+            { id: "b", title: "修改", status: "pending" },
+            { id: "c", title: "验证", status: "pending" },
+          ],
+        },
+      ]);
+    } finally {
+      opened.close();
+    }
+  });
+});
+
+it("still rejects unknown status words after the multi-running repair", async () => {
+  await withTempDir(async (dir) => {
+    const opened = openDatabase(path.join(dir, "test.db"));
+    runMigrations(opened.db);
+    try {
+      const tool = createPlanTool({ db: opened.db });
+      const updates: unknown[] = [];
+      const result = await tool.execute(
+        {
+          title: "计划",
+          steps: [
+            { id: "a", title: "检查", status: "running" },
+            { id: "b", title: "修改", status: "invented" },
+          ],
+        },
+        {
+          projectRoot: dir,
+          updatePlan: async (args) => {
+            updates.push(args);
+            return { ok: true, summary: "updated" };
+          },
+        },
+      );
+
+      expect(result).toMatchObject({ ok: false, errorCode: "VALIDATION_ERROR" });
+      expect(updates).toHaveLength(0);
     } finally {
       opened.close();
     }

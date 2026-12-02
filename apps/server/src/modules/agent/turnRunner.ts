@@ -94,7 +94,8 @@ import {
   MAX_COMMAND_TAIL_CHARS,
   redactOperationText,
 } from "./turn/operationLog.js";
-import { openPlanSteps } from "./turn/planState.js";
+import { type PlanReminderStep, planProgressLine, stalePlanReminder } from "./turn/planReminder.js";
+import { latestPlan, openPlanSteps } from "./turn/planState.js";
 import {
   classifyPrefixBreak,
   type PrefixBreak,
@@ -490,6 +491,12 @@ export class TurnRunner {
     let inputCalls = 0;
     let inputInterrupted = false;
     let planNudged = false;
+    // 127: the reminder baseline is the plan of this Turn, or the latest plan
+    // carried over from an earlier Turn while it still has open steps.
+    const carriedPlan = latestPlan(this.#options.db, session.id);
+    let planSteps: readonly PlanReminderStep[] = carriedPlan?.steps ?? [];
+    let toolCallsSincePlanUpdate = 0;
+    let planReminderSent = false;
     const approvedApprovalKeys = new Set<string>();
     let finalized = false;
     const timing = {
@@ -798,6 +805,12 @@ export class TurnRunner {
               return { ok: false, errorCode: "FORBIDDEN", summary: "Turn no longer active" };
             facts.recordPlan(plan.data.steps);
             markProgress();
+            // 127: a new plan version restarts the staleness clock, and the
+            // result itself reports progress so the model never has to re-read
+            // its own earlier tool arguments to know where it stands.
+            planSteps = plan.data.steps;
+            toolCallsSincePlanUpdate = 0;
+            planReminderSent = false;
             this.#emit(turn, session, "plan.updated", {
               turnId: turn.id,
               plan: {
@@ -808,7 +821,7 @@ export class TurnRunner {
                 createdAt: startedAt,
               },
             });
-            return { ok: true, summary: "任务计划已更新" };
+            return { ok: true, summary: `任务计划已更新：${planProgressLine(plan.data)}` };
           },
           runCommand: async (params, assertAuthorized) => {
             if (!snapshot || !this.#options.commands)
@@ -1645,6 +1658,24 @@ export class TurnRunner {
 
         appendLockNotice();
 
+        // 127: a plan that stopped moving is a hint, never a rewrite. The
+        // model still owns every status change and the server never ticks a
+        // step it was not told about.
+        const planReminder = stalePlanReminder({
+          steps: planSteps,
+          toolCallsSincePlanUpdate,
+          alreadyReminded: planReminderSent,
+        });
+
+        if (planReminder !== null) {
+          planReminderSent = true;
+          messages.push({ role: "user", content: planReminder });
+          this.#options.logger?.info(
+            { turnId, sessionId: session.id, step: steps, toolCallsSincePlanUpdate },
+            "stale plan reminder requested",
+          );
+        }
+
         steps += 1;
         markProgress();
         const assistantMessageId = newId("msg");
@@ -2197,7 +2228,7 @@ export class TurnRunner {
                   .map((step) => step.title)
                   .join(
                     "; ",
-                  )}. Continue working, or update the plan to mark them done or cancelled if the task is complete. Do not stop with an outdated plan.`,
+                  )}. Continue working and update the plan as you go: mark a step done only when it is finished and verified, and leave anything you did not finish as pending or failed. Do not mark steps done just to end the turn.`,
               });
               this.#options.logger?.info(
                 {
@@ -2230,6 +2261,9 @@ export class TurnRunner {
         const repeatedFailureNudges: string[] = [];
 
         for (const request of toolRequests) {
+          // 127: counted before execution, so an `update_plan` in this batch
+          // resets the counter through its handler instead of being undone here.
+          toolCallsSincePlanUpdate += 1;
           const cancelState = checkBudget();
 
           if (cancelState === "budget")

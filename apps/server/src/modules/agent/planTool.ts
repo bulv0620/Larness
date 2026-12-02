@@ -36,19 +36,39 @@ function repairPlanArgs(raw: unknown): unknown {
   if (!Array.isArray(plan.steps)) return raw;
 
   let changed = false;
-  const steps = plan.steps.map((value) => {
+  const mapped = plan.steps.map((value) => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
 
     const step = value as Record<string, unknown>;
 
     if (typeof step.status !== "string") return value;
 
-    const mapped = STATUS_ALIASES[step.status.trim().toLowerCase().replace(/\s+/g, "_")];
+    const alias = STATUS_ALIASES[step.status.trim().toLowerCase().replace(/\s+/g, "_")];
 
-    if (mapped === undefined || mapped === step.status) return value;
+    if (alias === undefined || alias === step.status) return value;
 
     changed = true;
-    return { ...step, status: mapped };
+    return { ...step, status: alias };
+  });
+
+  // Only one step may be `running`. A model that marks two would otherwise
+  // lose the whole update to validation; keep the first and park the extras so
+  // the intermediate state still reaches the timeline.
+  let runningSeen = false;
+  const steps = mapped.map((value) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+
+    const step = value as Record<string, unknown>;
+
+    if (step.status !== "running") return value;
+
+    if (!runningSeen) {
+      runningSeen = true;
+      return value;
+    }
+
+    changed = true;
+    return { ...step, status: "pending" };
   });
 
   return changed ? { ...plan, steps } : raw;

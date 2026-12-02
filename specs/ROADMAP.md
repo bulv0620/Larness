@@ -1141,6 +1141,17 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | MS-4 | [文档、状态回填与提交](111-manual-stop-failure/tasks.md#ms-4-文档状态回填与提交) | MS-3 | `done` |
 | MS-5 | [失败回合折叠失败工具行](111-manual-stop-failure/tasks.md#ms-5-失败回合折叠失败工具行) | MS-4 | `done`（2026-11-28） |
 
+### 2026-12-02 计划即时更新提醒与结果回显（127，done）
+
+用户按真实使用反馈「计划总是没有及时更新：一开始没有计划卡，后面突然出现，然后全部 check 掉」。只读本机 40 个有计划的 Turn 取证：链路（落库 / 广播 / 重放 / 渲染）正常，31/40 的最后一次计划更新晚于最后一次非计划工具调用，更新密度约每 42 次工具一次；082 K-8 删除了中途陈旧提醒，095 只恢复收尾 nudge，且文案允许收尾时全勾。本切片恢复确定性中途提醒、回显工具结果里的计划进度、收紧收尾文案、把多 `running` 降级而不是整次失败。不改事件形状、计划卡与终态呈现。规格见 [127](127-plan-liveness/spec.md)，任务见 [tasks](127-plan-liveness/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| PL-1 | [计划提醒纯函数与单测](127-plan-liveness/tasks.md#pl-1-计划提醒纯函数与单测) | 079 done | `done` |
+| PL-2 | [TurnRunner 接线与 `update_plan` 回显](127-plan-liveness/tasks.md#pl-2-turnrunner-接线与-update_plan-回显) | PL-1 | `done` |
+| PL-3 | [多 `running` 修复与收尾文案](127-plan-liveness/tasks.md#pl-3-多-running-修复与收尾文案) | PL-2 | `done` |
+| PL-4 | [验证、契约与状态回填](127-plan-liveness/tasks.md#pl-4-验证契约与状态回填) | PL-3 | `done` |
+
 - 开始任务：`todo → in_progress`，在 `STATUS.md` 的「当前进行中」登记。
 - 完成：更新 `tasks.md` 与本节状态，把该任务移入 `STATUS.md` 的「最近收口」，提交。
 - 阻塞：`blocked` + 原因 + 需要谁决策；解除后回到 `todo`。

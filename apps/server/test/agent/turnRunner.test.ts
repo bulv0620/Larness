@@ -2849,6 +2849,9 @@ it("nudges once when the model stops with open plan steps", async () => {
       expect(nudges).toHaveLength(1);
       expect(String(nudges[0]?.content)).toContain("检查");
       expect(String(nudges[0]?.content)).toContain("验证");
+      // A turn must never be closed by ticking steps the model did not finish.
+      expect(String(nudges[0]?.content)).toContain("finished and verified");
+      expect(String(nudges[0]?.content)).toContain("Do not mark steps done");
     } finally {
       opened.close();
     }
@@ -2900,6 +2903,179 @@ it("does not nudge for a plan left open in a previous turn", async () => {
             String(message.content).includes("The plan still has open steps"),
         ),
       ).toBe(false);
+    } finally {
+      opened.close();
+    }
+  });
+});
+
+it("asks the model to advance a stale plan after enough tool calls", async () => {
+  await withTempDir(async (dir) => {
+    const opened = await openWorkspace(dir);
+
+    try {
+      const sessionOptions = { db: opened.db, dataDir: dir };
+      const session = await createSession(sessionOptions, {});
+      const turn = createTurn(sessionOptions, { sessionId: session.id, text: "stale plan" });
+      const registry = createFileToolRegistry();
+      registry.register(createPlanTool({ db: opened.db }));
+      const reads: ProviderChunk[] = Array.from({ length: 6 }, (_, index) => ({
+        type: "tool-call",
+        toolCall: { id: `read_${index}`, name: "list_files", args: { path: "." } },
+      }));
+      const provider = createFakeProvider([
+        toolStep({
+          id: "call_plan",
+          name: "update_plan",
+          args: {
+            title: "修复问题",
+            steps: [
+              { id: "inspect", title: "检查", status: "running" },
+              { id: "verify", title: "验证", status: "pending" },
+            ],
+          },
+        }),
+        { chunks: [...reads, { type: "finish", finishReason: "tool-calls" }] },
+        toolStep({
+          id: "call_finish",
+          name: "update_plan",
+          args: {
+            title: "修复问题",
+            steps: [
+              { id: "inspect", title: "检查", status: "done" },
+              { id: "verify", title: "验证", status: "done" },
+            ],
+          },
+        }),
+        textStep("done"),
+      ]);
+      const runner = new TurnRunner({
+        db: opened.db,
+        registry,
+        resolveProvider: () => ({ adapter: provider, model: "fake" }),
+      });
+
+      expect((await runner.run(turn.turnId)).status).toBe("COMPLETED");
+      const reminders = (index: number): string[] =>
+        (provider.calls[index]?.messages ?? [])
+          .filter(
+            (message) =>
+              message.role === "user" && String(message.content).includes("has not changed for"),
+          )
+          .map((message) => String(message.content));
+
+      expect(reminders(1)).toHaveLength(0);
+      expect(reminders(2)).toHaveLength(1);
+      expect(reminders(2)[0]).toContain("6 tool calls");
+      expect(reminders(2)[0]).toContain("inspect: 检查");
+      expect(reminders(2)[0]).toContain("verify: 验证");
+      // The later plan update resets the counter and the one-per-version flag;
+      // the reminder already sent stays in history but is not repeated.
+      expect(reminders(3)).toHaveLength(1);
+    } finally {
+      opened.close();
+    }
+  });
+});
+
+it("echoes the plan progress in the update_plan result", async () => {
+  await withTempDir(async (dir) => {
+    const opened = await openWorkspace(dir);
+
+    try {
+      const sessionOptions = { db: opened.db, dataDir: dir };
+      const session = await createSession(sessionOptions, {});
+      const turn = createTurn(sessionOptions, { sessionId: session.id, text: "plan echo" });
+      const registry = createFileToolRegistry();
+      registry.register(createPlanTool({ db: opened.db }));
+      const provider = createFakeProvider([
+        toolStep({
+          id: "call_plan",
+          name: "update_plan",
+          args: {
+            title: "修复问题",
+            steps: [
+              { id: "inspect", title: "检查", status: "done" },
+              { id: "change", title: "修改", status: "running" },
+              { id: "verify", title: "验证", status: "pending" },
+            ],
+          },
+        }),
+        textStep("done"),
+        textStep("done"),
+      ]);
+      const runner = new TurnRunner({
+        db: opened.db,
+        registry,
+        resolveProvider: () => ({ adapter: provider, model: "fake" }),
+      });
+
+      expect((await runner.run(turn.turnId)).status).toBe("COMPLETED");
+      const results = (provider.calls[1]?.messages ?? []).filter(
+        (message) => message.role === "tool",
+      );
+
+      expect(results).toHaveLength(1);
+      expect(String(results[0]?.content)).toContain("已完成 1/3");
+      expect(String(results[0]?.content)).toContain("进行中 修改");
+      expect(String(results[0]?.content)).toContain("待做 验证");
+    } finally {
+      opened.close();
+    }
+  });
+});
+
+it("reminds about a plan carried over from a previous turn", async () => {
+  await withTempDir(async (dir) => {
+    const opened = await openWorkspace(dir);
+
+    try {
+      const sessionOptions = { db: opened.db, dataDir: dir };
+      const session = await createSession(sessionOptions, {});
+      const previous = createTurn(sessionOptions, { sessionId: session.id, text: "first" });
+      appendAgentEvent(opened.db, {
+        sessionId: session.id,
+        turnId: previous.turnId,
+        type: "plan.updated",
+        payload: {
+          turnId: previous.turnId,
+          plan: {
+            id: `plan_${previous.turnId}`,
+            kind: "plan",
+            turnId: previous.turnId,
+            createdAt: 1,
+            title: "old plan",
+            steps: [{ id: "old", title: "旧步骤", status: "running" }],
+          },
+        },
+        now: 1,
+      });
+      opened.sqlite
+        .prepare("UPDATE turns SET status = 'COMPLETED' WHERE id = ?")
+        .run(previous.turnId);
+      const current = createTurn(sessionOptions, { sessionId: session.id, text: "second" });
+      const reads: ProviderChunk[] = Array.from({ length: 6 }, (_, index) => ({
+        type: "tool-call",
+        toolCall: { id: `read_${index}`, name: "list_files", args: { path: "." } },
+      }));
+      const provider = createFakeProvider([
+        { chunks: [...reads, { type: "finish", finishReason: "tool-calls" }] },
+        textStep("done"),
+      ]);
+      const runner = new TurnRunner({
+        db: opened.db,
+        registry: createFileToolRegistry(),
+        resolveProvider: () => ({ adapter: provider, model: "fake" }),
+      });
+
+      expect((await runner.run(current.turnId)).status).toBe("COMPLETED");
+      const reminders = (provider.calls[1]?.messages ?? []).filter(
+        (message) =>
+          message.role === "user" && String(message.content).includes("has not changed for"),
+      );
+
+      expect(reminders).toHaveLength(1);
+      expect(String(reminders[0]?.content)).toContain("old: 旧步骤");
     } finally {
       opened.close();
     }
