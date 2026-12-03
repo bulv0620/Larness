@@ -47,7 +47,7 @@
 - macOS Intel 不支持。
 - Windows 文件权限由用户级 ACL 保护数据目录，Larness 不额外设置 POSIX `0600`；同一 OS 账户仍可读取数据目录。
 - Windows 没有 POSIX 信号/进程组。停止终端和命令时使用 `taskkill /T /F` 清理进程树；无法优雅发送 SIGTERM 的场景会记录为强制终止。
-- `larness stop` 只走 IPC 优雅关闭；IPC 不可达时不自动 `kill`，需要按输出提示手动处理，避免 PID 复用误杀。
+- `larness stop` 只走 IPC 优雅关闭；IPC 不可达时不自动 `kill`，需要按输出提示手动处理，避免 PID 复用误杀。优雅关闭后锁已释放但记录 PID 仍存活时，`stop` 等待超时并返回 1、提示 PID；同样不自动发信号。
 - 后台 `daemon.log` 只捕获 Server 的 stdout/stderr（启动错误等），不替代结构化 `larness.log`；pino 日志的脱敏规则不适用于任意第三方输出。
 - `logs --follow` 只跟随启动时选定的文件；日志轮转或删除后提示并退出，不自动切换到新文件。
 - Windows 的 PTY 输入会把换行规范化为 CR，以匹配 ConPTY 控制台语义；浏览器终端本身发送 CR。

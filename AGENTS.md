@@ -142,5 +142,5 @@ pnpm exec biome ci packages/ui/src/tabs.tsx   # 只读、CI 用；写作 `pnpm c
 `STATUS.md` 是状态快照，不是变更日志：任务收口后，明细留在该切片的 `tasks.md` / `acceptance.md`，`STATUS.md` 只保留「最近收口」中的一行。
 
 - 「当前进行中」只放尚未收口的任务；收口即移出，不做保留。
-- 「最近收口」最多 10 项；超出部分按原文顺序移入 `docs/log/YYYY-MM.md`（当前为 [2026-11](docs/log/2026-11.md)）。
+- 「最近收口」最多 10 项；超出部分按原文顺序移入 `docs/log/YYYY-MM.md`（当前为 [2026-12](docs/log/2026-12.md)，更早见 [2026-11](docs/log/2026-11.md)）。
 - 环境基线、里程碑表等「当前有效事实」留在 `STATUS.md`；被推翻的基线就地加日期修订，不另起历史段。

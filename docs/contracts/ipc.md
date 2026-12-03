@@ -143,7 +143,7 @@
 - `pairing.approve` 返回 `{ code, expiresAt }`（`code` 为未格式化的一次性码，仅此一次返回）；`pairing.deny` 返回 `{ ok: true }`。
 - `devices.list` 返回 `{ devices[] }`，每项含 `id / label / createdAt / lastSeenAt / revokedAt / credentials[]`；`devices.revoke` 返回 `{ ok, revokedCredentials, revokedSessions }`。
 - `sessions.list` 返回 `{ sessions[] }`；`sessions.revoke` 返回 `{ ok }` 并在 1 秒内关闭对应 WebSocket。
-- `server.shutdown` 需 `confirm: true`；可选 `source: "cli" | "tui"`（缺省按旧客户端视为 `tui`），服务端写 `server.shutdown` 审计并以 `ipc:<source>` 触发关闭；响应返回后延迟触发关闭，以便客户端收到确认。
+- `server.shutdown` 需 `confirm: true`；可选 `source: "cli" | "tui"`（缺省按旧客户端视为 `tui`），服务端写 `server.shutdown` 审计并以 `ipc:<source>` 触发关闭；响应返回后延迟触发关闭，以便客户端收到确认。管理面在资源、锁与日志 flush 完成后以退出码 0 结束进程。
 - M0 尚未通过 IPC 推送 `pairing.*` / `device.*` 事件，TUI 通过轮询 `pairing.list` / `devices.list` 获取状态；会话与设备撤销会通过 `session.revoked` / `device.revoked` 内部事件关闭 WebSocket。
 - M0-9 / ADR-023：TUI 是受管前台入口；由 supervisor 启动 Server（开发时另起 Vite），TUI 仍通过本契约连接。该条的前台单入口与退出停全部语义已由 [ADR-077](../adr/ADR-077-service-lifecycle-commands.md) 替代：`larness tui` 只附加，退出面板不再发送 `server.shutdown`；显式停止由 `larness stop` 或面板“停止服务”发起。
 - `system.ping` 为 TUI 保活方法，返回 `{ ok: true, now }`；TUI 每 5 分钟调用一次，避免 30 分钟 IPC 空闲断开。IPC 意外断开时 TUI 最多重连 2 次。

@@ -1259,3 +1259,15 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | HL-3 | [契约、文档与状态回填](135-server-host-label/tasks.md#hl-3-契约文档与状态回填) | HL-2 | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 874 文件；web 67 文件 / 458 项；server 204 文件 / 1161 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](135-server-host-label/tasks.md#验收记录)。
+
+### 2026-12-03 停止后进程退出与安装目录占用（136）
+
+用户已执行 `larness stop` 后，`npm install -g larness` 仍在重命名 `...\node_modules\larness\apps\server` 时报 `EBUSY`。取证确认管理面已完成优雅关闭（锁、IPC、数据库释放），但 Node 进程仍存活；后台进程 CWD 正是安装包内的 `apps/server`，Windows 因此拒绝重命名。本切片让入口在关闭完成后显式退出，并让 `larness stop` 等待记录 PID 真正退出；锁已释放但进程仍存活时返回 1 并提示 PID，不发送信号、不新增 `--force`。无 REST / WS / 数据库 / 配置 / 依赖变更。规格见 [136](136-shutdown-exit/spec.md)，任务见 [tasks](136-shutdown-exit/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| SE-1 | [优雅关闭完成后入口进程退出](136-shutdown-exit/tasks.md#se-1-优雅关闭完成后入口进程退出) | — | `done` |
+| SE-2 | [`larness stop` 等待进程真正退出](136-shutdown-exit/tasks.md#se-2-larness-stop-等待进程真正退出) | SE-1 | `done` |
+| SE-3 | [契约、文档、状态回填与门禁](136-shutdown-exit/tasks.md#se-3-契约文档状态回填与门禁) | SE-2 | `done` |
+
+**门禁**：`pnpm check` 通过（biome 无违规；web 67 文件 / 458 项；server 202 文件 / 1147 通过 + 33 跳过；首轮 2 项既有命令时序用例在并发下失败，单文件复跑通过，二次全量全绿）、`pnpm build` 通过；Windows 仓库内 `node app.js start` → `node app.js stop` 实测进程退出、锁删除。见 [tasks](136-shutdown-exit/tasks.md#验收记录)。
