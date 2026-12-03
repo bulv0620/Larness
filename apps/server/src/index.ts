@@ -1,5 +1,17 @@
+import { completeShutdown } from "./bootstrap/entry.js";
 import { type RunningServer, startServer } from "./bootstrap/start.js";
 import { receiveDevWebTarget } from "./dev-web/managed.js";
+
+function finishShutdown(running: RunningServer, reason: string): Promise<void> {
+  return completeShutdown({
+    shutdown: running.shutdown(reason),
+    disconnect: () => {
+      if (process.connected) process.disconnect();
+    },
+    exit: (code) => process.exit(code),
+    onError: () => console.error("[larness] shutdown failed"),
+  });
+}
 
 async function main(): Promise<void> {
   const managedDev = process.argv.includes("--managed-dev-web");
@@ -9,16 +21,7 @@ async function main(): Promise<void> {
   const stop = (signal: string) => {
     stopping ??= signal;
     abort.abort();
-    if (running)
-      void running
-        .shutdown(signal)
-        .finally(() => {
-          if (process.connected) process.disconnect();
-        })
-        .catch(() => {
-          console.error("[larness] shutdown failed");
-          process.exitCode = 1;
-        });
+    if (running) void finishShutdown(running, signal);
   };
   process.once("SIGINT", () => stop("SIGINT"));
   process.once("SIGTERM", () => stop("SIGTERM"));
@@ -34,8 +37,7 @@ async function main(): Promise<void> {
   abort.signal.throwIfAborted();
   running = await startServer(target ? { devWeb: target } : {});
   if (stopping) {
-    await running.shutdown(stopping);
-    if (process.connected) process.disconnect();
+    await finishShutdown(running, stopping);
     return;
   }
   if (target) process.send?.({ type: "dev-web.attached", generation: target.generation });
