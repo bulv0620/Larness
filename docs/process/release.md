@@ -7,7 +7,7 @@
 >
 > 所以 `0.6.0` / `0.6.1` 都没有 `gitHead`：两个版本的可追溯性都是靠逐文件比对补回来的，不是 registry 给的。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
 >
-> 版本号唯一以 registry 为准：`0.5.1` / `0.6.0` / `0.6.1` 均已占用，下一个版本至少 `0.6.2`，不要复用。
+> 版本号唯一以 registry 为准：`0.5.1` / `0.6.0` / `0.6.1` 均已占用；`0.6.2` 已在仓库完成发布准备（等待维护者执行 npm 发布），下一版本至少 `0.6.3`，不要复用。
 > 发布记录与 0.2.1 复盘见第 11、12 节；发布前先读第 4 节的 2FA / staged publish 流程。
 
 ## 1. 发布前
@@ -244,6 +244,7 @@ npm install -g larness@<old-version>
 | 0.5.1 | 2026-11-28 | 已发布（registry 13:45Z；`latest`；tag `v0.5.1`） |
 | 0.6.0 | 2026-12-02 | 已发布（registry 08:54Z，`latest`）；另一台 Windows 机器从非 git 目录打包，无 bump 提交、无 tag、无 `gitHead`；逐文件核对等于 `main@23d6a09`（132），不含 133–135 |
 | 0.6.1 | 2026-12-02 | 已发布（registry 14:49Z，`latest`；tag `v0.6.1` → `10d023b`）；从预打 tarball 直接 publish（无 stage 记录），**无 `gitHead`**；产物与该 tag 全新打包逐文件一致（880 文件 / 22.4 MB） |
+| 0.6.2 | 2026-12-03 | 发布准备完成，待发布；tag `v0.6.2` 指向发布提交；含 136 停止后进程退出修复；检查见下方 0.6.2 记录 |
 
 0.3.0：包含 0.2.1 之后的 67 个提交（文件树双击打开、右键新建、定位居中、Git 与模型连接等）。发布前 `pnpm check`（Web 249、Agent 59、Server 703、14 跳过）、`pnpm build`、`platform-smoke`、`verify-npm-pack --install` 通过；stage id `0a65fb43-3931-4359-9c47-489d11d7870e`，registry `latest=0.3.0`，临时全局安装后 `larness --version` 返回 `0.3.0`。
 
@@ -264,6 +265,8 @@ npm install -g larness@<old-version>
 结论：0.6.0 的内容等于 `main@23d6a09`（132）加版本号，**没有本仓库缺失的改动**，不需要、也无法找回那台机器上的“未推送提交”（它是拷贝目录，不是 git 克隆）。本记录仅按 registry 补登，未复核该版本的 `pnpm check` / 打包冒烟。后续版本不要复用 0.6.0，也不要再从非 git 目录发布。
 
 0.6.1（2026-12-02 已发布，registry 时间 14:49Z，`latest`，tag `v0.6.1` → `10d023b`）：自 `0.6.0` 起 3 个切片的补丁版，相对 0.6.0 是**严格超集**（0.6.0 的内容等于 132，见上节取证），用户不会因此回退任何 0.6.0 的行为。用户可见变化：答复里的文件链接改为在应用内打开（只识别当前工作区根相对路径，外部链接与附件预览不变）；移除 Git 历史泳道图与展开行轨道，文件行缩进固定 24px；侧栏底部改为显示运行 Larness 的服务端主机名与平台/架构，删除写死的 `bulv`、`本机操作者` 和常亮在线点，新增已认证只读 `GET /api/system/host`。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`）：`pnpm install --frozen-lockfile`；`pnpm check` 退出码 0（biome 874 文件、Web 67 文件 / 458 项、Server 204 文件 / 1161 通过 / 15 跳过，typecheck 通过）；`pnpm build` 通过；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack`（880 文件）与 `npm pack --dry-run`（22.4 MB 解包 / 4.77 MB tarball）一致；`verify-npm-pack --install` 临时全局安装后 `larness 0.6.1`；重新 pack 后安装到临时 prefix，空数据目录执行 `larness start`（端口 3999）就绪、`/api/health` 返回 200、`status` 显示 `Larness 0.6.1` / `Database ok · schema 39`、`larness stop` 退出码 0 且端口不再响应。实际发布方式与事后核验：维护者从仓库根目录用预打 tarball 直接 publish（registry 显示 `_from: file:larness-0.6.1.tgz`、`_resolved: /Users/bulv/Desktop/Larness/larness-0.6.1.tgz`、`dist.shasum 66a551ea`、`npm stage list` 为空），所以该版本**没有 `gitHead`**——第 12 节第 8 条的流程没被采用。为确认产物对应源码，事后把 registry tarball 与 `10d023b`（`v0.6.1`）的全新 `npm pack` 各解包，880 个文件逐个比对 sha256：文件清单一致、哈希零差异（`dist.fileCount 880`、`unpackedSize 22,394,723`）。发布后另做安装冒烟：临时 prefix 安装 `larness@0.6.1` 后 `--version` 返回 `0.6.1`；空数据目录在端口 3999 执行 `start`，`/api/health` 返回 200，`status` 显示 `Larness 0.6.1` / `Database ok · schema 39` / `not initialized`，`stop` 退出码 0 且端口不再响应。发布用的 `larness-0.6.1.tgz` 仍留在仓库根目录（未跟踪，不要提交）。**下次必须从 git 工作树直接发布**，让 `gitHead` 由 registry 记录，而不是每次事后靠逐文件比对补追溯。未跑完整 auth E2E / `test:e2e:prod` / Demo E2E / Windows / Ubuntu。tag 之后落过 `a92e4f0` / `113cc5a`（发布取证）、`af20186`（另一台 Windows 机器推入的 3 处测试假设修复）、`6637022` / `a57953e`（文档）、`39dbbf1`（AGENTS.md 发布规则）与 `10d023b`（`gitHead` 说明）；这些提交只动文档与测试、不在 `files` 白名单内，`v0.6.1` 先重打到 `10d023b`（原 tag 指向 `5c9168c`，已作废），本次发布的 tarball 与该提交的全新打包逐文件一致，所以 tag、tip 与已发布产物三者对应。
+
+0.6.2（2026-12-03 发布准备完成，待发布）：136 停止后进程退出修复。管理面在优雅关闭（app close、资源、锁、日志 flush）完成后显式 `process.exit(0)`，不再因为第三方句柄 / worker 让进程无限存活；`larness stop` 等待记录 PID 真正退出后才报成功，锁已释放但进程仍存活时返回 1、输出 PID 且不发送信号，IPC 不可达语义不变。Windows 上后台进程 CWD 是安装包的 `apps/server`，旧进程存活会让 `npm install -g larness` 在重命名该目录时报 `EBUSY`；本修复避免再次出现。发布前检查（Windows 11 x64，Node `24.19.0` / npm `11.17.0` / pnpm `10.34.9`；registry 查询 `latest=0.6.1`，`0.6.2` 未被占用）：`pnpm install --frozen-lockfile`；`pnpm check` 通过（biome 无违规；web 67 文件 / 458 项；agent 8 文件 / 80 通过 + 1 跳过；server 202 文件 / 1147 通过 + 33 跳过；首轮 2 项既有命令时序用例在并发下失败，单文件复跑 18/18 与 12/12 通过，二次全量全绿）；`pnpm build` 通过；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack --install` 打包 880 文件、临时全局安装后 `larness 0.6.2`（npm 11.17 提示 `node-pty` / `tesseract.js` 安装脚本未在 allow-scripts 中，仅做 `--version` 校验）；仓库内 Windows `node app.js start` → `node app.js stop` 实测 PID 退出、锁删除。未跑完整 auth E2E / `test:e2e:prod` / Demo E2E / Ubuntu；未用临时安装产物实际启动 server（0.6.1 已做同路径启动冒烟，本次依赖与打包白名单未变）。发布时从仓库根目录执行 `npm stage publish --access public`，发布后确认 `npm view larness@0.6.2 gitHead` 等于发布提交；本次 tag 位于该提交。
 
 ## 12. 已知坑（0.2.1 复盘）
 
