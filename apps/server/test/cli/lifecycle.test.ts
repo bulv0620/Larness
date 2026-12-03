@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
@@ -122,6 +122,61 @@ describe("stop command", () => {
       } finally {
         await server.shutdown("test").catch(() => undefined);
       }
+    });
+  });
+
+  it("waits for the released process to exit before reporting success", async () => {
+    await withTempDir(async (dir) => {
+      await writeFile(
+        lockFilePath(dir),
+        `${JSON.stringify({ pid: process.pid, startedAt: Date.now(), version: "test" })}\n`,
+        { mode: 0o600 },
+      );
+      const io = makeIo({ LARNESS_DATA_DIR: dir });
+      let aliveChecks = 0;
+
+      const result = await stopCommand(io.io, {
+        requestShutdown: async () => {
+          await rm(lockFilePath(dir), { force: true });
+          return true;
+        },
+        isAlive: () => {
+          aliveChecks += 1;
+          return aliveChecks < 3;
+        },
+        selfPid: -1,
+        stopTimeoutMs: 2_000,
+      });
+
+      expect(result).toBe(0);
+      expect(io.stdout()).toContain("management server stopped");
+      expect(aliveChecks).toBeGreaterThanOrEqual(3);
+    });
+  });
+
+  it("fails when the lock is released but the process is still alive", async () => {
+    await withTempDir(async (dir) => {
+      await writeFile(
+        lockFilePath(dir),
+        `${JSON.stringify({ pid: process.pid, startedAt: Date.now(), version: "test" })}\n`,
+        { mode: 0o600 },
+      );
+      const io = makeIo({ LARNESS_DATA_DIR: dir });
+
+      const result = await stopCommand(io.io, {
+        requestShutdown: async () => {
+          await rm(lockFilePath(dir), { force: true });
+          return true;
+        },
+        isAlive: () => true,
+        selfPid: -1,
+        stopTimeoutMs: 100,
+      });
+
+      expect(result).toBe(1);
+      expect(io.stdout()).not.toContain("management server stopped");
+      expect(io.stderr()).toContain(String(process.pid));
+      expect(io.stderr()).toContain("still running");
     });
   });
 

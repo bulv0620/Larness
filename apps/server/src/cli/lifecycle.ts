@@ -28,6 +28,13 @@ export interface StartCommandOptions {
   readyTimeoutMs?: number;
 }
 
+export interface StopCommandOptions {
+  stopTimeoutMs?: number;
+  requestShutdown?: (dataDir: string) => Promise<boolean>;
+  isAlive?: (pid: number) => boolean;
+  selfPid?: number;
+}
+
 function serverRoot(): string {
   return findServerRoot(path.dirname(fileURLToPath(import.meta.url)));
 }
@@ -225,7 +232,10 @@ export async function startCommand(
   return EXIT_OK;
 }
 
-export async function stopCommand(io: LifecycleIo): Promise<number> {
+export async function stopCommand(
+  io: LifecycleIo,
+  options: StopCommandOptions = {},
+): Promise<number> {
   const dataDir = resolveDataDir(io.env);
   const lock = await inspectInstanceLock(dataDir);
 
@@ -241,21 +251,39 @@ export async function stopCommand(io: LifecycleIo): Promise<number> {
 
   const pid = lock.record?.pid ?? null;
 
-  if (!(await requestShutdown(dataDir))) {
+  if (!(await (options.requestShutdown ?? requestShutdown)(dataDir))) {
     io.stderr("[larness] the server is running but its IPC endpoint is unreachable.\n");
     io.stderr(`[larness] pid ${pid ?? "unknown"}; data ${dataDir}\n`);
     io.stderr("[larness] no signal was sent and the lock was left untouched.\n");
     return EXIT_FAILURE;
   }
 
+  const isAlive = options.isAlive ?? isProcessAlive;
+  const selfPid = options.selfPid ?? process.pid;
+  const timeoutMs = options.stopTimeoutMs ?? STOP_TIMEOUT_MS;
   const stopped = await waitUntil(async () => {
     const current = await inspectInstanceLock(dataDir);
-    return current === null || !current.alive;
-  }, STOP_TIMEOUT_MS);
+
+    if (current?.alive === true) return false;
+    if (pid === null || pid === selfPid) return true;
+
+    return !isAlive(pid);
+  }, timeoutMs);
 
   if (!stopped) {
-    io.stderr(`[larness] the server did not stop within ${STOP_TIMEOUT_MS / 1_000}s.\n`);
-    io.stderr(`[larness] pid ${pid ?? "unknown"}; it may still be running.\n`);
+    const current = await inspectInstanceLock(dataDir);
+
+    if (current?.alive !== true) {
+      io.stderr(
+        `[larness] the server released its lock but pid ${pid ?? "unknown"} is still running.\n`,
+      );
+      io.stderr("[larness] end that process manually before upgrading or starting another.\n");
+      io.stderr("[larness] no signal was sent.\n");
+    } else {
+      io.stderr(`[larness] the server did not stop within ${timeoutMs / 1_000}s.\n`);
+      io.stderr(`[larness] pid ${pid ?? "unknown"}; it may still be running.\n`);
+    }
+
     return EXIT_FAILURE;
   }
 
