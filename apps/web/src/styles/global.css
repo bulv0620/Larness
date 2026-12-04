@@ -181,6 +181,26 @@
     -webkit-app-region: drag;
   }
 
+  /* File-tree drags own the cursor for the whole gesture, including over rows
+     whose own `cursor: pointer` would otherwise win. */
+  [data-file-drag="move"],
+  [data-file-drag="move"] * {
+    cursor: grabbing !important;
+  }
+
+  [data-file-drag="no-drop"],
+  [data-file-drag="no-drop"] * {
+    cursor: no-drop !important;
+  }
+
+  /* Dropping into the workspace root has no row to tint, so the tree panel
+     itself carries the dashed edge cue. */
+  [data-file-drop-root="true"] {
+    outline: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    outline-offset: -4px;
+    border-radius: 8px;
+  }
+
   .toast-slide-in {
     animation: toast-slide-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
   }

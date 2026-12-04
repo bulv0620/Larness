@@ -14,5 +14,8 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     css: false,
     restoreMocks: true,
+    // DOM-heavy files peak around 400 MB per fork; the default core-sized pool
+    // exhausted memory on a 10-core machine and aborted a worker with SIGABRT.
+    maxWorkers: 4,
   },
 });

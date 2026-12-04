@@ -1,38 +1,88 @@
 import { describe, expect, it } from "vitest";
-import { dropDestination, dropPath } from "./dragTargets";
+import { checkDrop, dropPath } from "./dragTargets";
 
 const note = { path: "folder/note.txt", directory: false };
 const folder = { path: "folder", directory: true };
 const readme = { path: "readme.md", directory: false };
 
-describe("dropDestination", () => {
+describe("checkDrop", () => {
   it("drops a file into the folder under the pointer", () => {
-    expect(dropDestination(note, { path: "target", directory: true })).toBe("target");
+    expect(checkDrop(note, { path: "target", directory: true })).toEqual({
+      kind: "move",
+      destination: "target",
+      folder: "target",
+    });
   });
 
   it("treats a file row as its parent folder", () => {
-    expect(dropDestination(note, { path: "target/readme.md", directory: false })).toBe("target");
+    expect(checkDrop(note, { path: "target/readme.md", directory: false })).toEqual({
+      kind: "move",
+      destination: "target",
+      folder: "target",
+    });
   });
 
   it("drops into the workspace root on blank space", () => {
-    expect(dropDestination(note, null)).toBe(".");
+    expect(checkDrop(note, null)).toEqual({
+      kind: "move",
+      destination: ".",
+      folder: null,
+    });
   });
 
-  it("ignores a drop on the current parent folder", () => {
-    expect(dropDestination(note, folder)).toBeNull();
-    expect(dropDestination({ path: "note.txt", directory: false }, readme)).toBeNull();
-    expect(dropDestination({ path: "note.txt", directory: false }, null)).toBeNull();
+  it("reports the current parent as a no-op, not as a refusal", () => {
+    expect(checkDrop(note, folder)).toEqual({
+      kind: "same",
+      destination: "folder",
+      folder: "folder",
+    });
+    expect(checkDrop({ path: "note.txt", directory: false }, readme)).toEqual({
+      kind: "same",
+      destination: ".",
+      folder: null,
+    });
+    expect(checkDrop({ path: "note.txt", directory: false }, null)).toEqual({
+      kind: "same",
+      destination: ".",
+      folder: null,
+    });
   });
 
-  it("rejects dropping a folder into itself or a descendant", () => {
-    expect(dropDestination(folder, folder)).toBeNull();
-    expect(dropDestination(folder, { path: "folder/sub", directory: true })).toBeNull();
-    expect(dropDestination(folder, { path: "folder/sub/note.txt", directory: false })).toBeNull();
+  it("refuses dropping a folder into itself or a descendant", () => {
+    expect(checkDrop(folder, folder)).toEqual({
+      kind: "invalid",
+      destination: "folder",
+      folder: "folder",
+    });
+    expect(checkDrop(folder, { path: "folder/sub", directory: true })).toEqual({
+      kind: "invalid",
+      destination: "folder/sub",
+      folder: "folder/sub",
+    });
+    expect(checkDrop(folder, { path: "folder/sub/note.txt", directory: false })).toEqual({
+      kind: "invalid",
+      destination: "folder/sub",
+      folder: "folder/sub",
+    });
   });
 
   it("still allows moving a folder sideways", () => {
-    expect(dropDestination(folder, { path: "target", directory: true })).toBe("target");
-    expect(dropDestination({ path: "folder/sub", directory: true }, null)).toBe(".");
+    expect(checkDrop(folder, { path: "target", directory: true })).toEqual({
+      kind: "move",
+      destination: "target",
+      folder: "target",
+    });
+    expect(checkDrop({ path: "folder/sub", directory: true }, null)).toEqual({
+      kind: "move",
+      destination: ".",
+      folder: null,
+    });
+  });
+
+  it("does not treat a sibling whose name shares the prefix as a descendant", () => {
+    expect(
+      checkDrop({ path: "folder", directory: true }, { path: "folder-2", directory: true }),
+    ).toEqual({ kind: "move", destination: "folder-2", folder: "folder-2" });
   });
 });
 

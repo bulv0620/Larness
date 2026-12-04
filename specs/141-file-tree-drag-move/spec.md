@@ -98,9 +98,9 @@ Then 不进入拖拽，也不发第二个写请求
 
 - REST / 共享 schema / 数据库 / 事件 / 配置：**无变更**。拖放只调用现有 `POST /api/files/actions`（`move` / `moveDirectory`）与现有 `GET /api/files`（读取文件内容版本）。
 - Web 新增：
-  - `apps/web/src/features/files/dragTargets.ts`：纯函数落点判定（`dropDestination` / `dropPath`），由组件与单测共用。
-  - `apps/web/src/features/files/useFileDragMove.ts`：指针拖拽状态机（4px 阈值、悬停展开、边缘自动滚动、Esc 取消、点击抑制）。
-  - 行上新增 `data-entry-version` 供拖拽读取目录版本；`Directory` 增加来源 / 落点两个展示属性。
+  - `apps/web/src/features/files/dragTargets.ts`：纯函数落点判定（`checkDrop` 区分 `move` / `same` / `invalid`，`dropPath`），由组件与单测共用。
+  - `apps/web/src/features/files/useFileDragMove.ts`：指针拖拽状态机（4px 阈值、拖影、落点 / 拒绝态、500ms 悬停展开、渐进边缘滚动、Esc 取消、点击抑制、live region 文本）。第二轮重做见第 10 节。
+  - 行上新增 `data-entry-version`（目录版本）与 `data-drag-target` / `data-drag-hover`（拖拽展示态）；面板在根目录落点时带 `data-file-drop-root`；光标状态写在 `documentElement` 的 `data-file-drag`。
 - 契约文档：无接口变化，不新增契约条目；行为说明写在本规格与 [076](../076-file-explorer/spec.md) 的现状描述之外，不改 076 已验收文本。
 
 ## 6. 安全、权限与审计
@@ -141,6 +141,7 @@ Then 不进入拖拽，也不发第二个写请求
   - 既有右键「移动…」用例保持通过（共用实现）。
 - 门禁：改动文件 `biome check`、`@larness/web` typecheck、`pnpm check`、`pnpm build`。
 - 说明：happy-dom 无布局几何，边缘自动滚动的真实滚动效果不在单测覆盖；该点由实现审阅与实机观感确认，验收记录中如实写明。
+- 第二轮新增用例：拖影存在 / 文案 / 释放后清理、目标整行染色与 `FolderInput` 图标、文件行 ring + 父目录染色、空白区根提示、拒绝态 `no-drop` 与无请求；`checkDrop` 的 `same` / `invalid` / 前缀同名目录（`folder` 与 `folder-2`）区分。
 
 ## 9. 完成定义
 
@@ -148,3 +149,33 @@ Then 不进入拖拽，也不发第二个写请求
 - [x] `tasks.md`、`specs/README.md`、`ROADMAP.md`、`STATUS.md` 已更新；
 - [x] `pnpm check` 退出码 0、`pnpm build` 通过；
 - [x] 未跑项目（E2E、真实浏览器观感、Windows / Ubuntu）在验收记录中如实写明。
+
+## 10. 拖拽手感重做（2026-12-04 第二轮）
+
+> 用户反馈「拖动感受明显是有问题的」，要求参考网上的文件树拖拽实现重做一版。落点规则与后端动作不变，只重做反馈与手感。
+
+### 10.1 参考与取舍
+
+- [Atlassian pragmatic-drag-and-drop 树形指南](https://github.com/atlassian/pragmatic-drag-and-drop/blob/fca9d45a/packages/documentation/constellation/08-design-guidelines/index.mdx)：`combine` 用整行边框表示落点、折叠项悬停 500ms 自动展开（且拖拽结束后保持展开）、拖拽结束后被移动项必须可见。
+- [react-arborist v4.0.1](https://www.usmartcloud.com/jameskerr/react-arborist/releases)：拖拽预览不能落后于指针，hover 最多每动画帧一次，只重渲染落点高亮的行。
+- [文件树落点的一次真实实践（omnigent PR #9942）](https://github.com/omnigent-ai/omnigent/pull/9942)：用「整行染色 + 图标换成接收图标」表达取件夹（Finder 式），而不是发丝级 ring；折叠目录约 1s 弹簧展开；用 live region 播报落点。该实现同时删掉了浮动标签，但那是拖系统文件（已有原生拖影）的场景；本切片拖动的是应用内行，仍需自绘预览。
+- [Drag/Drop 交互设计参考](https://github.com/aiocean/claude-plugins/blob/main/plugins/aio-design-system/skills/aio-uiux/references/08-interaction-design/07-drag-drop-gestures.md)：需要「跟随指针的半透明预览」「grab / grabbing 光标」「拒绝态」三种状态。
+
+### 10.2 本切片新增的反馈
+
+- G-9：拖动超过阈值后出现**跟随指针的拖影**（行克隆：图标 + 名称，卡片化、半透明、带阴影），下方一行小字说明当前结果（`移动到 <目标>` / `已经在 <目标>` / `不能放在这里` / `松开取消`）；拖影 `pointer-events: none`，不参与命中。
+- G-10：落点用**整行染色**（`bg-accent-soft` + inset ring）并以 `FolderInput` 图标替换目标文件夹图标；落在文件行时该行加细 ring、其父目录整行染色，使「文件行 = 父目录」可见。
+- G-11：拒绝态（拖入自身或后代）用 danger ring + `no-drop` 光标；拖回当前父目录为中性态，不染色也不发请求。
+- G-12：工作区根没有行可染色，改为在文件面板上画虚线强调边（`data-file-drop-root`）。
+- G-13：整段手势共用 `grabbing` 光标（按钮自己的 `cursor: pointer` 不会盖掉），拖拽期间临时移除行 `title` 避免原生 tooltip 弹出。
+- G-14：每帧用 `elementFromPoint` 重新判定落点，滚轮滚动、边缘自动滚动或弹簧展开导致列表在指针下移动时高亮不会错位；自动滚动按距边缘的距离渐进加速（32px 触发区，最高 18px/帧）。
+- G-15：弹簧展开 500ms（原 600ms）；展开后保持展开（Finder / Atlassian 指南一致）。
+- G-16：新增 `role="status"` live region 播报落点，读屏用户也能听到「移动到 …」。
+- G-17：拖拽结束后 250ms 内的 click / dblclick 一并吞掉（不只是第一个 click），避免拖完立刻双击误开文件。
+- G-18：触摸指针不启动移动拖拽，避免与列表滚动冲突（应用为桌面范围）。
+
+### 10.3 非目标（本轮）
+
+- 不改为 HTML5 `draggable` / 原生拖影：行是 `<button>`，Safari 对按钮发起原生拖拽不可靠，且现有组件测试基于 pointer 事件。
+- 不做拖起时自动折叠来源子树（Atlassian 建议），因为取消拖拽后用户的展开状态已被改变；改为来源行与后代降透明度。
+- 不做同级插入排序、多选拖动、跨项目拖动。

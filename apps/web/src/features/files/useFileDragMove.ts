@@ -1,13 +1,15 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { type DragEntry, dropDestination, dropPath } from "./dragTargets";
+import { checkDrop, type DragEntry, type DropCheck, dropPath } from "./dragTargets";
 
 /** Pointer travel before a press becomes a drag instead of a click. */
 const THRESHOLD = 4;
 /** How long a collapsed folder must stay under the pointer before it opens. */
-const EXPAND_DELAY = 600;
-/** Distance from the panel edge that starts auto-scrolling, and its speed. */
-const SCROLL_EDGE = 24;
-const SCROLL_STEP = 12;
+const EXPAND_DELAY = 500;
+/** Distance from the panel edge that starts auto-scrolling, and the top speed. */
+const SCROLL_EDGE = 32;
+const SCROLL_MAX = 18;
+/** Clicks this soon after a drag ended are the tail of the gesture, not intent. */
+const CLICK_GUARD = 250;
 
 export interface DragSource extends DragEntry {
   /** Folder entry version; files read their content version when dropped. */
@@ -22,22 +24,107 @@ export interface DragMoveOptions {
   move: (source: DragSource, path: string) => void;
 }
 
+export type DragPhase = DropCheck["kind"] | "outside";
+
 export interface DragMoveState {
   source: string;
-  /** Folder that would receive the entry, for the drop ring. */
+  /** Folder row to paint as the drop target, or null for the workspace root. */
+  target: string | null;
+  /** File row under the pointer when the target is its parent folder. */
+  hover: string | null;
+  /** Destination folder, "." for the workspace root; only set while dropping is possible. */
   destination: string | null;
+  phase: DragPhase;
+  /** Short description of the gesture, also used as the live-region announcement. */
+  hint: string;
 }
 
-interface Drop {
-  row: HTMLElement | null;
+interface Live {
+  phase: DragPhase;
+  target: string | null;
+  hover: string | null;
   destination: string | null;
+  hint: string;
+}
+
+interface Drag {
+  pointerId: number;
+  source: DragSource;
+  row: HTMLElement;
+  x: number;
+  y: number;
+  startX: number;
+  startY: number;
+  moved: boolean;
+  live: Live;
+  ghost: HTMLElement | null;
+  hint: HTMLElement | null;
+  ghostWidth: number;
+  ghostHeight: number;
+}
+
+function sameLive(left: Live, right: Live) {
+  return (
+    left.phase === right.phase &&
+    left.target === right.target &&
+    left.hover === right.hover &&
+    left.destination === right.destination &&
+    left.hint === right.hint
+  );
+}
+
+/**
+ * The floating preview that follows the pointer. Cloning the row keeps its
+ * icon and label; the row classes are overridden so the clone reads as a card
+ * instead of a tree row, and every interactive/data attribute is dropped so the
+ * clone can never be picked up by the tree's own hit testing.
+ */
+function createGhost(row: HTMLElement) {
+  const ghost = document.createElement("div");
+  ghost.dataset.fileDragGhost = "true";
+  ghost.setAttribute("aria-hidden", "true");
+  ghost.style.cssText =
+    "position:fixed;left:0;top:0;z-index:900;pointer-events:none;display:flex;flex-direction:column;gap:3px;will-change:transform;";
+  const card = row.cloneNode(true) as HTMLElement;
+  for (const name of [
+    "data-file-path",
+    "data-parent-path",
+    "data-entry-version",
+    "data-drag-target",
+    "data-drag-hover",
+    "aria-label",
+    "aria-expanded",
+    "aria-current",
+    "title",
+  ])
+    card.removeAttribute(name);
+  card.tabIndex = -1;
+  card.draggable = false;
+  card.style.height = "auto";
+  card.style.width = "max-content";
+  card.style.maxWidth = "240px";
+  card.style.padding = "5px 12px 5px 10px";
+  card.style.borderRadius = "9px";
+  card.style.border = "1px solid var(--line)";
+  card.style.background = "var(--surface)";
+  card.style.boxShadow = "0 12px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.1)";
+  card.style.color = "var(--ink)";
+  card.style.opacity = "0.92";
+  // A pill under the card, so the hint stays readable over any background.
+  const hint = document.createElement("span");
+  hint.style.cssText =
+    "padding:1px 6px;font-size:10.5px;line-height:1.35;color:var(--ink-3);background:var(--surface);border:1px solid var(--line);border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;box-shadow:0 2px 6px rgba(0,0,0,0.08);";
+  ghost.append(card, hint);
+  document.body.append(ghost);
+  return { ghost, hint };
 }
 
 /**
  * Drag a tree row onto a folder to move it. Pointer events (not HTML5 drag) keep
- * button rows working in Safari and match the project list's reorder gesture:
- * a 4px threshold separates a drag from a click, the click that follows a drag
- * is swallowed, and the row under the pointer decides the destination.
+ * button rows working in Safari and match the project list's reorder gesture.
+ * Feedback follows what Finder and VS Code do: a floating preview under the
+ * pointer, a full-row tint on the receiving folder, a no-drop cursor on refused
+ * targets, a 500 ms spring-load for collapsed folders and edge auto-scroll.
  */
 export function useFileDragMove(
   tree: RefObject<HTMLElement | null>,
@@ -51,21 +138,14 @@ export function useFileDragMove(
     const fieldset = tree.current;
     if (!fieldset) return;
     const panel = fieldset.closest<HTMLElement>("[data-file-tree-scroll]");
-    let drag: {
-      pointerId: number;
-      source: DragSource;
-      x: number;
-      y: number;
-      startX: number;
-      startY: number;
-      moved: boolean;
-      destination: string | null;
-    } | null = null;
+    let drag: Drag | null = null;
     let expandTimer: ReturnType<typeof setTimeout> | undefined;
     let expandPath: string | null = null;
     let frame: number | undefined;
     let bodyUserSelect = "";
-    let suppressClick = false;
+    let clickGuardUntil = 0;
+    let stopped = false;
+    const titles: Array<[HTMLElement, string]> = [];
 
     const rowOf = (target: EventTarget | null) => {
       const element =
@@ -79,40 +159,61 @@ export function useFileDragMove(
       expandPath = null;
     };
 
-    const resolve = (target: EventTarget | null): Drop | null => {
-      if (!drag) return null;
-      const row = rowOf(target);
-      if (!row) {
-        if (!(target instanceof Element)) return null;
-        // Blank tree space means the workspace root; the toolbar and anything
-        // outside the panel cancel the drop instead.
-        const blank =
-          fieldset.contains(target) ||
-          (panel?.contains(target) === true && target.closest('[role="toolbar"]') === null);
-        return blank ? { row: null, destination: dropDestination(drag.source, null) } : null;
+    const hideTitles = () => {
+      for (const element of fieldset.querySelectorAll<HTMLElement>("[title]")) {
+        titles.push([element, element.getAttribute("title") ?? ""]);
+        element.removeAttribute("title");
       }
-      const path = row.dataset.filePath ?? "";
-      if (!path) return null;
-      return {
-        row,
-        destination: dropDestination(drag.source, {
-          path,
-          directory: row.hasAttribute("aria-expanded"),
-        }),
-      };
     };
 
-    const apply = (drop: Drop | null) => {
-      if (!drag) return;
-      const destination = drop?.destination ?? null;
-      if (destination !== drag.destination) {
-        drag.destination = destination;
-        setState({ source: drag.source.path, destination });
+    const restoreTitles = () => {
+      for (const [element, value] of titles.splice(0))
+        if (element.isConnected) element.setAttribute("title", value);
+    };
+
+    const measure = () => {
+      if (!drag?.ghost) return;
+      const rect = drag.ghost.getBoundingClientRect();
+      drag.ghostWidth = rect.width || drag.ghost.offsetWidth || 0;
+      drag.ghostHeight = rect.height || drag.ghost.offsetHeight || 0;
+    };
+
+    const place = () => {
+      if (!drag?.ghost) return;
+      const width = drag.ghostWidth;
+      const height = drag.ghostHeight;
+      const left = Math.max(8, Math.min(drag.x + 14, window.innerWidth - width - 8));
+      const top = Math.max(8, Math.min(drag.y + 12, window.innerHeight - height - 8));
+      drag.ghost.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    };
+
+    const resolve = (
+      target: EventTarget | null,
+    ): { check: DropCheck | null; row: HTMLElement | null; hover: string | null } => {
+      if (!drag) return { check: null, row: null, hover: null };
+      const row = rowOf(target);
+      if (row) {
+        const path = row.dataset.filePath ?? "";
+        if (!path) return { check: null, row: null, hover: null };
+        return {
+          check: checkDrop(drag.source, { path, directory: row.hasAttribute("aria-expanded") }),
+          row,
+          hover: path,
+        };
       }
-      const row = drop?.row ?? null;
+      if (!(target instanceof Element)) return { check: null, row: null, hover: null };
+      // Blank tree space means the workspace root; the toolbar and anything
+      // outside the panel cancel the drop instead.
+      const blank =
+        fieldset.contains(target) ||
+        (panel?.contains(target) === true && target.closest('[role="toolbar"]') === null);
+      return { check: blank ? checkDrop(drag.source, null) : null, row: null, hover: null };
+    };
+
+    const considerExpand = (row: HTMLElement | null, next: Live) => {
       const path = row?.dataset.filePath ?? null;
       const expandable =
-        destination !== null &&
+        next.phase === "move" &&
         path !== null &&
         row?.getAttribute("aria-expanded") === "false" &&
         !live.current.isExpanded(path)
@@ -126,32 +227,66 @@ export function useFileDragMove(
         expandTimer = undefined;
         const target = expandPath;
         expandPath = null;
+        // Spring-loaded folders stay open after the drag, like Finder.
         if (drag && target !== null && !live.current.isExpanded(target))
           live.current.expand(target);
       }, EXPAND_DELAY);
     };
 
-    const startScroll = () => {
-      // Scroll only a panel that can actually scroll; short trees stay idle.
-      if (!panel || panel.scrollHeight <= panel.clientHeight) return;
-      const tick = () => {
-        frame = undefined;
-        if (!drag?.moved || !panel) return;
-        const rect = panel.getBoundingClientRect();
-        const delta =
-          drag.y < rect.top + SCROLL_EDGE
-            ? -SCROLL_STEP
-            : drag.y > rect.bottom - SCROLL_EDGE
-              ? SCROLL_STEP
-              : 0;
-        if (delta !== 0) {
-          panel.scrollTop += delta;
-          if (typeof document.elementFromPoint === "function")
-            apply(resolve(document.elementFromPoint(drag.x, drag.y)));
-        }
-        frame = requestAnimationFrame(tick);
-      };
-      frame = requestAnimationFrame(tick);
+    const apply = (check: DropCheck | null, hover: string | null) => {
+      if (!drag) return;
+      const label = check?.destination === "." ? "工作区根目录" : (check?.destination ?? "");
+      // Pressing a row and moving 4px leaves the pointer over the row itself.
+      // That is the start of the gesture, not a refused drop.
+      const overSource = hover !== null && hover === drag.source.path;
+      let next: Live;
+      if (!check)
+        next = { phase: "outside", target: null, hover: null, destination: null, hint: "松开取消" };
+      else if (overSource)
+        next = {
+          phase: "outside",
+          target: null,
+          hover: null,
+          destination: null,
+          hint: "拖动到文件夹",
+        };
+      else if (check.kind === "move")
+        next = {
+          phase: "move",
+          target: check.folder,
+          hover: check.folder !== hover ? hover : null,
+          destination: check.destination,
+          hint: `移动到 ${label}`,
+        };
+      else if (check.kind === "same")
+        next = {
+          phase: "same",
+          target: null,
+          hover: null,
+          destination: null,
+          hint: `已经在 ${label}`,
+        };
+      else
+        next = {
+          phase: "invalid",
+          target: check.folder,
+          hover: null,
+          destination: null,
+          hint: "不能放在这里",
+        };
+      if (sameLive(drag.live, next)) return;
+      if (drag.hint && drag.live.hint !== next.hint) {
+        drag.hint.textContent = next.hint;
+        measure();
+        place();
+      }
+      drag.live = next;
+      if (panel) {
+        if (next.phase === "move" && next.destination === ".") panel.dataset.fileDropRoot = "true";
+        else delete panel.dataset.fileDropRoot;
+      }
+      document.documentElement.dataset.fileDrag = next.phase === "invalid" ? "no-drop" : "move";
+      if (!stopped) setState({ source: drag.source.path, ...next });
     };
 
     const teardown = () => {
@@ -163,60 +298,120 @@ export function useFileDragMove(
       document.removeEventListener("pointercancel", onCancel);
       document.removeEventListener("keydown", onKey, true);
       window.removeEventListener("blur", onCancel);
-      if (drag?.moved) document.body.style.userSelect = bodyUserSelect;
+      if (drag?.moved) {
+        document.body.style.userSelect = bodyUserSelect;
+        delete document.documentElement.dataset.fileDrag;
+        if (panel) delete panel.dataset.fileDropRoot;
+        drag.ghost?.remove();
+        restoreTitles();
+      }
       drag = null;
     };
 
     const finish = () => {
+      if (drag?.moved) clickGuardUntil = performance.now() + CLICK_GUARD;
       teardown();
-      setState(null);
+      if (!stopped) setState(null);
     };
 
-    const onMove = (event: PointerEvent) => {
+    const startScroll = () => {
+      const tick = () => {
+        frame = undefined;
+        if (!drag) return;
+        // Retarget from the live layout every frame: the list can move under a
+        // still pointer through auto-scroll, a wheel, or a folder springing open.
+        const point =
+          typeof document.elementFromPoint === "function"
+            ? document.elementFromPoint(drag.x, drag.y)
+            : null;
+        if (point && panel?.contains(point)) {
+          const { check, row, hover } = resolve(point);
+          apply(check, hover);
+          considerExpand(row, drag.live);
+        }
+        if (panel && panel.scrollHeight > panel.clientHeight) {
+          const rect = panel.getBoundingClientRect();
+          const distance =
+            drag.y < rect.top + SCROLL_EDGE
+              ? drag.y - rect.top
+              : drag.y > rect.bottom - SCROLL_EDGE
+                ? rect.bottom - drag.y
+                : null;
+          if (distance !== null) {
+            // Speed ramps up as the pointer gets closer to the edge.
+            const intensity = Math.min(1, Math.max(0, 1 - Math.abs(distance) / SCROLL_EDGE));
+            panel.scrollTop +=
+              Math.max(1, Math.ceil(SCROLL_MAX * intensity)) * (distance < 0 ? -1 : 1);
+          }
+        }
+        frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    };
+
+    const begin = () => {
+      if (!drag) return;
+      drag.moved = true;
+      bodyUserSelect = document.body.style.userSelect;
+      document.body.style.userSelect = "none";
+      window.getSelection?.()?.removeAllRanges?.();
+      hideTitles();
+      const { ghost, hint } = createGhost(drag.row);
+      drag.ghost = ghost;
+      drag.hint = hint;
+      measure();
+      place();
+      document.documentElement.dataset.fileDrag = "move";
+      startScroll();
+    };
+
+    function onMove(event: PointerEvent) {
       if (!drag || event.pointerId !== drag.pointerId) return;
       drag.x = event.clientX;
       drag.y = event.clientY;
       if (!drag.moved) {
         if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < THRESHOLD)
           return;
-        drag.moved = true;
-        bodyUserSelect = document.body.style.userSelect;
-        document.body.style.userSelect = "none";
-        startScroll();
+        begin();
       }
-      apply(resolve(event.target));
-    };
+      place();
+      const { check, row, hover } = resolve(event.target);
+      apply(check, hover);
+      considerExpand(row, drag.live);
+    }
 
-    const onUp = (event: PointerEvent) => {
+    function onUp(event: PointerEvent) {
       if (!drag || event.pointerId !== drag.pointerId) return;
       const current = drag;
-      const drop = current.moved ? resolve(event.target) : null;
-      if (drop) apply(drop);
+      if (current.moved) {
+        const { check, hover } = resolve(event.target);
+        apply(check, hover);
+      }
+      const destination = current.live.phase === "move" ? current.live.destination : null;
+      const moved = current.moved;
       teardown();
-      setState(null);
-      if (!current.moved) return;
-      suppressClick = true;
-      setTimeout(() => {
-        suppressClick = false;
-      }, 0);
-      if (drop?.destination != null)
-        live.current.move(current.source, dropPath(current.source, drop.destination));
-    };
+      if (!stopped) setState(null);
+      if (!moved) return;
+      clickGuardUntil = performance.now() + CLICK_GUARD;
+      if (destination !== null)
+        live.current.move(current.source, dropPath(current.source, destination));
+    }
 
     const onCancel = () => {
       if (drag) finish();
     };
 
-    const onKey = (event: KeyboardEvent) => {
+    function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape" || !drag) return;
       event.preventDefault();
       event.stopPropagation();
       finish();
-    };
+    }
 
     const down = (event: PointerEvent) => {
-      if (drag || suppressClick) return;
-      if (event.button !== 0 || !live.current.enabled()) return;
+      if (drag || performance.now() < clickGuardUntil) return;
+      if (event.button !== 0 || event.pointerType === "touch") return;
+      if (!live.current.enabled()) return;
       const row = rowOf(event.target);
       const path = row?.dataset.filePath;
       if (!row || !path) return;
@@ -227,12 +422,17 @@ export function useFileDragMove(
       drag = {
         pointerId: event.pointerId,
         source: { path, directory, version },
+        row,
         x: event.clientX,
         y: event.clientY,
         startX: event.clientX,
         startY: event.clientY,
         moved: false,
-        destination: null,
+        live: { phase: "outside", target: null, hover: null, destination: null, hint: "" },
+        ghost: null,
+        hint: null,
+        ghostWidth: 0,
+        ghostHeight: 0,
       };
       document.addEventListener("pointermove", onMove);
       document.addEventListener("pointerup", onUp);
@@ -242,19 +442,27 @@ export function useFileDragMove(
       window.addEventListener("blur", onCancel);
     };
 
-    const swallowClick = (event: MouseEvent) => {
-      if (!suppressClick) return;
-      suppressClick = false;
+    const swallowGesture = (event: MouseEvent) => {
+      if (performance.now() >= clickGuardUntil) return;
       event.stopPropagation();
       event.preventDefault();
     };
 
+    const preventNativeDrag = (event: DragEvent) => {
+      if (rowOf(event.target)) event.preventDefault();
+    };
+
     fieldset.addEventListener("pointerdown", down);
-    fieldset.addEventListener("click", swallowClick, true);
+    fieldset.addEventListener("click", swallowGesture, true);
+    fieldset.addEventListener("dblclick", swallowGesture, true);
+    fieldset.addEventListener("dragstart", preventNativeDrag);
     return () => {
+      stopped = true;
       teardown();
       fieldset.removeEventListener("pointerdown", down);
-      fieldset.removeEventListener("click", swallowClick, true);
+      fieldset.removeEventListener("click", swallowGesture, true);
+      fieldset.removeEventListener("dblclick", swallowGesture, true);
+      fieldset.removeEventListener("dragstart", preventNativeDrag);
     };
   }, [tree]);
 

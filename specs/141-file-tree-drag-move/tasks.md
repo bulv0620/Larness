@@ -70,3 +70,14 @@
 - 未覆盖：边缘自动滚动只有代码路径确认——`happy-dom` 无布局几何，单测里 `scrollHeight <= clientHeight` 直接跳过 rAF；真实面板溢出时才启动，需实机确认速度与触发距离（上下 24px、每帧 12px）。
 - 环境噪声：首次全量 `pnpm check` 时 web 的 worker 在本文件上 `SIGABRT`（68 个隔离 worker 并行），单文件与二次全量均通过；原因未定位，按既有脆用例记录，不据此宣称实现无误。
 - 复用确认：拖放与「移动…」对话框共用 `moveEntry`（内容版本、草稿冲突、幂等键重试、Tab / 草稿迁移、展开状态重映射、定位与 `fileError` 文案完全相同）；移动成功后先把对话框关掉再刷新目录，避免关闭中的弹窗被重取结果重渲染。
+
+## 拖拽手感重做（2026-12-04 第二轮）
+
+> 用户反馈「拖动感受明显是有问题的」，要求参考网上的文件树拖拽实现重做一版。规格见 [spec 第 10 节](spec.md#10-拖拽手感重做2026-12-04-第二轮)。落点规则、后端动作与右键「移动…」不变。
+
+- 反馈补齐：跟随指针的拖影（克隆行 → 卡片 + 结果小字）、落点文件夹整行染色 + `FolderInput` 图标、文件行细 ring、root 虚线边、拒绝态 danger ring + `no-drop` 光标、全手势 `grabbing` 光标、`role="status"` 播报、来源行与后代降透明度。
+- 手感修正：弹簧展开 600→500ms；自动滚动改为距边缘渐进加速（32px 区、最高 18px/帧）；每帧 `elementFromPoint` 重判落点（滚轮 / 自动滚动 / 展开导致列表移动时不再错位）；拖拽期间移除行 `title`；结束后 250ms 内的 click / dblclick 全部吞掉；触摸指针不启动移动拖拽。
+- 红：`dragTargets.test.ts` 缺 `checkDrop`；`FileTreePanel.test.tsx` 中断言 `data-drag-target` / `data-drag-hover` / 拖影节点 / `FolderInput` / `data-file-drop-root` / `data-file-drag` 全部失败（实现前这些属性与节点不存在），`hint` 文案为空。绿：`dragTargets.test.ts` 8/8（新增 `same` / `invalid` 区分与 `folder` / `folder-2` 前缀反例）；`FileTreePanel.test.tsx` 21/21（新增断言并入既有拖放用例，未增加渲染次数）。
+- 门禁：`pnpm check` 退出码 0（biome 879 文件；web 68 文件 / 484 项；agent 8 文件 / 80 通过 + 1 跳过；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。
+- 环境修正（超出功能范围，仅让冻结门禁可跑）：这台 10 核机器的默认 fork 池在满并发下总 RSS 约 4.5 GB，`FileTreePanel` 的 worker 在跑到第 15 项左右被系统内存拒绝（`FATAL ERROR: Reached heap limit` / `SIGABRT`）。改动前的同一提交在本机也能复现（2 次中 1 次失败），提高 `--max-old-space-size` 无效，`--maxWorkers=8` / `6` / `4` 均稳定。已在 `apps/web/vitest.config.ts` 设 `maxWorkers: 4`（套件 6.4s → 7.9s）。
+- 未跑：Demo / auth / prod E2E、真实浏览器与触控板实机、Windows / Ubuntu。拖影跟手程度、自动滚动速度、弹簧展开时机仍需实机观感确认；`happy-dom` 无布局与 `elementFromPoint`（恒返回 `null`），逐帧重判落点只有代码路径确认。

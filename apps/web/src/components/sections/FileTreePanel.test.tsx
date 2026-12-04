@@ -533,8 +533,27 @@ it("moves a file into the folder it is dropped on", async () => {
 
   press(source);
   dragTo(target);
+
+  // Feedback: a floating preview under the pointer, the receiving folder
+  // painted row-wide with its icon swapped, and the source lifted out.
+  const ghost = document.querySelector("[data-file-drag-ghost]");
+  expect(ghost).not.toBeNull();
+  expect(ghost).toHaveTextContent("root.txt");
+  expect(ghost).toHaveAttribute("aria-hidden", "true");
+  expect(target).toHaveAttribute("data-drag-target", "move");
   expect(target.className).toContain("ring-accent/60");
+  expect(target.className).toContain("bg-accent-soft");
+  expect(target.querySelector("svg.lucide-folder-input")).not.toBeNull();
+  expect(source.className).toContain("opacity-40");
+  expect(document.documentElement.dataset.fileDrag).toBe("move");
+  expect(screen.getByTestId("file-drag-status")).toHaveTextContent("移动到 folder");
+
   await act(async () => release(target));
+  expect(document.querySelector("[data-file-drag-ghost]")).toBeNull();
+  expect(document.documentElement.dataset.fileDrag).toBeUndefined();
+  expect(screen.getByRole("button", { name: "目录 folder" })).not.toHaveAttribute(
+    "data-drag-target",
+  );
 
   expect(vi.mocked(api.readFile)).toHaveBeenCalledWith({ projectId: "p1" }, "root.txt");
   expect(vi.mocked(api.applyFileAction)).toHaveBeenCalledWith(
@@ -576,6 +595,16 @@ it("drops a file held over another file row into that file's folder", async () =
 
   press(source);
   dragTo(target);
+
+  // The row under the pointer is outlined; a file row means the workspace
+  // root here, so the panel itself carries the dashed cue.
+  expect(target).toHaveAttribute("data-drag-hover", "true");
+  expect(document.querySelector("[data-file-tree-scroll]")).toHaveAttribute(
+    "data-file-drop-root",
+    "true",
+  );
+  expect(screen.getByTestId("file-drag-status")).toHaveTextContent("移动到 工作区根目录");
+
   await act(async () => release(target));
 
   expect(vi.mocked(api.applyFileAction)).toHaveBeenCalledWith(
@@ -654,7 +683,10 @@ it("drops a dragged file on the blank tree area into the workspace root", async 
 
   press(source);
   dragTo(panel);
+  expect(panel).toHaveAttribute("data-file-drop-root", "true");
+  expect(screen.getByTestId("file-drag-status")).toHaveTextContent("移动到 工作区根目录");
   await act(async () => release(panel));
+  expect(panel).not.toHaveAttribute("data-file-drop-root");
 
   expect(vi.mocked(api.applyFileAction)).toHaveBeenCalledWith(
     expect.objectContaining({ action: "move", destination: "note.txt" }),
@@ -662,22 +694,32 @@ it("drops a dragged file on the blank tree area into the workspace root", async 
   );
 });
 
-it("refuses to drop an entry on itself and swallows the click", async () => {
-  vi.mocked(api.listDirectory).mockResolvedValue({
+it("refuses to drop a folder into its own subtree and swallows the click", async () => {
+  vi.mocked(api.listDirectory).mockImplementation(async (_scope, path) => ({
     revision,
-    items: [folderEntry],
+    items: path === "folder" ? [nestedEntry] : [folderEntry],
     nextCursor: null,
-  });
+  }));
   render(tree("p1"));
   const row = await screen.findByRole("button", { name: "目录 folder" });
+  fireEvent.click(row);
+  const child = await screen.findByRole("button", { name: "打开文件 note.txt" });
+  expect(row).toHaveAttribute("aria-expanded", "true");
 
   press(row);
-  dragTo(row);
+  dragTo(child);
+
+  expect(row).toHaveAttribute("data-drag-target", "invalid");
+  expect(row.className).toContain("ring-danger/60");
+  expect(document.documentElement.dataset.fileDrag).toBe("no-drop");
+  expect(screen.getByTestId("file-drag-status")).toHaveTextContent("不能放在这里");
+
   release(row);
   fireEvent.click(row);
 
   expect(vi.mocked(api.applyFileAction)).not.toHaveBeenCalled();
-  expect(row).toHaveAttribute("aria-expanded", "false");
+  expect(row).toHaveAttribute("aria-expanded", "true");
+  expect(document.documentElement.dataset.fileDrag).toBeUndefined();
 });
 
 it("still moves a file through the context menu dialog", async () => {
@@ -746,6 +788,8 @@ it("cancels a drag on Escape and when the pointer leaves the panel", async () =>
   dragTo(readme);
   fireEvent.keyDown(document, { key: "Escape" });
   await act(async () => release(readme));
+  expect(document.querySelector("[data-file-drag-ghost]")).toBeNull();
+  expect(document.documentElement.dataset.fileDrag).toBeUndefined();
 
   press(source);
   dragTo(readme);

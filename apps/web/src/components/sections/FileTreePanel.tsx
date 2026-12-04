@@ -7,6 +7,7 @@ import {
   ChevronsDownUp,
   FilePlus2,
   Folder,
+  FolderInput,
   FolderPlus,
   Funnel,
   FunnelX,
@@ -32,7 +33,7 @@ import {
 import { FileTypeIcon } from "@/features/files/FileTypeIcon";
 import { shortenPath } from "@/features/files/pathLabel";
 import { useDeselectOnBlank } from "@/features/files/useDeselectOnBlank";
-import { useFileDragMove } from "@/features/files/useFileDragMove";
+import { type DragPhase, useFileDragMove } from "@/features/files/useFileDragMove";
 import { useFileDrop, useFilePaste } from "@/features/files/useFileDrop";
 import { useFileWatch } from "@/features/files/useFileWatch";
 import { useTransferStore } from "@/features/transfers/store";
@@ -655,6 +656,9 @@ function RealFileTree({
           close={() => setEdit(null)}
         />
       ) : null}
+      <p className="sr-only" role="status" data-testid="file-drag-status">
+        {drag?.hint ?? ""}
+      </p>
       <fieldset ref={tree} aria-label="文件树" className="min-w-0" onKeyDown={handleKeys}>
         <input
           ref={uploadInput}
@@ -682,7 +686,9 @@ function RealFileTree({
           download={download}
           dropTarget={dropTarget}
           dragSource={drag?.source ?? null}
-          dragTarget={drag?.destination ?? null}
+          dragPhase={drag?.phase ?? null}
+          dragTarget={drag?.target ?? null}
+          dragHover={drag?.hover ?? null}
           chat={(path) => {
             const { draft, setDraft } = useComposerStore.getState();
             setDraft(`${draft}${draft && !/\s$/.test(draft) ? " " : ""}${path} `);
@@ -720,7 +726,9 @@ interface DirectoryProps {
   download: (path: string) => void;
   dropTarget: string | null;
   dragSource: string | null;
+  dragPhase: DragPhase | null;
   dragTarget: string | null;
+  dragHover: string | null;
   chat: (path: string) => void;
   open: (path: string) => void;
   reveal: string | null;
@@ -748,7 +756,9 @@ function Directory(props: DirectoryProps) {
     download,
     dropTarget,
     dragSource,
+    dragPhase,
     dragTarget,
+    dragHover,
     chat,
     open,
     reveal,
@@ -819,6 +829,11 @@ function Directory(props: DirectoryProps) {
             data-file-path={entry.path}
             data-parent-path={path}
             data-entry-version={entryVersion}
+            data-drag-target={directory && dragTarget === entry.path ? dragPhase : undefined}
+            data-drag-hover={
+              !directory && dragHover === entry.path && dragPhase === "move" ? "true" : undefined
+            }
+            draggable={false}
             title={entry.path}
             aria-label={directory ? `目录 ${entry.name}` : `打开文件 ${entry.name}`}
             aria-expanded={directory ? isExpanded : undefined}
@@ -829,8 +844,24 @@ function Directory(props: DirectoryProps) {
                 ? "bg-accent-soft font-medium text-ink"
                 : "text-ink-2 hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05]",
               directory && dropTarget === entry.path && "ring-1 ring-inset ring-accent/60",
-              directory && dragTarget === entry.path && "ring-1 ring-inset ring-accent/60",
-              dragSource === entry.path && "opacity-60",
+              // The folder that would receive the entry gets the whole row, not a
+              // hairline: it is the only element telling you where it will land.
+              directory &&
+                dragTarget === entry.path &&
+                dragPhase === "move" &&
+                "bg-accent-soft text-ink ring-1 ring-inset ring-accent/60 hover:bg-accent-soft",
+              directory &&
+                dragTarget === entry.path &&
+                dragPhase === "invalid" &&
+                "ring-1 ring-inset ring-danger/60",
+              // A file row drops into its parent, which is tinted above; outline
+              // the row under the pointer so the gesture still tracks it.
+              !directory &&
+                dragHover === entry.path &&
+                dragPhase === "move" &&
+                "ring-1 ring-inset ring-accent/40",
+              dragSource === entry.path && "opacity-40",
+              dragSource !== null && entry.path.startsWith(`${dragSource}/`) && "opacity-40",
             )}
             style={{ paddingLeft: 6 + depth * 12 }}
             onFocus={() => select(entry.path)}
@@ -843,7 +874,11 @@ function Directory(props: DirectoryProps) {
             {directory ? (
               <>
                 {isExpanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-                <Folder size={13} className="text-warning" />
+                {dragTarget === entry.path && dragPhase === "move" ? (
+                  <FolderInput size={13} className="text-accent" />
+                ) : (
+                  <Folder size={13} className="text-warning" />
+                )}
               </>
             ) : (
               <>

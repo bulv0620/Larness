@@ -5,26 +5,37 @@ export interface DragEntry {
   directory: boolean;
 }
 
-/** A row under the pointer, read from the tree's data attributes. */
-function destinationOf(target: DragEntry | null): string {
-  if (!target) return ".";
-  return target.directory ? target.path : parentPath(target.path);
+/**
+ * What releasing here would do. `folder` is the row that should show the drop
+ * state (`null` for the workspace root, which has no row), `destination` is the
+ * folder path the entry would move into.
+ */
+export type DropCheck = {
+  kind: "move" | "same" | "invalid";
+  destination: string;
+  folder: string | null;
+};
+
+function folderOf(destination: string) {
+  return destination === "." ? null : destination;
 }
 
 /**
- * Destination directory for a drop, or `null` when the drop would do nothing or
- * is impossible: the current parent folder, the dragged folder itself, or one of
- * its descendants.
+ * Classify a drop. A directory row means that folder, a file row means its
+ * parent folder and blank space means the workspace root. Dropping into the
+ * current parent is a no-op; dropping a folder into itself or a descendant is
+ * refused instead of being sent to the server.
  */
-export function dropDestination(source: DragEntry, target: DragEntry | null): string | null {
-  const destination = destinationOf(target);
-  if (destination === parentPath(source.path)) return null;
+export function checkDrop(source: DragEntry, target: DragEntry | null): DropCheck {
+  const destination = target ? (target.directory ? target.path : parentPath(target.path)) : ".";
+  const folder = folderOf(destination);
   if (
     source.directory &&
     (destination === source.path || destination.startsWith(`${source.path}/`))
   )
-    return null;
-  return destination;
+    return { kind: "invalid", destination, folder };
+  if (destination === parentPath(source.path)) return { kind: "same", destination, folder };
+  return { kind: "move", destination, folder };
 }
 
 /** Workspace-relative path the dragged entry takes inside the destination folder. */
