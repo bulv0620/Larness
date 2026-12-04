@@ -34,7 +34,7 @@
 - 交付物：
   - `navigationStore.showIgnoredFiles` + `toggleIgnoredFiles`（persist）；
   - `listDirectory` 第 4 个参数与查询键；
-  - 工具栏按钮：`Eye` / `EyeOff`、`aria-pressed`、中文 `aria-label` / `title`；
+  - 工具栏按钮：`Funnel` / `FunnelX`、`aria-pressed`、中文 `aria-label` / `title`；底色与相邻图标按钮一致，只用图标区分开 / 关（2026-12-04 用户追加：原先的 `Eye` / `EyeOff` 加 `bg-accent-soft` 按下态改为纯图标切换）；
   - 关闭时清除选中，避免工具行显示不可见路径；
   - 组件用例覆盖位置、请求参数、忽略项渲染与选中清理。
 - 验收：spec 的 A1、A2、A4、A6；既有展开 / 打开 / 右键用例不回归。
@@ -58,3 +58,12 @@
 - 绿：`file-manager.test.ts` 6/6、`apps/server/test/api/files.test.ts` 14/14（含默认排除、`showIgnored=true` 返回默认名单 + 项目 `ignore`、受保护数据目录仍隐藏、非法值 400）、`FileTreePanel.test.tsx` 13/13（含按钮位置、`aria-pressed`、第 4 参数为 `true`、关闭后清除被隐藏的选中行）；Agent 回归 `fileService.test.ts` 26/26 + `fileTools.test.ts` 11/11 通过，证明 `list_files` / `search_code` 仍过滤。
 - 门禁：`pnpm check` 退出码 0（biome 876 文件；web 67 文件 / 468 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。
 - 未跑：Demo / auth / prod E2E、真实浏览器观感、Windows / Ubuntu；`node_modules` 之类大目录的列举耗时只在单元与临时目录验证，未做真实仓库压测。显示出的忽略路径中的写动作仍按现有文件动作规则拒绝（`Destination is hidden by the file tree settings`），只做了代码路径确认，未加新用例。
+
+## 后续外观调整（2026-12-04）
+
+- 用户追加：「图标换一个吧，然后不隐藏的状态图标不需要有背景色，就图标切换就行」。
+- 改动：`Eye` / `EyeOff` → `Funnel` / `FunnelX`；删除按下态的 `bg-accent-soft text-ink`，按钮类名与相邻图标按钮完全相同，只用图标表示开 / 关。
+- 红：把 `FileTreePanel.tsx` 暂存回 `4560888` 后单跑，`shows default-ignored entries only while the toolbar toggle is on` 因 `lucide lucide-eye` 不含 `lucide-funnel` 失败。
+- 绿：`FileTreePanel.test.tsx` 13/13（新增断言：按钮类名等于「快速打开文件」、按下态类名不变、`lucide-funnel` / `lucide-funnel-x` 切换）。
+- 行为、`aria-pressed`、`aria-label` / `title`、持久化与请求参数不变；真实浏览器观感待用户确认。
+

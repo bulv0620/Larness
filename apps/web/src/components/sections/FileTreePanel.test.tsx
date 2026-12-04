@@ -418,10 +418,18 @@ it("shows default-ignored entries only while the toolbar toggle is on", async ()
 
   const toggle = screen.getByRole("button", { name: "显示忽略项" });
   expect(toggle).toHaveAttribute("aria-pressed", "false");
+  // State is carried by the icon alone: the toggle keeps the same chrome as the
+  // neighbouring icon buttons, with no persistent pressed background.
+  expect(toggle.className).toBe(screen.getByRole("button", { name: "快速打开文件" }).className);
+  expect(toggle.querySelector("svg")?.getAttribute("class")).toContain("lucide-funnel");
   expect(screen.queryByRole("button", { name: "目录 node_modules" })).toBeNull();
 
   fireEvent.click(toggle);
   expect(await screen.findByRole("button", { name: "目录 node_modules" })).toBeVisible();
+  const pressed = screen.getByRole("button", { name: "隐藏忽略项" });
+  expect(pressed.className).toBe(toggle.className);
+  expect(pressed.className).not.toContain("bg-accent");
+  expect(pressed.querySelector("svg")?.getAttribute("class")).toContain("lucide-funnel-x");
   expect(vi.mocked(api.listDirectory)).toHaveBeenLastCalledWith(
     { projectId: "p1" },
     ".",

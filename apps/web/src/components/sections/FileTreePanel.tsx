@@ -5,11 +5,11 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
-  Eye,
-  EyeOff,
   FilePlus2,
   Folder,
   FolderPlus,
+  Funnel,
+  FunnelX,
   Search,
 } from "lucide-react";
 import { type KeyboardEvent, useCallback, useLayoutEffect, useRef, useState } from "react";
@@ -494,16 +494,13 @@ function RealFileTree({
                 ? "隐藏默认忽略的目录与文件"
                 : "显示默认忽略的目录与文件（.git、node_modules、dist 等）"
             }
-            className={cn(
-              "rounded p-1.5 hover:bg-surface-2",
-              showIgnored && "bg-accent-soft text-ink",
-            )}
+            className="rounded p-1.5 hover:bg-surface-2"
             onClick={() => {
               if (showIgnored && selected) setSelected(null);
               useNavigationStore.getState().toggleIgnoredFiles();
             }}
           >
-            {showIgnored ? <EyeOff size={13} /> : <Eye size={13} />}
+            {showIgnored ? <FunnelX size={13} /> : <Funnel size={13} />}
           </button>
           <button
             type="button"
