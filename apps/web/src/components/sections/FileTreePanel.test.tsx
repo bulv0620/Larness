@@ -540,6 +540,12 @@ it("moves a file into the folder it is dropped on", async () => {
   expect(ghost).not.toBeNull();
   expect(ghost).toHaveTextContent("root.txt");
   expect(ghost).toHaveAttribute("aria-hidden", "true");
+  // The card is icon + name only: the row's indent, chevron/alignment spacer and
+  // fixed row height stay behind, so no dead space sits inside the card.
+  const card = ghost?.firstElementChild as HTMLElement;
+  expect(card.children).toHaveLength(2);
+  expect(card.firstElementChild).toHaveAttribute("aria-hidden", "true");
+  expect(card.lastElementChild).toHaveTextContent("root.txt");
   expect(target).toHaveAttribute("data-drag-target", "move");
   expect(target.className).toContain("ring-accent/60");
   expect(target.className).toContain("bg-accent-soft");

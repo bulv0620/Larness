@@ -1321,7 +1321,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 ### 2026-12-04 文件树拖拽移动文件与目录（141，done）
 
-用户直接要求：右侧文件列表要能把文件、文件夹拖到某个文件夹里完成移动；并确认落点采用「文件夹行 = 该文件夹、文件行 = 其父文件夹、树内空白 = 工作区根」，且包含悬停自动展开与边缘自动滚动。拖动只复用现有 `move` / `moveDirectory` 文件动作（版本校验、幂等、共同根锁、审计、事件、对账均不变），无 REST / 共享 schema / 数据库 / 事件 / 配置变更；不做同级自由排序、多选与 Demo 文件树。**2026-12-04 第二轮**：用户反馈拖动感受有问题，按 [Atlassian 树形拖拽指南](https://github.com/atlassian/pragmatic-drag-and-drop/blob/fca9d45a/packages/documentation/constellation/08-design-guidelines/index.mdx)、Finder 式整行落点与 react-arborist 的拖影思路重做反馈——拖影 + 结果小字、整行染色 + `FolderInput`、danger `no-drop` 拒绝态、root 虚线边、500ms 弹簧展开、渐进边缘滚动、逐帧重判落点、live region 与 250ms 点击抑制；为规避本机满并发导致的 worker OOM，`apps/web` 测试 fork 池上限设为 4。规格见 [141](141-file-tree-drag-move/spec.md)，任务见 [tasks](141-file-tree-drag-move/tasks.md)。
+用户直接要求：右侧文件列表要能把文件、文件夹拖到某个文件夹里完成移动；并确认落点采用「文件夹行 = 该文件夹、文件行 = 其父文件夹、树内空白 = 工作区根」，且包含悬停自动展开与边缘自动滚动。拖动只复用现有 `move` / `moveDirectory` 文件动作（版本校验、幂等、共同根锁、审计、事件、对账均不变），无 REST / 共享 schema / 数据库 / 事件 / 配置变更；不做同级自由排序、多选与 Demo 文件树。**2026-12-04 第二轮**：用户反馈拖动感受有问题，按 [Atlassian 树形拖拽指南](https://github.com/atlassian/pragmatic-drag-and-drop/blob/fca9d45a/packages/documentation/constellation/08-design-guidelines/index.mdx)、Finder 式整行落点与 react-arborist 的拖影思路重做反馈——拖影 + 结果小字、整行染色 + `FolderInput`、danger `no-drop` 拒绝态、root 虚线边、500ms 弹簧展开、渐进边缘滚动、逐帧重判落点、live region 与 250ms 点击抑制；为规避本机满并发导致的 worker OOM，`apps/web` 测试 fork 池上限设为 4。**2026-12-04 第三轮**：用户反馈拖影卡片内部左侧留白过大，拖影不再克隆整行，只取图标 + 名称（不再带 `w-[11px]` 对齐占位、缩进与固定行高）。规格见 [141](141-file-tree-drag-move/spec.md)，任务见 [tasks](141-file-tree-drag-move/tasks.md)。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|

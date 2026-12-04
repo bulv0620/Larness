@@ -74,42 +74,29 @@ function sameLive(left: Live, right: Live) {
 }
 
 /**
- * The floating preview that follows the pointer. Cloning the row keeps its
- * icon and label; the row classes are overridden so the clone reads as a card
- * instead of a tree row, and every interactive/data attribute is dropped so the
- * clone can never be picked up by the tree's own hit testing.
+ * The floating preview that follows the pointer. It carries only the row's icon
+ * and label: cloning the whole row would also carry its tree indentation, the
+ * chevron/alignment spacer and the fixed row height, which read as dead space
+ * inside a floating card.
  */
 function createGhost(row: HTMLElement) {
   const ghost = document.createElement("div");
   ghost.dataset.fileDragGhost = "true";
   ghost.setAttribute("aria-hidden", "true");
   ghost.style.cssText =
-    "position:fixed;left:0;top:0;z-index:900;pointer-events:none;display:flex;flex-direction:column;gap:3px;will-change:transform;";
-  const card = row.cloneNode(true) as HTMLElement;
-  for (const name of [
-    "data-file-path",
-    "data-parent-path",
-    "data-entry-version",
-    "data-drag-target",
-    "data-drag-hover",
-    "aria-label",
-    "aria-expanded",
-    "aria-current",
-    "title",
-  ])
-    card.removeAttribute(name);
-  card.tabIndex = -1;
-  card.draggable = false;
-  card.style.height = "auto";
-  card.style.width = "max-content";
-  card.style.maxWidth = "240px";
-  card.style.padding = "5px 12px 5px 10px";
-  card.style.borderRadius = "9px";
-  card.style.border = "1px solid var(--line)";
-  card.style.background = "var(--surface)";
-  card.style.boxShadow = "0 12px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.1)";
-  card.style.color = "var(--ink)";
-  card.style.opacity = "0.92";
+    "position:fixed;left:0;top:0;z-index:900;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:3px;will-change:transform;";
+  const card = document.createElement("div");
+  card.style.cssText =
+    "display:flex;align-items:center;gap:7px;max-width:240px;padding:4px 10px 4px 8px;border-radius:9px;border:1px solid var(--line);background:var(--surface);box-shadow:0 12px 28px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.1);color:var(--ink);opacity:0.92;";
+  // The icon sits right before the label in both row layouts (after the
+  // chevron for folders, after the alignment spacer for files).
+  const label = row.lastElementChild;
+  const icon = label?.previousElementSibling;
+  if (icon) card.append(icon.cloneNode(true));
+  const name = document.createElement("span");
+  name.textContent = row.textContent?.trim() ?? "";
+  name.style.cssText = "overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+  card.append(name);
   // A pill under the card, so the hint stays readable over any background.
   const hint = document.createElement("span");
   hint.style.cssText =

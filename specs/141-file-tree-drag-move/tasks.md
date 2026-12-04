@@ -81,3 +81,10 @@
 - 门禁：`pnpm check` 退出码 0（biome 879 文件；web 68 文件 / 484 项；agent 8 文件 / 80 通过 + 1 跳过；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。
 - 环境修正（超出功能范围，仅让冻结门禁可跑）：这台 10 核机器的默认 fork 池在满并发下总 RSS 约 4.5 GB，`FileTreePanel` 的 worker 在跑到第 15 项左右被系统内存拒绝（`FATAL ERROR: Reached heap limit` / `SIGABRT`）。改动前的同一提交在本机也能复现（2 次中 1 次失败），提高 `--max-old-space-size` 无效，`--maxWorkers=8` / `6` / `4` 均稳定。已在 `apps/web/vitest.config.ts` 设 `maxWorkers: 4`（套件 6.4s → 7.9s）。
 - 未跑：Demo / auth / prod E2E、真实浏览器与触控板实机、Windows / Ubuntu。拖影跟手程度、自动滚动速度、弹簧展开时机仍需实机观感确认；`happy-dom` 无布局与 `elementFromPoint`（恒返回 `null`），逐帧重判落点只有代码路径确认。
+
+## 拖影卡片留白修正（2026-12-04 第三轮）
+
+> 用户反馈跟随指针的卡片内部左侧有一大块空白（截图标注在图标前）。原因是拖影克隆了整行，带上了文件行的 `w-[11px]` 对齐占位、`gap-1.5` 与行内缩进；这些在树里用于对齐，浮到卡片里就是死区。
+
+- 改为只取行的图标（标签前一个兄弟元素：目录是 `Folder`，文件是 `FileTypeIcon`）与原名称，新建卡片节点；缩进、占位、固定行高与行的 hover / 选中类都不再带进拖影。
+- 红：`FileTreePanel.test.tsx` 新增断言 `card.children` 恰好 2 个（图标 + 名称）、首个子元素是图标；克隆实现下会多出占位 `span`（3 个）而失败。绿：本文件 21/21。
