@@ -1271,3 +1271,14 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | SE-3 | [契约、文档、状态回填与门禁](136-shutdown-exit/tasks.md#se-3-契约文档状态回填与门禁) | SE-2 | `done` |
 
 **门禁**：`pnpm check` 通过（biome 无违规；web 67 文件 / 458 项；server 202 文件 / 1147 通过 + 33 跳过；首轮 2 项既有命令时序用例在并发下失败，单文件复跑通过，二次全量全绿）、`pnpm build` 通过；Windows 仓库内 `node app.js start` → `node app.js stop` 实测进程退出、锁删除。见 [tasks](136-shutdown-exit/tasks.md#验收记录)。
+### 2026-12-02 Passkey 登录页点击时获取新 challenge（137，done）
+
+用户按真实使用反馈：退出登录很久后，未刷新的登录页点「使用 Passkey 登录」会报「登录挑战已过期」，必须手动刷新页面。原因是登录页挂载时预取 authentication challenge 并在点击时复用，而服务端 challenge 只保留 5 分钟且验证前先消费；页面空闲或一次验证失败后，旧 challenge 必然失效。改为登录页不预取，每次点击都先请求新的 `authentication/options` 再调用 WebAuthn，失败后下一次点击自动换新，无需刷新；服务端 TTL、一次性消费、Origin / RP ID 校验与会话签发不变，无接口 / 数据库 / 配置 / 依赖变更。规格见 [137](137-passkey-login-freshness/spec.md)，任务见 [tasks](137-passkey-login-freshness/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| PF-1 | [登录 challenge 新鲜度用例](137-passkey-login-freshness/tasks.md#pf-1-登录-challenge-新鲜度用例) | — | `done` |
+| PF-2 | [点击时获取新 challenge](137-passkey-login-freshness/tasks.md#pf-2-点击时获取新-challenge) | PF-1 | `done` |
+| PF-3 | [文档、门禁与状态回填](137-passkey-login-freshness/tasks.md#pf-3-文档门禁与状态回填) | PF-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 876 文件；web 67 文件 / 461 项；server 205 文件 / 1165 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](137-passkey-login-freshness/tasks.md#验收记录)。

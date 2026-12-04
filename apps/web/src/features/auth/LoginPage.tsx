@@ -5,7 +5,7 @@ import {
   startAuthentication,
 } from "@simplewebauthn/browser";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { ApiError, apiFetch, operationError } from "@/lib/api";
 import { useBootstrap, useSession } from "./useAuth";
@@ -26,7 +26,7 @@ function safeReturnTo(value: string | null): string {
 function messageFor(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "CHALLENGE_EXPIRED") {
-      return "登录挑战已过期，请重试";
+      return "登录挑战已过期，请再次点击登录";
     }
     if (error.code === "PASSKEY_AUTH_FAILED") {
       return "Passkey 登录失败；如果设备已被撤销，请重新配对";
@@ -49,7 +49,6 @@ export function LoginPage() {
   const bootstrap = useBootstrap();
   const session = useSession();
   const queryClient = useQueryClient();
-  const [challenge, setChallenge] = useState<AuthenticationOptions | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -62,24 +61,16 @@ export function LoginPage() {
     originMatches &&
     support;
 
-  const loadOptions = useCallback(async (): Promise<AuthenticationOptions | null> => {
+  const requestChallenge = useCallback(async (): Promise<AuthenticationOptions | null> => {
     try {
-      const result = await apiFetch<AuthenticationOptions>("/api/webauthn/authentication/options", {
+      return await apiFetch<AuthenticationOptions>("/api/webauthn/authentication/options", {
         method: "POST",
       });
-      setChallenge(result);
-      return result;
     } catch (optionsError) {
       setError(messageFor(optionsError));
       return null;
     }
   }, []);
-
-  useEffect(() => {
-    if (usable) {
-      void loadOptions();
-    }
-  }, [usable, loadOptions]);
 
   if (session.data) {
     return <Navigate to={target} replace />;
@@ -90,7 +81,10 @@ export function LoginPage() {
     setError(null);
 
     try {
-      const current = challenge ?? (await loadOptions());
+      // The server challenge lives for five minutes and is consumed by the
+      // first verification. Fetch a fresh one on every attempt so a login
+      // page left open never fails with a stale challenge.
+      const current = await requestChallenge();
 
       if (current === null) {
         return;
@@ -105,11 +99,6 @@ export function LoginPage() {
       await queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     } catch (loginError) {
       setError(messageFor(loginError));
-
-      if (loginError instanceof ApiError && loginError.code === "CHALLENGE_EXPIRED") {
-        setChallenge(null);
-        await loadOptions();
-      }
     } finally {
       setBusy(false);
     }
@@ -165,28 +154,19 @@ export function LoginPage() {
           <button
             type="button"
             className="mt-6 flex h-10 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-accent-ink transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={busy || challenge === null}
+            disabled={busy}
             onClick={() => void login()}
           >
-            {busy ? "正在验证…" : challenge === null ? "正在准备…" : "使用 Passkey 登录"}
+            {busy ? "正在验证…" : "使用 Passkey 登录"}
           </button>
         ) : null}
 
         <ErrorMessage message={error} onDismiss={() => setError(null)} />
 
-        <div className="mt-5 flex items-center justify-between text-sm">
+        <div className="mt-5 text-sm">
           <Link className="text-accent hover:underline" to="/pair">
             使用配对码
           </Link>
-          {usable && challenge === null ? (
-            <button
-              type="button"
-              className="text-ink-2 hover:text-ink"
-              onClick={() => void loadOptions()}
-            >
-              重试准备
-            </button>
-          ) : null}
         </div>
       </section>
     </main>

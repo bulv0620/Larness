@@ -1,7 +1,9 @@
+import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BootstrapData, SessionData } from "@/lib/api";
 import { HomeRoute } from "./HomeRoute";
 import { LoginPage } from "./LoginPage";
@@ -13,7 +15,7 @@ vi.mock("@/features/workspace/WorkspaceHome", () => ({
 }));
 
 vi.mock("@simplewebauthn/browser", () => ({
-  browserSupportsWebAuthn: () => false,
+  browserSupportsWebAuthn: vi.fn(() => false),
   startAuthentication: vi.fn(),
   startRegistration: vi.fn(),
 }));
@@ -51,6 +53,47 @@ function unauthorised(): Response {
   );
 }
 
+function sessionData(): SessionData {
+  return {
+    clientSessionId: "bs_1",
+    deviceId: "dev_1",
+    kind: "passkey",
+    createdAt: 1,
+    expiresAt: Date.now() + 60_000,
+    csrfToken: "csrf",
+    capabilities: ["workspace.read", "workspace.write"],
+  };
+}
+
+function authenticationResponse() {
+  return {
+    id: "cred_1",
+    rawId: "cred_1",
+    response: {
+      clientDataJSON: "e30",
+      authenticatorData: "e30",
+      signature: "e30",
+    },
+    type: "public-key" as const,
+    clientExtensionResults: {},
+  };
+}
+
+function renderLogin() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/login"]}>
+        <Routes>
+          <Route path="/" element={<div>workspace-home</div>} />
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
 function renderAt(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -76,6 +119,8 @@ function mockFetch(handler: (url: string) => Response): void {
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(browserSupportsWebAuthn).mockReturnValue(false);
+  vi.mocked(startAuthentication).mockReset();
   window.sessionStorage.clear();
   mockFetch((url) => {
     if (url.endsWith("/api/bootstrap")) {
@@ -83,6 +128,10 @@ beforeEach(() => {
     }
     return unauthorised();
   });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("auth routing", () => {
@@ -268,5 +317,221 @@ describe("login and pair pages", () => {
     );
 
     expect(await screen.findByText(/工作空间尚未初始化/)).toBeInTheDocument();
+  });
+
+  it("fetches a fresh challenge after the login page sits past the challenge TTL", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+    vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
+    vi.useFakeTimers({ toFake: ["Date"] });
+
+    const startedAt = Date.now();
+    const optionTimes: number[] = [];
+    const challengeExpiry = new Map<string, number>();
+    const verifyBodies: Array<{ challengeId: string }> = [];
+    let authenticated = false;
+    let sequence = 0;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+
+        if (url.endsWith("/api/bootstrap")) {
+          return jsonResponse(bootstrap());
+        }
+        if (url.endsWith("/api/auth/session")) {
+          return authenticated ? jsonResponse(sessionData()) : unauthorised();
+        }
+        if (url.endsWith("/api/webauthn/authentication/options")) {
+          sequence += 1;
+          optionTimes.push(Date.now());
+          const challengeId = `ch_${sequence}`;
+          challengeExpiry.set(challengeId, Date.now() + 5 * 60_000);
+          return jsonResponse({
+            challengeId,
+            options: {
+              challenge: `challenge_${sequence}`,
+              rpId: "localhost",
+              timeout: 60_000,
+              userVerification: "required",
+              allowCredentials: [],
+            },
+          });
+        }
+        if (url.endsWith("/api/webauthn/authentication/verify")) {
+          const body = JSON.parse(String(init?.body)) as { challengeId: string };
+          verifyBodies.push(body);
+
+          const expiry = challengeExpiry.get(body.challengeId);
+          if (expiry === undefined || expiry <= Date.now()) {
+            return jsonResponse(
+              { error: { code: "CHALLENGE_EXPIRED", message: "challenge expired" } },
+              410,
+            );
+          }
+
+          authenticated = true;
+          return jsonResponse(sessionData());
+        }
+
+        throw new Error(`unexpected request: ${url}`);
+      }),
+    );
+
+    renderLogin();
+    const button = await screen.findByRole("button", { name: "使用 Passkey 登录" });
+
+    vi.setSystemTime(startedAt + 6 * 60_000);
+    await userEvent.setup().click(button);
+
+    expect(await screen.findByText("workspace-home")).toBeInTheDocument();
+    expect(optionTimes).toEqual([startedAt + 6 * 60_000]);
+    expect(verifyBodies).toEqual([{ challengeId: "ch_1", response: authenticationResponse() }]);
+  });
+
+  it("fetches a new challenge after a failed verification", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+    vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
+
+    const challengeIds: string[] = [];
+    const verifyBodies: Array<{ challengeId: string }> = [];
+    const used = new Set<string>();
+    let authenticated = false;
+    let latest = "";
+    let failNext = true;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+
+        if (url.endsWith("/api/bootstrap")) {
+          return jsonResponse(bootstrap());
+        }
+        if (url.endsWith("/api/auth/session")) {
+          return authenticated ? jsonResponse(sessionData()) : unauthorised();
+        }
+        if (url.endsWith("/api/webauthn/authentication/options")) {
+          latest = `ch_${challengeIds.length + 1}`;
+          challengeIds.push(latest);
+          return jsonResponse({
+            challengeId: latest,
+            options: {
+              challenge: `challenge_${challengeIds.length}`,
+              rpId: "localhost",
+              timeout: 60_000,
+              userVerification: "required",
+              allowCredentials: [],
+            },
+          });
+        }
+        if (url.endsWith("/api/webauthn/authentication/verify")) {
+          const body = JSON.parse(String(init?.body)) as { challengeId: string };
+          verifyBodies.push(body);
+
+          if (body.challengeId !== latest || used.has(body.challengeId)) {
+            return jsonResponse(
+              { error: { code: "CHALLENGE_EXPIRED", message: "challenge expired" } },
+              410,
+            );
+          }
+
+          used.add(body.challengeId);
+
+          if (failNext) {
+            failNext = false;
+            return jsonResponse(
+              { error: { code: "PASSKEY_AUTH_FAILED", message: "passkey authentication failed" } },
+              401,
+            );
+          }
+
+          authenticated = true;
+          return jsonResponse(sessionData());
+        }
+
+        throw new Error(`unexpected request: ${url}`);
+      }),
+    );
+
+    renderLogin();
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", { name: "使用 Passkey 登录" });
+
+    await user.click(button);
+    expect(
+      await screen.findByText("Passkey 登录失败；如果设备已被撤销，请重新配对"),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "使用 Passkey 登录" }));
+
+    expect(await screen.findByText("workspace-home")).toBeInTheDocument();
+    expect(challengeIds).toEqual(["ch_1", "ch_2"]);
+    expect(verifyBodies.map((body) => body.challengeId)).toEqual(["ch_1", "ch_2"]);
+  });
+
+  it("keeps the login button usable when the challenge request fails", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+    vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
+
+    let optionAttempts = 0;
+    let authenticated = false;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+
+        if (url.endsWith("/api/bootstrap")) {
+          return jsonResponse(bootstrap());
+        }
+        if (url.endsWith("/api/auth/session")) {
+          return authenticated ? jsonResponse(sessionData()) : unauthorised();
+        }
+        if (url.endsWith("/api/webauthn/authentication/options")) {
+          optionAttempts += 1;
+
+          if (optionAttempts === 1) {
+            return jsonResponse(
+              { error: { code: "INTERNAL", message: "challenge lookup failed" } },
+              500,
+            );
+          }
+
+          return jsonResponse({
+            challengeId: "ch_2",
+            options: {
+              challenge: "challenge_2",
+              rpId: "localhost",
+              timeout: 60_000,
+              userVerification: "required",
+              allowCredentials: [],
+            },
+          });
+        }
+        if (url.endsWith("/api/webauthn/authentication/verify")) {
+          authenticated = true;
+          return jsonResponse(sessionData());
+        }
+
+        throw new Error(`unexpected request: ${url}`);
+      }),
+    );
+
+    renderLogin();
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", { name: "使用 Passkey 登录" });
+    expect(button).toBeEnabled();
+
+    await user.click(button);
+
+    expect(await screen.findByText("登录失败，请重试。")).toBeInTheDocument();
+    expect(startAuthentication).not.toHaveBeenCalled();
+    expect(button).toBeEnabled();
+
+    await user.click(button);
+
+    expect(await screen.findByText("workspace-home")).toBeInTheDocument();
+    expect(optionAttempts).toBe(2);
   });
 });

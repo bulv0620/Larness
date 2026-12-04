@@ -132,6 +132,7 @@
 - [133 答复中的文件链接改为应用内打开](133-answer-file-links/spec.md)（done）
 - [135 侧栏底部显示服务端主机身份](135-server-host-label/spec.md)（done）
 - [136 停止后进程退出与安装目录占用](136-shutdown-exit/spec.md)（done）
+- [137 Passkey 登录页点击时获取新 challenge](137-passkey-login-freshness/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 
