@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as api from "@/features/files/api";
@@ -467,4 +467,334 @@ it("clears a selection that belongs to hidden ignored entries", async () => {
   );
   expect(screen.getByTestId("file-tree-scope")).toHaveTextContent("alpha-project");
   expect(screen.queryByRole("button", { name: "目录 node_modules" })).toBeNull();
+});
+
+const folderEntry = {
+  path: "folder",
+  name: "folder",
+  type: "directory",
+  entryVersion: revision,
+} as const;
+const rootEntry = {
+  path: "root.txt",
+  name: "root.txt",
+  type: "file",
+  entryVersion: revision,
+} as const;
+const nestedEntry = {
+  path: "folder/note.txt",
+  name: "note.txt",
+  type: "file",
+  entryVersion: revision,
+} as const;
+const readmeEntry = {
+  path: "readme.md",
+  name: "readme.md",
+  type: "file",
+  entryVersion: revision,
+} as const;
+
+// Pointer drags: press the source row, move over the target, release there.
+type DragTarget = Element | Document;
+function press(row: HTMLElement) {
+  fireEvent.pointerDown(row, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+}
+function dragTo(target: DragTarget) {
+  fireEvent.pointerMove(target, { pointerId: 1, clientX: 60, clientY: 60 });
+}
+function release(target: DragTarget) {
+  fireEvent.pointerUp(target, { pointerId: 1, clientX: 60, clientY: 60 });
+}
+
+it("moves a file into the folder it is dropped on", async () => {
+  vi.mocked(api.listDirectory).mockImplementation(async (_scope, path) => ({
+    revision,
+    items:
+      path === "folder" ? [{ ...rootEntry, path: "folder/root.txt" }] : [rootEntry, folderEntry],
+    nextCursor: null,
+  }));
+  vi.mocked(api.readFile).mockResolvedValue({
+    path: "root.txt",
+    realPath: "/p/root.txt",
+    version: "content-v1",
+    content: "",
+    size: 0,
+    encoding: "utf-8",
+  });
+  vi.mocked(api.applyFileAction).mockResolvedValue({
+    path: "folder/root.txt",
+    realPath: "/p/folder/root.txt",
+    previousPath: "root.txt",
+    previousRealPath: "/p/root.txt",
+  });
+  render(tree("p1"));
+  const source = await screen.findByRole("button", { name: "打开文件 root.txt" });
+  const target = await screen.findByRole("button", { name: "目录 folder" });
+
+  press(source);
+  dragTo(target);
+  expect(target.className).toContain("ring-accent/60");
+  await act(async () => release(target));
+
+  expect(vi.mocked(api.readFile)).toHaveBeenCalledWith({ projectId: "p1" }, "root.txt");
+  expect(vi.mocked(api.applyFileAction)).toHaveBeenCalledWith(
+    {
+      scope: { projectId: "p1" },
+      action: "move",
+      path: "root.txt",
+      destination: "folder/root.txt",
+      expectedVersion: "content-v1",
+    },
+    expect.any(String),
+  );
+});
+
+it("drops a file held over another file row into that file's folder", async () => {
+  vi.mocked(api.listDirectory).mockImplementation(async (_scope, path) => ({
+    revision,
+    items: path === "folder" ? [nestedEntry] : [folderEntry, readmeEntry],
+    nextCursor: null,
+  }));
+  vi.mocked(api.readFile).mockResolvedValue({
+    path: "folder/note.txt",
+    realPath: "/p/folder/note.txt",
+    version: revision,
+    content: "",
+    size: 0,
+    encoding: "utf-8",
+  });
+  vi.mocked(api.applyFileAction).mockResolvedValue({
+    path: "note.txt",
+    realPath: "/p/note.txt",
+    previousPath: "folder/note.txt",
+    previousRealPath: "/p/folder/note.txt",
+  });
+  render(tree("p1"));
+  fireEvent.click(await screen.findByRole("button", { name: "目录 folder" }));
+  const source = await screen.findByRole("button", { name: "打开文件 note.txt" });
+  const target = screen.getByRole("button", { name: "打开文件 readme.md" });
+
+  press(source);
+  dragTo(target);
+  await act(async () => release(target));
+
+  expect(vi.mocked(api.applyFileAction)).toHaveBeenCalledWith(
+    expect.objectContaining({
+      action: "move",
+      path: "folder/note.txt",
+      destination: "note.txt",
+    }),
+    expect.any(String),
+  );
+});
+
+it("moves a folder into another folder using its entry version", async () => {
+  const targetEntry = {
+    path: "target",
+    name: "target",
+    type: "directory",
+    entryVersion: "target-version",
+  } as const;
+  vi.mocked(api.listDirectory).mockResolvedValue({
+    revision,
+    items: [folderEntry, targetEntry],
+    nextCursor: null,
+  });
+  vi.mocked(api.applyFileAction).mockResolvedValue({
+    path: "target/folder",
+    realPath: "/p/target/folder",
+    previousPath: "folder",
+    previousRealPath: "/p/folder",
+  });
+  render(tree("p1"));
+  const source = await screen.findByRole("button", { name: "目录 folder" });
+  const target = await screen.findByRole("button", { name: "目录 target" });
+
+  press(source);
+  dragTo(target);
+  await act(async () => release(target));
+
+  expect(vi.mocked(api.applyFileAction)).toHaveBeenCalledWith(
+    {
+      scope: { projectId: "p1" },
+      action: "moveDirectory",
+      path: "folder",
+      destination: "target/folder",
+      expectedVersion: revision,
+    },
+    expect.any(String),
+  );
+});
+
+it("drops a dragged file on the blank tree area into the workspace root", async () => {
+  vi.mocked(api.listDirectory).mockImplementation(async (_scope, path) => ({
+    revision,
+    items: path === "folder" ? [nestedEntry] : [folderEntry],
+    nextCursor: null,
+  }));
+  vi.mocked(api.readFile).mockResolvedValue({
+    path: "folder/note.txt",
+    realPath: "/p/folder/note.txt",
+    version: revision,
+    content: "",
+    size: 0,
+    encoding: "utf-8",
+  });
+  vi.mocked(api.applyFileAction).mockResolvedValue({
+    path: "note.txt",
+    realPath: "/p/note.txt",
+    previousPath: "folder/note.txt",
+    previousRealPath: "/p/folder/note.txt",
+  });
+  const view = render(tree("p1"));
+  fireEvent.click(await screen.findByRole("button", { name: "目录 folder" }));
+  const source = await screen.findByRole("button", { name: "打开文件 note.txt" });
+  const panel = view.container.querySelector<HTMLElement>("[data-file-tree-scroll]");
+  if (!panel) throw new Error("missing scroll container");
+
+  press(source);
+  dragTo(panel);
+  await act(async () => release(panel));
+
+  expect(vi.mocked(api.applyFileAction)).toHaveBeenCalledWith(
+    expect.objectContaining({ action: "move", destination: "note.txt" }),
+    expect.any(String),
+  );
+});
+
+it("refuses to drop an entry on itself and swallows the click", async () => {
+  vi.mocked(api.listDirectory).mockResolvedValue({
+    revision,
+    items: [folderEntry],
+    nextCursor: null,
+  });
+  render(tree("p1"));
+  const row = await screen.findByRole("button", { name: "目录 folder" });
+
+  press(row);
+  dragTo(row);
+  release(row);
+  fireEvent.click(row);
+
+  expect(vi.mocked(api.applyFileAction)).not.toHaveBeenCalled();
+  expect(row).toHaveAttribute("aria-expanded", "false");
+});
+
+it("still moves a file through the context menu dialog", async () => {
+  vi.mocked(api.listDirectory).mockImplementation(async (_scope, path) => ({
+    revision,
+    items:
+      path === "folder"
+        ? [{ ...readmeEntry, path: "folder/readme.md" }]
+        : [folderEntry, readmeEntry],
+    nextCursor: null,
+  }));
+  vi.mocked(api.readFile).mockResolvedValue({
+    path: "readme.md",
+    realPath: "/p/readme.md",
+    version: revision,
+    content: "",
+    size: 0,
+    encoding: "utf-8",
+  });
+  vi.mocked(api.applyFileAction).mockResolvedValue({
+    path: "folder/readme.md",
+    realPath: "/p/folder/readme.md",
+    previousPath: "readme.md",
+    previousRealPath: "/p/readme.md",
+  });
+  render(tree("p1"));
+  fireEvent.contextMenu(await screen.findByRole("button", { name: "打开文件 readme.md" }));
+  const menu = await screen.findByRole("menu");
+  fireEvent.click(within(menu).getByRole("menuitem", { name: "移动" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(await within(dialog).findByRole("button", { name: "folder" }));
+  const confirm = within(dialog).getByRole("button", { name: "移到这里" });
+  await waitFor(() => expect(confirm).not.toBeDisabled());
+  fireEvent.click(confirm);
+  await act(async () => {});
+
+  expect(vi.mocked(api.applyFileAction)).toHaveBeenCalledWith(
+    {
+      scope: { projectId: "p1" },
+      action: "move",
+      path: "readme.md",
+      destination: "folder/readme.md",
+      expectedVersion: revision,
+    },
+    expect.any(String),
+  );
+});
+
+it("cancels a drag on Escape and when the pointer leaves the panel", async () => {
+  vi.mocked(api.listDirectory).mockImplementation(async (_scope, path) => ({
+    revision,
+    items: path === "folder" ? [nestedEntry] : [folderEntry, readmeEntry],
+    nextCursor: null,
+  }));
+  vi.mocked(api.applyFileAction).mockResolvedValue({
+    path: "folder/note.txt",
+    realPath: "/p/folder/note.txt",
+  });
+  render(tree("p1"));
+  fireEvent.click(await screen.findByRole("button", { name: "目录 folder" }));
+  const source = await screen.findByRole("button", { name: "打开文件 note.txt" });
+  const folder = screen.getByRole("button", { name: "目录 folder" });
+  const readme = screen.getByRole("button", { name: "打开文件 readme.md" });
+
+  press(source);
+  dragTo(readme);
+  fireEvent.keyDown(document, { key: "Escape" });
+  await act(async () => release(readme));
+
+  press(source);
+  dragTo(readme);
+  await act(async () => release(document.body));
+
+  expect(vi.mocked(api.applyFileAction)).not.toHaveBeenCalled();
+  expect(folder).toHaveAttribute("aria-expanded", "true");
+});
+
+it("expands a collapsed folder after hovering it during a drag", async () => {
+  vi.mocked(api.listDirectory).mockImplementation(async (_scope, path) => ({
+    revision,
+    items:
+      path === "folder"
+        ? [{ path: "folder/sub", name: "sub", type: "directory", entryVersion: revision }]
+        : [rootEntry, folderEntry],
+    nextCursor: null,
+  }));
+  vi.mocked(api.readFile).mockResolvedValue({
+    path: "root.txt",
+    realPath: "/p/root.txt",
+    version: revision,
+    content: "",
+    size: 0,
+    encoding: "utf-8",
+  });
+  vi.mocked(api.applyFileAction).mockResolvedValue({
+    path: "folder/sub/root.txt",
+    realPath: "/p/folder/sub/root.txt",
+    previousPath: "root.txt",
+    previousRealPath: "/p/root.txt",
+  });
+  render(tree("p1"));
+  const source = await screen.findByRole("button", { name: "打开文件 root.txt" });
+  const folder = await screen.findByRole("button", { name: "目录 folder" });
+  expect(folder).toHaveAttribute("aria-expanded", "false");
+
+  press(source);
+  dragTo(folder);
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+  });
+  expect(folder).toHaveAttribute("aria-expanded", "true");
+  const sub = await screen.findByRole("button", { name: "目录 sub" });
+  dragTo(sub);
+  await act(async () => release(sub));
+
+  expect(vi.mocked(api.applyFileAction)).toHaveBeenCalledWith(
+    expect.objectContaining({ action: "move", destination: "folder/sub/root.txt" }),
+    expect.any(String),
+  );
 });

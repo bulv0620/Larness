@@ -1319,3 +1319,16 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 876 文件；web 67 文件 / 468 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](140-file-tree-show-ignored/tasks.md#验收记录)。
 
+### 2026-12-04 文件树拖拽移动文件与目录（141，done）
+
+用户直接要求：右侧文件列表要能把文件、文件夹拖到某个文件夹里完成移动；并确认落点采用「文件夹行 = 该文件夹、文件行 = 其父文件夹、树内空白 = 工作区根」，且包含悬停自动展开与边缘自动滚动。拖动只复用现有 `move` / `moveDirectory` 文件动作（版本校验、幂等、共同根锁、审计、事件、对账均不变），无 REST / 共享 schema / 数据库 / 事件 / 配置变更；不做同级自由排序、多选、原生拖影与 Demo 文件树。规格见 [141](141-file-tree-drag-move/spec.md)，任务见 [tasks](141-file-tree-drag-move/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| TM-1 | [落点判定纯函数与单测](141-file-tree-drag-move/tasks.md#tm-1-落点判定纯函数与单测) | — | `done` |
+| TM-2 | [指针拖拽交互与行接线](141-file-tree-drag-move/tasks.md#tm-2-指针拖拽交互与行接线) | TM-1 | `done` |
+| TM-3 | [复用电动作并收尾结果](141-file-tree-drag-move/tasks.md#tm-3-复用电动作并收尾结果) | TM-2 | `done` |
+| TM-4 | [文档、门禁与状态回填](141-file-tree-drag-move/tasks.md#tm-4-文档门禁与状态回填) | TM-3 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 879 文件；web 68 文件 / 483 项；agent 8 文件 / 80 通过 + 1 跳过；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](141-file-tree-drag-move/tasks.md#验收记录)。
+

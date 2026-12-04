@@ -32,6 +32,7 @@ import {
 import { FileTypeIcon } from "@/features/files/FileTypeIcon";
 import { shortenPath } from "@/features/files/pathLabel";
 import { useDeselectOnBlank } from "@/features/files/useDeselectOnBlank";
+import { useFileDragMove } from "@/features/files/useFileDragMove";
 import { useFileDrop, useFilePaste } from "@/features/files/useFileDrop";
 import { useFileWatch } from "@/features/files/useFileWatch";
 import { useTransferStore } from "@/features/transfers/store";
@@ -152,6 +153,101 @@ function RealFileTree({
   };
   useFilePaste(tree, pasteDirectory, enqueueFiles);
 
+  /**
+   * Move one entry into a folder. Shared by the "移动…" dialog and by dropping a
+   * row on a folder, so both read the same versions and finish the same way.
+   */
+  const moveEntry = async (
+    source: { path: string; directory: boolean; version?: string },
+    destination: string,
+    retryValue?: string,
+  ) => {
+    if (mutation.current) return;
+    mutation.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      let input: FileAction;
+      if (source.directory) {
+        if (!source.version) return;
+        input = {
+          scope,
+          action: "moveDirectory",
+          path: source.path,
+          destination,
+          expectedVersion: source.version,
+        };
+      } else {
+        const file = await readFile(scope, source.path);
+        const drafts = useFileDraftStore.getState();
+        if (drafts.saving[file.realPath]) {
+          setError("正在保存该文件，请稍后重试。");
+          return;
+        }
+        const portablePath = file.realPath.replaceAll("\\", "/");
+        const target = `${portablePath.slice(0, -file.path.length)}${destination}`;
+        if (Object.keys(drafts.drafts).some((key) => key.replaceAll("\\", "/") === target)) {
+          setError("目标路径有未保存的草稿，请先处理该草稿。");
+          return;
+        }
+        input = {
+          scope,
+          action: "move",
+          path: source.path,
+          destination,
+          expectedVersion: drafts.drafts[file.realPath]?.baseVersion ?? file.version,
+        };
+      }
+      const key =
+        retryValue !== undefined && request.current?.value === retryValue
+          ? request.current.key
+          : crypto.randomUUID();
+      request.current = { value: retryValue ?? destination, input, key };
+      const result = await applyFileAction(input, key);
+      if (input.action === "move") relocateOpenFile(scope, result);
+      else {
+        relocateOpenDirectory(scope, result);
+        void queryClient.invalidateQueries({ queryKey: ["files", id, "content"] });
+      }
+      // Close the dialog before refreshing, so a pending refetch never re-renders
+      // a dialog that is on its way out.
+      if (mounted.current) setEdit(null);
+      await queryClient.resetQueries({ queryKey: ["files", id, "directory"] });
+      void queryClient.invalidateQueries({ queryKey: ["file-search", id] });
+      if (!mounted.current) return;
+      const navigation = useNavigationStore.getState();
+      if (input.action === "moveDirectory" && result.previousPath) {
+        const previous = result.previousPath;
+        const paths = navigation.expandedFileDirectories[id] ?? root;
+        navigation.setExpandedFileDirectories(
+          id,
+          paths.map((path) =>
+            path === previous || path.startsWith(`${previous}/`)
+              ? result.path + path.slice(previous.length)
+              : path,
+          ),
+        );
+      }
+      navigation.revealFile(id, result.path);
+    } catch (error) {
+      if (error instanceof ApiError && error.status < 500) request.current = null;
+      if (mounted.current) setError(fileError(error));
+    } finally {
+      mutation.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
+
+  const drag = useFileDragMove(tree, {
+    enabled: () => !mutation.current,
+    isExpanded: (path) => expanded.includes(path),
+    expand: (path) =>
+      useNavigationStore
+        .getState()
+        .setExpandedFileDirectories(id, [...new Set([...expanded, path])]),
+    move: (source, path) => void moveEntry(source, path),
+  });
+
   const open = (path: string) => {
     pendingOpen.current?.abort();
     pendingOpen.current = new AbortController();
@@ -211,11 +307,24 @@ function RealFileTree({
       setEdit(null);
     const deleting = edit.action === "deleteFile" || edit.action === "deleteDirectory";
     const creating = edit.action === "createFile" || edit.action === "createDirectory";
-    if (
-      edit.action !== "move" &&
-      !deleting &&
-      (!value || /[\\/:]/.test(value) || value === "." || value === "..")
-    ) {
+    if (edit.action === "move") {
+      const destination = childPath(value, edit.path.split("/").at(-1) ?? edit.path);
+      if (destination === edit.path) {
+        setEdit(null);
+        return;
+      }
+      await moveEntry(
+        {
+          path: edit.path,
+          directory: edit.directoryVersion !== undefined,
+          version: edit.directoryVersion,
+        },
+        destination,
+        value,
+      );
+      return;
+    }
+    if (!deleting && (!value || /[\\/:]/.test(value) || value === "." || value === "..")) {
       setError("请输入一个有效的名称。");
       return;
     }
@@ -234,11 +343,8 @@ function RealFileTree({
           confirmed: true,
           expectedVersion: edit.expectedVersion,
         };
-      } else if (edit.action === "rename" || edit.action === "move") {
-        const destination =
-          action === "rename"
-            ? childPath(parentPath(edit.path), value)
-            : childPath(value, edit.path.split("/").at(-1) ?? edit.path);
+      } else if (edit.action === "rename") {
+        const destination = childPath(parentPath(edit.path), value);
         if (destination === edit.path) {
           setEdit(null);
           return;
@@ -575,6 +681,8 @@ function RealFileTree({
           upload={pickUpload}
           download={download}
           dropTarget={dropTarget}
+          dragSource={drag?.source ?? null}
+          dragTarget={drag?.destination ?? null}
           chat={(path) => {
             const { draft, setDraft } = useComposerStore.getState();
             setDraft(`${draft}${draft && !/\s$/.test(draft) ? " " : ""}${path} `);
@@ -611,6 +719,8 @@ interface DirectoryProps {
   upload: (directory: string) => void;
   download: (path: string) => void;
   dropTarget: string | null;
+  dragSource: string | null;
+  dragTarget: string | null;
   chat: (path: string) => void;
   open: (path: string) => void;
   reveal: string | null;
@@ -637,6 +747,8 @@ function Directory(props: DirectoryProps) {
     upload,
     download,
     dropTarget,
+    dragSource,
+    dragTarget,
     chat,
     open,
     reveal,
@@ -706,6 +818,7 @@ function Directory(props: DirectoryProps) {
             type="button"
             data-file-path={entry.path}
             data-parent-path={path}
+            data-entry-version={entryVersion}
             title={entry.path}
             aria-label={directory ? `目录 ${entry.name}` : `打开文件 ${entry.name}`}
             aria-expanded={directory ? isExpanded : undefined}
@@ -716,6 +829,8 @@ function Directory(props: DirectoryProps) {
                 ? "bg-accent-soft font-medium text-ink"
                 : "text-ink-2 hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05]",
               directory && dropTarget === entry.path && "ring-1 ring-inset ring-accent/60",
+              directory && dragTarget === entry.path && "ring-1 ring-inset ring-accent/60",
+              dragSource === entry.path && "opacity-60",
             )}
             style={{ paddingLeft: 6 + depth * 12 }}
             onFocus={() => select(entry.path)}
