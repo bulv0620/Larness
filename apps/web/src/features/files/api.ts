@@ -44,8 +44,14 @@ function directoryUrl(scope: FileScope) {
   const resource = kind === "project" ? "projects" : kind === "session" ? "sessions" : "workspaces";
   return `/api/${resource}/${encodeURIComponent(id)}/files`;
 }
-export async function listDirectory(scope: FileScope, path: string, cursor?: string) {
+export async function listDirectory(
+  scope: FileScope,
+  path: string,
+  cursor?: string,
+  showIgnored = false,
+) {
   const params = new URLSearchParams({ path, ...(cursor ? { cursor } : {}) });
+  if (showIgnored) params.set("showIgnored", "true");
   return FileListResultSchema.parse(await apiFetch(`${directoryUrl(scope)}?${params}`));
 }
 export async function searchFiles(scope: FileScope, q: string, signal: AbortSignal) {

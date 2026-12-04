@@ -525,6 +525,11 @@ export async function listDirectory(
     limit: number;
     cursor?: string;
     ignore?: string[];
+    /**
+     * Enumerate default-ignored entries too. Only the Web tree sets this; Agent
+     * tools and quick open keep the filtering (specs/140).
+     */
+    includeIgnored?: boolean;
     exclude?: (target: string) => boolean;
   },
 ) {
@@ -606,11 +611,16 @@ function visibleEntry(
   entry: { name: string; isFile(): boolean; isDirectory(): boolean },
   relative: string,
   directory: string,
-  options: { ignore?: string[]; exclude?: (target: string) => boolean },
+  options: {
+    ignore?: string[];
+    includeIgnored?: boolean;
+    exclude?: (target: string) => boolean;
+  },
 ): boolean {
   return (
     (entry.isFile() || entry.isDirectory()) &&
-    !isIgnoredFile(relative, entry.name, options.ignore ?? []) &&
+    ((options.includeIgnored ?? false) ||
+      !isIgnoredFile(relative, entry.name, options.ignore ?? [])) &&
     !options.exclude?.(path.join(directory, entry.name))
   );
 }

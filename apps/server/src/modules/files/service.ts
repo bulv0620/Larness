@@ -84,12 +84,13 @@ export async function getFile(
 export async function getDirectory(
   options: FileServiceOptions,
   scope: FileScope,
-  input: { path: string; limit: number; cursor?: string },
+  input: { path: string; limit: number; cursor?: string; showIgnored?: boolean },
 ) {
   const resolved = await resolveFileScope(options.db, options.dataDir, scope);
   await authorizeFileTarget(resolved, input.path);
   const result = await listDirectory(resolved.root, {
     ...input,
+    includeIgnored: input.showIgnored === true,
     ignore: resolved.ignore,
     exclude:
       "projectId" in resolved.scope

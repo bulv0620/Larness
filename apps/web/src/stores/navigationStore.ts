@@ -22,6 +22,7 @@ interface NavigationState {
   mobileSidebarOpen: boolean;
   expandedProjects: Record<string, boolean>;
   expandedFileDirectories: Record<string, string[]>;
+  showIgnoredFiles: boolean;
   resourceTab: "files" | "changes" | "history";
   fileReveal: {
     scope: string;
@@ -35,6 +36,7 @@ interface NavigationState {
     options?: { scroll?: "nearest" | "center" | "none" },
   ) => void;
   setExpandedFileDirectories: (scope: string, paths: string[]) => void;
+  toggleIgnoredFiles: () => void;
   focusComposerNonce: number;
   reconcileWorkspace: (
     projectIds: string[],
@@ -72,6 +74,7 @@ export const useNavigationStore = create<NavigationState>()(
       expandedProjects: { prj_larness: true, prj_docs: true },
       focusComposerNonce: 0,
       expandedFileDirectories: {},
+      showIgnoredFiles: false,
       resourceTab: "files",
       fileReveal: null,
 
@@ -102,6 +105,9 @@ export const useNavigationStore = create<NavigationState>()(
           expandedFileDirectories: { ...state.expandedFileDirectories, [scope]: paths },
           fileReveal: null,
         })),
+
+      toggleIgnoredFiles: () =>
+        set((state) => ({ showIgnoredFiles: !state.showIgnoredFiles, fileReveal: null })),
 
       reconcileWorkspace: (projectIds, sessions) => {
         const state = get();
@@ -234,6 +240,7 @@ export const useNavigationStore = create<NavigationState>()(
         resourceCollapsed: state.resourceCollapsed,
         expandedProjects: state.expandedProjects,
         expandedFileDirectories: state.expandedFileDirectories,
+        showIgnoredFiles: state.showIgnoredFiles,
       }),
     },
   ),

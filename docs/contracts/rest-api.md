@@ -403,7 +403,7 @@
 | POST | `/api/credentials` | 按 `presetId` 或旧 `provider` 新建凭据，密钥只写；兼容 Provider 配置 `endpoint` 与可选 `contextWindow` |
 | PATCH | `/api/credentials/:id` | 支持改名与换 Key，兼容旧端点和窗口字段；线路或 Key 变化后需刷新目录 |
 | DELETE | `/api/credentials/:id` | 删除未被模型引用的凭据 |
-| GET | `/api/projects/:id/files` | M2-1：目录懒加载，`path / limit / cursor`；分页快照失效返回 CONFLICT |
+| GET | `/api/projects/:id/files` | M2-1：目录懒加载，`path / limit / cursor`；分页快照失效返回 CONFLICT。140 起可选 `showIgnored=true` 仅让 Web 文件树枚举默认忽略项 |
 | GET | `/api/sessions/:id/files` | M2-1：仅真实独立会话 workspace；参数同项目目录 |
 | GET | `/api/files?projectId=&path=&version=` | M2-1：projectId / sessionId 二选一；完整 UTF-8 / 原字节 SHA-256 |
 | PUT | `/api/files` | M2-1：`{ scope, path, content, expectedVersion }`，scope 为 `{ projectId }` 或 `{ sessionId }`；可选 Idempotency-Key |

@@ -10,7 +10,12 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
-import { FileManagerError, readEditableFile, saveEditableFile } from "@larness/resources";
+import {
+  FileManagerError,
+  listDirectory,
+  readEditableFile,
+  saveEditableFile,
+} from "@larness/resources";
 import { describe, expect, it } from "vitest";
 import { withTempDir } from "../helpers.js";
 
@@ -139,4 +144,51 @@ describe("complete editable file IO", () => {
       if (process.platform !== "win32") expect((await stat(file)).mode & 0o777).toBe(0o755);
     });
   });
+});
+
+describe("directory listing ignore visibility", () => {
+  it("hides default and configured ignored entries unless they are explicitly requested", async () => {
+    await withTempDir(async (dir) => {
+      const root = await realpath(dir);
+      for (const entry of [".git", "node_modules", "dist", "generated", "src"])
+        await mkdir(path.join(root, entry));
+      const names = async (options: { includeIgnored?: boolean } = {}) =>
+        (
+          await listDirectory(root, { path: ".", limit: 50, ignore: ["generated"], ...options })
+        ).items
+          .map((item) => item.name)
+          .sort();
+      expect(await names()).toEqual(["src"]);
+      expect(await names({ includeIgnored: true })).toEqual([
+        ".git",
+        "dist",
+        "generated",
+        "node_modules",
+        "src",
+      ]);
+    });
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "keeps the protected-path exclusion and entry type filter when ignored entries are included",
+    async () => {
+      await withTempDir(async (dir) => {
+        const root = await realpath(dir);
+        for (const entry of [".git", "data", "src"]) await mkdir(path.join(root, entry));
+        await symlink(path.join(root, "src"), path.join(root, "linked"));
+        const names = async (options: { includeIgnored?: boolean } = {}) =>
+          (
+            await listDirectory(root, {
+              path: ".",
+              limit: 50,
+              exclude: (target) => path.basename(target) === "data",
+              ...options,
+            })
+          ).items
+            .map((item) => item.name)
+            .sort();
+        expect(await names({ includeIgnored: true })).toEqual([".git", "src"]);
+      });
+    },
+  );
 });

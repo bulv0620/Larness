@@ -27,15 +27,19 @@ const file = { path: "folder/note.txt", name: "note.txt", type: "file" } as cons
 beforeEach(() => {
   queryClient.clear();
   useWindowStore.setState({ windows: [], focusedId: null });
-  useNavigationStore.setState({ expandedFileDirectories: {}, fileReveal: null });
+  useNavigationStore.setState({
+    expandedFileDirectories: {},
+    fileReveal: null,
+    showIgnoredFiles: false,
+  });
   vi.mocked(api.listDirectory).mockReset();
 });
 
-function tree(projectId: string | null) {
+function tree(projectId: string | null, onQuickOpen?: () => void) {
   return (
     <QueryClientProvider client={queryClient}>
       <div data-file-tree-scroll>
-        <FileTreePanel projectId={projectId} />
+        <FileTreePanel projectId={projectId} onQuickOpen={onQuickOpen} />
       </div>
     </QueryClientProvider>
   );
@@ -94,7 +98,12 @@ it("reveals a file beyond the first page and keeps expansion scoped to the proje
   expect(row).toHaveFocus();
   expect(row).toHaveAttribute("aria-current", "true");
   expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
-  expect(vi.mocked(api.listDirectory)).toHaveBeenCalledWith({ projectId: "p1" }, "folder", "next");
+  expect(vi.mocked(api.listDirectory)).toHaveBeenCalledWith(
+    { projectId: "p1" },
+    "folder",
+    "next",
+    false,
+  );
 
   fireEvent.keyDown(row, { key: "ArrowLeft" });
   expect(screen.getByRole("button", { name: "目录 folder" })).toHaveFocus();
@@ -383,4 +392,71 @@ it("mirrors the sidebar hover and selection treatment on tree rows", async () =>
   expect(row.className).toContain("bg-accent-soft");
   expect(row.className).toContain("font-medium");
   expect(row.className).not.toContain("text-accent");
+});
+
+it("shows default-ignored entries only while the toolbar toggle is on", async () => {
+  const ignored = {
+    path: "node_modules",
+    name: "node_modules",
+    type: "directory",
+    entryVersion: revision,
+  } as const;
+  vi.mocked(api.listDirectory).mockImplementation(async (...args) => ({
+    revision,
+    items: args[3] === true ? [ignored, file] : [file],
+    nextCursor: null,
+  }));
+  const quickOpen = vi.fn();
+  render(tree("p1", quickOpen));
+  await screen.findByRole("button", { name: "打开文件 note.txt" });
+
+  const labels = within(screen.getByTestId("file-tree-header"))
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label"));
+  expect(labels.indexOf("显示忽略项")).toBe(labels.indexOf("快速打开文件") + 1);
+  expect(labels.indexOf("显示忽略项")).toBe(labels.indexOf("全部折叠") - 1);
+
+  const toggle = screen.getByRole("button", { name: "显示忽略项" });
+  expect(toggle).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryByRole("button", { name: "目录 node_modules" })).toBeNull();
+
+  fireEvent.click(toggle);
+  expect(await screen.findByRole("button", { name: "目录 node_modules" })).toBeVisible();
+  expect(vi.mocked(api.listDirectory)).toHaveBeenLastCalledWith(
+    { projectId: "p1" },
+    ".",
+    undefined,
+    true,
+  );
+  expect(screen.getByRole("button", { name: "隐藏忽略项" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(useNavigationStore.getState().showIgnoredFiles).toBe(true);
+});
+
+it("clears a selection that belongs to hidden ignored entries", async () => {
+  const ignored = {
+    path: "node_modules",
+    name: "node_modules",
+    type: "directory",
+    entryVersion: revision,
+  } as const;
+  vi.mocked(api.listDirectory).mockImplementation(async (...args) => ({
+    revision,
+    items: args[3] === true ? [ignored, file] : [file],
+    nextCursor: null,
+  }));
+  useNavigationStore.setState({ showIgnoredFiles: true });
+  render(tree("p1"));
+  fireEvent.click(await screen.findByRole("button", { name: "目录 node_modules" }));
+  expect(screen.getByTestId("file-tree-scope")).toHaveTextContent("node_modules");
+
+  fireEvent.click(screen.getByRole("button", { name: "隐藏忽略项" }));
+  expect(await screen.findByRole("button", { name: "显示忽略项" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  expect(screen.getByTestId("file-tree-scope")).toHaveTextContent("alpha-project");
+  expect(screen.queryByRole("button", { name: "目录 node_modules" })).toBeNull();
 });

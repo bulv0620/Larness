@@ -196,6 +196,7 @@ G-PoC-M2 已随人类“开始m2-1”确认通过。本节覆盖本任务已实�
 - path 归一化为根内相对路径；拒绝绝对路径、越界、NUL、Windows 非法保留名 / ADS、任一符号链接组件及非普通文件。打开 fd 后比较路径 / fd 的 dev、inode、size、mtime，再返回内容；不宣称能消除最后一次校验后的外部竞态。
 - 项目 scope 禁止读取 Larness dataDir 内运行数据，目录列表隐藏该数据目录；独立会话只允许其真实 sessions/<id>/workspace。项目会话及被解除项目关联后 projectId=null 的历史会话不能伪装成独立 workspace。已知 SecretStore 凭据明文命中时拒绝编辑 / 返回，不以脱敏后的文本替换编辑底稿；不宣称识别任意未知秘密。
 - 目录默认 path=. / limit=50，最大 200，目录优先、组内按名称排序。cursor 为有界 base64url 快照，绑定 canonical 目录 / revision / offset；快照变化返回 CONFLICT，非法 cursor 返回 VALIDATION_ERROR。不递归返回子树；沿用 M1 ignore 匹配方式。
+- 140 起目录 GET 接受可选 `showIgnored=true`（缺省或 `false` 关闭）：只跳过默认名单与项目 `settings.ignore` 的枚举过滤，供 Web 文件树的「显示忽略项」开关使用。受保护数据目录排除、符号链接与常规文件 / 目录过滤、授权与分页规则不变；`list_files` / `search_code`、快速打开与监听快照不读取该参数。文件动作仍拒绝忽略路径作为目标，因此显示忽略项后在其中新建 / 改名 / 移动 / 删除沿用现有拒绝，读取与保存已有文件不受影响。
 - PUT 的 Idempotency-Key 可选、1–128 字符；省略时只为该请求生成独立操作标识。唯一键为 client_session_id + kind(file.save) + key；参数摘要绑定 scope / 规范化 path / expectedVersion / 目标内容哈希。相同参数返回首次持久结果，换参数 CONFLICT；进行中或待对账返回 RESOURCE_UNAVAILABLE。失败结果同键不重试副作用，修改后使用新键。
 - 保存先在同一事务获取共同根冲突锁、写 PREPARED 意图和审计，再记 WRITING。锁内重新读取完整版本与文件身份，同目录 wx 临时文件写入 / fsync / 保留普通权限位，最终复核 scope / 客户端 / fencing 后 rename。临时名称为 .larness-save-<operationId>，不会把正文存进数据库或事件。
 - 文件落盘后，同一事务提交版本缓存、file.changed 事件与递增 seq、COMPLETED 结果及审计；失败不返回成功。本任务只持久化资源事件，通知 / 补拉 / 事件保留清理在 M2-1b 接线，不能据此认为完整 A2 通知已交付。

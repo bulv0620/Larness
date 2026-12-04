@@ -5,6 +5,8 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
+  Eye,
+  EyeOff,
   FilePlus2,
   Folder,
   FolderPlus,
@@ -98,6 +100,7 @@ function RealFileTree({
   const id = scopeId(scope);
   const treeWidth = useNavigationStore((state) => state.resourceWidth);
   const expanded = useNavigationStore((state) => state.expandedFileDirectories[id] ?? root);
+  const showIgnored = useNavigationStore((state) => state.showIgnoredFiles);
   const reveal = useNavigationStore((state) =>
     state.fileReveal?.scope === id ? state.fileReveal : null,
   );
@@ -484,6 +487,26 @@ function RealFileTree({
           ) : null}
           <button
             type="button"
+            aria-label={showIgnored ? "隐藏忽略项" : "显示忽略项"}
+            aria-pressed={showIgnored}
+            title={
+              showIgnored
+                ? "隐藏默认忽略的目录与文件"
+                : "显示默认忽略的目录与文件（.git、node_modules、dist 等）"
+            }
+            className={cn(
+              "rounded p-1.5 hover:bg-surface-2",
+              showIgnored && "bg-accent-soft text-ink",
+            )}
+            onClick={() => {
+              if (showIgnored && selected) setSelected(null);
+              useNavigationStore.getState().toggleIgnoredFiles();
+            }}
+          >
+            {showIgnored ? <EyeOff size={13} /> : <Eye size={13} />}
+          </button>
+          <button
+            type="button"
             aria-label="全部折叠"
             title="全部折叠"
             disabled={expanded.length === 1}
@@ -546,6 +569,7 @@ function RealFileTree({
           scope={scope}
           path="."
           depth={0}
+          showIgnored={showIgnored}
           expanded={expanded}
           toggle={toggle}
           selected={selected}
@@ -581,6 +605,7 @@ interface DirectoryProps {
   scope: FileScope;
   path: string;
   depth: number;
+  showIgnored: boolean;
   expanded: string[];
   toggle: (path: string) => void;
   selected: string | null;
@@ -606,6 +631,7 @@ function Directory(props: DirectoryProps) {
     scope,
     path,
     depth,
+    showIgnored,
     expanded,
     toggle,
     selected,
@@ -625,11 +651,11 @@ function Directory(props: DirectoryProps) {
     submit,
     cancel,
   } = props;
-  const queryKey = ["files", scopeId(scope), "directory", path];
+  const queryKey = ["files", scopeId(scope), "directory", path, showIgnored];
   const query = useInfiniteQuery({
     queryKey,
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => listDirectory(scope, path, pageParam),
+    queryFn: ({ pageParam }) => listDirectory(scope, path, pageParam, showIgnored),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     staleTime: 0,
   });

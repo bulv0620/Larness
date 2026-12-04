@@ -1306,3 +1306,16 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | FC-3 | [回归用例、文档与状态回填](139-footer-cards/tasks.md#fc-3-回归用例文档与状态回填) | FC-2 | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 876 文件；web 67 文件 / 466 项；server 205 文件 / 1165 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](139-footer-cards/tasks.md#验收记录)。
+
+### 2026-12-04 文件树切换显示默认忽略项（140，done）
+
+用户直接要求：右侧文件树在「快速打开文件」与「全部折叠」之间增加切换按钮，控制是否显示默认忽略的隐藏目录，「可以控制显示所有」，并明确 Agent 工具不要改动。本切片给目录列表增加可选 `showIgnored=true`（默认关闭、仅 Web 文件树使用），`DEFAULT_IGNORED`、`list_files` / `search_code`、快速打开与监听快照的过滤语义全部不变；受保护运行数据目录与符号链接过滤也不受开关影响。按钮状态作为浏览器视图偏好持久化。规格见 [140](140-file-tree-show-ignored/spec.md)，任务见 [tasks](140-file-tree-show-ignored/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| SI-1 | [目录列表显式忽略开关](140-file-tree-show-ignored/tasks.md#si-1-目录列表显式忽略开关服务端--用例) | — | `done` |
+| SI-2 | [文件树工具栏切换按钮与视图偏好](140-file-tree-show-ignored/tasks.md#si-2-文件树工具栏切换按钮与视图偏好) | SI-1 | `done` |
+| SI-3 | [契约、文档、门禁与状态回填](140-file-tree-show-ignored/tasks.md#si-3-契约文档门禁与状态回填) | SI-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 876 文件；web 67 文件 / 468 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](140-file-tree-show-ignored/tasks.md#验收记录)。
+

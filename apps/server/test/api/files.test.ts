@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MAX_UPLOAD_FILE_BYTES } from "@larness/shared";
 import { describe, expect, it } from "vitest";
@@ -210,6 +210,103 @@ describe("M2-1 files API", () => {
             })
           ).statusCode,
         ).toBe(409);
+      } finally {
+        await stopAuthorizedServer(started);
+      }
+    });
+  });
+
+  it("returns default-ignored entries only when the tree asks for them", async () => {
+    await withTempDir(async (dir) => {
+      const started = await startAuthorizedServer(path.join(dir, "data"));
+      try {
+        const root = path.join(dir, "project");
+        for (const entry of [".git", "node_modules", "dist", "generated"])
+          await mkdir(path.join(root, entry), { recursive: true });
+        await writeFile(path.join(root, "keep.txt"), "keep");
+        const headers = {
+          cookie: started.cookie,
+          origin: started.origin,
+          "x-csrf-token": started.csrf,
+        };
+        const id = (
+          await started.running.app.inject({
+            method: "POST",
+            url: "/api/projects",
+            headers,
+            payload: { rootPath: root },
+          })
+        ).json().id as string;
+        expect(
+          (
+            await started.running.app.inject({
+              method: "PATCH",
+              url: `/api/projects/${id}`,
+              headers,
+              payload: { settings: { ignore: ["generated"] } },
+            })
+          ).statusCode,
+        ).toBe(200);
+        const names = async (query = "") => {
+          const response = await started.running.app.inject({
+            url: `/api/projects/${id}/files?limit=50${query}`,
+            headers,
+          });
+          expect(response.statusCode).toBe(200);
+          return (response.json().items as { name: string }[]).map((item) => item.name).sort();
+        };
+        expect(await names()).toEqual(["keep.txt"]);
+        expect(await names("&showIgnored=true")).toEqual([
+          ".git",
+          "dist",
+          "generated",
+          "keep.txt",
+          "node_modules",
+        ]);
+        expect(await names("&showIgnored=false")).toEqual(["keep.txt"]);
+        expect(
+          (
+            await started.running.app.inject({
+              url: `/api/projects/${id}/files?showIgnored=yes`,
+              headers,
+            })
+          ).statusCode,
+        ).toBe(400);
+      } finally {
+        await stopAuthorizedServer(started);
+      }
+    });
+  });
+
+  it("keeps the protected runtime directory hidden when showIgnored is set", async () => {
+    await withTempDir(async (dir) => {
+      const started = await startAuthorizedServer(path.join(dir, "data"));
+      try {
+        // The project root contains the Larness data directory: `data` must stay
+        // invisible even when the tree asks for default-ignored entries.
+        const root = await realpath(dir);
+        await mkdir(path.join(root, ".git"));
+        const headers = {
+          cookie: started.cookie,
+          origin: started.origin,
+          "x-csrf-token": started.csrf,
+        };
+        const id = (
+          await started.running.app.inject({
+            method: "POST",
+            url: "/api/projects",
+            headers,
+            payload: { rootPath: root },
+          })
+        ).json().id as string;
+        const response = await started.running.app.inject({
+          url: `/api/projects/${id}/files?limit=50&showIgnored=true`,
+          headers,
+        });
+        expect(response.statusCode).toBe(200);
+        expect((response.json().items as { name: string }[]).map((item) => item.name)).toEqual([
+          ".git",
+        ]);
       } finally {
         await stopAuthorizedServer(started);
       }

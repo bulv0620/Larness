@@ -79,6 +79,14 @@ export const FileListQuerySchema = z
     path: FilePathSchema.default("."),
     limit: z.coerce.number().int().min(1).max(200).default(50),
     cursor: z.string().min(1).max(2048).optional(),
+    /**
+     * Web 文件树的「显示忽略项」开关。只影响目录枚举；Agent 工具与快速打开
+     * 始终使用默认忽略（specs/140）。
+     */
+    showIgnored: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
   })
   .strict();
 export const FileReadResultSchema = z.object({
