@@ -1282,3 +1282,15 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | PF-3 | [文档、门禁与状态回填](137-passkey-login-freshness/tasks.md#pf-3-文档门禁与状态回填) | PF-2 | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 876 文件；web 67 文件 / 461 项；server 205 文件 / 1165 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](137-passkey-login-freshness/tasks.md#验收记录)。
+
+### 2026-12-04 统一文件列表与 Git 历史的行状态视觉（138，done）
+
+用户按真实使用反馈：「文件列表、git历史列表的hover和选中的效果，保持和左侧项目、会话的效果视觉统一」。左侧 `ProjectSidebar` 的项目行 / 会话行一直是 hover `black/[.035]`（暗色 `white/[.05]`）+ `text-ink`、选中 `bg-accent-soft` + `font-medium` + `rounded-md` + `transition-colors`；右侧文件树 hover 直接用 `bg-accent-soft`、选中把文字染成 `text-accent`，Git 历史 hover 用 `bg-surface-2`、展开靠 2px `bg-accent` 竖条。本切片只改行内 Tailwind 类：文件树（真实与 Demo）与历史提交行 / 展开文件行 / 「加载更多」统一为导航的 hover 与选中观感，历史展开态删除强调竖条并把标题加粗。行为、可访问属性、拖放环、禁用态、Diff 打开与分页均不变，无 REST / WS / 数据库 / 配置 / 依赖变更。规格见 [138](138-list-row-states/spec.md)，任务见 [tasks](138-list-row-states/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| LR-1 | [行状态回归用例](138-list-row-states/tasks.md#lr-1-行状态回归用例) | — | `done` |
+| LR-2 | [文件树与历史行样式统一](138-list-row-states/tasks.md#lr-2-文件树与历史行样式统一) | LR-1 | `done` |
+| LR-3 | [文档、门禁与状态回填](138-list-row-states/tasks.md#lr-3-文档门禁与状态回填) | LR-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 876 文件；web 67 文件 / 463 项；server 205 文件 / 1165 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](138-list-row-states/tasks.md#验收记录)。

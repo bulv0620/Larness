@@ -86,10 +86,9 @@ export function DemoFileTreePanel({ projectId }: { projectId: string | null }) {
               }}
               className={cn(
                 "flex h-[26px] w-full items-center gap-1.5 rounded-md px-1.5 text-left text-[11.5px] transition-colors",
-                node.type === "directory"
-                  ? "text-ink-2 hover:bg-black/[.035] dark:hover:bg-white/[.05]"
-                  : "text-ink-2 hover:bg-accent-soft hover:text-ink",
-                selected === node.path && "bg-accent-soft text-accent",
+                selected === node.path
+                  ? "bg-accent-soft font-medium text-ink"
+                  : "text-ink-2 hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05]",
               )}
               style={{ paddingLeft: 6 + node.depth * 12 }}
             >

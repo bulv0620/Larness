@@ -466,3 +466,38 @@ it("keeps the fixed file indent under a root commit", async () => {
   // The file rows line up under the subject, with or without branches.
   expect((fileRow as HTMLElement).style.paddingLeft).toBe("24px");
 });
+
+it("mirrors the sidebar hover and open treatment on commit and file rows", async () => {
+  const hash = "f".repeat(40);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/log"))
+        return new Response(
+          JSON.stringify({ items: [entry({ hash, subject: "align with the sidebar" })] }),
+          { status: 200 },
+        );
+      return new Response(
+        JSON.stringify(
+          commit({ hash, files: [{ path: "src/a.ts", origPath: null, status: "added" }] }),
+        ),
+        { status: 200 },
+      );
+    }),
+  );
+  renderList();
+  const row = await screen.findByRole("button", { name: /align with the sidebar/ });
+  expect(row.className).toContain("hover:bg-black/[.035]");
+  expect(row.className).toContain("rounded-md");
+  expect(row.className).not.toContain("hover:bg-surface-2");
+
+  fireEvent.click(row);
+  expect(row.className).toContain("bg-accent-soft");
+  expect(within(row).getByText("align with the sidebar").className).toContain("font-medium");
+  // The open commit no longer paints a 2px accent rail in the gutter.
+  expect(row.querySelector("span.absolute")).toBeNull();
+
+  const fileRow = await screen.findByRole("button", { name: /src\/a\.ts/ });
+  expect(fileRow.className).toContain("hover:bg-black/[.035]");
+  expect(fileRow.className).not.toContain("hover:bg-surface-2");
+});

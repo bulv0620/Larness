@@ -109,17 +109,10 @@ export function GitHistoryList({
                 type="button"
                 aria-expanded={open}
                 onClick={() => toggle(item.hash)}
-                className={`relative flex w-full items-stretch gap-1 rounded px-1.5 text-left ${
-                  open ? "bg-accent-soft" : "hover:bg-surface-2"
+                className={`flex w-full items-stretch gap-1 rounded-md px-1.5 text-left transition-colors ${
+                  open ? "bg-accent-soft" : "hover:bg-black/[.035] dark:hover:bg-white/[.05]"
                 }`}
               >
-                {/* A 2px rail in the gutter marks the open commit without stealing width. */}
-                {open ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-0 left-0 w-0.5 rounded-full bg-accent"
-                  />
-                ) : null}
                 {open ? (
                   <ChevronDown size={10} className="mt-2 shrink-0 text-ink-3" />
                 ) : (
@@ -139,7 +132,7 @@ export function GitHistoryList({
                       </span>
                     ) : null}
                     <span
-                      className="min-w-0 flex-1 truncate text-[11px] text-ink"
+                      className={`min-w-0 flex-1 truncate text-[11px] text-ink ${open ? "font-medium" : ""}`}
                       title={item.subject}
                     >
                       {item.subject}
@@ -208,7 +201,7 @@ export function GitHistoryList({
           onClick={() => void history.fetchNextPage()}
           disabled={history.isFetchingNextPage}
           aria-busy={history.isFetchingNextPage}
-          className="mt-1 w-full rounded px-2 py-1 text-[10.5px] text-ink-3 hover:bg-surface-2 disabled:opacity-50"
+          className="mt-1 w-full rounded px-2 py-1 text-[10.5px] text-ink-3 transition-colors hover:bg-black/[.035] hover:text-ink disabled:opacity-50 dark:hover:bg-white/[.05]"
         >
           {history.isFetchingNextPage ? "加载中…" : "加载更多"}
         </button>
@@ -291,7 +284,7 @@ function CommitFiles({
                 })
               }
               style={{ paddingLeft: indent }}
-              className="flex w-full items-center gap-2 rounded py-0.5 pr-2 text-left hover:bg-surface-2 disabled:hover:bg-transparent"
+              className="flex w-full items-center gap-2 rounded-md py-0.5 pr-2 text-left transition-colors hover:bg-black/[.035] hover:text-ink disabled:hover:bg-transparent dark:hover:bg-white/[.05]"
             >
               <span className="w-8 shrink-0 text-[9px] text-ink-3">
                 {FILE_STATUS_LABEL[file.status]}

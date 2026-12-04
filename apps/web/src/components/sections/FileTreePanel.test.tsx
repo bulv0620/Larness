@@ -364,3 +364,23 @@ it("pastes into the root after clicking the blank panel without a selection", as
   paste();
   expect(upload).toHaveBeenCalledWith({ projectId: "p1" }, ".", [pasted]);
 });
+
+it("mirrors the sidebar hover and selection treatment on tree rows", async () => {
+  vi.mocked(api.listDirectory).mockResolvedValue({
+    revision,
+    items: [
+      { path: "folder", name: "folder", type: "directory" },
+      { path: "folder/note.txt", name: "note.txt", type: "file" },
+    ],
+    nextCursor: null,
+  });
+  render(tree("p1"));
+  const row = await screen.findByRole("button", { name: "打开文件 note.txt" });
+  expect(row.className).toContain("hover:bg-black/[.035]");
+  expect(row.className).not.toContain("hover:bg-accent-soft");
+
+  fireEvent.click(row);
+  expect(row.className).toContain("bg-accent-soft");
+  expect(row.className).toContain("font-medium");
+  expect(row.className).not.toContain("text-accent");
+});

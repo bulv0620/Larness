@@ -688,8 +688,10 @@ function Directory(props: DirectoryProps) {
             aria-expanded={directory ? isExpanded : undefined}
             aria-current={selected === entry.path ? true : undefined}
             className={cn(
-              "flex h-[26px] w-full items-center gap-1.5 rounded px-1.5 text-left hover:bg-accent-soft",
-              selected === entry.path && "bg-accent-soft text-accent",
+              "flex h-[26px] w-full items-center gap-1.5 rounded-md px-1.5 text-left transition-colors",
+              selected === entry.path
+                ? "bg-accent-soft font-medium text-ink"
+                : "text-ink-2 hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05]",
               directory && dropTarget === entry.path && "ring-1 ring-inset ring-accent/60",
             )}
             style={{ paddingLeft: 6 + depth * 12 }}
