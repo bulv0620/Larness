@@ -91,6 +91,29 @@ it("counts failed and conflicting records that need action", () => {
   );
 });
 
+it("names the file in flight and falls back to an idle label", () => {
+  useTransferStore.setState({ transfers: [transfer("a", "upload", "running")] });
+  const view = render(<TransferStatusBar />);
+  expect(screen.getByTestId("transfer-status")).toHaveTextContent("a.txt");
+
+  useTransferStore.setState({ transfers: [transfer("b", "upload", "done")] });
+  view.rerender(<TransferStatusBar />);
+  expect(screen.getByTestId("transfer-status")).toHaveTextContent("队列已空闲");
+});
+
+it("draws the overall progress ring from loaded bytes", () => {
+  useTransferStore.setState({
+    transfers: [
+      { ...transfer("a", "upload", "running"), loaded: 5 },
+      { ...transfer("b", "download", "done"), loaded: 10 },
+    ],
+  });
+  render(<TransferStatusBar />);
+
+  // 15 of 20 bytes across both records; the ring repeats what the counts say.
+  expect(screen.getByTestId("transfer-progress-ring")).toHaveAttribute("data-percent", "75");
+});
+
 it("hides the attention badge when nothing needs action", () => {
   useTransferStore.setState({ transfers: [transfer("a", "download", "done")] });
   render(<TransferStatusBar />);

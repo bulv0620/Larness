@@ -1294,3 +1294,15 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | LR-3 | [文档、门禁与状态回填](138-list-row-states/tasks.md#lr-3-文档门禁与状态回填) | LR-2 | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 876 文件；web 67 文件 / 463 项；server 205 文件 / 1165 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](138-list-row-states/tasks.md#验收记录)。
+
+### 2026-12-04 底部传输与 Git 工具栏改为进度环卡片（139，done）
+
+用户按真实使用反馈：「文件底部的传输信息和git更改底部的信息改成一个圆角的card置于底部，现在感觉有点丑」，随后在四套候选（进度环 / 双行 / 胶囊 / 素条）中选定「进度环 + 当前文件」。传输摘要与 Git 工具栏统一为 `rounded-xl` + `border-line` + `bg-surface/90` + 卡片阴影的 44px 底栏，左右与底部留白各 12px，切换「文件 / 更改」时分段底边不再跳动。传输卡片左侧按已传字节绘制 SVG 进度环，中间两行为当前文件名（空闲时「队列已空闲」）与「共 n 项 · ↑a ↓b」，失败 / 冲突追加危险色徽标；Git 卡片为 `accent-soft` 分支图标 + 两行分支信息 + 同步胶囊 + 拉取 / 推送 / 刷新。点击行为、`aria-label` / `data-testid`、计数口径、禁用条件与 `aria-busy` 均不变；选型用的临时切换器已删除，无 REST / WS / 数据库 / 配置 / 依赖变更。规格见 [139](139-footer-cards/spec.md)，任务见 [tasks](139-footer-cards/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| FC-1 | [四套候选与临时切换（选型）](139-footer-cards/tasks.md#fc-1-四套候选与临时切换选型) | — | `done` |
+| FC-2 | [收敛为进度环卡片](139-footer-cards/tasks.md#fc-2-收敛为进度环卡片) | FC-1 | `done` |
+| FC-3 | [回归用例、文档与状态回填](139-footer-cards/tasks.md#fc-3-回归用例文档与状态回填) | FC-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 876 文件；web 67 文件 / 466 项；server 205 文件 / 1165 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](139-footer-cards/tasks.md#验收记录)。

@@ -3,7 +3,6 @@ import {
   ArrowDown,
   ArrowDownToLine,
   ArrowUp,
-  ArrowUpDown,
   ArrowUpFromLine,
   ChevronRight,
   RotateCw,
@@ -13,10 +12,10 @@ import { openTransferWindow } from "./open";
 import { type Transfer, transferPercent, useTransferStore } from "./store";
 
 /**
- * Footer summary under the file segment. Left of the rule: every record in the
- * store. Right of it: how many uploads and downloads are still running, in the
- * accent colour only while that direction has work. Progress, failure detail
- * and retry live in the transfers window.
+ * Footer card under the file segment: a progress ring, the file that is moving
+ * and the counts. The total counts every record in the store; the upload and
+ * download readouts turn accent only while that direction has work. Progress,
+ * failure detail and retry live in the transfers window.
  */
 export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
   const transfers = useTransferStore((state) => state.transfers);
@@ -29,46 +28,107 @@ export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
   const issues = transfers.filter(
     (item) => item.status === "failed" || item.status === "conflict",
   ).length;
+  const current = active.find((item) => item.status === "running") ?? active[0] ?? null;
 
   return (
-    <button
-      type="button"
-      data-testid="transfer-status"
-      aria-label={`查看传输详情：共 ${transfers.length} 项，上传 ${uploads}，下载 ${downloads}`}
-      title="查看传输详情"
-      onClick={openTransferWindow}
-      className="group mx-3 mb-3 flex min-h-8 shrink-0 items-center gap-2 border-t border-line px-1 text-[11px] transition-colors hover:bg-surface-2"
+    <div className="shrink-0 px-3 pb-3">
+      <button
+        type="button"
+        data-testid="transfer-status"
+        aria-label={`查看传输详情：共 ${transfers.length} 项，上传 ${uploads}，下载 ${downloads}`}
+        title="查看传输详情"
+        onClick={openTransferWindow}
+        className="group flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-line bg-surface/90 px-2.5 py-1.5 text-left text-[11px] text-ink-3 shadow-[var(--shadow-card)] backdrop-blur-xl transition-colors hover:border-accent/30 hover:bg-surface"
+      >
+        <ProgressRing percent={overallPercent(transfers)} idle={active.length === 0} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-tight">
+          <span className="truncate font-medium text-ink">{current?.name ?? "队列已空闲"}</span>
+          <span className="flex items-center gap-1.5 text-[10px]">
+            <span className="flex items-center gap-1">
+              共{" "}
+              <span
+                data-testid="transfer-total-count"
+                className="min-w-[1.5ch] font-medium tabular-nums text-ink-2"
+              >
+                {transfers.length}
+              </span>{" "}
+              项
+            </span>
+            <span aria-hidden className="h-3 w-px shrink-0 bg-line/70" />
+            <DirectionCount direction="upload" count={uploads} testId="transfer-upload-count" />
+            <DirectionCount
+              direction="download"
+              count={downloads}
+              testId="transfer-download-count"
+            />
+            {issues > 0 ? (
+              <span
+                data-testid="transfer-issue-count"
+                title={`${issues} 项需处理`}
+                className="shrink-0 rounded bg-danger/15 px-1 text-[10px] font-medium tabular-nums text-danger"
+              >
+                {issues}
+              </span>
+            ) : null}
+          </span>
+        </span>
+        <ChevronRight
+          size={11}
+          strokeWidth={1.7}
+          aria-hidden
+          className="shrink-0 text-ink-3/70 transition-transform group-hover:translate-x-0.5"
+        />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Byte-weighted progress across every record; records with an unknown size fall
+ * back to the share of finished ones so a streamed download still moves.
+ */
+function overallPercent(list: Transfer[]): number {
+  const sized = list.filter((item) => item.size > 0);
+  if (sized.length) {
+    const loaded = sized.reduce((sum, item) => sum + Math.min(item.loaded, item.size), 0);
+    const total = sized.reduce((sum, item) => sum + item.size, 0);
+    if (total > 0) return Math.max(0, Math.min(100, Math.round((loaded / total) * 100)));
+  }
+  const done = list.filter((item) => item.status === "done").length;
+  return Math.round((done / Math.max(1, list.length)) * 100);
+}
+
+/** Decorative ring: the same readout is repeated in text right next to it. */
+function ProgressRing({ percent, idle }: { percent: number; idle: boolean }) {
+  const radius = 8;
+  const circumference = 2 * Math.PI * radius;
+  // 刚开始的记录给一点可见的弧，0% 的环看起来像没有进度。
+  const shown = idle ? percent : Math.max(6, percent);
+  return (
+    <span
+      aria-hidden
+      data-testid="transfer-progress-ring"
+      data-percent={percent}
+      className="relative grid size-5 shrink-0 place-items-center"
     >
-      <span className="flex shrink-0 items-center gap-1 text-ink-3">
-        <ArrowUpDown size={12} strokeWidth={1.7} aria-hidden className="shrink-0" />
-        <span
-          data-testid="transfer-total-count"
-          className="min-w-[1.5ch] font-medium tabular-nums text-ink-2"
-        >
-          {transfers.length}
-        </span>
-      </span>
-      <span aria-hidden className="h-3 w-px shrink-0 bg-line/70" />
-      <span className="flex shrink-0 items-center gap-1.5">
-        <DirectionCount direction="upload" count={uploads} testId="transfer-upload-count" />
-        <DirectionCount direction="download" count={downloads} testId="transfer-download-count" />
-      </span>
-      {issues > 0 ? (
-        <span
-          data-testid="transfer-issue-count"
-          title={`${issues} 项需处理`}
-          className="shrink-0 rounded bg-danger/15 px-1 text-[10px] font-medium tabular-nums text-danger"
-        >
-          {issues}
-        </span>
-      ) : null}
-      <ChevronRight
-        size={11}
-        strokeWidth={1.7}
-        aria-hidden
-        className="ml-auto shrink-0 text-ink-3/70 opacity-0 transition-opacity group-hover:opacity-100"
-      />
-    </button>
+      <svg viewBox="0 0 20 20" aria-hidden className="size-5 -rotate-90">
+        <circle cx="10" cy="10" r={radius} fill="none" strokeWidth="2.2" className="stroke-line" />
+        <circle
+          cx="10"
+          cy="10"
+          r={radius}
+          fill="none"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - shown / 100)}
+          className={cn(
+            "transition-[stroke-dashoffset] duration-300",
+            idle ? "stroke-ink-3/40" : "stroke-accent",
+          )}
+        />
+      </svg>
+    </span>
   );
 }
 

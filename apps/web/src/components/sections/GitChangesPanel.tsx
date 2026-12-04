@@ -200,6 +200,81 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
     if (!disabled && message.trim() && staged.length)
       void runL1({ action: "commit", message: message.trim() });
   };
+  const branchText = (
+    <span className="flex min-w-0 flex-col text-left leading-tight">
+      <span className="truncate font-medium text-ink">{data.branch}</span>
+      <span className="truncate text-[9px]">{data.upstream ?? "未设置上游"}</span>
+    </span>
+  );
+  const branchButton = (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-label="管理分支"
+      title={data.upstream ?? "未设置上游"}
+      onClick={() => setBranchOpen((value) => !value)}
+      aria-expanded={branchOpen}
+      className="flex min-w-0 flex-1 items-center rounded-lg px-1.5 py-1 text-[10.5px] hover:bg-surface-2 disabled:opacity-40"
+    >
+      {branchText}
+    </button>
+  );
+  const syncChip = (
+    <span
+      className="shrink-0 rounded-full bg-surface-2 px-1.5 py-[1px] font-mono text-[9px] tabular-nums"
+      title="传入 / 传出提交"
+    >
+      ↓{data.behind} ↑{data.ahead}
+    </span>
+  );
+  const actions = (
+    <>
+      <button
+        type="button"
+        disabled={remoteDisabled}
+        aria-label="拉取（仅快进）"
+        aria-busy={pending === "pull"}
+        title={data.upstream ? `从 ${data.upstream} 拉取（仅快进）` : "当前分支未设置上游"}
+        onClick={() => void runRemote("pull")}
+        className="rounded-md p-1.5 hover:bg-surface-2 disabled:opacity-40"
+      >
+        {pending === "pull" ? (
+          <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
+        ) : (
+          <ArrowDown size={13} />
+        )}
+      </button>
+      <button
+        type="button"
+        disabled={remoteDisabled}
+        aria-label="推送"
+        aria-busy={pending === "push"}
+        title={data.upstream ? `推送到 ${data.upstream}` : "当前分支未设置上游"}
+        onClick={() => void runRemote("push")}
+        className="rounded-md p-1.5 hover:bg-surface-2 disabled:opacity-40"
+      >
+        {pending === "push" ? (
+          <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
+        ) : (
+          <ArrowUp size={13} />
+        )}
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        aria-label="刷新 Git"
+        aria-busy={pending === "local"}
+        title="刷新 Git"
+        onClick={() => void run(async () => {})}
+        className="rounded-md p-1.5 hover:bg-surface-2 disabled:opacity-40"
+      >
+        <RefreshCw
+          size={12}
+          className={pending === "local" ? "animate-spin motion-reduce:animate-none" : ""}
+        />
+      </button>
+    </>
+  );
   return (
     <div data-testid="git-panel" className="relative flex h-full min-h-0 flex-col px-1 pb-1">
       <div className="shrink-0 px-1 pb-2">
@@ -275,72 +350,20 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
         {!changes.length ? <p className="px-2 py-3 text-[11px] text-ink-3">工作区干净</p> : null}
       </div>
       <div
-        className="relative mt-1 flex shrink-0 items-center gap-1 border-t border-line px-1 pt-1.5 text-ink-3"
+        className="relative mt-1.5 flex min-h-11 w-full shrink-0 items-center rounded-xl border border-line bg-surface/90 px-2.5 py-1.5 text-[11px] text-ink-3 shadow-[var(--shadow-card)] backdrop-blur-xl"
         role="toolbar"
         aria-label="Git 操作"
       >
-        <button
-          type="button"
-          disabled={disabled}
-          aria-label="管理分支"
-          title={data.upstream ?? "未设置上游"}
-          onClick={() => setBranchOpen((value) => !value)}
-          aria-expanded={branchOpen}
-          className="flex min-w-0 flex-1 items-center gap-1 rounded px-1 py-1 text-[10.5px] hover:bg-surface-2 disabled:opacity-40"
+        <span
+          aria-hidden
+          className="grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"
         >
-          <GitBranch size={13} className="shrink-0" />
-          <span className="flex min-w-0 flex-col text-left leading-tight">
-            <span className="truncate text-ink-2">{data.branch}</span>
-            <span className="truncate text-[9px]">{data.upstream ?? "未设置上游"}</span>
-          </span>
-        </button>
-        <span className="shrink-0 font-mono text-[9px]" title="传入 / 传出提交">
-          ↓{data.behind} ↑{data.ahead}
+          <GitBranch size={11} />
         </span>
-        <button
-          type="button"
-          disabled={remoteDisabled}
-          aria-label="拉取（仅快进）"
-          aria-busy={pending === "pull"}
-          title={data.upstream ? `从 ${data.upstream} 拉取（仅快进）` : "当前分支未设置上游"}
-          onClick={() => void runRemote("pull")}
-          className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
-        >
-          {pending === "pull" ? (
-            <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
-          ) : (
-            <ArrowDown size={13} />
-          )}
-        </button>
-        <button
-          type="button"
-          disabled={remoteDisabled}
-          aria-label="推送"
-          aria-busy={pending === "push"}
-          title={data.upstream ? `推送到 ${data.upstream}` : "当前分支未设置上游"}
-          onClick={() => void runRemote("push")}
-          className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
-        >
-          {pending === "push" ? (
-            <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
-          ) : (
-            <ArrowUp size={13} />
-          )}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          aria-label="刷新 Git"
-          aria-busy={pending === "local"}
-          title="刷新 Git"
-          onClick={() => void run(async () => {})}
-          className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
-        >
-          <RefreshCw
-            size={12}
-            className={pending === "local" ? "animate-spin motion-reduce:animate-none" : ""}
-          />
-        </button>
+        {branchButton}
+        <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
+        {syncChip}
+        {actions}
         {branchOpen ? (
           <section
             aria-label="分支管理"

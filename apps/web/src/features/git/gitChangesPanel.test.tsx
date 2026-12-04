@@ -1,6 +1,6 @@
 import type { GitActionView, GitStatusView } from "@larness/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { GitChangesPanel } from "@/components/sections/GitChangesPanel";
 import { useWindowStore } from "@/stores/windowStore";
@@ -164,6 +164,28 @@ it.each([
     expectedSnapshot: "snap-1",
     requestId: expect.any(String),
   });
+});
+
+it("keeps branch, sync and remote actions in one footer toolbar", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/status"))
+        return new Response(JSON.stringify(statusView(false)), { status: 200 });
+      if (url.includes("/git/branches"))
+        return new Response(
+          JSON.stringify({ items: [{ name: "main", current: true, head: "a".repeat(40) }] }),
+          { status: 200 },
+        );
+      return new Response(JSON.stringify({}), { status: 404 });
+    }),
+  );
+  renderPanel();
+
+  const toolbar = await screen.findByRole("toolbar", { name: "Git 操作" });
+  expect(within(toolbar).getByRole("button", { name: "管理分支" })).toHaveTextContent("main");
+  expect(within(toolbar).getByText("↓0 ↑0")).toBeVisible();
+  expect(within(toolbar).getByRole("button", { name: "推送" })).toBeVisible();
 });
 
 it("shows the missing upstream before enabling remote actions and explains credential failures", async () => {
