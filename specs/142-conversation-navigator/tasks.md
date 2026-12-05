@@ -1,0 +1,61 @@
+# 任务：会话右侧消息导航条
+
+> 状态：`done`。一个任务一个提交。
+> 规格见 [spec](spec.md)。本切片无独立 plan：改动集中在 Web 时间线。
+
+## 状态总表
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| NV-1 | 导航数据与纯函数用例 | — | `done` |
+| NV-2 | 导航条组件与时间线接线 | NV-1 | `done` |
+| NV-3 | 文档、门禁与状态回填 | NV-2 | `done` |
+
+## 任务卡
+
+### NV-1 导航数据与纯函数用例
+
+- 状态：`done`
+- 依赖：无
+- 目标：把“哪些轮次生成刻度、刻度多长、当前是第几轮”从组件里抽成可测纯函数。
+- 交付物：
+  - `navigatorTurns(groups)`：过滤没有用户消息的组，取首条用户提示；
+  - `navigatorLabel(text)`：折叠空白、48 字截断、自动继续标签、空文本；
+  - `navigatorTickWidth(textLength)`：12–30px，随长度的平方根增长；
+  - `activeNavigatorIndex(tops, scrollTop, viewportHeight, atBottom)`。
+- 验收：spec G-1～G-3 与测试计划中的纯函数项。
+- 测试：`apps/web/src/features/chat/navigatorModel.test.ts`。
+- 涉及路径：`apps/web/src/features/chat/navigatorModel.ts`、`navigatorModel.test.ts`。
+
+### NV-2 导航条组件与时间线接线
+
+- 状态：`done`
+- 依赖：NV-1
+- 目标：在时间线右侧渲染刻度，随滚动激活，点击 / 键盘跳转，并在不需要时隐藏。
+- 交付物：
+  - `MessageNavigator.tsx`：溢出判定、滚动与尺寸同步、激活项、跳转、`nav` / `aria-label` / `aria-current` / `title`；
+  - `Timeline.tsx`：每个轮次容器加 `data-turn-anchor`，接入导航条，跳转时解除贴底跟随；
+  - 集成用例覆盖刻度数量、顺序、当前项、点击、隐藏条件与跳转后不被流式输出拽回。
+- 验收：spec G-1～G-7 与全部验收场景。
+- 测试：`apps/web/src/features/chat/Timeline.test.tsx`。
+- 涉及路径：`MessageNavigator.tsx`、`Timeline.tsx`、`Timeline.test.tsx`。
+
+### NV-3 文档、门禁与状态回填
+
+- 状态：`done`
+- 依赖：NV-2
+- 目标：登记切片并记录验证结果。
+- 交付物：
+  - `specs/README.md`、`specs/ROADMAP.md`、`STATUS.md`（进行中 → 最近收口，超 10 项时把最旧一行移入 `docs/log/2026-12.md`）；
+  - 本文件状态与验收记录；spec 状态改 `done`。
+- 验收：`pnpm check` 退出码 0、`pnpm build` 通过；未跑的检查如实记录。
+- 涉及路径：上述文档与 `docs/log/2026-12.md`。
+
+## 验收记录
+
+- 红：`navigatorModel` 模块不存在（纯函数用例整文件无法导入）；`Timeline.test.tsx` 4 项失败——找不到 `navigation` / “消息导航”，且 `data-turn-anchor` 尚未渲染，`vi.spyOn` 拿不到锚点。隐藏条件两项在实现前即通过（没有导航自然不渲染），实现后作为反例继续通过。
+- 绿：`navigatorModel.test.ts` 9/9（摘录折叠 / 48 字截断 / 自动继续 / 空文本；宽度 12–30；激活索引含底部、缺失锚点、无匹配）；`Timeline.test.tsx` 37/37（含 6 项新增：三 tick 顺序与底部激活、滚动切换激活项、点击 `scrollTo` 到 288px 且立即标记、跳转后流式输出不拽回、内容未溢出隐藏、单轮隐藏）。合计 46/46。
+- 门禁：`pnpm check` 退出码 0（biome 882 文件；web 69 文件 / 499 项；server 205 文件 / 1169 通过 / 15 跳过；agent 等其余包通过），`pnpm build` 通过（server 四入口 + web Vite）。
+- 首次全量 `pnpm check` 在 `test/resources/m2-poc.test.ts` 的“native watcher change”超时；单文件复跑 4/4 通过，二次全量全绿，按既有脆用例记录（见项目记忆 `test.flaky-m2-poc-watcher`），不据此宣称实现无误。
+- 未跑：E2E（无后端 / 契约变化，未新增用例）、真实浏览器观感、Windows / Ubuntu。`happy-dom` 无布局几何，测试用显式 `scrollHeight` / `clientHeight` / `getBoundingClientRect` 覆盖逻辑；平滑滚动、刻度在真实视口中的位置、悬停 `title` 与窄屏 `lg` 隐藏需实机确认。
+- 设计取舍：刻度在轨道内弹性均分而不是按内容高度定位，避免一条长答复把其他轮次压成一点；宽度只做粗略长度提示（`12 + round(sqrt(len) × 1.8)`，上限 30px），当前项用 2px → 3px 与 `bg-ink` 区分。跳转目标为本轮顶部下方 12px，并同步把 `pinnedRef` 置 false，避免流式 token 把视口拉回底部。

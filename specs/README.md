@@ -137,6 +137,7 @@
 - [139 底部传输与 Git 工具栏改为进度环卡片](139-footer-cards/spec.md)（done）
 - [140 文件树切换显示默认忽略项](140-file-tree-show-ignored/spec.md)（done）
 - [141 文件树拖拽移动文件与目录](141-file-tree-drag-move/spec.md)（done）
+- [142 会话右侧消息导航条](142-conversation-navigator/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 
