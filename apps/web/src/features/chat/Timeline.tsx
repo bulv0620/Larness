@@ -340,17 +340,10 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
     .filter(Boolean)
     .join(" · ");
   const summary = ["执行过程", status, secondary, stepLabel].filter(Boolean).join(" · ");
-  // While the turn is running, failures stay inside the collapsible record; the
-  // summary count keeps surfacing them without interrupting the flow. After the
-  // turn ends they stay collapsed when there is an answer. A failed turn is
-  // explained by its outcome and stop notice, so it does not surface every
-  // failed attempt again; the record stays one click away. A completed turn
-  // without an answer still shows them, because nothing else explains the stop.
-  const visibleProcess = expanded
-    ? process
-    : !turnActive && answer === undefined && !failed
-      ? process.filter((item) => item.kind === "tool" && item.status === "error")
-      : [];
+  // Failures stay inside the collapsible record in every terminal state: the
+  // answer, stop notice or outcome already explains the stop, and the record
+  // keeps each failed attempt one click away instead of repeating them outside.
+  const visibleProcess = expanded ? process : [];
   const targets = new Map<string, NonNullable<ToolItem["resourceTarget"]>>();
   for (const tool of tools) {
     const target = tool.resourceTarget;
@@ -496,11 +489,14 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
               </span>
             </button>
             {visibleProcess.length > 0 ? (
-              <div className="ml-1.5 mt-1 space-y-1 border-l border-line pl-3">
+              <section
+                aria-label="执行过程详情"
+                className="ml-1.5 mt-1 max-h-[min(50dvh,420px)] space-y-1 overflow-y-auto overscroll-contain border-l border-line pl-3"
+              >
                 {visibleProcess.map((item) => (
                   <TimelineItemView key={item.id} item={item} turnActive={turnActive} commentary />
                 ))}
-              </div>
+              </section>
             ) : null}
           </div>
         ) : null}

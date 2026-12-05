@@ -232,12 +232,13 @@ it("summarizes tool calls and opens individual command output directly from a fa
   const summary = screen.getByRole("button", {
     name: /执行过程 · Completed · 4 步/,
   });
-  const failure = screen.getByRole("button", { name: /第一次检查.*失败/ });
   expect(summary).toHaveAttribute("aria-expanded", "false");
+  // A completed turn without an answer still keeps its failed steps folded.
+  expect(screen.queryByRole("button", { name: /第一次检查.*失败/ })).toBeNull();
   expect(screen.queryByLabelText("命令输出")).toBeNull();
-  fireEvent.click(failure);
-  expect(screen.getByLabelText("命令输出")).toHaveTextContent("failed-command");
   fireEvent.click(summary);
+  const failure = screen.getByRole("button", { name: /第一次检查.*失败/ });
+  fireEvent.click(failure);
   expect(screen.getByLabelText("命令输出")).toHaveTextContent("failed-command");
   fireEvent.click(screen.getByRole("button", { name: "重试检查" }));
   expect(screen.getAllByLabelText("命令输出")).toHaveLength(2);
@@ -404,7 +405,7 @@ it("folds failed steps into the record once the turn has an answer", () => {
   expect(screen.getByRole("button", { name: /运行命令.*失败/ })).toBeTruthy();
 });
 
-it.each(["failed", "cancelled"] as const)(
+it.each(["completed", "interrupted", "failed", "cancelled"] as const)(
   "keeps failed steps inside the record when a turn is %s",
   (outcome) => {
     const failedTool = (id: string): ToolItem => ({
@@ -436,9 +437,9 @@ it.each(["failed", "cancelled"] as const)(
 
     render(<Timeline />);
 
-    // The outcome already says the turn failed; a list of every failed attempt
-    // would repeat it. The count-free record stays one click away.
-    const summary = screen.getByRole("button", { name: /执行过程 · Failed/ });
+    // Whatever ended the turn already explains the stop; a list of every failed
+    // attempt only repeats it. The count-free record stays one click away.
+    const summary = screen.getByRole("button", { name: /^执行过程 · / });
     expect(summary).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryAllByRole("button", { name: /运行命令.*失败/ })).toHaveLength(0);
 
@@ -446,6 +447,42 @@ it.each(["failed", "cancelled"] as const)(
     expect(screen.getAllByRole("button", { name: /运行命令.*失败/ })).toHaveLength(2);
   },
 );
+
+it("bounds an expanded process record and scrolls it internally", () => {
+  const step = (index: number): ToolItem => ({
+    id: `step-${index}`,
+    kind: "tool",
+    name: "read_file",
+    summary: `读取 src/file-${index}.ts`,
+    args: "",
+    status: "done",
+    createdAt: index + 2,
+    turnId: "t1",
+  });
+  useTimelineStore.setState({
+    items: [
+      {
+        id: "u",
+        kind: "message",
+        role: "user",
+        text: "检查全部文件",
+        createdAt: 1,
+        turnId: "t1",
+        turnOutcome: "completed",
+      },
+      ...Array.from({ length: 30 }, (_, index) => step(index)),
+    ],
+  });
+
+  render(<Timeline />);
+  fireEvent.click(screen.getByRole("button", { name: /^执行过程 · Completed/ }));
+
+  const record = screen.getByRole("region", { name: "执行过程详情" });
+  expect(record.className).toContain("max-h-[min(50dvh,420px)]");
+  expect(record.className).toContain("overflow-y-auto");
+  expect(record.className).toContain("overscroll-contain");
+  expect(within(record).getAllByRole("button", { name: /读取 src\/file-/ })).toHaveLength(30);
+});
 
 it("does not surface failure counts in the outer header", () => {
   const failure = (id: string, retried?: boolean): ToolItem => ({

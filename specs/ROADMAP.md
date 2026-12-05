@@ -1366,3 +1366,13 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | RS-1 | [收窄命中层并补 E2E 命中几何断言](144-resize-hit-area/tasks.md#rs-1-收窄命中层并补-e2e-命中几何断言) | — | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 883 文件；web 69 文件 / 510 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过；E2E `panel-resize.spec.ts` 1/1。见 [tasks](144-resize-hit-area/tasks.md#验收记录)。
+
+### 2026-12-05 执行过程展开限高与失败行统一折叠（145，done）
+
+用户反馈两点：展开「执行过程」后长记录没有高度上限，会把整条会话顶得很长；异常中断（`interrupted`）时失败的工具行仍会平铺在记录外面。本切片把 `Timeline` 的 `visibleProcess` 收敛为 `expanded ? process : []`，删除「完成 / 中断但无答复」自动露出失败行的分支，四种终态下过程失败都只留在可展开记录里；展开容器改为带 `aria-label="执行过程详情"` 的 `section`，加 `max-h-[min(50dvh,420px)]`、`overflow-y-auto` 与 `overscroll-contain`，记录较少时按内容自适应。摘要行、步数、`Interrupted` / `Failed` 状态与轮次错误提示（含「重试」）不变。纯 Web，不新增 REST / WS / IPC / 数据库 / 配置 / 依赖。规格见 [145](145-process-record-scroll/spec.md)，任务见 [tasks](145-process-record-scroll/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| PF-1 | [失败行统一收进可展开记录，并给展开记录限高](145-process-record-scroll/tasks.md#pf-1-失败行统一收进可展开记录并给展开记录限高) | — | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 883 文件；web 69 文件 / 513 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](145-process-record-scroll/tasks.md#验收记录)。
