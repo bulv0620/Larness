@@ -1356,3 +1356,13 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 882 文件；web 69 文件 / 510 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过；E2E `new-chat.spec.ts` 3/3。见 [tasks](143-conversation-edge-gutter/tasks.md#验收记录)。
 
+
+### 2026-12-05 侧栏拖手判定区域避让滚动条（144，done）
+
+用户反馈左右面板的宽度拖拽判定区域太宽，影响滚动条正常使用。`SidebarResizeHandle` 的不可见命中层原为 `-left-2 -right-2`（每侧 8px、合计 17px），压住左右相邻滚动容器的 10px 滚动条槽；`::-webkit-scrollbar-thumb` 的 3px 透明边框让滑块只占槽内第 3–7px，被压住区域的指针先被拖手截获。本切片把命中层收到 `-left-0.5 -right-0.5`（每侧 2px、合计 5px），1px 分隔线视觉、hover / focus 配色、双击复位、方向键调整与折叠时 `pointer-events-none w-0` 均不变；新增 E2E 用 `elementFromPoint` 断言两侧 1px 仍命中 `separator`、3px 已落在项目侧栏 / `<main>` / 资源侧栏。纯 Web + E2E，不新增 REST / WS / IPC / 数据库 / 配置 / 依赖。规格见 [144](144-resize-hit-area/spec.md)，任务见 [tasks](144-resize-hit-area/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| RS-1 | [收窄命中层并补 E2E 命中几何断言](144-resize-hit-area/tasks.md#rs-1-收窄命中层并补-e2e-命中几何断言) | — | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 883 文件；web 69 文件 / 510 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过；E2E `panel-resize.spec.ts` 1/1。见 [tasks](144-resize-hit-area/tasks.md#验收记录)。

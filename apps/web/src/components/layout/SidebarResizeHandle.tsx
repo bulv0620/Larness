@@ -75,8 +75,13 @@ export function SidebarResizeHandle({
         collapsed ? "pointer-events-none w-0 opacity-0 duration-160" : "w-px duration-200"
       } ${className ?? ""}`}
     >
-      {/* Wider invisible hit area; the visible line stays 1px so it does not create a colored strip. */}
-      <span aria-hidden className="absolute inset-y-0 -left-2 -right-2" />
+      {/*
+        Invisible hit area: the visible line stays 1px so it does not create a colored strip.
+        Each side may only grow 2px. Both neighbours end in a 10px scrollbar gutter whose
+        thumb starts 3px in (3px transparent border), so a wider band would swallow the
+        scrollbar the panels rely on.
+      */}
+      <span aria-hidden className="absolute inset-y-0 -left-0.5 -right-0.5" />
     </div>
   );
 }
