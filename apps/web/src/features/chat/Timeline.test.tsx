@@ -1,6 +1,6 @@
-import type { PlanItem, ServerEvent, ToolItem } from "@larness/shared";
+import type { PlanItem, ServerEvent, TimelineItem, ToolItem } from "@larness/shared";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { applyServerEvent, eventsToTimeline } from "@/lib/eventReducer";
 import { turnState, useTimelineStore } from "@/stores/timelineStore";
 import { Timeline } from "./Timeline";
@@ -20,6 +20,10 @@ beforeEach(() => {
     turn: turnState(),
     scrollToLatestNonce: 0,
   });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 it("jumps back to the latest output when a message is sent from a scrolled position", () => {
@@ -1228,4 +1232,190 @@ it("keeps only the leading deliverables in view and folds the rest", () => {
   fireEvent.click(within(results).getByRole("button", { name: "收起文件" }));
 
   expect(within(results).getAllByRole("button", { name: /^查看文件 · / })).toHaveLength(3);
+});
+
+function navigatorConversation(count: number): TimelineItem[] {
+  return Array.from({ length: count }, (_, index) => {
+    const turnId = `turn-${index + 1}`;
+    return [
+      {
+        id: `user-${index + 1}`,
+        kind: "message" as const,
+        role: "user" as const,
+        text: `第 ${index + 1} 个问题`,
+        createdAt: index * 2,
+        turnId,
+        turnOutcome: "completed" as const,
+      },
+      {
+        id: `answer-${index + 1}`,
+        kind: "message" as const,
+        role: "assistant" as const,
+        text: `答复 ${index + 1}`,
+        createdAt: index * 2 + 1,
+        turnId,
+      },
+    ];
+  }).flat();
+}
+
+function setScrollSize(log: HTMLElement, scrollHeight: number, clientHeight: number): void {
+  Object.defineProperty(log, "scrollHeight", { configurable: true, value: scrollHeight });
+  Object.defineProperty(log, "clientHeight", { configurable: true, value: clientHeight });
+}
+
+/** Places a turn's top at a content offset, given the container's current scrollTop. */
+function setAnchorTop(log: HTMLElement, anchor: Element, contentTop: number): void {
+  const top = contentTop - log.scrollTop;
+  vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue({
+    top,
+    bottom: top,
+    left: 0,
+    right: 0,
+    width: 0,
+    height: 0,
+    x: 0,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect);
+}
+
+function anchorNodes(log: HTMLElement): Element[] {
+  return Array.from(log.querySelectorAll("[data-turn-anchor]"));
+}
+
+it("renders one navigator tick per user turn and marks the latest at the bottom", () => {
+  useTimelineStore.setState({ items: navigatorConversation(3) });
+  render(<Timeline />);
+  const log = screen.getByRole("log", { name: "会话时间线" });
+
+  expect(screen.queryByRole("navigation", { name: "消息导航" })).toBeNull();
+
+  setScrollSize(log, 900, 300);
+  fireEvent.scroll(log);
+
+  const navigator = screen.getByRole("navigation", { name: "消息导航" });
+  const ticks = within(navigator).getAllByRole("button");
+  expect(ticks).toHaveLength(3);
+  expect(ticks.map((tick) => tick.getAttribute("aria-label"))).toEqual([
+    "跳到消息：第 1 个问题",
+    "跳到消息：第 2 个问题",
+    "跳到消息：第 3 个问题",
+  ]);
+
+  log.scrollTop = 600;
+  fireEvent.scroll(log);
+
+  expect(ticks[2]).toHaveAttribute("aria-current", "location");
+  expect(ticks[0]).not.toHaveAttribute("aria-current");
+});
+
+it("moves the active tick as the transcript is scrolled", () => {
+  useTimelineStore.setState({ items: navigatorConversation(3) });
+  render(<Timeline />);
+  const log = screen.getByRole("log", { name: "会话时间线" });
+
+  setScrollSize(log, 900, 300);
+  const [first, second, third] = anchorNodes(log);
+  setAnchorTop(log, first, 0);
+  setAnchorTop(log, second, 300);
+  setAnchorTop(log, third, 600);
+  fireEvent.scroll(log);
+
+  const ticks = within(screen.getByRole("navigation", { name: "消息导航" })).getAllByRole("button");
+  expect(ticks[0]).toHaveAttribute("aria-current", "location");
+
+  log.scrollTop = 300;
+  setAnchorTop(log, first, 0);
+  setAnchorTop(log, second, 300);
+  setAnchorTop(log, third, 600);
+  fireEvent.scroll(log);
+
+  expect(ticks[1]).toHaveAttribute("aria-current", "location");
+  expect(ticks[0]).not.toHaveAttribute("aria-current");
+});
+
+it("jumps to a turn from its tick", () => {
+  useTimelineStore.setState({ items: navigatorConversation(3) });
+  render(<Timeline />);
+  const log = screen.getByRole("log", { name: "会话时间线" });
+
+  setScrollSize(log, 900, 300);
+  const [first, second, third] = anchorNodes(log);
+  setAnchorTop(log, first, 0);
+  setAnchorTop(log, second, 300);
+  setAnchorTop(log, third, 600);
+  const scrollTo = vi.fn();
+  Object.defineProperty(log, "scrollTo", { configurable: true, value: scrollTo });
+  fireEvent.scroll(log);
+
+  const ticks = within(screen.getByRole("navigation", { name: "消息导航" })).getAllByRole("button");
+  fireEvent.click(ticks[1]);
+
+  expect(scrollTo).toHaveBeenCalledWith({ top: 288, behavior: "smooth" });
+  expect(ticks[1]).toHaveAttribute("aria-current", "location");
+});
+
+it("keeps the reader in place when output grows after jumping to an older turn", () => {
+  useTimelineStore.setState({ items: navigatorConversation(3) });
+  render(<Timeline />);
+  const log = screen.getByRole("log", { name: "会话时间线" });
+
+  setScrollSize(log, 900, 300);
+  const [first, second, third] = anchorNodes(log);
+  setAnchorTop(log, first, 0);
+  setAnchorTop(log, second, 300);
+  setAnchorTop(log, third, 600);
+
+  // A content update runs the navigator's measurement without a scroll event,
+  // so the timeline is still pinned to the latest output here.
+  act(() => {
+    useTimelineStore.setState((state) => ({ items: [...state.items] }));
+  });
+
+  const ticks = within(screen.getByRole("navigation", { name: "消息导航" })).getAllByRole("button");
+  Object.defineProperty(log, "scrollTo", { configurable: true, value: vi.fn() });
+  fireEvent.click(ticks[0]);
+  log.scrollTop = 120;
+
+  act(() => {
+    useTimelineStore.setState((state) => ({
+      items: [
+        ...state.items,
+        {
+          id: "streamed",
+          kind: "message",
+          role: "assistant",
+          text: "新的输出",
+          createdAt: 99,
+          turnId: "turn-3",
+          streaming: true,
+        },
+      ],
+    }));
+  });
+
+  expect(log.scrollTop).toBe(120);
+});
+
+it("stays hidden when the transcript fits the viewport", () => {
+  useTimelineStore.setState({ items: navigatorConversation(3) });
+  render(<Timeline />);
+  const log = screen.getByRole("log", { name: "会话时间线" });
+
+  setScrollSize(log, 300, 300);
+  fireEvent.scroll(log);
+
+  expect(screen.queryByRole("navigation", { name: "消息导航" })).toBeNull();
+});
+
+it("stays hidden for a single turn", () => {
+  useTimelineStore.setState({ items: navigatorConversation(1) });
+  render(<Timeline />);
+  const log = screen.getByRole("log", { name: "会话时间线" });
+
+  setScrollSize(log, 900, 300);
+  fireEvent.scroll(log);
+
+  expect(screen.queryByRole("navigation", { name: "消息导航" })).toBeNull();
 });

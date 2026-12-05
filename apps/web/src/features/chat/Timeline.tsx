@@ -21,6 +21,8 @@ import {
   selectTurnStartedAt,
   useTimelineStore,
 } from "@/stores/timelineStore";
+import { MessageNavigator } from "./MessageNavigator";
+import { navigatorTurns } from "./navigatorModel";
 import { MessageBubble, TimelineItemView } from "./TimelineItemView";
 
 /**
@@ -435,7 +437,7 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
       </div>
     ) : null;
   return (
-    <section aria-label="对话轮次" className="min-w-0">
+    <section aria-label="对话轮次" data-turn-anchor={group.id} className="min-w-0">
       {user ? <TimelineItemView item={user} /> : null}
       {questions.map((item) => (
         <TimelineItemView key={item.id} item={item} />
@@ -544,6 +546,12 @@ export function Timeline() {
     if (pinnedRef.current) element.scrollTop = element.scrollHeight;
     else setShowJump(element.scrollHeight - element.scrollTop - element.clientHeight > 140);
   }, []);
+  // Jumping to an older turn is a deliberate leave from the latest output; a
+  // streaming reply must not drag the reader back to the bottom.
+  const unpin = useCallback(() => {
+    pinnedRef.current = false;
+    setShowJump(true);
+  }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: changing session resets reading position
   useLayoutEffect(() => {
     pinnedRef.current = true;
@@ -573,6 +581,7 @@ export function Timeline() {
   }, [follow]);
   const groups = groupTurns(items);
   const activeGroup = isStreaming ? activeGroupOf(groups, activeTurnId) : undefined;
+  const messageTurns = loading ? [] : navigatorTurns(groups);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
@@ -616,6 +625,12 @@ export function Timeline() {
       <div
         aria-hidden="true"
         className="conversation-scroll-edge conversation-scroll-edge-bottom"
+      />
+      <MessageNavigator
+        turns={messageTurns}
+        scrollRef={scrollRef}
+        contentRef={contentRef}
+        onJump={unpin}
       />
       {showJump ? (
         <button
