@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   activeNavigatorIndex,
   navigatorLabel,
+  navigatorMaxTicks,
   navigatorRailMetrics,
+  navigatorTicks,
   navigatorTickWidth,
   navigatorTurns,
 } from "./navigatorModel";
@@ -74,6 +76,65 @@ describe("navigatorRailMetrics", () => {
 
   it("keeps a 2px row when even the minimum gap cannot fit", () => {
     expect(navigatorRailMetrics(60, 100)).toEqual({ rowHeight: 2, gap: 0 });
+  });
+});
+
+describe("navigatorMaxTicks", () => {
+  it("fills the rail at a legible pitch and caps the count", () => {
+    expect(navigatorMaxTicks(0)).toBe(40);
+    expect(navigatorMaxTicks(1400)).toBe(40);
+    expect(navigatorMaxTicks(280)).toBe(20);
+  });
+
+  it("never drops below two ticks, even in a squashed rail", () => {
+    expect(navigatorMaxTicks(10)).toBe(2);
+  });
+});
+
+describe("navigatorTicks", () => {
+  const turns = navigatorTurns([
+    { id: "turn-1", users: [{ text: "问题 1" }] },
+    { id: "turn-2", users: [{ text: "问题 2" }] },
+    { id: "turn-3", users: [{ text: "问题 3" }] },
+    { id: "turn-4", users: [{ text: "问题 4" }] },
+    { id: "turn-5", users: [{ text: "问题 5" }] },
+  ]);
+
+  it("keeps one tick per turn while everything fits", () => {
+    expect(navigatorTicks(turns, 5)).toEqual([
+      { id: "turn-1", label: "问题 1", textLength: 4, firstTurn: 0, lastTurn: 0 },
+      { id: "turn-2", label: "问题 2", textLength: 4, firstTurn: 1, lastTurn: 1 },
+      { id: "turn-3", label: "问题 3", textLength: 4, firstTurn: 2, lastTurn: 2 },
+      { id: "turn-4", label: "问题 4", textLength: 4, firstTurn: 3, lastTurn: 3 },
+      { id: "turn-5", label: "问题 5", textLength: 4, firstTurn: 4, lastTurn: 4 },
+    ]);
+    expect(navigatorTicks(turns, 40)).toHaveLength(5);
+  });
+
+  it("merges a long transcript into contiguous buckets without losing a turn", () => {
+    const many = navigatorTurns(
+      Array.from({ length: 120 }, (_, index) => ({
+        id: `turn-${index + 1}`,
+        users: [{ text: `问题 ${index + 1}` }],
+      })),
+    );
+    const ticks = navigatorTicks(many, 40);
+
+    expect(ticks).toHaveLength(40);
+    expect(ticks[0]).toMatchObject({ id: "turn-1", firstTurn: 0, lastTurn: 2 });
+    expect(ticks[0].label).toBe("第 1–3 轮 · 问题 1");
+    expect(ticks[39]).toMatchObject({ id: "turn-118", firstTurn: 117, lastTurn: 119 });
+    for (let index = 1; index < ticks.length; index += 1) {
+      expect(ticks[index].firstTurn).toBe(ticks[index - 1].lastTurn + 1);
+    }
+  });
+
+  it("returns the turns unchanged when the cap is not reached", () => {
+    expect(navigatorTicks(turns.slice(0, 2), 40).map((tick) => tick.id)).toEqual([
+      "turn-1",
+      "turn-2",
+    ]);
+    expect(navigatorTicks([], 40)).toEqual([]);
   });
 });
 

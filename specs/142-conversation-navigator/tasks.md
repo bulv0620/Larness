@@ -11,6 +11,7 @@
 | NV-2 | 导航条组件与时间线接线 | NV-1 | `done` |
 | NV-3 | 文档、门禁与状态回填 | NV-2 | `done` |
 | NV-4 | 刻度固定间距与垂直居中 | NV-3 | `done` |
+| NV-5 | 大量轮次的区间合并与测量优化 | NV-4 | `done` |
 
 ## 任务卡
 
@@ -65,6 +66,20 @@
 - 测试：`navigatorModel.test.ts`、`Timeline.test.tsx`。
 - 涉及路径：`navigatorModel.ts`、`navigatorModel.test.ts`、`MessageNavigator.tsx`、`Timeline.test.tsx`。
 
+### NV-5 大量轮次的区间合并与测量优化
+
+- 状态：`done`
+- 依赖：NV-4
+- 目标：用户问“消息特别多会怎么样表现”。原实现把每条刻度压到 2px 行高、给每轮单独做 `querySelector` + 布局读取，几百轮时会出现刻度糊成竖线、命中区不可点、每帧 O(n²) 测量与上百个 Tab 停靠点。
+- 交付物：
+  - `navigatorMaxTicks(availableHeight)`：按 14px 最小可读间距推算上限，最多 40 条，未测量时取 40；
+  - `navigatorTicks(turns, maxTicks)`：不超上限时一轮一条；超出时按连续轮次均分成桶，桶内至少一轮、首尾相接，id 与点击目标取桶内第一轮，标签为“第 a–b 轮 · <摘录>”；
+  - `MessageNavigator`：刻度由上述纯函数生成；每次刷新只做一次 `querySelectorAll` 并只为屏上刻度读布局；`Timeline` 用 `useMemo` 固定 `groups` / `messageTurns` 引用；
+  - 用例覆盖 120 轮 → 40 条、短轨道 252px → 18 条、首末区间标签与点击跳转。
+- 验收：spec G-10 与新增验收场景。
+- 测试：`navigatorModel.test.ts`、`Timeline.test.tsx`。
+- 涉及路径：`navigatorModel.ts`、`navigatorModel.test.ts`、`MessageNavigator.tsx`、`Timeline.tsx`、`Timeline.test.tsx`。
+
 ## 验收记录
 
 - 红：`navigatorModel` 模块不存在（纯函数用例整文件无法导入）；`Timeline.test.tsx` 4 项失败——找不到 `navigation` / “消息导航”，且 `data-turn-anchor` 尚未渲染，`vi.spyOn` 拿不到锚点。隐藏条件两项在实现前即通过（没有导航自然不渲染），实现后作为反例继续通过。
@@ -74,3 +89,4 @@
 - 未跑：E2E（无后端 / 契约变化，未新增用例）、真实浏览器观感、Windows / Ubuntu。`happy-dom` 无布局几何，测试用显式 `scrollHeight` / `clientHeight` / `getBoundingClientRect` 覆盖逻辑；平滑滚动、刻度在真实视口中的位置、悬停 `title` 与窄屏 `lg` 隐藏需实机确认。
 - 设计取舍：刻度在轨道内弹性均分而不是按内容高度定位，避免一条长答复把其他轮次压成一点；宽度只做粗略长度提示（`12 + round(sqrt(len) × 1.8)`，上限 30px），当前项用 2px → 3px 与 `bg-ink` 区分。跳转目标为本轮顶部下方 12px，并同步把 `pinnedRef` 置 false，避免流式 token 把视口拉回底部。**NV-4 已把“弹性均分”改为固定行高 + 固定间距的居中刻度堆**（见下条），宽度规则与跳转语义不变。
 - 2026-12-05 追加（NV-4）：用户反馈刻度被拉满整条轨道、观感奇怪，期望固定间距并上下居中。红：`navigatorRailMetrics` 未导入（4 项 `ReferenceError`）、导航容器缺 `justify-center` 与行内尺寸。绿：`navigatorModel.test.ts` 13/13（新增 4 项布局指标）、`Timeline.test.tsx` 37/37，定向 50/50；`pnpm check` 退出码 0（biome 882 文件；web 69 文件 / 503 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。默认 12px 行高 + 6px 间距，整组垂直居中；轮次多到放不下时先压间距（下限 2px）再压行高（下限 2px）。未跑 E2E、真实浏览器观感与 Windows / Ubuntu；实际密度与居中位置待实机确认。
+- 2026-12-05 追加（NV-5）：用户追问“消息特别多会怎么样表现”。原实现的问题：几百轮时行高压到 2px、间距 0，刻度糊成竖线且命中区只剩 24×2px；每次 `refresh` 对每一轮单独 `querySelector` + `getBoundingClientRect`，滚动帧 O(n²)；每个刻度一个 `<button>`，Tab 停靠点无上限。改为：上限按轨道高度 / 14px 与 40 条取小，超出时按连续区间合并，标签与读屏名称带“第 a–b 轮”；刷新只做一次 `querySelectorAll` 并只为屏上刻度读布局；`Timeline` 的 `groups` / `messageTurns` 加 `useMemo`。红：`navigatorMaxTicks` / `navigatorTicks` 未定义（5 项 `TypeError`），120 轮渲染出 120 个按钮（2 项断言失败）。绿：`navigatorModel.test.ts` 18/18（新增 5 项）、`Timeline.test.tsx` 39/39（新增 2 项），定向 57/57；`pnpm check` 退出码 0（biome 882 文件；web 69 文件 / 510 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。未跑 E2E、真实浏览器观感与 Windows / Ubuntu；40 / 18 条的实机密度、合并刻度的悬停提示与点击落点需实机确认。

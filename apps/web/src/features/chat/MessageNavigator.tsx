@@ -1,9 +1,20 @@
 import { cn } from "@larness/ui";
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   activeNavigatorIndex,
+  type NavigatorTick,
   type NavigatorTurn,
+  navigatorMaxTicks,
   navigatorRailMetrics,
+  navigatorTicks,
   navigatorTickWidth,
 } from "./navigatorModel";
 
@@ -16,8 +27,9 @@ const RAIL_INSET = 24;
 /**
  * A compact reading rail for a long transcript. It is deliberately not a
  * scrollbar: one tick stands for one user turn, its width hints at the prompt
- * length, and the stack is centered with a fixed pitch. The active tick follows
- * the top reference line of the viewport.
+ * length, and the stack is centered with a fixed pitch. A transcript with more
+ * turns than the rail can hold is merged into buckets instead of shrinking into
+ * 2px slivers with 2px hit areas.
  */
 export function MessageNavigator({
   turns,
@@ -33,8 +45,12 @@ export function MessageNavigator({
   const [visible, setVisible] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [railHeight, setRailHeight] = useState(0);
-  const turnsRef = useRef(turns);
-  turnsRef.current = turns;
+  const ticks = useMemo(
+    () => navigatorTicks(turns, navigatorMaxTicks(railHeight)),
+    [turns, railHeight],
+  );
+  const ticksRef = useRef(ticks);
+  ticksRef.current = ticks;
 
   const anchorTop = useCallback((scroll: HTMLElement, id: string): number | null => {
     const anchor = scroll.querySelector<HTMLElement>(`[data-turn-anchor="${id}"]`);
@@ -44,12 +60,33 @@ export function MessageNavigator({
     );
   }, []);
 
+  /**
+   * One DOM walk per refresh: a `querySelector` per turn is quadratic, and a
+   * long transcript would pay it on every scroll frame. Only the ticks on screen
+   * get a layout read.
+   */
+  const measureTops = useCallback(
+    (scroll: HTMLElement, ids: readonly string[]): (number | null)[] => {
+      const wanted = new Set(ids);
+      const tops = new Map<string, number>();
+      const origin = scroll.getBoundingClientRect().top;
+      for (const node of scroll.querySelectorAll<HTMLElement>("[data-turn-anchor]")) {
+        const id = node.dataset.turnAnchor;
+        if (id !== undefined && wanted.has(id)) {
+          tops.set(id, node.getBoundingClientRect().top - origin + scroll.scrollTop);
+        }
+      }
+      return ids.map((id) => tops.get(id) ?? null);
+    },
+    [],
+  );
+
   const refresh = useCallback(() => {
     const scroll = scrollRef.current;
     if (!scroll) return;
     const nextRailHeight = Math.max(0, scroll.clientHeight - RAIL_INSET * 2);
     setRailHeight((previous) => (previous === nextRailHeight ? previous : nextRailHeight));
-    const list = turnsRef.current;
+    const list = ticksRef.current;
     const overflow = scroll.scrollHeight - scroll.clientHeight > OVERFLOW_THRESHOLD;
     const nextVisible = overflow && list.length > 1;
     setVisible((previous) => (previous === nextVisible ? previous : nextVisible));
@@ -60,15 +97,18 @@ export function MessageNavigator({
 
     const atBottom =
       scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < BOTTOM_THRESHOLD;
-    const tops = list.map((turn) => anchorTop(scroll, turn.id));
+    const tops = measureTops(
+      scroll,
+      list.map((tick) => tick.id),
+    );
     const next = activeNavigatorIndex(tops, scroll.scrollTop, scroll.clientHeight, atBottom);
     setActiveIndex((previous) => (previous === next ? previous : next));
-  }, [anchorTop, scrollRef]);
+  }, [measureTops, scrollRef]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: new turns mean new anchors and labels to measure
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new tick list means new anchors to measure
   useLayoutEffect(() => {
     refresh();
-  }, [refresh, turns]);
+  }, [refresh, ticks]);
 
   useEffect(() => {
     const scroll = scrollRef.current;
@@ -90,10 +130,10 @@ export function MessageNavigator({
     };
   }, [contentRef, refresh, scrollRef]);
 
-  const jump = (turn: NavigatorTurn, index: number) => {
+  const jump = (tick: NavigatorTick, index: number) => {
     const scroll = scrollRef.current;
     if (!scroll) return;
-    const top = anchorTop(scroll, turn.id);
+    const top = anchorTop(scroll, tick.id);
     if (top === null) return;
     const max = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
     const target = Math.min(max, Math.max(0, top - JUMP_MARGIN));
@@ -111,7 +151,7 @@ export function MessageNavigator({
 
   if (!visible) return null;
 
-  const metrics = navigatorRailMetrics(turns.length, railHeight);
+  const metrics = navigatorRailMetrics(ticks.length, railHeight);
 
   return (
     <nav
@@ -119,22 +159,22 @@ export function MessageNavigator({
       style={{ gap: metrics.gap }}
       className="absolute bottom-6 right-3 top-6 z-10 hidden w-6 flex-col justify-center lg:flex"
     >
-      {turns.map((turn, index) => {
+      {ticks.map((tick, index) => {
         const active = index === activeIndex;
         return (
           <button
-            key={turn.id}
+            key={tick.id}
             type="button"
-            title={turn.label}
-            aria-label={`跳到消息：${turn.label}`}
+            title={tick.label}
+            aria-label={`跳到消息：${tick.label}`}
             aria-current={active ? "location" : undefined}
-            onClick={() => jump(turn, index)}
+            onClick={() => jump(tick, index)}
             style={{ height: metrics.rowHeight }}
             className="group flex w-full shrink-0 items-center justify-end focus-visible:outline-none"
           >
             <span
               aria-hidden="true"
-              style={{ width: navigatorTickWidth(turn.textLength) }}
+              style={{ width: navigatorTickWidth(tick.textLength) }}
               className={cn(
                 "block rounded-full transition-[background-color,height] duration-150",
                 active

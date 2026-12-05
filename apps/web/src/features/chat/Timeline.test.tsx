@@ -1423,3 +1423,45 @@ it("stays hidden for a single turn", () => {
 
   expect(screen.queryByRole("navigation", { name: "消息导航" })).toBeNull();
 });
+
+it("collapses a very long transcript into a bounded tick stack", () => {
+  useTimelineStore.setState({ items: navigatorConversation(120) });
+  render(<Timeline />);
+  const log = screen.getByRole("log", { name: "会话时间线" });
+
+  setScrollSize(log, 20_000, 700);
+  const anchors = anchorNodes(log);
+  expect(anchors).toHaveLength(120);
+  setAnchorTop(log, anchors[117], 18_000);
+  const scrollTo = vi.fn();
+  Object.defineProperty(log, "scrollTo", { configurable: true, value: scrollTo });
+  fireEvent.scroll(log);
+
+  const navigator = screen.getByRole("navigation", { name: "消息导航" });
+  const ticks = within(navigator).getAllByRole("button");
+  expect(ticks).toHaveLength(40);
+  expect(ticks[0].getAttribute("aria-label")).toBe("跳到消息：第 1–3 轮 · 第 1 个问题");
+  expect(ticks[39].getAttribute("aria-label")).toBe("跳到消息：第 118–120 轮 · 第 118 个问题");
+  // The capped stack still uses full 12px rows; only the gap gives way.
+  expect(ticks[0].style.height).toBe("12px");
+  expect(navigator.style.gap).toBe("4px");
+
+  fireEvent.click(ticks[39]);
+
+  expect(scrollTo).toHaveBeenCalledWith({ top: 17_988, behavior: "smooth" });
+});
+
+it("shows fewer ticks when the rail is short", () => {
+  useTimelineStore.setState({ items: navigatorConversation(120) });
+  render(<Timeline />);
+  const log = screen.getByRole("log", { name: "会话时间线" });
+
+  setScrollSize(log, 20_000, 300);
+  fireEvent.scroll(log);
+
+  const navigator = screen.getByRole("navigation", { name: "消息导航" });
+  const ticks = within(navigator).getAllByRole("button");
+  expect(ticks).toHaveLength(18);
+  expect(ticks[0].getAttribute("aria-label")).toBe("跳到消息：第 1–6 轮 · 第 1 个问题");
+  expect(navigator.style.gap).toBe("2px");
+});

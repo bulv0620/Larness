@@ -131,3 +131,60 @@ export function navigatorRailMetrics(count: number, availableHeight: number): Na
     gap: Math.min(NAVIGATOR_MIN_ROW_GAP, floorGap),
   };
 }
+
+/** The rail never draws more buttons than this: 40 tab stops is already a lot. */
+export const NAVIGATOR_MAX_TICKS = 40;
+/** A 12px row plus a 2px gap: the tightest pitch that still reads as separate ticks. */
+export const NAVIGATOR_MIN_PITCH = NAVIGATOR_ROW_HEIGHT + NAVIGATOR_MIN_ROW_GAP;
+
+export interface NavigatorTick extends NavigatorTurn {
+  /** 0-based index of the first turn behind this tick. */
+  firstTurn: number;
+  /** 0-based index of the last turn behind this tick, inclusive. */
+  lastTurn: number;
+}
+
+/**
+ * A transcript with hundreds of turns would otherwise turn the rail into a
+ * solid line of 2px slivers with 2px hit areas. The cap grows with the measured
+ * rail at a legible pitch and stops at `NAVIGATOR_MAX_TICKS`; before the rail is
+ * measured (`availableHeight <= 0`) the full cap is the safe default.
+ */
+export function navigatorMaxTicks(availableHeight: number): number {
+  if (!Number.isFinite(availableHeight) || availableHeight <= 0) return NAVIGATOR_MAX_TICKS;
+  const fit = Math.floor(availableHeight / NAVIGATOR_MIN_PITCH);
+  return Math.max(2, Math.min(NAVIGATOR_MAX_TICKS, fit));
+}
+
+function navigatorTickLabel(label: string, start: number, end: number): string {
+  return start === end ? label : `第 ${start + 1}–${end + 1} 轮 · ${label}`;
+}
+
+/**
+ * One tick per turn while they fit, otherwise evenly sized buckets. Buckets are
+ * contiguous and non-empty, keep the first turn as their anchor (clicking the
+ * tick jumps there), and take that turn's prompt as label and width hint.
+ */
+export function navigatorTicks(
+  turns: ReadonlyArray<NavigatorTurn>,
+  maxTicks: number,
+): NavigatorTick[] {
+  if (turns.length === 0) return [];
+  const raw = Math.trunc(maxTicks);
+  const limit = Math.max(1, Math.min(Number.isFinite(raw) ? raw : turns.length, turns.length));
+  const ticks: NavigatorTick[] = [];
+  for (let index = 0; index < limit; index += 1) {
+    const start = Math.floor((index * turns.length) / limit);
+    const end = Math.floor(((index + 1) * turns.length) / limit) - 1;
+    const first = turns[start];
+    if (first === undefined || end < start) continue;
+    ticks.push({
+      id: first.id,
+      label: navigatorTickLabel(first.label, start, end),
+      textLength: first.textLength,
+      firstTurn: start,
+      lastTurn: end,
+    });
+  }
+  return ticks;
+}

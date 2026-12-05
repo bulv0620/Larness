@@ -8,7 +8,7 @@ import type {
 } from "@larness/shared";
 import { cn } from "@larness/ui";
 import { ArrowDown, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FileResultCard } from "@/features/files/FileResultCard";
 import { PreviewResultCard } from "@/features/services/PreviewResultCard";
 import { TerminalResultCard } from "@/features/terminals/TerminalResultCard";
@@ -579,9 +579,9 @@ export function Timeline() {
     observer.observe(content);
     return () => observer.disconnect();
   }, [follow]);
-  const groups = groupTurns(items);
+  const groups = useMemo(() => groupTurns(items), [items]);
   const activeGroup = isStreaming ? activeGroupOf(groups, activeTurnId) : undefined;
-  const messageTurns = loading ? [] : navigatorTurns(groups);
+  const messageTurns = useMemo(() => (loading ? [] : navigatorTurns(groups)), [groups, loading]);
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
