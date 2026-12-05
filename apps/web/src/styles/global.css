@@ -71,9 +71,14 @@
     outline: none;
   }
 
+  :root {
+    /* Single source of truth for the scrollbar gutter; overlay fades inset by it. */
+    --scrollbar-size: 10px;
+  }
+
   ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
   }
 
   ::-webkit-scrollbar-thumb {
@@ -320,7 +325,8 @@
 .conversation-scroll-edge {
   pointer-events: none;
   position: absolute;
-  inset-inline: 0;
+  /* Stop at the scrollbar gutter so the fade never dims or covers the thumb. */
+  inset-inline: 0 var(--scrollbar-size);
   z-index: 1;
   height: 24px;
   -webkit-backdrop-filter: blur(4px);

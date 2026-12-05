@@ -1346,3 +1346,13 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：`pnpm check` 退出码 0（biome 882 文件；web 69 文件 / 510 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](142-conversation-navigator/tasks.md#验收记录)。
 
+### 2026-12-05 会话边缘渐隐避让滚动条（143，done）
+
+142 验收期间发现：会话时间线上下两条边缘渐隐用 `inset-inline: 0` 铺满整行，把右侧滚动条滑块的上下端一起模糊压暗。本切片新增 `--scrollbar-size: 10px` 作为滚动条宽度的唯一来源，`::-webkit-scrollbar` 与 `.conversation-scroll-edge` 共用；渐隐右边界改为停在滚动条槽左侧，模糊、渐变、mask、层级与 `pointer-events: none` 不变。E2E 断言时间线确有槽宽（`offsetWidth - clientWidth > 0`），且上下渐隐右边界 ≤ 时间线右边界 − 槽宽。纯 CSS + E2E，不新增 REST / WS / IPC / 数据库 / 配置 / 依赖。规格见 [143](143-conversation-edge-gutter/spec.md)，任务见 [tasks](143-conversation-edge-gutter/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| EG-1 | [渐隐避让滚动条与 E2E 几何断言](143-conversation-edge-gutter/tasks.md#eg-1-渐隐避让滚动条与-e2e-几何断言) | — | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 882 文件；web 69 文件 / 510 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过；E2E `new-chat.spec.ts` 3/3。见 [tasks](143-conversation-edge-gutter/tasks.md#验收记录)。
+

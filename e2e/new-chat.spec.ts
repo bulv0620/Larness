@@ -65,10 +65,19 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(backdrop).toHaveCount(0);
     await expect(surface).toHaveCSS("backdrop-filter", "none");
     await expect(center.getByRole("heading", { name: welcomeTitle })).toHaveCount(0);
+    const timeline = center.getByRole("log", { name: "会话时间线" });
+    const timelineBox = await timeline.boundingBox();
+    const gutter = await timeline.evaluate((element) => element.offsetWidth - element.clientWidth);
+    expect(gutter).toBeGreaterThan(0);
     for (const side of ["top", "bottom"]) {
       const edge = center.locator(`.conversation-scroll-edge-${side}`);
       await expect(edge).toHaveCSS("backdrop-filter", "blur(4px)");
       await expect(edge).toHaveCSS("pointer-events", "none");
+      const edgeBox = await edge.boundingBox();
+      // The fade must stop before the scrollbar gutter so it never covers the thumb.
+      expect((edgeBox?.x ?? 0) + (edgeBox?.width ?? 0)).toBeLessThanOrEqual(
+        (timelineBox?.x ?? 0) + (timelineBox?.width ?? 0) - gutter,
+      );
     }
     await expect(center.getByText(/先帮我了解项目结构/)).toBeVisible();
     await expect(input).toBeFocused();
