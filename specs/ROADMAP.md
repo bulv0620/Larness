@@ -1334,13 +1334,14 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 ### 2026-12-05 会话右侧消息导航条（142，done）
 
-用户提供截图并询问能否在 Larness 实现：会话右侧一列长短不一的短横线，当前阅读位置对应一条更深、更粗的刻度。本切片在时间线右侧增加纯前端的消息导航：每个可见用户轮次一条刻度，长度按首条提示长度限制在 12–30px，当前轮次加粗；滚动按视口顶部参考线（16–24px）同步激活项，点击 / 键盘把该轮滚到顶部下方 12px 并解除贴底跟随；少于 2 轮、内容未溢出 140px、加载中或窄屏时不渲染。不新增 REST / WS / IPC / 数据库 / 配置 / Agent 工具，也不持久化阅读位置。规格见 [142](142-conversation-navigator/spec.md)，任务见 [tasks](142-conversation-navigator/tasks.md)。
+用户提供截图并询问能否在 Larness 实现：会话右侧一列长短不一的短横线，当前阅读位置对应一条更深、更粗的刻度。本切片在时间线右侧增加纯前端的消息导航：每个可见用户轮次一条刻度，长度按首条提示长度限制在 12–30px，当前轮次加粗；**2026-12-05 追加（NV-4）**：用户反馈刻度被拉满轨道、观感奇怪，改为固定 12px 行高 + 6px 间距、整组垂直居中，放不下时先压缩间距再压缩行高（下限 2px），未测量时回退默认值；滚动按视口顶部参考线（16–24px）同步激活项，点击 / 键盘把该轮滚到顶部下方 12px 并解除贴底跟随；少于 2 轮、内容未溢出 140px、加载中或窄屏时不渲染。不新增 REST / WS / IPC / 数据库 / 配置 / Agent 工具，也不持久化阅读位置。规格见 [142](142-conversation-navigator/spec.md)，任务见 [tasks](142-conversation-navigator/tasks.md)。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
 | NV-1 | [导航数据与纯函数用例](142-conversation-navigator/tasks.md#nv-1-导航数据与纯函数用例) | — | `done` |
 | NV-2 | [导航条组件与时间线接线](142-conversation-navigator/tasks.md#nv-2-导航条组件与时间线接线) | NV-1 | `done` |
 | NV-3 | [文档、门禁与状态回填](142-conversation-navigator/tasks.md#nv-3-文档门禁与状态回填) | NV-2 | `done` |
+| NV-4 | [刻度固定间距与垂直居中](142-conversation-navigator/tasks.md#nv-4-刻度固定间距与垂直居中) | NV-3 | `done` |
 
-**门禁**：`pnpm check` 退出码 0（biome 882 文件；web 69 文件 / 499 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](142-conversation-navigator/tasks.md#验收记录)。
+**门禁**：`pnpm check` 退出码 0（biome 882 文件；web 69 文件 / 503 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](142-conversation-navigator/tasks.md#验收记录)。
 

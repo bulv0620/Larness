@@ -1,15 +1,23 @@
 import { cn } from "@larness/ui";
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { activeNavigatorIndex, type NavigatorTurn, navigatorTickWidth } from "./navigatorModel";
+import {
+  activeNavigatorIndex,
+  type NavigatorTurn,
+  navigatorRailMetrics,
+  navigatorTickWidth,
+} from "./navigatorModel";
 
 const OVERFLOW_THRESHOLD = 140;
 const BOTTOM_THRESHOLD = 8;
 const JUMP_MARGIN = 12;
+/** `top-6` + `bottom-6`: the rail is this much shorter than the transcript. */
+const RAIL_INSET = 24;
 
 /**
  * A compact reading rail for a long transcript. It is deliberately not a
  * scrollbar: one tick stands for one user turn, its width hints at the prompt
- * length, and the active tick follows the upper third of the viewport.
+ * length, and the stack is centered with a fixed pitch. The active tick follows
+ * the top reference line of the viewport.
  */
 export function MessageNavigator({
   turns,
@@ -24,6 +32,7 @@ export function MessageNavigator({
 }) {
   const [visible, setVisible] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [railHeight, setRailHeight] = useState(0);
   const turnsRef = useRef(turns);
   turnsRef.current = turns;
 
@@ -38,6 +47,8 @@ export function MessageNavigator({
   const refresh = useCallback(() => {
     const scroll = scrollRef.current;
     if (!scroll) return;
+    const nextRailHeight = Math.max(0, scroll.clientHeight - RAIL_INSET * 2);
+    setRailHeight((previous) => (previous === nextRailHeight ? previous : nextRailHeight));
     const list = turnsRef.current;
     const overflow = scroll.scrollHeight - scroll.clientHeight > OVERFLOW_THRESHOLD;
     const nextVisible = overflow && list.length > 1;
@@ -100,10 +111,13 @@ export function MessageNavigator({
 
   if (!visible) return null;
 
+  const metrics = navigatorRailMetrics(turns.length, railHeight);
+
   return (
     <nav
       aria-label="消息导航"
-      className="absolute bottom-6 right-3 top-6 z-10 hidden w-6 flex-col lg:flex"
+      style={{ gap: metrics.gap }}
+      className="absolute bottom-6 right-3 top-6 z-10 hidden w-6 flex-col justify-center lg:flex"
     >
       {turns.map((turn, index) => {
         const active = index === activeIndex;
@@ -115,7 +129,8 @@ export function MessageNavigator({
             aria-label={`跳到消息：${turn.label}`}
             aria-current={active ? "location" : undefined}
             onClick={() => jump(turn, index)}
-            className="group flex min-h-0 flex-1 items-center justify-end focus-visible:outline-none"
+            style={{ height: metrics.rowHeight }}
+            className="group flex w-full shrink-0 items-center justify-end focus-visible:outline-none"
           >
             <span
               aria-hidden="true"

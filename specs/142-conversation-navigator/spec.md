@@ -29,12 +29,13 @@ updated: 2026-12-05
 - G-6：只在真正需要时出现：加载中、少于 2 轮、或时间线未超过视口 140px 时不渲染；窄屏（`lg` 以下）不显示，避免遮挡正文。
 - G-7：导航条不参与布局与滚动宽度计算，不改变现有滚动条、边缘渐隐与“回到最新消息”按钮的行为；切换会话后按新时间线重新计算。
 - G-8：纯前端改动，不新增 REST / WS / IPC / 数据库 / 配置 / Agent 工具，也不持久化阅读位置。
+- G-9：刻度按固定行高 12px + 间距 6px 排列，整组在轨道内垂直居中，不随视口高度拉散；轮次多到放不下时先压缩间距（下限 2px）再压缩行高（下限 2px），保持可达。
 
 ## 3. 非目标
 
 - NG-1：不做全文消息列表、搜索、筛选或摘要预览弹层；悬停只给原生 `title`。
 - NG-2：不为工具调用、计划、审批或助手中间段落单独生成刻度，只按用户轮次导航。
-- NG-3：不做与内容高度成比例的真正 minimap；刻度在轨道内等距分布，避免长消息把其他轮次挤成一点。
+- NG-3：不做与内容高度成比例的真正 minimap；刻度固定行高与间距、整组垂直居中，只有放不下时才压缩，避免长消息把其他轮次挤成一点。
 - NG-4：不记录“已读 / 未读”，不跨刷新恢复当前轮次。
 - NG-5：不改 Demo / Mock 消息结构，不改 `groupTurns` 的分组语义，不改自动跟随阈值（70px）与回到底部按钮阈值（140px）。
 - NG-6：不为移动端做抽屉或悬浮面板。
@@ -47,6 +48,11 @@ When 打开该会话并停在底部
 Then 右侧出现 4 条刻度，顺序与提问顺序一致
 And 最后一条为深色 3px，带 aria-current="location"
 And 每条读屏名称为“跳到消息：<提示摘录>”
+
+Given 同一会话有 3 个用户轮次且时间线已超出视口
+When 导航条渲染
+Then 3 条刻度按 12px 行高与 6px 间距排列，整组在轨道内垂直居中
+And 不把刻度拉到轨道上下两端
 
 Given 同一会话停在中间某轮
 When 向上滚动到第 2 轮顶部越过视口顶部参考线
@@ -83,7 +89,7 @@ Then 不抛异常；点击无动作，激活项回退到最近的可用轮次
 
 - REST / WebSocket / IPC / 数据库 / 配置 / 事件：**无变更**；不新增契约条目。
 - Web 新增：
-  - `apps/web/src/features/chat/navigatorModel.ts`：纯函数 `navigatorTurns(groups)`、`navigatorLabel(text)`、`navigatorTickWidth(textLength)`、`activeNavigatorIndex(tops, scrollTop, viewportHeight, atBottom)`。
+  - `apps/web/src/features/chat/navigatorModel.ts`：纯函数 `navigatorTurns(groups)`、`navigatorLabel(text)`、`navigatorTickWidth(textLength)`、`activeNavigatorIndex(tops, scrollTop, viewportHeight, atBottom)`、`navigatorRailMetrics(count, availableHeight)`。
   - `apps/web/src/features/chat/MessageNavigator.tsx`：滚动同步、刻度渲染、跳转与可访问性。
   - 时间线每个轮次容器增加 `data-turn-anchor="<group.id>"`，仅用于导航定位。
 - 现有 `groupTurns`、`TurnGroup` 结构不变；导航条只消费 `group.id` 与 `group.users[0].text`。
@@ -105,16 +111,16 @@ Then 不抛异常；点击无动作，激活项回退到最近的可用轮次
 | 锚点不存在 | 跳过该轮；点击无动作，不抛异常 |
 | 会话切换 | 按新轮次重建；旧的激活索引不沿用 |
 | 视口在底部 | 激活最后一轮，即使最后一轮顶部尚未越过顶部参考线 |
-| 轮次非常多 | 刻度在轨道内弹性均分，不撑破视口；轨道不拦截滚轮 |
+| 轮次非常多 | 先压缩间距（下限 2px）再压缩行高（下限 2px）；仍放不下时保持 2px 行高，轨道不拦截滚轮 |
 | 减少动效偏好 | 跳转使用即时滚动 |
 | 用户正在输入或拖动窗口 | 不主动滚动；只有点击刻度才改变阅读位置 |
 | 移动端 / 窄屏 | 不渲染，不影响布局 |
 
 ## 8. 测试计划
 
-- 纯函数（`navigatorModel.test.ts`）：提示摘录的空白折叠、48 字截断、自动继续标签、空文本；刻度宽度单调与 12–30 边界；激活索引（无输入、顶部、中间、底部、缺失锚点、无匹配）。
+- 纯函数（`navigatorModel.test.ts`）：提示摘录的空白折叠、48 字截断、自动继续标签、空文本；刻度宽度单调与 12–30 边界；激活索引（无输入、顶部、中间、底部、缺失锚点、无匹配）；轨道布局指标（放得下时固定 12px 行高 + 6px 间距、未测量时回退默认值、先压间距后压行高、极短轨道的 2px 下限）。
 - 集成（`Timeline.test.tsx`）：
-  - 超出的 3 轮生成 3 条刻度，顺序与可访问名称正确；底部时最后一条为当前项并带 `aria-current`；
+  - 超出的 3 轮生成 3 条刻度，顺序与可访问名称正确；底部时最后一条为当前项并带 `aria-current`；容器使用居中布局与固定间距（断言 `justify-center` 与行内 `gap` / 行高）；
   - 滚动到中间后激活项随视口变化；
   - 点击旧刻度调用 `scrollTo` 到目标位置并立即标记当前项；随后内容增长不再贴底；
   - 单轮 / 未超出 / 空时间线不渲染；

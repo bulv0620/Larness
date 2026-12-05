@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   activeNavigatorIndex,
   navigatorLabel,
+  navigatorRailMetrics,
   navigatorTickWidth,
   navigatorTurns,
 } from "./navigatorModel";
@@ -51,6 +52,28 @@ describe("navigatorTurns", () => {
       { id: "turn-1", label: "第一个问题", textLength: 5 },
       { id: "turn-3", label: "第三个问题，比第一个长很多", textLength: 13 },
     ]);
+  });
+});
+
+describe("navigatorRailMetrics", () => {
+  it("keeps a fixed 12px row and 6px gap while the stack fits", () => {
+    expect(navigatorRailMetrics(0, 252)).toEqual({ rowHeight: 12, gap: 6 });
+    expect(navigatorRailMetrics(1, 252)).toEqual({ rowHeight: 12, gap: 6 });
+    expect(navigatorRailMetrics(3, 252)).toEqual({ rowHeight: 12, gap: 6 });
+    expect(navigatorRailMetrics(3, 48)).toEqual({ rowHeight: 12, gap: 6 });
+  });
+
+  it("falls back to the fixed pitch before the rail is measured", () => {
+    expect(navigatorRailMetrics(40, 0)).toEqual({ rowHeight: 12, gap: 6 });
+  });
+
+  it("gives up the gap before the row height", () => {
+    expect(navigatorRailMetrics(3, 40)).toEqual({ rowHeight: 12, gap: 2 });
+    expect(navigatorRailMetrics(10, 100)).toEqual({ rowHeight: 8, gap: 2 });
+  });
+
+  it("keeps a 2px row when even the minimum gap cannot fit", () => {
+    expect(navigatorRailMetrics(60, 100)).toEqual({ rowHeight: 2, gap: 0 });
   });
 });
 

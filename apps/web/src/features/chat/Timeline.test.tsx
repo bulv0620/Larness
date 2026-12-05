@@ -1302,6 +1302,10 @@ it("renders one navigator tick per user turn and marks the latest at the bottom"
     "跳到消息：第 2 个问题",
     "跳到消息：第 3 个问题",
   ]);
+  // A compact centered stack with a fixed pitch, not ticks spread over the rail.
+  expect(navigator).toHaveClass("justify-center");
+  expect(navigator.style.gap).toBe("6px");
+  expect(ticks[0].style.height).toBe("12px");
 
   log.scrollTop = 600;
   fireEvent.scroll(log);

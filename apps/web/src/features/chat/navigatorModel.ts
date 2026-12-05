@@ -86,3 +86,48 @@ export function activeNavigatorIndex(
   }
   return first;
 }
+
+/** A tick gets a stable row, so the rail reads as a compact stack, not a scrollbar. */
+export const NAVIGATOR_ROW_HEIGHT = 12;
+export const NAVIGATOR_ROW_GAP = 6;
+export const NAVIGATOR_MIN_ROW_HEIGHT = 2;
+export const NAVIGATOR_MIN_ROW_GAP = 2;
+
+export interface NavigatorRailMetrics {
+  rowHeight: number;
+  gap: number;
+}
+
+/**
+ * The rail is centered with a fixed pitch as long as the stack fits: spreading
+ * three ticks over a whole viewport makes it look like a broken scrollbar.
+ * Only a transcript with more turns than the rail can hold compresses, and it
+ * gives up the gap before the hit area. `availableHeight <= 0` means the rail
+ * was not measured yet, so the default pitch is the safe answer.
+ */
+export function navigatorRailMetrics(count: number, availableHeight: number): NavigatorRailMetrics {
+  const fixed: NavigatorRailMetrics = { rowHeight: NAVIGATOR_ROW_HEIGHT, gap: NAVIGATOR_ROW_GAP };
+  if (count <= 1 || availableHeight <= 0) return fixed;
+
+  const rows = count * NAVIGATOR_ROW_HEIGHT;
+  const needed = rows + (count - 1) * NAVIGATOR_ROW_GAP;
+  if (needed <= availableHeight) return fixed;
+
+  const squeezedGap = Math.floor((availableHeight - rows) / (count - 1));
+  if (squeezedGap >= NAVIGATOR_MIN_ROW_GAP) {
+    return { rowHeight: NAVIGATOR_ROW_HEIGHT, gap: Math.min(NAVIGATOR_ROW_GAP, squeezedGap) };
+  }
+
+  const squeezedRow = Math.floor((availableHeight - (count - 1) * NAVIGATOR_MIN_ROW_GAP) / count);
+  if (squeezedRow >= NAVIGATOR_MIN_ROW_HEIGHT) {
+    return { rowHeight: squeezedRow, gap: NAVIGATOR_MIN_ROW_GAP };
+  }
+
+  const floorGap = Math.floor(
+    Math.max(0, availableHeight - count * NAVIGATOR_MIN_ROW_HEIGHT) / (count - 1),
+  );
+  return {
+    rowHeight: NAVIGATOR_MIN_ROW_HEIGHT,
+    gap: Math.min(NAVIGATOR_MIN_ROW_GAP, floorGap),
+  };
+}
