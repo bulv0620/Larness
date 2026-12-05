@@ -231,7 +231,7 @@
   "challengeId": "chl_…",
   "options": {
     "rp": { "id": "localhost", "name": "Larness" },
-    "user": { "id": "…", "name": "operator", "displayName": "Larness Operator" },
+    "user": { "id": "…", "name": "operator@macbook-pro-3f9c", "displayName": "Larness · MacBook-Pro · 3f9c" },
     "challenge": "…",
     "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }, { "type": "public-key", "alg": -257 }],
     "timeout": 60000,
@@ -246,6 +246,7 @@
 ```
 
 - `options` 为 SimpleWebAuthn 的 `PublicKeyCredentialCreationOptionsJSON` 子集；完整字段以库输出为准。
+- `user.id` 固定为 `sha256(instance_id)`；`user.name` / `user.displayName` 由实例短码（`sha256(instance_id)` 前 4 位十六进制）与服务端主机名派生，只用于在系统密码管理器中区分不同机器。认证仍按 credential ID 校验；已注册凭据的名字不会被回写，需要区分时在 TUI 撤销该设备后重新配对。
 - 失败：`ENROLLMENT_EXPIRED`、`WEBAUTHN_NOT_CONFIGURED`、`ORIGIN_INVALID`、`RATE_LIMITED`。
 
 ### POST `/api/webauthn/registration/verify`

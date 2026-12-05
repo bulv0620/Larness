@@ -1376,3 +1376,13 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | PF-1 | [失败行统一收进可展开记录，并给展开记录限高](145-process-record-scroll/tasks.md#pf-1-失败行统一收进可展开记录并给展开记录限高) | — | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 883 文件；web 69 文件 / 513 项；server 205 文件 / 1169 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](145-process-record-scroll/tasks.md#验收记录)。
+
+### 2026-12-05 按实例区分 Passkey 注册名（146，done）
+
+用户反馈：两台设备上各自的 Larness 注册 Passkey 后，iPhone「密码」里两条记录都是 `localhost` / `operator`，无法区分。原因是注册选项把 `userName` / `userDisplayName` 写成固定值，而 `localhost` 是唯一可用的本机 RP ID（ADR-021、Q-019），用户名是唯一可区分字段。本切片从 `instance_id` 派生 4 位短码，结合与 135 同源的服务端主机名生成 `operator@<hostname-slug>-<短码>` 与 `Larness · <主机名> · <短码>`；`user.id` 保持 `sha256(instance_id)` 原字节，认证、凭据 / 设备表、会话、撤销与审计不变，不新增配置 / 接口结构 / 数据库变更。已注册凭据不回写名字，需要区分时在 TUI 撤销后重新配对。规格见 [146](146-passkey-instance-identity/spec.md)，任务见 [tasks](146-passkey-instance-identity/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| PI-1 | [派生实例注册名并补测试与契约](146-passkey-instance-identity/tasks.md#pi-1-派生实例注册名并补测试与契约) | — | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 885 文件；web 69 文件 / 513 项；server 206 文件 / 1176 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](146-passkey-instance-identity/tasks.md#验收记录)。

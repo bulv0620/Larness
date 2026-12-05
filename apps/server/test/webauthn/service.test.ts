@@ -1,6 +1,7 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import path from "node:path";
 import { deriveWebAuthn, type WebAuthnRuntime } from "@larness/shared";
+import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { describe, expect, it } from "vitest";
 import { resolveActiveSession } from "../../src/auth/sessions.js";
 import { type OpenedDatabase, openDatabase } from "../../src/db/client.js";
@@ -8,13 +9,14 @@ import { runMigrations } from "../../src/db/migrate.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { createAuthSettings } from "../../src/db/repositories/auth-settings.js";
 import { getDeviceRequestById } from "../../src/db/repositories/device-requests.js";
-import { ensureInstanceId } from "../../src/db/repositories/meta.js";
+import { ensureInstanceId, getMeta } from "../../src/db/repositories/meta.js";
 import {
   approvePairingRequest,
   createPairingRequest,
   type PairingServiceOptions,
   redeemPairingCode,
 } from "../../src/pairing/service.js";
+import { instanceSuffix } from "../../src/webauthn/identity.js";
 import {
   authenticationOptions,
   listDevices,
@@ -59,6 +61,7 @@ async function setup(dir: string, webAuthnOverride?: WebAuthnRuntime): Promise<H
       webAuthn,
       csrfKey,
       now: () => NOW,
+      hostname: () => "MacBook-Pro",
     },
     pairing: {
       db: opened.db,
@@ -115,6 +118,19 @@ describe("WebAuthn registration", () => {
         });
         expect(result.options.challenge).toBeTruthy();
 
+        const instanceId = getMeta(harness.opened.db, "instance_id");
+        expect(instanceId).not.toBeNull();
+        const suffix = instanceSuffix(instanceId ?? "");
+        expect(result.options.user.name).toBe(`operator@macbook-pro-${suffix}`);
+        expect(result.options.user.displayName).toBe(`Larness · MacBook-Pro · ${suffix}`);
+        expect(result.options.user.id).toBe(
+          isoBase64URL.fromBuffer(
+            createHash("sha256")
+              .update(instanceId ?? "", "utf8")
+              .digest(),
+          ),
+        );
+
         const row = harness.opened.sqlite
           .prepare("SELECT type, request_id FROM webauthn_challenges WHERE id = ?")
           .get(result.challengeId) as { type: string; request_id: string };
@@ -122,6 +138,38 @@ describe("WebAuthn registration", () => {
       } finally {
         harness.opened.close();
       }
+    });
+  });
+
+  it("names passkey users per instance when hostnames match", async () => {
+    await withTempDir(async (firstDir) => {
+      await withTempDir(async (secondDir) => {
+        const first = await setup(firstDir);
+        const second = await setup(secondDir);
+
+        try {
+          const firstEnrollment = await enroll(first);
+          const secondEnrollment = await enroll(second);
+          const firstOptions = await registrationOptions(first.options, {
+            origin: ORIGIN,
+            enrollmentToken: firstEnrollment.token,
+          });
+          const secondOptions = await registrationOptions(second.options, {
+            origin: ORIGIN,
+            enrollmentToken: secondEnrollment.token,
+          });
+
+          expect(firstOptions.options.user.name).toMatch(/^operator@macbook-pro-[0-9a-f]{4}$/);
+          expect(secondOptions.options.user.name).toMatch(/^operator@macbook-pro-[0-9a-f]{4}$/);
+          expect(firstOptions.options.user.name).not.toBe(secondOptions.options.user.name);
+          expect(firstOptions.options.user.displayName).not.toBe(
+            secondOptions.options.user.displayName,
+          );
+        } finally {
+          first.opened.close();
+          second.opened.close();
+        }
+      });
     });
   });
 

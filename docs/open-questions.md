@@ -68,6 +68,7 @@
 | Q-114 | `RESOURCE_LOCKED` 的 Web 提示是否要显示阻塞原因与 `larness unlock`？ | 125 只做 CLI / `status` / `doctor`；Web 仍只显示通用「project is locked」 | 待定：需要把屏障原因纳入项目只读视图，或在错误 payload 增加 reason（契约变更） | [125 spec §3](../specs/125-lock-settlement/spec.md#3-非目标) |
 | Q-117 | `docs/contracts/rest-api.md` 的 `GET /api/system/info` 有文档但代码里没有该路由？ | 135 新增 `/api/system/host` 时发现该漂移：契约仍描述 `version` / `node` / `platform` / `arch` / `dataDir` / `initializedAt` / `uptimeMs`，`apps/server/src` 无 `system/info` 路由 | 待定：要么删除该契约段，要么按契约补实现（会新增指纹面，需评估） | [135 tasks](../specs/135-server-host-label/tasks.md)、[rest-api](contracts/rest-api.md) |
 | Q-118 | 优雅关闭完成后仍有第三方句柄让 Node 事件循环存活，具体来源未定位（PDF / canvas / 原生 worker？） | 136 以入口显式退出兜底；后续复现时用 inspector / `process.getActiveResourcesInfo()` 定位，不阻塞当前发布 | 退出可靠性、残留进程 | [136 spec](../specs/136-shutdown-exit/spec.md#13-开放问题)、[tasks](../specs/136-shutdown-exit/tasks.md#验收记录) |
+| Q-119 | Passkey 注册名是否提供自定义 / 重命名入口？同一实例的多条凭据（同实例两个浏览器）如何区分？ | 146 只做自动派生：`operator@<主机名 slug>-<实例短码>`；不提供 TUI / Web 改名，也不限制 `authentication/options` 的 `allowCredentials`（公开端点，填入本实例凭据会暴露凭据 ID 与数量） | 可读性、凭据 ID 暴露面 | [146 spec §13](../specs/146-passkey-instance-identity/spec.md#13-开放问题) |
 
 
 ## 已解决

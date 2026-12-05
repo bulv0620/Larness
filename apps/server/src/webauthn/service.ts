@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
 import {
   type AuthenticationResponseJSON,
@@ -45,7 +44,9 @@ import {
 } from "../db/repositories/webauthn-credentials.js";
 import type { DeviceRequestRow, TrustedDeviceRow, WebAuthnCredentialRow } from "../db/schema.js";
 import { immediateTransaction } from "../db/transaction.js";
+import { serverHostInfo } from "../modules/system/host.js";
 import { emitDeviceRevoked } from "../security/session-events.js";
+import { passkeyUserIdentity } from "./identity.js";
 import { assertCanonicalOrigin, assertWebAuthnConfigured, WebAuthnError } from "./rp.js";
 
 export const CHALLENGE_TTL_MS = 5 * 60_000;
@@ -56,6 +57,8 @@ export interface WebAuthnServiceOptions {
   webAuthn: WebAuthnRuntime;
   csrfKey: Buffer;
   now?: () => number;
+  /** Server hostname used for the passkey display name; defaults to os.hostname(). */
+  hostname?: () => string;
 }
 
 export interface WebAuthnSession {
@@ -196,14 +199,19 @@ export async function registrationOptions(
   const now = nowOf(options);
   const enrollment = requireEnrollment(options, input.enrollmentToken, now);
   const instanceId = getMeta(options.db, "instance_id") ?? "larness-instance";
+  const identity = passkeyUserIdentity({
+    instanceId,
+    hostname: serverHostInfo(options.hostname === undefined ? {} : { hostname: options.hostname })
+      .hostname,
+  });
 
   const challenge = generateOpaqueToken();
   const optionsJSON = await generateRegistrationOptions({
     rpName: options.webAuthn.rpName,
     rpID: options.webAuthn.rpId,
-    userID: Uint8Array.from(createHash("sha256").update(instanceId).digest()),
-    userName: "operator",
-    userDisplayName: "Larness Operator",
+    userID: identity.userId,
+    userName: identity.userName,
+    userDisplayName: identity.userDisplayName,
     attestationType: "none",
     authenticatorSelection: {
       residentKey: "required",
