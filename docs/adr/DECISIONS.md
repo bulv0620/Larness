@@ -250,3 +250,7 @@ accepted，2026-11-30 用户报告「继续失败：this turn has no recoverable
 ## ADR-080 · 写屏障结算与 larness unlock（2026-12-01）
 
 accepted，2026-12-01 用户要求「启动或者重启清空锁」：把所有能证明无主的锁结算掉、把不能证明的显式暴露、并增加 `larness unlock` 强制清理；Larness 给出证明规则与四个待决项后，用户回复「都按照你的推荐来，开始吧」。写屏障定义为未终态 `resource_operations` + `expires_at > 0` 的 `resource_locks`；启动在监听前只结算能证明无主的屏障（非文件非进程类操作、`PREPARED` 且无身份、有身份但 PID 与 pgid 均不在、无保留操作引用且 owner Turn 非活跃的锁），探测失败按不可证明处理；文件类操作启动时永不自动清理。保留项写 warn 日志并经 `larness start` / `status` / `doctor` 暴露原因码与 `larness unlock`。`larness unlock` 默认只读预览，`--force` 要求实例未运行（离线单写者），存活 PID 默认跳过、`--allow-live` 才清；不杀进程、不删行、不执行迁移、不动 PM2 与实例锁，释放仍校验 fencing。审计为 `resource.locks.settled`（info）/ `resource.locks.unlocked`（allow），无 REST / WS / IPC 写方法与迁移，`finalizeUnreconciledOperations` 既有行为保留。见 [ADR-080](ADR-080-write-barrier-settlement.md) 与 [125 规格](../../specs/125-lock-settlement/spec.md)。
+
+## ADR-081 · 停止后残余进程强制结束（2026-12-06）
+
+accepted，2026-12-06 用户报告 0.6.2 Windows 实例执行 `larness stop` 后锁已释放但进程仍存活，随后 `npm install -g larness` 因 `apps/server` 被进程 CWD 占用持续 `EBUSY`；macOS 测试正常。对 ADR-077 决策 3 补充：IPC 确认 `server.shutdown` 且实例锁释放后，等待记录 PID 最多 2 秒；仍未退出则对该精确 PID 强制结束（Windows 映射为 TerminateProcess），最多再等 3 秒确认，成功仍退出 0 并在 stderr 记录强制收尾；强制失败退出 1。IPC 不可达、锁仍存活或未确认关闭时继续不发送信号、不删锁；不新增 `--force`。见 [ADR-081](ADR-081-stop-residual-process.md) 与 [147 规格](../../specs/147-stop-residual-process/spec.md)。

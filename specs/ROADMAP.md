@@ -1386,3 +1386,15 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | PI-1 | [派生实例注册名并补测试与契约](146-passkey-instance-identity/tasks.md#pi-1-派生实例注册名并补测试与契约) | — | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 885 文件；web 69 文件 / 513 项；server 206 文件 / 1176 通过 / 15 跳过）、`pnpm build` 通过。见 [tasks](146-passkey-instance-identity/tasks.md#验收记录)。
+
+### 2026-12-06 停止后残余进程强制结束（147）
+
+用户反馈 0.6.2 的 Windows 实例执行 `larness stop` 后锁已释放但进程仍存活，随后 `npm install -g larness` 继续因 `apps\server` 被 CWD 占用报 `EBUSY`；macOS 测试正常。136 的入口显式退出没有覆盖该长驻实例，且 `stop` 按设计只报告 PID。本切片在 IPC 确认 `server.shutdown` 且实例锁释放后，给记录 PID 一个短宽限期；仍未退出则强制结束并确认消失，成功仍退出 0、stderr 记录强制收尾，失败退出 1；IPC 不可达或锁未释放仍不发送信号。见 [ADR-081](../../docs/adr/ADR-081-stop-residual-process.md)、[147](147-stop-residual-process/spec.md) 与 [tasks](147-stop-residual-process/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| SS-1 | [stop 残余进程强制终止与单元测试](147-stop-residual-process/tasks.md#ss-1-stop-残余进程强制终止与单元测试) | — | `done` |
+| SS-2 | [lingering fixture 集成回归（Windows 目录释放）](147-stop-residual-process/tasks.md#ss-2-lingering-fixture-集成回归windows-目录释放) | SS-1 | `done` |
+| SS-3 | [ADR、契约、文档、状态回填与门禁](147-stop-residual-process/tasks.md#ss-3-adr契约文档状态回填与门禁) | SS-2 | `done` |
+
+**门禁**：`pnpm check` 通过（biome / typecheck 全包；web 69 文件 / 513 项；agent 8 文件 / 80 通过 + 1 跳过；server 203 文件 / 1160 通过 / 34 跳过）、`pnpm build` 通过；`lifecycle.test.ts` 13/13（含真实 lingering fixture 与 Windows 目录重命名）；Windows 仓库内 `node app.js start` → `node app.js stop` 正常路径复核。见 [tasks](147-stop-residual-process/tasks.md#验收记录)。

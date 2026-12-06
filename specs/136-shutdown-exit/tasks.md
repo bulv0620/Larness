@@ -1,6 +1,6 @@
 # 任务：停止后进程退出与安装目录占用
 
-> 状态：`done`（2026-12-03）。一个任务一个提交。
+> 状态：`done`（2026-12-03）。2026-12-06 由 [147](../147-stop-residual-process/spec.md) / [ADR-081](../../docs/adr/ADR-081-stop-residual-process.md) 更新：锁释放后的残余 PID 现在会自动强制结束，而不是只报告。一个任务一个提交。
 > 规格见 [spec](spec.md)，计划见 [plan](plan.md)。
 > 开始前在 `STATUS.md` 的「当前进行中」登记；完成后移入「最近收口」并更新 `ROADMAP.md`。
 

@@ -49,7 +49,7 @@
 | Q-089 | 112 是否新增 `larness restart`？ | 新增；初始化修改监听地址/端口与升级后都需要，避免要求用户手动 stop + start | 已确认 2026-11-28 | [112 spec](../specs/112-lifecycle-commands/spec.md#13-开放问题) |
 | Q-090 | 112 的裸 `larness` / `node app.js` 行为？ | 2026-11-28 用户确认改为只打印命令帮助；不启动、不创建数据目录、不连接 IPC；`node app.js start` 改为后台启动语义 | 已确认 2026-11-28 | [112 spec](../specs/112-lifecycle-commands/spec.md#13-开放问题) |
 | Q-091 | 112 的 `status` 默认格式与退出码？ | 人读摘要 + `--json`；运行 0、未运行 3、读取失败 1 | 已确认 2026-11-28 | [112 spec](../specs/112-lifecycle-commands/spec.md#13-开放问题) |
-| Q-092 | 112 的 `stop` 在 IPC 不可达时是否提供 `--force`？ | v1 不提供；只报告 PID 与手动终止命令，避免 PID 复用误杀 | 已确认 2026-11-28 | [112 spec](../specs/112-lifecycle-commands/spec.md#13-开放问题) |
+| Q-092 | 112 的 `stop` 在 IPC 不可达时是否提供 `--force`？ | v1 不提供；IPC 不可达时不发信号，只报告 PID 与手动终止命令，避免 PID 复用误杀。147 起，IPC 已确认 shutdown 且锁已释放后，残余 PID 在 2 秒宽限后自动强制结束（ADR-081） | 已确认 2026-11-28；2026-12-06 按 147 补充 | [112 spec](../specs/112-lifecycle-commands/spec.md#13-开放问题)、[ADR-081](adr/ADR-081-stop-residual-process.md) |
 | Q-093 | 112 是否做开机自启或崩溃自动重启？ | 都不做；主机重启后需手动 `start`，PM2 正式服务按既有能力 | 已确认 2026-11-28 | [112 spec](../specs/112-lifecycle-commands/spec.md#13-开放问题) |
 | Q-094 | 112 的 dev（`pnpm dev`）实例与生命周期命令边界？ | `pnpm dev` 保持前台受管；`start` 只运行打包产物；`tui` / `stop` 可作用于 dev 实例；`restart` 对 dev 拒绝并提示在 `pnpm dev` 终端重启 | 已确认 2026-11-28 | [112 spec §7.7](../specs/112-lifecycle-commands/spec.md#77-开发模式dev行为) |
 | Q-095 | 112 的 `larness logs` 形态？ | 2026-11-28 用户确认要做但保持简单，并增加 `--follow`：`logs [--lines 1–1000] [--daemon] [--follow]`，默认主日志 200 行、最新在后、人读格式化；无过滤 / 上传；无文件退出 3 | 已确认 2026-11-28 | [112 spec](../specs/112-lifecycle-commands/spec.md#13-开放问题) |
@@ -67,7 +67,7 @@
 | Q-111 | checkpoint 事实面是否扩大到 `list_files` / `search_code` 等只读工具？ | 当前只记 `read_file`、`run_command` 完成结果、`file.changed`、`tool.failed`、`plan.updated` 与资源目标；扩大后压缩与恢复更完整，但会改变 checkpoint 预算与内容 | 待定：需与上下文预算一起评估，123 不做 | [123 spec §12](../specs/123-interrupted-as-error/spec.md#12-开放问题)、[turnCheckpoint](../../apps/server/src/modules/agent/turnCheckpoint.ts) |
 | Q-114 | `RESOURCE_LOCKED` 的 Web 提示是否要显示阻塞原因与 `larness unlock`？ | 125 只做 CLI / `status` / `doctor`；Web 仍只显示通用「project is locked」 | 待定：需要把屏障原因纳入项目只读视图，或在错误 payload 增加 reason（契约变更） | [125 spec §3](../specs/125-lock-settlement/spec.md#3-非目标) |
 | Q-117 | `docs/contracts/rest-api.md` 的 `GET /api/system/info` 有文档但代码里没有该路由？ | 135 新增 `/api/system/host` 时发现该漂移：契约仍描述 `version` / `node` / `platform` / `arch` / `dataDir` / `initializedAt` / `uptimeMs`，`apps/server/src` 无 `system/info` 路由 | 待定：要么删除该契约段，要么按契约补实现（会新增指纹面，需评估） | [135 tasks](../specs/135-server-host-label/tasks.md)、[rest-api](contracts/rest-api.md) |
-| Q-118 | 优雅关闭完成后仍有第三方句柄让 Node 事件循环存活，具体来源未定位（PDF / canvas / 原生 worker？） | 136 以入口显式退出兜底；后续复现时用 inspector / `process.getActiveResourcesInfo()` 定位，不阻塞当前发布 | 退出可靠性、残留进程 | [136 spec](../specs/136-shutdown-exit/spec.md#13-开放问题)、[tasks](../specs/136-shutdown-exit/tasks.md#验收记录) |
+| Q-118 | 优雅关闭完成后仍有第三方句柄让 Node 事件循环存活，具体来源未定位（PDF / canvas / 原生 worker？） | 136 以入口显式退出兜底；147 再对锁已释放后的残余 PID 自动强制终止；后续复现时用 inspector / `process.getActiveResourcesInfo()` 定位，不阻塞当前发布 | 退出可靠性、残留进程 | [136 spec](../specs/136-shutdown-exit/spec.md#13-开放问题)、[147 spec](../specs/147-stop-residual-process/spec.md#13-开放问题) |
 | Q-119 | Passkey 注册名是否提供自定义 / 重命名入口？同一实例的多条凭据（同实例两个浏览器）如何区分？ | 146 只做自动派生：`operator@<主机名 slug>-<实例短码>`；不提供 TUI / Web 改名，也不限制 `authentication/options` 的 `allowCredentials`（公开端点，填入本实例凭据会暴露凭据 ID 与数量） | 可读性、凭据 ID 暴露面 | [146 spec §13](../specs/146-passkey-instance-identity/spec.md#13-开放问题) |
 
 

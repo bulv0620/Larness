@@ -11,7 +11,7 @@ updated: 2026-12-03
 
 # 136 停止后进程退出与安装目录占用
 
-> 状态：`done`（2026-12-03）。用户按真实使用问题要求修复：已执行停止后 `npm install -g larness` 仍报 `EBUSY rename ...\node_modules\larness\apps\server`。取证确认管理面已完成优雅关闭（锁文件、IPC、数据库均已释放），但 Node 进程仍在运行；后台进程的工作目录正是安装包内的 `apps/server`，Windows 因此拒绝 npm 重命名该目录。本切片修复入口退出语义，并让 `larness stop` 等待进程真正结束。
+> 状态：`done`（2026-12-03）。2026-12-06 由 [147](../147-stop-residual-process/spec.md) / [ADR-081](../../docs/adr/ADR-081-stop-residual-process.md) 更新：锁释放后的残余 PID 现在会自动强制结束，而不是只报告。。用户按真实使用问题要求修复：已执行停止后 `npm install -g larness` 仍报 `EBUSY rename ...\node_modules\larness\apps\server`。取证确认管理面已完成优雅关闭（锁文件、IPC、数据库均已释放），但 Node 进程仍在运行；后台进程的工作目录正是安装包内的 `apps/server`，Windows 因此拒绝 npm 重命名该目录。本切片修复入口退出语义，并让 `larness stop` 等待进程真正结束。
 
 ## 1. 背景与问题
 

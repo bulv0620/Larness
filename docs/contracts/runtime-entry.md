@@ -68,7 +68,7 @@ Vite 退出/控制通道中断使 dev 运行环境失败；supervisor 停止本�
 |---|---|---|
 | `larness` / `node app.js` | 只打印帮助，不启动、不创建数据目录、不连接 IPC | 0 |
 | `larness start` | 以 detached 子进程启动 `apps/server/dist/index.js`；stdin 关闭，stdout/stderr 写入 `<dataDir>/logs/daemon.log`（0600）；等待 `/api/health`、IPC token 与锁记录 pid 就绪后返回。已有健康实例时报告 PID/地址，不启动第二个 | 0 / 1 / 2 |
-| `larness stop` | 经 IPC `server.shutdown`（`confirm: true`、`source: "cli"`）优雅关闭，等待锁 / IPC / 端口释放与记录 PID 退出。未运行幂等成功；IPC 不可达时不发信号、不删锁；锁已释放但 PID 仍存活时返回 1 并提示 PID | 0 / 1 / 2 |
+| `larness stop` | 经 IPC `server.shutdown`（`confirm: true`、`source: "cli"`）优雅关闭，等待锁 / IPC / 端口释放与记录 PID 退出。未运行幂等成功；IPC 不可达或锁未释放时不发信号、不删锁；锁已释放但 PID 仍存活时，宽限 2 秒后自动强制结束该 PID 并确认消失（成功仍为 0，失败为 1） | 0 / 1 / 2 |
 | `larness restart` | 先 stop 再 start；停止失败不启动；`mode=foreground` 或 `dev=true` 的实例拒绝 | 0 / 1 / 2 |
 | `larness tui` | 只附加到运行中的实例；`q` / Ctrl+C 退出面板，服务继续运行 | 0 / 1 / 2 / 3 |
 | `larness status` | 默认人读摘要；`--json` 输出 `StatusReport` | 0 / 1 / 2 / 3 |
@@ -79,7 +79,7 @@ Vite 退出/控制通道中断使 dev 运行环境失败；supervisor 停止本�
 
 - 后台启动继承现有 `LARNESS_*` 覆盖，并注入 `LARNESS_LIFECYCLE_MODE=background`、`LARNESS_LOG_STDERR=0`、`LARNESS_PM2_AUTO_INSTALL`（用户值优先，默认 `1`）。不经过 shell，不接受用户脚本路径。
 - 就绪失败时只尝试 IPC 优雅关闭本次 pid，不发送 SIGKILL；错误输出包含 PID 与 `daemon.log` 路径。超过 5 MiB 的 `daemon.log` 在下次 `start` 时轮换为 `daemon.log.1`。
-- 管理面在优雅关闭（app close、资源、锁、日志 flush）完成后以退出码 0 显式结束，不等待第三方句柄自然清空。`stop` 只有确认记录 PID 退出才报告成功；锁已释放但进程仍存活时返回 1、输出 PID，不发送信号。
+- 管理面在优雅关闭（app close、资源、锁、日志 flush）完成后以退出码 0 显式结束，不等待第三方句柄自然清空。`stop` 只有确认记录 PID 退出才报告成功；锁已释放但进程仍存活时，宽限 2 秒后对记录 PID 强制结束并最多再等 3 秒确认，成功退出 0 并在 stderr 记录强制收尾，失败退出 1。IPC 不可达或锁未释放时仍不发送信号。
 - `stop` 只停管理面与临时开发资源，不停止 PM2 守护或正式服务（ADR-046）。审计记录 `server.shutdown` 与 `source=cli|tui`。
 - 主机重启不自动恢复管理面；不提供开机自启或崩溃自动重启。
 - `unlock --force` 与 `start` 共用同一份结算实现（ADR-080）：不删行、不迁移、不停止 PM2 服务、不动 `larness.lock`；实例仍在运行时只允许只读预览。`start` 就绪后如仍有无法证明无主的屏障，会打印数量并指向 `larness unlock`。
