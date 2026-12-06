@@ -177,9 +177,10 @@ test.describe("Larness S0 视觉 Demo", () => {
     expect(leftBox).not.toBeNull();
     expect(leftBox?.width ?? 0).toBeLessThan(2);
     if (leftBox) {
-      await page.mouse.move(leftBox.x + 3, leftBox.y + 300);
+      const x = leftBox.x + leftBox.width / 2;
+      await page.mouse.move(x, leftBox.y + 300);
       await page.mouse.down();
-      await page.mouse.move(leftBox.x + 43, leftBox.y + 300);
+      await page.mouse.move(x + 40, leftBox.y + 300);
       await page.mouse.up();
     }
     const leftAfter = (await nav.boundingBox())?.width ?? 0;
@@ -191,9 +192,10 @@ test.describe("Larness S0 视觉 Demo", () => {
     const rightBox = await rightHandle.boundingBox();
     expect(rightBox).not.toBeNull();
     if (rightBox) {
-      await page.mouse.move(rightBox.x + 3, rightBox.y + 300);
+      const x = rightBox.x + rightBox.width / 2;
+      await page.mouse.move(x, rightBox.y + 300);
       await page.mouse.down();
-      await page.mouse.move(rightBox.x - 37, rightBox.y + 300);
+      await page.mouse.move(x - 40, rightBox.y + 300);
       await page.mouse.up();
     }
     const rightAfter = (await resources.boundingBox())?.width ?? 0;

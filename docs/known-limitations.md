@@ -1,6 +1,6 @@
 # 支持范围与已知限制
 
-> 状态：2026-11-28。仅列出已验证或明确未实现的内容；未验证不等于支持。
+> 状态：2026-12-06。仅列出已验证或明确未实现的内容；未验证不等于支持。
 > 安装/升级见 [install](guides/install.md)，发布见 [release](process/release.md)，安全见 [review](security/review.md)。
 
 ## 1. 支持矩阵
@@ -11,7 +11,7 @@
 | macOS Intel | — | — | — | — | — | — | **不支持** |
 | Windows 11 x64 | 22.22+（22.x）/ 24+ | npm 全局 | 已验证 | 已验证（ConPTY） | 已验证 | 已验证 | 支持 |
 | Windows 10 x64 1809+ | 22.22+（22.x）/ 24+ | npm 全局 | 已验证（用户确认） | 已验证（ConPTY，用户确认） | 已验证（用户确认） | 已验证（用户确认） | 支持（2026-11-18 用户实机确认） |
-| Ubuntu 22.04 / 24.04 x64 | 22.22+（22.x）/ 24+ | 预期 npm | 待实机 | 待实机 | 待实机 | 待实机 | 待验证 |
+| Ubuntu 24.04 x64 | 22.22+（22.x）/ 24+ | npm 全局 | 已验证 | 已验证（PTY） | 已验证 | 已验证（PM2 7.1.2） | 支持（2026-12-06 实机） |
 | WSL | 跟随发行版 | 视作 Linux | 单列 | 单列 | 单列 | 单列 | 不计 Windows 原生 |
 | Linux musl / ARM、Windows ARM | — | — | — | — | — | — | 不承诺 |
 
@@ -20,8 +20,9 @@
 - Windows 10 x64 于 2026-11-18 由用户实机确认通过；具体 build、Node / npm 版本与命令日志未回填。实现只使用 Windows 10 1809+ 自带能力（ConPTY、PowerShell 5.1、CIM、taskkill、Get-NetTCPConnection）。
 - 服务生命周期命令（`start` / `stop` / `tui` / `status` / `logs` / `restart`，112）于 2026-11-28 由用户实机确认在 Windows 通过，含 detached 启动与退出确认交互；具体 Windows 版本与逐项命令日志未回填。
 - Windows 使用 PowerShell/cmd 原生；WSL 结果不计作 Windows 原生。
-- Linux 的 `node-pty@1.1.0` 没有预编译，可能需要 `build-essential`、`python`、`make` 编译。
-- `better-sqlite3` 固定 `13.0.3`；Windows 10 / 11 与 macOS 已验证包内预编译文件。
+- Ubuntu 24.04 x64 于 2026-12-06 在 Ubuntu 24.04.2 LTS、Node.js 24.23.0 / npm 11.21.3 / pnpm 10.34.9 实机验证：全新 `pnpm install --frozen-lockfile`、`pnpm check`、`pnpm build`、平台冒烟、`npm pack` 临时安装、默认 npm 全局安装后的真实 PTY、TUI、终端、命令、文件/Git、锁、IPC、PM2 与三套 Playwright E2E。Node.js 22.23.5 另通过平台冒烟。
+- Linux 的 `node-pty@1.1.0` 没有预编译，需要 `build-essential`（`g++`、`make`）和 `python3` 编译；从源码用 `pnpm install` 时仓库已声明 `node-gyp` 开发依赖。服务与预览的监听进程识别依赖 `lsof`（Ubuntu 标准安装默认包含）。
+- `better-sqlite3` 固定 `13.0.3`；Windows 10 / 11、macOS 与 Ubuntu 24.04 已验证包内预编译文件。
 
 ## 2. 更新与发布
 
@@ -81,4 +82,4 @@
 - TUI、终端、项目、会话、文件/Git、PM2（若支持）
 - 失败日志与限制
 
-未验证项保持“待实机”，不写成“通过”。
+未实测项保持未验证，不写成“通过”。

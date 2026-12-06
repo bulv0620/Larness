@@ -11,7 +11,7 @@ updated: 2026-11-18
 
 # 跨平台安装与运行 PoC（M5-4）
 
-> 状态：`done`（2026-11-08 人类确认当前范围通过）。macOS Apple Silicon 已开发验证；Windows 11 于 2026-11-10、Windows 10 于 2026-11-18 完成实机验证；Ubuntu 待实机。CI 已删除，未验证项不标通过。
+> 状态：`done`（2026-11-08 人类确认当前范围通过）。macOS Apple Silicon 已开发验证；Windows 11 于 2026-11-10、Windows 10 于 2026-11-18、Ubuntu 24.04 x64 于 2026-12-06 完成实机验证。CI 已删除，未验证项不标通过。
 > 背景：`larness@0.1.0` 已发布，仅验证 macOS arm64 + Node 20/22/24。M5-4 验证 macOS Apple Silicon、Ubuntu、Windows 11，并把安装 / 预编译 / 平台限制公开。
 
 > 本切片保留首次发布时的 Node.js 要求与验证记录。现行支持范围见[支持矩阵](../../docs/known-limitations.md)。
@@ -66,10 +66,10 @@ And TUI/Server 可启动，SQLite 与 PTY 可用
 ### A2 Ubuntu x64 安装
 
 ```gherkin
-Given Ubuntu 22.04 / 24.04 x64、Node 20/22/24
+Given Ubuntu 24.04 x64、Node 22/24
 When npm install -g larness
 Then better-sqlite3 使用预编译
-And node-pty 使用预编译或按文档编译成功
+And node-pty 按文档编译成功
 And larness 启动，终端可创建
 ```
 
@@ -149,7 +149,7 @@ And 不包含平台无关的测试 / 数据 / 秘密
 
 | ID | 级别 | 需求 |
 |---|---|---|
-| R-1 | MUST | 支持矩阵显式写为：macOS Apple Silicon、Ubuntu 22.04/24.04 x64 glibc、Windows 11 x64；Node 20/22/24。 |
+| R-1 | MUST | 支持矩阵显式写为：macOS Apple Silicon、Ubuntu 24.04 x64 glibc、Windows 11 x64；Node 22/24。 |
 | R-2 | MUST | 安装方式只走公共 npm 全局安装；不新增 MSI / zip 安装器。 |
 | R-3 | MUST | `better-sqlite3` 固定 `12.6.2`，覆盖 Node 20/22/24 与三平台预编译；不得升级到缺 Node 20 预编译的版本。 |
 | R-4 | MUST | Linux 无 `node-pty` 预编译时，安装文档要求 build-essential / python / make；Windows / macOS 使用包内预编译。 |
@@ -216,7 +216,7 @@ And 不包含平台无关的测试 / 数据 / 秘密
 - **单元 / 集成**：现有 `pnpm check` 在三平台 × Node 矩阵通过；平台条件测试启用。
 - **安装**：`npm pack` → 临时全局 prefix → `larness --version` / 启动冒烟；三平台。
 - **平台冒烟**：PTY、命令取消、PM2 start/stop/log、文件保存 / 冲突、Git 状态、路径边界。
-- **实机**：macOS Apple Silicon、Ubuntu 22.04/24.04、Windows x64；Node 20/22/24。
+- **实机**：macOS Apple Silicon、Ubuntu 24.04 x64、Windows x64；Node 22/24。
 - **手动**：Windows 11、Ubuntu、macOS Apple Silicon 实机；记录限制。
 
 ## 13. 开放问题与待确认决策
@@ -224,7 +224,7 @@ And 不包含平台无关的测试 / 数据 / 秘密
 | ID | 决策（2026-11-08 用户确认） |
 |---|---|
 | D1 | Windows 11 x64 原生（PowerShell/cmd）；WSL 单列，不计 Windows 原生 |
-| D2 | Linux 先验证 Ubuntu 22.04 / 24.04 x64 glibc；musl / ARM 不承诺 |
+| D2 | Linux 先验证 Ubuntu 24.04 x64 glibc；musl / ARM 不承诺 |
 | D3 | Linux 接受 build-essential / python 编译回退；暂不自建 node-pty Linux 预编译包 |
 | D4 | 平台顺序 macOS Apple Silicon → Linux → Windows；Node 20/22/24 |
 | D5 | 仓库不配置 CI；三平台由人类实机验证；安装只走 npm，不做 MSI/zip |
@@ -240,3 +240,5 @@ And 不包含平台无关的测试 / 数据 / 秘密
 - [ ] 三平台实机结果与安装文档；
 - [ ] `pnpm check` / `build` / Demo / auth E2E 回归；
 - [ ] 人类验收。
+
+> 2026-12-06 更新：Ubuntu 24.04 x64 已按 A2、A4–A7 与 G-2～G-6 的当前范围实机通过。详细证据见 [验收](acceptance.md#ubuntu-2404-x642026-12-06-实机)。

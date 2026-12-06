@@ -2,6 +2,9 @@ packages:
   - apps/*
   - packages/*
 
+# node-pty has no Linux prebuild. pnpm does not expose its bundled node-gyp to
+# lifecycle scripts, so the root package declares node-gyp as a devDependency;
+# keep it there or `pnpm install` fails on Ubuntu before compiling node-pty.
 onlyBuiltDependencies:
   - esbuild
   - node-pty

@@ -10,7 +10,7 @@ larness start
 larness tui
 ```
 
-使用 Node.js 22.22+（22.x）/ 24+。macOS Apple Silicon 已验证 Node.js 22 和 24；Windows 11 x64 已验证 Node.js 24 的原生 TUI、ConPTY 终端、命令与 PM2。其他平台的状态见 [支持范围](https://github.com/bulv0620/Larness/blob/main/docs/known-limitations.md)。升级和卸载步骤见 [安装指南](docs/guides/install.md)。
+使用 Node.js 22.22+（22.x）/ 24+。macOS Apple Silicon 已验证 Node.js 22 和 24；Windows 11 x64 已验证 Node.js 24 的原生 TUI、ConPTY 终端、命令与 PM2；Ubuntu 24.04 x64 已验证 Node.js 24 的安装、TUI、PTY、命令与 PM2。其他平台的状态见 [支持范围](https://github.com/bulv0620/Larness/blob/main/docs/known-limitations.md)。升级和卸载步骤见 [安装指南](docs/guides/install.md)。
 
 ## 开始使用
 
@@ -29,6 +29,8 @@ larness tui
 ## 从源码运行
 
 源码工具链请使用 Node.js 22.22+（22.x）或 24.11+（24.x）。
+
+Linux 从源码安装时，`node-pty` 没有预编译包，需要系统提供 `python3`、`make`、`g++`（Ubuntu/Debian 可安装 `build-essential`）。仓库已把 `node-gyp` 声明为开发依赖，`pnpm install` 不要求全局安装它。
 
 ```bash
 pnpm install

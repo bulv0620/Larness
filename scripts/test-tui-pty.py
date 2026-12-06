@@ -18,6 +18,9 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 NODE = os.environ.get("LARNESS_TEST_NODE", "node")
+# ADR-077 split lifecycle commands: bare `app.js` only prints help. The
+# foreground managed TUI now lives in the built tui entry or the source main.
+BUILT_TUI = [NODE, str(ROOT / "apps" / "server" / "dist" / "tui.js"), "--managed"]
 
 
 def free_port():
@@ -49,7 +52,7 @@ class Session:
         self.cache_root = Path(self.cache_directory.name) if self.cache_directory else directory / "temporary"
         if dev:
             env["TMPDIR"] = str(self.cache_root)
-        command = [NODE, "app.js"]
+        command = list(BUILT_TUI)
         if dev:
             loader = subprocess.check_output([NODE, "--input-type=module", "-e", "import {createRequire} from 'node:module';console.log(createRequire(process.cwd()+'/apps/server/package.json').resolve('tsx/esm'))"], cwd=ROOT, text=True).strip()
             command = [NODE, "--import", loader, str(ROOT / "apps/server/src/tui/main.ts"), "--managed", "--dev"]
@@ -152,7 +155,7 @@ def main():
         root = Path(temp)
         non_tty = root / "non-tty"
         env = {**os.environ, "LARNESS_DATA_DIR": str(non_tty), "TERM": "xterm", "LARNESS_PM2_AUTO_INSTALL": "0"}
-        result = subprocess.run([NODE, "app.js"], cwd=ROOT, env=env, capture_output=True, timeout=10)
+        result = subprocess.run(BUILT_TUI, cwd=ROOT, env=env, capture_output=True, timeout=10)
         assert result.returncode != 0 and b"TTY" in result.stderr
         assert not non_tty.exists(), "Non-TTY invocation started the server"
         print("PASS non-TTY rejected before child startup")
@@ -166,7 +169,7 @@ def main():
         finally:
             session.close()
 
-        for mode in ["normal", "dev-normal", "dev-web-failure", "dev-web-killed", "dev-sigterm", "pairing", "reading", "reconnect-failure", "ctrl-c", "sigterm", "sighup", "startup-sigterm", "startup-failure"]:
+        for mode in ["normal", "dev-normal", "dev-web-failure", "dev-web-killed", "dev-sigterm", "pairing", "reading", "server-exit", "ctrl-c", "sigterm", "sighup", "startup-sigterm", "startup-failure"]:
             directory = root / mode
             directory.mkdir()
             port = free_port()
@@ -270,15 +273,14 @@ def main():
                         session.wait("PTY-new-after-snapshot", start)
                         session.record("logs-80x24")
                         session.send(b"\x03")
-                    elif mode == "reconnect-failure":
-                        # Target only the server PID owned by this temporary instance.
+                    elif mode == "server-exit":
+                        # The managed TUI owns the server. An external SIGTERM
+                        # must drain cleanly and release the instance lock
+                        # instead of being killed again by the supervisor.
                         record = json.loads((directory / "larness.lock").read_text())
+                        start = len(session.read())
                         os.kill(record["pid"], signal.SIGTERM)
-                        end = time.monotonic() + 10
-                        while (directory / "ipc/token").exists() and time.monotonic() < end:
-                            session.read()
-                        start = session.send(b"r")
-                        session.wait("重新连接", start)
+                        session.wait("服务已停止", start, timeout=30)
                     elif mode in ["dev-web-failure", "dev-web-killed"]:
                         wrappers = [pid for pid, command in session.children if "managed-vite.ts" in command]
                         assert len(wrappers) == 1
@@ -301,7 +303,7 @@ def main():
                         session.send(b"\x03")
                     else:
                         os.kill(session.proc.pid, signal.SIGHUP if mode == "sighup" else signal.SIGTERM)
-                    session.finish(expected=1 if mode in ["reconnect-failure", "dev-web-failure", "dev-web-killed"] else 0)
+                    session.finish(expected=1 if mode in ["dev-web-failure", "dev-web-killed"] else 0)
                 print(f"PASS {mode}: real TTY mode/screen restored; children, lock and IPC released")
             finally:
                 if blocker is not None:
