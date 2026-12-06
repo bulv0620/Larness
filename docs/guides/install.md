@@ -9,7 +9,7 @@
 - Node.js **22.22+（22.x）/ 24+**，请使用对应主版本的最新补丁版；macOS Apple Silicon 已验证 22.23.4 和 24.22.2，Windows 11 已验证 24.9.0
 - 发布包固定 `better-sqlite3@13.0.3`。其 npm 包内含 Node-API 预编译文件，macOS Apple Silicon 与 Windows 10 / 11 已实测
 - macOS 需要 Xcode Command Line Tools 仅在原生依赖没有可用预编译时使用
-- Ubuntu 的 `node-pty` 没有预编译，可能需要 `build-essential`、`python`、`make`
+- Ubuntu 的 `node-pty` 没有预编译，需要 `build-essential`（含 `g++`、`make`）和 `python3`；从源码用 `pnpm install` 时仓库已声明 `node-gyp` 开发依赖，不需要全局安装。服务与预览的监听进程识别使用 `lsof`，Ubuntu 标准安装默认包含；精简系统需另行安装
 - Windows 10 1809+ / Windows 11 x64 使用包内预编译；PowerShell 5.1 与 ConPTY 是系统自带，无需 WSL 或 Visual Studio Build Tools
 - npm 全局目录可由当前用户写入；否则按 npm 文档配置用户级 prefix，不建议管理员权限
 

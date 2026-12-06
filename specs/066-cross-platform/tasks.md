@@ -33,7 +33,7 @@
 
 ### 发布后跟踪 M5-F2：Linux 验证 / 修复（不计入 M5 完成）
 
-- 状态：`todo`（发布后跟踪）
+- 状态：`done`（2026-12-06，分支 `task/m5-f2-ubuntu-support`；Ubuntu 24.04.2 LTS x64 / Node 24.23.0）
 - 依赖：M5-4-1
 - 目标：验证 Ubuntu x64，修复平台差异。
 - 交付物：
@@ -42,6 +42,15 @@
 - 验收：A1、A2、A4、A5、A6、A7。
 - 测试：平台条件测试；手动实机记录。
 - 涉及路径：`apps/server/src/platform/*`、terminals / commands / service-ops、`packages/resources`。
+- 交付（2026-12-06）：
+  - [x] 全新 `pnpm install --frozen-lockfile`：根 `devDependencies` 增加 `node-gyp@^12.4.0`，`node-pty` 从源码编译成功；`platform-smoke` 在 Node 24.23.0 与 22.23.5 通过。
+  - [x] `pnpm check` 通过（Web 69 文件 / 513 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 204 文件 / 1173 通过 / 21 跳过）；`pnpm build` 通过。
+  - [x] `verify-npm-pack --install` 通过（880 文件，临时安装 `larness 0.7.1`）；默认 npm 全局安装产物内 `node-pty` 可创建 PTY，`start/status/stop`、健康检查、锁与端口释放通过。
+  - [x] TUI 真实 PTY 15 个场景通过；修复外部 SIGTERM 重复信号导致 `larness.lock` 残留（`process.once` → `process.on` + 幂等 stop），并同步 ADR-077 后的 PTY 脚本入口。
+  - [x] Auth E2E 23/23、Prod E2E 23/23、Mock E2E 27/27（串行）、PM2 真实生命周期 2/2、M3 浏览器 POC 9 通过 / 3 跳过。
+  - [x] 修正 144 命中带收窄后 `e2e/demo.spec.ts` 的拖拽起始坐标。
+  - [x] 记录 `docs/guides/install.md` 的 Linux 编译要求；Ubuntu 22.04 未实机，不标通过。
+- 详细结果与限制见 [平台验收](acceptance.md#ubuntu-2404-x642026-12-06-实机)。
 
 ### 发布后跟踪 M5-F1：Windows 原生验证 / 修复（不计入 M5 完成）
 

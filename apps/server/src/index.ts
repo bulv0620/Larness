@@ -19,12 +19,17 @@ async function main(): Promise<void> {
   let stopping: string | null = null;
   const abort = new AbortController();
   const stop = (signal: string) => {
-    stopping ??= signal;
+    // Keep the handlers installed while shutdown is in progress. A second
+    // SIGTERM (for example from a supervisor that kills after the connection
+    // drops) must not fall back to the default action and abort the graceful
+    // drain before the instance lock is released.
+    if (stopping !== null) return;
+    stopping = signal;
     abort.abort();
     if (running) void finishShutdown(running, signal);
   };
-  process.once("SIGINT", () => stop("SIGINT"));
-  process.once("SIGTERM", () => stop("SIGTERM"));
+  process.on("SIGINT", () => stop("SIGINT"));
+  process.on("SIGTERM", () => stop("SIGTERM"));
   // Windows has no graceful SIGTERM. The managed TUI asks this process to stop
   // over its IPC channel so locks, IPC endpoints and SQLite close cleanly.
   process.on("message", (message: unknown) => {

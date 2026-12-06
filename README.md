@@ -30,6 +30,8 @@ larness tui
 
 源码工具链请使用 Node.js 22.22+（22.x）或 24.11+（24.x）。
 
+Linux 从源码安装时，`node-pty` 没有预编译包，需要系统提供 `python3`、`make`、`g++`（Ubuntu/Debian 可安装 `build-essential`）。仓库已把 `node-gyp` 声明为开发依赖，`pnpm install` 不要求全局安装它。
+
 ```bash
 pnpm install
 pnpm dev
