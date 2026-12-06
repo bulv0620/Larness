@@ -7,7 +7,6 @@
 | ID / 领域 | 遗留项 | 证据 |
 |---|---|---|
 | M5-F1 | Windows 11 x64 原生安装、TUI、ConPTY、命令、文件/Git、服务/预览与 PM2 已实机通过；Windows 10 x64 于 2026-11-18 由用户确认实机复测通过。 | [平台任务卡](../specs/066-cross-platform/tasks.md) |
-| Ubuntu 22.04 | Ubuntu 24.04 x64 已于 2026-12-06 完成安装、node-pty 编译回退、TUI、终端、PM2、路径与锁的实机验证；22.04 尚未实机，不标通过。 | [平台验收](../specs/066-cross-platform/acceptance.md#ubuntu-2404-x642026-12-06-实机) |
 | 远程预览 | 验证独立域、通配 DNS、HTTPS 反代与浏览器行为；预览连接身份存在竞态边界。多客户端布局、外部打开和模型自主选择预览仍缺专门端到端覆盖。 | [M3 收尾](../specs/040-services-preview/closure.md) |
 | 正式服务 | 核实主机重启后恢复与 PM2 运行时升级行为；正式服务秘密注入及落盘边界见 Q-029。 | [M4 收尾](../specs/050-deploy/closure.md) |
 | 模型 | 实测真实第三方兼容端点与接近窗口阈值的长会话压缩质量及 UI。真实 GLM Coding 文本、推理和工具调用已有证据。 | [多模型验收](../specs/063-multi-provider/closure-d4.md) |
@@ -105,7 +104,7 @@
 - Q-008：`packages/shared/src/config.ts` 的默认会话期限为绝对 12 小时、空闲 30 分钟，服务端执行校验。
 - Q-014：发布采用 npm 包，`package.json` 的 `bin` 指向 `app.js`，随包分发 Server / Web 构建产物及迁移文件。
 - Q-015 / Q-017 / Q-018：按 [M0 认证验收](../specs/010-foundation/acceptance.md) 和 [ADR-021](adr/ADR-021-passkey-v1.md) 执行 IP 来源引导、同步 Passkey 与临时授权。
-- Q-005：平台范围已明确；Windows 11 与 Windows 10 实机验证已完成（Windows 10 为用户确认），Ubuntu 24.04 已于 2026-12-06 实机通过，22.04 待实机。
+- Q-005：平台范围已明确；Windows 11 与 Windows 10 实机验证已完成（Windows 10 为用户确认），Ubuntu 24.04 已于 2026-12-06 实机通过。
 
 Q-004（2026-11-08）：用户确认 MIT 许可证；根包 `license: MIT` 并附 `LICENSE`，用于公共 npm 发布。
 

@@ -1,6 +1,6 @@
 # 安装、升级与卸载
 
-> 状态：macOS Apple Silicon、Windows 11 x64、Windows 10 x64、Ubuntu 24.04 x64 已验证；Ubuntu 22.04 待实机。支持矩阵与限制见 [known-limitations](https://github.com/bulv0620/Larness/blob/main/docs/known-limitations.md)；发布流程见 [release](https://github.com/bulv0620/Larness/blob/main/docs/process/release.md)。不支持 macOS Intel。
+> 状态：macOS Apple Silicon、Windows 11 x64、Windows 10 x64、Ubuntu 24.04 x64 已验证。支持矩阵与限制见 [known-limitations](https://github.com/bulv0620/Larness/blob/main/docs/known-limitations.md)；发布流程见 [release](https://github.com/bulv0620/Larness/blob/main/docs/process/release.md)。不支持 macOS Intel。
 
 ## 安装
 

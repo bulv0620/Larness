@@ -28,7 +28,7 @@
   - [x] `verify-npm-pack.mjs` 跨平台：Windows `larness.cmd` 路径、路径分隔符归一。
   - [x] `platform-smoke.mjs`：Node 版本、better-sqlite3、node-pty、文件系统；macOS Apple Silicon 通过。
   - [x] 保留 `.gitattributes` LF 与 server Vitest 超时 20s，便于实机稳定运行。
-  - [x] 本地 macOS Apple Silicon Node 24 验证通过；Windows 11 / Windows 10 已实机验证（Windows 10 为用户确认，2026-11-18）；Ubuntu 24.04 结果由 M5-F2 填写，22.04 待实机。
+  - [x] 本地 macOS Apple Silicon Node 24 验证通过；Windows 11 / Windows 10 已实机验证（Windows 10 为用户确认，2026-11-18）；Ubuntu 24.04 结果由 M5-F2 填写。
 - 涉及路径：`scripts/verify-npm-pack.mjs`、`scripts/platform-smoke.mjs`、三端验收表。
 
 ### 发布后跟踪 M5-F2：Linux 验证 / 修复（不计入 M5 完成）
@@ -49,7 +49,7 @@
   - [x] TUI 真实 PTY 15 个场景通过；修复外部 SIGTERM 重复信号导致 `larness.lock` 残留（`process.once` → `process.on` + 幂等 stop），并同步 ADR-077 后的 PTY 脚本入口。
   - [x] Auth E2E 23/23、Prod E2E 23/23、Mock E2E 27/27（串行）、PM2 真实生命周期 2/2、M3 浏览器 POC 9 通过 / 3 跳过。
   - [x] 修正 144 命中带收窄后 `e2e/demo.spec.ts` 的拖拽起始坐标。
-  - [x] 记录 `docs/guides/install.md` 的 Linux 编译要求；Ubuntu 22.04 未实机，不标通过。
+  - [x] 记录 `docs/guides/install.md` 的 Linux 编译要求。
 - 详细结果与限制见 [平台验收](acceptance.md#ubuntu-2404-x642026-12-06-实机)。
 
 ### 发布后跟踪 M5-F1：Windows 原生验证 / 修复（不计入 M5 完成）
@@ -129,7 +129,7 @@
 - 测试：文档链接校验；主平台全量回归。
 - 涉及路径：`docs/guides/install.md`、验收记录、STATUS/ROADMAP。
 - 交付（2026-12-06）：
-  - [x] 支持矩阵拆分为 Ubuntu 24.04 x64（已实机、支持）与 Ubuntu 22.04 x64（待实机、未验证）；WSL、musl / ARM 仍单列或不在承诺范围。
+  - [x] 支持矩阵写入 Ubuntu 24.04 x64（已实机、支持）；WSL、musl / ARM 仍单列或不在承诺范围。
   - [x] 安装指南补充 Ubuntu 24.04 实测、默认 npm 安装会编译 `node-pty`、`build-essential` / `python3` / `lsof` 要求；Node 24.23.0 全量、22.23.5 冒烟。
-  - [x] 测试、安全复核、发布清单、架构概览与遗留问题同步 Ubuntu 24.04 结果；22.04 保持未验证。
+  - [x] 测试、安全复核、发布清单、架构概览与遗留问题同步 Ubuntu 24.04 结果。
   - [x] STATUS / ROADMAP / tasks 更新；Ubuntu 24.04 证据见 [验收](acceptance.md#ubuntu-2404-x642026-12-06-实机)。

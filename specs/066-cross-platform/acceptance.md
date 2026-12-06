@@ -1,6 +1,6 @@
 # M5-4 跨平台验收记录（2026-11-08，Windows 11 2026-11-10，Windows 10 2026-11-18，Ubuntu 24.04 2026-12-06）
 
-> 状态：`done`（2026-11-08 人类确认当前范围）。macOS Apple Silicon 已完成；Windows 11 x64 于 2026-11-10 完成终端/命令/PM2 实现与实机验证；Windows 10 x64 于 2026-11-18 由用户确认实机复测通过；Ubuntu 24.04 x64 于 2026-12-06 完成实机验证，Ubuntu 22.04 仍待实机。仓库 CI 已删除。
+> 状态：`done`（2026-11-08 人类确认当前范围）。macOS Apple Silicon 已完成；Windows 11 x64 于 2026-11-10 完成终端/命令/PM2 实现与实机验证；Windows 10 x64 于 2026-11-18 由用户确认实机复测通过；Ubuntu 24.04 x64 于 2026-12-06 完成实机验证。仓库 CI 已删除。
 
 ## 已完成（macOS Apple Silicon）
 
@@ -63,7 +63,6 @@
 | Auth Playwright E2E | 通过 | `pnpm test:e2e:auth`：23/23 |
 | 生产构建 E2E | 通过 | `pnpm test:e2e:prod`：23/23 |
 | 文件 / Git / 路径 / 锁 | 通过 | Server 全量中的 files / git / pathGuard / lock / IPC 用例；Auth E2E 的 files、git、project 流程 |
-| Ubuntu 22.04 x64 | 未验证 | 本次没有 22.04 实机；不据此宣称通过 |
 | Linux musl / ARM | 不承诺 | 同 spec NG-2 / NG-3 |
 
 本次 Ubuntu 修复：
@@ -72,12 +71,6 @@
 - 管理面信号处理从 `process.once` 改为 `process.on`，并在已开始停止时忽略重复 SIGINT / SIGTERM。TUI supervisor 在连接断开后会再次发送 SIGTERM；旧行为下第二次信号走默认动作，可能在 SQLite / 实例锁释放前杀死进程，留下 `larness.lock`。
 - 修正 `scripts/test-tui-pty.py` 的 ADR-077 后启动入口（built 使用 `dist/tui.js --managed`，dev 使用源码入口），并把手动外部结束场景改为验证干净退出与锁释放。
 - 修正 `e2e/demo.spec.ts` 的侧栏拖拽落点：144 将命中带收窄到 5px 后，旧坐标 `+3` 已落在相邻面板，改为从 1px 分隔线中心起拖。
-
-## 待实机验证
-
-| 平台 | 项 | 结果 |
-|---|---|---|
-| Ubuntu 22.04 x64 | `pnpm check` / build / platform-smoke / pack 安装 / 终端 / 命令 / PM2 | 待用户实机；不支持据此宣称 22.04 通过 |
 
 ## 手工验证命令
 
@@ -99,4 +92,4 @@ node scripts/verify-npm-pack.mjs --install
 
 ## 结论
 
-M5-4 按 macOS 当前范围完成，G5 条件通过。Windows 11 / Windows 10 的实现及实机验证已完成；Ubuntu 24.04 x64 已于 2026-12-06 完成实机验证，Ubuntu 22.04 仍待实机，见 [发布后跟踪](../../docs/open-questions.md#发布后任务与待验证项)。支持矩阵由 M5-F3 更新。
+M5-4 按 macOS 当前范围完成，G5 条件通过。Windows 11 / Windows 10 的实现及实机验证已完成；Ubuntu 24.04 x64 已于 2026-12-06 完成实机验证。支持矩阵由 M5-F3 更新。
