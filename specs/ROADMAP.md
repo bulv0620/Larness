@@ -1397,4 +1397,4 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | SS-2 | [lingering fixture 集成回归（Windows 目录释放）](147-stop-residual-process/tasks.md#ss-2-lingering-fixture-集成回归windows-目录释放) | SS-1 | `done` |
 | SS-3 | [ADR、契约、文档、状态回填与门禁](147-stop-residual-process/tasks.md#ss-3-adr契约文档状态回填与门禁) | SS-2 | `done` |
 
-**门禁**：`pnpm check` 通过（biome / typecheck 全包；web 69 文件 / 513 项；agent 8 文件 / 80 通过 + 1 跳过；server 203 文件 / 1160 通过 / 34 跳过）、`pnpm build` 通过；`lifecycle.test.ts` 13/13（含真实 lingering fixture 与 Windows 目录重命名）；Windows 仓库内 `node app.js start` → `node app.js stop` 正常路径复核。见 [tasks](147-stop-residual-process/tasks.md#验收记录)。
+**门禁**：`pnpm check` 通过（biome / typecheck 全包；web 69 文件 / 513 项；agent 8 文件 / 80 通过 + 1 跳过；server 203 文件 / 1160 通过 / 34 跳过）、`pnpm build` 通过；`lifecycle.test.ts` 13/13（含真实 lingering fixture 与 Windows 目录重命名）；Windows 仓库内 `node app.js start` → `node app.js stop` 正常路径复核。已随 `0.7.1` 发布（tag `v0.7.1` → `a7083e4`，`gitHead=a7083e4`）。见 [tasks](147-stop-residual-process/tasks.md#验收记录)。

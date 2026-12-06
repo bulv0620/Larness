@@ -56,4 +56,5 @@
 - 绿：`lifecycle.test.ts` 13/13（含真实 spawn lingering fixture；stop 强制结束后 PID 消失，Windows 上临时服务根目录可重命名再改回）。`pnpm --filter @larness/server typecheck` 通过；改动文件 biome 通过。
 - 门禁：`pnpm check` 通过（web 69 文件 / 513 项；agent 8 文件 / 80 通过 + 1 跳过；server 203 文件 / 1160 通过 / 34 跳过；biome / typecheck 全包）；`pnpm build` 通过。
 - 实机（Windows）：仓库内 `node app.js start` → `node app.js stop` 正常路径复核（临时数据目录）。
-- 未跑：完整 auth E2E、`test:e2e:prod`、Demo E2E、Ubuntu；未发布新版本。
+- 未跑：完整 auth E2E、`test:e2e:prod`、Demo E2E、Ubuntu。
+- 发布：随 `0.7.1` 发布（registry `latest`，tag `v0.7.1` → `a7083e4`，`gitHead=a7083e4`，stage id `4b8bc27f-863a-434b-9402-fa220a4ae9a8`）。
