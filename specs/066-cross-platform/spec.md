@@ -11,7 +11,7 @@ updated: 2026-11-18
 
 # 跨平台安装与运行 PoC（M5-4）
 
-> 状态：`done`（2026-11-08 人类确认当前范围通过）。macOS Apple Silicon 已开发验证；Windows 11 于 2026-11-10、Windows 10 于 2026-11-18 完成实机验证；Ubuntu 待实机。CI 已删除，未验证项不标通过。
+> 状态：`done`（2026-11-08 人类确认当前范围通过）。macOS Apple Silicon 已开发验证；Windows 11 于 2026-11-10、Windows 10 于 2026-11-18、Ubuntu 24.04 x64 于 2026-12-06 完成实机验证；Ubuntu 22.04 待实机。CI 已删除，未验证项不标通过。
 > 背景：`larness@0.1.0` 已发布，仅验证 macOS arm64 + Node 20/22/24。M5-4 验证 macOS Apple Silicon、Ubuntu、Windows 11，并把安装 / 预编译 / 平台限制公开。
 
 > 本切片保留首次发布时的 Node.js 要求与验证记录。现行支持范围见[支持矩阵](../../docs/known-limitations.md)。
@@ -240,3 +240,5 @@ And 不包含平台无关的测试 / 数据 / 秘密
 - [ ] 三平台实机结果与安装文档；
 - [ ] `pnpm check` / `build` / Demo / auth E2E 回归；
 - [ ] 人类验收。
+
+> 2026-12-06 更新：Ubuntu 24.04 x64 已按 A2、A4–A7 与 G-2～G-6 的当前范围实机通过；Ubuntu 22.04 仍待实机，因此 A2 / A8 的 22.04 部分不标通过。详细证据见 [验收](acceptance.md#ubuntu-2404-x642026-12-06-实机)。

@@ -92,8 +92,11 @@ pnpm --filter @larness/server test
 | 平台 | 时机 | 范围 |
 |---|---|---|
 | macOS arm64 | 每个里程碑 | 全量 |
-| Ubuntu x64 | 发布后跟踪，待实机 | 安装、构建、PTY、路径、锁、PM2 |
+| Ubuntu 24.04 x64 | 2026-12-06 已实机（M5-F2） | 安装、构建、PTY、TUI、路径、锁、PM2、三套 E2E |
+| Ubuntu 22.04 x64 | 待实机 | 同 Ubuntu 24.04；未验证前不标支持 |
 | Windows x64 | Windows 11 已验证；Windows 10 用户确认（2026-11-18） | 安装、TUI、终端、命令、路径、PM2 |
+
+Ubuntu 24.04 的实机记录见 [平台验收](../../specs/066-cross-platform/acceptance.md#ubuntu-2404-x642026-12-06-实机)。该机默认并行的 Mock E2E 会出现既有加载 / 交互时序抖动，失败项可单项通过；验收使用 `pnpm test:e2e --workers=1`，Auth / Prod E2E 本身串行。
 
 结果记录在 `STATUS.md` 或里程碑验收记录中；未实测的平台不得宣称支持。
 

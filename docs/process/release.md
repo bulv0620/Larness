@@ -59,7 +59,7 @@ node scripts/verify-npm-pack.mjs
 
 要求：
 
-- `pnpm check` 通过（macOS Apple Silicon 基线；Windows / Ubuntu 由实机记录）。
+- `pnpm check` 通过（macOS Apple Silicon、Windows 与 Ubuntu 24.04 已实机；Ubuntu 22.04 按实机记录，未验证不标通过）。
 - `pnpm build` 通过；macOS 如遇 Vite 内存不足，可用
   `NODE_OPTIONS=--max-old-space-size=6144 pnpm build`。
 - `platform-smoke` 检查 better-sqlite3、node-pty、文件系统。
@@ -173,7 +173,7 @@ npm install -g --prefix /tmp/larness-check larness@<version>
 - `gitHead` 为空说明不是从 git 工作树发布，产物与 tag 的对应关系不可验证，必须在发布记录中写明原因。
 - 临时 prefix 安装后 `larness --version` 必须等于目标版本。
 - 在 macOS Apple Silicon 上启动 TUI，验证项目/会话/终端/PM2。
-- Windows / Ubuntu 按 [已知限制](../known-limitations.md) 的矩阵实机验证；未验证项保持“未验证”。
+- Windows 与 Ubuntu 24.04 已按 [已知限制](../known-limitations.md) 的矩阵实机验证；Ubuntu 22.04 等未验证项保持“未验证”。
 
 ## 6. 升级与备份
 
@@ -223,7 +223,8 @@ npm install -g larness@<old-version>
 | 平台 | 必做 |
 |---|---|
 | macOS Apple Silicon | check / build / platform-smoke / pack 安装 / TUI / 终端 / PM2 |
-| Ubuntu 22.04 / 24.04 | 同上；node-pty 可能需 build-essential / python；待实机 |
+| Ubuntu 24.04 x64 | 同上；`build-essential` / `python3` / `lsof`；2026-12-06 已实机 |
+| Ubuntu 22.04 x64 | 同上；待实机 |
 | Windows 10 / 11 x64 | 同上；Windows 11 与 Windows 10 均已实机验证（Windows 10 用户确认 2026-11-18） |
 
 ## 10. 禁止
