@@ -14,6 +14,8 @@ import { EXIT_FAILURE, EXIT_NOT_RUNNING, EXIT_OK } from "./args.js";
 
 const READY_TIMEOUT_MS = 90_000;
 const STOP_TIMEOUT_MS = 15_000;
+const STOP_EXIT_GRACE_MS = 2_000;
+const STOP_KILL_TIMEOUT_MS = 3_000;
 const DAEMON_LOG_LIMIT_BYTES = 5 * 1_048_576;
 
 export interface LifecycleIo {
@@ -30,8 +32,11 @@ export interface StartCommandOptions {
 
 export interface StopCommandOptions {
   stopTimeoutMs?: number;
+  exitGraceMs?: number;
+  killTimeoutMs?: number;
   requestShutdown?: (dataDir: string) => Promise<boolean>;
   isAlive?: (pid: number) => boolean;
+  terminate?: (pid: number) => void;
   selfPid?: number;
 }
 
@@ -261,35 +266,58 @@ export async function stopCommand(
   const isAlive = options.isAlive ?? isProcessAlive;
   const selfPid = options.selfPid ?? process.pid;
   const timeoutMs = options.stopTimeoutMs ?? STOP_TIMEOUT_MS;
-  const stopped = await waitUntil(async () => {
+  const released = await waitUntil(async () => {
     const current = await inspectInstanceLock(dataDir);
-
-    if (current?.alive === true) return false;
-    if (pid === null || pid === selfPid) return true;
-
-    return !isAlive(pid);
+    return current?.alive !== true;
   }, timeoutMs);
 
-  if (!stopped) {
-    const current = await inspectInstanceLock(dataDir);
-
-    if (current?.alive !== true) {
-      io.stderr(
-        `[larness] the server released its lock but pid ${pid ?? "unknown"} is still running.\n`,
-      );
-      io.stderr("[larness] end that process manually before upgrading or starting another.\n");
-      io.stderr("[larness] no signal was sent.\n");
-    } else {
-      io.stderr(`[larness] the server did not stop within ${timeoutMs / 1_000}s.\n`);
-      io.stderr(`[larness] pid ${pid ?? "unknown"}; it may still be running.\n`);
-    }
-
+  if (!released) {
+    io.stderr(`[larness] the server did not stop within ${timeoutMs / 1_000}s.\n`);
+    io.stderr(`[larness] pid ${pid ?? "unknown"}; it may still be running.\n`);
     return EXIT_FAILURE;
+  }
+
+  if (pid !== null && pid !== selfPid && isAlive(pid)) {
+    const exitGraceMs = options.exitGraceMs ?? STOP_EXIT_GRACE_MS;
+    const exited = await waitUntil(async () => !isAlive(pid), exitGraceMs);
+
+    if (!exited) {
+      try {
+        (options.terminate ?? terminateProcess)(pid);
+      } catch {
+        io.stderr(`[larness] unable to terminate pid ${pid} after graceful shutdown.\n`);
+        io.stderr("[larness] end that process manually before upgrading or starting another.\n");
+        return EXIT_FAILURE;
+      }
+
+      const terminated = await waitUntil(
+        async () => !isAlive(pid),
+        options.killTimeoutMs ?? STOP_KILL_TIMEOUT_MS,
+      );
+
+      if (!terminated) {
+        io.stderr(`[larness] pid ${pid} is still running after forced termination.\n`);
+        io.stderr("[larness] end that process manually before upgrading or starting another.\n");
+        return EXIT_FAILURE;
+      }
+
+      io.stderr(
+        `[larness] graceful shutdown released the lock but pid ${pid} did not exit; the process was terminated.\n`,
+      );
+    }
   }
 
   io.stdout("[larness] management server stopped.\n");
   io.stdout("[larness] PM2 services and deployments keep running.\n");
   return EXIT_OK;
+}
+
+function terminateProcess(pid: number): void {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+  }
 }
 
 export async function restartCommand(io: LifecycleIo): Promise<number> {

@@ -1,7 +1,7 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { inspectInstanceLock, isProcessAlive, lockFilePath } from "../../src/bootstrap/lock.js";
 import { startServer } from "../../src/bootstrap/start.js";
 import {
@@ -15,6 +15,9 @@ import { ipcTokenPath } from "../../src/ipc/address.js";
 import { createLogSink, getFreePort, withTempDir } from "../helpers.js";
 
 const fixture = fileURLToPath(new URL("../fixtures/daemon-server.mjs", import.meta.url));
+const lingeringFixture = fileURLToPath(
+  new URL("../fixtures/lingering-daemon.mjs", import.meta.url),
+);
 
 function makeIo(env: NodeJS.ProcessEnv) {
   const stdout: string[] = [];
@@ -44,13 +47,16 @@ async function stopFixture(dataDir: string): Promise<void> {
   }
 }
 
-async function prepareRoot(dir: string): Promise<{ root: string; webDist: string }> {
+async function prepareRoot(
+  dir: string,
+  source = fixture,
+): Promise<{ root: string; webDist: string }> {
   const root = path.join(dir, "server-root");
   const webDist = path.join(dir, "web-dist");
   await mkdir(path.join(root, "dist"), { recursive: true });
   await mkdir(webDist, { recursive: true });
   await writeFile(path.join(root, "package.json"), '{"type":"module"}\n');
-  await writeFile(path.join(root, "dist", "index.js"), await readFile(fixture, "utf8"));
+  await writeFile(path.join(root, "dist", "index.js"), await readFile(source, "utf8"));
   await writeFile(path.join(webDist, "index.html"), "<html></html>");
   return { root, webDist };
 }
@@ -154,7 +160,7 @@ describe("stop command", () => {
     });
   });
 
-  it("fails when the lock is released but the process is still alive", async () => {
+  it("force-terminates a process that outlives the graceful exit", async () => {
     await withTempDir(async (dir) => {
       await writeFile(
         lockFilePath(dir),
@@ -162,6 +168,41 @@ describe("stop command", () => {
         { mode: 0o600 },
       );
       const io = makeIo({ LARNESS_DATA_DIR: dir });
+      let alive = true;
+      const terminate = vi.fn(() => {
+        alive = false;
+      });
+
+      const result = await stopCommand(io.io, {
+        requestShutdown: async () => {
+          await rm(lockFilePath(dir), { force: true });
+          return true;
+        },
+        isAlive: () => alive,
+        terminate,
+        selfPid: -1,
+        stopTimeoutMs: 500,
+        exitGraceMs: 50,
+        killTimeoutMs: 500,
+      });
+
+      expect(result).toBe(0);
+      expect(terminate).toHaveBeenCalledWith(process.pid);
+      expect(io.stdout()).toContain("management server stopped");
+      expect(io.stderr()).toContain(`pid ${process.pid}`);
+      expect(io.stderr()).toContain("terminated");
+    });
+  });
+
+  it("fails when the process survives forced termination", async () => {
+    await withTempDir(async (dir) => {
+      await writeFile(
+        lockFilePath(dir),
+        `${JSON.stringify({ pid: process.pid, startedAt: Date.now(), version: "test" })}\n`,
+        { mode: 0o600 },
+      );
+      const io = makeIo({ LARNESS_DATA_DIR: dir });
+      const terminate = vi.fn();
 
       const result = await stopCommand(io.io, {
         requestShutdown: async () => {
@@ -169,14 +210,85 @@ describe("stop command", () => {
           return true;
         },
         isAlive: () => true,
+        terminate,
+        selfPid: -1,
+        stopTimeoutMs: 500,
+        exitGraceMs: 50,
+        killTimeoutMs: 100,
+      });
+
+      expect(result).toBe(1);
+      expect(terminate).toHaveBeenCalledWith(process.pid);
+      expect(io.stdout()).not.toContain("management server stopped");
+      expect(io.stderr()).toContain(String(process.pid));
+      expect(io.stderr()).toContain("still running after forced termination");
+    });
+  });
+
+  it("does not force-terminate while the lock is still held", async () => {
+    await withTempDir(async (dir) => {
+      await writeFile(
+        lockFilePath(dir),
+        `${JSON.stringify({ pid: process.pid, startedAt: Date.now(), version: "test" })}\n`,
+        { mode: 0o600 },
+      );
+      const io = makeIo({ LARNESS_DATA_DIR: dir });
+      const terminate = vi.fn();
+
+      const result = await stopCommand(io.io, {
+        requestShutdown: async () => true,
+        isAlive: () => true,
+        terminate,
         selfPid: -1,
         stopTimeoutMs: 100,
       });
 
       expect(result).toBe(1);
-      expect(io.stdout()).not.toContain("management server stopped");
-      expect(io.stderr()).toContain(String(process.pid));
-      expect(io.stderr()).toContain("still running");
+      expect(terminate).not.toHaveBeenCalled();
+      expect(io.stderr()).toContain("did not stop within");
+    });
+  });
+
+  it("force-terminates a real server that releases the lock but keeps running", async () => {
+    await withTempDir(async (dir) => {
+      const { root, webDist } = await prepareRoot(dir, lingeringFixture);
+      const port = await getFreePort();
+      const dataDir = path.join(dir, "data");
+      const env = { LARNESS_DATA_DIR: dataDir, LARNESS_PORT: String(port) };
+      let pid: number | undefined;
+
+      try {
+        const startIo = makeIo(env);
+        expect(await startCommand(startIo.io, { root, webDist, readyTimeoutMs: 5_000 })).toBe(0);
+
+        const lock = await inspectInstanceLock(dataDir);
+        pid = lock?.record?.pid;
+        expect(typeof pid).toBe("number");
+
+        const io = makeIo(env);
+        const result = await stopCommand(io.io, {
+          stopTimeoutMs: 5_000,
+          exitGraceMs: 100,
+          killTimeoutMs: 2_000,
+        });
+
+        expect(result).toBe(0);
+        expect(io.stdout()).toContain("management server stopped");
+        expect(io.stderr()).toContain(`pid ${pid}`);
+        expect(io.stderr()).toContain("terminated");
+        await waitFor(async () => pid === undefined || !isProcessAlive(pid));
+
+        // Windows cannot rename a directory that is another process's CWD.
+        const renamed = `${root}-renamed`;
+        await rename(root, renamed);
+        await rename(renamed, root);
+      } finally {
+        const lingeringPid = pid;
+        if (lingeringPid !== undefined && isProcessAlive(lingeringPid)) {
+          process.kill(lingeringPid, "SIGKILL");
+          await waitFor(async () => !isProcessAlive(lingeringPid)).catch(() => undefined);
+        }
+      }
     });
   });
 
