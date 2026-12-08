@@ -1365,6 +1365,11 @@ it("moves the active tick as the transcript is scrolled", () => {
 
   const ticks = within(screen.getByRole("navigation", { name: "消息导航" })).getAllByRole("button");
   expect(ticks[0]).toHaveAttribute("aria-current", "location");
+  // The rail stays a quiet reading aid: idle ticks sit close to the surface and
+  // the current turn is a step darker instead of full ink.
+  const bars = ticks.map((tick) => tick.firstElementChild);
+  expect(bars[0]).toHaveClass("bg-ink-2");
+  expect(bars[1]).toHaveClass("bg-ink-3/25");
 
   log.scrollTop = 300;
   setAnchorTop(log, first, 0);
@@ -1374,6 +1379,9 @@ it("moves the active tick as the transcript is scrolled", () => {
 
   expect(ticks[1]).toHaveAttribute("aria-current", "location");
   expect(ticks[0]).not.toHaveAttribute("aria-current");
+  expect(bars[1]).toHaveClass("bg-ink-2");
+  expect(bars[0]).not.toHaveClass("bg-ink-2");
+  expect(bars[0]).toHaveClass("bg-ink-3/25");
 });
 
 it("jumps to a turn from its tick", () => {

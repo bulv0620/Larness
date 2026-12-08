@@ -177,9 +177,11 @@ export function MessageNavigator({
               style={{ width: navigatorTickWidth(tick.textLength) }}
               className={cn(
                 "block rounded-full transition-[background-color,height] duration-150",
+                // A quiet reading aid: the idle rail stays close to the surface,
+                // and the current turn is a step darker rather than full ink.
                 active
-                  ? "h-[3px] bg-ink"
-                  : "h-[2px] bg-ink-3/35 group-hover:bg-ink-3/70 group-focus-visible:bg-accent",
+                  ? "h-[3px] bg-ink-2"
+                  : "h-[2px] bg-ink-3/25 group-hover:bg-ink-3/60 group-focus-visible:bg-accent",
               )}
             />
           </button>
