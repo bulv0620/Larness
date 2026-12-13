@@ -104,7 +104,12 @@ it("shows images as tags instead of inline thumbnails", () => {
 
 it("shares the artifact tag shape", () => {
   render(
-    <ResultCard icon={FileText} label="文件 · a.ts" ariaLabel="打开文件" onClick={() => {}} />,
+    <ResultCard
+      icon={<FileText size={11} />}
+      label="文件 · a.ts"
+      ariaLabel="打开文件"
+      onClick={() => {}}
+    />,
   );
   const artifact = screen.getByRole("button", { name: "打开文件" });
 

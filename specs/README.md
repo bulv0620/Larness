@@ -144,6 +144,7 @@
 - [146 按实例区分 Passkey 注册名](146-passkey-instance-identity/spec.md)（done）
 - [147 停止后残余进程强制结束](147-stop-residual-process/spec.md)（done）
 - [148 会话文件拖入遮罩](148-conversation-file-drop/spec.md)（done）
+- [149 成果文件卡使用 Material 类型图标](149-artifact-file-icons/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 

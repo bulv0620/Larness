@@ -1,10 +1,10 @@
 import type { FileResultTarget } from "@larness/shared";
 import { Toast } from "@larness/ui";
-import { FileText } from "lucide-react";
 import { useState } from "react";
 import { ResultCard } from "@/features/chat/ResultCard";
 import { openFile } from "./actions";
 import { fileError } from "./api";
+import { FileTypeIcon } from "./FileTypeIcon";
 
 function fileName(path: string): string {
   return path.split("/").pop() ?? path;
@@ -17,7 +17,7 @@ export function FileResultCard({ target }: { target: FileResultTarget }) {
   return (
     <div className="min-w-0">
       <ResultCard
-        icon={FileText}
+        icon={<FileTypeIcon path={target.path} size={13} />}
         label={`文件 · ${fileName(target.path)}`}
         ariaLabel={`查看文件 · ${target.path}`}
         disabled={pending}
