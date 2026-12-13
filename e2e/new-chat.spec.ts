@@ -90,6 +90,41 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
   });
 }
 
+test("masks the conversation while a file is dragged in and clears it on drop", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^新建会话/ }).click();
+  const main = page.getByRole("main");
+  const input = page.getByRole("textbox", { name: "对话输入" });
+  const overlay = page.getByTestId("conversation-drop-overlay");
+  const dataTransfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["hello"], "notes.txt", { type: "text/plain" }));
+    return data;
+  });
+
+  await expect(overlay).toHaveCount(0);
+  await input.dispatchEvent("dragenter", { dataTransfer });
+  await expect(overlay).toBeVisible();
+  await expect(overlay).toHaveCSS("pointer-events", "none");
+  await expect(overlay).toContainText("松开以添加附件");
+  const card = page.getByTestId("conversation-drop-card");
+  await expect(card).toHaveCSS("border-top-style", "solid");
+  await expect(card).toHaveCSS("border-radius", "14px");
+  // Restraint: a plain card over a light scrim, no frosted chrome.
+  await expect(card).toHaveCSS("backdrop-filter", "none");
+  await expect(card).toHaveCSS("animation-name", "conversation-drop-in");
+
+  await main.dispatchEvent("dragleave", { dataTransfer });
+  await expect(overlay).toHaveCount(0);
+
+  await input.dispatchEvent("dragenter", { dataTransfer });
+  await expect(overlay).toBeVisible();
+  await input.dispatchEvent("drop", { dataTransfer });
+  await expect(overlay).toHaveCount(0);
+});
+
 test("keeps the circular backdrop centered and the glass composer readable across themes", async ({
   page,
 }) => {

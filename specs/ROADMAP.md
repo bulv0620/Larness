@@ -1399,3 +1399,17 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | SS-3 | [ADR、契约、文档、状态回填与门禁](147-stop-residual-process/tasks.md#ss-3-adr契约文档状态回填与门禁) | SS-2 | `done` |
 
 **门禁**：`pnpm check` 通过（biome / typecheck 全包；web 69 文件 / 513 项；agent 8 文件 / 80 通过 + 1 跳过；server 203 文件 / 1160 通过 / 34 跳过）、`pnpm build` 通过；`lifecycle.test.ts` 13/13（含真实 lingering fixture 与 Windows 目录重命名）；Windows 仓库内 `node app.js start` → `node app.js stop` 正常路径复核。已随 `0.7.1` 发布（tag `v0.7.1` → `a7083e4`，`gitHead=a7083e4`）。见 [tasks](147-stop-residual-process/tasks.md#验收记录)。
+
+### 2026-12-06 会话文件拖入遮罩（148）
+
+用户直接要求：「文件拖进会话的时候，有一个 drop 遮罩」。此前只有 Composer 的 `Textarea` 接收拖放，拖到时间线或标题栏没有反馈，浏览器还可能尝试打开文件。本切片把整个会话面板作为文件落点：拖动进入时显示 `pointer-events-none` 的「松开以添加附件」遮罩，松手后文件批次经内存队列交给 Composer，复用既有 `addFiles` 的类型 / 大小 / 数量校验、上传、图片转写与失败 Toast；输入框自有拖放移除，避免同一批文件添加两次。无会话、执行中或拖离 / 面板外松手时不显示遮罩，文本拖动不拦截。遮罩视觉经两轮返工收敛为淡蒙版 + 一张朴素卡片（`--r-lg` 圆角、1px `--line` 边框、`--shadow-pop`、16px 图标、140ms 淡入），无磨砂幕布、落点框或弹性动画。纯 Web，不新增 REST / WS / IPC / 数据库 / 配置 / 依赖。规格见 [148](148-conversation-file-drop/spec.md)，任务见 [tasks](148-conversation-file-drop/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| FD-1 | [拖放状态 hook、遮罩组件与先行用例](148-conversation-file-drop/tasks.md#fd-1-拖放状态-hook遮罩组件与先行用例) | — | `done` |
+| FD-2 | [会话面板接线与 Composer 队列消费](148-conversation-file-drop/tasks.md#fd-2-会话面板接线与-composer-队列消费) | FD-1 | `done` |
+| FD-3 | [E2E、文档、门禁与状态回填](148-conversation-file-drop/tasks.md#fd-3-e2e文档门禁与状态回填) | FD-2 | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 890 文件；web 70 文件 / 520 项；agent 8 文件 / 80 通过 + 1 跳过；server 206 文件 / 1179 通过 + 15 跳过）、`pnpm build` 通过；`ConversationDrop.test.tsx` 7/7；E2E `new-chat.spec.ts` 4/4。见 [tasks](148-conversation-file-drop/tasks.md#验收记录)。
+
+**2026-12-13 视觉返工**：用户反馈遮罩「不是很现代感，参考 Apple 的设计」。虚线边框卡片改为 macOS 拖放风格：磨砂幕布 + 内缩 1px accent 细框 + 居中半透明材质卡片（26px 圆角、顶部高光、柔和投影、深色主题单独配色），58px 圆形底回形针图标与两级文案，`prefers-reduced-motion: no-preference` 下弹性入场。交互、文案、队列与接口不变；新增 `conversation-drop.css`。E2E 增加实算样式断言。见 [tasks](148-conversation-file-drop/tasks.md#2026-12-13-视觉返工磨砂玻璃卡片)。

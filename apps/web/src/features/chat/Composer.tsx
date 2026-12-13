@@ -39,6 +39,7 @@ import {
   updateSession,
   uploadAttachment,
 } from "@/lib/workspaceApi";
+import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { selectActiveTurnId, selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
@@ -143,6 +144,7 @@ export function Composer({
   const { catalog, error: catalogError } = useModelCatalog();
   const draft = useComposerStore((state) => state.draft);
   const setDraft = useComposerStore((state) => state.setDraft);
+  const pendingDrops = useAttachmentDropStore((state) => state.pending);
   const isStreaming = useTimelineStore(selectIsStreaming);
   const activeTurnId = useTimelineStore(selectActiveTurnId);
   const send = useTimelineStore((state) => state.send);
@@ -400,6 +402,19 @@ export function Composer({
       for (const item of items) void uploadItem(item.key, item.file);
     }
   };
+  // The conversation surface queues files dropped anywhere in its bounds; from
+  // here they take the same validation, upload and transcription path as the
+  // file picker and paste. The latest handler is kept in a ref so the effect
+  // only runs for a new drop batch, not for every render `addFiles` changes.
+  const addFilesRef = useRef(addFiles);
+  useEffect(() => {
+    addFilesRef.current = addFiles;
+  });
+  useEffect(() => {
+    if (pendingDrops.length === 0) return;
+    const files = useAttachmentDropStore.getState().take();
+    if (files.length > 0) addFilesRef.current(files);
+  }, [pendingDrops]);
   const removeItem = (key: string) => {
     setTray((current) => {
       if (current?.sessionId !== sessionId) return current;
@@ -685,15 +700,6 @@ export function Composer({
             if (!USE_MOCKS && files.length > 0) {
               event.preventDefault();
               addFiles(files);
-            }
-          }}
-          onDragOver={(event) => {
-            if (!USE_MOCKS && event.dataTransfer.types.includes("Files")) event.preventDefault();
-          }}
-          onDrop={(event) => {
-            if (!USE_MOCKS && event.dataTransfer.files.length) {
-              event.preventDefault();
-              addFiles([...event.dataTransfer.files]);
             }
           }}
           aria-label="对话输入"

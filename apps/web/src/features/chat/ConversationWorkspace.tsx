@@ -16,14 +16,17 @@ import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { archiveSession } from "@/lib/workspaceApi";
 import { unassignedWorkspaceLabel } from "@/lib/workspaceScope";
+import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
 import { useLocalSessionsStore } from "@/stores/localSessionsStore";
 import { useNavigationStore } from "@/stores/navigationStore";
-import { useTimelineStore } from "@/stores/timelineStore";
+import { selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
 import { Composer } from "./Composer";
+import { ConversationDropOverlay } from "./ConversationDropOverlay";
 import { PendingApproval } from "./PendingApproval";
 import { PendingQuestion } from "./PendingQuestion";
 import { RenameSessionDialog } from "./RenameSessionDialog";
 import { Timeline } from "./Timeline";
+import { useConversationFileDrop } from "./useConversationFileDrop";
 import { WelcomeBackdrop, WelcomeHeading, WelcomeSuggestions } from "./Welcome";
 
 export function ConversationWorkspace() {
@@ -42,6 +45,11 @@ export function ConversationWorkspace() {
   const composerRef = useRef<HTMLDivElement>(null);
   const departure = useRef<{ sessionId: string; top: number } | null>(null);
   const movement = useRef<Animation | null>(null);
+  const isStreaming = useTimelineStore(selectIsStreaming);
+  const fileDrop = useConversationFileDrop({
+    enabled: Boolean(sessionId) && !isStreaming,
+    onFiles: (files) => useAttachmentDropStore.getState().enqueue(files),
+  });
 
   const captureComposerPosition = () => {
     if (
@@ -90,7 +98,10 @@ export function ConversationWorkspace() {
     }
   };
   return (
-    <main className="conversation-surface flex min-h-0 min-w-0 flex-1 flex-col bg-canvas/55">
+    <main
+      className="conversation-surface relative flex min-h-0 min-w-0 flex-1 flex-col bg-canvas/55"
+      {...fileDrop.handlers}
+    >
       <header className="flex h-12 shrink-0 items-center gap-3 px-4 sm:px-7">
         <h1 className="min-w-0 truncate text-[12px] font-medium">{session?.title ?? "新会话"}</h1>
         <span className="ml-auto hidden max-w-[40%] truncate text-[11px] text-ink-3 md:block">
@@ -166,6 +177,7 @@ export function ConversationWorkspace() {
           ) : null}
         </div>
       </div>
+      {fileDrop.active ? <ConversationDropOverlay /> : null}
     </main>
   );
 }
