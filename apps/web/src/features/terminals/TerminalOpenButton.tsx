@@ -81,7 +81,7 @@ function CheckedTerminalButton({
     <div className="min-w-0">
       {variant === "card" ? (
         <ResultCard
-          icon={SquareTerminal}
+          icon={<SquareTerminal size={11} />}
           label={`终端 · ${label.replace(/^打开终端 · /, "")}`}
           ariaLabel={ariaLabel ?? label}
           disabled={busy}

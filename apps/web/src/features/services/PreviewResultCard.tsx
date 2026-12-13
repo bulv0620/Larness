@@ -8,7 +8,7 @@ export function PreviewResultCard({ target }: { target: PreviewResultTarget }) {
   const label = target.name ?? target.path;
   return (
     <ResultCard
-      icon={Globe2}
+      icon={<Globe2 size={11} />}
       label={`预览 · ${label}`}
       ariaLabel={`打开预览 · ${label}`}
       onClick={() =>

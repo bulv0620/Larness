@@ -1413,3 +1413,13 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 **门禁**：`pnpm check` 退出码 0（biome 890 文件；web 70 文件 / 520 项；agent 8 文件 / 80 通过 + 1 跳过；server 206 文件 / 1179 通过 + 15 跳过）、`pnpm build` 通过；`ConversationDrop.test.tsx` 7/7；E2E `new-chat.spec.ts` 4/4。见 [tasks](148-conversation-file-drop/tasks.md#验收记录)。
 
 **2026-12-13 视觉返工**：用户反馈遮罩「不是很现代感，参考 Apple 的设计」。虚线边框卡片改为 macOS 拖放风格：磨砂幕布 + 内缩 1px accent 细框 + 居中半透明材质卡片（26px 圆角、顶部高光、柔和投影、深色主题单独配色），58px 圆形底回形针图标与两级文案，`prefers-reduced-motion: no-preference` 下弹性入场。交互、文案、队列与接口不变；新增 `conversation-drop.css`。E2E 增加实算样式断言。见 [tasks](148-conversation-file-drop/tasks.md#2026-12-13-视觉返工磨砂玻璃卡片)。
+
+### 2026-12-13 成果文件卡使用 Material 类型图标（149）
+
+用户直接要求「对话产物的文件图标也用material图标」。088 已把附件标签接到 `FileTypeIcon`（Material Icon Theme），但「本次成果」与工具卡的文件入口仍用 lucide `FileText`，同一个文件在两处图标不一致。本切片把 `ResultCard` 的 `icon` 从 `LucideIcon` 改为 `ReactNode` 图标槽，`FileResultCard` 传入 13px 的 `FileTypeIcon`；预览 / 终端卡改传既有 lucide 图标元素，chip 形状、打开文件与错误提示不变。纯 Web，不新增 REST / WS / IPC / 数据库 / 配置 / 依赖。规格见 [149](149-artifact-file-icons/spec.md)，任务见 [tasks](149-artifact-file-icons/tasks.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| AF-1 | [成果文件卡的先行用例、Material 图标接入与门禁](149-artifact-file-icons/tasks.md#af-1-成果文件卡的先行用例material-图标接入与门禁) | — | `done` |
+
+**门禁**：`pnpm check` 退出码 0（biome 890 文件；web 70 文件 / 522 项；agent 8 文件 / 80 通过 + 1 跳过；server 206 文件 / 1179 通过 + 15 跳过）、`pnpm build` 通过；`FileResultCard.test.tsx` 4/4、`AttachmentStrip.test.tsx` 9/9。见 [tasks](149-artifact-file-icons/tasks.md#验收记录)。

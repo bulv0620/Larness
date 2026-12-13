@@ -1,9 +1,10 @@
 import { cn } from "@larness/ui";
-import { ArrowUpRight, type LucideIcon } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { chipClass, chipInteractiveClass } from "./chip";
 
 interface ResultCardProps {
-  icon: LucideIcon;
+  icon: ReactNode;
   label: string;
   ariaLabel: string;
   onClick: () => void;
@@ -12,7 +13,7 @@ interface ResultCardProps {
 }
 
 export function ResultCard({
-  icon: Icon,
+  icon,
   label,
   ariaLabel,
   onClick,
@@ -28,7 +29,7 @@ export function ResultCard({
       onClick={onClick}
       className={cn("group", chipClass, chipInteractiveClass)}
     >
-      <Icon size={11} className="shrink-0 text-accent" />
+      <span className="flex shrink-0 items-center text-accent">{icon}</span>
       <span className="truncate">{label}</span>
       <ArrowUpRight size={10} className="shrink-0 text-ink-3 group-hover:text-accent" />
     </button>
