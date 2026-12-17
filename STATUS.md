@@ -46,6 +46,7 @@
 ## 交付基线
 
 - 当前 npm `latest` 为 `0.7.1`（registry 2026-12-06T06:02Z，tag `v0.7.1` → `a7083e4`，`gitHead=a7083e4`；880 文件 / 22.4 MB，stage id `4b8bc27f…`）。含 147 停止后残余进程强制结束：IPC 确认关闭且锁释放后，残余 PID 宽限 2 秒，仍未退出则强制终止并确认；IPC 不可达或锁未释放仍不发送信号。发布前 `pnpm check` / `pnpm build` / `platform-smoke` / `verify-npm-pack --install` 通过；仓库 `npm pack` 的 shasum / integrity / 文件数 / 解包大小与 registry 完全一致。
+- `0.7.2`（2026-12-17）已完成发布准备：版本号已 bump、tag `v0.7.2` 指向发布提交，包含 M5-F2/F3（Ubuntu 24.04 实机验证与 Linux 安装/关闭修复）、NV-6、148–150；实际 registry 发布、`latest` 与 `gitHead` 由发布后确认。
 - 上一版本 `0.7.0`（2026-12-05T16:07Z，tag `v0.7.0` → `ba532cc`，`gitHead=ba532cc`；880 文件 / 22.4 MB，stage id `7c0c0d0e…`）。含 137–146 与 NV-1～NV-5：文件树拖拽移动、显示默认忽略项、会话消息导航、底栏进度环卡片、行状态统一、拖手与渐隐避让滚动条、执行过程限高、按实例区分 Passkey 名、每次登录重新获取 challenge。发布后从 registry 安装验证 `--version` 与空数据目录启动（`/api/health` 200、schema 39、`stop` 退出码 0）；仓库 `npm pack` 的 shasum / integrity / 文件数 / 解包大小与 registry 完全一致。
 - 更早的 `0.6.2`（2026-12-03T05:34Z，tag `v0.6.2` → `236c4f1`）含 136 停止后进程退出与安装目录占用修复，是该仓库第一次由 registry 记录 `gitHead` 的发布。更早的 `0.6.1` 用预打 tarball 发布、无 `gitHead`；`0.6.0` 不是本仓库发布的，无 bump 提交，内容止于 132。
 - 迁移至 `0039`（schemaVersion 39，121 `input_requests`）。
