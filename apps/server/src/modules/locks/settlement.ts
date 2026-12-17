@@ -161,10 +161,7 @@ function applySettlement(input: ApplyInput): ApplyResult {
   const retainedOperationIds = new Set(
     input.audit.operations.filter((operation) => !clears(operation.reason)).map((op) => op.id),
   );
-  // Force mode runs with the instance stopped, so every remaining lock row is
-  // stale by construction. Startup mode only clears provable orphans.
-  const lockTargets =
-    input.mode === "force" ? input.audit.locks : input.audit.locks.filter((l) => clears(l.reason));
+  const lockTargets = input.audit.locks.filter((lock) => clears(lock.reason));
   const retainedLocks = input.audit.locks.filter((lock) => !lockTargets.includes(lock));
   if (operationTargets.length === 0 && lockTargets.length === 0) {
     return {

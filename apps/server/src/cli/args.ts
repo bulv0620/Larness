@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const EXIT_OK = 0;
 export const EXIT_FAILURE = 1;
 export const EXIT_USAGE = 2;
@@ -10,20 +12,29 @@ export type CommandName =
   | "tui"
   | "status"
   | "logs"
+  | "pm2"
   | "doctor"
   | "unlock"
   | "help"
   | "version";
 
-export interface ParsedCommand {
-  name: CommandName;
-  json: boolean;
-  lines: number;
-  daemon: boolean;
-  follow: boolean;
-  force: boolean;
-  allowLive: boolean;
-}
+const pm2Args = z.union([
+  z.tuple([z.enum(["list", "logs", "monit"])]),
+  z.tuple([
+    z.enum(["stop", "restart"]),
+    z.union([
+      z.literal("all"),
+      z
+        .string()
+        .regex(/^(0|[1-9]\d*)$/)
+        .refine((value) => Number.isSafeInteger(Number(value))),
+    ]),
+  ]),
+]);
+export type Pm2Args = z.infer<typeof pm2Args>;
+
+export type ParsedCommand = typeof defaults &
+  ({ name: Exclude<CommandName, "pm2"> } | { name: "pm2"; args: Pm2Args });
 
 export class UnknownCommandError extends Error {
   constructor(readonly command: string) {
@@ -50,7 +61,14 @@ const COMMANDS = new Set<CommandName>([
   "unlock",
 ]);
 
-const DEFAULT_LOG_LINES = 200;
+const defaults = {
+  json: false,
+  lines: 200,
+  daemon: false,
+  follow: false,
+  force: false,
+  allowLive: false,
+};
 export const MAX_LOG_LINES = 1_000;
 export const MIN_LOG_LINES = 1;
 
@@ -72,18 +90,6 @@ function parseLines(value: string): number {
   return lines;
 }
 
-function baseCommand(name: ParsedCommand["name"]): ParsedCommand {
-  return {
-    name,
-    json: false,
-    lines: DEFAULT_LOG_LINES,
-    daemon: false,
-    follow: false,
-    force: false,
-    allowLive: false,
-  };
-}
-
 export function parseArgs(argv: string[]): ParsedCommand {
   const [first, ...rest] = argv;
 
@@ -91,22 +97,31 @@ export function parseArgs(argv: string[]): ParsedCommand {
     if (rest.length > 0) {
       throw new UsageError(`unexpected arguments after help: ${rest.join(" ")}`);
     }
-    return baseCommand("help");
+    return { ...defaults, name: "help" };
   }
 
   if (first === "--version" || first === "-v") {
     if (rest.length > 0) {
       throw new UsageError("--version does not accept arguments");
     }
-    return baseCommand("version");
+    return { ...defaults, name: "version" };
+  }
+
+  if (first === "pm2") {
+    if (!rest.length || (rest.length === 1 && ["--help", "-h", "help"].includes(rest[0] ?? ""))) {
+      return { ...defaults, name: "help" };
+    }
+    const result = pm2Args.safeParse(rest);
+    if (!result.success) throw new UsageError("invalid PM2 arguments; run `larness pm2 --help`");
+    return { ...defaults, name: "pm2", args: result.data };
   }
 
   if (!COMMANDS.has(first as CommandName)) {
     throw new UnknownCommandError(first);
   }
 
-  const command = first as Exclude<CommandName, "help" | "version">;
-  const parsed = baseCommand(command);
+  const command = first as Exclude<CommandName, "help" | "version" | "pm2">;
+  const parsed = { ...defaults, name: command };
 
   for (let index = 0; index < rest.length; index += 1) {
     const arg = rest[index] ?? "";

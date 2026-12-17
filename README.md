@@ -26,6 +26,18 @@ larness tui
 
 退出控制面板（`q` / Ctrl+C）不会停止服务，在途任务继续运行；需要停止时执行 `larness stop`，PM2 托管的正式服务会继续运行。`larness status` 查看状态，`larness logs` 查看最近日志。命令、项目脚本和定时任务使用 Larness 运行账户的权限，请在可信开发机上使用。
 
+## 管理 PM2 正式服务
+
+即使已执行 `larness stop`，也可以用同一系统账户管理当前数据目录里的 PM2 服务。若启动时设置了 `LARNESS_DATA_DIR`，请沿用相同的值。
+
+```bash
+larness pm2 list       # 查看应用和当前 ID
+larness pm2 logs       # 跟踪应用日志，按 Ctrl+C 退出
+larness pm2 monit      # 打开交互监控
+```
+
+按 ID 停止或重启单个应用，例如 `larness pm2 stop 0` 和 `larness pm2 restart 0`。**`larness pm2 stop all` 会停止当前实例下的全部应用**，包括未关联项目的应用。可用 `larness pm2 restart all` 重新启动全部应用。操作前请用 `list` 核对范围。
+
 ## 从源码运行
 
 源码工具链请使用 Node.js 22.22+（22.x）或 24.11+（24.x）。

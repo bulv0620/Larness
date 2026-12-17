@@ -73,6 +73,7 @@ Vite 退出/控制通道中断使 dev 运行环境失败；supervisor 停止本�
 | `larness tui` | 只附加到运行中的实例；`q` / Ctrl+C 退出面板，服务继续运行 | 0 / 1 / 2 / 3 |
 | `larness status` | 默认人读摘要；`--json` 输出 `StatusReport` | 0 / 1 / 2 / 3 |
 | `larness logs` | 读当前数据目录的最近日志；`--lines 1–1000`、`--daemon`、`--follow` | 0 / 1 / 2 / 3 |
+| `larness pm2` | 本机管理当前数据目录的 PM2，见下文 | 原生退出码或 1 / 2 / 3 |
 | `larness doctor` | 保持既有本机诊断 | 0 / 1 / 2 |
 | `larness unlock` | 只读列出写屏障与原因；`--json` 机器可读 | 0 / 1 / 2 / 3 |
 | `larness unlock --force` | 实例未运行时清理写屏障；`--allow-live` 才清记录 PID 仍存活的项（不杀进程） | 0 / 1 / 2 / 3 |
@@ -84,6 +85,13 @@ Vite 退出/控制通道中断使 dev 运行环境失败；supervisor 停止本�
 - 主机重启不自动恢复管理面；不提供开机自启或崩溃自动重启。
 - `unlock --force` 与 `start` 共用同一份结算实现（ADR-080）：不删行、不迁移、不停止 PM2 服务、不动 `larness.lock`；实例仍在运行时只允许只读预览。`start` 就绪后如仍有无法证明无主的屏障，会打印数量并指向 `larness unlock`。
 - `status --json` 增加可选的 `resourceBarriers`（由 CLI 本地只读计算，新旧 server 双向兼容）；人读摘要增加 `Locks` 行。
+
+### 本机 PM2 命令（150）
+
+- `larness pm2`、`larness pm2 --help` 只打印帮助。`list`、`logs`、`monit` 连接原生终端，日志和交互监控用 Ctrl+C 退出。原生输出仅在操作者终端展示，可能含应用敏感信息，分享前请脱敏。
+- `larness pm2 stop <id|all>` 和 `larness pm2 restart <id|all>` 接受当前 PM2 数字 ID 或 `all`。范围是实例全部应用，含未关联项目的应用。复用本机操作系统账户、`LARNESS_DATA_DIR` 和受管 PM2 入口检查。忽略外部 `PM2_HOME` 和 PM2 socket 覆盖，核对私有目录、PID、守护版本及 RPC 返回的实例身份，不调用 shell、不自动安装、不依赖管理面或 IPC。
+- 变更要求当前版本兼容的已有数据库。复用已关联项目和服务租约，按 PM2 ID 协调本机操作，执行前复核目标。审计 `pm2.cli.*` 只记录操作、目标、数量、关联 ID 和结果码。启动结算与 `unlock --force` 按现有活进程规则保留仍在运行的 CLI 的锁。管理面按原流程重新观察实际状态。
+- 参数错误退出 2，无法核验守护退出 3，入口不可用或锁冲突等失败退出 1。PM2 正常退出时沿用原生返回码。控制命令 30 秒超时，结果不明时先用 `larness pm2 list` 核验，不自动重试。命令成功仅代表 PM2 命令完成，应用健康另行核验。
 
 ### 开发模式边界
 

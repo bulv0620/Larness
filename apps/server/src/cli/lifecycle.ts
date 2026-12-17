@@ -308,7 +308,9 @@ export async function stopCommand(
   }
 
   io.stdout("[larness] management server stopped.\n");
-  io.stdout("[larness] PM2 services and deployments keep running.\n");
+  io.stdout(
+    "[larness] PM2 services and deployments keep running. View them with `larness pm2 list`.\n",
+  );
   return EXIT_OK;
 }
 
