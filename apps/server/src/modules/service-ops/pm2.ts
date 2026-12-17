@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { access, chmod, lstat, mkdir, readFile, realpath, rm } from "node:fs/promises";
 import path from "node:path";
@@ -11,6 +11,7 @@ import {
   windowsLaunch,
 } from "@larness/resources";
 import { z } from "zod";
+import type { Pm2Args } from "../../cli/args.js";
 
 const exec = promisify(execFile);
 export const PM2_VERSION = "7.1.2";
@@ -188,7 +189,8 @@ client.launchRPC((error) => {
       pid, id: app.pm_id, status: app.status, name: app.name, namespace: app.namespace,
       entry: app.pm_exec_path, cwd: app.pm_cwd, args: app.args,
       log: app.pm_out_log_path, interpreter: app.exec_interpreter
-    })) : true;
+    })) : result.pid === Number(process.argv[3]) && result.env?.PM2_HOME === process.env.PM2_HOME
+      && result.pm2_version === process.argv[4];
     process.stdout.write(JSON.stringify(value), () => process.exit(0));
   });
 });
@@ -220,8 +222,12 @@ export class Pm2Adapter {
   async daemonPid(): Promise<number | undefined> {
     try {
       await mkdir(this.#home, { recursive: true, mode: 0o700 });
-      const created = await lstat(this.#home);
-      if ((created.mode & 0o077) !== 0) await chmod(this.#home, 0o700);
+      let created = await lstat(this.#home);
+      if (!created.isDirectory()) return undefined;
+      if ((created.mode & 0o077) !== 0) {
+        await chmod(this.#home, 0o700);
+        created = await lstat(this.#home);
+      }
       const pidFile = await lstat(path.join(this.#home, "pm2.pid"));
       if (!pidFile.isFile()) return undefined;
       if (process.platform !== "win32") {
@@ -256,14 +262,46 @@ export class Pm2Adapter {
     return false;
   }
 
-  async #rpc(method: string, args: object): Promise<unknown> {
+  async #rpc(method: "getMonitorData" | "getReport", args: object | number): Promise<unknown> {
     const module = path.join(path.dirname(path.dirname(this.#global.entry)), "lib", "Client.js");
     const { stdout } = await exec(
       process.execPath,
-      ["-e", rpcProbe, module, method, JSON.stringify(args)],
+      ["-e", rpcProbe, module, method, JSON.stringify(args), this.#global.version],
       { cwd: this.#dataDir, env: this.#env, timeout: 3_000, maxBuffer: MAX_OUTPUT },
     );
     return JSON.parse(stdout) as unknown;
+  }
+
+  /** Check the endpoint as well as the PID file. Windows PM2 uses a shared pipe. */
+  async verifiedDaemonPid(): Promise<number | undefined> {
+    if (!(await fileInfo(this.#home))?.isDirectory()) return undefined;
+    const pid = await this.daemonPid();
+    if (!pid) return undefined;
+    return (await this.#rpc("getReport", pid).catch(() => false)) === true ? pid : undefined;
+  }
+
+  async runConsole(args: Pm2Args, pid: number): Promise<number> {
+    if (args.length === 2 && (await this.verifiedDaemonPid()) !== pid)
+      throw new Error("PM2 daemon changed");
+    const child = spawn(process.execPath, [this.#global.entry, ...args], {
+      cwd: this.#dataDir,
+      env: this.#env,
+      stdio: "inherit",
+      timeout: args.length === 2 ? 30_000 : 0,
+    });
+    const interrupt = () => child.kill("SIGINT");
+    const terminate = () => child.kill("SIGTERM");
+    process.once("SIGINT", interrupt);
+    process.once("SIGTERM", terminate);
+    try {
+      return await new Promise<number>((resolve, reject) => {
+        child.once("error", reject);
+        child.once("exit", (code, signal) => resolve(code ?? (signal === "SIGINT" ? 130 : 1)));
+      });
+    } finally {
+      process.off("SIGINT", interrupt);
+      process.off("SIGTERM", terminate);
+    }
   }
 
   async list(): Promise<Pm2Process[] | "unknown"> {

@@ -168,6 +168,9 @@ export function classifyBarriers(input: {
     .map((lock) => {
       if (retainedLockIds.has(lock.id)) return { ...lock, reason: "pending_operation" as const };
       if (lock.ownerTurnActive) return { ...lock, reason: "active_turn" as const };
+      // A local PM2 command may still own its lease while the server is stopped.
+      const cli = /^pm2-cli:(\d+)$/.exec(lock.owner);
+      if (cli && processAlive(Number(cli[1]))) return { ...lock, reason: "live_process" as const };
       return { ...lock, reason: "settleable" as const };
     });
   return { operations, locks };

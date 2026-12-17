@@ -1423,3 +1423,11 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | AF-1 | [成果文件卡的先行用例、Material 图标接入与门禁](149-artifact-file-icons/tasks.md#af-1-成果文件卡的先行用例material-图标接入与门禁) | — | `done` |
 
 **门禁**：`pnpm check` 退出码 0（biome 890 文件；web 70 文件 / 522 项；agent 8 文件 / 80 通过 + 1 跳过；server 206 文件 / 1179 通过 + 15 跳过）、`pnpm build` 通过；`FileResultCard.test.tsx` 4/4、`AttachmentStrip.test.tsx` 9/9。见 [tasks](149-artifact-file-icons/tasks.md#验收记录)。
+
+### 2026-12-17 本机 PM2 管理命令（150）
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| PCLI-1 | [本机 PM2 列表、停止、重启、日志、监控](150-pm2-cli/tasks.md) | 083、112 | `done` |
+
+**门禁**：CLI 与锁测试 113 项、整仓检查、构建和 macOS 双 PM2 实例验证通过。见[验收记录](150-pm2-cli/tasks.md#验收记录)。

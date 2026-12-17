@@ -14,6 +14,13 @@ Usage:
   larness --version          Print the version
   larness --help             Show this help
 
+PM2 services (also available while the server is stopped):
+  larness pm2 list           List this instance's applications and IDs
+  larness pm2 stop <id|all>  Stop one or all applications in this instance
+  larness pm2 restart <id|all> Restart one or all applications in this instance
+  larness pm2 logs           Follow application logs until Ctrl+C
+  larness pm2 monit          Open the interactive PM2 monitor
+
 Log options:
   --lines <1-1000>           Number of lines to show (default 200)
   --daemon                   Read the background stdout/stderr log instead

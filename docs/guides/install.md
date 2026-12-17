@@ -28,6 +28,8 @@ larness status             # 是否在运行、PID、地址、日志与数据目
 larness logs --lines 50    # 最近日志；--daemon 看后台输出；-f 跟随
 larness tui                # 打开控制面板；退出面板不会停止服务
 larness stop               # 停止管理面；PM2 正式服务继续运行
+larness pm2 list           # 管理面关闭后也能查看本实例的正式服务
+larness pm2 --help         # 查看按 ID 启停、日志和监控用法
 larness restart            # 配置修改需要重启时使用
 larness unlock             # 项目一直提示被锁：列出写屏障与原因（只读）
 ```

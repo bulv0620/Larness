@@ -133,6 +133,10 @@ export async function runCli(argv: string[], io: CliIo): Promise<number> {
         return await runStatus(parsed, io);
       case "logs":
         return await runLogs(parsed, io);
+      case "pm2": {
+        const { pm2Command } = await import("./pm2.js");
+        return await pm2Command(io, parsed.args);
+      }
       case "doctor":
         return await runDoctorCommand(io);
       case "start": {

@@ -123,6 +123,7 @@ describe("stop command", () => {
         expect(await stopCommand(io.io)).toBe(0);
         expect(io.stdout()).toContain("management server stopped");
         expect(io.stdout()).toContain("PM2 services");
+        expect(io.stdout()).toContain("larness pm2 list");
         expect(await inspectInstanceLock(dir)).toBeNull();
         await expect(readFile(ipcTokenPath(dir), "utf8")).rejects.toThrow();
       } finally {
