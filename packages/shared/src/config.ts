@@ -10,6 +10,15 @@ export const SESSION_TTL_MINUTES = 720;
 export const IDLE_TTL_MINUTES = 30;
 export const WEBAUTHN_RP_NAME = "Larness";
 
+export const ACCESS_KINDS = [
+  "localhost",
+  "loopback-ip",
+  "lan-http",
+  "https",
+  "https-candidate",
+] as const;
+export type AccessKind = (typeof ACCESS_KINDS)[number];
+
 export function isOriginUrl(value: string): boolean {
   let url: URL;
   try {

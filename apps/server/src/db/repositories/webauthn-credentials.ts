@@ -10,6 +10,7 @@ export interface CreateWebAuthnCredentialInput {
   createdAt: number;
   counter?: number;
   transportsJson?: string;
+  rpId?: string | null;
   aaguid?: string;
   backupEligible?: boolean;
   backupState?: boolean;
@@ -24,6 +25,7 @@ export function createWebAuthnCredential(
     deviceId: input.deviceId,
     credentialId: input.credentialId,
     publicKey: input.publicKey,
+    rpId: input.rpId ?? null,
     counter: input.counter ?? 0,
     transportsJson: input.transportsJson ?? "[]",
     aaguid: input.aaguid ?? null,
@@ -130,5 +132,54 @@ export function revokeCredential(db: DbExecutor, id: string, now = Date.now()): 
       .set({ revokedAt: now })
       .where(and(eq(webauthnCredentials.id, id), isNull(webauthnCredentials.revokedAt)))
       .run().changes > 0
+  );
+}
+
+export function listActiveCredentialsByRpId(db: DbExecutor, rpId: string): WebAuthnCredentialRow[] {
+  return db
+    .select()
+    .from(webauthnCredentials)
+    .where(and(isNull(webauthnCredentials.revokedAt), eq(webauthnCredentials.rpId, rpId)))
+    .all();
+}
+
+export function getActiveCredentialByCredentialIdAndRpId(
+  db: DbExecutor,
+  credentialId: string,
+  rpId: string,
+): WebAuthnCredentialRow | null {
+  return (
+    db
+      .select()
+      .from(webauthnCredentials)
+      .where(
+        and(
+          eq(webauthnCredentials.credentialId, credentialId),
+          eq(webauthnCredentials.rpId, rpId),
+          isNull(webauthnCredentials.revokedAt),
+        ),
+      )
+      .get() ?? null
+  );
+}
+
+export function getActiveCredentialByDeviceAndRpId(
+  db: DbExecutor,
+  deviceId: string,
+  rpId: string,
+): WebAuthnCredentialRow | null {
+  return (
+    db
+      .select()
+      .from(webauthnCredentials)
+      .where(
+        and(
+          eq(webauthnCredentials.deviceId, deviceId),
+          eq(webauthnCredentials.rpId, rpId),
+          isNull(webauthnCredentials.revokedAt),
+        ),
+      )
+      .orderBy(desc(webauthnCredentials.createdAt))
+      .get() ?? null
   );
 }

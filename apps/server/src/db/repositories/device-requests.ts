@@ -1,4 +1,5 @@
-import { desc, eq } from "drizzle-orm";
+import type { AccessKind } from "@larness/shared";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import { newId } from "../ids.js";
 import { type DeviceRequestRow, type DeviceRequestStatus, deviceRequests } from "../schema.js";
@@ -13,6 +14,8 @@ export interface CreateDeviceRequestInput {
   userAgent?: string;
   ip?: string;
   clientOrigin?: string;
+  accessKind?: AccessKind;
+  bindingRevision?: number;
 }
 
 export function createDeviceRequest(
@@ -28,6 +31,8 @@ export function createDeviceRequest(
     userAgent: input.userAgent ?? null,
     ip: input.ip ?? null,
     clientOrigin: input.clientOrigin ?? null,
+    accessKind: input.accessKind ?? null,
+    bindingRevision: input.bindingRevision ?? null,
     pollTokenHash: input.pollTokenHash,
     codeHash: null,
     codeExpiresAt: null,
@@ -95,4 +100,27 @@ export function updateDeviceRequest(db: DbExecutor, id: string, patch: DeviceReq
   }
 
   db.update(deviceRequests).set(patch).where(eq(deviceRequests.id, id)).run();
+}
+
+export function expireIncompleteRequestsByOrigin(
+  db: DbExecutor,
+  origin: string,
+  _now = Date.now(),
+): number {
+  return db
+    .update(deviceRequests)
+    .set({
+      status: "expired",
+      codeHash: null,
+      codeExpiresAt: null,
+      enrollmentTokenHash: null,
+      enrollmentExpiresAt: null,
+    })
+    .where(
+      and(
+        eq(deviceRequests.clientOrigin, origin),
+        inArray(deviceRequests.status, ["pending", "approved", "enrollment_pending"]),
+      ),
+    )
+    .run().changes;
 }

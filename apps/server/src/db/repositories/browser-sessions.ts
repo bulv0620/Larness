@@ -9,6 +9,7 @@ export interface CreateBrowserSessionInput {
   createdAt: number;
   expiresAt: number;
   deviceId?: string;
+  origin?: string;
   ip?: string;
   userAgent?: string;
 }
@@ -22,6 +23,7 @@ export function createBrowserSession(
     deviceId: input.deviceId ?? null,
     tokenHash: input.tokenHash,
     kind: input.kind,
+    origin: input.origin ?? null,
     ip: input.ip ?? null,
     userAgent: input.userAgent ?? null,
     createdAt: input.createdAt,
@@ -47,6 +49,18 @@ export function listAllSessions(db: DbExecutor): BrowserSessionRow[] {
 
 export function listSessionsByDevice(db: DbExecutor, deviceId: string): BrowserSessionRow[] {
   return db.select().from(browserSessions).where(eq(browserSessions.deviceId, deviceId)).all();
+}
+
+export function listSessionsByOrigin(db: DbExecutor, origin: string): BrowserSessionRow[] {
+  return db.select().from(browserSessions).where(eq(browserSessions.origin, origin)).all();
+}
+
+export function revokeSessionsByOrigin(db: DbExecutor, origin: string, now = Date.now()): number {
+  return db
+    .update(browserSessions)
+    .set({ revokedAt: now })
+    .where(and(eq(browserSessions.origin, origin), isNull(browserSessions.revokedAt)))
+    .run().changes;
 }
 
 export function touchSession(db: DbExecutor, id: string, lastSeenAt = Date.now()): void {

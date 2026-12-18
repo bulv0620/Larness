@@ -19,6 +19,7 @@ export interface IssueSessionInput {
   now: number;
   ttlMinutes: number;
   deviceId?: string;
+  origin?: string;
   ip?: string;
   userAgent?: string;
 }
@@ -31,6 +32,7 @@ export function issueSession(db: DbExecutor, input: IssueSessionInput): IssuedSe
     createdAt: input.now,
     expiresAt: input.now + input.ttlMinutes * 60_000,
     deviceId: input.deviceId,
+    origin: input.origin,
     ip: input.ip,
     userAgent: input.userAgent,
   });
@@ -41,6 +43,7 @@ export function issueSession(db: DbExecutor, input: IssueSessionInput): IssuedSe
 export interface ResolveSessionOptions {
   now?: number;
   idleTtlMinutes?: number;
+  origin?: string;
 }
 
 export function resolveActiveSession(
@@ -60,6 +63,10 @@ export function resolveActiveSession(
   }
 
   if (session.revokedAt !== null || session.expiresAt <= now) {
+    return null;
+  }
+
+  if (options.origin !== undefined && session.origin !== options.origin) {
     return null;
   }
 

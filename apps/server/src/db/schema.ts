@@ -1,4 +1,9 @@
-import type { InputRequestKind, InputRequestStatus, TurnTerminalReason } from "@larness/shared";
+import type {
+  AccessKind,
+  InputRequestKind,
+  InputRequestStatus,
+  TurnTerminalReason,
+} from "@larness/shared";
 import { sql } from "drizzle-orm";
 import {
   blob,
@@ -539,6 +544,9 @@ export const deviceRequests = sqliteTable(
     userAgent: text("user_agent"),
     ip: text("ip"),
     clientOrigin: text("client_origin"),
+    /** Entry category and binding revision recorded for this request. */
+    accessKind: text("access_kind").$type<AccessKind>(),
+    bindingRevision: integer("binding_revision"),
     pollTokenHash: text("poll_token_hash").notNull(),
     codeHash: text("code_hash"),
     codeExpiresAt: integer("code_expires_at"),
@@ -572,6 +580,8 @@ export const webauthnCredentials = sqliteTable(
       .references(() => trustedDevices.id),
     credentialId: text("credential_id").notNull().unique(),
     publicKey: text("public_key").notNull(),
+    /** RP ID the credential was registered for; null means legacy/uncertain. */
+    rpId: text("rp_id"),
     counter: integer("counter").notNull().default(0),
     transportsJson: text("transports_json").notNull().default("[]"),
     aaguid: text("aaguid"),
@@ -581,7 +591,10 @@ export const webauthnCredentials = sqliteTable(
     lastUsedAt: integer("last_used_at"),
     revokedAt: integer("revoked_at"),
   },
-  (table) => [index("idx_webauthn_credentials_device").on(table.deviceId)],
+  (table) => [
+    index("idx_webauthn_credentials_device").on(table.deviceId),
+    index("idx_webauthn_credentials_rp").on(table.rpId),
+  ],
 );
 
 export const webauthnChallenges = sqliteTable(
@@ -592,6 +605,8 @@ export const webauthnChallenges = sqliteTable(
     challenge: text("challenge").notNull(),
     requestId: text("request_id").references(() => deviceRequests.id),
     deviceId: text("device_id").references(() => trustedDevices.id),
+    /** Source origin that created this ceremony. */
+    origin: text("origin"),
     createdAt: integer("created_at").notNull(),
     expiresAt: integer("expires_at").notNull(),
     consumedAt: integer("consumed_at"),
@@ -606,6 +621,8 @@ export const browserSessions = sqliteTable(
     deviceId: text("device_id").references(() => trustedDevices.id),
     tokenHash: text("token_hash").notNull().unique(),
     kind: text("kind").$type<SessionKind>().notNull(),
+    /** Source origin that issued this session. */
+    origin: text("origin"),
     ip: text("ip"),
     userAgent: text("user_agent"),
     createdAt: integer("created_at").notNull(),
@@ -613,7 +630,10 @@ export const browserSessions = sqliteTable(
     expiresAt: integer("expires_at").notNull(),
     revokedAt: integer("revoked_at"),
   },
-  (table) => [index("idx_browser_sessions_device").on(table.deviceId)],
+  (table) => [
+    index("idx_browser_sessions_device").on(table.deviceId),
+    index("idx_browser_sessions_origin").on(table.origin),
+  ],
 );
 
 export const auditLogs = sqliteTable(

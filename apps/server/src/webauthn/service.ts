@@ -229,6 +229,7 @@ export async function registrationOptions(
     type: "registration",
     challenge: optionsJSON.challenge,
     requestId: enrollment.id,
+    origin: options.webAuthn.origin,
     createdAt: now,
     expiresAt: now + CHALLENGE_TTL_MS,
   });
@@ -253,7 +254,12 @@ export async function verifyRegistration(
   const enrollment = requireEnrollment(options, input.enrollmentToken, now);
   const challenge = getChallenge(options.db, input.challengeId);
 
-  if (challenge === null || challenge.type !== "registration" || challenge.expiresAt <= now) {
+  if (
+    challenge === null ||
+    challenge.type !== "registration" ||
+    challenge.origin !== options.webAuthn.origin ||
+    challenge.expiresAt <= now
+  ) {
     throw new WebAuthnError("CHALLENGE_EXPIRED", "registration challenge expired");
   }
 
@@ -310,6 +316,7 @@ export async function verifyRegistration(
         deviceId: device.id,
         credentialId: info.credential.id,
         publicKey: isoBase64URL.fromBuffer(info.credential.publicKey),
+        rpId: options.webAuthn.rpId,
         counter: info.credential.counter,
         transportsJson: JSON.stringify(info.credential.transports ?? []),
         aaguid: info.aaguid,
@@ -329,6 +336,7 @@ export async function verifyRegistration(
         now,
         ttlMinutes: SESSION_TTL_MINUTES,
         deviceId: device.id,
+        origin: options.webAuthn.origin,
         userAgent: enrollment.userAgent ?? undefined,
       });
 
@@ -393,6 +401,7 @@ export async function authenticationOptions(
   const row = createChallenge(options.db, {
     type: "authentication",
     challenge: optionsJSON.challenge,
+    origin: options.webAuthn.origin,
     createdAt: now,
     expiresAt: now + CHALLENGE_TTL_MS,
   });
@@ -411,7 +420,12 @@ export async function verifyAuthentication(
   const now = nowOf(options);
   const challenge = getChallenge(options.db, input.challengeId);
 
-  if (challenge === null || challenge.type !== "authentication" || challenge.expiresAt <= now) {
+  if (
+    challenge === null ||
+    challenge.type !== "authentication" ||
+    challenge.origin !== options.webAuthn.origin ||
+    challenge.expiresAt <= now
+  ) {
     throw new WebAuthnError("CHALLENGE_EXPIRED", "authentication challenge expired");
   }
 
@@ -428,6 +442,7 @@ export async function verifyAuthentication(
   if (
     credential === null ||
     credential.revokedAt !== null ||
+    credential.rpId !== options.webAuthn.rpId ||
     device === null ||
     device.revokedAt !== null
   ) {
@@ -508,6 +523,7 @@ export async function verifyAuthentication(
       now,
       ttlMinutes: SESSION_TTL_MINUTES,
       deviceId: device.id,
+      origin: options.webAuthn.origin,
     });
 
     appendAudit(tx, {

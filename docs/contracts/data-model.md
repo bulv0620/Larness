@@ -1,6 +1,6 @@
 # 数据模型与迁移
 
-> 当前迁移版本为 38。表格为索引，完整字段以对应的迁移和下文实施条款为准。
+> 当前迁移版本为 40。表格为索引，完整字段以对应的迁移和下文实施条款为准。
 > 实现：SQLite + Drizzle ORM；迁移由 drizzle-kit 生成，启动时执行。
 
 ## 1. 约定
@@ -27,7 +27,7 @@ CREATE TABLE app_meta (
   value      TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
--- 关键键：initialized_at、schema_version、instance_id
+-- 关键键：initialized_at、schema_version、instance_id、access_external_origin、access_binding_revision
 
 CREATE TABLE auth_settings (
   id               INTEGER PRIMARY KEY CHECK (id = 1),
@@ -45,6 +45,8 @@ CREATE TABLE device_requests (
   user_agent            TEXT,
   ip                    TEXT,
   client_origin         TEXT,                  -- 申请时的 Origin，用于判断能否注册 Passkey
+  access_kind           TEXT,                  -- localhost|loopback-ip|lan-http|https|https-candidate
+  binding_revision      INTEGER,               -- 申请时的访问绑定版本
   poll_token_hash       TEXT NOT NULL,         -- SHA-256
   code_hash             TEXT,                  -- SHA-256(配对码)
   code_expires_at       INTEGER,
@@ -73,6 +75,7 @@ CREATE TABLE webauthn_credentials (
   device_id       TEXT NOT NULL REFERENCES trusted_devices(id),
   credential_id   TEXT NOT NULL UNIQUE,        -- base64url
   public_key      TEXT NOT NULL,               -- base64url (COSE)
+  rp_id           TEXT,                        -- 注册时的 RP ID；旧记录无法确认时为 NULL
   counter         INTEGER NOT NULL DEFAULT 0,
   transports_json TEXT NOT NULL DEFAULT '[]',
   aaguid          TEXT,
@@ -90,6 +93,7 @@ CREATE TABLE webauthn_challenges (
   challenge   TEXT NOT NULL,                   -- base64url
   request_id  TEXT REFERENCES device_requests(id),
   device_id   TEXT REFERENCES trusted_devices(id),
+  origin      TEXT,                            -- 创建挑战的来源
   created_at  INTEGER NOT NULL,
   expires_at  INTEGER NOT NULL,
   consumed_at INTEGER
@@ -101,6 +105,7 @@ CREATE TABLE browser_sessions (
   device_id     TEXT REFERENCES trusted_devices(id), -- allow_once 为 NULL
   token_hash    TEXT NOT NULL UNIQUE,          -- SHA-256(会话 Token)
   kind          TEXT NOT NULL,                 -- once|passkey
+  origin        TEXT,                          -- 签发会话的来源
   ip            TEXT,
   user_agent    TEXT,
   created_at    INTEGER NOT NULL,
@@ -128,6 +133,12 @@ CREATE INDEX idx_audit_action ON audit_logs(action, created_at);
 `app_meta` 在 M0 同时承担初始化标记与实例 ID；不把配置写入数据库（配置在 `config.json`，秘密在 SecretStore）。
 
 Passkey 的 RP ID / Origin 来自配置，不入库；`webauthn_challenges` 由定时任务清理，过期挑战不可复用。`trusted_devices` 不再保存任何长期 Token。注册时的 `user.name` / `user.displayName` 由 `instance_id` 与服务端主机名派生，只用于系统密码管理器显示，同样不入库。
+
+### 151 管理面来源归属（迁移 `0040_management_access`）
+
+- `app_meta` 保存 `access_external_origin`（已确认外部 HTTPS 来源，缺省不存在）与 `access_binding_revision`（非负整数，缺省 0）；仓库 `db/repositories/access-binding.ts` 负责读取、CAS 版本比较和单调递增，损坏或非法元数据失败关闭。
+- `device_requests` 增加 `access_kind` 与 `binding_revision`；`browser_sessions` 与 `webauthn_challenges` 增加 `origin`；`webauthn_credentials` 增加 `rp_id`。新建记录写入对应来源 / RP；凭据查询按 RP 过滤，无法确认 RP 的旧凭据保留 `rp_id=NULL`，不归到新域名。
+- 升级保留项目、会话历史、设备与凭据；旧未完成申请（`pending` / `approved` / `enrollment_pending`）置为 `expired` 并清除配对码 / enrollment 材料，旧会话吊销，旧挑战标记已消费，不导入旧配置来源或代理列表。凭据 `rp_id` 仅由 `trusted_devices.created_by_request_id → device_requests.client_origin` 派生，缺失或不可解析时保持 NULL。
 
 ## 3. M1 表（工作区与 Agent）
 

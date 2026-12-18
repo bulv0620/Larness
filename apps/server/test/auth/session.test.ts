@@ -43,6 +43,55 @@ describe("session and CSRF primitives", () => {
     expect(verifyCsrfToken(token, "bs_1", randomBytes(32))).toBe(false);
   });
 
+  it("binds sessions to their source origin and rejects source-less legacy rows", async () => {
+    await withTempDir(async (dir) => {
+      const opened = await setup(dir);
+      try {
+        const issued = issueSession(opened.db, {
+          kind: "once",
+          origin: "https://a.example.test",
+          now: 1_000,
+          ttlMinutes: 60,
+        });
+        expect(issued.session.origin).toBe("https://a.example.test");
+        expect(
+          resolveActiveSession(opened.db, issued.token, {
+            now: 2_000,
+            origin: "https://a.example.test",
+          }),
+        ).not.toBeNull();
+        expect(
+          resolveActiveSession(opened.db, issued.token, {
+            now: 2_000,
+            origin: "https://b.example.test",
+          }),
+        ).toBeNull();
+        expect(
+          resolveActiveSession(opened.db, issued.token, {
+            now: 2_000,
+            origin: "http://localhost:3210",
+          }),
+        ).toBeNull();
+        expect(resolveActiveSession(opened.db, issued.token, { now: 2_000 })).not.toBeNull();
+
+        const legacy = issueSession(opened.db, {
+          kind: "once",
+          now: 1_000,
+          ttlMinutes: 60,
+        });
+        expect(legacy.session.origin).toBeNull();
+        expect(
+          resolveActiveSession(opened.db, legacy.token, {
+            now: 2_000,
+            origin: "https://a.example.test",
+          }),
+        ).toBeNull();
+      } finally {
+        opened.close();
+      }
+    });
+  });
+
   it("enforces absolute and idle session expiry", async () => {
     await withTempDir(async (dir) => {
       const opened = await setup(dir);

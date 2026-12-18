@@ -10,6 +10,7 @@ export interface CreateChallengeInput {
   expiresAt: number;
   requestId?: string;
   deviceId?: string;
+  origin?: string;
 }
 
 export function createChallenge(db: DbExecutor, input: CreateChallengeInput): WebAuthnChallengeRow {
@@ -19,6 +20,7 @@ export function createChallenge(db: DbExecutor, input: CreateChallengeInput): We
     challenge: input.challenge,
     requestId: input.requestId ?? null,
     deviceId: input.deviceId ?? null,
+    origin: input.origin ?? null,
     createdAt: input.createdAt,
     expiresAt: input.expiresAt,
     consumedAt: null,
@@ -41,4 +43,16 @@ export function consumeChallenge(db: DbExecutor, id: string, now = Date.now()): 
       .where(and(eq(webauthnChallenges.id, id), isNull(webauthnChallenges.consumedAt)))
       .run().changes > 0
   );
+}
+
+export function invalidateChallengesByOrigin(
+  db: DbExecutor,
+  origin: string,
+  now = Date.now(),
+): number {
+  return db
+    .update(webauthnChallenges)
+    .set({ consumedAt: now })
+    .where(and(eq(webauthnChallenges.origin, origin), isNull(webauthnChallenges.consumedAt)))
+    .run().changes;
 }

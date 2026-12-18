@@ -10,6 +10,7 @@ import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { createAuthSettings } from "../../src/db/repositories/auth-settings.js";
 import { getDeviceRequestById } from "../../src/db/repositories/device-requests.js";
 import { ensureInstanceId, getMeta } from "../../src/db/repositories/meta.js";
+import { getChallenge } from "../../src/db/repositories/webauthn-challenges.js";
 import {
   approvePairingRequest,
   createPairingRequest,
@@ -664,3 +665,117 @@ describe("WebAuthn authentication and revocation", () => {
     });
   });
 });
+
+describe("WebAuthn origin and RP ownership", () => {
+  async function registerHarness(harness: Harness) {
+    const authenticator = createSoftwareAuthenticator();
+    const enrollment = await enroll(harness);
+    const options = await registrationOptions(harness.options, {
+      origin: ORIGIN,
+      enrollmentToken: enrollment.token,
+    });
+    const session = await verifyRegistration(harness.options, {
+      origin: ORIGIN,
+      enrollmentToken: enrollment.token,
+      challengeId: options.challengeId,
+      response: registrationResponse(authenticator, {
+        challenge: options.options.challenge,
+        origin: ORIGIN,
+        rpId: "localhost",
+      }) as never,
+    });
+    return { authenticator, session };
+  }
+
+  it("stores challenge/session source origin and credential RP id", async () => {
+    await withTempDir(async (dir) => {
+      const harness = await setup(dir);
+      const authenticator = createSoftwareAuthenticator();
+      try {
+        const enrollment = await enroll(harness);
+        const options = await registrationOptions(harness.options, {
+          origin: ORIGIN,
+          enrollmentToken: enrollment.token,
+        });
+        expect(getChallengeOrigin(harness.opened.db, options.challengeId)).toBe(ORIGIN);
+
+        const response = registrationResponse(authenticator, {
+          challenge: options.options.challenge,
+          origin: ORIGIN,
+          rpId: "localhost",
+        });
+        const session = await verifyRegistration(harness.options, {
+          origin: ORIGIN,
+          enrollmentToken: enrollment.token,
+          challengeId: options.challengeId,
+          response: response as never,
+        });
+        const credential = harness.opened.sqlite
+          .prepare("SELECT rp_id FROM webauthn_credentials")
+          .get() as { rp_id: string | null };
+        expect(credential.rp_id).toBe("localhost");
+        const sessionRow = harness.opened.sqlite
+          .prepare("SELECT origin FROM browser_sessions")
+          .get() as { origin: string | null };
+        expect(sessionRow.origin).toBe(ORIGIN);
+        expect(session.kind).toBe("passkey");
+      } finally {
+        harness.opened.close();
+      }
+    });
+  });
+
+  it("rejects a credential bound to a different RP and a challenge from another origin", async () => {
+    await withTempDir(async (dir) => {
+      const harness = await setup(dir);
+      const authenticator = createSoftwareAuthenticator();
+      try {
+        const { session } = await registerHarness(harness);
+        harness.opened.sqlite
+          .prepare("UPDATE webauthn_credentials SET rp_id = ?")
+          .run("other.example.test");
+        const authOptions = await authenticationOptions(harness.options, { origin: ORIGIN });
+        await expect(
+          verifyAuthentication(harness.options, {
+            origin: ORIGIN,
+            challengeId: authOptions.challengeId,
+            response: authenticationResponse(authenticator, {
+              challenge: authOptions.options.challenge,
+              origin: ORIGIN,
+              rpId: "localhost",
+              counter: 2,
+            }) as never,
+          }),
+        ).rejects.toMatchObject({ code: "PASSKEY_AUTH_FAILED" });
+        expect(session.kind).toBe("passkey");
+
+        const enrollment = await enroll(harness);
+        const regOptions = await registrationOptions(harness.options, {
+          origin: ORIGIN,
+          enrollmentToken: enrollment.token,
+        });
+        harness.opened.sqlite
+          .prepare("UPDATE webauthn_challenges SET origin = ? WHERE id = ?")
+          .run("https://other.example.test", regOptions.challengeId);
+        await expect(
+          verifyRegistration(harness.options, {
+            origin: ORIGIN,
+            enrollmentToken: enrollment.token,
+            challengeId: regOptions.challengeId,
+            response: registrationResponse(authenticator, {
+              challenge: regOptions.options.challenge,
+              origin: ORIGIN,
+              rpId: "localhost",
+            }) as never,
+          }),
+        ).rejects.toMatchObject({ code: "CHALLENGE_EXPIRED" });
+      } finally {
+        harness.opened.close();
+      }
+    });
+  });
+});
+
+function getChallengeOrigin(db: Parameters<typeof getChallenge>[0], id: string): string | null {
+  return getChallenge(db, id)?.origin ?? null;
+}

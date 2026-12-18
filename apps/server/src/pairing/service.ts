@@ -430,6 +430,7 @@ export function redeemPairingCode(
       kind: "once",
       now,
       ttlMinutes: SESSION_TTL_MINUTES,
+      origin: input.origin ?? request.clientOrigin ?? undefined,
       ip: input.ip,
       userAgent: input.userAgent,
     });
