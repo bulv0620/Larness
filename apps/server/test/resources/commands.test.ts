@@ -625,7 +625,7 @@ it("authorizes command subscriptions and replays committed command status events
   await withTempDir(async (dir) => {
     const f = await commandFixture(dir);
     const { default: WebSocket } = await import("ws");
-    const socket = new WebSocket(`ws://127.0.0.1:${f.started.port}/ws`, {
+    const socket = new WebSocket(`ws://localhost:${f.started.port}/ws`, {
       headers: { cookie: f.started.cookie, origin: f.started.origin },
     });
     const messages: Record<string, unknown>[] = [];

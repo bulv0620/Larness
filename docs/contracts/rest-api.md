@@ -1,7 +1,7 @@
 # REST API 契约
 
 > 现行 REST 契约覆盖 M0–M5 与 M6 之后的发布后切片。按阶段追加的条款与兼容入口在对应章节注明。
-> Base URL：默认监听 `127.0.0.1:3210`；dev/打包浏览器 canonical origin 均为 `http://localhost:3210`（Passkey 需要）或配置的 HTTPS 域名。Vite 是 dev 的内部受管前端，不改变 API 来源；见 [入口契约](runtime-entry.md)。所有业务接口前缀 `/api`。
+> Base URL：默认监听 `127.0.0.1:3210`；浏览器来源由[管理面访问契约](management-access.md)统一判定（localhost / 回环 IP、私网 HTTP、同机回环 HTTPS 反代及本机确认的外部 HTTPS 域名）。Vite 是 dev 的内部受管前端，不改变 API 来源；见 [入口契约](runtime-entry.md)。所有业务接口前缀 `/api`。
 
 ## 1. 通用约定
 
@@ -18,6 +18,12 @@
 | 缓存 | 业务 JSON `Cache-Control: no-store`；静态资源带 hash 长缓存 |
 
 成功响应直接返回资源对象或 `{ items, nextCursor }`，不再外包 `data`。
+
+### 入口与请求来源
+
+- 所有 `/api/*`、页面与静态资源、`/ws` 与开发 HMR 使用同一入口判定：本机 HTTP（localhost / 回环 IP）、私网 RFC 1918 HTTP（仅临时配对）、同机回环 HTTPS 反代（外部 Host、覆盖 `X-Forwarded-Proto: https` 与单一客户端转发值）以及本机确认的外部 HTTPS 域名。
+- 写请求及 WS/HMR 升级必须带有与入口精确一致的 `Origin`；合法 GET 无 `Origin` 按目标、会话与原路由权限处理，禁止通配 CORS 或反射来源。远程公网 HTTP、伪造/矛盾转发头、非私网目标、Host/Origin/端口不符在授权前拒绝（`HTTPS_REQUIRED` / `ORIGIN_INVALID`）。
+- 会话、配对申请、enrollment 与 WebAuthn challenge/credential 绑定来源与 RP；候选 HTTPS 域名在本机确认并成功兑换前只开放页面壳、最小 bootstrap 与配对流程，不能读取业务数据、使用旧会话、登录、注册或开通 WS/HMR。旧来源换绑后会话与未完成材料失效，凭据按 RP 保留。
 
 ## 2. 错误码
 
@@ -123,8 +129,9 @@
 规则：
 
 - 未初始化时 `initialized=false`，`auth.pairingEnabled=false`、`auth.passkeyEnabled=false`、`auth.passkeyRegistered=false`，不返回数据目录、主机名、设备数量。
-- `passkeyEnabled` 表示 WebAuthn 配置有效（非 IP、HTTPS 或 localhost）；`passkeyOrigin` 是唯一允许的 Passkey 来源；Web 端必须用 `window.location.origin === passkeyOrigin` 判断当前地址是否可用。通过 `127.0.0.1` 访问时 origin 不匹配，Passkey 不可用，但 `allow_once` 配对仍可用（loopback Origin 例外）。
-- `passkeyRegistered` 只表示“是否已存在有效可信凭据”，不返回数量与标签。
+- `passkeyEnabled`、`passkeyRegistered` 按当前入口和其 RP 计算：只有 localhost 或已确认且非 IP 的外部 HTTPS 入口可用；`passkeyOrigin` 指向当前可用规范来源（不可用时仍为字符串、禁用登录）。回环 IP / 私网 HTTP 只提供临时配对，不返回可信凭据状态。
+- 未确认候选 HTTPS 域名的 `/api/bootstrap` 为最小公开信息：`authenticated=false`、`passkeyEnabled=false`、`passkeyRegistered=false`、`pairingEnabled=true`，不披露其他域名、已有会话或凭据状态。
+- `passkeyRegistered` 只表示当前入口 RP “是否已存在有效可信凭据”，不返回数量与标签。
 - 已认证时 `authenticated=true`，但不在此返回会话详情。
 
 ## 4. 配对（M0）
@@ -216,8 +223,8 @@
 }
 ```
 
-- `kind`：`once`（允许本次）或 `passkey`（可信设备）。
-- `once` 会话 `deviceId=null`，无 `passkey` 字段；不可升级为可信设备。
+- `kind`：`once`（允许本次）或 `passkey`（可信设备）；会话绑定签发来源，只能在该入口通过校验，换绑后旧来源会话失效。
+- `once` 会话 `deviceId=null`，无 `passkey` 字段；不可升级为可信设备。退出、过期或设备撤销后受保护访问立即失效，HTTPS 入口 Cookie 带 `Secure` 并按当前入口清除。
 - 未认证返回 `401 UNAUTHENTICATED`。`capabilities` 为粗粒度提示，最终授权仍在每个接口。
 - **不存在 `/api/auth/refresh`**；会话过期后重新走 Passkey 认证。
 

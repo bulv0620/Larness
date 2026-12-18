@@ -221,11 +221,15 @@ describe("pairing REST API", () => {
 
       try {
         const nonCanonicalOrigin = `http://127.0.0.1:${started.port}`;
+        const loopbackHeaders = {
+          host: `127.0.0.1:${started.port}`,
+          origin: nonCanonicalOrigin,
+        };
         const created = (
           await started.running.app.inject({
             method: "POST",
             url: "/api/pairing/requests",
-            headers: { origin: nonCanonicalOrigin },
+            headers: loopbackHeaders,
             payload: {},
           })
         ).json() as { requestId: string };
@@ -252,7 +256,7 @@ describe("pairing REST API", () => {
         const redeem = await started.running.app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
-          headers: { origin: nonCanonicalOrigin },
+          headers: loopbackHeaders,
           payload: { requestId: created.requestId, code: approved.code },
         });
         expect(redeem.statusCode).toBe(200);

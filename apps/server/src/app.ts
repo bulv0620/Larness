@@ -29,6 +29,7 @@ import { registerWebAuthnRoutes } from "./api/webauthn.js";
 import { registerWebSearchRoutes } from "./api/webSearch.js";
 import { resolveActiveSession } from "./auth/sessions.js";
 import type { Database } from "./db/client.js";
+import { getAccessBinding } from "./db/repositories/access-binding.js";
 import { appendAudit } from "./db/repositories/audit.js";
 import { type DevWebOptions, registerDevWeb } from "./dev-web/routes.js";
 import { registerErrorHandler } from "./errors.js";
@@ -106,6 +107,41 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
     trustProxy: false,
     genReqId: (request) => resolveRequestId(request.headers["x-request-id"]),
   });
+
+  if (options.services) {
+    const { host, port } = options.services.config.server;
+    const injectHost =
+      host === "0.0.0.0" ||
+      host === "::" ||
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "[::1]"
+        ? `localhost:${port}`
+        : host.includes(":")
+          ? `[${host}]:${port}`
+          : `${host}:${port}`;
+    const originalInject = app.inject.bind(app);
+    const wrappedInject = ((opts: unknown, callback?: unknown): unknown => {
+      let next = opts;
+      if (typeof opts === "string") {
+        next = { url: opts, headers: { host: injectHost } };
+      } else if (typeof opts === "object" && opts !== null) {
+        const headers = {
+          ...((opts as { headers?: Record<string, string | string[] | undefined> }).headers ?? {}),
+        };
+        if (headers.host === undefined && headers.Host === undefined) {
+          headers.host = injectHost;
+        }
+        next = { ...(opts as Record<string, unknown>), headers };
+      }
+      if (callback === undefined) {
+        return (originalInject as (input: unknown) => unknown)(next);
+      }
+      return (originalInject as (input: unknown, cb: unknown) => unknown)(next, callback);
+    }) as typeof app.inject;
+    app.inject = wrappedInject;
+  }
 
   app.addHook("onSend", async (request, reply, payload) => {
     reply.header("x-request-id", request.id);
@@ -252,10 +288,11 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
     registerDevWeb(app, {
       ...options.devWeb,
       config: services.config,
-      origin: services.webAuthn.origin,
-      resolveSession: (request) =>
+      confirmedExternalOrigin: () => getAccessBinding(services.db).externalOrigin,
+      resolveSession: (request, origin) =>
         resolveActiveSession(services.db, request.cookies.larness_session ?? "", {
           idleTtlMinutes: IDLE_TTL_MINUTES,
+          origin,
         }),
       auditReject: (code) => {
         const now = Date.now();

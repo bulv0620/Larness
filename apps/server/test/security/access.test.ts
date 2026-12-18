@@ -165,6 +165,16 @@ describe("loopback HTTP entries", () => {
       classifyAccess({ ...LOCAL, method: "POST", originHeader: "http://localhost:3211" }),
     ).toMatchObject({ allowed: false, reason: "origin_invalid" });
     expect(classifyAccess({ ...LOCAL, originHeader: "http://127.0.0.1:3210" })).toMatchObject({
+      allowed: true,
+      originMatches: false,
+    });
+    expect(
+      classifyAccess({
+        ...LOCAL,
+        method: "POST",
+        originHeader: "http://127.0.0.1:3210",
+      }),
+    ).toMatchObject({
       allowed: false,
       reason: "origin_invalid",
     });

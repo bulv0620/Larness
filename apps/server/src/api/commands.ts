@@ -12,6 +12,7 @@ import { resolveActiveSession, SESSION_COOKIE } from "../auth/sessions.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import { HttpError } from "../errors.js";
 import type { CommandManager } from "../modules/commands/manager.js";
+import { requestEntryOrigin } from "../security/entry.js";
 
 const Id = z.object({ id: CommandIdSchema });
 export function registerCommandRoutes(
@@ -27,6 +28,7 @@ export function registerCommandRoutes(
       if (
         !resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
           idleTtlMinutes: IDLE_TTL_MINUTES,
+          origin: requestEntryOrigin(request),
         })
       )
         throw new HttpError("UNAUTHENTICATED", "Client session expired");
@@ -70,6 +72,7 @@ export function registerCommandRoutes(
         if (
           !resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
             idleTtlMinutes: IDLE_TTL_MINUTES,
+            origin: requestEntryOrigin(request),
           })
         )
           throw new HttpError("UNAUTHENTICATED", "Client session expired");

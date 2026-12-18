@@ -132,9 +132,8 @@ export function LoginPage() {
 
         {bootstrap.data?.initialized === true && !originMatches ? (
           <p className="mt-6 rounded-md bg-surface-2 p-3 text-sm text-ink-2">
-            当前来源 <code>{window.location.origin}</code> 不是 canonical origin{" "}
-            <code>{bootstrap.data.auth.passkeyOrigin}</code>。请改用 localhost 或 HTTPS
-            域名，或使用下方的“使用配对码”入口。
+            当前来源 <code>{window.location.origin}</code> 不能使用 Passkey（仅 localhost 或已确认的
+            HTTPS 域名可用）。请使用下方的“使用配对码”入口，或先在本机 TUI 确认该 HTTPS 域名。
           </p>
         ) : null}
 
@@ -146,7 +145,7 @@ export function LoginPage() {
 
         {bootstrap.data?.initialized === true && !bootstrap.data.auth.passkeyEnabled ? (
           <p className="mt-6 rounded-md bg-surface-2 p-3 text-sm text-ink-2">
-            WebAuthn 配置无效（RP ID / Origin），Passkey 不可用；请使用配对码入口。
+            当前来源不支持 Passkey（仅 localhost 与已确认 HTTPS 域名可用）；请使用配对码入口。
           </p>
         ) : null}
 

@@ -19,10 +19,10 @@
 ### 2.1 初始化
 
 - 首次启动只创建数据目录、SQLite 与最小公开接口；业务 API 全部返回 `NOT_INITIALIZED`。
-- 初始化与网络设置只能经本机 IPC / TUI 确认；更新通道沿用配置，不在首次向导单独询问。
+- 初始化与访问设置只能经本机 IPC / TUI 确认；访问配置只有 `server.host` 与 `server.port`（默认 127.0.0.1:3210），更新通道沿用配置，不在首次向导单独询问域名、代理、会话期限或 Passkey 参数。旧访问键与 `LARNESS_PUBLIC_URL` 拒绝/忽略，不提供兼容解析。
 - ADR-025：不设置管理员密码，不提供密码认证/恢复；OS 文件权限与 IPC Token 是本机信任边界。历史 admin_hash 原样保留，新实例旧列为空字符串兼容标记，不可用于认证。
 - Web 端不存在“首次访问创建管理员”的路径。
-- ADR-024：初始化事务同时提交待发布配置和初始化/审计记录；文件发布完成前业务失败关闭，重启在监听前恢复发布，记录非法或恢复失败拒绝启动。
+- ADR-024：初始化事务同时提交待发布配置和初始化/审计记录；文件发布完成前业务失败关闭，重启在监听前恢复发布，记录非法或恢复失败拒绝启动。`init_pending` 仅接受当前版本，旧版本恢复记录交还原版本完成。
 
 ### 2.2 设备配对与 Passkey 注册
 
@@ -53,13 +53,13 @@ ACTIVE → REVOKED
 | `larness_enrollment` | 32 字节随机 Token | `/api/webauthn/registration` | HttpOnly、SameSite=Lax、Secure（HTTPS 时）、Path=/api/webauthn/registration、Max-Age 5min |
 
 - 数据库只存 Token 的 SHA-256；比较使用恒定时间。
-- 会话：绝对 12 小时、空闲 30 分钟（可配置）；非轮询的已认证请求会节流更新 `lastSeenAt`，`/api/auth/session` / `/api/bootstrap` 轮询不计入活跃；过期后通过 Passkey assertion 重新认证，不使用 refresh token。
-- 退出登录撤销当前会话；设备撤销撤销其 credential、全部会话与 WS。
+- 会话：绝对 720 分钟、空闲 30 分钟（固定默认，不再配置）；会话绑定签发入口来源并只能在该入口通过校验；非轮询的已认证请求会节流更新 `lastSeenAt`，`/api/auth/session` / `/api/bootstrap` 轮询不计入活跃；过期后通过 Passkey assertion 重新认证，不使用 refresh token。
+- 退出登录撤销当前会话；设备撤销撤销其 credential、全部会话与 WS；外部来源换绑在事务内作废旧来源会话、未完成申请与挑战，并在提交后关闭旧在线连接，重新确认原来源不复活旧会话。
 - Passkey 私钥永不离开认证器 / 密码管理器；服务端只存公钥、credential ID、计数器与备份标志。
 
 ### 2.4 WebAuthn 安全约束
 
-- **RP ID / Origin canonical**：一个工作空间只支持一个来源；开发 `http://localhost:<port>`，生产 HTTPS 域名。RP ID 必须等于 origin hostname；IP 地址不能作为 RP ID，通过 `127.0.0.1` / 局域网 IP 访问时 Passkey 不可用，`allow_once` 仍可用。
+- **按入口确定 RP**：本机 `localhost` 使用 RP ID `localhost`；`127.0.0.1` / `[::1]`、私网 HTTP 与 IP 地址不支持 Passkey，仅 `allow_once`；同机回环 HTTPS 反代可达新域名或已确认单一外部 HTTPS 域名，RP ID 为确认 hostname，需在本机确认并成功兑换后生效。注册、认证、challenge 与凭据按来源和 RP 隔离；原域名凭据按注册申请来源回填 RP，无法确认的旧记录保留不迁移。
 - 注册：`residentKey: required`、`userVerification: required`、`attestation: none`；验证 origin、RP ID、UV、challenge；`excludeCredentials` 防止重复注册。
 - 认证：`allowCredentials` 为空（discoverable credential），`userVerification: required`；服务端按返回的 credential ID 查找，验证签名、challenge、origin、RP ID、计数器。
 - Challenge：32 字节随机，TTL 5 分钟，一次性消费，绑定 ceremony 类型与 pairing request / device。
@@ -70,12 +70,12 @@ ACTIVE → REVOKED
 
 ### 2.5 CSRF 与 Origin
 
-- 所有非 GET / HEAD 请求必须携带 `Origin`（或 `Referer` 回退），并与 canonical origin 精确匹配（协议 + 主机 + 端口）。
+- 所有非 GET / HEAD 请求必须携带与当前入口精确一致的 `Origin`，并与入口的协议 + 主机 + 端口匹配；合法 GET 无 `Origin` 按目标、会话与路由权限处理，禁止通配 CORS 或反射来源。
 - 已认证的变更请求还必须携带 `x-csrf-token`，值来自 `GET /api/auth/session`；服务端与会话绑定校验。
-- Passkey 注册 / 认证端点无会话（或仅 enrollment Cookie），不要求 CSRF Token，但必须校验 Origin；enrollment Cookie 为 SameSite=Lax。
-- 允许来源：canonical `origin`；非 WebAuthn API 额外允许 loopback 来源 `http://localhost:<port>`、`http://127.0.0.1:<port>`、`http://[::1]:<port>`；WebAuthn options / verify 仍只接受 canonical。不信任 `X-Forwarded-*`，除非来源 IP 在 `trustedProxies`（已接入 Fastify `trustProxy`）。
-- 传输：`requireHttpsForRemote` 为 true 时，非 loopback 请求必须使用 HTTPS；HTTP / WS 升级返回 `HTTPS_REQUIRED`。
-- WebSocket：握手校验 session；心跳与每条消息重新校验绝对 / 空闲期限，过期以 1008 关闭。
+- Passkey 注册 / 认证端点无会话（或仅 enrollment Cookie），不要求 CSRF Token，但必须校验入口 Origin 与 enrollment 来源；enrollment Cookie 为 SameSite=Lax，HTTPS 时 `Secure`。
+- 入口统一由服务端 security 层基于原始 socket 对端/本机目标、Host、协议、端口、Origin 与转发头判定，Fastify 始终 `trustProxy: false`：本机回环直连（Host localhost/回环 IP 且端口匹配）；非回环监听的 RFC 1918 私网 HTTP（对端与本机目标均为 RFC 1918 IPv4，Host 为目标 IP，无转发头，仅临时配对）；仅同机回环代理的 HTTPS 反代（保留外部 Host，覆盖单一 `X-Forwarded-Proto: https` 与客户端地址，矛盾/链式/来源不明拒绝）；候选外部 HTTPS 域名仅开放公开壳、bootstrap 与配对。远程请求提供的转发头不构成代理信任；候选域名与私网业务在确认/授权前关闭。
+- 传输：公网 HTTP 一律拒绝；HTTPS Cookie 带 `Secure` 并按入口设置/清除。WebAuthn 仅 localhost 和已确认非 IP 外部 HTTPS 域名可用。
+- WebSocket/HMR：握手校验入口、精确 Origin 与绑定来源的 session；心跳与每条消息重新校验绝对 / 空闲期限与撤销状态，换绑/撤销后以 1008 关闭。
 - TUI IPC：TUI 每 5 分钟发送 `system.ping` 保活；IPC 意外断开时最多重连 2 次，避免空闲 30 分钟后误停 Server。
 - 配对申请 / 兑换、Passkey options / verify 都是公开接口，但仍限流并校验 Origin。
 

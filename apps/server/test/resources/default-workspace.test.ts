@@ -160,7 +160,7 @@ it("uses shared file locks and authenticated WebSocket notifications for the def
   await withTempDir(async (dir) => {
     const f = await startAuthorizedServer(path.join(dir, "data"));
     const headers = { cookie: f.cookie, origin: f.origin, "x-csrf-token": f.csrf };
-    const socket = new WebSocket(`ws://127.0.0.1:${f.port}/ws`, {
+    const socket = new WebSocket(`ws://localhost:${f.port}/ws`, {
       headers: { cookie: f.cookie, origin: f.origin },
     });
     const messages: Record<string, unknown>[] = [];

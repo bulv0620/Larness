@@ -283,9 +283,10 @@ function checkOrigin(
   } catch {
     return { ok: false, matches: false, requestOrigin: rawOrigin };
   }
+  const matches = normalized === expectedOrigin;
   return {
-    ok: normalized === expectedOrigin,
-    matches: normalized === expectedOrigin,
+    ok: matches || !requireOrigin,
+    matches,
     requestOrigin: rawOrigin,
   };
 }
@@ -611,12 +612,12 @@ export function classifyAccess(input: AccessInput): EntryDecision {
     return deny("host_not_allowed");
   }
 
-  if (isLoopbackListenHost(input.listenHost)) {
+  if (!isRfc1918Address(peer) || !isRfc1918Address(local)) {
+    if (input.protocol !== "https") return deny("https_required");
     return deny("host_not_allowed");
   }
 
-  if (!isRfc1918Address(peer) || !isRfc1918Address(local)) {
-    if (input.protocol !== "https") return deny("https_required");
+  if (isLoopbackListenHost(input.listenHost)) {
     return deny("host_not_allowed");
   }
 

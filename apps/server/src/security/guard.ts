@@ -14,8 +14,9 @@ import type { Database } from "../db/client.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import { touchSession } from "../db/repositories/browser-sessions.js";
 import { HttpError } from "../errors.js";
+import type { EntryDecision } from "./access.js";
+import { classifyHttpRequest, currentAccessContext } from "./entry.js";
 import { RateLimiter } from "./rate-limit.js";
-import { transportAllowed } from "./transport.js";
 
 export interface SecurityGuardDeps {
   db: Database;
@@ -49,64 +50,6 @@ function readCookie(header: string | undefined, name: string): string {
   return "";
 }
 
-function isLoopbackHostname(hostname: string): boolean {
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
-}
-
-function hostAllowed(hostHeader: string | undefined, webAuthn: WebAuthnRuntime): boolean {
-  if (hostHeader === undefined || hostHeader.length === 0) {
-    return false;
-  }
-
-  let host: URL;
-
-  try {
-    host = new URL(`http://${hostHeader}`);
-  } catch {
-    return false;
-  }
-
-  const canonical = new URL(webAuthn.origin);
-
-  if (host.hostname === canonical.hostname) {
-    return true;
-  }
-
-  return canonical.hostname === "localhost" && isLoopbackHostname(host.hostname);
-}
-
-function originAllowed(origin: string | undefined, webAuthn: WebAuthnRuntime): boolean {
-  if (origin === undefined || origin.length === 0) {
-    return false;
-  }
-
-  if (origin === webAuthn.origin) {
-    return true;
-  }
-
-  let parsed: URL;
-
-  try {
-    parsed = new URL(origin);
-  } catch {
-    return false;
-  }
-
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return false;
-  }
-
-  if (!isLoopbackHostname(parsed.hostname)) {
-    return false;
-  }
-
-  const canonical = new URL(webAuthn.origin);
-  const canonicalPort = canonical.port || (canonical.protocol === "https:" ? "443" : "80");
-  const originPort = parsed.port || (parsed.protocol === "https:" ? "443" : "80");
-
-  return originPort === canonicalPort;
-}
-
 function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/api/bootstrap" ||
@@ -115,12 +58,46 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
-function rateScope(request: FastifyRequest): { scope: string; key: string; limit: number } | null {
+function rejectionCode(decision: EntryDecision): "HTTPS_REQUIRED" | "ORIGIN_INVALID" {
+  return decision.reason === "https_required" || decision.reason === "proxy_untrusted"
+    ? "HTTPS_REQUIRED"
+    : "ORIGIN_INVALID";
+}
+
+function auditAccessDenied(
+  db: Database,
+  request: FastifyRequest,
+  code: string,
+  reason: string,
+  now: number,
+): void {
+  try {
+    appendAudit(db, {
+      action: "security.access_denied",
+      decision: "deny",
+      resourceType: "request",
+      details: { code, reason, method: request.method, requestId: request.id },
+      now,
+    });
+  } catch {
+    // Denial still applies if audit storage is unavailable.
+  }
+}
+
+function clientKey(request: FastifyRequest, decision: EntryDecision): string {
+  return decision.clientAddress ?? request.raw.socket.remoteAddress ?? request.ip ?? "unknown";
+}
+
+function rateScope(
+  request: FastifyRequest,
+  decision: EntryDecision,
+): { scope: string; key: string; limit: number } | null {
   const pathname = (request.url.split("?")[0] ?? request.url).replace(/\/$/, "");
   const method = request.method;
+  const key = clientKey(request, decision);
 
   if (pathname === "/api/pairing/requests" && method === "POST") {
-    return { scope: "pairing.create", key: request.ip, limit: 10 };
+    return { scope: "pairing.create", key, limit: 10 };
   }
 
   if (pathname.startsWith("/api/pairing/requests/") && method === "GET") {
@@ -128,17 +105,17 @@ function rateScope(request: FastifyRequest): { scope: string; key: string; limit
     const token = Array.isArray(pollToken) ? pollToken[0] : pollToken;
     return {
       scope: "pairing.poll",
-      key: token === undefined ? request.ip : hashToken(token),
+      key: token === undefined ? key : hashToken(token),
       limit: 60,
     };
   }
 
   if (pathname === "/api/pairing/redeem" && method === "POST") {
-    return { scope: "pairing.redeem", key: request.ip, limit: 10 };
+    return { scope: "pairing.redeem", key, limit: 10 };
   }
 
   if (pathname.startsWith("/api/webauthn/") && method === "POST") {
-    return { scope: "webauthn", key: request.ip, limit: 10 };
+    return { scope: "webauthn", key, limit: 10 };
   }
 
   return null;
@@ -149,76 +126,136 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
   const now = deps.now ?? Date.now;
 
   app.decorateRequest("clientSession", null);
+  app.decorateRequest("accessEntry", null);
 
   app.addHook("onRequest", async (request) => {
     const pathname = request.url.split("?")[0] ?? request.url;
+    const timestamp = now();
+
+    if (request.headers.upgrade?.toLowerCase() === "websocket") {
+      // /ws and dev HMR validate the complete entry and session in their own
+      // upgrade preValidation so rejections stay HTTP handshake responses.
+      return;
+    }
+    if (pathname === "/api/init" || pathname.startsWith("/api/init/")) {
+      return;
+    }
+
+    let decision: EntryDecision;
+    try {
+      decision = classifyHttpRequest(request, currentAccessContext(deps.db, deps.config), {
+        requireOrigin:
+          request.headers.upgrade?.toLowerCase() === "websocket" ||
+          pathname === "/ws" ||
+          pathname.startsWith("/ws/"),
+      });
+    } catch {
+      auditAccessDenied(deps.db, request, "INTERNAL", "access_binding_unavailable", timestamp);
+      throw new HttpError("INTERNAL", "Access configuration unavailable", { status: 500 });
+    }
+    request.accessEntry = decision;
 
     if (
-      !pathname.startsWith("/api/") ||
-      pathname === "/api/health" ||
-      pathname === "/api/init" ||
-      pathname.startsWith("/api/init/")
+      !decision.allowed ||
+      decision.kind === null ||
+      decision.origin === null ||
+      decision.hostname === null
     ) {
-      return;
-    }
-
-    if (!hostAllowed(request.headers.host, deps.webAuthn)) {
-      throw new HttpError("ORIGIN_INVALID", "Host is not allowed");
-    }
-
-    if (!transportAllowed(request)) {
-      throw new HttpError("HTTPS_REQUIRED", "HTTPS is required for remote access");
-    }
-
-    const mutating = MUTATING_METHODS.has(request.method);
-
-    if (mutating && !originAllowed(request.headers.origin, deps.webAuthn)) {
-      throw new HttpError("ORIGIN_INVALID", "Origin is not allowed");
-    }
-
-    const publicRoute = isPublicPath(pathname);
-    const scope = rateScope(request);
-
-    if (scope !== null) {
-      const decision = limiter.consume(
-        `${scope.scope}:${scope.key}`,
-        scope.limit,
-        RATE_WINDOW_MS,
-        now(),
+      const code = rejectionCode(decision);
+      auditAccessDenied(deps.db, request, code, decision.reason ?? "invalid", timestamp);
+      throw new HttpError(
+        code,
+        code === "HTTPS_REQUIRED" ? "HTTPS is required" : "Origin is not allowed",
       );
-
-      if (!decision.allowed) {
-        try {
-          appendAudit(deps.db, {
-            action: "security.rate_limited",
-            decision: "deny",
-            details: { scope: scope.scope },
-            now: now(),
-          });
-        } catch {
-          // Rate limiting still applies if audit storage is unavailable.
-        }
-
-        throw new HttpError("RATE_LIMITED", "Too many requests", {
-          status: ERROR_HTTP_STATUS.RATE_LIMITED,
-          details: { retryAfterMs: decision.retryAfterMs },
-        });
-      }
     }
 
-    if (publicRoute) {
+    const isApi = pathname.startsWith("/api/");
+
+    if (!isApi) {
+      if (
+        decision.kind === "https-candidate" &&
+        request.method !== "GET" &&
+        request.method !== "HEAD"
+      ) {
+        auditAccessDenied(deps.db, request, "ORIGIN_INVALID", "candidate_shell_only", timestamp);
+        throw new HttpError("ORIGIN_INVALID", "Access is limited to pairing before confirmation");
+      }
       return;
+    }
+
+    if (isApi) {
+      if (pathname === "/api/health") {
+        return;
+      }
+      if (
+        decision.kind === "https-candidate" &&
+        !(pathname === "/api/bootstrap" || pathname.startsWith("/api/pairing/"))
+      ) {
+        if (pathname === "/api/auth/session" && request.method === "GET") {
+          auditAccessDenied(
+            deps.db,
+            request,
+            "UNAUTHENTICATED",
+            "candidate_pairing_only",
+            timestamp,
+          );
+          throw new HttpError("UNAUTHENTICATED", "Authentication required");
+        }
+        auditAccessDenied(deps.db, request, "ORIGIN_INVALID", "candidate_pairing_only", timestamp);
+        throw new HttpError("ORIGIN_INVALID", "Access is limited to pairing before confirmation");
+      }
+
+      if (pathname.startsWith("/api/webauthn/") && !decision.capabilities.usePasskey) {
+        auditAccessDenied(deps.db, request, "ORIGIN_INVALID", "passkey_unavailable", timestamp);
+        throw new HttpError("ORIGIN_INVALID", "Passkey is not available for this entry");
+      }
+
+      const scope = rateScope(request, decision);
+      if (scope !== null) {
+        const rate = limiter.consume(
+          `${scope.scope}:${scope.key}`,
+          scope.limit,
+          RATE_WINDOW_MS,
+          timestamp,
+        );
+        if (!rate.allowed) {
+          try {
+            appendAudit(deps.db, {
+              action: "security.rate_limited",
+              decision: "deny",
+              details: { scope: scope.scope },
+              now: timestamp,
+            });
+          } catch {
+            // Rate limiting still applies if audit storage is unavailable.
+          }
+          throw new HttpError("RATE_LIMITED", "Too many requests", {
+            status: ERROR_HTTP_STATUS.RATE_LIMITED,
+            details: { retryAfterMs: rate.retryAfterMs },
+          });
+        }
+      }
+
+      if (isPublicPath(pathname)) {
+        return;
+      }
     }
 
     if (!isInitialized(deps.db)) {
       throw new HttpError("NOT_INITIALIZED", "Workspace is not initialized");
     }
 
+    if (!decision.capabilities.workspace) {
+      auditAccessDenied(deps.db, request, "ORIGIN_INVALID", "workspace_unavailable", timestamp);
+      throw new HttpError("ORIGIN_INVALID", "Workspace access is not available for this entry");
+    }
+
+    const mutating = MUTATING_METHODS.has(request.method);
     const token = readCookie(request.headers.cookie, SESSION_COOKIE);
-    const timestamp = now();
     const session = resolveActiveSession(deps.db, token, {
       now: timestamp,
       idleTtlMinutes: IDLE_TTL_MINUTES,
+      origin: decision.origin,
     });
 
     if (session === null) {
@@ -257,7 +294,7 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
           action: "security.rate_limited",
           decision: "deny",
           details: { scope: "session" },
-          now: now(),
+          now: timestamp,
         });
       } catch {
         // Rate limiting still applies if audit storage is unavailable.

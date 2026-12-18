@@ -174,7 +174,7 @@ describe("security guard", () => {
     });
   });
 
-  it("keeps private LAN and candidate HTTPS entries closed before authorization wiring", async () => {
+  it("fails closed when private LAN or proxy entries lack raw socket source details", async () => {
     await withTempDir(async (dir) => {
       const port = await getFreePort();
       const running = await startServer({

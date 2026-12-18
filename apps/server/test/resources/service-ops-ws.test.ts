@@ -43,7 +43,7 @@ it("streams formal service status over an authorized service-ops subscription", 
       path.join(root, "build.mjs"),
       'import { mkdir, writeFile } from "node:fs/promises"; await mkdir("dist",{recursive:true}); await writeFile("dist/main.js","console.log(1);");\n',
     );
-    const socket = new WebSocket(`ws://127.0.0.1:${started.port}/ws`, {
+    const socket = new WebSocket(`ws://localhost:${started.port}/ws`, {
       headers: { cookie: started.cookie, origin: started.origin },
     });
     const messages: Record<string, unknown>[] = [];

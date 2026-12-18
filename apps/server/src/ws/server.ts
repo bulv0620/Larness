@@ -41,8 +41,9 @@ import { resourceSequence } from "../modules/resources/repository.js";
 import { targetById } from "../modules/service-ops/repository.js";
 import { getSessionById } from "../modules/sessions/repository.js";
 import type { TerminalManager } from "../modules/terminals/manager.js";
+import type { EntryDecision } from "../security/access.js";
+import { classifyHttpRequest, currentAccessContext } from "../security/entry.js";
 import { sessionEvents } from "../security/session-events.js";
-import { transportAllowed } from "../security/transport.js";
 import { type AgentStreamEvent, agentEventBus } from "./publisher.js";
 
 const PROTOCOL_VERSION = 1;
@@ -101,13 +102,45 @@ export function send(
 export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void {
   app.register(websocket, { options: { maxPayload: 1024 * 1024 } });
 
+  const classifyUpgrade = (
+    request: Parameters<typeof classifyHttpRequest>[0],
+  ): EntryDecision | null => {
+    if (request.accessEntry !== null) return request.accessEntry;
+    try {
+      return classifyHttpRequest(request, currentAccessContext(deps.db, deps.config), {
+        requireOrigin: true,
+      });
+    } catch {
+      return null;
+    }
+  };
+
   app.after(() => {
     app.get(
       "/ws",
       {
         websocket: true,
         preValidation: async (request, reply) => {
-          if (request.headers.origin !== deps.webAuthn.origin) {
+          const entry = classifyUpgrade(request);
+          if (entry === null || !entry.allowed || entry.origin === null) {
+            return reply.code(403).send({
+              error: {
+                code: entry?.reason === "https_required" ? "HTTPS_REQUIRED" : "ORIGIN_INVALID",
+                message: "Origin is not allowed",
+                requestId: request.id,
+              },
+            });
+          }
+          if (!entry.capabilities.workspace) {
+            return reply.code(403).send({
+              error: {
+                code: "ORIGIN_INVALID",
+                message: "Access is limited to pairing before confirmation",
+                requestId: request.id,
+              },
+            });
+          }
+          if (request.headers.origin !== entry.origin) {
             return reply.code(403).send({
               error: {
                 code: "ORIGIN_INVALID",
@@ -117,22 +150,14 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
             });
           }
 
-          if (!transportAllowed(request)) {
-            return reply.code(403).send({
-              error: {
-                code: "HTTPS_REQUIRED",
-                message: "HTTPS is required for remote access",
-                requestId: request.id,
-              },
-            });
-          }
-
+          request.accessEntry = entry;
           const session = resolveActiveSession(
             deps.db,
             readCookie(request.headers.cookie, SESSION_COOKIE),
             {
               now: deps.now?.(),
               idleTtlMinutes: IDLE_TTL_MINUTES,
+              origin: entry.origin,
             },
           );
 
@@ -151,14 +176,19 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
         },
       },
       (socket, request) => {
+        const entry = classifyUpgrade(request);
+        const origin = entry?.origin ?? null;
         const session =
           request.clientSession ??
-          resolveActiveSession(deps.db, readCookie(request.headers.cookie, SESSION_COOKIE), {
-            now: deps.now?.(),
-            idleTtlMinutes: IDLE_TTL_MINUTES,
-          });
+          (origin === null
+            ? null
+            : resolveActiveSession(deps.db, readCookie(request.headers.cookie, SESSION_COOKIE), {
+                now: deps.now?.(),
+                idleTtlMinutes: IDLE_TTL_MINUTES,
+                origin,
+              }));
 
-        if (session === null) {
+        if (session === null || origin === null) {
           socket.close(1008, "unauthenticated");
           return;
         }
@@ -176,6 +206,7 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
               resolveActiveSession(deps.db, sessionToken, {
                 now: deps.now?.(),
                 idleTtlMinutes: IDLE_TTL_MINUTES,
+                origin,
               }) !== null
             );
           } catch {

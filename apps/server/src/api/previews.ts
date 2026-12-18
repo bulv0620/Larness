@@ -6,6 +6,7 @@ import type { AppServices } from "../app.js";
 import { resolveActiveSession, SESSION_COOKIE } from "../auth/sessions.js";
 import { HttpError } from "../errors.js";
 import type { PreviewRegistry } from "../modules/previews/registry.js";
+import { requestEntryOrigin } from "../security/entry.js";
 
 const ResolveSchema = z
   .object({
@@ -30,6 +31,7 @@ export function registerPreviewRoutes(
   const session = (request: FastifyRequest) => {
     const active = resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
       idleTtlMinutes: IDLE_TTL_MINUTES,
+      origin: requestEntryOrigin(request),
     });
     if (!active) throw new HttpError("UNAUTHENTICATED", "Client session expired");
     return active;

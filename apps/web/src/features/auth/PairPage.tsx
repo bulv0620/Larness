@@ -94,8 +94,11 @@ function errorMessage(error: unknown): string {
     if (error.code === "ENROLLMENT_EXPIRED") {
       return "Passkey 注册窗口已过期，请重新配对";
     }
+    if (error.code === "HTTPS_REQUIRED") {
+      return "当前连接不是 HTTPS；公网访问必须使用 HTTPS，本机可使用 localhost 或回环地址";
+    }
     if (error.code === "ORIGIN_INVALID" || error.code === "WEBAUTHN_NOT_CONFIGURED") {
-      return "当前来源不能注册 Passkey，请改用 localhost / HTTPS，或在 TUI 中选择“允许本次”";
+      return "当前来源不能注册 Passkey，请改用 localhost 或已确认的 HTTPS 域名，或在 TUI 中选择“允许本次”";
     }
     if (error.code === "PASSKEY_REGISTRATION_FAILED") {
       return "Passkey 注册失败，请重试或重新配对";

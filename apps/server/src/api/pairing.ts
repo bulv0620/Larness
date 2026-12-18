@@ -166,7 +166,7 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
       }
 
       try {
-        const origin = firstHeader(request.headers.origin);
+        const origin = firstHeader(request.headers.origin) ?? request.accessEntry?.origin ?? null;
         return getPairingStatus(
           {
             db: deps.db,

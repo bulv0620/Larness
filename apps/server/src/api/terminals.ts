@@ -14,6 +14,7 @@ import { resolveActiveSession, SESSION_COOKIE } from "../auth/sessions.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import { HttpError } from "../errors.js";
 import type { TerminalManager } from "../modules/terminals/manager.js";
+import { requestEntryOrigin } from "../security/entry.js";
 
 const Key = z.string().min(1).max(128);
 const List = z
@@ -40,6 +41,7 @@ export function registerTerminalRoutes(
   const client = (request: FastifyRequest) => {
     const session = resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
       idleTtlMinutes: IDLE_TTL_MINUTES,
+      origin: requestEntryOrigin(request),
     });
     if (!session) throw new HttpError("UNAUTHENTICATED", "Client session expired");
     return session.id;

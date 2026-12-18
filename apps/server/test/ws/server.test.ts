@@ -37,7 +37,7 @@ function connect(
   port: number,
   options: { cookie?: string; origin?: string } = {},
 ): Promise<Connected> {
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+  const socket = new WebSocket(`ws://localhost:${port}/ws`, {
     headers: {
       ...(options.origin === undefined ? {} : { origin: options.origin }),
       ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
@@ -94,7 +94,7 @@ function upgradeStatus(
   options: { cookie?: string; origin?: string } = {},
 ): Promise<number> {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+    const socket = new WebSocket(`ws://localhost:${port}/ws`, {
       headers: {
         ...(options.origin === undefined ? {} : { origin: options.origin }),
         ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
@@ -122,6 +122,7 @@ describe("WebSocket security", () => {
         kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
       });
 
       try {
@@ -147,6 +148,7 @@ describe("WebSocket security", () => {
         kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
       });
 
       try {
@@ -199,6 +201,7 @@ describe("WebSocket security", () => {
         kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
       });
       const session = await createSession({ db: started.running.db, dataDir: dir }, {});
       const connected = await connect(started.port, {
@@ -255,6 +258,7 @@ describe("WebSocket security", () => {
         kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
       });
 
       try {
@@ -290,6 +294,7 @@ describe("WebSocket security", () => {
         kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
       });
 
       try {
@@ -324,6 +329,7 @@ describe("WebSocket security", () => {
         now: Date.now(),
         ttlMinutes: 60,
         deviceId: device.id,
+        origin: started.origin,
       });
 
       try {

@@ -29,6 +29,7 @@ import {
   uploadFile,
 } from "../modules/files/service.js";
 import type { ResourceEventBus } from "../modules/resources/events.js";
+import { requestEntryOrigin } from "../security/entry.js";
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
@@ -59,6 +60,7 @@ export function registerFileRoutes(
     assertClient: () => {
       const session = resolveActiveSession(deps.db, request.cookies.larness_session ?? "", {
         idleTtlMinutes: IDLE_TTL_MINUTES,
+        origin: requestEntryOrigin(request),
       });
       if (!session || session.id !== request.clientSession?.id)
         throw new FileManagerError("UNAUTHENTICATED", "Client session expired");

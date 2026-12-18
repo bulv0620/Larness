@@ -17,7 +17,7 @@
 - [x] **ACC-2**　server/security、app 与对应测试。为 A3–A7 定义可复用的入口判定，覆盖真实 socket 对端、RFC 1918 边界、IPv4 映射、端口、Host、Origin、转发链和缺失来源。禁止在授权接线完成前开放候选域名或私网业务访问。
 - [x] **ACC-3**　server/db、auth、webauthn 与 repositories。验证 A8–A11 的升级、数据隔离、事务及回滚。不导入旧文件中的来源或代理列表，保留原域名有效凭据。同步[数据模型](../../docs/contracts/data-model.md)与迁移测试。
 - [x] **ACC-4**　server/pairing、api/pairing、ipc、tui/pairing、tui/schemas、webauthn。为 A4–A9、A11 接入本机确认、版本比较、兑换事务和 RP 校验。测试 IPC 缺确认信息、过期、重复、并发、错误来源和脱敏审计。更新 IPC、TUI 和 [REST](../../docs/contracts/rest-api.md)。新入口对业务仍默认关闭，等待 ACC-5。
-- [ ] **ACC-5**　server/app、bootstrap、security、auth、api、ws、dev-web 与 Web 认证页面。接通 A3–A11 的真实请求链和断连。替换原来只接受单个 canonical origin 的断言时，保留合法回环正例、错误端口、跨来源、无会话和已撤销反例。同步[运行入口](../../docs/contracts/runtime-entry.md)、[WS](../../docs/contracts/ws-events.md)、REST 和[安全架构](../../docs/architecture/security.md)。
+- [x] **ACC-5**　server/app、bootstrap、security、auth、api、ws、dev-web 与 Web 认证页面。接通 A3–A11 的真实请求链和断连。替换原来只接受单个 canonical origin 的断言时，保留合法回环正例、错误端口、跨来源、无会话和已撤销反例。同步[运行入口](../../docs/contracts/runtime-entry.md)、[WS](../../docs/contracts/ws-events.md)、REST 和[安全架构](../../docs/architecture/security.md)。
 - [ ] **ACC-6**　apps/web、server/cli、status、doctor、tui、e2e-auth、scripts、README 与安装指南。补齐私网浏览器能力兼容，清理旧向导文案，提供两项配置和同机反代示例。完成 A1–A11 的真实路径，提交[验收表](acceptance.md)和已脱敏的界面证据。交接后由独立验收者决定是否收口。
 
 ## 验证命令与记录
@@ -73,3 +73,11 @@ ACC-6 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项在
 - 绿：`pnpm --filter @larness/server exec vitest run test/api/pairing-access.test.ts test/ipc/pairing-access.test.ts test/pairing test/tui test/api/pairing.test.ts test/api/webauthn.test.ts test/webauthn test/security` 22 个文件 181 项通过；`pnpm check` 退出 0（Biome 902 文件；Web 70 文件 / 522 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 219 文件 / 1275 通过 + 15 跳过）。
 - 覆盖：`pairing.list` 返回 `accessKind / currentExternalOrigin / bindingRevision / trustAvailable`；`pairing.approve` schema 与后端校验 `accessConfirmation`（私网 HTTP / 候选域名缺确认 FORBIDDEN、字段不符 FORBIDDEN、版本过期 CONFLICT、重复 / 并发 CONFLICT、过期 FORBIDDEN）；trust 对私网 HTTP / 回环 IP / IP 拒绝，候选域名仅允许非 IP；候选来源在配对码成功兑换事务中才写入绑定并递增版本，旧来源会话 / 未完成申请 / 挑战同时失效并清除材料，旧会话事件在事务提交后发出；兑换失败 / 错误码 / 错误来源 / 审计写入失败全部回滚且不改变绑定；WebAuthn 使用确认来源 RP ID，旧域名凭据保留且重确认后可登录；TUI 显示明文警示与新旧来源 / 失效影响、隐藏私网 trust、确认默认取消、发送确认对象；REST 同步来源绑定 / Secure Cookie / 轮询来源约束；审计不含配对码、轮询 Token、会话 Token。
 - 未跑项：`pnpm build`、真实认证 / 生产 E2E、smoke、PTY、Windows / Ubuntu（ACC-6 完整命令表）。guard 与业务入口尚未统一接入分类，候选域名 / 私网业务访问保持关闭，等待 ACC-5。
+
+### ACC-5 管理面各入口统一授权和在线失效
+
+- 提交：`feat(security): enforce unified management entries across REST, WS and dev web (ACC-5)`。
+- 红：guard 接入统一入口分类后的首次服务端全量运行 184 项失败：既有 inject 未带真实 Host/Origin 默认、GET 跨源读取与写请求 Origin 规则冲突、/ws 升级经 JSON 错误钩子挂起、/api/init 404 被前置拦截、旧测试 WebSocket 以 127.0.0.1 Host 配 localhost Origin/会话、若干旧审批测试缺回环来源确认；逐项修正默认注入 Host、按方法区分 Origin、升级握手由路由 preValidation 返回、保留 /api/init 404、更新测试真实 Host/Origin/会话来源后转绿。
+- 绿：新增 `test/security/request-chain.test.ts` 真实 HTTP/WS 链路 3 项通过（含局域网 192.168.x 真实直连）；`pnpm --filter @larness/server exec vitest run` 215 个文件 / 1278 项通过 + 15 跳过；`pnpm check` 退出 0（Biome 904 文件；Web 70 文件 / 522 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 220 文件 / 1278 通过 + 15 跳过）。
+- 覆盖：guard 统一执行入口分类、Host/端口/Origin/传输拒绝审计、未初始化门禁、来源绑定会话（`origin`）、CSRF 与限流；私网 HTTP 与候选域名路由能力分离，候选仅公开壳 / 最小 bootstrap / 配对流程，旧会话与 Passkey 不可用；`/api/bootstrap` 按入口和 RP 计算 `passkeyEnabled/passkeyRegistered/passkeyOrigin`，确认外部域名复用原凭据、候选不泄露其他域名或凭据；WS 与 dev-web/HMR 使用同入口分类与来源会话，绑定变更在事务提交后关闭旧连接（1008 binding_changed）；HTTP/HTTPS Cookie Secure、退出清除与撤销失效；健康检查与既有业务路由保持；更新 runtime-entry / ws-events / REST / security 架构契约与 Web 认证页提示。
+- 未跑项：`pnpm build`、真实认证 / 生产 E2E、smoke、PTY、Windows / Ubuntu（ACC-6 完整命令表与真实 TLS 反代验收）。

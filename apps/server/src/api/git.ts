@@ -15,6 +15,7 @@ import { resolveActiveSession, SESSION_COOKIE } from "../auth/sessions.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import { HttpError } from "../errors.js";
 import type { GitManager } from "../modules/git/manager.js";
+import { requestEntryOrigin } from "../security/entry.js";
 import { mapResourceFailure } from "./failures.js";
 
 const ProjectParams = z.object({ id: z.string().min(1).max(128) }).strict();
@@ -23,6 +24,7 @@ export function registerGitRoutes(app: FastifyInstance, deps: AppServices, git: 
   const client = (request: FastifyRequest) => {
     const session = resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
       idleTtlMinutes: IDLE_TTL_MINUTES,
+      origin: requestEntryOrigin(request),
     });
     if (!session) throw new HttpError("UNAUTHENTICATED", "Client session expired");
     return session.id;

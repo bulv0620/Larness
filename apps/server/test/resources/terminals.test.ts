@@ -197,7 +197,7 @@ async function socketFor(
   id: string,
 ) {
   const { default: WebSocket } = await import("ws");
-  const socket = new WebSocket(`ws://127.0.0.1:${f.port}/ws`, {
+  const socket = new WebSocket(`ws://localhost:${f.port}/ws`, {
     headers: { cookie, origin: f.origin },
   });
   const messages: Record<string, unknown>[] = [];

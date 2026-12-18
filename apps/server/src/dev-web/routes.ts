@@ -8,8 +8,8 @@ import { WebSocket } from "ws";
 import { z } from "zod";
 import { APP_CSP } from "../api/static.js";
 import { HttpError } from "../errors.js";
+import { classifyHttpRequest } from "../security/entry.js";
 import { sessionEvents } from "../security/session-events.js";
-import { transportAllowed } from "../security/transport.js";
 import { type DevWebTarget, DevWebTargetSchema, HMR_PATH, NONCE_MARKER } from "./control.js";
 import { permittedPath } from "./paths.js";
 
@@ -18,8 +18,11 @@ export interface DevWebOptions {
   webRoot: string;
   roots: string[];
   config: AppConfig;
-  origin: string;
-  resolveSession(request: FastifyRequest): { id: string; deviceId: string | null } | null;
+  confirmedExternalOrigin?: () => string | null;
+  resolveSession(
+    request: FastifyRequest,
+    origin: string,
+  ): { id: string; deviceId: string | null } | null;
   auditReject?(code: string): void;
 }
 const MAX_RESPONSE = 32 * 1024 * 1024;
@@ -108,8 +111,8 @@ class LimitedBody extends Transform {
 
 export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): void {
   const target = DevWebTargetSchema.parse(options.target);
-  const canonical = new URL(options.origin);
   const nonces = new WeakMap<FastifyRequest, string>();
+  const entryOrigins = new WeakMap<FastifyRequest, string>();
   const active = new Set<() => void>();
   const connections = new Map<WebSocket, { id: string; deviceId: string | null; stop(): void }>();
   const reject = (code: "ORIGIN_INVALID" | "HTTPS_REQUIRED" | "UNAUTHENTICATED") => {
@@ -118,20 +121,37 @@ export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): vo
   };
   const verify = (request: FastifyRequest, hmr = false) => {
     if (!RequestBoundary.safeParse(request).success) reject("ORIGIN_INVALID");
-    let host: URL;
+    let confirmedExternalOrigin: string | null = null;
     try {
-      host = new URL(`http://${request.headers.host ?? ""}`);
+      confirmedExternalOrigin = options.confirmedExternalOrigin?.() ?? null;
     } catch {
-      return reject("ORIGIN_INVALID");
-    }
-    const alias =
-      canonical.hostname === "localhost" &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(host.hostname);
-    if (host.hostname !== canonical.hostname && !alias) reject("ORIGIN_INVALID");
-    if (request.headers.origin !== undefined && request.headers.origin !== options.origin)
       reject("ORIGIN_INVALID");
-    if (hmr && request.headers.origin !== options.origin) reject("ORIGIN_INVALID");
-    if (!transportAllowed(request)) reject("HTTPS_REQUIRED");
+    }
+    const decision =
+      request.accessEntry ??
+      classifyHttpRequest(
+        request,
+        {
+          listenHost: options.config.server.host,
+          listenPort: options.config.server.port,
+          confirmedExternalOrigin,
+        },
+        { requireOrigin: hmr },
+      );
+    if (!decision.allowed || decision.origin === null) {
+      reject(
+        decision.reason === "https_required" || decision.reason === "proxy_untrusted"
+          ? "HTTPS_REQUIRED"
+          : "ORIGIN_INVALID",
+      );
+    }
+    if (request.headers.origin !== undefined && request.headers.origin !== decision.origin) {
+      reject("ORIGIN_INVALID");
+    }
+    if (hmr && !decision.capabilities.workspace) reject("ORIGIN_INVALID");
+    request.accessEntry = decision;
+    if (decision.origin !== null) entryOrigins.set(request, decision.origin);
+    return decision;
   };
   app.addHook("onSend", async (request, reply, payload) => {
     const nonce = nonces.get(request);
@@ -255,15 +275,23 @@ export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): vo
       },
       preValidation: async (request) => {
         if (request.headers.upgrade?.toLowerCase() !== "websocket") return;
-        verify(request, true);
-        if (!options.resolveSession(request)) reject("UNAUTHENTICATED");
+        const entry = verify(request, true);
+        const origin = entry.origin ?? "";
+        if (origin.length === 0 || !options.resolveSession(request, origin)) {
+          reject("UNAUTHENTICATED");
+        }
         if (!HmrQuery.safeParse(request.query).success)
           throw new HttpError("NOT_FOUND", "Not found");
         if (request.headers["sec-websocket-protocol"] !== "vite-hmr")
           throw new HttpError("NOT_FOUND", "Not found");
       },
       wsHandler: (browser, request) => {
-        const session = options.resolveSession(request);
+        const origin = entryOrigins.get(request) ?? "";
+        if (origin.length === 0) {
+          browser.close(1008);
+          return;
+        }
+        const session = options.resolveSession(request, origin);
         if (!session) {
           browser.close(1008);
           return;
@@ -280,7 +308,7 @@ export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): vo
         let pending: { data: Buffer; binary: boolean }[] = [];
         let pendingBytes = 0;
         const timer = setInterval(() => {
-          if (!options.resolveSession(request)) stop();
+          if (!options.resolveSession(request, origin)) stop();
         }, 25_000);
         timer.unref();
         const stop = () => {
