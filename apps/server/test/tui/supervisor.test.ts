@@ -36,13 +36,12 @@ describe("managed TUI commands", () => {
   });
 });
 
-describe("web origin resolution", () => {
-  it.each([true, false])("uses the same configured public address in either mode (%s)", (dev) => {
+describe("web address resolution", () => {
+  it.each([true, false])("uses localhost and the listening port in either mode (%s)", (dev) => {
     expect(
       resolveWebUrl({
         dev,
         serverPort: 3210,
-        publicUrl: null,
         canonicalOrigin: "http://localhost:3210",
       }),
     ).toBe("http://localhost:3210");
@@ -50,7 +49,6 @@ describe("web origin resolution", () => {
       resolveWebUrl({
         dev,
         serverPort: 5173,
-        publicUrl: "http://localhost:5173",
         canonicalOrigin: "http://localhost:5173",
       }),
     ).toBe("http://localhost:5173");
@@ -58,26 +56,9 @@ describe("web origin resolution", () => {
       resolveWebUrl({
         dev,
         serverPort: 3210,
-        publicUrl: "http://localhost:5173",
         canonicalOrigin: "http://localhost:5173",
       }),
     ).toThrow(/server.port.*5173/);
-    expect(
-      resolveWebUrl({
-        dev,
-        serverPort: 3210,
-        publicUrl: "https://localhost:9443",
-        canonicalOrigin: "https://localhost:9443",
-      }),
-    ).toBe("https://localhost:9443");
-    expect(
-      resolveWebUrl({
-        dev,
-        serverPort: 3210,
-        publicUrl: "https://larness.example.com",
-        canonicalOrigin: "https://larness.example.com",
-      }),
-    ).toBe("https://larness.example.com");
   });
 });
 
@@ -92,14 +73,14 @@ describe("managed recovery planning", () => {
         opened.db,
         "init_pending",
         JSON.stringify({
-          version: 1,
-          config: testConfig({ server: { port: 4321, publicUrl: "https://saved.example" } }),
+          version: 2,
+          config: testConfig({ server: { host: "127.0.0.1", port: 4321 } }),
         }),
       );
       opened.close();
       const loaded = await loadManagedConfig(dir, {});
-      expect(loaded.config.server.port).toBe(4321);
-      expect(loaded.webAuthn.origin).toBe("https://saved.example");
+      expect(loaded.config.server).toEqual({ host: "127.0.0.1", port: 4321 });
+      expect(loaded.webAuthn.origin).toBe("http://localhost:4321");
       expect(await readFile(file, "utf8")).toBe(before);
       const overridden = await loadManagedConfig(dir, { LARNESS_PORT: "5000" });
       expect(overridden.config.server.port).toBe(5000);
@@ -125,7 +106,6 @@ it("keeps the actionable legacy configuration diagnostic visible through the TUI
     resolveWebUrl({
       dev: true,
       serverPort: 3210,
-      publicUrl: "http://localhost:5173",
       canonicalOrigin: "http://localhost:5173",
     });
   } catch (error) {

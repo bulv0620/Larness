@@ -8,6 +8,7 @@ import {
   FileScopeSchema,
   FileSearchQuerySchema,
   FileVersionSchema,
+  IDLE_TTL_MINUTES,
   MAX_UPLOAD_FILE_BYTES,
 } from "@larness/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -57,7 +58,7 @@ export function registerFileRoutes(
     publish: (row) => events?.publish(row),
     assertClient: () => {
       const session = resolveActiveSession(deps.db, request.cookies.larness_session ?? "", {
-        idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+        idleTtlMinutes: IDLE_TTL_MINUTES,
       });
       if (!session || session.id !== request.clientSession?.id)
         throw new FileManagerError("UNAUTHENTICATED", "Client session expired");

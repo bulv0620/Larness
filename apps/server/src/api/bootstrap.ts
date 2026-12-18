@@ -1,5 +1,6 @@
 import "@fastify/cookie";
 import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import { IDLE_TTL_MINUTES } from "@larness/shared";
 import type { FastifyInstance } from "fastify";
 import { isInitialized } from "../auth/initialized.js";
 import { resolveActiveSession, SESSION_COOKIE } from "../auth/sessions.js";
@@ -20,7 +21,7 @@ export function registerBootstrapRoutes(app: FastifyInstance, deps: BootstrapApi
     const session = initialized
       ? resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
           now: deps.now?.(),
-          idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+          idleTtlMinutes: IDLE_TTL_MINUTES,
         })
       : null;
     const passkeyRegistered = initialized && listActiveCredentials(deps.db).length > 0;

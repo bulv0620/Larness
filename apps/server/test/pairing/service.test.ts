@@ -35,7 +35,7 @@ async function setup(
   runMigrations(opened.db);
 
   const config = testConfig({ server: { port: 3210 } });
-  const webAuthn = overrides.webAuthn ?? deriveWebAuthn({ port: 3210, publicUrl: null }, "Larness");
+  const webAuthn = overrides.webAuthn ?? deriveWebAuthn({ port: 3210 });
   const csrfKey = randomBytes(32);
 
   if (overrides.initialized !== false) {

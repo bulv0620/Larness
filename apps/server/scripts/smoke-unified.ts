@@ -201,10 +201,11 @@ async function verifyLegacy(load: typeof import("../src/tui/supervisor.js")) {
   while (oldPort === port) oldPort = await getFreePort();
   const config = structuredClone(DEFAULT_APP_CONFIG);
   config.server.port = oldPort;
-  config.server.publicUrl = `http://localhost:${port}`;
-  const file = path.join(directory, "config.json");
-  const initial = JSON.stringify(config);
-  await writeFile(file, initial, { mode: 0o600 });
+  const legacyFile = path.join(directory, "config.json");
+  const legacyRaw = JSON.stringify({
+    server: { host: "127.0.0.1", port: oldPort, publicUrl: `http://localhost:${port}` },
+  });
+  await writeFile(legacyFile, legacyRaw, { mode: 0o600 });
   process.env.LARNESS_DATA_DIR = directory;
   for (const dev of [true, false]) {
     let rejected = false;
@@ -212,18 +213,18 @@ async function verifyLegacy(load: typeof import("../src/tui/supervisor.js")) {
       const unexpected = await load.startManagedRuntime({ dev, out: () => undefined });
       await unexpected.stop();
     } catch (error) {
-      rejected = error instanceof Error && error.message.includes("server.port");
+      rejected = error instanceof Error && error.message.includes("server.publicUrl");
     }
-    check(rejected, "legacy mismatch was not rejected with an actionable instruction");
-    check((await readFile(file, "utf8")) === initial, "legacy config was silently changed");
+    check(rejected, "legacy config was not rejected with an actionable instruction");
+    check((await readFile(legacyFile, "utf8")) === legacyRaw, "legacy config was silently changed");
     check((await readdir(directory)).length === 1, "legacy rejection created runtime data");
   }
   config.server.port = port;
-  await writeFile(file, JSON.stringify(config), { mode: 0o600 });
+  await writeFile(legacyFile, JSON.stringify(config), { mode: 0o600 });
   for (const dev of [true, false]) {
     const runtime = await load.startManagedRuntime({ dev, out: () => undefined });
     try {
-      check(runtime.webUrl === config.server.publicUrl, "legacy aligned address changed");
+      check(runtime.webUrl === `http://localhost:${port}`, "local web address changed");
       const client = await connectIpc({ dataDir: directory, client: "unified-smoke" });
       try {
         const init = parse(
@@ -545,8 +546,6 @@ register("data:text/javascript,"+encodeURIComponent('export async function resol
     await mkdir(tlsData);
     const tlsConfig = structuredClone(DEFAULT_APP_CONFIG);
     tlsConfig.server.port = tlsServerPort;
-    tlsConfig.server.publicUrl = tlsProxy.origin;
-    tlsConfig.server.trustedProxies = ["127.0.0.1", "::1"];
     await writeFile(path.join(tlsData, "config.json"), JSON.stringify(tlsConfig), { mode: 0o600 });
     await runSequence(browser, supervisor, tlsData, tlsProxy.origin, [true, false], true);
   } finally {

@@ -1,6 +1,6 @@
 import { mkdir, readFile, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_APP_CONFIG } from "@larness/shared";
+import { DEFAULT_APP_CONFIG, serializeConfig } from "@larness/shared";
 import { describe, expect, it } from "vitest";
 import { isInitialized } from "../../src/auth/initialized.js";
 import { configFilePath, loadConfig } from "../../src/bootstrap/config.js";
@@ -25,32 +25,31 @@ function baseInput(overrides: Partial<Parameters<typeof buildInitConfig>[0]> = {
   return {
     host: "127.0.0.1",
     port: 3210,
-    publicUrl: null,
     channel: "stable" as const,
     ...overrides,
   };
 }
 
 describe("buildInitConfig", () => {
-  it("rejects invalid public URLs", () => {
-    expect(() => buildInitConfig(baseInput({ publicUrl: "https://example.com/app" }))).toThrow(
-      /publicUrl/,
-    );
+  it("only manages host, port and non-access channel and never emits removed keys", () => {
+    const plan = buildInitConfig(baseInput({ port: 4000 }));
+    expect(plan.config.server).toEqual({ host: "127.0.0.1", port: 4000 });
+    expect(plan.config).not.toHaveProperty("auth");
+    expect(plan.config).not.toHaveProperty("webauthn");
+    expect(plan.config.server).not.toHaveProperty("publicUrl");
+    expect(plan.config.server).not.toHaveProperty("trustedProxies");
+    expect(plan.webAuthn.origin).toBe("http://localhost:4000");
+    expect(plan.webAuthn.rpId).toBe("localhost");
   });
 
-  it("derives canonical origin and RP ID, disabling passkeys for remote http", () => {
-    const local = buildInitConfig(baseInput({ port: 4000 }));
-    expect(local.webAuthn.origin).toBe("http://localhost:4000");
-    expect(local.webAuthn.rpId).toBe("localhost");
-
-    const remote = buildInitConfig(baseInput({ publicUrl: "http://example.com:4000" }));
-    expect(remote.webAuthn.enabled).toBe(false);
-    expect(remote.webAuthn.reason).toBe("remote_http");
+  it("rejects invalid host and port values", () => {
+    expect(() => buildInitConfig(baseInput({ host: "" }))).toThrow(/host/);
+    expect(() => buildInitConfig({ host: "127.0.0.1", port: 70000 })).toThrow(/port/);
   });
 });
 
 describe("applyInit", () => {
-  it("writes config, auth settings, audit and marks the workspace initialized", async () => {
+  it("writes only two access settings, auth settings, audit and marks the workspace initialized", async () => {
     await withTempDir(async (dir) => {
       const opened = await openMigrated(dir);
 
@@ -74,17 +73,18 @@ describe("applyInit", () => {
           expect(info.mode & 0o777).toBe(0o600);
         }
 
-        const config = JSON.parse(await readFile(file, "utf8")) as {
-          server: { host: string; port: number };
+        const text = await readFile(file, "utf8");
+        const config = JSON.parse(text) as Record<string, unknown> & {
+          server: Record<string, unknown>;
           preview: { enabled: boolean; port: number };
-          webauthn: { origin: string; rpId: string };
         };
-        expect(config.server).toMatchObject({ host: "127.0.0.1", port: 3210 });
+        expect(config.server).toEqual({ host: "127.0.0.1", port: 3210 });
+        expect(config).not.toHaveProperty("auth");
+        expect(config).not.toHaveProperty("webauthn");
+        expect(config.server).not.toHaveProperty("publicUrl");
+        expect(config.server).not.toHaveProperty("trustedProxies");
         expect(config.preview).toEqual({ enabled: true, port: 3211 });
-        expect(config.webauthn).toMatchObject({
-          origin: "http://localhost:3210",
-          rpId: "localhost",
-        });
+        expect(text).toBe(serializeConfig(DEFAULT_APP_CONFIG));
 
         expect(getAuthSettings(opened.db)?.adminHash).toBe("");
         expect(getAuthSettings(opened.db)?.adminHash).not.toContain(PASSWORD);
@@ -175,16 +175,16 @@ describe("applyInit", () => {
       }
     });
   });
-  it("preserves file settings without persisting unrelated environment overrides", async () => {
+
+  it("preserves non-access file settings without persisting unrelated environment overrides", async () => {
     await withTempDir(async (dir) => {
       const opened = await openMigrated(dir);
       try {
         const original = testConfig({
-          server: { trustedProxies: ["127.0.0.1"] },
-          auth: { idleTtlMinutes: 55 },
+          server: { host: "127.0.0.1", port: 3210 },
           logging: { level: "warn", retentionDays: 30 },
           updates: { channel: "beta", autoCheck: false },
-          preview: { enabled: false },
+          preview: { enabled: false, port: 3211 },
         });
         await writeConfig(dir, original);
         const current = await loadConfig({ dataDir: dir, env: { LARNESS_LOG_LEVEL: "debug" } });
@@ -192,12 +192,12 @@ describe("applyInit", () => {
         delete (input as { channel?: string }).channel;
         await applyInit({ db: opened.db, dataDir: dir, input, currentConfig: current.config });
         const saved = (await loadConfig({ dataDir: dir, env: {} })).config;
-        expect(saved.server.trustedProxies).toEqual(original.server.trustedProxies);
-        expect(saved.auth).toEqual(original.auth);
         expect(saved.logging).toEqual(original.logging);
         expect(saved.updates).toEqual(original.updates);
         expect(saved.preview).toEqual(original.preview);
-        expect(saved.server.port).toBe(4000);
+        expect(saved.server).toEqual({ host: "127.0.0.1", port: 4000 });
+        expect(saved).not.toHaveProperty("auth");
+        expect(saved).not.toHaveProperty("webauthn");
       } finally {
         opened.close();
       }
@@ -225,7 +225,7 @@ describe("applyInit", () => {
     });
   });
 
-  it("fails closed after publication failure and recovers committed configuration idempotently", async () => {
+  it("fails closed after publication failure and recovers committed new-format configuration idempotently", async () => {
     await withTempDir(async (dir) => {
       const opened = await openMigrated(dir);
       try {
@@ -234,7 +234,7 @@ describe("applyInit", () => {
         setMeta(
           opened.db,
           "init_pending",
-          JSON.stringify({ version: 1, config: testConfig({ server: { port: 4000 } }) }),
+          JSON.stringify({ version: 2, config: testConfig({ server: { port: 4000 } }) }),
         );
         await mkdir(configFilePath(dir));
         expect(() => recoverInitialization(opened.db, dir)).toThrow();
@@ -242,10 +242,50 @@ describe("applyInit", () => {
         expect(isInitialized(opened.db)).toBe(false);
         await rm(configFilePath(dir), { recursive: true });
         expect(recoverInitialization(opened.db, dir)).toBe(true);
+        const recovered = await readFile(configFilePath(dir), "utf8");
+        expect(JSON.parse(recovered).server).toEqual({ host: "127.0.0.1", port: 4000 });
+        expect(JSON.parse(recovered)).not.toHaveProperty("auth");
+        expect(JSON.parse(recovered)).not.toHaveProperty("webauthn");
         expect((await loadConfig({ dataDir: dir, env: {} })).config.server.port).toBe(4000);
         expect(getMeta(opened.db, "init_pending")).toBeNull();
         expect(isInitialized(opened.db)).toBe(true);
         expect(recoverInitialization(opened.db, dir)).toBe(false);
+      } finally {
+        opened.close();
+      }
+    });
+  });
+
+  it("rejects legacy version 1 pending records without replacing the config", async () => {
+    await withTempDir(async (dir) => {
+      const opened = await openMigrated(dir);
+      try {
+        await writeConfig(dir);
+        const before = await readFile(configFilePath(dir), "utf8");
+        setMeta(
+          opened.db,
+          "init_pending",
+          JSON.stringify({
+            version: 1,
+            config: {
+              version: 1,
+              server: { host: "127.0.0.1", port: 4000, publicUrl: null, trustedProxies: [] },
+              auth: {
+                sessionTtlMinutes: 720,
+                idleTtlMinutes: 30,
+                requireHttpsForRemote: true,
+              },
+              webauthn: {
+                rpId: "localhost",
+                rpName: "Larness",
+                origin: "http://localhost:4000",
+              },
+            },
+          }),
+        );
+        expect(() => recoverInitialization(opened.db, dir)).toThrow(/previous version/);
+        expect(await readFile(configFilePath(dir), "utf8")).toBe(before);
+        expect(getMeta(opened.db, "init_pending")).not.toBeNull();
       } finally {
         opened.close();
       }
@@ -258,7 +298,7 @@ describe("applyInit", () => {
       try {
         await writeConfig(dir);
         const before = await readFile(configFilePath(dir), "utf8");
-        setMeta(opened.db, "init_pending", '{"version":1,"config":{}}');
+        setMeta(opened.db, "init_pending", '{"version":2,"config":{}}');
         expect(() => recoverInitialization(opened.db, dir)).toThrow(/initialization recovery/);
         expect(await readFile(configFilePath(dir), "utf8")).toBe(before);
         expect(getMeta(opened.db, "init_pending")).not.toBeNull();
@@ -267,6 +307,7 @@ describe("applyInit", () => {
       }
     });
   });
+
   it("initializes without password and preserves historical hashes on repeat attempts", async () => {
     await withTempDir(async (dir) => {
       const opened = await openMigrated(dir);
@@ -301,11 +342,36 @@ describe("applyInit", () => {
           currentConfig: current.config,
           env,
         });
-        expect(result).toMatchObject({ origin: "https://custom.example", restartRequired: false });
+        expect(result).toMatchObject({ origin: "http://localhost:4000", restartRequired: false });
         const stored = await loadConfig({ dataDir: dir, env: {} });
-        expect(stored.config.server.port).toBe(3210);
-        expect(stored.config.server.publicUrl).toBeNull();
+        expect(stored.config.server).toEqual({ host: "127.0.0.1", port: 3210 });
         expect(stored.config.logging.level).toBe("info");
+        const file = JSON.parse(await readFile(configFilePath(dir), "utf8")) as Record<
+          string,
+          unknown
+        >;
+        expect(file).not.toHaveProperty("auth");
+        expect(file).not.toHaveProperty("webauthn");
+        expect((file.server as Record<string, unknown>).port).toBe(3210);
+      } finally {
+        opened.close();
+      }
+    });
+  });
+
+  it("rejects initialization when the existing config file still has removed keys", async () => {
+    await withTempDir(async (dir) => {
+      const opened = await openMigrated(dir);
+      try {
+        await writeConfig(dir, {
+          server: { host: "127.0.0.1", port: 3210, publicUrl: null, trustedProxies: [] },
+          auth: { sessionTtlMinutes: 720, idleTtlMinutes: 30, requireHttpsForRemote: true },
+          webauthn: { rpId: "localhost", rpName: "Larness", origin: "http://localhost:3210" },
+        });
+        await expect(
+          applyInit({ db: opened.db, dataDir: dir, input: baseInput() }),
+        ).rejects.toThrow(/removed configuration keys/);
+        expect(getAuthSettings(opened.db)).toBeNull();
       } finally {
         opened.close();
       }

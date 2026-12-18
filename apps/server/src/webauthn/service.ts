@@ -1,4 +1,4 @@
-import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import { type AppConfig, SESSION_TTL_MINUTES, type WebAuthnRuntime } from "@larness/shared";
 import {
   type AuthenticationResponseJSON,
   generateAuthenticationOptions,
@@ -327,7 +327,7 @@ export async function verifyRegistration(
       const issued = issueSession(tx, {
         kind: "passkey",
         now,
-        ttlMinutes: options.config.auth.sessionTtlMinutes,
+        ttlMinutes: SESSION_TTL_MINUTES,
         deviceId: device.id,
         userAgent: enrollment.userAgent ?? undefined,
       });
@@ -506,7 +506,7 @@ export async function verifyAuthentication(
     const issued = issueSession(tx, {
       kind: "passkey",
       now,
-      ttlMinutes: options.config.auth.sessionTtlMinutes,
+      ttlMinutes: SESSION_TTL_MINUTES,
       deviceId: device.id,
     });
 

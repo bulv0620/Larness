@@ -1,6 +1,7 @@
 import { FileManagerError } from "@larness/resources";
 import {
   CommandOutputQuerySchema,
+  IDLE_TTL_MINUTES,
   TerminalIdSchema,
   TerminalLeaseSchema,
   TerminalResizeSchema,
@@ -38,7 +39,7 @@ export function registerTerminalRoutes(
 ) {
   const client = (request: FastifyRequest) => {
     const session = resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
-      idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
     });
     if (!session) throw new HttpError("UNAUTHENTICATED", "Client session expired");
     return session.id;

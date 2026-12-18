@@ -95,7 +95,11 @@ function setSessionCookie(
   reply.setCookie(
     SESSION_COOKIE,
     session.token,
-    sessionCookieOptions(deps.config, session.expiresAt, deps.now?.()),
+    sessionCookieOptions(
+      deps.webAuthn.origin.startsWith("https://"),
+      session.expiresAt,
+      deps.now?.(),
+    ),
   );
 }
 

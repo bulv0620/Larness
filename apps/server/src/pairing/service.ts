@@ -1,4 +1,4 @@
-import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import { type AppConfig, SESSION_TTL_MINUTES, type WebAuthnRuntime } from "@larness/shared";
 import { csrfTokenFor } from "../auth/csrf.js";
 import { isInitialized } from "../auth/initialized.js";
 import { issueSession } from "../auth/sessions.js";
@@ -429,7 +429,7 @@ export function redeemPairingCode(
     const issued = issueSession(tx, {
       kind: "once",
       now,
-      ttlMinutes: options.config.auth.sessionTtlMinutes,
+      ttlMinutes: SESSION_TTL_MINUTES,
       ip: input.ip,
       userAgent: input.userAgent,
     });

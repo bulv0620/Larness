@@ -36,7 +36,7 @@ Exit codes:
   0 success   1 failure   2 usage error   3 not running / no logs / no data
 
 Environment:
-  LARNESS_DATA_DIR, LARNESS_HOST, LARNESS_PORT, LARNESS_PUBLIC_URL,
+  LARNESS_DATA_DIR, LARNESS_HOST, LARNESS_PORT,
   LARNESS_LOG_LEVEL, LARNESS_WEB_DIST
 
 pnpm dev keeps the foreground Vite + source setup; quitting it stops that instance.

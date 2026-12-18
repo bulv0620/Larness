@@ -131,7 +131,7 @@ export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): vo
     if (request.headers.origin !== undefined && request.headers.origin !== options.origin)
       reject("ORIGIN_INVALID");
     if (hmr && request.headers.origin !== options.origin) reject("ORIGIN_INVALID");
-    if (!transportAllowed(request, options.config.auth)) reject("HTTPS_REQUIRED");
+    if (!transportAllowed(request)) reject("HTTPS_REQUIRED");
   };
   app.addHook("onSend", async (request, reply, payload) => {
     const nonce = nonces.get(request);

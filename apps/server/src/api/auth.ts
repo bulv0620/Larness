@@ -1,5 +1,6 @@
 import "@fastify/cookie";
 import type { AppConfig } from "@larness/shared";
+import { IDLE_TTL_MINUTES } from "@larness/shared";
 import type { FastifyInstance } from "fastify";
 import { csrfTokenFor } from "../auth/csrf.js";
 import { resolveActiveSession, SESSION_COOKIE } from "../auth/sessions.js";
@@ -23,7 +24,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthApiDeps): voi
     const token = request.cookies[SESSION_COOKIE] ?? "";
     const session = resolveActiveSession(deps.db, token, {
       now: deps.now?.(),
-      idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
     });
 
     if (session === null) {

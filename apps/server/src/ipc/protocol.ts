@@ -1,4 +1,3 @@
-import { OriginUrlSchema } from "@larness/shared";
 import { z } from "zod";
 
 export const PROTOCOL_VERSION = 1;
@@ -52,7 +51,6 @@ export const InitApplyParamsSchema = z
   .object({
     host: z.string().min(1).max(255).optional(),
     port: z.int().min(1).max(65535).optional(),
-    publicUrl: OriginUrlSchema.nullable().optional(),
     channel: z.enum(["stable", "beta"]).optional(),
   })
   .strict();

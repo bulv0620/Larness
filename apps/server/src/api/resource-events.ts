@@ -1,5 +1,5 @@
 import { FileManagerError } from "@larness/resources";
-import { ResourceEventsQuerySchema } from "@larness/shared";
+import { IDLE_TTL_MINUTES, ResourceEventsQuerySchema } from "@larness/shared";
 import type { FastifyInstance } from "fastify";
 import type { AppServices } from "../app.js";
 import { resolveActiveSession } from "../auth/sessions.js";
@@ -30,7 +30,7 @@ export function registerResourceEventRoutes(
       }
       if (
         !resolveActiveSession(deps.db, request.cookies.larness_session ?? "", {
-          idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+          idleTtlMinutes: IDLE_TTL_MINUTES,
         })
       )
         throw new HttpError("UNAUTHENTICATED", "Client session expired");

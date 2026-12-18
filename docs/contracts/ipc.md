@@ -66,7 +66,7 @@
 | `system.status` | — | 见下 | 状态快照 |
 | `system.doctor` | — | `checks[]` | 自检 |
 | `init.status` | — | `initialized, requiredFields` | 初始化状态 |
-| `init.apply` | `host?, port?, publicUrl?, channel?` | `ok, origin, rpId, restartRequired` | 仅未初始化；可选配置补丁，空参数沿用配置；不接收密码；返回有效 origin / RP ID |
+| `init.apply` | `host?, port?, channel?` | `ok, origin, rpId, restartRequired` | 仅未初始化；访问配置仅 host / port，空参数沿用配置；不接收密码或 publicUrl；返回本机 origin / RP ID |
 | `pairing.list` | `status?` | `requests[]` | 默认 pending；含 shortCode / Origin / UA / 时间 |
 | `pairing.approve` | `requestId, decision: allow_once\|trust` | `code, expiresAt` | 生成一次性码；`trust` 仅在 WebAuthn 配置有效且申请 Origin 为 canonical 时可用，且需浏览器注册 Passkey |
 | `pairing.deny` | `requestId` | `ok` | 拒绝 |
@@ -160,16 +160,18 @@
 
 `init.apply` 保留已有 config.json 中未明确修改的字段，环境变量覆盖不会作为整份配置写回。配置发布完成前 `init.status` / `system.status` 的 initialized 为 false；发布失败返回 INTERNAL，提示重启恢复，业务接口保持关闭。数据库已提交的初始化不可再次覆盖；重启先恢复发布，再允许业务访问。
 
-### 初始化向导（I0-4 / ADR-025；协议决定由 ADR-026 校准）
+### 初始化向导（I0-4 / ADR-025；151 / ADR-082 校准）
 
-- IPC protocolVersion=1（WebSocket 版本不变）。移除 init.apply.adminPassword，旧字段返回 VALIDATION_ERROR；开发期按当前源码统一构建，不提供旧参数兼容层。
-- init.status.requiredFields=[]；必须经本机用户确认才调用 init.apply，空参数不等于自动初始化。host/port/publicUrl/channel 均可省略，省略保留文件值；publicUrl=null 显式清空。
+- IPC protocolVersion=1（WebSocket 版本不变）。移除 init.apply.adminPassword 与 publicUrl，旧字段返回 VALIDATION_ERROR；开发期按当前源码统一构建，不提供旧参数兼容层。
+- init.status.requiredFields=[]；必须经本机用户确认才调用 init.apply，空参数不等于自动初始化。host/port/channel 均可省略，省略保留文件值；host/port 是唯一访问参数。
 - 不再要求管理员密码；历史哈希保留、新实例 admin_hash 为空字符串，未增加密码认证。
-- 默认向导展示有效网络配置，网络进入高级设置；环境覆盖不无意落盘，修改受环境控制字段须先改环境变量。首次 dev 默认 5173 只在没有显式来源配置时持久化。
+- 配置文件的访问设置只有 `server.host` 与 `server.port`（默认 127.0.0.1:3210），新初始化不生成 publicUrl、trustedProxies、auth、webauthn；旧文件出现任一已移除键时一次列明移除路径和两项配置示例并拒绝启动，不打印值、不自动改写。`LARNESS_PUBLIC_URL` 被忽略；`LARNESS_HOST` / `LARNESS_PORT` 只覆盖运行值，不落盘。
+- 默认向导只询问 host 与 port（高级设置），host 提供 127.0.0.1（仅本机）与 0.0.0.0（允许其他设备连接），摘要显示监听地址和本机浏览器地址，不问域名、代理、会话期限或 Passkey 参数；环境覆盖不无意落盘，修改受环境控制字段须先改环境变量。
+- `init_pending` 仅接受新格式版本 2，写入与恢复使用同一序列化规则；旧版版本 1 恢复记录不被跨版本重放，须用原版本完成恢复，配置损坏或写入失败保持关闭并拒绝启动。
 - restartRequired 按发布后叠加环境变量的有效配置与当前运行配置比较。受管 TUI 在进入仪表盘前关闭旧 IPC、停止旧运行环境、重新启动并连接；失败退出，保留已保存配置。
 
-### 统一入口校准（U0-2 / ADR-028）
+### 统一入口校准（U0-2 / ADR-028；151 校准）
 
-- dev 与打包运行都沿用有效 publicUrl / server.port，初始化不再自动持久化 5173 来源；不新增 init.apply 参数或提高协议版本。
+- dev 与打包运行都沿用有效 server.host / server.port；初始化不持久化环境覆盖，也不设置外部来源。dev 本机浏览器地址按 server.port 计算。
 - Vite 目标通过 supervisor/子进程私有控制通道传递，不加入本契约的方法，不进入 system.status Web 地址或数据库。
 - 初始化需要重启时停止全部旧子进程、连接和开发缓存，再用新一代内部目标启动。既有配置保留与发布恢复规则不变。

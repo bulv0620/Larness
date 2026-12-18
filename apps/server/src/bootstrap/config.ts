@@ -3,10 +3,10 @@ import path from "node:path";
 import {
   type AppConfig,
   AppConfigSchema,
+  ConfigFileSchema,
   DEFAULT_APP_CONFIG,
   deriveWebAuthn,
   LogLevelSchema,
-  OriginUrlSchema,
   type WebAuthnRuntime,
 } from "@larness/shared";
 
@@ -43,6 +43,44 @@ function formatIssues(issues: { path: PropertyKey[]; message: string }[]): strin
   });
 }
 
+function hasOwn(value: object, key: string): boolean {
+  return Object.hasOwn(value, key);
+}
+
+function removedAccessKeys(raw: unknown): string[] {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return [];
+  }
+
+  const root = raw as Record<string, unknown>;
+  const keys: string[] = [];
+
+  if (typeof root.server === "object" && root.server !== null && !Array.isArray(root.server)) {
+    const server = root.server as Record<string, unknown>;
+    if (hasOwn(server, "publicUrl")) keys.push("server.publicUrl");
+    if (hasOwn(server, "trustedProxies")) keys.push("server.trustedProxies");
+  }
+
+  if (hasOwn(root, "auth")) keys.push("auth");
+  if (hasOwn(root, "webauthn")) keys.push("webauthn");
+
+  return keys;
+}
+
+function removedAccessKeysMessage(keys: string[]): string {
+  return [
+    `config.json contains removed configuration keys: ${keys.join(", ")}.`,
+    "Replace the access settings with this minimal example:",
+    "{",
+    '  "server": {',
+    '    "host": "127.0.0.1",',
+    '    "port": 3210',
+    "  }",
+    "}",
+    "Remove the listed keys from config.json; Larness will not rewrite it automatically.",
+  ].join("\n");
+}
+
 function applyEnvOverrides(config: AppConfig, env: NodeJS.ProcessEnv): void {
   const host = env.LARNESS_HOST?.trim();
   if (host) {
@@ -58,19 +96,6 @@ function applyEnvOverrides(config: AppConfig, env: NodeJS.ProcessEnv): void {
       );
     }
     config.server.port = port;
-  }
-
-  if (env.LARNESS_PUBLIC_URL !== undefined) {
-    const value = env.LARNESS_PUBLIC_URL.trim();
-    if (value === "") {
-      config.server.publicUrl = null;
-    } else {
-      const parsed = OriginUrlSchema.safeParse(value);
-      if (!parsed.success) {
-        throw new ConfigError(`LARNESS_PUBLIC_URL must be an http(s) origin, received "${value}"`);
-      }
-      config.server.publicUrl = new URL(parsed.data).origin;
-    }
   }
 
   const rawLevel = env.LARNESS_LOG_LEVEL?.trim();
@@ -120,14 +145,19 @@ export function resolveConfig(
   raw: unknown,
   env: NodeJS.ProcessEnv,
 ): Pick<LoadedConfig, "config" | "webAuthn"> {
-  const parsed = AppConfigSchema.safeParse(raw);
+  const removed = removedAccessKeys(raw);
+  if (removed.length > 0) {
+    throw new ConfigError(removedAccessKeysMessage(removed), removed);
+  }
+
+  const parsed = ConfigFileSchema.safeParse(raw);
 
   if (!parsed.success) {
     const issues = formatIssues(parsed.error.issues);
     throw new ConfigError(`invalid config.json: ${issues.join("; ")}`, issues);
   }
 
-  const config = parsed.data;
+  const config: AppConfig = parsed.data;
   applyEnvOverrides(config, env);
 
   const validated = AppConfigSchema.safeParse(config);
@@ -140,17 +170,10 @@ export function resolveConfig(
     );
   }
 
-  const webAuthn = deriveWebAuthn(validated.data.server, validated.data.webauthn.rpName);
+  const webAuthn = deriveWebAuthn(validated.data.server);
 
   return {
-    config: {
-      ...validated.data,
-      webauthn: {
-        rpId: webAuthn.rpId,
-        rpName: webAuthn.rpName,
-        origin: webAuthn.origin,
-      },
-    },
+    config: validated.data,
     webAuthn,
   };
 }

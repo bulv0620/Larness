@@ -109,7 +109,7 @@ export async function collectStatus(options: CollectStatusOptions = {}): Promise
     db: database,
     ipc: null,
     sessions: { online: 0, pendingPairings: 0 },
-    publicUrl: loaded.config.server.publicUrl,
+    publicUrl: null,
     webauthn: {
       enabled: loaded.webAuthn.enabled,
       rpId: loaded.webAuthn.rpId,

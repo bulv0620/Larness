@@ -30,13 +30,7 @@ def free_port():
 
 
 def config(directory, port):
-    value = {"version": 1,
-             "server": {"host": "127.0.0.1", "port": port, "publicUrl": None, "trustedProxies": []},
-             "auth": {"sessionTtlMinutes": 720, "idleTtlMinutes": 30, "requireHttpsForRemote": True},
-             "webauthn": {"rpId": "localhost", "rpName": "Larness", "origin": f"http://localhost:{port}"},
-             "logging": {"level": "info", "retentionDays": 14},
-             "updates": {"channel": "stable", "autoCheck": True, "autoInstall": False},
-             "preview": {"enabled": False}}
+    value = {"server": {"host": "127.0.0.1", "port": port}}
     (directory / "config.json").write_text(json.dumps(value))
 
 

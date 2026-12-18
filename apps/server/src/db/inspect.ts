@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import BetterSqlite3 from "better-sqlite3";
-import { InitPendingSchema } from "../init/recovery.js";
+import { parseInitPending } from "../init/recovery.js";
 import { appliedMigrationCount, quickCheck } from "./migrate.js";
 
 export interface DatabaseInspection {
@@ -68,11 +68,7 @@ export function inspectPendingInitialization(file: string) {
       | { value: string }
       | undefined;
     if (!row) return null;
-    try {
-      return InitPendingSchema.parse(JSON.parse(row.value)).config;
-    } catch {
-      throw new Error("invalid initialization recovery record; restore the database backup");
-    }
+    return parseInitPending(row.value).config;
   } finally {
     sqlite.close();
   }

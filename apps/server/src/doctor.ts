@@ -195,24 +195,13 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
     add("webauthn", "WebAuthn canonical origin", "skip", "config invalid");
     add("port", "监听端口", "skip", "config invalid");
   } else {
-    const { publicUrl } = loaded.config.server;
-    const httpsRequired = loaded.config.auth.requireHttpsForRemote;
-
-    if (publicUrl === null) {
-      add("https", "HTTPS / publicUrl", "warn", "no publicUrl; local-only http://localhost origin");
-    } else {
-      const url = new URL(publicUrl);
-      const remoteHttp = url.protocol === "http:" && url.hostname !== "localhost";
-      add(
-        "https",
-        "HTTPS / publicUrl",
-        remoteHttp && httpsRequired ? "fail" : "ok",
-        remoteHttp
-          ? `${publicUrl} is plain http; remote access must use https`
-          : `${publicUrl} (${url.protocol.slice(0, -1)})`,
-      );
-    }
-
+    const listen = `${loaded.config.server.host}:${loaded.config.server.port}`;
+    add(
+      "https",
+      "HTTPS / 访问入口",
+      "warn",
+      `listening on ${listen}; plain HTTP is limited to localhost and temporary LAN pairing`,
+    );
     add(
       "webauthn",
       "WebAuthn canonical origin",

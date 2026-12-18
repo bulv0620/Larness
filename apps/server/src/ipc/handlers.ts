@@ -1,4 +1,4 @@
-import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import { type AppConfig, IDLE_TTL_MINUTES, type WebAuthnRuntime } from "@larness/shared";
 import type { z } from "zod";
 import { isInitialized } from "../auth/initialized.js";
 import type { Database } from "../db/client.js";
@@ -106,7 +106,7 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
             host: deps.config.server.host,
             port: deps.config.server.port,
           },
-          publicUrl: deps.config.server.publicUrl,
+          publicUrl: null,
           webauthn: {
             enabled: deps.webAuthn.enabled,
             rpId: deps.webAuthn.rpId,
@@ -115,7 +115,7 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
           },
           ipc: { ok: true, clients: context.ipcClients },
           sessions: {
-            online: countOnlineSessions(deps.db, now(), deps.config.auth.idleTtlMinutes),
+            online: countOnlineSessions(deps.db, now(), IDLE_TTL_MINUTES),
             pendingPairings: countPendingPairings(deps.db),
           },
         };

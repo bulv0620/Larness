@@ -16,7 +16,7 @@ export class EntryConfigError extends Error {
     const canonical = new URL(OriginUrlSchema.parse(origin));
     const targetPort = Number(canonical.port || (canonical.protocol === "https:" ? 443 : 80));
     super(
-      `浏览器地址是 ${canonical.origin}，Server 监听端口是 ${port}。请关闭实例，一次性将 config.json 的 server.port 对齐为 ${targetPort}，保留 publicUrl 和其他配置；若端口来自环境变量，请调整对应环境变量。`,
+      `浏览器地址是 ${canonical.origin}，Server 监听端口是 ${port}。请关闭实例，一次性将 config.json 的 server.port 对齐为 ${targetPort}；若端口来自环境变量，请调整对应环境变量。`,
     );
   }
 }

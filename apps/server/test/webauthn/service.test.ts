@@ -46,8 +46,8 @@ async function setup(dir: string, webAuthnOverride?: WebAuthnRuntime): Promise<H
   const opened = openDatabase(path.join(dir, "larness.db"));
   runMigrations(opened.db);
 
-  const config = testConfig({ server: { port: 3210 }, auth: { sessionTtlMinutes: 60 } });
-  const webAuthn = webAuthnOverride ?? deriveWebAuthn({ port: 3210, publicUrl: null }, "Larness");
+  const config = testConfig({ server: { port: 3210 } });
+  const webAuthn = webAuthnOverride ?? deriveWebAuthn({ port: 3210 });
   const csrfKey = randomBytes(32);
 
   createAuthSettings(opened.db, { adminHash: "hash", initializedAt: NOW, now: NOW });

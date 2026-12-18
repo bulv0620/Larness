@@ -31,8 +31,7 @@ async function freePort(): Promise<number> {
 }
 
 const root = await mkdtemp(path.join(tmpdir(), "larness-init-smoke-"));
-for (const name of ["LARNESS_HOST", "LARNESS_PORT", "LARNESS_PUBLIC_URL", "LARNESS_LOG_LEVEL"])
-  delete process.env[name];
+for (const name of ["LARNESS_HOST", "LARNESS_PORT", "LARNESS_LOG_LEVEL"]) delete process.env[name];
 try {
   const originalPort = await freePort();
   let nextPort = await freePort();
@@ -87,7 +86,7 @@ try {
   const committed = structuredClone(DEFAULT_APP_CONFIG);
   committed.server.port = await freePort();
   createAuthSettings(recovery.db, { adminHash: "historical-hash", initializedAt: 1, now: 1 });
-  setMeta(recovery.db, "init_pending", JSON.stringify({ version: 1, config: committed }));
+  setMeta(recovery.db, "init_pending", JSON.stringify({ version: 2, config: committed }));
   recovery.close();
   await writeFile(path.join(recoveryDir, "config.json"), "interrupted file", { mode: 0o600 });
   process.env.LARNESS_DATA_DIR = recoveryDir;

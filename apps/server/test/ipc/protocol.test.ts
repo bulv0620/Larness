@@ -25,7 +25,6 @@ describe("IPC protocol", () => {
       InitApplyParamsSchema.safeParse({
         host: "127.0.0.1",
         port: 3210,
-        publicUrl: "https://larness.example.com",
         channel: "stable",
       }).success,
     ).toBe(true);
@@ -39,15 +38,16 @@ describe("IPC protocol", () => {
     ).toBe(false);
   });
 
-  it("accepts default initialization without a password and rejects legacy password parameters", () => {
+  it("accepts default initialization without a password and rejects removed publicUrl and password parameters", () => {
     expect(InitApplyParamsSchema.safeParse({}).success).toBe(true);
     expect(
       InitApplyParamsSchema.safeParse({ adminPassword: "correct horse battery" }).success,
     ).toBe(false);
     expect(InitApplyParamsSchema.safeParse({ port: 70000 }).success).toBe(false);
-    expect(InitApplyParamsSchema.safeParse({ publicUrl: "https://example.com/path" }).success).toBe(
-      false,
-    );
+    expect(
+      InitApplyParamsSchema.safeParse({ publicUrl: "https://larness.example.com" }).success,
+    ).toBe(false);
+    expect(InitApplyParamsSchema.safeParse({ publicUrl: null }).success).toBe(false);
   });
 
   it("accepts an optional shutdown source", () => {

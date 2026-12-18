@@ -142,7 +142,7 @@ export async function startCommand(
     const mode = lock?.record?.mode ?? "unknown";
     const dev = lock?.record?.dev === true ? " dev" : "";
     io.stdout(`[larness] already running (${mode}${dev})${pid ? `, pid ${pid}` : ""}\n`);
-    io.stdout(`[larness] web ${loaded.config.server.publicUrl ?? `http://localhost:${port}`}\n`);
+    io.stdout(`[larness] web http://localhost:${port}\n`);
     return EXIT_OK;
   }
 
@@ -222,7 +222,7 @@ export async function startCommand(
     return EXIT_FAILURE;
   }
 
-  const webUrl = loaded.config.server.publicUrl ?? `http://localhost:${port}`;
+  const webUrl = `http://localhost:${port}`;
   io.stdout(`[larness] server started, pid ${pid}\n`);
   io.stdout(`[larness] web ${webUrl}\n`);
   io.stdout(`[larness] logs ${daemonLogPath(dataDir)}\n`);

@@ -153,7 +153,7 @@ describe("startServer", () => {
       setMeta(
         opened.db,
         "init_pending",
-        JSON.stringify({ version: 1, config: testConfig({ server: { port } }) }),
+        JSON.stringify({ version: 2, config: testConfig({ server: { port } }) }),
       );
       opened.close();
       await writeFile(path.join(dir, "config.json"), "interrupted invalid config");

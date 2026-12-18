@@ -6,6 +6,7 @@ import {
   GitDiffQuerySchema,
   GitLogQuerySchema,
   GitRemoteActionRequestSchema,
+  IDLE_TTL_MINUTES,
 } from "@larness/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -21,7 +22,7 @@ const ProjectParams = z.object({ id: z.string().min(1).max(128) }).strict();
 export function registerGitRoutes(app: FastifyInstance, deps: AppServices, git: GitManager): void {
   const client = (request: FastifyRequest) => {
     const session = resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
-      idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
     });
     if (!session) throw new HttpError("UNAUTHENTICATED", "Client session expired");
     return session.id;

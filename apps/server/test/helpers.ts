@@ -6,14 +6,12 @@ import { Writable } from "node:stream";
 import {
   type AgentConfig,
   type AppConfig,
-  type AuthConfig,
   type CleanupConfig,
   DEFAULT_APP_CONFIG,
   type LoggingConfig,
   type PreviewConfig,
   type ServerConfig,
   type UpdatesConfig,
-  type WebAuthnConfig,
 } from "@larness/shared";
 
 export async function makeTempDir(): Promise<string> {
@@ -48,8 +46,6 @@ export async function writeConfig(
 export interface TestConfigOverrides {
   version?: 1;
   server?: Partial<ServerConfig>;
-  auth?: Partial<AuthConfig>;
-  webauthn?: Partial<WebAuthnConfig>;
   logging?: Partial<LoggingConfig>;
   updates?: Partial<UpdatesConfig>;
   preview?: Partial<PreviewConfig>;
@@ -62,8 +58,6 @@ export function testConfig(overrides: TestConfigOverrides = {}): AppConfig {
   return {
     version: overrides.version ?? base.version,
     server: { ...base.server, ...overrides.server },
-    auth: { ...base.auth, ...overrides.auth },
-    webauthn: { ...base.webauthn, ...overrides.webauthn },
     logging: { ...base.logging, ...overrides.logging },
     updates: { ...base.updates, ...overrides.updates },
     preview: { ...base.preview, ...overrides.preview },

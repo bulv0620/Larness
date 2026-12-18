@@ -3,45 +3,49 @@ import { runInitWizard } from "../../src/tui/init-flow.js";
 import { NavigationCancelled } from "../../src/tui/terminal.js";
 import { testConfig } from "../helpers.js";
 
-const result = { origin: "https://custom.example", rpId: "custom.example", restartRequired: false };
+const result = { origin: "http://localhost:3210", rpId: "localhost", restartRequired: false };
 function prompts(advanced = false) {
   return {
     advanced: vi.fn(async () => advanced),
     host: vi.fn(async () => "127.0.0.1"),
     port: vi.fn(async () => "3210"),
-    publicUrl: vi.fn(async () => "https://custom.example"),
-    confirm: vi.fn(async () => true),
+    confirm: vi.fn(async (_summary: string) => true),
     notify: vi.fn(),
   };
 }
 
 describe("initialization settings", () => {
-  it("uses effective defaults without password, network or update-channel questions", async () => {
+  it("uses effective defaults without password, proxy, domain or update-channel questions", async () => {
     const ask = prompts();
     const apply = vi.fn(async () => result);
     await runInitWizard(ask, apply, {
-      config: testConfig({ server: { publicUrl: result.origin } }),
+      config: testConfig({ server: { host: "127.0.0.1", port: 3210 } }),
     });
     expect(apply).toHaveBeenCalledWith({});
     expect(ask.host).not.toHaveBeenCalled();
     expect(ask.port).not.toHaveBeenCalled();
-    expect(ask.publicUrl).not.toHaveBeenCalled();
-    expect(ask.confirm).toHaveBeenCalledWith(expect.stringContaining(result.origin));
+    const summary = ask.confirm.mock.calls[0]?.[0] ?? "";
+    expect(summary).toContain("监听: 127.0.0.1:3210");
+    expect(summary).toContain("浏览器访问地址: http://localhost:3210");
+    expect(summary).not.toContain("RP ID");
+    expect(summary).not.toContain("Passkey");
   });
 
-  it("only persists explicit advanced changes and keeps an existing origin without a dev-specific patch", async () => {
+  it("only persists explicit advanced changes", async () => {
     const ask = prompts(true);
     ask.port.mockResolvedValue("4000");
     const apply = vi.fn(async () => result);
     await runInitWizard(ask, apply, {
-      config: testConfig({ server: { publicUrl: result.origin } }),
+      config: testConfig({ server: { host: "127.0.0.1", port: 3210 } }),
     });
     expect(apply).toHaveBeenCalledWith({ port: 4000 });
-    const devApply = vi.fn(async () => result);
-    await runInitWizard(prompts(), devApply, {
-      config: testConfig({ server: { publicUrl: "http://localhost:5173" } }),
+
+    const same = prompts(true);
+    const sameApply = vi.fn(async () => result);
+    await runInitWizard(same, sameApply, {
+      config: testConfig({ server: { host: "127.0.0.1", port: 3210 } }),
     });
-    expect(devApply).toHaveBeenCalledWith({});
+    expect(sameApply).toHaveBeenCalledWith({});
   });
 
   it("rejects changing a field controlled by environment without applying", async () => {
@@ -50,7 +54,7 @@ describe("initialization settings", () => {
     const apply = vi.fn(async () => result);
     await expect(
       runInitWizard(ask, apply, {
-        config: testConfig({ server: { publicUrl: result.origin } }),
+        config: testConfig({ server: { host: "127.0.0.1", port: 3210 } }),
         env: { LARNESS_PORT: "3210" },
         maxAttempts: 1,
       }),
@@ -63,7 +67,7 @@ describe("initialization settings", () => {
     ask.port.mockRejectedValueOnce(new NavigationCancelled()).mockResolvedValue("3210");
     const apply = vi.fn(async () => result);
     await runInitWizard(ask, apply, {
-      config: testConfig({ server: { publicUrl: result.origin } }),
+      config: testConfig({ server: { host: "127.0.0.1", port: 3210 } }),
     });
     expect(ask.host).toHaveBeenCalledTimes(2);
     expect(apply).toHaveBeenCalledTimes(1);

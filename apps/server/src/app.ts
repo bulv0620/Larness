@@ -1,5 +1,5 @@
 import cookie from "@fastify/cookie";
-import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import { type AppConfig, IDLE_TTL_MINUTES, type WebAuthnRuntime } from "@larness/shared";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 import { registerApprovalRoutes } from "./api/approvals.js";
 import { registerAuthRoutes } from "./api/auth.js";
@@ -97,12 +97,11 @@ export interface CreateAppOptions {
 
 export function createApp(options: CreateAppOptions = {}): FastifyInstance {
   const startedAt = options.startedAt ?? Date.now();
-  const trustedProxies = options.services?.config.server.trustedProxies ?? [];
 
   const app = Fastify({
     ...(options.logger ? { loggerInstance: options.logger } : { logger: false }),
     requestIdHeader: false,
-    trustProxy: trustedProxies.length > 0 ? trustedProxies : false,
+    trustProxy: false,
     genReqId: (request) => resolveRequestId(request.headers["x-request-id"]),
   });
 
@@ -145,7 +144,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
         dataDir: options.services.dataDir,
         events: resourceEvents,
         secretStore: options.services.secretStore,
-        idleTtlMinutes: options.services.config.auth.idleTtlMinutes,
+        idleTtlMinutes: IDLE_TTL_MINUTES,
       });
     const git = options.services.git ?? new GitManager({ db: options.services.db });
     const serviceManager =
@@ -161,7 +160,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
         dataDir: options.services.dataDir,
         events: resourceEvents,
         secretStore: options.services.secretStore,
-        idleTtlMinutes: options.services.config.auth.idleTtlMinutes,
+        idleTtlMinutes: IDLE_TTL_MINUTES,
       });
     const fileWatches = new FileWatchManager({
       db: options.services.db,
@@ -209,7 +208,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
     ) {
       registerServiceOpsRoutes(app, {
         db: options.services.db,
-        idleTtlMinutes: options.services.config.auth.idleTtlMinutes,
+        idleTtlMinutes: IDLE_TTL_MINUTES,
         deployments,
         authorizations: options.services.deploymentAuthorizations,
         serviceOps: options.services.serviceOps,
@@ -254,7 +253,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
       origin: services.webAuthn.origin,
       resolveSession: (request) =>
         resolveActiveSession(services.db, request.cookies.larness_session ?? "", {
-          idleTtlMinutes: services.config.auth.idleTtlMinutes,
+          idleTtlMinutes: IDLE_TTL_MINUTES,
         }),
       auditReject: (code) => {
         const now = Date.now();

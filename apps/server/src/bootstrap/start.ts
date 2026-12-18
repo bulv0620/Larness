@@ -9,7 +9,7 @@ import {
   createGlmProvider,
   ProviderError,
 } from "@larness/agent";
-import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import { type AppConfig, IDLE_TTL_MINUTES, type WebAuthnRuntime } from "@larness/shared";
 import type { FastifyInstance } from "fastify";
 import type { DestinationStream, Logger } from "pino";
 import { createApp } from "../app.js";
@@ -391,7 +391,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
       dataDir,
       events: resourceEvents,
       secretStore,
-      idleTtlMinutes: loaded.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
       environment: () => pm2CommandEnvironment(pm2Global, dataDir),
     });
     commandManager = commands;
@@ -420,7 +420,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
       db: opened.db,
       dataDir,
       secretStore,
-      idleTtlMinutes: loaded.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
       onEvent: publishLifecycleEvent,
     });
     processManager = processes;
@@ -433,7 +433,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
           services,
           processes,
           events: resourceEvents,
-          idleTtlMinutes: loaded.config.auth.idleTtlMinutes,
+          idleTtlMinutes: IDLE_TTL_MINUTES,
           port: loaded.config.preview.port,
         });
         await previews.start();
@@ -447,7 +447,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
       dataDir,
       events: resourceEvents,
       secretStore,
-      idleTtlMinutes: loaded.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
     });
     terminalManager = terminals;
     await terminals.recover();

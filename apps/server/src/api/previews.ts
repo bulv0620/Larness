@@ -1,5 +1,5 @@
 import { FileManagerError } from "@larness/resources";
-import { ProcessIdSchema, ServiceIdSchema } from "@larness/shared";
+import { IDLE_TTL_MINUTES, ProcessIdSchema, ServiceIdSchema } from "@larness/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppServices } from "../app.js";
@@ -29,7 +29,7 @@ export function registerPreviewRoutes(
 ): void {
   const session = (request: FastifyRequest) => {
     const active = resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
-      idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
     });
     if (!active) throw new HttpError("UNAUTHENTICATED", "Client session expired");
     return active;

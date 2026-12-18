@@ -24,7 +24,6 @@ async function startInitialized(dir: string) {
   await client.request("init.apply", {
     host: "127.0.0.1",
     port,
-    publicUrl: null,
     channel: "stable",
   });
 
@@ -147,43 +146,28 @@ describe("security guard", () => {
     });
   });
 
-  it("uses trusted proxy headers only when the proxy address is trusted", async () => {
+  it("does not trust forwarded headers to turn a remote plaintext request into loopback or HTTPS", async () => {
     await withTempDir(async (dir) => {
       const port = await getFreePort();
-      await writeConfig(
-        dir,
-        testConfig({
-          server: { port, trustedProxies: ["127.0.0.1"] },
-        }),
-      );
+      await writeConfig(dir, testConfig({ server: { port } }));
       const running = await startServer({
         env: { LARNESS_DATA_DIR: dir, LARNESS_PORT: String(port) },
         logDestination: createLogSink().stream,
       });
 
       try {
-        const plaintext = await running.app.inject({
+        const forged = await running.app.inject({
           method: "GET",
           url: "/api/bootstrap",
-          remoteAddress: "127.0.0.1",
+          remoteAddress: "203.0.113.10",
           headers: {
-            "x-forwarded-for": "203.0.113.10",
-            "x-forwarded-proto": "http",
-          },
-        });
-        expect(plaintext.statusCode).toBe(403);
-        expect(plaintext.json()).toMatchObject({ error: { code: "HTTPS_REQUIRED" } });
-
-        const https = await running.app.inject({
-          method: "GET",
-          url: "/api/bootstrap",
-          remoteAddress: "127.0.0.1",
-          headers: {
-            "x-forwarded-for": "203.0.113.10",
+            "x-forwarded-for": "127.0.0.1",
             "x-forwarded-proto": "https",
+            "x-forwarded-host": `localhost:${port}`,
           },
         });
-        expect(https.statusCode).toBe(200);
+        expect(forged.statusCode).toBe(403);
+        expect(forged.json()).toMatchObject({ error: { code: "HTTPS_REQUIRED" } });
       } finally {
         await running.shutdown("test");
       }

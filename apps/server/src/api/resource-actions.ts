@@ -1,5 +1,5 @@
 import { FileManagerError, GitError } from "@larness/resources";
-import { GitActionDecisionSchema } from "@larness/shared";
+import { GitActionDecisionSchema, IDLE_TTL_MINUTES } from "@larness/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -22,7 +22,7 @@ export function registerResourceActionRoutes(
 ): void {
   const client = (request: FastifyRequest) => {
     const session = resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
-      idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
     });
     if (!session) throw new HttpError("UNAUTHENTICATED", "Client session expired");
     return session.id;

@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-当前没有进行中任务。[151 管理面只配置 host 和 port](specs/151-access-config/spec.md) 已就绪，下一项为 [ACC-1](specs/151-access-config/tasks.md)。工作 Agent 逐项实施，交接后按[验收表](specs/151-access-config/acceptance.md)独立复核。
+当前没有进行中任务。[151 管理面只配置 host 和 port](specs/151-access-config/spec.md) 进行中，ACC-1 已收口，下一项为 ACC-2（入口分类及传输策略测试）。工作 Agent 逐项实施，交接后按[验收表](specs/151-access-config/acceptance.md)独立复核。
 
 ## 阻塞与待确认
 

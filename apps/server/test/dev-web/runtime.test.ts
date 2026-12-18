@@ -29,8 +29,9 @@ it("starts the real managed dev at its configured address, initializes without r
         client.close();
       }
       const config = JSON.parse(await readFile(path.join(dir, "config.json"), "utf8"));
-      expect(config.server.publicUrl).toBeNull();
-      expect(config.server.port).toBe(port);
+      expect(config.server).toEqual({ host: "127.0.0.1", port });
+      expect(config).not.toHaveProperty("auth");
+      expect(config).not.toHaveProperty("webauthn");
     } finally {
       await runtime?.stop();
       for (const key of Object.keys(process.env))
@@ -60,8 +61,7 @@ it("keeps an environment port out of first-init persisted defaults and aborts st
         client.close();
       }
       const config = JSON.parse(await readFile(path.join(dir, "config.json"), "utf8"));
-      expect(config.server.port).toBe(3210);
-      expect(config.server.publicUrl).toBeNull();
+      expect(config.server).toEqual({ host: "127.0.0.1", port: 3210 });
       await runtime.stop();
       runtime = undefined;
       const abort = new AbortController();

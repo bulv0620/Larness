@@ -6,6 +6,7 @@ import {
   type CommandOutputEvent,
   CommandSubscriptionSchema,
   FileSubscriptionSchema,
+  IDLE_TTL_MINUTES,
   type MemoryChangedPayload,
   type ServerEvent,
   ServiceOpsSubscriptionSchema,
@@ -116,7 +117,7 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
             });
           }
 
-          if (!transportAllowed(request, deps.config.auth)) {
+          if (!transportAllowed(request)) {
             return reply.code(403).send({
               error: {
                 code: "HTTPS_REQUIRED",
@@ -131,7 +132,7 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
             readCookie(request.headers.cookie, SESSION_COOKIE),
             {
               now: deps.now?.(),
-              idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+              idleTtlMinutes: IDLE_TTL_MINUTES,
             },
           );
 
@@ -154,7 +155,7 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
           request.clientSession ??
           resolveActiveSession(deps.db, readCookie(request.headers.cookie, SESSION_COOKIE), {
             now: deps.now?.(),
-            idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+            idleTtlMinutes: IDLE_TTL_MINUTES,
           });
 
         if (session === null) {
@@ -174,7 +175,7 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
             return (
               resolveActiveSession(deps.db, sessionToken, {
                 now: deps.now?.(),
-                idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+                idleTtlMinutes: IDLE_TTL_MINUTES,
               }) !== null
             );
           } catch {

@@ -52,7 +52,6 @@ describe("IPC init integration", () => {
         const result = await client.request("init.apply", {
           host: "127.0.0.1",
           port,
-          publicUrl: null,
           channel: "stable",
         });
 
@@ -97,12 +96,12 @@ describe("IPC init integration", () => {
           expect(info.mode & 0o777).toBe(0o600);
         }
 
-        const config = JSON.parse(await readFile(file, "utf8")) as {
-          server: { port: number };
-          webauthn: { rpId: string };
+        const config = JSON.parse(await readFile(file, "utf8")) as Record<string, unknown> & {
+          server: { host: string; port: number };
         };
-        expect(config.server.port).toBe(port);
-        expect(config.webauthn.rpId).toBe("localhost");
+        expect(config.server).toEqual({ host: "127.0.0.1", port });
+        expect(config).not.toHaveProperty("auth");
+        expect(config).not.toHaveProperty("webauthn");
       } finally {
         client.close();
         await running.shutdown("test");

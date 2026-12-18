@@ -42,44 +42,29 @@ function prompts(overrides: Partial<InitPrompts> = {}): InitPrompts {
     advanced: async () => true,
     host: async () => "127.0.0.1",
     port: async () => "3210",
-    publicUrl: async () => "",
     confirm: async () => true,
     ...overrides,
   };
 }
 
 describe("TUI init wizard", () => {
-  it("builds an init request with a canonical origin preview", () => {
+  it("builds an init request with only host and port", () => {
     const request = buildInitRequest({
-      host: "127.0.0.1",
+      host: "0.0.0.0",
       port: "3210",
-      publicUrl: "https://larness.example.com",
     });
 
-    expect(request.params).toMatchObject({
-      host: "127.0.0.1",
-      port: 3210,
-      publicUrl: "https://larness.example.com",
-    });
-    expect(request.origin).toBe("https://larness.example.com");
-    expect(request.rpId).toBe("larness.example.com");
+    expect(request.params).toEqual({ host: "0.0.0.0", port: 3210 });
+    expect(request.params).not.toHaveProperty("publicUrl");
+    expect(request.origin).toBe("http://localhost:3210");
+    expect(request.rpId).toBe("localhost");
     expect(request.passkeyEnabled).toBe(true);
     expect(request.warning).toBeNull();
-
-    const remote = buildInitRequest({
-      host: "127.0.0.1",
-      port: "3210",
-      publicUrl: "http://192.168.1.10:3210",
-    });
-    expect(remote.passkeyEnabled).toBe(false);
-    expect(remote.warning).toContain("Passkey 不可用");
   });
 
   it("rejects invalid hosts and ports", () => {
-    expect(() => buildInitRequest({ host: "", port: "3210", publicUrl: "" })).toThrow(TuiError);
-    expect(() => buildInitRequest({ host: "127.0.0.1", port: "70000", publicUrl: "" })).toThrow(
-      /端口/,
-    );
+    expect(() => buildInitRequest({ host: "", port: "3210" })).toThrow(TuiError);
+    expect(() => buildInitRequest({ host: "127.0.0.1", port: "70000" })).toThrow(/端口/);
   });
 
   it("applies the collected answers through the IPC callback", async () => {

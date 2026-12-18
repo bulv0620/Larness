@@ -65,13 +65,6 @@ function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
   return parsed.data;
 }
 
-function secureCookie(config: AppConfig): boolean {
-  return (
-    config.webauthn.origin.startsWith("https://") ||
-    config.server.publicUrl?.startsWith("https://") === true
-  );
-}
-
 function setSessionCookie(
   reply: FastifyReply,
   deps: PairingApiDeps,
@@ -81,7 +74,7 @@ function setSessionCookie(
   reply.setCookie(
     SESSION_COOKIE,
     token,
-    sessionCookieOptions(deps.config, expiresAt, deps.now?.()),
+    sessionCookieOptions(deps.webAuthn.origin.startsWith("https://"), expiresAt, deps.now?.()),
   );
 }
 
@@ -94,7 +87,7 @@ function setEnrollmentCookie(
   reply.setCookie(ENROLLMENT_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: secureCookie(deps.config),
+    secure: deps.webAuthn.origin.startsWith("https://"),
     path: "/api/webauthn/registration",
     maxAge: Math.max(1, Math.floor((expiresAt - (deps.now?.() ?? Date.now())) / 1_000)),
   });

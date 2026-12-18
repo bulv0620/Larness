@@ -1,4 +1,3 @@
-import type { AppConfig } from "@larness/shared";
 import type { DbExecutor } from "../db/client.js";
 import {
   createBrowserSession,
@@ -75,7 +74,7 @@ export function resolveActiveSession(
 }
 
 export function sessionCookieOptions(
-  config: AppConfig,
+  secure: boolean,
   expiresAt: number,
   now = Date.now(),
 ): {
@@ -85,10 +84,6 @@ export function sessionCookieOptions(
   path: string;
   maxAge: number;
 } {
-  const secure =
-    config.webauthn.origin.startsWith("https://") ||
-    config.server.publicUrl?.startsWith("https://") === true;
-
   return {
     httpOnly: true,
     sameSite: "lax",

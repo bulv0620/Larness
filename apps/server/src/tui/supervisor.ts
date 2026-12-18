@@ -39,7 +39,6 @@ function originPort(origin: string): number {
 export function resolveWebUrl(options: {
   dev: boolean;
   serverPort: number;
-  publicUrl: string | null;
   canonicalOrigin: string;
 }): string {
   const localUrl = `http://localhost:${options.serverPort}`;
@@ -52,7 +51,7 @@ export function resolveWebUrl(options: {
   ) {
     throw new EntryConfigError(options.canonicalOrigin, options.serverPort);
   }
-  return options.publicUrl ?? localUrl;
+  return localUrl;
 }
 
 export interface ManagedCommands {
@@ -255,7 +254,6 @@ export async function startManagedRuntime(
   const webUrl = resolveWebUrl({
     dev: options.dev,
     serverPort: port,
-    publicUrl: loaded.config.server.publicUrl,
     canonicalOrigin,
   });
   if (await httpOk(`${localBase}/api/health`))

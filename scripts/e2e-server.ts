@@ -22,7 +22,6 @@ writeFileSync(
   { mode: 0o600 },
 );
 const port = Number(process.env.LARNESS_E2E_PORT ?? 3210);
-const publicUrl = process.env.LARNESS_E2E_PUBLIC_URL ?? "http://localhost:5173";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const resultsDir = path.join(root, "test-results");
@@ -421,7 +420,6 @@ running = await startServer({
   env: {
     LARNESS_DATA_DIR: dataDir,
     LARNESS_PORT: String(port),
-    LARNESS_PUBLIC_URL: publicUrl,
     LARNESS_LOG_LEVEL: "warn",
   },
   logDestination: process.stderr,
@@ -473,7 +471,6 @@ try {
   await client.request("init.apply", {
     host: "127.0.0.1",
     port,
-    publicUrl,
     channel: "stable",
   });
 } finally {

@@ -1,4 +1,9 @@
-import { type AppConfig, ERROR_HTTP_STATUS, type WebAuthnRuntime } from "@larness/shared";
+import {
+  type AppConfig,
+  ERROR_HTTP_STATUS,
+  IDLE_TTL_MINUTES,
+  type WebAuthnRuntime,
+} from "@larness/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { APP_CSP } from "../api/static.js";
 import { verifyCsrfToken } from "../auth/csrf.js";
@@ -161,7 +166,7 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
       throw new HttpError("ORIGIN_INVALID", "Host is not allowed");
     }
 
-    if (!transportAllowed(request, deps.config.auth)) {
+    if (!transportAllowed(request)) {
       throw new HttpError("HTTPS_REQUIRED", "HTTPS is required for remote access");
     }
 
@@ -213,7 +218,7 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
     const timestamp = now();
     const session = resolveActiveSession(deps.db, token, {
       now: timestamp,
-      idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
     });
 
     if (session === null) {

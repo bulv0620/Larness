@@ -57,7 +57,6 @@ export async function startAuthorizedServer(
   await client.request("init.apply", {
     host: "127.0.0.1",
     port,
-    publicUrl: null,
     channel: "stable",
   });
 

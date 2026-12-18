@@ -120,7 +120,7 @@ describe("runDoctor", () => {
   it("fails the config check when config.json is invalid", async () => {
     await withTempDir(async (dir) => {
       await mkdir(path.join(dir, "data"), { recursive: true, mode: 0o700 });
-      await writeConfig(path.join(dir, "data"), { version: 1 });
+      await writeConfig(path.join(dir, "data"), { server: { port: 70000 } });
 
       const report = await runDoctor({
         dataDir: path.join(dir, "data"),

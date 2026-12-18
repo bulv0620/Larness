@@ -1,4 +1,4 @@
-import { ProcessIdSchema, ProcessOutputQuerySchema } from "@larness/shared";
+import { IDLE_TTL_MINUTES, ProcessIdSchema, ProcessOutputQuerySchema } from "@larness/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppServices } from "../app.js";
@@ -22,7 +22,7 @@ export function registerProcessRoutes(
 ): void {
   const client = (request: FastifyRequest) => {
     const session = resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
-      idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
     });
     if (!session) throw new HttpError("UNAUTHENTICATED", "Client session expired");
     return session.id;
