@@ -132,6 +132,12 @@ function requireEnrollment(
   return enrollment;
 }
 
+function assertEnrollmentOrigin(enrollment: DeviceRequestRow, origin: string | null): void {
+  if (origin === null || enrollment.clientOrigin !== origin) {
+    throw new WebAuthnError("ORIGIN_INVALID", "enrollment does not belong to this origin");
+  }
+}
+
 function readReportedCounter(response: AuthenticationResponseJSON): number | null {
   const encoded = response.response.authenticatorData;
 
@@ -190,14 +196,16 @@ function auditFailure(
 
 export async function registrationOptions(
   options: WebAuthnServiceOptions,
-  input: { origin: string | null; enrollmentToken: string },
+  input: { origin: string | null; enrollmentToken: string; webAuthn?: WebAuthnRuntime },
 ): Promise<RegistrationOptionsResult> {
   requireInitialized(options);
-  assertWebAuthnConfigured(options.webAuthn);
-  assertCanonicalOrigin(options.webAuthn, input.origin);
+  const webAuthn = input.webAuthn ?? options.webAuthn;
+  assertWebAuthnConfigured(webAuthn);
+  assertCanonicalOrigin(webAuthn, input.origin);
 
   const now = nowOf(options);
   const enrollment = requireEnrollment(options, input.enrollmentToken, now);
+  assertEnrollmentOrigin(enrollment, input.origin);
   const instanceId = getMeta(options.db, "instance_id") ?? "larness-instance";
   const identity = passkeyUserIdentity({
     instanceId,
@@ -207,8 +215,8 @@ export async function registrationOptions(
 
   const challenge = generateOpaqueToken();
   const optionsJSON = await generateRegistrationOptions({
-    rpName: options.webAuthn.rpName,
-    rpID: options.webAuthn.rpId,
+    rpName: webAuthn.rpName,
+    rpID: webAuthn.rpId,
     userID: identity.userId,
     userName: identity.userName,
     userDisplayName: identity.userDisplayName,
@@ -229,7 +237,7 @@ export async function registrationOptions(
     type: "registration",
     challenge: optionsJSON.challenge,
     requestId: enrollment.id,
-    origin: options.webAuthn.origin,
+    origin: webAuthn.origin,
     createdAt: now,
     expiresAt: now + CHALLENGE_TTL_MS,
   });
@@ -244,20 +252,23 @@ export async function verifyRegistration(
     enrollmentToken: string;
     challengeId: string;
     response: RegistrationResponseJSON;
+    webAuthn?: WebAuthnRuntime;
   },
 ): Promise<WebAuthnSession> {
   requireInitialized(options);
-  assertWebAuthnConfigured(options.webAuthn);
-  assertCanonicalOrigin(options.webAuthn, input.origin);
+  const webAuthn = input.webAuthn ?? options.webAuthn;
+  assertWebAuthnConfigured(webAuthn);
+  assertCanonicalOrigin(webAuthn, input.origin);
 
   const now = nowOf(options);
   const enrollment = requireEnrollment(options, input.enrollmentToken, now);
+  assertEnrollmentOrigin(enrollment, input.origin);
   const challenge = getChallenge(options.db, input.challengeId);
 
   if (
     challenge === null ||
     challenge.type !== "registration" ||
-    challenge.origin !== options.webAuthn.origin ||
+    challenge.origin !== webAuthn.origin ||
     challenge.expiresAt <= now
   ) {
     throw new WebAuthnError("CHALLENGE_EXPIRED", "registration challenge expired");
@@ -277,8 +288,8 @@ export async function verifyRegistration(
     verification = await verifyRegistrationResponse({
       response: input.response,
       expectedChallenge: challenge.challenge,
-      expectedOrigin: options.webAuthn.origin,
-      expectedRPID: options.webAuthn.rpId,
+      expectedOrigin: webAuthn.origin,
+      expectedRPID: webAuthn.rpId,
       requireUserVerification: true,
     });
   } catch {
@@ -316,7 +327,7 @@ export async function verifyRegistration(
         deviceId: device.id,
         credentialId: info.credential.id,
         publicKey: isoBase64URL.fromBuffer(info.credential.publicKey),
-        rpId: options.webAuthn.rpId,
+        rpId: webAuthn.rpId,
         counter: info.credential.counter,
         transportsJson: JSON.stringify(info.credential.transports ?? []),
         aaguid: info.aaguid,
@@ -336,7 +347,7 @@ export async function verifyRegistration(
         now,
         ttlMinutes: SESSION_TTL_MINUTES,
         deviceId: device.id,
-        origin: options.webAuthn.origin,
+        origin: webAuthn.origin,
         userAgent: enrollment.userAgent ?? undefined,
       });
 
@@ -382,16 +393,17 @@ export async function verifyRegistration(
 
 export async function authenticationOptions(
   options: WebAuthnServiceOptions,
-  input: { origin: string | null },
+  input: { origin: string | null; webAuthn?: WebAuthnRuntime },
 ): Promise<AuthenticationOptionsResult> {
   requireInitialized(options);
-  assertWebAuthnConfigured(options.webAuthn);
-  assertCanonicalOrigin(options.webAuthn, input.origin);
+  const webAuthn = input.webAuthn ?? options.webAuthn;
+  assertWebAuthnConfigured(webAuthn);
+  assertCanonicalOrigin(webAuthn, input.origin);
 
   const now = nowOf(options);
   const challenge = generateOpaqueToken();
   const optionsJSON = await generateAuthenticationOptions({
-    rpID: options.webAuthn.rpId,
+    rpID: webAuthn.rpId,
     allowCredentials: [],
     userVerification: "required",
     timeout: 60_000,
@@ -401,7 +413,7 @@ export async function authenticationOptions(
   const row = createChallenge(options.db, {
     type: "authentication",
     challenge: optionsJSON.challenge,
-    origin: options.webAuthn.origin,
+    origin: webAuthn.origin,
     createdAt: now,
     expiresAt: now + CHALLENGE_TTL_MS,
   });
@@ -411,11 +423,17 @@ export async function authenticationOptions(
 
 export async function verifyAuthentication(
   options: WebAuthnServiceOptions,
-  input: { origin: string | null; challengeId: string; response: AuthenticationResponseJSON },
+  input: {
+    origin: string | null;
+    challengeId: string;
+    response: AuthenticationResponseJSON;
+    webAuthn?: WebAuthnRuntime;
+  },
 ): Promise<WebAuthnSession> {
   requireInitialized(options);
-  assertWebAuthnConfigured(options.webAuthn);
-  assertCanonicalOrigin(options.webAuthn, input.origin);
+  const webAuthn = input.webAuthn ?? options.webAuthn;
+  assertWebAuthnConfigured(webAuthn);
+  assertCanonicalOrigin(webAuthn, input.origin);
 
   const now = nowOf(options);
   const challenge = getChallenge(options.db, input.challengeId);
@@ -423,7 +441,7 @@ export async function verifyAuthentication(
   if (
     challenge === null ||
     challenge.type !== "authentication" ||
-    challenge.origin !== options.webAuthn.origin ||
+    challenge.origin !== webAuthn.origin ||
     challenge.expiresAt <= now
   ) {
     throw new WebAuthnError("CHALLENGE_EXPIRED", "authentication challenge expired");
@@ -442,7 +460,7 @@ export async function verifyAuthentication(
   if (
     credential === null ||
     credential.revokedAt !== null ||
-    credential.rpId !== options.webAuthn.rpId ||
+    credential.rpId !== webAuthn.rpId ||
     device === null ||
     device.revokedAt !== null
   ) {
@@ -466,8 +484,8 @@ export async function verifyAuthentication(
     verification = await verifyAuthenticationResponse({
       response: input.response,
       expectedChallenge: challenge.challenge,
-      expectedOrigin: options.webAuthn.origin,
-      expectedRPID: options.webAuthn.rpId,
+      expectedOrigin: webAuthn.origin,
+      expectedRPID: webAuthn.rpId,
       credential: {
         id: credential.credentialId,
         publicKey: isoBase64URL.toBuffer(credential.publicKey),
@@ -523,7 +541,7 @@ export async function verifyAuthentication(
       now,
       ttlMinutes: SESSION_TTL_MINUTES,
       deviceId: device.id,
-      origin: options.webAuthn.origin,
+      origin: webAuthn.origin,
     });
 
     appendAudit(tx, {

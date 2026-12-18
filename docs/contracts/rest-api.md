@@ -149,7 +149,7 @@
 ```
 
 - `shortCode` 仅用于与 TUI 核对，不是凭据；`pollToken` 只存于浏览器内存。
-- 服务端记录请求 `Origin`（不信任 body），仅 canonical Origin 的申请可选择“始终允许”。
+- 服务端按实际入口记录请求 `Origin`、`accessKind` 与当前 `bindingRevision`（不信任 body）；本机 localhost、回环 IP、RFC 1918 私网 HTTP、已确认 HTTPS 与候选 HTTPS 分别记录。私网 HTTP 与候选域名须本机确认后才可批准；仅 localhost、已确认 HTTPS 和非 IP 候选域名可选择“始终允许”。
 - 速率：每 IP 10 次 / 分钟。
 
 ### GET `/api/pairing/requests/:requestId`
@@ -160,7 +160,7 @@
 { "status": "pending", "expiresAt": 1761900600000 }
 ```
 
-状态：`pending | approved | enrollment_pending | denied | expired | redeemed`。`approved` 时额外返回 `decision: "allow_once" | "trust"`，**不返回配对码**。浏览器看到 `approved` 后显示配对码输入框。
+状态：`pending | approved | enrollment_pending | denied | expired | redeemed`。`approved` 时额外返回 `decision: "allow_once" | "trust"`，**不返回配对码**。浏览器看到 `approved` 后显示配对码输入框。轮询绑定请求来源：携带不匹配的 `Origin` 返回 `NOT_FOUND`。
 
 ### POST `/api/pairing/redeem`
 
@@ -168,7 +168,7 @@
 { "requestId": "pair_…", "code": "7K3M-9Q2X" }
 ```
 
-配对码原子消费；同一码不可再次使用。
+配对码原子消费；同一码不可再次使用。必须携带与申请记录精确一致的 `Origin`，缺失或不匹配返回 `ORIGIN_INVALID`。候选 HTTPS 域名只有在本机确认且配对码成功兑换的同一事务中才写入外部绑定并递增 `bindingRevision`；旧外部来源的连接、会话、未完成申请与挑战同时失效，旧会话在事务提交后通知关闭，失败或取消不改变绑定。原来源的凭据保留，重新确认原来源不会复活旧会话。
 
 **`allow_once`**：成功 `200`，`Set-Cookie: larness_session`：
 
@@ -193,9 +193,9 @@
 }
 ```
 
-申请进入 `enrollment_pending`；完成 Passkey 注册验证后才创建设备、签发会话并标记 `redeemed`。注册失败 / 超时可重试，直到 enrollment 过期；过期需重新配对。
+申请进入 `enrollment_pending`；完成 Passkey 注册验证后才创建设备、签发会话并标记 `redeemed`。注册失败 / 超时可重试，直到 enrollment 过期；过期需重新配对。HTTPS 来源的会话与 enrollment Cookie 必须带 `Secure`；来源隔离、不跨域共享，`allow_once` 只发临时会话，`trust` 仍须 Passkey 注册后才发会话。
 
-失败：`CODE_INVALID`（剩余尝试次数在 `details.attemptsLeft`）、`PAIRING_DENIED`、`PAIRING_EXPIRED`、`RATE_LIMITED`；`trust` 在 WebAuthn 配置无效或申请 Origin 非 canonical 时返回 `WEBAUTHN_NOT_CONFIGURED` / `ORIGIN_INVALID`（TUI 应已隐藏该选项）。
+失败：`CODE_INVALID`（剩余尝试次数在 `details.attemptsLeft`）、`PAIRING_DENIED`、`PAIRING_EXPIRED`、`RATE_LIMITED`、`ORIGIN_INVALID`、`CONFLICT`；`trust` 在私网 HTTP / 回环 IP / IP 来源或 WebAuthn 配置无效时返回 `ORIGIN_INVALID` / `WEBAUTHN_NOT_CONFIGURED`（TUI 应已隐藏该选项）。
 
 ## 5. 认证会话与 Passkey（M0）
 
@@ -223,8 +223,8 @@
 
 ### POST `/api/webauthn/registration/options`
 
-- 需要 `larness_enrollment` Cookie（`trust` 配对兑换后签发，5 分钟），不接受普通会话代替。
-- 校验 Origin；生成一次性 challenge（5 分钟），返回：
+- 需要 `larness_enrollment` Cookie（`trust` 配对兑换后签发，5 分钟），不接受普通会话代替；enrollment 绑定签发来源，跨来源拒绝。
+- 校验 Origin 与当前入口；生成绑定来源的一次性 challenge（5 分钟），RP ID 按已确认入口计算（localhost 或外部 HTTPS 域名，IP / 未确认候选来源不可用），返回：
 
 ```json
 {

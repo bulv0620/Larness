@@ -1,3 +1,4 @@
+import { ACCESS_KINDS, OriginUrlSchema } from "@larness/shared";
 import { z } from "zod";
 
 export const PROTOCOL_VERSION = 1;
@@ -80,10 +81,19 @@ export const PairingListParamsSchema = z
   })
   .strict();
 
+export const AccessConfirmationSchema = z
+  .object({
+    origin: OriginUrlSchema,
+    accessKind: z.enum(ACCESS_KINDS),
+    bindingRevision: z.int().min(0),
+  })
+  .strict();
+
 export const PairingApproveParamsSchema = z
   .object({
     requestId: z.string().min(1).max(128),
     decision: z.enum(["allow_once", "trust"]),
+    accessConfirmation: AccessConfirmationSchema.optional(),
   })
   .strict();
 

@@ -19,6 +19,12 @@ export const ACCESS_KINDS = [
 ] as const;
 export type AccessKind = (typeof ACCESS_KINDS)[number];
 
+export interface AccessConfirmation {
+  origin: string;
+  accessKind: AccessKind;
+  bindingRevision: number;
+}
+
 export function isOriginUrl(value: string): boolean {
   let url: URL;
   try {
@@ -211,7 +217,7 @@ export function serializeConfig(config: AppConfig): string {
   return `${JSON.stringify(AppConfigSchema.parse(config), null, 2)}\n`;
 }
 
-export type WebAuthnDisabledReason = "rp_id_is_ip" | "remote_http";
+export type WebAuthnDisabledReason = "rp_id_is_ip" | "remote_http" | "unconfirmed_origin";
 
 export interface WebAuthnRuntime {
   enabled: boolean;

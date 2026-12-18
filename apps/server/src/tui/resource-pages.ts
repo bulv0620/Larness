@@ -4,6 +4,12 @@ import { IpcClientError } from "../ipc/client.js";
 import { formatPairingCode } from "../pairing/code.js";
 import { disconnected, displayError } from "./page-error.js";
 import {
+  pairingAccessConfirmation,
+  pairingAccessNotice,
+  pairingNeedsAccessConfirmation,
+  pairingSupportsTrust,
+} from "./pairing.js";
+import {
   DevicesSchema,
   OkSchema,
   PairCodeSchema,
@@ -55,13 +61,15 @@ class ResourcePage {
   }
   private choices(): string[] {
     if (this.uncertain || this.pairHandled) return ["返回列表"];
-    return this.pair?.trustAvailable
+    return this.pair !== undefined && pairingSupportsTrust(this.pair)
       ? ["允许本次", "始终允许（注册 Passkey）", "拒绝", "返回"]
       : ["允许本次", "拒绝", "返回"];
   }
   private decision(): "allow_once" | "trust" | "deny" {
     if (this.action === 0) return "allow_once";
-    return this.pair?.trustAvailable && this.action === 1 ? "trust" : "deny";
+    return this.pair !== undefined && pairingSupportsTrust(this.pair) && this.action === 1
+      ? "trust"
+      : "deny";
   }
   private failure(error: unknown, write = false): void {
     if (disconnected(error)) this.fatal = error;
@@ -136,12 +144,23 @@ class ResourcePage {
         : decision === "deny"
           ? "pairing.deny"
           : "pairing.approve";
+    const confirmation =
+      this.kind === "pairing" &&
+      pair !== undefined &&
+      decision !== "deny" &&
+      pairingNeedsAccessConfirmation(pair)
+        ? pairingAccessConfirmation(pair)
+        : undefined;
     const params =
       this.kind === "devices"
         ? { deviceId: device?.id }
         : decision === "deny"
           ? { requestId: pair?.requestId }
-          : { requestId: pair?.requestId, decision };
+          : {
+              requestId: pair?.requestId,
+              decision,
+              ...(confirmation === undefined ? {} : { accessConfirmation: confirmation }),
+            };
     void this.client
       .request(method, params)
       .then((value) => {
@@ -232,6 +251,9 @@ class ResourcePage {
           this.kind === "devices"
             ? `撤销 ${this.device?.label ?? "设备"} 及关联会话？`
             : `确认${this.choices()[this.action] ?? "批准"}申请 ${this.pair?.shortCode ?? ""}？`,
+          ...(this.kind === "pairing" && this.pair !== undefined
+            ? [`来源：${this.pair.clientOrigin ?? "未知"}`, ...pairingAccessNotice(this.pair)]
+            : []),
           "",
           `${this.confirmed ? "  " : "› "}取消`,
           `${this.confirmed ? "› " : "  "}确认`,
@@ -249,6 +271,7 @@ class ResourcePage {
         body: [
           `申请：${pair?.shortCode ?? ""}`,
           `来源：${pair?.clientOrigin ?? "未知"}`,
+          ...(pair ? [`入口：${pair.accessKind}`, ...pairingAccessNotice(pair)] : []),
           `客户端：${pair?.clientLabel ?? "未知"}`,
           `UA：${clipLine(pair?.userAgent ?? "未知", 140)}`,
           `申请时间：${time(pair?.createdAt ?? 0)}`,

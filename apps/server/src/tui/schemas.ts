@@ -1,3 +1,4 @@
+import { ACCESS_KINDS } from "@larness/shared";
 import { z } from "zod";
 
 export const StatusSchema = z.object({
@@ -41,6 +42,9 @@ export const PairingListSchema = z.object({
       decision: z.enum(["allow_once", "trust"]).nullable(),
       clientLabel: z.string().nullable(),
       clientOrigin: z.string().nullable(),
+      accessKind: z.enum(ACCESS_KINDS),
+      currentExternalOrigin: z.string().nullable(),
+      bindingRevision: z.number().int().min(0),
       userAgent: z.string().nullable(),
       createdAt: z.number(),
       expiresAt: z.number(),

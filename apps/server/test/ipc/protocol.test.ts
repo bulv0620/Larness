@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AccessConfirmationSchema,
   errorResponse,
   InitApplyParamsSchema,
   IpcError,
@@ -48,6 +49,52 @@ describe("IPC protocol", () => {
       InitApplyParamsSchema.safeParse({ publicUrl: "https://larness.example.com" }).success,
     ).toBe(false);
     expect(InitApplyParamsSchema.safeParse({ publicUrl: null }).success).toBe(false);
+  });
+
+  it("validates access confirmation objects on pairing approval", () => {
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "https-candidate",
+        bindingRevision: 0,
+      }).success,
+    ).toBe(true);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "https-candidate",
+        bindingRevision: 1,
+      }).success,
+    ).toBe(true);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "lan-http",
+        bindingRevision: -1,
+      }).success,
+    ).toBe(false);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test/path",
+        accessKind: "https-candidate",
+        bindingRevision: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "unknown",
+        bindingRevision: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "https-candidate",
+        bindingRevision: 0,
+        extra: true,
+      }).success,
+    ).toBe(false);
   });
 
   it("accepts an optional shutdown source", () => {

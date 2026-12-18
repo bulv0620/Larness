@@ -67,8 +67,8 @@
 | `system.doctor` | — | `checks[]` | 自检 |
 | `init.status` | — | `initialized, requiredFields` | 初始化状态 |
 | `init.apply` | `host?, port?, channel?` | `ok, origin, rpId, restartRequired` | 仅未初始化；访问配置仅 host / port，空参数沿用配置；不接收密码或 publicUrl；返回本机 origin / RP ID |
-| `pairing.list` | `status?` | `requests[]` | 默认 pending；含 shortCode / Origin / UA / 时间 |
-| `pairing.approve` | `requestId, decision: allow_once\|trust` | `code, expiresAt` | 生成一次性码；`trust` 仅在 WebAuthn 配置有效且申请 Origin 为 canonical 时可用，且需浏览器注册 Passkey |
+| `pairing.list` | `status?` | `requests[]` | 默认 pending；含 shortCode / Origin / accessKind / currentExternalOrigin / bindingRevision / trustAvailable / UA / 时间 |
+| `pairing.approve` | `requestId, decision: allow_once\|trust, accessConfirmation?: {origin, accessKind, bindingRevision}` | `code, expiresAt` | 生成一次性码；私网 HTTP 或候选 HTTPS 域名必须携带与服务端一致的 accessConfirmation；`trust` 仅在来源支持 Passkey 时可用，且需浏览器注册 Passkey |
 | `pairing.deny` | `requestId` | `ok` | 拒绝 |
 | `devices.list` | — | `devices[]` | 含 credential、backup 标志、最后使用、状态 |
 | `devices.revoke` | `deviceId` | `ok` | 事务作废 credential + 设备 + 会话 + WS |
@@ -139,7 +139,7 @@
 
 - 实现范围：`hello`、`system.status`、`system.doctor`、`init.status`、`init.apply`、`pairing.list/approve/deny`、`devices.list/revoke`、`sessions.list/revoke`、`logs.tail`、`audit.tail`、`server.shutdown`。
 - `system.status` 实际返回 `running`、`db {ok, schemaVersion, initialized}`、`ipc {ok, clients}`、`sessions {online, pendingPairings}` 与 `warnings[]`；`system.doctor` 返回 `{version, dataDir, checks[]}`。
-- `pairing.list` 返回 `{ requests[] }`，每项含 `requestId / shortCode / status / decision / clientLabel / clientOrigin / userAgent / createdAt / expiresAt / trustAvailable`；`trustAvailable` 表示 WebAuthn 有效且申请 Origin 为 canonical。
+- `pairing.list` 返回 `{ requests[] }`，每项含 `requestId / shortCode / status / decision / clientLabel / clientOrigin / accessKind / currentExternalOrigin / bindingRevision / userAgent / createdAt / expiresAt / trustAvailable`；`trustAvailable` 按当前来源的 Passkey 能力与绑定版本计算，私网 HTTP / 回环 IP 始终为 false。
 - `pairing.approve` 返回 `{ code, expiresAt }`（`code` 为未格式化的一次性码，仅此一次返回）；`pairing.deny` 返回 `{ ok: true }`。
 - `devices.list` 返回 `{ devices[] }`，每项含 `id / label / createdAt / lastSeenAt / revokedAt / credentials[]`；`devices.revoke` 返回 `{ ok, revokedCredentials, revokedSessions }`。
 - `sessions.list` 返回 `{ sessions[] }`；`sessions.revoke` 返回 `{ ok }` 并在 1 秒内关闭对应 WebSocket。
@@ -175,3 +175,9 @@
 - dev 与打包运行都沿用有效 server.host / server.port；初始化不持久化环境覆盖，也不设置外部来源。dev 本机浏览器地址按 server.port 计算。
 - Vite 目标通过 supervisor/子进程私有控制通道传递，不加入本契约的方法，不进入 system.status Web 地址或数据库。
 - 初始化需要重启时停止全部旧子进程、连接和开发缓存，再用新一代内部目标启动。既有配置保留与发布恢复规则不变。
+
+### 配对来源确认（151 ACC-4）
+
+- `pairing.list` 的 `accessKind` 为 `localhost | loopback-ip | lan-http | https | https-candidate`；`currentExternalOrigin` 为当前已确认外部 HTTPS 来源（无则 null）；`bindingRevision` 为当前非负整数绑定版本。绑定元数据损坏时 `pairing.list` / `pairing.approve` 失败关闭。
+- `pairing.approve` 对 `lan-http` 与 `https-candidate` 必须提供 `accessConfirmation`，其中 `origin / accessKind / bindingRevision` 必须同时匹配申请记录与当前绑定；缺失或不匹配返回 `FORBIDDEN`，版本过期返回 `CONFLICT`。审批仅记录决定与确认，不改变外部绑定；候选来源在配对码成功兑换事务中才写入并递增版本。
+- `trust` 仅支持 localhost、已确认 HTTPS 域名和非 IP 的新 HTTPS 域名（候选）；私网 HTTP、回环 IP 与 IP 来源拒绝始终允许。所有拒绝写入脱敏审计（原因码与请求关联，不含配对码、轮询 Token、Cookie 或挑战）。

@@ -2,6 +2,7 @@ import { type AppConfig, IDLE_TTL_MINUTES, type WebAuthnRuntime } from "@larness
 import type { z } from "zod";
 import { isInitialized } from "../auth/initialized.js";
 import type { Database } from "../db/client.js";
+import { getAccessBinding } from "../db/repositories/access-binding.js";
 import { appendAudit, listRecentAudit } from "../db/repositories/audit.js";
 import { listAllSessions, revokeSession } from "../db/repositories/browser-sessions.js";
 import { countOnlineSessions, countPendingPairings } from "../db/stats.js";
@@ -11,6 +12,7 @@ import { applyInit, InitError } from "../init/service.js";
 import {
   approvePairingRequest,
   denyPairingRequest,
+  isPairingTrustAvailable,
   listPairingRequests,
   PairingError,
   type PairingErrorCode,
@@ -154,6 +156,7 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
 
       case "pairing.list": {
         const params = parseParams(PairingListParamsSchema, request.params);
+        const binding = getAccessBinding(deps.db);
         const requests = listPairingRequests(deps, { status: params.status, now: now() }).map(
           (row) => ({
             requestId: row.id,
@@ -162,13 +165,13 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
             decision: row.decision,
             clientLabel: row.clientLabel,
             clientOrigin: row.clientOrigin,
+            accessKind: row.accessKind,
+            currentExternalOrigin: binding.externalOrigin,
+            bindingRevision: binding.revision,
             userAgent: row.userAgent,
             createdAt: row.createdAt,
             expiresAt: row.expiresAt,
-            trustAvailable:
-              row.status === "pending" &&
-              deps.webAuthn.enabled &&
-              row.clientOrigin === deps.webAuthn.origin,
+            trustAvailable: isPairingTrustAvailable(deps, row, binding),
           }),
         );
 
@@ -182,6 +185,9 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
           const result = approvePairingRequest(deps, {
             requestId: params.requestId,
             decision: params.decision,
+            ...(params.accessConfirmation === undefined
+              ? {}
+              : { accessConfirmation: params.accessConfirmation }),
             now: now(),
           });
           return { code: result.code, expiresAt: result.expiresAt };

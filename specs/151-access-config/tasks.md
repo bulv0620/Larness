@@ -16,7 +16,7 @@
 - [x] **ACC-1**　修改 shared/config、server/bootstrap、init、tui/init-*、tui/main 与初始化脚本。验证 A1、A2、A10 的配置部分。覆盖仅两项 JSON、旧键拒绝及提示、非法输入、环境覆盖和新格式 init_pending 恢复。删除旧参数、旧环境变量及对应兼容逻辑，同步调整旧测试，保留拒绝错误输入和伪造来源的断言。初始化向导与新文件均移除多余访问项。同步 [IPC](../../docs/contracts/ipc.md) 与 [TUI](../../docs/contracts/tui.md) 初始化条款。
 - [x] **ACC-2**　server/security、app 与对应测试。为 A3–A7 定义可复用的入口判定，覆盖真实 socket 对端、RFC 1918 边界、IPv4 映射、端口、Host、Origin、转发链和缺失来源。禁止在授权接线完成前开放候选域名或私网业务访问。
 - [x] **ACC-3**　server/db、auth、webauthn 与 repositories。验证 A8–A11 的升级、数据隔离、事务及回滚。不导入旧文件中的来源或代理列表，保留原域名有效凭据。同步[数据模型](../../docs/contracts/data-model.md)与迁移测试。
-- [ ] **ACC-4**　server/pairing、api/pairing、ipc、tui/pairing、tui/schemas、webauthn。为 A4–A9、A11 接入本机确认、版本比较、兑换事务和 RP 校验。测试 IPC 缺确认信息、过期、重复、并发、错误来源和脱敏审计。更新 IPC、TUI 和 [REST](../../docs/contracts/rest-api.md)。新入口对业务仍默认关闭，等待 ACC-5。
+- [x] **ACC-4**　server/pairing、api/pairing、ipc、tui/pairing、tui/schemas、webauthn。为 A4–A9、A11 接入本机确认、版本比较、兑换事务和 RP 校验。测试 IPC 缺确认信息、过期、重复、并发、错误来源和脱敏审计。更新 IPC、TUI 和 [REST](../../docs/contracts/rest-api.md)。新入口对业务仍默认关闭，等待 ACC-5。
 - [ ] **ACC-5**　server/app、bootstrap、security、auth、api、ws、dev-web 与 Web 认证页面。接通 A3–A11 的真实请求链和断连。替换原来只接受单个 canonical origin 的断言时，保留合法回环正例、错误端口、跨来源、无会话和已撤销反例。同步[运行入口](../../docs/contracts/runtime-entry.md)、[WS](../../docs/contracts/ws-events.md)、REST 和[安全架构](../../docs/architecture/security.md)。
 - [ ] **ACC-6**　apps/web、server/cli、status、doctor、tui、e2e-auth、scripts、README 与安装指南。补齐私网浏览器能力兼容，清理旧向导文案，提供两项配置和同机反代示例。完成 A1–A11 的真实路径，提交[验收表](acceptance.md)和已脱敏的界面证据。交接后由独立验收者决定是否收口。
 
@@ -65,3 +65,11 @@ ACC-6 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项在
 - 绿：`pnpm --filter @larness/server exec vitest run test/db test/auth test/pairing test/webauthn test/updates` 16 个文件 104 项通过；`pnpm check` 退出 0（Biome 898 文件；Web 70 文件 / 522 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 215 文件 / 1259 通过 + 15 跳过）。
 - 覆盖：迁移 `0040_management_access` 前向新增 `app_meta` 绑定键（`access_external_origin` / `access_binding_revision` + CAS 单调版本、损坏失败关闭）、`device_requests.access_kind/binding_revision`、`browser_sessions.origin`、`webauthn_challenges.origin`、`webauthn_credentials.rp_id` 与索引；旧库最小样例升级保留项目 / 会话 / 设备 / 凭据，凭据 `rp_id` 从注册申请来源派生（未知保持 NULL），旧未完成申请过期并清除配对材料，旧会话吊销、旧挑战消费；事务回滚覆盖绑定替换 + 会话/申请失效 + 审计；并发仅一次绑定成功；WebAuthn 挑战按来源校验、凭据按 RP 过滤、会话按来源解析，旧无来源会话不可用。
 - 未跑项：`pnpm build`、真实认证 / 生产 E2E、smoke、PTY、Windows / Ubuntu（ACC-6 完整命令表）；API/TUI 仍沿用过渡期原本机入口，来源绑定与确认流程待 ACC-4/ACC-5 接线。
+
+### ACC-4 本机确认、配对与来源绑定
+
+- 提交：`feat(pairing): require local source confirmation and bind domains on redeem (ACC-4)`。
+- 红：新增 `test/pairing/access-binding.test.ts`、`test/ipc/pairing-access.test.ts`、`test/api/pairing-access.test.ts`、`test/tui/pairing-access.test.ts` 及协议断言时，首次运行暴露确认对象 / 绑定提交 / TUI 确认负载与预期不符（access-binding 2 项、TUI candidate 断言失败），补齐接线后转绿。
+- 绿：`pnpm --filter @larness/server exec vitest run test/api/pairing-access.test.ts test/ipc/pairing-access.test.ts test/pairing test/tui test/api/pairing.test.ts test/api/webauthn.test.ts test/webauthn test/security` 22 个文件 181 项通过；`pnpm check` 退出 0（Biome 902 文件；Web 70 文件 / 522 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 219 文件 / 1275 通过 + 15 跳过）。
+- 覆盖：`pairing.list` 返回 `accessKind / currentExternalOrigin / bindingRevision / trustAvailable`；`pairing.approve` schema 与后端校验 `accessConfirmation`（私网 HTTP / 候选域名缺确认 FORBIDDEN、字段不符 FORBIDDEN、版本过期 CONFLICT、重复 / 并发 CONFLICT、过期 FORBIDDEN）；trust 对私网 HTTP / 回环 IP / IP 拒绝，候选域名仅允许非 IP；候选来源在配对码成功兑换事务中才写入绑定并递增版本，旧来源会话 / 未完成申请 / 挑战同时失效并清除材料，旧会话事件在事务提交后发出；兑换失败 / 错误码 / 错误来源 / 审计写入失败全部回滚且不改变绑定；WebAuthn 使用确认来源 RP ID，旧域名凭据保留且重确认后可登录；TUI 显示明文警示与新旧来源 / 失效影响、隐藏私网 trust、确认默认取消、发送确认对象；REST 同步来源绑定 / Secure Cookie / 轮询来源约束；审计不含配对码、轮询 Token、会话 Token。
+- 未跑项：`pnpm build`、真实认证 / 生产 E2E、smoke、PTY、Windows / Ubuntu（ACC-6 完整命令表）。guard 与业务入口尚未统一接入分类，候选域名 / 私网业务访问保持关闭，等待 ACC-5。

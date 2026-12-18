@@ -1,11 +1,13 @@
 import "@fastify/cookie";
-import { ERROR_HTTP_STATUS } from "@larness/shared";
+import { ERROR_HTTP_STATUS, type WebAuthnRuntime } from "@larness/shared";
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simplewebauthn/server";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { ENROLLMENT_COOKIE, SESSION_COOKIE, sessionCookieOptions } from "../auth/sessions.js";
+import { getAccessBinding } from "../db/repositories/access-binding.js";
 import { HttpError } from "../errors.js";
-import { WebAuthnError } from "../webauthn/rp.js";
+import { classifyOriginEntry } from "../security/access.js";
+import { deriveEntryWebAuthn, WebAuthnError } from "../webauthn/rp.js";
 import {
   authenticationOptions,
   DeviceAdminError,
@@ -71,6 +73,31 @@ function throwWebAuthn(error: unknown): never {
   throw error;
 }
 
+function resolveWebAuthn(deps: WebAuthnApiDeps, origin: string | null): WebAuthnRuntime {
+  if (origin === null || origin.length === 0) {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin is required");
+  }
+  const binding = getAccessBinding(deps.db);
+  const entry = classifyOriginEntry(origin, binding.externalOrigin);
+  if (entry === null) {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin is not a valid access entry");
+  }
+  if (entry.kind === "localhost") {
+    if (entry.origin !== deps.webAuthn.origin) {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the local origin");
+    }
+    return deps.webAuthn;
+  }
+  if (entry.kind === "https") {
+    return deriveEntryWebAuthn({
+      kind: entry.kind,
+      origin: entry.origin,
+      hostname: entry.hostname,
+    });
+  }
+  throw new WebAuthnError("ORIGIN_INVALID", "WebAuthn is not available for this entry");
+}
+
 function sessionBody(session: WebAuthnSession): Record<string, unknown> {
   return {
     clientSessionId: session.sessionId,
@@ -91,26 +118,26 @@ function setSessionCookie(
   reply: FastifyReply,
   deps: WebAuthnApiDeps,
   session: WebAuthnSession,
+  webAuthn: WebAuthnRuntime,
 ): void {
   reply.setCookie(
     SESSION_COOKIE,
     session.token,
-    sessionCookieOptions(
-      deps.webAuthn.origin.startsWith("https://"),
-      session.expiresAt,
-      deps.now?.(),
-    ),
+    sessionCookieOptions(webAuthn.origin.startsWith("https://"), session.expiresAt, deps.now?.()),
   );
 }
 
 export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDeps): void {
   app.post("/api/webauthn/registration/options", async (request) => {
     const enrollmentToken = request.cookies[ENROLLMENT_COOKIE] ?? "";
+    const origin = firstHeader(request.headers.origin);
 
     try {
+      const webAuthn = resolveWebAuthn(deps, origin);
       return await registrationOptions(deps, {
-        origin: firstHeader(request.headers.origin),
+        origin,
         enrollmentToken,
+        webAuthn,
       });
     } catch (error) {
       throwWebAuthn(error);
@@ -120,17 +147,23 @@ export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDe
   app.post("/api/webauthn/registration/verify", async (request, reply) => {
     const body = parseVerifyBody(request.body);
     const enrollmentToken = request.cookies[ENROLLMENT_COOKIE] ?? "";
+    const origin = firstHeader(request.headers.origin);
 
     try {
+      const webAuthn = resolveWebAuthn(deps, origin);
       const session = await verifyRegistration(deps, {
-        origin: firstHeader(request.headers.origin),
+        origin,
         enrollmentToken,
         challengeId: body.challengeId,
         response: body.response as unknown as RegistrationResponseJSON,
+        webAuthn,
       });
 
-      setSessionCookie(reply, deps, session);
-      reply.clearCookie(ENROLLMENT_COOKIE, { path: "/api/webauthn/registration" });
+      setSessionCookie(reply, deps, session, webAuthn);
+      reply.clearCookie(ENROLLMENT_COOKIE, {
+        path: "/api/webauthn/registration",
+        secure: webAuthn.origin.startsWith("https://"),
+      });
       reply.code(201);
       return sessionBody(session);
     } catch (error) {
@@ -139,10 +172,10 @@ export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDe
   });
 
   app.post("/api/webauthn/authentication/options", async (request) => {
+    const origin = firstHeader(request.headers.origin);
     try {
-      return await authenticationOptions(deps, {
-        origin: firstHeader(request.headers.origin),
-      });
+      const webAuthn = resolveWebAuthn(deps, origin);
+      return await authenticationOptions(deps, { origin, webAuthn });
     } catch (error) {
       throwWebAuthn(error);
     }
@@ -150,15 +183,18 @@ export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDe
 
   app.post("/api/webauthn/authentication/verify", async (request, reply) => {
     const body = parseVerifyBody(request.body);
+    const origin = firstHeader(request.headers.origin);
 
     try {
+      const webAuthn = resolveWebAuthn(deps, origin);
       const session = await verifyAuthentication(deps, {
-        origin: firstHeader(request.headers.origin),
+        origin,
         challengeId: body.challengeId,
         response: body.response as unknown as AuthenticationResponseJSON,
+        webAuthn,
       });
 
-      setSessionCookie(reply, deps, session);
+      setSessionCookie(reply, deps, session, webAuthn);
       return sessionBody(session);
     } catch (error) {
       throwWebAuthn(error);

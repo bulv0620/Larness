@@ -1,18 +1,38 @@
-import { type AppConfig, SESSION_TTL_MINUTES, type WebAuthnRuntime } from "@larness/shared";
+import {
+  type AccessConfirmation,
+  type AccessKind,
+  type AppConfig,
+  SESSION_TTL_MINUTES,
+  type WebAuthnRuntime,
+} from "@larness/shared";
 import { csrfTokenFor } from "../auth/csrf.js";
 import { isInitialized } from "../auth/initialized.js";
 import { issueSession } from "../auth/sessions.js";
 import { generateOpaqueToken, hashToken, tokenMatchesHash } from "../auth/tokens.js";
 import type { Database, DbExecutor } from "../db/client.js";
+import {
+  AccessBindingError,
+  getAccessBinding,
+  setAccessBinding,
+} from "../db/repositories/access-binding.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import {
+  listSessionsByOrigin,
+  revokeSessionsByOrigin,
+} from "../db/repositories/browser-sessions.js";
+import {
   createDeviceRequest,
+  expireIncompleteRequestsByOrigin,
   getDeviceRequestById,
   listDeviceRequests,
   updateDeviceRequest,
 } from "../db/repositories/device-requests.js";
+import { invalidateChallengesByOrigin } from "../db/repositories/webauthn-challenges.js";
 import type { DeviceRequestRow, DeviceRequestStatus } from "../db/schema.js";
 import { immediateTransaction } from "../db/transaction.js";
+import { classifyOriginEntry, type AccessKind as EntryAccessKind } from "../security/access.js";
+import { emitSessionRevoked } from "../security/session-events.js";
+import { deriveEntryWebAuthn } from "../webauthn/rp.js";
 import {
   ENROLLMENT_TTL_MS,
   generatePairingCode,
@@ -55,7 +75,8 @@ export interface PairingServiceOptions {
 
 export interface CreatePairingRequestInput {
   clientLabel?: string;
-  clientOrigin: string | null;
+  clientOrigin: string;
+  accessKind?: AccessKind;
   userAgent?: string;
   ip?: string;
   now?: number;
@@ -77,6 +98,7 @@ export interface PairingStatusResult {
 export interface ApprovePairingInput {
   requestId: string;
   decision: "allow_once" | "trust";
+  accessConfirmation?: AccessConfirmation;
   now?: number;
 }
 
@@ -88,7 +110,7 @@ export interface ApprovedPairing {
 export interface RedeemPairingInput {
   requestId: string;
   code: string;
-  origin?: string;
+  origin?: string | null;
   ip?: string;
   userAgent?: string;
   now?: number;
@@ -130,6 +152,87 @@ function requireRequest(db: DbExecutor, requestId: string): DeviceRequestRow {
   return request;
 }
 
+function supportsTrustKind(kind: EntryAccessKind): boolean {
+  return kind === "localhost" || kind === "https" || kind === "https-candidate";
+}
+
+function needsAccessConfirmation(kind: EntryAccessKind): boolean {
+  return kind === "lan-http" || kind === "https-candidate";
+}
+
+function entryWebAuthn(
+  options: PairingServiceOptions,
+  kind: EntryAccessKind,
+  origin: string,
+  hostname: string,
+): WebAuthnRuntime {
+  if (kind === "localhost") {
+    if (origin !== options.webAuthn.origin) {
+      throw new PairingError("ORIGIN_INVALID", "pairing origin is not the configured local origin");
+    }
+    return options.webAuthn;
+  }
+  return deriveEntryWebAuthn({ kind, origin, hostname });
+}
+
+function potentialTrustWebAuthn(
+  options: PairingServiceOptions,
+  kind: EntryAccessKind,
+  origin: string,
+  hostname: string,
+): WebAuthnRuntime {
+  if (kind === "https-candidate") {
+    return deriveEntryWebAuthn({ kind: "https", origin, hostname });
+  }
+  return entryWebAuthn(options, kind, origin, hostname);
+}
+
+function auditDenial(
+  options: PairingServiceOptions,
+  action: string,
+  requestId: string,
+  reason: string,
+  now: number,
+): void {
+  try {
+    appendAudit(options.db, {
+      action,
+      decision: "deny",
+      resourceType: "device_request",
+      resourceId: requestId,
+      details: { reason },
+      now,
+    });
+  } catch {
+    // Preserve the original denial even if audit storage is unavailable.
+  }
+}
+
+function errorReason(error: unknown): string {
+  if (error instanceof PairingError) return error.code;
+  if (error instanceof AccessBindingError) {
+    return error.code === "CONFLICT" ? "CONFLICT" : "ACCESS_BINDING_UNAVAILABLE";
+  }
+  return "INTERNAL";
+}
+
+export function isPairingTrustAvailable(
+  options: PairingServiceOptions,
+  row: DeviceRequestRow,
+  binding: { externalOrigin: string | null; revision: number } = getAccessBinding(options.db),
+): boolean {
+  if (row.status !== "pending") return false;
+  if (row.clientOrigin === null || row.accessKind === null) return false;
+  const entry = classifyOriginEntry(row.clientOrigin, binding.externalOrigin);
+  if (entry === null || entry.kind !== row.accessKind) return false;
+  if (!supportsTrustKind(entry.kind)) return false;
+  try {
+    return potentialTrustWebAuthn(options, entry.kind, entry.origin, entry.hostname).enabled;
+  } catch {
+    return false;
+  }
+}
+
 export function createPairingRequest(
   options: PairingServiceOptions,
   input: CreatePairingRequestInput,
@@ -137,6 +240,14 @@ export function createPairingRequest(
   requireInitialized(options.db);
 
   const now = input.now ?? Date.now();
+  const binding = getAccessBinding(options.db);
+  const entry = classifyOriginEntry(input.clientOrigin, binding.externalOrigin);
+  if (entry === null) {
+    throw new PairingError("ORIGIN_INVALID", "pairing origin is not an allowed entry");
+  }
+  if (input.accessKind !== undefined && input.accessKind !== entry.kind) {
+    throw new PairingError("ORIGIN_INVALID", "pairing origin does not match the entry kind");
+  }
   const pollToken = generateOpaqueToken();
   const pollTokenHash = hashToken(pollToken);
   const expiresAt = now + PAIRING_REQUEST_TTL_MS;
@@ -152,7 +263,9 @@ export function createPairingRequest(
           createdAt: now,
           expiresAt,
           clientLabel: input.clientLabel,
-          clientOrigin: input.clientOrigin ?? undefined,
+          clientOrigin: entry.origin,
+          accessKind: entry.kind,
+          bindingRevision: binding.revision,
           userAgent: input.userAgent,
           ip: input.ip,
         });
@@ -163,8 +276,10 @@ export function createPairingRequest(
           resourceType: "device_request",
           resourceId: row.id,
           details: {
-            origin: input.clientOrigin,
+            origin: entry.origin,
             label: input.clientLabel,
+            accessKind: entry.kind,
+            bindingRevision: binding.revision,
           },
           now,
         });
@@ -185,11 +300,18 @@ export function createPairingRequest(
 
 export function getPairingStatus(
   options: PairingServiceOptions,
-  input: { requestId: string; pollToken: string; now?: number },
+  input: { requestId: string; pollToken: string; origin?: string | null; now?: number },
 ): PairingStatusResult {
   const request = requireRequest(options.db, input.requestId);
 
   if (!tokenMatchesHash(input.pollToken, request.pollTokenHash)) {
+    throw new PairingError("NOT_FOUND", "pairing request not found");
+  }
+  if (
+    input.origin !== undefined &&
+    input.origin !== null &&
+    input.origin !== request.clientOrigin
+  ) {
     throw new PairingError("NOT_FOUND", "pairing request not found");
   }
 
@@ -219,52 +341,109 @@ export function approvePairingRequest(
 ): ApprovedPairing {
   const now = input.now ?? Date.now();
 
-  const outcome = immediateTransaction(options.db, (tx) => {
-    const request = requireRequest(tx, input.requestId);
+  let outcome: { kind: "approved"; code: string; expiresAt: number } | { kind: "expired" };
+  try {
+    outcome = immediateTransaction(options.db, (tx) => {
+      const request = requireRequest(tx, input.requestId);
 
-    if (request.expiresAt <= now) {
-      updateDeviceRequest(tx, request.id, { status: "expired" });
-      return { kind: "expired" as const };
-    }
-
-    if (request.status !== "pending") {
-      throw new PairingError("CONFLICT", "pairing request is no longer pending");
-    }
-
-    if (input.decision === "trust") {
-      if (!options.webAuthn.enabled) {
-        throw new PairingError("WEBAUTHN_NOT_CONFIGURED", "WebAuthn is not configured");
+      if (request.expiresAt <= now) {
+        updateDeviceRequest(tx, request.id, { status: "expired" });
+        return { kind: "expired" as const };
       }
 
-      if (request.clientOrigin === null || request.clientOrigin !== options.webAuthn.origin) {
-        throw new PairingError("ORIGIN_INVALID", "pairing origin cannot use trusted enrollment");
+      if (request.status !== "pending") {
+        throw new PairingError("CONFLICT", "pairing request is no longer pending");
       }
+
+      const binding = getAccessBinding(tx);
+      const kind = request.accessKind;
+      const origin = request.clientOrigin;
+      if (kind === null || origin === null) {
+        throw new PairingError("ORIGIN_INVALID", "pairing request entry is not recorded");
+      }
+      const entry = classifyOriginEntry(origin, binding.externalOrigin);
+      if (entry === null || entry.kind !== kind) {
+        throw new PairingError("ORIGIN_INVALID", "pairing origin is no longer valid");
+      }
+      if (request.bindingRevision === null) {
+        throw new PairingError("CONFLICT", "pairing request has no binding revision");
+      }
+
+      const needsConfirmation = needsAccessConfirmation(kind);
+      const confirmation = input.accessConfirmation;
+      if (confirmation === undefined) {
+        if (needsConfirmation) {
+          throw new PairingError("ORIGIN_INVALID", "access confirmation is required");
+        }
+      } else {
+        if (confirmation.origin !== origin || confirmation.accessKind !== kind) {
+          throw new PairingError("ORIGIN_INVALID", "access confirmation does not match");
+        }
+        if (
+          confirmation.bindingRevision !== binding.revision ||
+          confirmation.bindingRevision !== request.bindingRevision
+        ) {
+          throw new PairingError("CONFLICT", "access binding changed");
+        }
+      }
+
+      if (
+        (kind === "https" || kind === "https-candidate") &&
+        request.bindingRevision !== binding.revision
+      ) {
+        throw new PairingError("CONFLICT", "access binding changed");
+      }
+
+      if (input.decision === "trust") {
+        if (!supportsTrustKind(kind)) {
+          throw new PairingError("ORIGIN_INVALID", "pairing origin cannot use trusted enrollment");
+        }
+        const runtime = potentialTrustWebAuthn(options, kind, origin, entry.hostname);
+        if (!runtime.enabled) {
+          throw new PairingError("WEBAUTHN_NOT_CONFIGURED", "WebAuthn is not configured");
+        }
+      }
+
+      const code = generatePairingCode();
+      const codeExpiresAt = now + PAIRING_CODE_TTL_MS;
+
+      updateDeviceRequest(tx, request.id, {
+        status: "approved",
+        decision: input.decision,
+        codeHash: hashToken(code),
+        codeExpiresAt,
+        decidedAt: now,
+      });
+
+      appendAudit(tx, {
+        action: "pairing.approved",
+        decision: "allow",
+        resourceType: "device_request",
+        resourceId: request.id,
+        details: {
+          decision: input.decision,
+          origin,
+          accessKind: kind,
+          bindingRevision: binding.revision,
+        },
+        now,
+      });
+
+      return { kind: "approved" as const, code, expiresAt: codeExpiresAt };
+    });
+  } catch (error) {
+    auditDenial(options, "pairing.approve_denied", input.requestId, errorReason(error), now);
+    if (error instanceof AccessBindingError) {
+      if (error.code === "CONFLICT") {
+        throw new PairingError("CONFLICT", "access binding conflict");
+      }
+      throw error;
     }
-
-    const code = generatePairingCode();
-    const codeExpiresAt = now + PAIRING_CODE_TTL_MS;
-
-    updateDeviceRequest(tx, request.id, {
-      status: "approved",
-      decision: input.decision,
-      codeHash: hashToken(code),
-      codeExpiresAt,
-      decidedAt: now,
-    });
-
-    appendAudit(tx, {
-      action: "pairing.approved",
-      decision: "allow",
-      resourceType: "device_request",
-      resourceId: request.id,
-      details: { decision: input.decision, origin: request.clientOrigin },
-      now,
-    });
-
-    return { kind: "approved" as const, code, expiresAt: codeExpiresAt };
-  });
+    throw error;
+  }
 
   if (outcome.kind === "expired") {
+    auditDenial(options, "pairing.approve_denied", input.requestId, "PAIRING_EXPIRED", now);
     throw new PairingError("PAIRING_EXPIRED", "pairing request expired");
   }
 
@@ -277,39 +456,53 @@ export function denyPairingRequest(
 ): void {
   const now = input.now ?? Date.now();
 
-  const outcome = immediateTransaction(options.db, (tx) => {
-    const request = requireRequest(tx, input.requestId);
+  let outcome: { kind: "denied" } | { kind: "expired" };
+  try {
+    outcome = immediateTransaction(options.db, (tx) => {
+      const request = requireRequest(tx, input.requestId);
 
-    if (request.expiresAt <= now) {
-      updateDeviceRequest(tx, request.id, { status: "expired" });
-      return { kind: "expired" as const };
-    }
+      if (request.expiresAt <= now) {
+        updateDeviceRequest(tx, request.id, { status: "expired" });
+        return { kind: "expired" as const };
+      }
 
-    if (request.status !== "pending") {
-      throw new PairingError("CONFLICT", "pairing request is no longer pending");
-    }
+      if (request.status !== "pending") {
+        throw new PairingError("CONFLICT", "pairing request is no longer pending");
+      }
 
-    updateDeviceRequest(tx, request.id, { status: "denied", decidedAt: now });
+      updateDeviceRequest(tx, request.id, { status: "denied", decidedAt: now });
 
-    appendAudit(tx, {
-      action: "pairing.denied",
-      decision: "deny",
-      resourceType: "device_request",
-      resourceId: request.id,
-      now,
+      appendAudit(tx, {
+        action: "pairing.denied",
+        decision: "deny",
+        resourceType: "device_request",
+        resourceId: request.id,
+        now,
+      });
+
+      return { kind: "denied" as const };
     });
-
-    return { kind: "denied" as const };
-  });
+  } catch (error) {
+    auditDenial(options, "pairing.deny_denied", input.requestId, errorReason(error), now);
+    throw error;
+  }
 
   if (outcome.kind === "expired") {
+    auditDenial(options, "pairing.deny_denied", input.requestId, "PAIRING_EXPIRED", now);
     throw new PairingError("PAIRING_EXPIRED", "pairing request expired");
   }
 }
 
 type RedeemOutcome =
-  | { kind: "session"; sessionId: string; token: string; csrfToken: string; expiresAt: number }
-  | { kind: "enrollment"; token: string; expiresAt: number }
+  | {
+      kind: "session";
+      sessionId: string;
+      token: string;
+      csrfToken: string;
+      expiresAt: number;
+      revokedSessionIds: string[];
+    }
+  | { kind: "enrollment"; token: string; expiresAt: number; revokedSessionIds: string[] }
   | { kind: "invalid"; attemptsLeft: number }
   | { kind: "expired" }
   | { kind: "rate_limited" };
@@ -323,91 +516,208 @@ export function redeemPairingCode(
   const now = input.now ?? Date.now();
   const normalized = normalizePairingCode(input.code);
 
-  const outcome = immediateTransaction(options.db, (tx): RedeemOutcome => {
-    const request = requireRequest(tx, input.requestId);
+  let outcome: RedeemOutcome;
+  try {
+    outcome = immediateTransaction(options.db, (tx): RedeemOutcome => {
+      const request = requireRequest(tx, input.requestId);
 
-    if (request.attempts >= PAIRING_CODE_MAX_ATTEMPTS) {
-      appendAudit(tx, {
-        action: "security.rate_limited",
-        decision: "deny",
-        resourceType: "device_request",
-        resourceId: request.id,
-        now,
-      });
-      return { kind: "rate_limited" };
-    }
-
-    if (request.status === "denied") {
-      throw new PairingError("PAIRING_DENIED", "pairing request was denied");
-    }
-
-    if (request.status === "redeemed" || request.status === "enrollment_pending") {
-      throw new PairingError("CONFLICT", "pairing request has already been redeemed");
-    }
-
-    if (request.status === "expired" || request.expiresAt <= now) {
-      updateDeviceRequest(tx, request.id, { status: "expired" });
-      return { kind: "expired" };
-    }
-
-    if (
-      request.status !== "approved" ||
-      request.codeHash === null ||
-      request.codeExpiresAt === null
-    ) {
-      throw new PairingError("CONFLICT", "pairing request is not approved");
-    }
-
-    if (request.codeExpiresAt <= now) {
-      updateDeviceRequest(tx, request.id, { status: "expired" });
-      return { kind: "expired" };
-    }
-
-    if (!tokenMatchesHash(normalized, request.codeHash)) {
-      const attempts = request.attempts + 1;
-      const attemptsLeft = Math.max(0, PAIRING_CODE_MAX_ATTEMPTS - attempts);
-
-      updateDeviceRequest(tx, request.id, {
-        attempts,
-        status: attempts >= PAIRING_CODE_MAX_ATTEMPTS ? "denied" : request.status,
-      });
-
-      appendAudit(tx, {
-        action: "pairing.redeem_failed",
-        decision: "deny",
-        resourceType: "device_request",
-        resourceId: request.id,
-        details: { attemptsLeft },
-        now,
-      });
-
-      return { kind: "invalid", attemptsLeft };
-    }
-
-    if (request.decision === "trust") {
-      if (!options.webAuthn.enabled) {
-        throw new PairingError("WEBAUTHN_NOT_CONFIGURED", "WebAuthn is not configured");
-      }
-
-      if (request.clientOrigin !== options.webAuthn.origin) {
-        throw new PairingError("ORIGIN_INVALID", "pairing origin cannot use trusted enrollment");
-      }
-
-      if (input.origin !== undefined && input.origin !== options.webAuthn.origin) {
+      if (
+        typeof input.origin !== "string" ||
+        input.origin.length === 0 ||
+        input.origin !== request.clientOrigin
+      ) {
         throw new PairingError(
           "ORIGIN_INVALID",
-          "redeem origin does not match the canonical origin",
+          "redeem origin does not match the pairing request",
         );
       }
 
-      const enrollmentToken = generateOpaqueToken();
-      const enrollmentExpiresAt = now + ENROLLMENT_TTL_MS;
+      if (request.attempts >= PAIRING_CODE_MAX_ATTEMPTS) {
+        appendAudit(tx, {
+          action: "security.rate_limited",
+          decision: "deny",
+          resourceType: "device_request",
+          resourceId: request.id,
+          now,
+        });
+        return { kind: "rate_limited" };
+      }
+
+      if (request.status === "denied") {
+        throw new PairingError("PAIRING_DENIED", "pairing request was denied");
+      }
+
+      if (request.status === "redeemed" || request.status === "enrollment_pending") {
+        throw new PairingError("CONFLICT", "pairing request has already been redeemed");
+      }
+
+      if (request.status === "expired" || request.expiresAt <= now) {
+        updateDeviceRequest(tx, request.id, { status: "expired" });
+        return { kind: "expired" };
+      }
+
+      if (
+        request.status !== "approved" ||
+        request.codeHash === null ||
+        request.codeExpiresAt === null
+      ) {
+        throw new PairingError("CONFLICT", "pairing request is not approved");
+      }
+
+      if (request.codeExpiresAt <= now) {
+        updateDeviceRequest(tx, request.id, { status: "expired" });
+        return { kind: "expired" };
+      }
+
+      if (!tokenMatchesHash(normalized, request.codeHash)) {
+        const attempts = request.attempts + 1;
+        const attemptsLeft = Math.max(0, PAIRING_CODE_MAX_ATTEMPTS - attempts);
+
+        updateDeviceRequest(tx, request.id, {
+          attempts,
+          status: attempts >= PAIRING_CODE_MAX_ATTEMPTS ? "denied" : request.status,
+        });
+
+        appendAudit(tx, {
+          action: "pairing.redeem_failed",
+          decision: "deny",
+          resourceType: "device_request",
+          resourceId: request.id,
+          details: { attemptsLeft },
+          now,
+        });
+
+        return { kind: "invalid", attemptsLeft };
+      }
+
+      if (request.decision !== "trust" && request.decision !== "allow_once") {
+        throw new PairingError("CONFLICT", "pairing request has no valid decision");
+      }
+
+      const binding = getAccessBinding(tx);
+      const kind = request.accessKind;
+      const origin = request.clientOrigin;
+      if (kind === null || origin === null) {
+        throw new PairingError("ORIGIN_INVALID", "pairing request entry is not recorded");
+      }
+      const entry = classifyOriginEntry(origin, binding.externalOrigin);
+      if (entry === null) {
+        throw new PairingError("ORIGIN_INVALID", "pairing origin is not valid");
+      }
+      if (entry.kind !== kind) {
+        if (kind === "https" || kind === "https-candidate") {
+          throw new PairingError("CONFLICT", "access binding changed");
+        }
+        throw new PairingError("ORIGIN_INVALID", "pairing entry no longer matches");
+      }
+      if (
+        (kind === "https" || kind === "https-candidate") &&
+        (request.bindingRevision === null || request.bindingRevision !== binding.revision)
+      ) {
+        throw new PairingError("CONFLICT", "access binding changed");
+      }
+
+      if (request.decision === "trust") {
+        if (!supportsTrustKind(kind)) {
+          throw new PairingError("ORIGIN_INVALID", "pairing origin cannot use trusted enrollment");
+        }
+        const runtime = potentialTrustWebAuthn(options, kind, origin, entry.hostname);
+        if (!runtime.enabled) {
+          throw new PairingError("WEBAUTHN_NOT_CONFIGURED", "WebAuthn is not configured");
+        }
+      }
+
+      let revokedSessionIds: string[] = [];
+      let confirmedRevision = request.bindingRevision;
+      if (kind === "https-candidate") {
+        const previousOrigin = binding.externalOrigin;
+        const toRevoke = new Set<string>();
+        for (const candidateOrigin of [previousOrigin, origin]) {
+          if (candidateOrigin === null) continue;
+          for (const session of listSessionsByOrigin(tx, candidateOrigin)) {
+            if (session.revokedAt === null) toRevoke.add(session.id);
+          }
+        }
+
+        const updated = setAccessBinding(tx, {
+          externalOrigin: origin,
+          expectedRevision: binding.revision,
+          now,
+        });
+        if (previousOrigin !== null) {
+          expireIncompleteRequestsByOrigin(tx, previousOrigin, now);
+        }
+        for (const candidateOrigin of [previousOrigin, origin]) {
+          if (candidateOrigin === null) continue;
+          revokeSessionsByOrigin(tx, candidateOrigin, now);
+          invalidateChallengesByOrigin(tx, candidateOrigin, now);
+        }
+        revokedSessionIds = [...toRevoke];
+        confirmedRevision = updated.revision;
+        appendAudit(tx, {
+          action: "access.binding.changed",
+          decision: "allow",
+          resourceType: "access_binding",
+          resourceId: origin,
+          details: {
+            previousOrigin,
+            externalOrigin: origin,
+            bindingRevision: updated.revision,
+            requestId: request.id,
+          },
+          now,
+        });
+      }
+
+      if (request.decision === "trust") {
+        const enrollmentToken = generateOpaqueToken();
+        const enrollmentExpiresAt = now + ENROLLMENT_TTL_MS;
+
+        updateDeviceRequest(tx, request.id, {
+          status: "enrollment_pending",
+          codeHash: null,
+          enrollmentTokenHash: hashToken(enrollmentToken),
+          enrollmentExpiresAt,
+          bindingRevision: confirmedRevision,
+        });
+
+        appendAudit(tx, {
+          action: "pairing.redeemed",
+          decision: "allow",
+          resourceType: "device_request",
+          resourceId: request.id,
+          details: {
+            kind: "trust",
+            enrollmentExpiresAt,
+            origin,
+            accessKind: kind,
+            bindingRevision: confirmedRevision,
+          },
+          now,
+        });
+
+        return {
+          kind: "enrollment",
+          token: enrollmentToken,
+          expiresAt: enrollmentExpiresAt,
+          revokedSessionIds,
+        };
+      }
+
+      const issued = issueSession(tx, {
+        kind: "once",
+        now,
+        ttlMinutes: SESSION_TTL_MINUTES,
+        origin,
+        ip: input.ip,
+        userAgent: input.userAgent,
+      });
 
       updateDeviceRequest(tx, request.id, {
-        status: "enrollment_pending",
+        status: "redeemed",
         codeHash: null,
-        enrollmentTokenHash: hashToken(enrollmentToken),
-        enrollmentExpiresAt,
+        redeemedAt: now,
+        bindingRevision: confirmedRevision,
       });
 
       appendAudit(tx, {
@@ -415,49 +725,35 @@ export function redeemPairingCode(
         decision: "allow",
         resourceType: "device_request",
         resourceId: request.id,
-        details: { kind: "trust", enrollmentExpiresAt },
+        details: {
+          kind: "once",
+          clientSessionId: issued.session.id,
+          origin,
+          accessKind: kind,
+          bindingRevision: confirmedRevision,
+        },
         now,
       });
 
-      return { kind: "enrollment", token: enrollmentToken, expiresAt: enrollmentExpiresAt };
+      return {
+        kind: "session",
+        sessionId: issued.session.id,
+        token: issued.token,
+        csrfToken: csrfTokenFor(issued.session.id, options.csrfKey),
+        expiresAt: issued.session.expiresAt,
+        revokedSessionIds,
+      };
+    });
+  } catch (error) {
+    auditDenial(options, "pairing.redeem_failed", input.requestId, errorReason(error), now);
+    if (error instanceof AccessBindingError) {
+      if (error.code === "CONFLICT") {
+        throw new PairingError("CONFLICT", "access binding conflict");
+      }
+      throw error;
     }
-
-    if (request.decision !== "allow_once") {
-      throw new PairingError("CONFLICT", "pairing request has no valid decision");
-    }
-
-    const issued = issueSession(tx, {
-      kind: "once",
-      now,
-      ttlMinutes: SESSION_TTL_MINUTES,
-      origin: input.origin ?? request.clientOrigin ?? undefined,
-      ip: input.ip,
-      userAgent: input.userAgent,
-    });
-
-    updateDeviceRequest(tx, request.id, {
-      status: "redeemed",
-      codeHash: null,
-      redeemedAt: now,
-    });
-
-    appendAudit(tx, {
-      action: "pairing.redeemed",
-      decision: "allow",
-      resourceType: "device_request",
-      resourceId: request.id,
-      details: { kind: "once", clientSessionId: issued.session.id },
-      now,
-    });
-
-    return {
-      kind: "session",
-      sessionId: issued.session.id,
-      token: issued.token,
-      csrfToken: csrfTokenFor(issued.session.id, options.csrfKey),
-      expiresAt: issued.session.expiresAt,
-    };
-  });
+    throw error;
+  }
 
   switch (outcome.kind) {
     case "invalid":
@@ -465,10 +761,14 @@ export function redeemPairingCode(
         attemptsLeft: outcome.attemptsLeft,
       });
     case "expired":
+      auditDenial(options, "pairing.redeem_failed", input.requestId, "PAIRING_EXPIRED", now);
       throw new PairingError("PAIRING_EXPIRED", "pairing code expired");
     case "rate_limited":
       throw new PairingError("RATE_LIMITED", "too many pairing code attempts");
     case "enrollment":
+      for (const sessionId of outcome.revokedSessionIds) {
+        emitSessionRevoked(sessionId, "binding_changed");
+      }
       return {
         kind: "enrollment",
         requestId: input.requestId,
@@ -476,6 +776,9 @@ export function redeemPairingCode(
         expiresAt: outcome.expiresAt,
       };
     case "session":
+      for (const sessionId of outcome.revokedSessionIds) {
+        emitSessionRevoked(sessionId, "binding_changed");
+      }
       return {
         kind: "session",
         requestId: input.requestId,

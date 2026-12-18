@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { ENROLLMENT_COOKIE, SESSION_COOKIE, sessionCookieOptions } from "../auth/sessions.js";
 import type { Database } from "../db/client.js";
+import { getAccessBinding } from "../db/repositories/access-binding.js";
 import { HttpError } from "../errors.js";
 import {
   createPairingRequest,
@@ -11,6 +12,7 @@ import {
   PairingError,
   redeemPairingCode,
 } from "../pairing/service.js";
+import { classifyOriginEntry, type OriginEntry } from "../security/access.js";
 
 const CreatePairingRequestSchema = z
   .object({ clientLabel: z.string().max(100).optional() })
@@ -65,17 +67,41 @@ function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
   return parsed.data;
 }
 
+function isHttpsOrigin(origin: string): boolean {
+  try {
+    return new URL(origin).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function resolveEntry(deps: PairingApiDeps, origin: string | null): OriginEntry {
+  if (origin === null || origin.length === 0) {
+    throw new HttpError("ORIGIN_INVALID", "Origin is required");
+  }
+  const binding = getAccessBinding(deps.db);
+  const entry = classifyOriginEntry(origin, binding.externalOrigin);
+  if (entry === null) {
+    throw new HttpError("ORIGIN_INVALID", "Origin is not a valid access entry");
+  }
+  if (entry.kind === "localhost" || entry.kind === "loopback-ip" || entry.kind === "lan-http") {
+    const url = new URL(entry.origin);
+    const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+    if (port !== deps.config.server.port) {
+      throw new HttpError("ORIGIN_INVALID", "Origin does not match the listening port");
+    }
+  }
+  return entry;
+}
+
 function setSessionCookie(
   reply: FastifyReply,
   deps: PairingApiDeps,
   token: string,
   expiresAt: number,
+  secure: boolean,
 ): void {
-  reply.setCookie(
-    SESSION_COOKIE,
-    token,
-    sessionCookieOptions(deps.webAuthn.origin.startsWith("https://"), expiresAt, deps.now?.()),
-  );
+  reply.setCookie(SESSION_COOKIE, token, sessionCookieOptions(secure, expiresAt, deps.now?.()));
 }
 
 function setEnrollmentCookie(
@@ -83,11 +109,12 @@ function setEnrollmentCookie(
   deps: PairingApiDeps,
   token: string,
   expiresAt: number,
+  secure: boolean,
 ): void {
   reply.setCookie(ENROLLMENT_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: deps.webAuthn.origin.startsWith("https://"),
+    secure,
     path: "/api/webauthn/registration",
     maxAge: Math.max(1, Math.floor((expiresAt - (deps.now?.() ?? Date.now())) / 1_000)),
   });
@@ -98,6 +125,8 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
     const body = parseBody(CreatePairingRequestSchema, request.body);
 
     try {
+      const origin = firstHeader(request.headers.origin);
+      const entry = resolveEntry(deps, origin);
       const created = createPairingRequest(
         {
           db: deps.db,
@@ -107,7 +136,8 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
         },
         {
           clientLabel: body.clientLabel,
-          clientOrigin: firstHeader(request.headers.origin),
+          clientOrigin: entry.origin,
+          accessKind: entry.kind,
           userAgent: firstHeader(request.headers["user-agent"]) ?? undefined,
           ip: request.ip,
           now: deps.now?.(),
@@ -136,6 +166,7 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
       }
 
       try {
+        const origin = firstHeader(request.headers.origin);
         return getPairingStatus(
           {
             db: deps.db,
@@ -143,7 +174,12 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
             webAuthn: deps.webAuthn,
             csrfKey: deps.csrfKey,
           },
-          { requestId: request.params.requestId, pollToken, now: deps.now?.() },
+          {
+            requestId: request.params.requestId,
+            pollToken,
+            origin,
+            now: deps.now?.(),
+          },
         );
       } catch (error) {
         throwHttp(error);
@@ -155,6 +191,11 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
     const body = parseBody(RedeemPairingSchema, request.body);
 
     try {
+      const origin = firstHeader(request.headers.origin);
+      if (origin === null) {
+        throw new HttpError("ORIGIN_INVALID", "Origin is required");
+      }
+      const secure = isHttpsOrigin(origin);
       const result = redeemPairingCode(
         {
           db: deps.db,
@@ -165,7 +206,7 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
         {
           requestId: body.requestId,
           code: body.code,
-          origin: firstHeader(request.headers.origin) ?? undefined,
+          origin,
           ip: request.ip,
           userAgent: firstHeader(request.headers["user-agent"]) ?? undefined,
           now: deps.now?.(),
@@ -173,7 +214,7 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
       );
 
       if (result.kind === "session") {
-        setSessionCookie(reply, deps, result.token, result.expiresAt);
+        setSessionCookie(reply, deps, result.token, result.expiresAt, secure);
 
         return {
           status: "session",
@@ -185,7 +226,7 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
         };
       }
 
-      setEnrollmentCookie(reply, deps, result.token, result.expiresAt);
+      setEnrollmentCookie(reply, deps, result.token, result.expiresAt, secure);
 
       return {
         status: "passkey_required",

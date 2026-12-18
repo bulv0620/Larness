@@ -666,6 +666,67 @@ export function classifyAccess(input: AccessInput): EntryDecision {
   );
 }
 
+export interface OriginEntry {
+  kind: AccessKind;
+  origin: string;
+  hostname: string;
+}
+
+export function classifyOriginEntry(
+  origin: string,
+  confirmedExternalOrigin?: string | null,
+): OriginEntry | null {
+  if (typeof origin !== "string" || origin.length === 0) return null;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return null;
+  }
+  if (
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    url.origin !== origin ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.pathname !== "/" ||
+    url.search !== "" ||
+    url.hash !== ""
+  ) {
+    return null;
+  }
+
+  const bracketed = url.hostname.startsWith("[") && url.hostname.endsWith("]");
+  const rawHostname = bracketed ? url.hostname.slice(1, -1) : url.hostname.toLowerCase();
+  const normalized = normalizeAddress(rawHostname);
+  const hostname = normalized ?? rawHostname.toLowerCase();
+
+  if (url.protocol === "http:") {
+    if (rawHostname === "localhost") {
+      return { kind: "localhost", origin: url.origin, hostname: "localhost" };
+    }
+    if (normalized !== null && isLoopbackAddress(normalized)) {
+      return { kind: "loopback-ip", origin: url.origin, hostname };
+    }
+    if (normalized !== null && isRfc1918Address(normalized)) {
+      return { kind: "lan-http", origin: url.origin, hostname };
+    }
+    return null;
+  }
+
+  if (rawHostname === "localhost" || (normalized !== null && isLoopbackAddress(normalized))) {
+    return null;
+  }
+  const confirmed =
+    typeof confirmedExternalOrigin === "string" && confirmedExternalOrigin.length > 0
+      ? normalizeConfirmedOrigin(confirmedExternalOrigin)
+      : null;
+  return {
+    kind: confirmed === url.origin ? "https" : "https-candidate",
+    origin: url.origin,
+    hostname,
+  };
+}
+
 export function requestAccessInput(
   request: RequestLike,
   context: RequestAccessContext,

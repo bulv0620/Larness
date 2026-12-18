@@ -240,6 +240,7 @@ describe("pairing service", () => {
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
+            origin: ORIGIN,
             now: 4_000,
           }),
         ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
@@ -272,6 +273,7 @@ describe("pairing service", () => {
             redeemPairingCode(harness.options, {
               requestId: created.request.id,
               code: "WRONG00000",
+              origin: ORIGIN,
               now: 3_000 + attempt,
             }),
           ).toThrow(
@@ -288,6 +290,7 @@ describe("pairing service", () => {
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
+            origin: ORIGIN,
             now: 4_000,
           }),
         ).toThrow(expect.objectContaining({ code: "RATE_LIMITED" }));
@@ -319,6 +322,7 @@ describe("pairing service", () => {
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
+            origin: ORIGIN,
             now: approved.expiresAt + 1,
           }),
         ).toThrow(expect.objectContaining({ code: "PAIRING_EXPIRED" }));
@@ -353,6 +357,7 @@ describe("pairing service", () => {
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
+            origin: ORIGIN,
             now: 3_000,
           });
 
@@ -411,6 +416,7 @@ describe("pairing service", () => {
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
+            origin: ORIGIN,
             now: 3_100,
           }),
         ).toThrow(expect.objectContaining({ code: "CONFLICT" }));

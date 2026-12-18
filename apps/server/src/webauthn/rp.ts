@@ -1,4 +1,9 @@
-import type { WebAuthnRuntime } from "@larness/shared";
+import {
+  type AccessKind,
+  isIpHostname,
+  WEBAUTHN_RP_NAME,
+  type WebAuthnRuntime,
+} from "@larness/shared";
 
 export type WebAuthnErrorCode =
   | "NOT_INITIALIZED"
@@ -32,4 +37,29 @@ export function assertCanonicalOrigin(webAuthn: WebAuthnRuntime, origin: string 
   if (origin === null || origin !== webAuthn.origin) {
     throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the canonical origin");
   }
+}
+
+export interface EntryWebAuthnInput {
+  kind: AccessKind;
+  origin: string;
+  hostname: string;
+}
+
+export function deriveEntryWebAuthn(input: EntryWebAuthnInput): WebAuthnRuntime {
+  const base = { origin: input.origin, rpId: input.hostname, rpName: WEBAUTHN_RP_NAME };
+  if (input.kind === "localhost") {
+    return { ...base, enabled: !isIpHostname(input.hostname), reason: null };
+  }
+  if (input.kind === "loopback-ip") {
+    return { ...base, enabled: false, reason: "rp_id_is_ip" };
+  }
+  if (input.kind === "lan-http") {
+    return { ...base, enabled: false, reason: "remote_http" };
+  }
+  if (input.kind === "https-candidate") {
+    return { ...base, enabled: false, reason: "unconfirmed_origin" };
+  }
+  return isIpHostname(input.hostname)
+    ? { ...base, enabled: false, reason: "rp_id_is_ip" }
+    : { ...base, enabled: true, reason: null };
 }
