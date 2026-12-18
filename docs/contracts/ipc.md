@@ -86,16 +86,18 @@
   "initialized": true,
   "uptimeMs": 12345,
   "listen": { "host": "127.0.0.1", "port": 3210 },
-  "db": { "ok": true, "schemaVersion": 3 },
+  "browserUrl": "http://localhost:3210",
+  "externalOrigin": "https://larness.example.com",
+  "bindingRevision": 1,
+  "db": { "ok": true, "schemaVersion": 40 },
   "ipc": { "ok": true, "clients": 1 },
   "sessions": { "online": 2, "pendingPairings": 1 },
-  "publicUrl": "https://larness.example.com",
-  "webauthn": { "enabled": true, "rpId": "larness.example.com", "origin": "https://larness.example.com" },
+  "webauthn": { "enabled": true, "rpId": "localhost", "origin": "http://localhost:3210" },
   "warnings": []
 }
 ```
 
-`sessions.online` 是“仍能通过认证校验的浏览器会话数”：未撤销、未绝对过期，且 `last_seen_at` 在 `auth.idleTtlMinutes`（默认 30 分钟）内；一个有效会话行算一个；TUI 显示为“活跃会话”。它不是实时 WebSocket 连接数，关闭浏览器后会在空闲窗口结束后退出计数。
+`sessions.online` 是“仍能通过认证校验的浏览器会话数”：未撤销、未绝对过期，且 `last_seen_at` 在固定空闲期限 30 分钟内；一个有效会话行算一个；TUI 显示为“活跃会话”。它不是实时 WebSocket 连接数，关闭浏览器后会在空闲窗口结束后退出计数。`browserUrl` 是本机可用浏览器地址；`externalOrigin` 是已确认的同机 HTTPS 反代来源（未确认时为 null，不虚构域名），`bindingRevision` 为单调绑定版本；绑定元数据损坏时 `externalOrigin` 为 null、`bindingRevision` 为 0 并在 `warnings` 报告，`system.doctor` 的 `proxy` 检查为 fail。
 
 ## 5. 事件
 
@@ -172,7 +174,7 @@
 
 ### 统一入口校准（U0-2 / ADR-028；151 校准）
 
-- dev 与打包运行都沿用有效 server.host / server.port；初始化不持久化环境覆盖，也不设置外部来源。dev 本机浏览器地址按 server.port 计算。
+- dev 与打包运行都沿用有效 server.host / server.port；初始化不持久化环境覆盖，也不设置外部来源。本机浏览器地址按有效监听地址与端口派生（0.0.0.0 / :: 使用 localhost，绑定具体地址时使用该地址），不虚构反代域名。
 - Vite 目标通过 supervisor/子进程私有控制通道传递，不加入本契约的方法，不进入 system.status Web 地址或数据库。
 - 初始化需要重启时停止全部旧子进程、连接和开发缓存，再用新一代内部目标启动。既有配置保留与发布恢复规则不变。
 

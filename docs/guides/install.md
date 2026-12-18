@@ -21,6 +21,25 @@ larness tui
 
 `larness start` 在后台启动管理面（Server；打包模式由 Server 提供已构建 Web），就绪后返回，关闭终端不会停止服务。首次运行初始化仍在 TUI 完成：执行 `larness tui` 按向导配置，然后在面板配对浏览器。
 
+## 访问配置与 HTTPS
+
+管理面访问配置只有监听地址和端口两项（默认仅监听本机 `127.0.0.1:3210`）；可单独作为完整的 `config.json`：
+
+```json
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 3210
+  }
+}
+```
+
+- 只在本机使用：保持 `127.0.0.1`，浏览器打开 `http://localhost:3210`（`larness status` 会分别显示监听地址、本机浏览器地址与已确认反代域名）。
+- 允许局域网其他设备：将 `host` 改为 `0.0.0.0`；其他设备用本机私网 IP 访问。明文连接只支持本机 TUI 明确确认风险后的临时配对（配对码、会话和终端内容可能被截获或篡改），不提供 Passkey / “始终允许”，也不会自动授予工作区权限。公网 HTTP 一律拒绝。
+- 公网 / 固定域名访问：保持后端 `127.0.0.1`，在本机部署同机 HTTPS 反向代理终止 TLS、保留外部 Host、覆盖 `X-Forwarded-Proto: https` 与 `X-Forwarded-For`、转发 WebSocket，并限制后端端口直连。首次访问新域名时浏览器只能进入配对流程，须在本机 TUI 核对来源并确认；确认绑定后该域名才能注册 / 使用 Passkey，重启后沿用。完整 nginx / Caddy 示例见 [同机 HTTPS 反向代理](reverse-proxy.md)。
+
+`LARNESS_HOST` / `LARNESS_PORT` 可临时覆盖监听地址与端口且不写回配置；`LARNESS_PUBLIC_URL` 已移除。旧配置中的 `server.publicUrl`、`server.trustedProxies`、`auth`、`webauthn` 会被拒绝启动并一次列出移除项与两项配置示例，不会自动改写文件。首次向导只询问监听地址和端口，不询问域名、代理、会话期限或 Passkey 参数。
+
 常用命令：
 
 ```bash

@@ -36,9 +36,11 @@ try {
   const originalPort = await freePort();
   let nextPort = await freePort();
   while (nextPort === originalPort) nextPort = await freePort();
-  const initial = structuredClone(DEFAULT_APP_CONFIG);
-  initial.server.port = originalPort;
-  await writeFile(path.join(root, "config.json"), JSON.stringify(initial), { mode: 0o600 });
+  await writeFile(
+    path.join(root, "config.json"),
+    `${JSON.stringify({ server: { host: "127.0.0.1", port: originalPort } }, null, 2)}\n`,
+    { mode: 0o600 },
+  );
   process.env.LARNESS_DATA_DIR = root;
   let attachments = 0;
   await runManagedSessions({
@@ -58,10 +60,19 @@ try {
         }
         assert.equal(runtime.config.config.server.port, nextPort);
         const status = z
-          .object({ initialized: z.boolean(), listen: z.object({ port: z.number() }) })
+          .object({
+            initialized: z.boolean(),
+            listen: z.object({ port: z.number() }),
+            browserUrl: z.string(),
+            externalOrigin: z.string().nullable(),
+            bindingRevision: z.number(),
+          })
           .parse(await client.request("system.status"));
         assert.equal(status.initialized, true);
         assert.equal(status.listen.port, nextPort);
+        assert.equal(status.browserUrl, `http://localhost:${nextPort}`);
+        assert.equal(status.externalOrigin, null);
+        assert.equal(status.bindingRevision, 0);
         return "done";
       } finally {
         client.close();

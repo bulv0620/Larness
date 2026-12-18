@@ -2,10 +2,14 @@ import { chmod, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { startServer } from "../src/bootstrap/start.js";
+import { openDatabase } from "../src/db/client.js";
+import { runMigrations } from "../src/db/migrate.js";
+import { setAccessBinding } from "../src/db/repositories/access-binding.js";
+import { setMeta } from "../src/db/repositories/meta.js";
 import { runDoctor } from "../src/doctor.js";
 import { ensureDataDirs } from "../src/platform/paths.js";
 import { collectStatus } from "../src/status.js";
-import { createLogSink, getFreePort, withTempDir, writeConfig } from "./helpers.js";
+import { createLogSink, getFreePort, testConfig, withTempDir, writeConfig } from "./helpers.js";
 
 describe("collectStatus", () => {
   it("reports a stopped, uninitialized server with honest placeholders", async () => {
@@ -16,6 +20,9 @@ describe("collectStatus", () => {
       expect(status.running).toBe(false);
       expect(status.pid).toBeNull();
       expect(status.listen).toEqual({ host: "127.0.0.1", port: 3210 });
+      expect(status.browserUrl).toBe("http://localhost:3210");
+      expect(status.externalOrigin).toBeNull();
+      expect(status.bindingRevision).toBe(0);
       expect(status.db).toBeNull();
       expect(status.ipc).toBeNull();
       expect(status.sessions).toEqual({ online: 0, pendingPairings: 0 });
@@ -25,6 +32,75 @@ describe("collectStatus", () => {
         rpId: "localhost",
       });
       expect(status.warnings.length).toBeGreaterThan(0);
+    });
+  });
+
+  it("separates the listen address, local browser URL and confirmed reverse proxy origin", async () => {
+    await withTempDir(async (dir) => {
+      await writeConfig(dir, testConfig({ server: { host: "0.0.0.0", port: 4321 } }));
+      const opened = openDatabase(path.join(dir, "larness.db"));
+      try {
+        runMigrations(opened.db);
+        setAccessBinding(opened.db, {
+          externalOrigin: "https://agent.example.test",
+          expectedRevision: 0,
+          now: 1,
+        });
+      } finally {
+        opened.close();
+      }
+
+      const status = await collectStatus({ dataDir: dir, env: {} });
+      expect(status.listen).toEqual({ host: "0.0.0.0", port: 4321 });
+      expect(status.browserUrl).toBe("http://localhost:4321");
+      expect(status.externalOrigin).toBe("https://agent.example.test");
+      expect(status.bindingRevision).toBe(1);
+      expect(status.warnings.join(" ")).not.toContain("corrupt");
+
+      const report = await runDoctor({ dataDir: dir, env: {} });
+      expect(report.checks.find((check) => check.id === "browser")).toMatchObject({
+        status: "ok",
+        detail: "http://localhost:4321",
+      });
+      expect(report.checks.find((check) => check.id === "proxy")).toMatchObject({
+        status: "ok",
+      });
+      expect(report.checks.find((check) => check.id === "proxy")?.detail).toContain(
+        "https://agent.example.test (binding revision 1)",
+      );
+    });
+  });
+
+  it("shows the bound LAN address as the local browser address", async () => {
+    await withTempDir(async (dir) => {
+      await writeConfig(dir, testConfig({ server: { host: "192.168.1.20", port: 4123 } }));
+      const status = await collectStatus({ dataDir: dir, env: {} });
+      expect(status.listen).toEqual({ host: "192.168.1.20", port: 4123 });
+      expect(status.browserUrl).toBe("http://192.168.1.20:4123");
+      expect(status.externalOrigin).toBeNull();
+    });
+  });
+
+  it("reports corrupt access binding metadata fails closed without inventing a domain", async () => {
+    await withTempDir(async (dir) => {
+      const opened = openDatabase(path.join(dir, "larness.db"));
+      try {
+        runMigrations(opened.db);
+        setMeta(opened.db, "access_binding_revision", "not-a-number");
+      } finally {
+        opened.close();
+      }
+
+      const status = await collectStatus({ dataDir: dir, env: {} });
+      expect(status.externalOrigin).toBeNull();
+      expect(status.bindingRevision).toBe(0);
+      expect(status.warnings).toContain("access binding revision metadata is corrupt");
+
+      const report = await runDoctor({ dataDir: dir, env: {} });
+      expect(report.checks.find((check) => check.id === "proxy")).toMatchObject({
+        status: "fail",
+        detail: "access binding revision metadata is corrupt",
+      });
     });
   });
 
@@ -89,6 +165,8 @@ describe("runDoctor", () => {
           "data-dir",
           "data-dir-permissions",
           "config",
+          "browser",
+          "proxy",
           "port",
           "database",
           "migrations",

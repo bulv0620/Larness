@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { openDatabase } from "../../src/db/client.js";
 import { runMigrations } from "../../src/db/migrate.js";
 import { setMeta } from "../../src/db/repositories/meta.js";
-import { loadManagedConfig, managedCommands, resolveWebUrl } from "../../src/tui/supervisor.js";
+import { loadManagedConfig, managedCommands } from "../../src/tui/supervisor.js";
 import { testConfig, withTempDir, writeConfig } from "../helpers.js";
 
 const serverRoot = fileURLToPath(new URL("../../", import.meta.url));
@@ -33,32 +33,6 @@ describe("managed TUI commands", () => {
     expect(commands.serverArgs).toEqual([path.join(serverRoot, "dist", "index.js")]);
     expect(commands.webCommand).toBeNull();
     expect(commands.webArgs).toEqual([]);
-  });
-});
-
-describe("web address resolution", () => {
-  it.each([true, false])("uses localhost and the listening port in either mode (%s)", (dev) => {
-    expect(
-      resolveWebUrl({
-        dev,
-        serverPort: 3210,
-        canonicalOrigin: "http://localhost:3210",
-      }),
-    ).toBe("http://localhost:3210");
-    expect(
-      resolveWebUrl({
-        dev,
-        serverPort: 5173,
-        canonicalOrigin: "http://localhost:5173",
-      }),
-    ).toBe("http://localhost:5173");
-    expect(() =>
-      resolveWebUrl({
-        dev,
-        serverPort: 3210,
-        canonicalOrigin: "http://localhost:5173",
-      }),
-    ).toThrow(/server.port.*5173/);
   });
 });
 
@@ -97,20 +71,4 @@ describe("managed recovery planning", () => {
       await expect(loadManagedConfig(dir, {})).rejects.toThrow(/initialization recovery/);
     });
   });
-});
-
-it("keeps the actionable legacy configuration diagnostic visible through the TUI error formatter", async () => {
-  const { displayError } = await import("../../src/tui/page-error.js");
-  let message = "";
-  try {
-    resolveWebUrl({
-      dev: true,
-      serverPort: 3210,
-      canonicalOrigin: "http://localhost:5173",
-    });
-  } catch (error) {
-    message = displayError(error);
-  }
-  expect(message).toContain("server.port 对齐为 5173");
-  expect(message).not.toContain("无法读取或校验数据");
 });

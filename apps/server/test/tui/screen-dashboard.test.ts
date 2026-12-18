@@ -31,7 +31,9 @@ const status = {
   version: "test",
   initialized: true,
   running: true,
-  listen: { host: "localhost", port: 3210 },
+  listen: { host: "127.0.0.1", port: 3210 },
+  browserUrl: "http://localhost:3210",
+  externalOrigin: null,
   sessions: { online: 2, pendingPairings: 1 },
   warnings: [],
 };
@@ -43,6 +45,9 @@ describe("screen dashboard", () => {
     const run = runScreenDashboard({ terminal: f.terminal, client: { request } });
     try {
       await vi.waitFor(() => expect(f.latest()).toContain("活跃会话 2"));
+      expect(f.latest()).toContain("监听：127.0.0.1:3210");
+      expect(f.latest()).toContain("浏览器：http://localhost:3210");
+      expect(f.latest()).toContain("反代：未确认");
       expect(request).toHaveBeenCalledTimes(1);
       f.stdin.write("q");
       await vi.waitFor(() => expect(f.latest()).toContain("退出确认"));

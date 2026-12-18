@@ -1441,8 +1441,8 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ACC-1 | [两项配置、移除旧键、初始化与恢复](151-access-config/tasks.md) | 017、112、146 | `done` |
 | ACC-2 | [入口分类及传输策略测试](151-access-config/tasks.md) | ACC-1 | `done` |
 | ACC-3 | [来源持久化、会话与凭据归属](151-access-config/tasks.md) | ACC-2 | `done` |
-| ACC-4 | [本机确认、配对与来源绑定](151-access-config/tasks.md) | ACC-3 | `todo` |
-| ACC-5 | [管理面各入口统一授权和在线失效](151-access-config/tasks.md) | ACC-4 | `todo` |
-| ACC-6 | [浏览器、部署文档、端到端验证与交接](151-access-config/tasks.md) | ACC-5 | `todo` |
+| ACC-4 | [本机确认、配对与来源绑定](151-access-config/tasks.md) | ACC-3 | `done` |
+| ACC-5 | [管理面各入口统一授权和在线失效](151-access-config/tasks.md) | ACC-4 | `done` |
+| ACC-6 | [浏览器、部署文档、端到端验证与交接](151-access-config/tasks.md) | ACC-5 | `done` |
 
-**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1–A11、整仓检查、构建、认证与生产 E2E。实现交接后单独验收。
+**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1–A11、整仓检查、构建、认证与生产 E2E。ACC-1～ACC-6 实现与交接证据已提交（2026-12-19），等待独立验收；通过前 spec 不标 done，不发布、不打 tag。

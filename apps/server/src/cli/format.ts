@@ -39,9 +39,9 @@ export function formatStatus(report: StatusReport): string {
     lines.push("Status   not running");
   }
 
-  const host = report.listen.host === "0.0.0.0" ? "localhost" : report.listen.host;
-  const origin = report.publicUrl ?? `http://${host}:${report.listen.port}`;
-  lines.push(`Web      ${origin}`);
+  lines.push(`Listen   ${report.listen.host}:${report.listen.port}`);
+  lines.push(`Browser  ${report.browserUrl}`);
+  lines.push(`Proxy    ${report.externalOrigin ?? "none (not confirmed)"}`);
   lines.push(`Data     ${report.dataDir}`);
   lines.push(`Mode     ${describeMode(report)}`);
 

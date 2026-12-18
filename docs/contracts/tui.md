@@ -30,7 +30,7 @@
 
 | 页面 | 读取来源 | 快照/刷新 |
 |---|---|---|
-| 概览 | system.status；地址来自有效配置/supervisor | 进入时、r 手动刷新；不默认读取 audit.tail |
+| 概览 | system.status；区分监听地址、本机浏览器地址与已确认反代域名（未确认不虚构域名） | 进入时、r 手动刷新；不默认读取 audit.tail |
 | 配对 | pairing.list(status=pending) | 进入和 r；按 requestId 保持选择；写操作由 approve/deny 完成 |
 | 设备 | devices.list | 进入、r 和操作结果后的显式加载；按 deviceId 归属，撤销方法不变 |
 | 日志 Server | logs.tail(lines=200) | 使用既有最大 500 行限制；进入和 r 请求 |

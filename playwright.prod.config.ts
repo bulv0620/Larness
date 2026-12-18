@@ -18,7 +18,7 @@ export default defineConfig({
   webServer: {
     command: "pnpm --filter @larness/server exec tsx ../../scripts/e2e-server.ts",
     url: `http://127.0.0.1:${serverPort}/api/health`,
-    env: { LARNESS_E2E_PORT: String(serverPort), LARNESS_E2E_PUBLIC_URL: serverUrl },
+    env: { LARNESS_E2E_PORT: String(serverPort) },
     reuseExistingServer: false,
     timeout: 120_000,
   },

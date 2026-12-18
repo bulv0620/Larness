@@ -7,9 +7,9 @@
 | ACC-1 | 两项配置、移除旧键、初始化与恢复 | 017、112、146 | `done` |
 | ACC-2 | 入口分类及传输策略测试 | ACC-1 | `done` |
 | ACC-3 | 来源持久化、会话与凭据归属 | ACC-2 | `done` |
-| ACC-4 | 本机确认、配对与来源绑定 | ACC-3 | `todo` |
-| ACC-5 | 管理面各入口统一授权和在线失效 | ACC-4 | `todo` |
-| ACC-6 | 浏览器、部署文档、端到端验证与交接 | ACC-5 | `todo` |
+| ACC-4 | 本机确认、配对与来源绑定 | ACC-3 | `done` |
+| ACC-5 | 管理面各入口统一授权和在线失效 | ACC-4 | `done` |
+| ACC-6 | 浏览器、部署文档、端到端验证与交接 | ACC-5 | `done` |
 
 ## 逐项交付
 
@@ -18,7 +18,7 @@
 - [x] **ACC-3**　server/db、auth、webauthn 与 repositories。验证 A8–A11 的升级、数据隔离、事务及回滚。不导入旧文件中的来源或代理列表，保留原域名有效凭据。同步[数据模型](../../docs/contracts/data-model.md)与迁移测试。
 - [x] **ACC-4**　server/pairing、api/pairing、ipc、tui/pairing、tui/schemas、webauthn。为 A4–A9、A11 接入本机确认、版本比较、兑换事务和 RP 校验。测试 IPC 缺确认信息、过期、重复、并发、错误来源和脱敏审计。更新 IPC、TUI 和 [REST](../../docs/contracts/rest-api.md)。新入口对业务仍默认关闭，等待 ACC-5。
 - [x] **ACC-5**　server/app、bootstrap、security、auth、api、ws、dev-web 与 Web 认证页面。接通 A3–A11 的真实请求链和断连。替换原来只接受单个 canonical origin 的断言时，保留合法回环正例、错误端口、跨来源、无会话和已撤销反例。同步[运行入口](../../docs/contracts/runtime-entry.md)、[WS](../../docs/contracts/ws-events.md)、REST 和[安全架构](../../docs/architecture/security.md)。
-- [ ] **ACC-6**　apps/web、server/cli、status、doctor、tui、e2e-auth、scripts、README 与安装指南。补齐私网浏览器能力兼容，清理旧向导文案，提供两项配置和同机反代示例。完成 A1–A11 的真实路径，提交[验收表](acceptance.md)和已脱敏的界面证据。交接后由独立验收者决定是否收口。
+- [x] **ACC-6**　apps/web、server/cli、status、doctor、tui、e2e-auth、scripts、README 与安装指南。补齐私网浏览器能力兼容，清理旧向导文案，提供两项配置和同机反代示例。完成 A1–A11 的真实路径，提交[验收表](acceptance.md)和已脱敏的界面证据。交接后由独立验收者决定是否收口。
 
 ## 验证命令与记录
 
@@ -81,3 +81,12 @@ ACC-6 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项在
 - 绿：新增 `test/security/request-chain.test.ts` 真实 HTTP/WS 链路 3 项通过（含局域网 192.168.x 真实直连）；`pnpm --filter @larness/server exec vitest run` 215 个文件 / 1278 项通过 + 15 跳过；`pnpm check` 退出 0（Biome 904 文件；Web 70 文件 / 522 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 220 文件 / 1278 通过 + 15 跳过）。
 - 覆盖：guard 统一执行入口分类、Host/端口/Origin/传输拒绝审计、未初始化门禁、来源绑定会话（`origin`）、CSRF 与限流；私网 HTTP 与候选域名路由能力分离，候选仅公开壳 / 最小 bootstrap / 配对流程，旧会话与 Passkey 不可用；`/api/bootstrap` 按入口和 RP 计算 `passkeyEnabled/passkeyRegistered/passkeyOrigin`，确认外部域名复用原凭据、候选不泄露其他域名或凭据；WS 与 dev-web/HMR 使用同入口分类与来源会话，绑定变更在事务提交后关闭旧连接（1008 binding_changed）；HTTP/HTTPS Cookie Secure、退出清除与撤销失效；健康检查与既有业务路由保持；更新 runtime-entry / ws-events / REST / security 架构契约与 Web 认证页提示。
 - 未跑项：`pnpm build`、真实认证 / 生产 E2E、smoke、PTY、Windows / Ubuntu（ACC-6 完整命令表与真实 TLS 反代验收）。
+
+### ACC-6 浏览器、部署文档、端到端验证与交接
+
+- 提交：`feat(access): complete browser compatibility, docs and verified handoff (ACC-6)`（候选提交为本文件与验收证据所在提交，基线 `c04e3fb`）。
+- 红：旧 Web 在非安全上下文直接调用 `crypto.randomUUID()` 与 `navigator.clipboard.writeText()`；status/doctor/CLI/TUI 无三地址与反代/绑定状态；旧 auth E2E 用 Vite 5173→Server 3210 跨端口；真实 smoke 首轮暴露系统代理拦截测试域名、Playwright request context 不继承测试域名解析、受管 Vite HMR 目标写死内部 localhost（HTTPS 无 HMR）、legacy 样例仍是旧完整配置；PTY `startup-failure` 因失败启动未关闭 preview 网关而挂起。
+- 绿：`pnpm check` 退出 0（Biome 906 文件；Web 71 文件 / 524 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 220 文件 / 1279 通过 + 15 跳过）；`pnpm build` 退出 0；`pnpm test:smoke:init` 通过（无密码初始化重连 + 版本 2 恢复）；`pnpm test:smoke:unified` 通过（HTTP dev→built→dev、私网 LAN 真实浏览器、HTTPS 候选确认/Passkey/Secure Cookie/WSS/HMR dev→built、legacy 移除键拒绝与两项最小配置双模式）；`pnpm test:tui:pty` 15 场景通过；`pnpm test:e2e:auth` 23 passed（4.2m）；`pnpm test:e2e:prod` 23 passed（2.7m）。
+- 覆盖：新增 `apps/web/src/lib/browser.ts`（`crypto.getRandomValues` 标准 UUID v4 + Clipboard API 降级）并替换所有调用点；status/doctor/CLI/TUI 区分监听地址、本机浏览器地址与已确认反代域名（未确认不虚构、绑定损坏 fail closed 报告）；TUI 初始化/摘要文案清理并显示三地址；README、安装指南与新增 `docs/guides/reverse-proxy.md`（两项配置、同机 nginx/Caddy TLS 反代、保留 Host、覆盖转发头、WS、限制后端直连、首次域名确认）；E2E auth 改同源 managed Vite、prod 用内置 dist；测试脚本适配新配置与入口并保留脱敏。
+- 偏差：修复 `startServer` 失败路径未停止 preview 网关导致的进程挂起，并在 `test/startup.test.ts` 增加端口释放断言；临时 Web 并行运行出现一次 `FileTreePanel` happy-dom worker SIGABRT（单文件与最终全量通过，未改测试配置）；无产品范围扩展，无发布/tag。
+- 未跑项：Windows / Ubuntu 复跑、第二台物理设备或隔离网络中的 A4/A5 浏览器、真实公网域名/证书与独立验收（按 [acceptance.md](acceptance.md) 由独立验收者复核；实现证据已提交，spec 未标 done）。

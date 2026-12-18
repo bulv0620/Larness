@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-当前没有进行中任务。[151 管理面只配置 host 和 port](specs/151-access-config/spec.md) 进行中，ACC-1～ACC-5 已收口，下一项为 ACC-6（浏览器、部署文档、端到端验证与交接）。工作 Agent 逐项实施，交接后按[验收表](specs/151-access-config/acceptance.md)独立复核。
+- **151 管理面只配置 host 和 port**（分支 `task/151-access-config`，2026-12-19）：ACC-1～ACC-6 实现、文档与[交接证据](specs/151-access-config/acceptance.md)已提交，当前等待独立验收。`pnpm check` / `pnpm build` / smoke-init / smoke-unified / TUI PTY / auth E2E 23 / prod E2E 23 全部通过。通过前 spec 保持未 done，不发布、不打 tag；独立复核后由验收者更新最终结论并移入最近收口。
 
 ## 阻塞与待确认
 

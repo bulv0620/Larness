@@ -17,6 +17,8 @@ export function formatStatus(status: StatusReport): string {
     `状态: ${status.running ? pc.green("running") : pc.yellow("stopped")}`,
     `初始化: ${status.initialized ? "yes" : "no"}`,
     `监听: ${status.listen.host}:${status.listen.port}`,
+    `浏览器: ${status.browserUrl}`,
+    `反代: ${status.externalOrigin ?? "未确认"}`,
     `数据库: ${
       status.db === null
         ? "未初始化"

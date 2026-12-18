@@ -306,6 +306,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
   let terminalManager: TerminalManager | null = null;
   let processManager: ProcessManager | null = null;
   let deploymentManager: DeploymentManager | null = null;
+  let previews: PreviewRegistry | null = null;
   let requestShutdown: ((reason: string) => void) | null = null;
   let preUpgradeBackupPath: string | null = null;
 
@@ -425,7 +426,6 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
     });
     processManager = processes;
 
-    let previews: PreviewRegistry | null = null;
     if (loaded.config.preview.enabled) {
       try {
         previews = new PreviewRegistry({
@@ -896,6 +896,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
     await terminalManager?.close();
     await commandManager?.close();
     await deploymentManager?.close();
+    await previews?.stop().catch(() => undefined);
     if (app !== null) {
       await app.close().catch(() => undefined);
     }

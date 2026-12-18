@@ -74,7 +74,7 @@ export async function runInitWizard(
     }
     const summary = [
       `监听: ${request.params.host}:${request.params.port}`,
-      `浏览器访问地址: ${request.origin}`,
+      `本机浏览器地址: ${request.origin}`,
     ].join("\n");
     if (!(await prompts.confirm(summary))) throw new InitCancelled();
     return apply(params);

@@ -38,7 +38,7 @@ ACTIVE → REVOKED
 落库时 `CODE_ISSUED` 表示为 `status=approved` 且 `code_hash` 非空；`ENROLLMENT_PENDING` 表示为 `status=enrollment_pending`。浏览器轮询看到 `approved` 后输入配对码。
 
 - 申请：`requestId`（服务端随机）、6 位短编号、`pollToken`（仅浏览器持有）；TTL 10 分钟。
-- 审批：只在本机 TUI 进行；TUI 显示短编号、时间、Origin、User-Agent；IP / UA 只用于辨认，不是身份。非 canonical Origin 的申请不能选择“始终允许”。
+- 审批：只在本机 TUI 进行；TUI 显示短编号、时间、Origin、User-Agent；IP / UA 只用于辨认，不是身份。当前入口不具备 Passkey 能力（私网 HTTP、回环 IP、未确认域名）或来源不允许的申请不能选择“始终允许”。
 - 配对码：批准后生成 ≥ 50 bit 随机码，仅 TUI 展示；TTL 5 分钟；最多 5 次尝试；原子消费。
 - `允许本次`：兑换后只签发短期会话，不注册 Passkey，不产生设备记录。
 - `始终允许`：仅在 WebAuthn 配置有效时提供；兑换后不签发会话，只返回 5 分钟 enrollment Cookie；完成 Passkey 注册验证后才创建设备 / credential / 会话。

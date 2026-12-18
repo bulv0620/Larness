@@ -26,7 +26,7 @@ describe("initialization settings", () => {
     expect(ask.port).not.toHaveBeenCalled();
     const summary = ask.confirm.mock.calls[0]?.[0] ?? "";
     expect(summary).toContain("监听: 127.0.0.1:3210");
-    expect(summary).toContain("浏览器访问地址: http://localhost:3210");
+    expect(summary).toContain("本机浏览器地址: http://localhost:3210");
     expect(summary).not.toContain("RP ID");
     expect(summary).not.toContain("Passkey");
   });

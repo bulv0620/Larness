@@ -28,14 +28,14 @@ export function assertWebAuthnConfigured(webAuthn: WebAuthnRuntime): void {
   if (!webAuthn.enabled) {
     throw new WebAuthnError(
       "WEBAUTHN_NOT_CONFIGURED",
-      "WebAuthn is not configured for the current canonical origin",
+      "WebAuthn is not configured for the current access entry",
     );
   }
 }
 
 export function assertCanonicalOrigin(webAuthn: WebAuthnRuntime, origin: string | null): void {
   if (origin === null || origin !== webAuthn.origin) {
-    throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the canonical origin");
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the current access entry");
   }
 }
 

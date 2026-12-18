@@ -12,7 +12,7 @@
 | [contracts/ws-events.md](contracts/ws-events.md) | 事件包络、序号、重放、主题与事件类型 | 写实时链路 |
 | [contracts/ipc.md](contracts/ipc.md) | 本机 TUI ↔ Server 的 NDJSON 协议、方法与事件 | 写 TUI / IPC |
 | [contracts/tui.md](contracts/tui.md) | TUI 页面、按键与受管入口行为 | 改 TUI 界面或交互 |
-| [contracts/runtime-entry.md](contracts/runtime-entry.md) | 开发 / 打包统一入口、canonical origin 与端口 | 改启动方式或来源校验 |
+| [contracts/runtime-entry.md](contracts/runtime-entry.md) | 开发 / 打包统一入口、入口分类与端口 | 改启动方式或来源校验 |
 | [contracts/services-preview.md](contracts/services-preview.md) | 临时服务、Terminal 绑定、隔离预览与结果卡片 | 写服务 / 预览 / AI 结果入口 |
 | [contracts/m3-preview.md](contracts/m3-preview.md) | M3 服务登记与预览技术契约（历史条款，顶部有 083 修订） | 追溯预览票据 / 执行身份细节 |
 | [contracts/m2-resources.md](contracts/m2-resources.md) | M2 文件、终端、命令与 Git 资源契约 | 写资源 Manager 或迁移其规则 |

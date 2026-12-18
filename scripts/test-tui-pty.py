@@ -85,7 +85,7 @@ class Session:
         return start
 
     def initialize(self):
-        self.wait("修改高级网络设置")
+        self.wait("修改监听地址或端口？")
         start = self.send(b"n\r")
         self.wait("确认写入配置", start)
         start = self.send(b"y\r")
@@ -223,6 +223,8 @@ def main():
                         session.wait("退出确认", start)
                         session.send(b"\x1b[B\r")
                     elif mode == "reading":
+                        overview = session.wait("反代：未确认", 0)
+                        assert "监听：" in overview and "浏览器：" in overview, "Overview address lines missing"
                         session.record("overview-100x30")
                         log = directory / "logs/larness.log"
                         with log.open("a") as stream:

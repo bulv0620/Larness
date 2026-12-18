@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,6 +11,7 @@ import { createCredential } from "../apps/server/src/modules/models/service.js";
 import { getProjectById } from "../apps/server/src/modules/projects/repository.js";
 import { RateLimiter } from "../apps/server/src/security/rate-limit.js";
 import { SecretStore } from "../apps/server/src/security/secretStore.js";
+import { startManagedVite } from "../apps/web/scripts/vite-runtime.js";
 import { createFakeProvider, type ProviderChunk } from "../packages/agent/src/index.js";
 import { DEFAULT_APP_CONFIG } from "../packages/shared/src/index.js";
 
@@ -22,6 +23,12 @@ writeFileSync(
   { mode: 0o600 },
 );
 const port = Number(process.env.LARNESS_E2E_PORT ?? 3210);
+// Same-origin topology: the API server always owns the browser origin. Auth
+// E2E proxies the internal Vite dev server; prod E2E serves the built web dist.
+const origin = `http://localhost:${port}`;
+const generation = randomUUID();
+const devWeb = process.env.LARNESS_E2E_DEV_WEB === "1";
+const vite = devWeb ? await startManagedVite(origin, undefined, generation) : undefined;
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const resultsDir = path.join(root, "test-results");
@@ -53,6 +60,7 @@ function toolStep(toolCall: { id: string; name: string; args: unknown }): {
 }
 
 let running: Awaited<ReturnType<typeof startServer>>;
+let closed = false;
 
 const fakeProviderResolver: ProviderResolver = async (session, turn) => {
   const input = (() => {
@@ -415,20 +423,27 @@ class E2eRateLimiter extends RateLimiter {
   }
 }
 
-running = await startServer({
-  rateLimiter: new E2eRateLimiter(),
-  env: {
-    LARNESS_DATA_DIR: dataDir,
-    LARNESS_PORT: String(port),
-    LARNESS_LOG_LEVEL: "warn",
-  },
-  logDestination: process.stderr,
-  providerResolver: fakeProviderResolver,
-  catalogFetcher,
-  // The title summary races the turn and shares its resolved provider, so it
-  // would consume the first scripted step of every session's opening turn.
-  titleSummarizer: false,
-});
+try {
+  running = await startServer({
+    rateLimiter: new E2eRateLimiter(),
+    ...(vite === undefined ? {} : { devWeb: { generation, host: "127.0.0.1", port: vite.port } }),
+    env: {
+      LARNESS_DATA_DIR: dataDir,
+      LARNESS_PORT: String(port),
+      LARNESS_LOG_LEVEL: "warn",
+    },
+    logDestination: process.stderr,
+    providerResolver: fakeProviderResolver,
+    catalogFetcher,
+    // The title summary races the turn and shares its resolved provider, so it
+    // would consume the first scripted step of every session's opening turn.
+    titleSummarizer: false,
+  });
+} catch (error) {
+  await vite?.server.close();
+  rmSync(dataDir, { recursive: true, force: true });
+  throw error;
+}
 
 const e2eSecretStore = await SecretStore.open(dataDir);
 createCredential(
@@ -477,14 +492,20 @@ try {
   client.close();
 }
 
-console.log(`[e2e] server ready on ${port}; data dir ${dataDir}`);
+console.log(`[e2e] server ready on ${origin}; data dir ${dataDir}`);
 
 const shutdown = async (): Promise<void> => {
+  if (closed) return;
+  closed = true;
   try {
     await running.shutdown("e2e");
   } finally {
-    rmSync(dataDir, { recursive: true, force: true });
-    process.exit(0);
+    try {
+      await vite?.server.close();
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+      process.exit(0);
+    }
   }
 };
 

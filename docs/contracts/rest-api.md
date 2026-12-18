@@ -48,7 +48,7 @@
 | `CHALLENGE_EXPIRED` | 410 | WebAuthn challenge 过期 / 已使用 |
 | `PASSKEY_REGISTRATION_FAILED` | 400 | 注册验证失败（签名 / UV / 重复凭据等） |
 | `PASSKEY_AUTH_FAILED` | 401 | 认证失败（统一错误，不泄漏原因） |
-| `WEBAUTHN_NOT_CONFIGURED` | 409 | WebAuthn 配置无效（如 RP ID 为 IP、缺少 canonical origin） |
+| `WEBAUTHN_NOT_CONFIGURED` | 409 | 当前入口不可用 Passkey（如 RP ID 为 IP、未确认域名或非安全入口） |
 | `RATE_LIMITED` | 429 | 触发限流 |
 | `PATH_OUTSIDE_PROJECT` | 403 | 路径越界 |
 | `COMMAND_NOT_FOUND` | 404 | 可执行文件不存在 |
@@ -275,7 +275,7 @@
 ```
 
 - `allowCredentials` 为空，使用 discoverable credential；不暴露账号是否存在。
-- 当前来源不是 canonical origin：`ORIGIN_INVALID`；RP ID / Origin 配置无效：`WEBAUTHN_NOT_CONFIGURED`。
+- 来源与当前入口不符或不是已确认域名：`ORIGIN_INVALID`；当前入口不提供 Passkey 或 RP ID 为 IP：`WEBAUTHN_NOT_CONFIGURED`。
 
 ### POST `/api/webauthn/authentication/verify`
 

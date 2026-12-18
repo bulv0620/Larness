@@ -18,7 +18,9 @@ const status: StatusReport = {
   db: { ok: true, schemaVersion: 2, detail: "quick_check ok" },
   ipc: { ok: true, clients: 1, detail: "local" },
   sessions: { online: 0, pendingPairings: 0 },
-  publicUrl: null,
+  browserUrl: "http://localhost:3210",
+  externalOrigin: null,
+  bindingRevision: 0,
   webauthn: {
     enabled: true,
     rpId: "localhost",
@@ -240,7 +242,7 @@ describe("TUI pairing view", () => {
     expect(output.join("\n")).not.toContain("审批失败");
   });
 
-  it("refuses trust for non-canonical requests", async () => {
+  it("refuses trust when the entry does not allow it", async () => {
     const output: string[] = [];
     const answers = ["123456", "t"];
     let approvals = 0;
@@ -358,6 +360,8 @@ describe("TUI formatting and dashboard", () => {
     expect(text).toContain("数据库");
     expect(text).toContain("schema 2");
     expect(text).toContain("localhost:3210");
+    expect(text).toContain("浏览器: http://localhost:3210");
+    expect(text).toContain("反代: 未确认");
     expect(formatAudit([])).toContain("无");
     expect(
       formatAudit([

@@ -30,7 +30,7 @@
 | 可信凭据 | Trusted Credential | “始终允许”后注册的 Passkey；证明持有私钥，不是长期 Token |
 | Passkey | Passkey | 基于 WebAuthn 的无密码凭据；私钥在认证器 / 密码管理器，服务端只存公钥 |
 | WebAuthn | WebAuthn / FIDO2 | 浏览器与认证器之间的公钥认证协议 |
-| RP ID | Relying Party ID | Passkey 绑定的域名；V1 等于 canonical origin 的 hostname，IP 不可用 |
+| RP ID | Relying Party ID | Passkey 绑定的域名；本机 localhost 或本机确认的外部 HTTPS 域名 hostname，IP 不可用 |
 | Canonical Origin | Canonical Origin | 工作空间唯一允许的浏览器来源，如 `http://localhost:3210` 或 HTTPS 域名 |
 | 可发现凭据 | Discoverable Credential | 认证器可自行选择、无需用户名先行的 Passkey（resident key） |
 | Enrollment | Enrollment | `始终允许` 配对码兑换后的 5 分钟注册窗口，用于创建 Passkey |

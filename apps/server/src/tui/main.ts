@@ -28,14 +28,14 @@ async function runSession(
     const current = runtime?.config.config.server;
     terminal.render({
       title: "初始化",
-      body: ["确认当前设置后初始化本机工作空间。", `Web：${runtime?.webUrl ?? "本机"}`],
+      body: ["确认当前设置后初始化本机工作空间。", `浏览器：${runtime?.webUrl ?? "本机"}`],
       footer: `Enter 选择 · Esc 取消 · ${interruptLabel}`,
     });
     const result = await runInitWizard(
       {
         advanced: () =>
           terminal.prompt((context) =>
-            confirm({ message: "修改高级网络设置？", default: false }, context),
+            confirm({ message: "修改监听地址或端口？", default: false }, context),
           ),
         host: () => {
           const currentHost = current?.host ?? "127.0.0.1";

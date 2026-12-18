@@ -213,6 +213,25 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
   attachments: DEFAULT_ATTACHMENTS_CONFIG,
 };
 
+export function localBrowserUrl(host: string, port: number): string {
+  const normalized = host.trim().toLowerCase();
+  if (
+    normalized === "127.0.0.1" ||
+    normalized === "localhost" ||
+    normalized === "0.0.0.0" ||
+    normalized === "::" ||
+    normalized === "::1" ||
+    normalized === "[::1]" ||
+    normalized === "::ffff:127.0.0.1"
+  ) {
+    return `http://localhost:${port}`;
+  }
+  if (normalized.includes(":")) {
+    return `http://[${normalized.replace(/^\[|\]$/g, "")}]:${port}`;
+  }
+  return `http://${normalized}:${port}`;
+}
+
 export function serializeConfig(config: AppConfig): string {
   return `${JSON.stringify(AppConfigSchema.parse(config), null, 2)}\n`;
 }
@@ -237,10 +256,7 @@ export function isIpHostname(hostname: string): boolean {
   return host.includes(":") && /^[0-9a-f:]+$/i.test(host);
 }
 
-/**
- * Transitional local runtime: the localhost entry remains protected until the
- * unified entry classification and confirmed reverse-proxy source land.
- */
+/** Default localhost Passkey runtime; remote entries derive their own RP. */
 export function deriveWebAuthn(
   server: Pick<ServerConfig, "port">,
   rpName: string = WEBAUTHN_RP_NAME,

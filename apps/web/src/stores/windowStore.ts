@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { useFileDraftStore } from "@/features/files/drafts";
+import { randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
 import { animateMinimize, cancelMinimize } from "@/lib/minimizeWindow";
 import { activeWindowTab, filterTabs, insertIntoTabGroup, isTabVisible } from "@/lib/windowFilters";
@@ -75,7 +76,7 @@ function besideTree(bounds: Viewport, resourceWidth: number): Viewport {
 }
 
 function uid(prefix: string): string {
-  return `${prefix}_${crypto.randomUUID()}`;
+  return `${prefix}_${randomUuid()}`;
 }
 
 function topZ(windows: ManagedWindow[]): number {

@@ -83,6 +83,8 @@ describe("startServer", () => {
   it("exits cleanly when the port is already in use", async () => {
     await withTempDir(async (dir) => {
       const port = await getFreePort();
+      const previewPort = await getFreePort();
+      await writeConfig(dir, testConfig({ preview: { port: previewPort } }));
       const blocker = createServer();
       await new Promise<void>((resolve) => blocker.listen(port, "127.0.0.1", resolve));
 
@@ -99,6 +101,13 @@ describe("startServer", () => {
       expect(await inspectInstanceLock(dir)).toBeNull();
       expect(existsSync(ipcTokenPath(dir))).toBe(false);
       expect(existsSync(resolveIpcAddress(dir).path)).toBe(false);
+      const previewProbe = createServer();
+      await new Promise<void>((resolve, reject) => {
+        previewProbe.once("error", reject);
+        previewProbe.listen(previewPort, "127.0.0.1", () => {
+          previewProbe.close((error) => (error ? reject(error) : resolve()));
+        });
+      });
     });
   });
 

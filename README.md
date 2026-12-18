@@ -18,6 +18,10 @@ larness tui
 2. 从浏览器发起配对，在本机控制台处理申请。可以临时授权，也可以通过 Passkey 保存可信凭据。
 3. 在「设置与模型」添加模型 API Key，选择默认工作区或关联本机项目，然后开启对话。
 
+## 监听地址与 HTTPS
+
+管理面访问配置只有 `server.host` 和 `server.port`（默认 `127.0.0.1:3210`）。只在本机使用时无需改动；需要局域网临时访问时设为 `0.0.0.0`，私网明文仅支持本机确认风险的临时配对，不支持 Passkey 或持久信任。不要把明文管理面直接暴露到公网：公网或固定域名访问请使用同机 HTTPS 反向代理（终止 TLS、保留外部 Host、覆盖转发头、转发 WS、限制后端直连），首次新域名须在本机 TUI 确认来源后才能注册 / 使用 Passkey。示例见 [同机 HTTPS 反向代理](docs/guides/reverse-proxy.md) 与 [安装指南](docs/guides/install.md)。旧配置键 `server.publicUrl`、`server.trustedProxies`、`auth`、`webauthn` 与 `LARNESS_PUBLIC_URL` 已移除；旧文件会报错并给出两项配置示例，不会自动覆盖。
+
 ## 可以做什么
 
 - **开发协作**：使用 DeepSeek、GLM 或兼容端点，查看任务计划、工具执行进度和上下文用量。可以让 Agent 读写项目文件、运行命令、管理后台开发进程，也可以自己使用终端和 Git 面板。终端与 Git 只面向人工操作，不受 Agent 控制。

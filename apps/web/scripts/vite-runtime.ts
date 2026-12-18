@@ -14,7 +14,8 @@ export async function startManagedVite(
   generation: string = randomUUID(),
 ) {
   root = realpathSync(root);
-  const canonical = new URL(origin);
+  const originUrl = new URL(origin);
+  if (originUrl.origin !== origin) throw new Error("Managed dev origin must be a bare origin");
   const dependencyRoots = webRoots(root);
   const cache = devWebCache(generation);
   await mkdir(cache, { mode: 0o700 });
@@ -41,10 +42,19 @@ export async function startManagedVite(
           restart,
           "await new Promise(done => setTimeout(done, 0)); await transport.connect(createHMRHandler(handleMessage));",
         )
-        .replace(/const serverHost = .*?;/, `const serverHost = ${JSON.stringify(canonical.host)};`)
+        .replace(/const serverHost = .*?;/, "const serverHost = location.host;")
+        .replace(
+          /const socketProtocol = .*?;/,
+          'const socketProtocol = location.protocol === "https:" ? "wss" : "ws";',
+        )
+        .replace(/const hmrPort = .*?;/, "const hmrPort = 1;")
+        .replace(
+          /const socketHost = .*?;/,
+          `const socketHost = location.host + ${JSON.stringify(HMR_PATH)};`,
+        )
         .replace(
           /const directSocketHost = .*?;/,
-          `const directSocketHost = ${JSON.stringify(canonical.host + HMR_PATH)};`,
+          `const directSocketHost = location.host + ${JSON.stringify(HMR_PATH)};`,
         )
         .replace(
           marker,
@@ -68,12 +78,9 @@ export async function startManagedVite(
       open: false,
       cors: false,
       allowedHosts: ["127.0.0.1"],
-      hmr: {
-        host: canonical.hostname,
-        protocol: canonical.protocol === "https:" ? "wss" : "ws",
-        clientPort: Number(canonical.port || (canonical.protocol === "https:" ? 443 : 80)),
-        path: HMR_PATH,
-      },
+      // The client connects to the current page origin (including a confirmed
+      // HTTPS reverse-proxy domain); the Server forwards the HMR upgrade.
+      hmr: { path: HMR_PATH },
       fs: {
         strict: true,
         allow: roots,

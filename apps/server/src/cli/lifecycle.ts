@@ -4,7 +4,9 @@ import { chmod, type FileHandle, mkdir, open, rename, stat } from "node:fs/promi
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { localBrowserUrl } from "@larness/shared";
 import { inspectInstanceLock, isProcessAlive } from "../bootstrap/lock.js";
+import { inspectAccessBinding } from "../db/inspect.js";
 import { findServerRoot } from "../db/migrate.js";
 import { ipcTokenPath } from "../ipc/address.js";
 import { connectIpc } from "../ipc/client.js";
@@ -141,8 +143,13 @@ export async function startCommand(
     const pid = lock?.record?.pid;
     const mode = lock?.record?.mode ?? "unknown";
     const dev = lock?.record?.dev === true ? " dev" : "";
+    const binding = inspectAccessBinding(path.join(dataDir, "larness.db"));
     io.stdout(`[larness] already running (${mode}${dev})${pid ? `, pid ${pid}` : ""}\n`);
-    io.stdout(`[larness] web http://localhost:${port}\n`);
+    io.stdout(`[larness] listen ${loaded.config.server.host}:${port}\n`);
+    io.stdout(`[larness] browser ${localBrowserUrl(loaded.config.server.host, port)}\n`);
+    io.stdout(
+      `[larness] proxy ${binding?.ok === true ? (binding.externalOrigin ?? "none") : "unavailable"}\n`,
+    );
     return EXIT_OK;
   }
 
@@ -222,9 +229,13 @@ export async function startCommand(
     return EXIT_FAILURE;
   }
 
-  const webUrl = `http://localhost:${port}`;
+  const binding = inspectAccessBinding(path.join(dataDir, "larness.db"));
   io.stdout(`[larness] server started, pid ${pid}\n`);
-  io.stdout(`[larness] web ${webUrl}\n`);
+  io.stdout(`[larness] listen ${loaded.config.server.host}:${port}\n`);
+  io.stdout(`[larness] browser ${localBrowserUrl(loaded.config.server.host, port)}\n`);
+  io.stdout(
+    `[larness] proxy ${binding?.ok === true ? (binding.externalOrigin ?? "none") : "unavailable"}\n`,
+  );
   io.stdout(`[larness] logs ${daemonLogPath(dataDir)}\n`);
 
   const { readBarrierSummary } = await import("./status.js");

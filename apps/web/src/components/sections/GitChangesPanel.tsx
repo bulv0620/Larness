@@ -24,6 +24,7 @@ import {
 import { GitChangeTree, type GitTreeChange } from "@/features/git/GitChangeTree";
 import { useGitStatus } from "@/features/git/useGitStatus";
 import { ApiError, operationError } from "@/lib/api";
+import { randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { useWindowStore } from "@/stores/windowStore";
@@ -176,7 +177,7 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
       const result = await runGitRemoteAction(projectId, {
         action,
         expectedSnapshot: data.snapshotVersion,
-        requestId: crypto.randomUUID(),
+        requestId: randomUuid(),
       });
       if (result.status !== "COMPLETED") throw new Error("Git remote action did not complete");
       setAnnouncement(action === "pull" ? "拉取完成" : "推送完成");

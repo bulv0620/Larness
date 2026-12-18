@@ -39,6 +39,7 @@ import { useFileWatch } from "@/features/files/useFileWatch";
 import { useTransferStore } from "@/features/transfers/store";
 import { uploadDirectory } from "@/features/transfers/targets";
 import { ApiError } from "@/lib/api";
+import { copyText, randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
 import { queryClient, useSnapshot } from "@/lib/queries";
 import { activeWorkspaceScope, unassignedWorkspaceLabel } from "@/lib/workspaceScope";
@@ -202,7 +203,7 @@ function RealFileTree({
       const key =
         retryValue !== undefined && request.current?.value === retryValue
           ? request.current.key
-          : crypto.randomUUID();
+          : randomUuid();
       request.current = { value: retryValue ?? destination, input, key };
       const result = await applyFileAction(input, key);
       if (input.action === "move") relocateOpenFile(scope, result);
@@ -380,8 +381,7 @@ function RealFileTree({
           };
         }
       } else input = { scope, action: edit.action, path: childPath(edit.path, value) };
-      if (request.current?.value !== value)
-        request.current = { value, input, key: crypto.randomUUID() };
+      if (request.current?.value !== value) request.current = { value, input, key: randomUuid() };
       const result = await applyFileAction(input, request.current.key);
       if (input.action === "move") relocateOpenFile(scope, result);
       if (input.action === "moveDirectory") {
@@ -531,7 +531,7 @@ function RealFileTree({
 
   const copyPath = async (path: string) => {
     try {
-      await navigator.clipboard.writeText(path);
+      await copyText(path);
     } catch {
       setError("无法复制路径，请检查浏览器的剪贴板权限。");
     }

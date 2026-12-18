@@ -6,6 +6,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { terminateProcessTree } from "@larness/resources";
+import { localBrowserUrl } from "@larness/shared";
 import pc from "picocolors";
 import {
   configFilePath,
@@ -13,46 +14,14 @@ import {
   loadConfig,
   resolveConfig,
 } from "../bootstrap/config.js";
-import { inspectPendingInitialization } from "../db/inspect.js";
+import { inspectAccessBinding, inspectPendingInitialization } from "../db/inspect.js";
 import { findServerRoot } from "../db/migrate.js";
-import {
-  DevWebAttachedSchema,
-  DevWebControl,
-  devWebCache,
-  EntryConfigError,
-} from "../dev-web/control.js";
+import { DevWebAttachedSchema, DevWebControl, devWebCache } from "../dev-web/control.js";
 import { waitChildMessage } from "../dev-web/managed.js";
 import { resolveDataDir } from "../platform/paths.js";
 
 const READY_TIMEOUT_MS = 90_000;
 const LOG_LIMIT = 300;
-
-function isLoopbackHostname(hostname: string): boolean {
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
-}
-
-function originPort(origin: string): number {
-  const parsed = new URL(origin);
-  return Number(parsed.port || (parsed.protocol === "https:" ? "443" : "80"));
-}
-
-export function resolveWebUrl(options: {
-  dev: boolean;
-  serverPort: number;
-  canonicalOrigin: string;
-}): string {
-  const localUrl = `http://localhost:${options.serverPort}`;
-  const canonical = new URL(options.canonicalOrigin);
-
-  if (
-    canonical.protocol === "http:" &&
-    isLoopbackHostname(canonical.hostname) &&
-    originPort(options.canonicalOrigin) !== options.serverPort
-  ) {
-    throw new EntryConfigError(options.canonicalOrigin, options.serverPort);
-  }
-  return localUrl;
-}
 
 export interface ManagedCommands {
   serverCommand: string;
@@ -250,12 +219,8 @@ export async function startManagedRuntime(
   const port = loaded.config.server.port;
   const localBase = `http://127.0.0.1:${port}`;
   const serverUrl = `http://localhost:${port}`;
-  const canonicalOrigin = loaded.webAuthn.origin;
-  const webUrl = resolveWebUrl({
-    dev: options.dev,
-    serverPort: port,
-    canonicalOrigin,
-  });
+  const webUrl = localBrowserUrl(loaded.config.server.host, port);
+  const devOrigin = webUrl;
   if (await httpOk(`${localBase}/api/health`))
     throw new Error(`已有 Larness Server 在 ${serverUrl} 运行；请先关闭原 TUI。`);
   const commands = managedCommands({ dev: options.dev, serverRoot: root, repoRoot });
@@ -335,7 +300,7 @@ export async function startManagedRuntime(
         options.signal,
         "Vite",
       );
-      child.send({ type: "dev-web.start", generation, origin: canonicalOrigin });
+      child.send({ type: "dev-web.start", generation, origin: devOrigin });
       target = await ready;
       ownedCache = devWebCache(target.generation);
     }
@@ -370,7 +335,7 @@ export async function startManagedRuntime(
     const serverReady = await waitForHttp(`${localBase}/api/health`, server, {
       signal: options.signal,
     });
-    const host = new URL(canonicalOrigin).host;
+    const host = new URL(devOrigin).host;
     const webReady =
       serverReady &&
       (await waitForHttp(`${localBase}/`, server, {
@@ -395,11 +360,14 @@ export async function startManagedRuntime(
     await stop();
     throw error;
   }
+  const binding = inspectAccessBinding(path.join(dataDir, "larness.db"));
+  const externalOrigin = binding?.ok === true ? binding.externalOrigin : null;
   out(pc.bold("Larness"));
   out(`${pc.green("✓")} 数据目录 ${dataDir}`);
-  out(`${pc.green("✓")} Server  ${serverUrl}`);
-  out(`${pc.green("✓")} Web     ${webUrl}`);
-  out(`${pc.green("✓")} IPC     ${path.join(dataDir, "ipc")}`);
+  out(`${pc.green("✓")} 监听     ${loaded.config.server.host}:${port}`);
+  out(`${pc.green("✓")} 浏览器   ${webUrl}`);
+  out(`${pc.green("✓")} 反代     ${externalOrigin ?? "未确认"}`);
+  out(`${pc.green("✓")} IPC      ${path.join(dataDir, "ipc")}`);
   return {
     dataDir,
     config: loaded,

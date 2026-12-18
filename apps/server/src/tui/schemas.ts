@@ -6,6 +6,8 @@ export const StatusSchema = z.object({
   running: z.boolean(),
   initialized: z.boolean(),
   listen: z.object({ host: z.string(), port: z.number() }),
+  browserUrl: z.string(),
+  externalOrigin: z.string().nullable(),
   sessions: z.object({ online: z.number(), pendingPairings: z.number() }),
   warnings: z.array(z.string()),
 });

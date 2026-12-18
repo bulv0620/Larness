@@ -1,19 +1,26 @@
 import { execFileSync } from "node:child_process";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { request } from "node:http";
+import { type IncomingHttpHeaders, request } from "node:http";
 import { createServer } from "node:https";
 import { connect } from "node:net";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 
 // Disposable loopback TLS reverse proxy; never consumes user certificates.
-export async function startUnifiedTlsFixture(root: string, targetPort: number) {
+export async function startUnifiedTlsFixture(
+  root: string,
+  targetPort: number,
+  hosts: readonly string[] = ["agent.example.test"],
+) {
+  const primaryHost = hosts[0];
+  if (primaryHost === undefined) throw new Error("TLS fixture requires at least one host");
   const directory = path.join(root, "tls");
-  await mkdir(directory);
+  await mkdir(directory, { recursive: true });
   const config = path.join(directory, "fixture.cnf");
+  const subjectAltName = hosts.map((host) => `DNS:${host}`).join(",");
   await writeFile(
     config,
-    "[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=localhost\n[ext]\nsubjectAltName=DNS:localhost\n",
+    `[req]\ndistinguished_name=dn\nx509_extensions=ext\nprompt=no\n[dn]\nCN=${primaryHost}\n[ext]\nsubjectAltName=${subjectAltName}\n`,
   );
   const keyFile = path.join(directory, "fixture.key");
   const certFile = path.join(directory, "fixture.crt");
@@ -38,6 +45,34 @@ export async function startUnifiedTlsFixture(root: string, targetPort: number) {
     { stdio: "ignore" },
   );
   await chmod(keyFile, 0o600);
+
+  // Overwrite client forwarding headers as a correctly configured proxy would:
+  // preserve the external Host, declare HTTPS and set the real client address.
+  const forwardedHeaders = (
+    headers: IncomingHttpHeaders,
+    remoteAddress: string | undefined,
+  ): IncomingHttpHeaders => {
+    const cleaned: IncomingHttpHeaders = {};
+    for (const [name, value] of Object.entries(headers)) {
+      const lower = name.toLowerCase();
+      if (
+        value === undefined ||
+        lower === "forwarded" ||
+        lower === "x-real-ip" ||
+        lower === "x-forwarded-for" ||
+        lower === "x-forwarded-host" ||
+        lower === "x-forwarded-port" ||
+        lower === "x-forwarded-proto"
+      ) {
+        continue;
+      }
+      cleaned[name] = value;
+    }
+    cleaned["x-forwarded-proto"] = "https";
+    cleaned["x-forwarded-for"] = remoteAddress ?? "127.0.0.1";
+    return cleaned;
+  };
+
   const sockets = new Set<Duplex>();
   const server = createServer(
     { key: await readFile(keyFile), cert: await readFile(certFile) },
@@ -48,7 +83,7 @@ export async function startUnifiedTlsFixture(root: string, targetPort: number) {
           port: targetPort,
           path: req.url,
           method: req.method,
-          headers: { ...req.headers, "x-forwarded-proto": "https" },
+          headers: forwardedHeaders(req.headers, req.socket.remoteAddress),
           agent: false,
         },
         (response) => {
@@ -79,7 +114,7 @@ export async function startUnifiedTlsFixture(root: string, targetPort: number) {
     upstream.on("error", () => socket.destroy());
     socket.on("error", () => upstream.destroy());
     upstream.once("connect", () => {
-      const headers = { ...req.headers, "x-forwarded-proto": "https" };
+      const headers = forwardedHeaders(req.headers, req.socket.remoteAddress);
       const lines = Object.entries(headers).flatMap(([name, value]) =>
         value === undefined ? [] : [`${name}: ${Array.isArray(value) ? value.join(", ") : value}`],
       );
@@ -98,8 +133,12 @@ export async function startUnifiedTlsFixture(root: string, targetPort: number) {
   });
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("TLS fixture failed to listen");
+  const originFor = (host: string = primaryHost) => `https://${host}:${address.port}`;
   return {
-    origin: `https://localhost:${address.port}`,
+    hosts,
+    port: address.port,
+    origin: originFor(),
+    originFor,
     close: async () => {
       for (const socket of sockets) socket.destroy();
       server.closeAllConnections();

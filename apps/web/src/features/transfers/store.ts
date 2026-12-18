@@ -2,6 +2,7 @@ import type { FileScope } from "@larness/shared";
 import { create } from "zustand";
 import { downloadFile, scopeId, transferError, uploadFile } from "@/features/files/api";
 import { ApiError } from "@/lib/api";
+import { randomUuid } from "@/lib/browser";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { parentPath, uploadPath } from "./targets";
@@ -42,7 +43,7 @@ const controllers = new Map<string, AbortController>();
 const sources = new Map<string, File>();
 const MAX_TRANSFERS = 40;
 
-const uid = () => `tr_${crypto.randomUUID()}`;
+const uid = () => `tr_${randomUuid()}`;
 
 function trim(list: Transfer[]): Transfer[] {
   if (list.length <= MAX_TRANSFERS) return list;
@@ -96,7 +97,7 @@ export const useTransferStore = create<TransferState>()((set, get) => {
     patch(id, { status: "running", loaded: 0, error: null });
     try {
       const result = await uploadFile(transfer.scope, transfer.path, file, {
-        idempotencyKey: crypto.randomUUID(),
+        idempotencyKey: randomUuid(),
         // A conflict keeps the server version so overwrite can pin it.
         ...(transfer.currentVersion === null ? {} : { ifMatch: transfer.currentVersion }),
         signal: controller.signal,

@@ -1,12 +1,10 @@
 // Real managed dev -> built -> dev acceptance in a disposable workspace.
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { DEFAULT_APP_CONFIG } from "@larness/shared";
 import {
   type Browser,
-  type BrowserContext,
   type WebSocket as BrowserSocket,
   chromium,
   type Page,
@@ -95,13 +93,90 @@ async function virtualAuthenticator(page: Page) {
     },
   });
 }
-async function pair(page: Page, client: IpcClient) {
+async function pageFetch(
+  page: Page,
+  route: string,
+  init: { method?: string; origin?: string; csrf?: string; body?: unknown } = {},
+): Promise<{ ok: boolean; status: number; text: string }> {
+  return page.evaluate(
+    async (input) => {
+      const headers: Record<string, string> = {};
+      if (input.body !== null) headers["content-type"] = "application/json";
+      if (input.origin !== null) headers.Origin = input.origin;
+      if (input.csrf !== null) headers["x-csrf-token"] = input.csrf;
+      const response = await fetch(input.route, {
+        method: input.method,
+        headers,
+        credentials: "same-origin",
+        ...(input.body === null ? {} : { body: JSON.stringify(input.body) }),
+      });
+      return { ok: response.ok, status: response.status, text: await response.text() };
+    },
+    {
+      route,
+      method: init.method ?? "GET",
+      origin: init.origin ?? null,
+      csrf: init.csrf ?? null,
+      body: init.body ?? null,
+    },
+  );
+}
+async function pair(page: Page, client: IpcClient, origin: string, candidate: boolean) {
   await page.waitForSelector('[data-request-id][data-stage="waiting"]', { timeout: 20_000 });
   const requestId = await page.locator("[data-request-id]").getAttribute("data-request-id");
   check(requestId, "pair request missing");
+  if (candidate) {
+    const session = await pageFetch(page, "/api/auth/session");
+    check(session.status === 401, "candidate entry authenticated before confirmation");
+    const workspace = await pageFetch(page, "/api/projects");
+    check(workspace.status === 403, "candidate entry reached workspace data");
+    const bootstrapResponse = await pageFetch(page, "/api/bootstrap");
+    check(bootstrapResponse.ok, "candidate bootstrap unavailable");
+    const bootstrap = parse(
+      z.object({
+        auth: z.object({ passkeyEnabled: z.boolean(), passkeyOrigin: z.string() }),
+      }),
+      JSON.parse(bootstrapResponse.text) as unknown,
+      "candidate bootstrap response",
+    );
+    check(
+      bootstrap.auth.passkeyEnabled === false && bootstrap.auth.passkeyOrigin === origin,
+      "candidate bootstrap exposed passkey state",
+    );
+  }
+  const list = parse(
+    z.object({
+      requests: z.array(
+        z.object({
+          requestId: z.string(),
+          clientOrigin: z.string(),
+          accessKind: z.string(),
+          bindingRevision: z.number(),
+        }),
+      ),
+    }),
+    await client.request("pairing.list", { status: "pending" }),
+    "pairing list",
+  );
+  const item = list.requests.find((entry) => entry.requestId === requestId);
+  check(item, "pairing request missing from IPC list");
+  const needsConfirmation = item.accessKind === "lan-http" || item.accessKind === "https-candidate";
+  if (needsConfirmation) check(item.clientOrigin === origin, "pairing origin mismatch");
   const approved = parse(
     z.object({ code: z.string() }),
-    await client.request("pairing.approve", { requestId, decision: "trust" }),
+    await client.request("pairing.approve", {
+      requestId,
+      decision: "trust",
+      ...(needsConfirmation
+        ? {
+            accessConfirmation: {
+              origin: item.clientOrigin,
+              accessKind: item.accessKind,
+              bindingRevision: item.bindingRevision,
+            },
+          }
+        : {}),
+    }),
     "approval response",
   );
   hiddenValues.add(approved.code);
@@ -124,21 +199,26 @@ async function ensureWorkspace(page: Page, origin: string) {
   }
   await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
 }
-async function api(context: BrowserContext, origin: string, route: string, body?: unknown) {
-  const session = await context.request.get(`${origin}/api/auth/session`);
-  check(session.ok(), "authenticated session missing");
-  const auth = parse(z.object({ csrfToken: z.string() }), await session.json(), "session response");
+async function api(page: Page, origin: string, route: string, body?: unknown) {
+  const session = await pageFetch(page, "/api/auth/session");
+  check(session.ok, "authenticated session missing");
+  const auth = parse(
+    z.object({ csrfToken: z.string() }),
+    JSON.parse(session.text) as unknown,
+    "session response",
+  );
   const result =
     body === undefined
-      ? await context.request.get(origin + route)
-      : await context.request.post(origin + route, {
-          headers: { Origin: origin, "x-csrf-token": auth.csrfToken },
-          data: body,
+      ? await pageFetch(page, route)
+      : await pageFetch(page, route, {
+          method: "POST",
+          origin,
+          csrf: auth.csrfToken,
+          body,
         });
-  check(result.ok(), `API failed: ${route}`);
-  const text = await result.text();
-  check(!text.includes(fakeKey), "credential leaked in API");
-  return JSON.parse(text) as unknown;
+  check(result.ok, `API failed: ${route}`);
+  check(!result.text.includes(fakeKey), "credential leaked in API");
+  return JSON.parse(result.text) as unknown;
 }
 async function businessSocket(page: Page, sessionId: string) {
   const result = await page.evaluate<boolean>(
@@ -192,6 +272,280 @@ async function verifyStoredSecret(dataDir: string, ref: string, originalKey: Buf
     opened.close();
   }
 }
+function privateIpv4(): string | null {
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.family !== "IPv4" || entry.internal) continue;
+      const [first, second] = entry.address.split(".").map(Number);
+      if (
+        first === 10 ||
+        (first === 172 && second !== undefined && second >= 16 && second <= 31) ||
+        (first === 192 && second === 168)
+      ) {
+        return entry.address;
+      }
+    }
+  }
+  return null;
+}
+
+async function runLanSequence(browser: Browser, load: typeof import("../src/tui/supervisor.js")) {
+  stage = "LAN browser preparation";
+  const lanAddress = privateIpv4();
+  if (lanAddress === null) {
+    console.log("SKIP LAN browser: no RFC1918 IPv4 interface");
+    return;
+  }
+  const directory = path.join(root, "lan-data");
+  await mkdir(directory);
+  const projectDir = path.join(root, "lan-project");
+  await mkdir(projectDir);
+  const port = await getFreePort();
+  await writeFile(
+    path.join(directory, "config.json"),
+    `${JSON.stringify({ server: { host: "0.0.0.0", port } }, null, 2)}\n`,
+    { mode: 0o600 },
+  );
+  process.env.LARNESS_DATA_DIR = directory;
+  const runtime = await load.startManagedRuntime({ dev: false, out: () => undefined });
+  const origin = `http://${lanAddress}:${port}`;
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  const socketOrigins: string[] = [];
+  let socketFrames = 0;
+  let client: IpcClient | undefined;
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("websocket", (socket) => {
+    const url = new URL(socket.url());
+    if (url.pathname !== "/ws") return;
+    socketOrigins.push(url.origin);
+    socket.on("framereceived", () => {
+      socketFrames += 1;
+    });
+  });
+  try {
+    check(runtime.webUrl === `http://localhost:${port}`, "LAN browser address changed");
+    client = await connectIpc({ dataDir: directory, client: "lan-smoke" });
+    await client.request("init.apply", {});
+    stage = "LAN non-secure pairing";
+    await page.goto(origin);
+    await page.waitForSelector('[data-request-id][data-stage="waiting"]', { timeout: 20_000 });
+    check(
+      (await page.evaluate<boolean>("window.isSecureContext")) === false,
+      "LAN private IP unexpectedly counted as a secure context",
+    );
+    check(
+      (await page.evaluate<boolean>('typeof crypto.randomUUID === "function"')) === false,
+      "insecure LAN context unexpectedly exposes crypto.randomUUID",
+    );
+    check(
+      (await page.evaluate<boolean>('typeof navigator.clipboard?.writeText === "function"')) ===
+        false,
+      "insecure LAN context unexpectedly exposes the Clipboard API",
+    );
+    const requestId = await page.locator("[data-request-id]").getAttribute("data-request-id");
+    check(requestId, "LAN pair request missing");
+    const list = parse(
+      z.object({
+        requests: z.array(
+          z.object({
+            requestId: z.string(),
+            clientOrigin: z.string(),
+            accessKind: z.string(),
+            bindingRevision: z.number(),
+            currentExternalOrigin: z.string().nullable(),
+            trustAvailable: z.boolean(),
+          }),
+        ),
+      }),
+      await client.request("pairing.list", { status: "pending" }),
+      "LAN pairing list",
+    );
+    const item = list.requests.find((entry) => entry.requestId === requestId);
+    check(item, "LAN pairing request missing from IPC list");
+    check(
+      item.clientOrigin === origin &&
+        item.accessKind === "lan-http" &&
+        item.trustAvailable === false &&
+        item.currentExternalOrigin === null,
+      "LAN pairing metadata mismatch",
+    );
+    let missingConfirmationRejected = false;
+    try {
+      await client.request("pairing.approve", { requestId, decision: "allow_once" });
+    } catch (error) {
+      missingConfirmationRejected = (error as { code?: string }).code === "FORBIDDEN";
+    }
+    check(missingConfirmationRejected, "LAN approval without confirmation was accepted");
+    let trustRejected = false;
+    try {
+      await client.request("pairing.approve", {
+        requestId,
+        decision: "trust",
+        accessConfirmation: {
+          origin,
+          accessKind: "lan-http",
+          bindingRevision: item.bindingRevision,
+        },
+      });
+    } catch (error) {
+      trustRejected = (error as { code?: string }).code === "FORBIDDEN";
+    }
+    check(trustRejected, "LAN persistent trust was accepted");
+    const approved = parse(
+      z.object({ code: z.string() }),
+      await client.request("pairing.approve", {
+        requestId,
+        decision: "allow_once",
+        accessConfirmation: {
+          origin,
+          accessKind: "lan-http",
+          bindingRevision: item.bindingRevision,
+        },
+      }),
+      "LAN approval response",
+    );
+    hiddenValues.add(approved.code);
+    await page.getByLabel("配对码").fill(approved.code);
+    await page.getByRole("button", { name: "兑换配对码" }).click();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    const cookies = await context.cookies(origin);
+    const sessionCookie = cookies.find((cookie) => cookie.name === "larness_session");
+    check(
+      sessionCookie !== undefined && sessionCookie.secure === false,
+      "LAN HTTP session cookie must not be Secure",
+    );
+    const bootstrap = parse(
+      z.object({
+        auth: z.object({
+          passkeyEnabled: z.boolean(),
+          passkeyRegistered: z.boolean(),
+          passkeyOrigin: z.string(),
+        }),
+      }),
+      JSON.parse((await pageFetch(page, "/api/bootstrap")).text) as unknown,
+      "LAN bootstrap response",
+    );
+    check(
+      bootstrap.auth.passkeyEnabled === false &&
+        bootstrap.auth.passkeyRegistered === false &&
+        bootstrap.auth.passkeyOrigin === origin,
+      "LAN bootstrap exposed Passkey capability",
+    );
+    const passkeyAttempt = await pageFetch(page, "/api/webauthn/authentication/options", {
+      method: "POST",
+      origin,
+    });
+    check(passkeyAttempt.status === 403, "LAN Passkey request was not rejected");
+    const status = parse(
+      z.object({ externalOrigin: z.string().nullable(), bindingRevision: z.number() }),
+      await client.request("system.status"),
+      "LAN status response",
+    );
+    check(
+      status.externalOrigin === null && status.bindingRevision === 0,
+      "LAN pairing changed the external binding",
+    );
+
+    stage = "LAN workspace and realtime";
+    await page.getByRole("button", { name: "添加项目", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "添加项目" });
+    await dialog.getByLabel("项目目录").fill(projectDir);
+    await dialog.getByRole("button", { name: "添加项目", exact: true }).click();
+    await dialog.waitFor({ state: "hidden", timeout: 15_000 });
+    const projectName = path.basename(projectDir);
+    const sessionButton = page.getByRole("button", { name: `在 ${projectName} 中新建会话` });
+    await sessionButton.waitFor({ state: "visible", timeout: 15_000 });
+    await sessionButton.click();
+    await page.getByLabel("对话输入").waitFor({ state: "visible", timeout: 15_000 });
+    const projects = parse(
+      z.object({
+        projects: z.array(z.object({ id: z.string(), name: z.string() })),
+      }),
+      await api(page, origin, "/api/projects"),
+      "LAN projects response",
+    );
+    const project =
+      projects.projects.find((entry) => entry.name === projectName) ?? projects.projects[0];
+    check(project, "LAN project missing after UI creation");
+    const session = parse(
+      z.object({ id: z.string() }),
+      await api(page, origin, "/api/sessions", { projectId: project.id, title: "LAN realtime" }),
+      "LAN session response",
+    );
+    const subscribed = await page.evaluate<boolean>(
+      `new Promise((resolve) => { const socket = new WebSocket(location.origin.replace(/^http/,"ws")+"/ws"); window.lanSocket = socket; window.lanEvents = []; socket.onmessage = event => { const message = JSON.parse(event.data); window.lanEvents.push(message); if (message.kind === "hello") socket.send(JSON.stringify({ type: "subscribe", subscriptions: [{ topic: "agent", resourceId: ${JSON.stringify(session.id)} }] })); if (message.kind === "subscribed") resolve(true); }; socket.onerror = () => resolve(false); setTimeout(() => resolve(false), 10000); })`,
+    );
+    check(subscribed, "LAN business WebSocket did not subscribe");
+    const framesBeforeTurn = socketFrames;
+    const eventsBeforeTurn = await page.evaluate<number>("window.lanEvents.length");
+    const turn = await api(page, origin, `/api/sessions/${session.id}/turns`, {
+      input: "LAN realtime check",
+    });
+    check(
+      typeof turn === "object" && turn !== null && "turnId" in turn,
+      "LAN turn response missing turnId",
+    );
+    await waitFor(
+      async () =>
+        socketFrames > framesBeforeTurn ||
+        (await page.evaluate<number>("window.lanEvents.length")) > eventsBeforeTurn,
+      "LAN realtime event missing after sending message",
+    );
+    if (recordDirectory) {
+      await mkdir(recordDirectory, { recursive: true });
+      await page.screenshot({ path: path.join(recordDirectory, "lan-1-ui.png") });
+    }
+
+    stage = "LAN terminal";
+    await page.getByRole("button", { name: "打开终端窗口" }).click();
+    await page
+      .getByRole("dialog", { name: "终端", exact: true })
+      .getByRole("button", { name: "新建终端", exact: true })
+      .click();
+    await page.getByRole("button", { name: "确认创建" }).click();
+    const terminal = page.getByTestId("live-terminal");
+    await terminal.waitFor({ state: "visible", timeout: 15_000 });
+    let terminalId = "";
+    await waitFor(async () => {
+      terminalId = (await terminal.getAttribute("data-terminal-id")) ?? "";
+      return /^term_/.test(terminalId);
+    }, "LAN terminal id missing");
+    await terminal
+      .locator(".xterm-helper-textarea")
+      .pressSequentially("printf 'LAN_PTY_%s\\n' ok", { delay: 10 });
+    await terminal.locator(".xterm-helper-textarea").press("Enter");
+    await waitFor(
+      async () => ((await terminal.getByRole("log").textContent()) ?? "").includes("LAN_PTY_ok"),
+      "LAN terminal output missing",
+    );
+    const closeButton = page.getByRole("button", {
+      name: `关闭 Shell ${terminalId.slice(-6)}`,
+      exact: true,
+    });
+    await closeButton.waitFor({ state: "visible", timeout: 10_000 });
+    await closeButton.click();
+    await waitFor(
+      async () => (await page.getByTestId("live-terminal").count()) === 0,
+      "LAN terminal was not closed",
+    );
+    check(
+      socketOrigins.length > 0 &&
+        socketOrigins.every((value) => value === origin.replace(/^http/, "ws")),
+      "LAN browser connected to an unexpected WebSocket origin",
+    );
+    check(errors.length === 0, "LAN browser reported page errors");
+    console.log(
+      "PASS LAN HTTP real browser: non-secure pairing, allow_once REST/WS/turn/terminal, trust and Passkey rejected",
+    );
+  } finally {
+    client?.close();
+    await context.close();
+    await runtime.stop();
+  }
+}
+
 async function verifyLegacy(load: typeof import("../src/tui/supervisor.js")) {
   stage = "legacy configuration";
   const directory = path.join(root, "legacy");
@@ -199,28 +553,37 @@ async function verifyLegacy(load: typeof import("../src/tui/supervisor.js")) {
   const port = await getFreePort();
   let oldPort = await getFreePort();
   while (oldPort === port) oldPort = await getFreePort();
-  const config = structuredClone(DEFAULT_APP_CONFIG);
-  config.server.port = oldPort;
   const legacyFile = path.join(directory, "config.json");
   const legacyRaw = JSON.stringify({
-    server: { host: "127.0.0.1", port: oldPort, publicUrl: `http://localhost:${port}` },
+    server: {
+      host: "127.0.0.1",
+      port: oldPort,
+      publicUrl: "https://old.example.test",
+      trustedProxies: ["127.0.0.1"],
+    },
+    auth: { sessionTtlMinutes: 60 },
+    webauthn: { rpName: "Old Fixture" },
   });
   await writeFile(legacyFile, legacyRaw, { mode: 0o600 });
   process.env.LARNESS_DATA_DIR = directory;
   for (const dev of [true, false]) {
-    let rejected = false;
+    let diagnostic = "";
     try {
       const unexpected = await load.startManagedRuntime({ dev, out: () => undefined });
       await unexpected.stop();
     } catch (error) {
-      rejected = error instanceof Error && error.message.includes("server.publicUrl");
+      diagnostic = error instanceof Error ? error.message : String(error);
     }
-    check(rejected, "legacy config was not rejected with an actionable instruction");
+    for (const key of ["server.publicUrl", "server.trustedProxies", "auth", "webauthn"]) {
+      check(diagnostic.includes(key), `legacy diagnostic missed ${key}`);
+    }
+    check(diagnostic.includes("minimal example"), "legacy diagnostic missed minimal example");
+    check(!diagnostic.includes("old.example.test"), "legacy diagnostic printed removed values");
     check((await readFile(legacyFile, "utf8")) === legacyRaw, "legacy config was silently changed");
     check((await readdir(directory)).length === 1, "legacy rejection created runtime data");
   }
-  config.server.port = port;
-  await writeFile(legacyFile, JSON.stringify(config), { mode: 0o600 });
+  const minimal = `${JSON.stringify({ server: { host: "127.0.0.1", port } }, null, 2)}\n`;
+  await writeFile(legacyFile, minimal, { mode: 0o600 });
   for (const dev of [true, false]) {
     const runtime = await load.startManagedRuntime({ dev, out: () => undefined });
     try {
@@ -240,8 +603,15 @@ async function verifyLegacy(load: typeof import("../src/tui/supervisor.js")) {
       await runtime.stop();
     }
   }
+  const saved = JSON.parse(await readFile(legacyFile, "utf8")) as {
+    server: Record<string, unknown>;
+  };
+  check(
+    Object.keys(saved.server).sort().join(",") === "host,port",
+    "saved server section kept removed keys",
+  );
   console.log(
-    "PASS legacy config: rejected without mutation, one-time alignment works in both modes",
+    "PASS legacy config: removed keys rejected without mutation, minimal two-setting config works in both modes",
   );
 }
 
@@ -250,9 +620,11 @@ async function runSequence(
   load: typeof import("../src/tui/supervisor.js"),
   dataDir: string,
   origin: string,
-  modes: boolean[] = [true, false, true],
-  tls = false,
+  options: { modes?: boolean[]; tls?: boolean; localUrl?: string } = {},
 ) {
+  const modes = options.modes ?? [true, false, true];
+  const tls = options.tls === true;
+  const localUrl = options.localUrl ?? origin;
   const context = await browser.newContext({ ignoreHTTPSErrors: tls });
   const page = await context.newPage();
   await virtualAuthenticator(page);
@@ -302,42 +674,48 @@ async function runSequence(
         if (nodeOptions === undefined) delete process.env.NODE_OPTIONS;
         else process.env.NODE_OPTIONS = nodeOptions;
       }
-      check(runtime.webUrl === origin, "public address changed across modes");
+      check(runtime.webUrl === localUrl, "local browser address changed across modes");
       client = await connectIpc({ dataDir, client: "unified-smoke" });
       if (index === 0) {
         await client.request("init.apply", {});
         await page.goto(origin);
         stage = "pair and Passkey registration";
-        pairCode = await pair(page, client);
+        pairCode = await pair(page, client, origin, tls);
       }
       stage = `workspace ${index + 1}/${modes.length}`;
       if (index === 1 && !tls)
         check(
-          (await context.request.get(`${origin}/api/auth/session`)).status() === 401,
+          (await pageFetch(page, "/api/auth/session")).status === 401,
           "idle-expired session was revived by a mode switch",
         );
       await ensureWorkspace(page, origin);
-      const authResponse = await context.request.get(`${origin}/api/auth/session`);
+      if (tls && index === 0) {
+        const cookies = await context.cookies(origin);
+        const sessionCookie = cookies.find((cookie) => cookie.name === "larness_session");
+        check(sessionCookie?.secure === true, "HTTPS session cookie is missing Secure");
+      }
+      const authResponse = await pageFetch(page, "/api/auth/session");
+      check(authResponse.ok, "authenticated session missing");
       const auth = parse(
         z.object({ deviceId: z.string(), clientSessionId: z.string() }),
-        await authResponse.json(),
+        JSON.parse(authResponse.text) as unknown,
         "missing trusted device",
       );
       if (index === 0) {
         deviceId = auth.deviceId;
-        const project = await api(context, origin, "/api/projects", {
+        const project = await api(page, origin, "/api/projects", {
           rootPath: path.join(root, "project"),
           name: "Unified fixture",
         });
         projectId = parse(z.object({ id: z.string() }), project, "project response").id;
         sessionId = parse(
           z.object({ id: z.string() }),
-          await api(context, origin, "/api/sessions", { projectId, title: "Unified session" }),
+          await api(page, origin, "/api/sessions", { projectId, title: "Unified session" }),
           "workspace session response",
         ).id;
         const credential = parse(
           z.object({ id: z.string(), secretRef: z.string() }),
-          await api(context, origin, "/api/credentials", {
+          await api(page, origin, "/api/credentials", {
             provider: "deepseek",
             label: "Unified fixture",
             apiKey: fakeKey,
@@ -357,7 +735,7 @@ async function runSequence(
       }
       const projects = parse(
         z.object({ projects: z.array(z.object({ id: z.string() })) }),
-        await api(context, origin, "/api/projects"),
+        await api(page, origin, "/api/projects"),
         "projects response",
       );
       check(
@@ -366,7 +744,7 @@ async function runSequence(
       );
       const sessions = parse(
         z.object({ sessions: z.array(z.object({ id: z.string() })) }),
-        await api(context, origin, "/api/sessions"),
+        await api(page, origin, "/api/sessions"),
         "sessions response",
       );
       check(
@@ -375,7 +753,7 @@ async function runSequence(
       );
       const credentials = parse(
         z.object({ credentials: z.array(z.object({ id: z.string() })) }),
-        await api(context, origin, "/api/credentials"),
+        await api(page, origin, "/api/credentials"),
         "credentials response",
       );
       check(
@@ -432,8 +810,8 @@ async function runSequence(
           );
         }
       } else {
-        const response = await context.request.get(`${origin}/@vite/client`);
-        check(response.status() === 404, "production served development client");
+        const response = await pageFetch(page, "/@vite/client");
+        check(response.status === 404, "production served development client");
       }
       check(violations.length === 0, `CSP violations in ${dev ? "dev" : "built"} mode`);
       check(
@@ -463,7 +841,7 @@ async function runSequence(
           "revocation did not close business WS",
         );
         check(
-          (await context.request.get(`${origin}/api/auth/session`)).status() === 401,
+          (await pageFetch(page, "/api/auth/session")).status === 401,
           "revoked session still authenticates",
         );
       }
@@ -533,21 +911,41 @@ register("data:text/javascript,"+encodeURIComponent('export async function resol
   const port = await getFreePort();
   const dataDir = path.join(root, "data");
   await mkdir(dataDir);
-  const config = structuredClone(DEFAULT_APP_CONFIG);
-  config.server.port = port;
-  await writeFile(path.join(dataDir, "config.json"), JSON.stringify(config), { mode: 0o600 });
-  browser = await chromium.launch({ headless: true });
+  await writeFile(
+    path.join(dataDir, "config.json"),
+    `${JSON.stringify({ server: { host: "127.0.0.1", port } }, null, 2)}\n`,
+    { mode: 0o600 },
+  );
+  browser = await chromium.launch({
+    headless: true,
+    args: [
+      "--proxy-server=direct://",
+      "--proxy-bypass-list=*",
+      "--ignore-certificate-errors",
+      "--host-resolver-rules=MAP agent.example.test 127.0.0.1, MAP other.example.test 127.0.0.1",
+    ],
+  });
   await runSequence(browser, supervisor, dataDir, `http://localhost:${port}`);
+  await runLanSequence(browser, supervisor);
   stage = "HTTPS fixture";
   const tlsServerPort = await getFreePort();
-  const tlsProxy = await startUnifiedTlsFixture(root, tlsServerPort);
+  const tlsProxy = await startUnifiedTlsFixture(root, tlsServerPort, [
+    "agent.example.test",
+    "other.example.test",
+  ]);
   try {
     const tlsData = path.join(root, "tls-data");
     await mkdir(tlsData);
-    const tlsConfig = structuredClone(DEFAULT_APP_CONFIG);
-    tlsConfig.server.port = tlsServerPort;
-    await writeFile(path.join(tlsData, "config.json"), JSON.stringify(tlsConfig), { mode: 0o600 });
-    await runSequence(browser, supervisor, tlsData, tlsProxy.origin, [true, false], true);
+    await writeFile(
+      path.join(tlsData, "config.json"),
+      `${JSON.stringify({ server: { host: "127.0.0.1", port: tlsServerPort } }, null, 2)}\n`,
+      { mode: 0o600 },
+    );
+    await runSequence(browser, supervisor, tlsData, tlsProxy.origin, {
+      modes: [true, false],
+      tls: true,
+      localUrl: `http://localhost:${tlsServerPort}`,
+    });
   } finally {
     await tlsProxy.close();
   }

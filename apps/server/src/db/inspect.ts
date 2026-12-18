@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { isOriginUrl } from "@larness/shared";
 import BetterSqlite3 from "better-sqlite3";
 import { parseInitPending } from "../init/recovery.js";
 import { appliedMigrationCount, quickCheck } from "./migrate.js";
@@ -71,5 +72,79 @@ export function inspectPendingInitialization(file: string) {
     return parseInitPending(row.value).config;
   } finally {
     sqlite.close();
+  }
+}
+
+export interface AccessBindingInspection {
+  ok: boolean;
+  externalOrigin: string | null;
+  revision: number;
+  detail: string;
+}
+
+export function inspectAccessBinding(file: string): AccessBindingInspection | null {
+  if (!existsSync(file)) return null;
+  let sqlite: BetterSqlite3.Database | null = null;
+  try {
+    sqlite = new BetterSqlite3(file, { readonly: true, fileMustExist: true });
+    if (
+      !sqlite
+        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'")
+        .get()
+    ) {
+      return { ok: true, externalOrigin: null, revision: 0, detail: "not initialized" };
+    }
+    const rows = sqlite
+      .prepare("SELECT key, value FROM app_meta WHERE key IN (?, ?)")
+      .all("access_external_origin", "access_binding_revision") as {
+      key: string;
+      value: string;
+    }[];
+    const values = new Map(rows.map((row) => [row.key, row.value]));
+    const rawRevision = values.get("access_binding_revision");
+    let revision = 0;
+    if (rawRevision !== undefined) {
+      if (!/^(0|[1-9][0-9]*)$/.test(rawRevision) || !Number.isSafeInteger(Number(rawRevision))) {
+        return {
+          ok: false,
+          externalOrigin: null,
+          revision: 0,
+          detail: "access binding revision metadata is corrupt",
+        };
+      }
+      revision = Number(rawRevision);
+    }
+    const rawOrigin = values.get("access_external_origin");
+    let externalOrigin: string | null = null;
+    if (rawOrigin !== undefined) {
+      if (!isOriginUrl(rawOrigin)) {
+        return {
+          ok: false,
+          externalOrigin: null,
+          revision,
+          detail: "access binding origin metadata is corrupt",
+        };
+      }
+      const url = new URL(rawOrigin);
+      if (url.protocol !== "https:" || url.origin !== rawOrigin) {
+        return {
+          ok: false,
+          externalOrigin: null,
+          revision,
+          detail: "access binding origin metadata is corrupt",
+        };
+      }
+      externalOrigin = url.origin;
+    }
+    return { ok: true, externalOrigin, revision, detail: "ok" };
+  } catch {
+    return {
+      ok: false,
+      externalOrigin: null,
+      revision: 0,
+      detail: "access binding metadata is unreadable",
+    };
+  } finally {
+    sqlite?.close();
   }
 }

@@ -76,7 +76,9 @@ export async function runScreenDashboard(deps: {
         status
           ? `状态：${status.running ? "运行中" : "已停止"} · ${status.version}`
           : "正在读取运行状态…",
-        `Web：${deps.webUrl ?? (status ? `http://localhost:${status.listen.port}` : "读取中")}`,
+        `监听：${status ? `${status.listen.host}:${status.listen.port}` : "读取中"}`,
+        `浏览器：${deps.webUrl ?? status?.browserUrl ?? "读取中"}`,
+        `反代：${status ? (status.externalOrigin ?? "未确认") : "读取中"}`,
         status
           ? `待配对 ${status.sessions.pendingPairings} · 活跃会话 ${status.sessions.online}`
           : "",
