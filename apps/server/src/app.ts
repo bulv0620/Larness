@@ -101,6 +101,8 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
   const app = Fastify({
     ...(options.logger ? { loggerInstance: options.logger } : { logger: false }),
     requestIdHeader: false,
+    // Entry classification must use the raw socket peer/local addresses. Never
+    // let Fastify rewrite request.ip from client-controlled forwarding headers.
     trustProxy: false,
     genReqId: (request) => resolveRequestId(request.headers["x-request-id"]),
   });

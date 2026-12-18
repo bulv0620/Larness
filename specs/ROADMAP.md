@@ -1439,7 +1439,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
 | ACC-1 | [两项配置、移除旧键、初始化与恢复](151-access-config/tasks.md) | 017、112、146 | `done` |
-| ACC-2 | [入口分类及传输策略测试](151-access-config/tasks.md) | ACC-1 | `todo` |
+| ACC-2 | [入口分类及传输策略测试](151-access-config/tasks.md) | ACC-1 | `done` |
 | ACC-3 | [来源持久化、会话与凭据归属](151-access-config/tasks.md) | ACC-2 | `todo` |
 | ACC-4 | [本机确认、配对与来源绑定](151-access-config/tasks.md) | ACC-3 | `todo` |
 | ACC-5 | [管理面各入口统一授权和在线失效](151-access-config/tasks.md) | ACC-4 | `todo` |

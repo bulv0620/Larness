@@ -174,6 +174,45 @@ describe("security guard", () => {
     });
   });
 
+  it("keeps private LAN and candidate HTTPS entries closed before authorization wiring", async () => {
+    await withTempDir(async (dir) => {
+      const port = await getFreePort();
+      const running = await startServer({
+        env: { LARNESS_DATA_DIR: dir, LARNESS_PORT: String(port), LARNESS_HOST: "0.0.0.0" },
+        logDestination: createLogSink().stream,
+      });
+
+      try {
+        const lan = await running.app.inject({
+          method: "POST",
+          url: "/api/pairing/requests",
+          remoteAddress: "192.168.1.50",
+          headers: {
+            host: `192.168.1.10:${port}`,
+            origin: `http://192.168.1.10:${port}`,
+          },
+          payload: {},
+        });
+        expect(lan.statusCode).toBe(403);
+        expect(lan.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
+
+        const candidate = await running.app.inject({
+          method: "GET",
+          url: "/api/bootstrap",
+          headers: {
+            host: "agent.example.test",
+            "x-forwarded-proto": "https",
+            "x-forwarded-for": "203.0.113.50",
+          },
+        });
+        expect(candidate.statusCode).toBe(403);
+        expect(candidate.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
+      } finally {
+        await running.shutdown("test");
+      }
+    });
+  });
+
   it("updates last activity only for non-polling requests", async () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);

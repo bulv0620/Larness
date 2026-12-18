@@ -5,7 +5,7 @@
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
 | ACC-1 | 两项配置、移除旧键、初始化与恢复 | 017、112、146 | `done` |
-| ACC-2 | 入口分类及传输策略测试 | ACC-1 | `todo` |
+| ACC-2 | 入口分类及传输策略测试 | ACC-1 | `done` |
 | ACC-3 | 来源持久化、会话与凭据归属 | ACC-2 | `todo` |
 | ACC-4 | 本机确认、配对与来源绑定 | ACC-3 | `todo` |
 | ACC-5 | 管理面各入口统一授权和在线失效 | ACC-4 | `todo` |
@@ -14,7 +14,7 @@
 ## 逐项交付
 
 - [x] **ACC-1**　修改 shared/config、server/bootstrap、init、tui/init-*、tui/main 与初始化脚本。验证 A1、A2、A10 的配置部分。覆盖仅两项 JSON、旧键拒绝及提示、非法输入、环境覆盖和新格式 init_pending 恢复。删除旧参数、旧环境变量及对应兼容逻辑，同步调整旧测试，保留拒绝错误输入和伪造来源的断言。初始化向导与新文件均移除多余访问项。同步 [IPC](../../docs/contracts/ipc.md) 与 [TUI](../../docs/contracts/tui.md) 初始化条款。
-- [ ] **ACC-2**　server/security、app 与对应测试。为 A3–A7 定义可复用的入口判定，覆盖真实 socket 对端、RFC 1918 边界、IPv4 映射、端口、Host、Origin、转发链和缺失来源。禁止在授权接线完成前开放候选域名或私网业务访问。
+- [x] **ACC-2**　server/security、app 与对应测试。为 A3–A7 定义可复用的入口判定，覆盖真实 socket 对端、RFC 1918 边界、IPv4 映射、端口、Host、Origin、转发链和缺失来源。禁止在授权接线完成前开放候选域名或私网业务访问。
 - [ ] **ACC-3**　server/db、auth、webauthn 与 repositories。验证 A8–A11 的升级、数据隔离、事务及回滚。不导入旧文件中的来源或代理列表，保留原域名有效凭据。同步[数据模型](../../docs/contracts/data-model.md)与迁移测试。
 - [ ] **ACC-4**　server/pairing、api/pairing、ipc、tui/pairing、tui/schemas、webauthn。为 A4–A9、A11 接入本机确认、版本比较、兑换事务和 RP 校验。测试 IPC 缺确认信息、过期、重复、并发、错误来源和脱敏审计。更新 IPC、TUI 和 [REST](../../docs/contracts/rest-api.md)。新入口对业务仍默认关闭，等待 ACC-5。
 - [ ] **ACC-5**　server/app、bootstrap、security、auth、api、ws、dev-web 与 Web 认证页面。接通 A3–A11 的真实请求链和断连。替换原来只接受单个 canonical origin 的断言时，保留合法回环正例、错误端口、跨来源、无会话和已撤销反例。同步[运行入口](../../docs/contracts/runtime-entry.md)、[WS](../../docs/contracts/ws-events.md)、REST 和[安全架构](../../docs/architecture/security.md)。
@@ -48,3 +48,12 @@ ACC-6 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项在
 - 绿：`pnpm --filter @larness/server exec vitest run test/config.test.ts test/init test/tui test/ipc test/security test/db test/auth test/pairing test/webauthn test/api/pairing.test.ts test/api/webauthn.test.ts test/api/static.test.ts test/ws test/dev-web test/status.test.ts test/startup.test.ts` 36 个文件 235 项通过；`pnpm check` 退出 0（Biome 892 文件；Web 70 文件 / 522 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 212 文件 / 1198 通过 + 15 跳过）。
 - 覆盖：仅两项 JSON 与省略默认项、旧键一次列明路径 + 最小示例且不打印值 / 不改原文件、未知键与拼错键 / 非法端口 / 损坏 JSON / 未知版本拒绝、`LARNESS_HOST` / `LARNESS_PORT` 覆盖且 `LARNESS_PUBLIC_URL` 被忽略、环境覆盖不落盘、新初始化与恢复同一序列化规则、版本 2 的 `init_pending` 崩溃恢复与旧版本 1 拒绝重放、向导只问 host / port。
 - 未跑项：`pnpm build`、真实认证 / 生产 E2E、smoke、PTY、Windows / Ubuntu（按计划留到 ACC-6 完整命令表）；`pnpm check` 已覆盖类型检查与全量单测。过渡期仍只保护原本机入口，新来源路由与反向代理确认尚未接入。
+
+### ACC-2 入口分类及传输策略测试
+
+- 提交：`feat(security): classify management access entries (ACC-2)`。
+- 红：新增 `test/security/access.test.ts` 后因缺少 `src/security/access.ts` 整套件无法加载（0 项执行）；实现前另确认旧 guard 无统一入口判定。
+- 绿：`pnpm --filter @larness/server exec vitest run test/security` 4 个文件 62 项通过（其中入口表驱动 45 项）；`pnpm check` 退出 0（Biome 894 文件；Web 70 文件 / 522 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 213 文件 / 1244 通过 + 15 跳过）。首次全量运行既有 `test/resources/m2-poc.test.ts` watcher 偶发超时 1 项，单独复跑 4/4，再次全量通过。
+- 覆盖：本机 localhost / 回环 IP / `[::1]` / IPv4 映射回环、RFC 1918 四段边界（含 10/8、172.16/12、192.168/16 与相邻非私网）、IPv4 映射私网、监听端口与 Host/Origin 精确匹配、缺失 socket/Host/来源失败关闭、私网直连禁止转发头、公网明文拒绝、同机回环反代 `X-Forwarded-Proto=https` 校验、`X-Forwarded-Host/Port/For` 与 `Forwarded` 矛盾/链式拒绝、候选 HTTPS 与已确认 HTTPS 能力分离（候选 `canPair` 但不可认证/业务/Passkey）、IP 外部来源不可注册 Passkey、`requestAccessInput` 只读原始 socket 对端与 `request.ip` 伪造无关。
+- 过渡保护：`apps/server/src/app.ts` 保持 `trustProxy: false`；guard 尚未接入新入口，新增集成断言确认私网 HTTP 与候选域名仍返回 403，未开放候选域名或私网业务访问。A3–A7 的真实路由接线留待 ACC-5。
+- 未跑项：`pnpm build`、认证 / 生产 E2E、smoke、PTY、Windows / Ubuntu（ACC-6 完整命令表）。
