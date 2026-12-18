@@ -4,6 +4,8 @@
 
 ## 1. 地址和配置
 
+> [151 管理面访问契约](management-access.md) 已批准，待实施。下述单来源条款描述 017 现行行为，151 对应任务落地时同步替换。
+
 两种模式从同一个 dataDir 加载 config.json，沿用现有环境覆盖。server.host/server.port 控制 Server 监听；publicUrl 或现有 deriveWebAuthn 控制浏览器 canonical origin。publicUrl=null 时默认 http://localhost:<server.port>。同一目录只能运行一个实例。
 
 内部 Vite 使用 OS 自动分配的 127.0.0.1 端口，不是 publicUrl、server.port 或配置持久化内容。无新的用户配置键/用户环境变量，无配置版本、IPC/业务 WS 版本或数据库变更。

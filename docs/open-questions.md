@@ -126,7 +126,7 @@ Q-022（2026-11-03）：人类在阅读 M2-0 PoC 后明确开始 M2-1，G-PoC-M2
 |---|---|---|
 | Q-001 | V1 使用 Passkey / WebAuthn，不再签发长期设备 Token | [ADR-021](adr/ADR-021-passkey-v1.md) |
 | Q-020 | 2026-11-02 人类明确开始实现，G-Spec-TUI / ADR-027 通过，T0-1 → T0-2 → T0-3 先于 M2 | [ADR-027](adr/ADR-027-tui-screen-and-input.md) |
-| Q-019 | 一个工作空间只支持一个 canonical RP ID / Origin，不做多域名 | [ADR-021](adr/ADR-021-passkey-v1.md) |
+| Q-019 | 初始约定为一个 canonical RP ID / Origin。151 实施后允许本机入口与一个本机确认的外部 HTTPS 来源并存 | [ADR-021](adr/ADR-021-passkey-v1.md)、[ADR-082](adr/ADR-082-management-access.md) |
 | Q-007 | 产品名与命名空间统一为 Larness；默认数据目录使用 Larness | [ADR-022](adr/ADR-022-product-name-larness.md) |
 
 ## 已确认（勿重复讨论）

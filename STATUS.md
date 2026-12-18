@@ -1,12 +1,12 @@
 # STATUS
 
-> 最后更新：2026-12-17
+> 最后更新：2026-12-19
 > 规格入口见 [规格与工程入口](specs/README.md)。待决事项和未验证范围见 [遗留问题](docs/open-questions.md)。
 > **本文件只记录当前状态**（进行中、阻塞、当前有效基线）。已收口任务的明细不进这里，见 [历史状态日志](docs/log/2026-12.md) 与各切片的 `tasks.md` / `acceptance.md`。
 
 ## 当前进行中
 
-当前没有进行中任务。下一个切片由真实使用问题驱动，在 [路线图](specs/ROADMAP.md) 选 `todo` 且依赖已 `done` 的最小任务。
+当前没有进行中任务。[151 管理面只配置 host 和 port](specs/151-access-config/spec.md) 已就绪，下一项为 [ACC-1](specs/151-access-config/tasks.md)。工作 Agent 逐项实施，交接后按[验收表](specs/151-access-config/acceptance.md)独立复核。
 
 ## 阻塞与待确认
 

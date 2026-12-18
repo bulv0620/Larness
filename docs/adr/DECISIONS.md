@@ -254,3 +254,7 @@ accepted，2026-12-01 用户要求「启动或者重启清空锁」：把所有�
 ## ADR-081 · 停止后残余进程强制结束（2026-12-06）
 
 accepted，2026-12-06 用户报告 0.6.2 Windows 实例执行 `larness stop` 后锁已释放但进程仍存活，随后 `npm install -g larness` 因 `apps/server` 被进程 CWD 占用持续 `EBUSY`；macOS 测试正常。对 ADR-077 决策 3 补充：IPC 确认 `server.shutdown` 且实例锁释放后，等待记录 PID 最多 2 秒；仍未退出则对该精确 PID 强制结束（Windows 映射为 TerminateProcess），最多再等 3 秒确认，成功仍退出 0 并在 stderr 记录强制收尾；强制失败退出 1。IPC 不可达、锁仍存活或未确认关闭时继续不发送信号、不删锁；不新增 `--force`。见 [ADR-081](ADR-081-stop-residual-process.md) 与 [147 规格](../../specs/147-stop-residual-process/spec.md)。
+
+## ADR-082 · 管理面只配置 host 和 port（2026-12-19）
+
+accepted。用户确认私网 HTTP 仅临时配对并由 TUI 明示风险，公网要求 HTTPS，反代域名复用本机配对确认，保留旧域名及 Passkey，换域名需本机确认。允许移除旧访问配置和客户端兼容层。调整 ADR-021 第 5 项与 ADR-028 的单来源约定，原文保留。见 [ADR-082](ADR-082-management-access.md) 和 [151 规格](../../specs/151-access-config/spec.md)，待实施。

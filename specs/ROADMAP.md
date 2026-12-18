@@ -1431,3 +1431,18 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | PCLI-1 | [本机 PM2 列表、停止、重启、日志、监控](150-pm2-cli/tasks.md) | 083、112 | `done` |
 
 **门禁**：CLI 与锁测试 113 项、整仓检查、构建和 macOS 双 PM2 实例验证通过。见[验收记录](150-pm2-cli/tasks.md#验收记录)。
+
+### 2026-12-19 管理面只配置 host 和 port（151）
+
+[规格](151-access-config/spec.md) 已就绪。按 [ADR-082](../docs/adr/ADR-082-management-access.md) 收敛访问配置，私网明文只允许临时配对，反代域名通过本机配对确认。先读[契约](../docs/contracts/management-access.md)，逐项执行。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| ACC-1 | [两项配置、移除旧键、初始化与恢复](151-access-config/tasks.md) | 017、112、146 | `todo` |
+| ACC-2 | [入口分类及传输策略测试](151-access-config/tasks.md) | ACC-1 | `todo` |
+| ACC-3 | [来源持久化、会话与凭据归属](151-access-config/tasks.md) | ACC-2 | `todo` |
+| ACC-4 | [本机确认、配对与来源绑定](151-access-config/tasks.md) | ACC-3 | `todo` |
+| ACC-5 | [管理面各入口统一授权和在线失效](151-access-config/tasks.md) | ACC-4 | `todo` |
+| ACC-6 | [浏览器、部署文档、端到端验证与交接](151-access-config/tasks.md) | ACC-5 | `todo` |
+
+**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1–A11、整仓检查、构建、认证与生产 E2E。实现交接后单独验收。
