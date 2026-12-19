@@ -4,8 +4,12 @@ import { describe, expect, it } from "vitest";
 import { startServer } from "../src/bootstrap/start.js";
 import { openDatabase } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
-import { setAccessBinding } from "../src/db/repositories/access-binding.js";
-import { setMeta } from "../src/db/repositories/meta.js";
+import {
+  ACCESS_BINDING_REVISION_KEY,
+  ACCESS_EXTERNAL_ORIGIN_KEY,
+  setAccessBinding,
+} from "../src/db/repositories/access-binding.js";
+import { getMeta, setMeta } from "../src/db/repositories/meta.js";
 import { runDoctor } from "../src/doctor.js";
 import { ensureDataDirs } from "../src/platform/paths.js";
 import { collectStatus } from "../src/status.js";
@@ -103,6 +107,47 @@ describe("collectStatus", () => {
       });
     });
   });
+
+  it.each([
+    ["missing revision", null],
+    ["zero revision", "0"],
+  ])(
+    "rejects an external origin with %s as corrupt without changing metadata",
+    async (_label, revision) => {
+      await withTempDir(async (dir) => {
+        const dbPath = path.join(dir, "larness.db");
+        const opened = openDatabase(dbPath);
+        try {
+          runMigrations(opened.db);
+          setMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY, "https://agent.example.test", 1);
+          if (revision !== null) {
+            setMeta(opened.db, ACCESS_BINDING_REVISION_KEY, revision, 1);
+          }
+        } finally {
+          opened.close();
+        }
+
+        const status = await collectStatus({ dataDir: dir, env: {} });
+        expect(status.externalOrigin).toBeNull();
+        expect(status.bindingRevision).toBe(0);
+        expect(status.warnings).toContain("access binding revision metadata is corrupt");
+
+        const report = await runDoctor({ dataDir: dir, env: {} });
+        expect(report.checks.find((check) => check.id === "proxy")).toMatchObject({
+          status: "fail",
+          detail: "access binding revision metadata is corrupt",
+        });
+
+        const after = openDatabase(dbPath);
+        try {
+          expect(getMeta(after.db, ACCESS_EXTERNAL_ORIGIN_KEY)).toBe("https://agent.example.test");
+          expect(getMeta(after.db, ACCESS_BINDING_REVISION_KEY)).toBe(revision);
+        } finally {
+          after.close();
+        }
+      });
+    },
+  );
 
   it("reports running state from the lock file", async () => {
     await withTempDir(async (dir) => {

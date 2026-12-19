@@ -7,6 +7,7 @@ import { type OpenedDatabase, openDatabase } from "../../src/db/client.js";
 import { runMigrations } from "../../src/db/migrate.js";
 import {
   ACCESS_BINDING_REVISION_KEY,
+  ACCESS_EXTERNAL_ORIGIN_KEY,
   getAccessBinding,
   setAccessBinding,
 } from "../../src/db/repositories/access-binding.js";
@@ -14,7 +15,7 @@ import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { createAuthSettings } from "../../src/db/repositories/auth-settings.js";
 import { createBrowserSession } from "../../src/db/repositories/browser-sessions.js";
 import { getDeviceRequestById } from "../../src/db/repositories/device-requests.js";
-import { setMeta } from "../../src/db/repositories/meta.js";
+import { deleteMeta, setMeta } from "../../src/db/repositories/meta.js";
 import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
 import { createChallenge, getChallenge } from "../../src/db/repositories/webauthn-challenges.js";
 import {
@@ -482,6 +483,13 @@ describe("pairing access confirmations and binding changes", () => {
       const harness = await setup(dir);
       try {
         setMeta(harness.opened.db, ACCESS_BINDING_REVISION_KEY, "bad", 1);
+        expect(() => request(harness.options, LOCAL)).toThrow(/corrupt/i);
+
+        deleteMeta(harness.opened.db, ACCESS_BINDING_REVISION_KEY);
+        setMeta(harness.opened.db, ACCESS_EXTERNAL_ORIGIN_KEY, A, 2);
+        expect(() => request(harness.options, LOCAL)).toThrow(/corrupt/i);
+
+        setMeta(harness.opened.db, ACCESS_BINDING_REVISION_KEY, "0", 2);
         expect(() => request(harness.options, LOCAL)).toThrow(/corrupt/i);
       } finally {
         harness.opened.close();

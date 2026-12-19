@@ -1445,7 +1445,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ACC-5 | [管理面各入口统一授权和在线失效](151-access-config/tasks.md) | ACC-4 | `done` |
 | ACC-6 | [浏览器、部署文档、端到端验证与交接](151-access-config/tasks.md) | ACC-5 | `done` |
 | ACC-7 | [收窄鉴权例外并补齐拒绝审计](151-access-config/tasks.md#首轮返工) | ACC-6 | `done` |
-| ACC-8 | [拒绝缺少有效版本的外部来源绑定](151-access-config/tasks.md#首轮返工) | ACC-7 | `todo` |
+| ACC-8 | [拒绝缺少有效版本的外部来源绑定](151-access-config/tasks.md#首轮返工) | ACC-7 | `done` |
 | ACC-9 | [统一 localhost 默认端口的来源格式](151-access-config/tasks.md#首轮返工) | ACC-8 | `todo` |
 | ACC-10 | [核实私网终端回显并重新交接](151-access-config/tasks.md#首轮返工) | ACC-9 | `dropped` |
 | ACC-11 | [取消临时授权并关闭 IP 登录](151-access-config/tasks.md#域名与注册) | ACC-9 | `todo` |

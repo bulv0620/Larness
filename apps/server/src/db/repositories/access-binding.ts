@@ -70,6 +70,9 @@ export function getAccessBinding(db: DbExecutor): AccessBinding {
     if (externalOrigin === null) {
       throw new AccessBindingError("CORRUPT", "access binding origin metadata is corrupt");
     }
+    if (revision === 0) {
+      throw new AccessBindingError("CORRUPT", "access binding revision metadata is corrupt");
+    }
   }
 
   return { externalOrigin, revision };

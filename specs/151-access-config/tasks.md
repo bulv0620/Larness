@@ -11,7 +11,7 @@
 | ACC-5 | 管理面各入口统一授权和在线失效 | ACC-4 | `done` |
 | ACC-6 | 浏览器、部署文档、端到端验证与交接 | ACC-5 | `done` |
 | ACC-7 | 收窄鉴权例外并补齐拒绝审计 | ACC-6 | `done` |
-| ACC-8 | 拒绝缺少有效版本的外部来源绑定 | ACC-7 | `todo` |
+| ACC-8 | 拒绝缺少有效版本的外部来源绑定 | ACC-7 | `done` |
 | ACC-9 | 统一 localhost 默认端口的来源格式 | ACC-8 | `todo` |
 | ACC-10 | 核实私网终端回显并重新交接 | ACC-9 | `dropped` |
 | ACC-11 | 取消临时授权并关闭 IP 登录 | ACC-9 | `todo` |
@@ -27,7 +27,7 @@
 2026-12-19，用户选择退回工作 Agent，随后批准 ADR-083，将按域名注册纳入本切片。保留 ACC-1～6 的历史记录，按下列顺序逐项先红后绿，每次提交前跑 pnpm check。
 
 - [x] **ACC-7（A6，阻塞）**　修订 server/security/guard、ws/server 和 dev-web/routes 的鉴权分工。只有明确匹配业务 WS 或开发 HMR 专用路由的真实升级请求可交由对应握手处理器校验。普通 API 必须始终执行入口、会话、CSRF 和限流检查。补充真实请求链与握手拒绝审计测试，覆盖未登录、来源不符、会话过期、缺少 CSRF、非升级请求和合法连接。拒绝须可关联且不含秘密。
-- [ ] **ACC-8（A11）**　统一 db/repositories/access-binding 和 db/inspect 的绑定完整性校验。外部来源已存在时必须有合法正版本。测试空实例、正常绑定、缺版本、零版本、损坏状态及回滚。验证运行时拒绝使用损坏记录，status / doctor 给出一致诊断，不自动覆盖记录。
+- [x] **ACC-8（A11）**　统一 db/repositories/access-binding 和 db/inspect 的绑定完整性校验。外部来源已存在时必须有合法正版本。测试空实例、正常绑定、缺版本、零版本、损坏状态及回滚。验证运行时拒绝使用损坏记录，status / doctor 给出一致诊断，不自动覆盖记录。
 - [ ] **ACC-9（A1、A2）**　调整 shared/config、配对与开发入口的来源规范化，覆盖 localhost 端口 80 与 3210 对照。检查实际 TUI 的 trustAvailable、批准、注册与再登录，错误端口仍拒绝。测试无需占用系统 80 端口。
 - **ACC-10（已撤销）**　用户取消临时访问，旧私网 HTTP 成功路径不再适用。两次回显失败未判通过。A4 私网拒绝和 A5 真实终端闭环转交 ACC-16，原安全与业务断言保留。
 
@@ -128,3 +128,11 @@ ACC-16 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项�
 - 绿：`pnpm --filter @larness/server exec vitest run test/security/handshake.test.ts` 3 项通过；`test/security`、`test/ws`、`test/dev-web`、`test/api/static.test.ts` 12 个文件 85 项通过；服务端全量 221 文件（216 通过 + 5 跳过）/ 1282 项通过 + 15 跳过；`pnpm check` 退出 0（Biome 908 文件；Web 71 文件 / 524 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 221 文件 / 1282 通过 + 15 跳过）。
 - 覆盖：`guard` 仅在真实升级（GET + `Upgrade: websocket` + `Connection` 含 `upgrade` token）且精确匹配 `/ws` 或开发模式 `HMR_PATH` 时跳过自身检查；带 `Upgrade` 头的普通 API 仍完整执行入口、会话、CSRF、限流（`security.rate_limited` 含 `requestId`），对未初始化/会话缺失或过期/CSRF 失败补写脱敏 `security.access_denied`（`requestId/code/reason`）；非专用路由真实升级拒绝后关闭 raw socket，避免 Fastify websocket 清理缺失导致停服挂起。`ws/server` 与 `dev-web/routes` 的握手仅在 `request.ws === true` 时校验，业务 WS 与开发 HMR 逐条写脱敏 `security.access_denied` 审计（不记录 Cookie、令牌、查询串或转发头），开发页面/资源拒绝仍按分钟聚合 `dev-web.rejected`；新增真实 HTTP/WS/HMR 测试覆盖未登录、来源不符、会话过期、缺少 CSRF、非升级请求、合法连接与审计脱敏，并更新 `docs/architecture/security.md` 噪声控制说明。
 - 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（按 ACC-16 完整门禁复跑，本轮只跑 `pnpm check` 与定向服务端测试）；下一项 ACC-8。
+
+### ACC-8 拒绝缺少有效版本的外部来源绑定
+
+- 提交：`fix(access): reject bound origins without a positive revision (ACC-8)`。
+- 红：在 `test/db/access-binding.test.ts`、`test/status.test.ts` 与 `test/pairing/access-binding.test.ts` 新增外部来源存在但缺版本或版本为 0 的断言后 4 项失败：`getAccessBinding` 返回已绑定来源 + 版本 0，`inspectAccessBinding` 返回 ok=true，`collectStatus` 把损坏来源当作已确认反代并泄露为 `externalOrigin`，运行时配对请求未按损坏拒绝。
+- 绿：`pnpm --filter @larness/server exec vitest run test/db/access-binding.test.ts test/status.test.ts test/pairing/access-binding.test.ts test/db/management-access-migration.test.ts` 4 个文件 37 项通过；`pnpm check` 退出 0（Biome 908 文件；Web 71 文件 / 524 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 221 文件 / 1285 通过 + 15 跳过）。
+- 覆盖：`getAccessBinding` 与 `inspectAccessBinding` 对外部来源存在但缺版本或版本为 0 统一判为 `CORRUPT` / `access binding revision metadata is corrupt`，返回失败关闭状态且不虚构来源；空实例未绑定版本 0 与“来源为空 + 正版本”仍合法；正常绑定版本 1 通过；`setAccessBinding` 在损坏记录上抛错且不覆盖原 `app_meta` 值；`collectStatus` 报 warning、`externalOrigin=null`、`bindingRevision=0`，`doctor` 的 `proxy` 检查失败并给出同一诊断；运行时配对申请在损坏记录上失败关闭；status / doctor 只读检查不改写元数据。
+- 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（留 ACC-16 完整门禁）；下一项 ACC-9。

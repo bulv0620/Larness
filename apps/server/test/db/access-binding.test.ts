@@ -21,7 +21,7 @@ import {
   expireIncompleteRequestsByOrigin,
   getDeviceRequestById,
 } from "../../src/db/repositories/device-requests.js";
-import { setMeta } from "../../src/db/repositories/meta.js";
+import { deleteMeta, getMeta, setMeta } from "../../src/db/repositories/meta.js";
 import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
 import {
   createChallenge,
@@ -239,6 +239,52 @@ describe("access binding persistence", () => {
 
         setMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY, "https://agent.example.test/path", 1);
         expect(() => getAccessBinding(opened.db)).toThrow(/corrupt/i);
+      } finally {
+        opened.close();
+      }
+    });
+  });
+
+  it("rejects a bound external origin without a positive revision and never overwrites it", async () => {
+    await withTempDir(async (dir) => {
+      const opened = await openMigrated(dir);
+      try {
+        expect(getAccessBinding(opened.db)).toEqual({ externalOrigin: null, revision: 0 });
+        const first = setAccessBinding(opened.db, {
+          externalOrigin: "https://agent.example.test",
+          expectedRevision: 0,
+          now: 1,
+        });
+        expect(first).toEqual({ externalOrigin: "https://agent.example.test", revision: 1 });
+
+        deleteMeta(opened.db, ACCESS_BINDING_REVISION_KEY);
+        expect(() => getAccessBinding(opened.db)).toThrow(/corrupt/i);
+        expect(() =>
+          setAccessBinding(opened.db, {
+            externalOrigin: "https://other.example.test",
+            expectedRevision: 0,
+            now: 2,
+          }),
+        ).toThrow(/corrupt/i);
+        expect(getMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY)).toBe("https://agent.example.test");
+        expect(getMeta(opened.db, ACCESS_BINDING_REVISION_KEY)).toBeNull();
+
+        setMeta(opened.db, ACCESS_BINDING_REVISION_KEY, "0", 2);
+        expect(() => getAccessBinding(opened.db)).toThrow(/corrupt/i);
+        expect(() =>
+          setAccessBinding(opened.db, {
+            externalOrigin: "https://other.example.test",
+            expectedRevision: 0,
+            now: 3,
+          }),
+        ).toThrow(/corrupt/i);
+        expect(getMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY)).toBe("https://agent.example.test");
+        expect(getMeta(opened.db, ACCESS_BINDING_REVISION_KEY)).toBe("0");
+
+        // An unbound origin with a positive revision remains valid after clearing.
+        deleteMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY);
+        setMeta(opened.db, ACCESS_BINDING_REVISION_KEY, "2", 4);
+        expect(getAccessBinding(opened.db)).toEqual({ externalOrigin: null, revision: 2 });
       } finally {
         opened.close();
       }

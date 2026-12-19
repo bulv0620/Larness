@@ -135,6 +135,14 @@ export function inspectAccessBinding(file: string): AccessBindingInspection | nu
         };
       }
       externalOrigin = url.origin;
+      if (revision === 0) {
+        return {
+          ok: false,
+          externalOrigin: null,
+          revision: 0,
+          detail: "access binding revision metadata is corrupt",
+        };
+      }
     }
     return { ok: true, externalOrigin, revision, detail: "ok" };
   } catch {
