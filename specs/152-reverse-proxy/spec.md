@@ -2,7 +2,7 @@
 id: 152-reverse-proxy
 title: 管理面支持跨主机 HTTPS 反代
 milestone: 发布后
-status: ready
+status: done
 depends_on: [151-access-config]
 owners: [human]
 created: 2026-12-19

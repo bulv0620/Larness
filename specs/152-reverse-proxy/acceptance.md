@@ -1,6 +1,30 @@
 # 152 验收记录
 
-**PRX-5 返工完成，等待独立复验，不发布。** 首轮独立验收在候选 `407286e` 因 A9 退回；当前候选已按 [PRX-5](tasks.md#prx-5) 修复反代入口显式冲突的 `Origin` 并重跑全部串行门禁，见[PRX-5 返工交接](#prx-5-返工交接2026-12-19)。原工作 Agent 交接、首轮独立验收与判定依据保留如下。
+**152 独立复验通过。** 候选 `10694b3` 已完成 A1～A12。首轮退回的 A9 在真实 Caddy 下通过 8 组对照。未打标签、未发布。
+
+## 第二轮独立复验
+
+2026-12-19，候选 `10694b3`，分支 `task/152-reverse-proxy`。复核 [PRX-5](tasks.md#prx-5) 与[首轮退回原因](#首轮独立验收)。运行代码仅调整 [HTTPS 反代分支](../../apps/server/src/security/access.ts#L624) 对显式 Origin 的匹配，未改 localhost 直连、配置、会话或数据库。
+
+### A9 经真实 Caddy 复测
+
+在临时副本中扩展 [Caddy 验证脚本](../../scripts/verify-cross-host-caddy.mjs)。Chromium 注册并创建测试项目后，复用该有效会话，通过同一 Caddy HTTPS 地址访问 `/api/projects`。固定外部 Host、非默认端口和 Cookie，只改变方法与 Origin。实际结果与预期一致。
+
+| Origin | GET | HEAD |
+|---|---|---|
+| 省略 | 200 | 200 |
+| 与外部来源一致 | 200 | 200 |
+| 另一域名 | 403 ORIGIN_INVALID | 403 |
+| 同域名，端口不同 | 403 ORIGIN_INVALID | 403 |
+
+成功的 GET 均包含测试项目，HEAD 响应体均为空。[真实套接字回归测试](../../apps/server/test/security/cross-host-proxy.test.ts#L292)还覆盖同机和非回环上游、冲突导航、按 requestId 关联的拒绝审计及脱敏。额外对照在临时目录执行，未将会话材料写入验收记录。
+
+### 门禁与范围
+
+- 三组服务端专项通过 143、219、23 项。沿用首轮用户授权，临时执行 `NODE_OPTIONS=--max-old-space-size=8192 pnpm check` 通过。Web 527 项、Agent 80 项、Server 1383 项通过，共 16 项跳过。未更改仓库配置。
+- 构建通过。初始化 smoke 2 项、统一入口 smoke 11 项、TUI PTY 19 项均通过。实际执行非回环代理、注册与跨浏览器登录、换代理重连、终端、双域名停用和会话隔离。
+- 环境为 macOS arm64、Node 24.22.2、pnpm 10.34.9 和 Docker Desktop 28.5.1。Docker 虚拟机起初未运行，接口返回 500，重启本机 Docker Desktop 后恢复。用两个独立容器模拟异机部署，第三容器验证后端端口隔离。未访问用户生产环境，未用两台物理机、公网证书或真实手机，未复跑 Windows / Ubuntu 全套。A6 的旧标签源码升级及 A4 的额外消息验证沿用首轮独立实测。
+- 认证 E2E 23/23，生产构建 E2E 23/23，均首跑通过。仓库原版 `pnpm test:caddy` 退出 0，真实 Linux 后端与 Caddy 2.11.9 的注册、Secure Cookie、REST、WSS、网络隔离均通过，脚本报告临时资源已清理。
 
 ## PRX-5 返工交接（2026-12-19）
 
@@ -63,7 +87,7 @@
 
 ### 验收场景逐项证据
 
-| 场景 | 最少证据 | 工作 Agent | 独立复验 |
+| 场景 | 最少证据 | 工作 Agent | 首轮独立复验 |
 |---|---|---|---|
 | A1 | 默认监听和最小配置 | `smoke-init` 2 项；`smoke-unified` legacy 两项配置 dev/built 行；`test/config.test.ts`、`test/init/`、`test/tui/`；`test/status.test.ts`「separates the listen address, local browser URL and confirmed reverse proxy origin」；构建产物按文档最小配置实测 start/status/doctor/stop 均退出 0 | 通过，初始化和两项配置 |
 | A2 | Linux 后端与异机 Caddy 首次打开、刷新、主动申请 | `pnpm test:caddy`：PASS caddy ready；浏览器打开候选页、刷新后 `pairing.list` 为空、点击后仅一条 `https-candidate` 申请且 `bindingRevision=0`（见 `scripts/verify-cross-host-caddy.mjs`）；`smoke-unified` cross-host 阶段同样验证候选页 / 刷新不申请 / 附加 TUI 显示外部域名 | 通过，真实 Caddy 和 Linux 后端 |
