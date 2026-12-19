@@ -1,6 +1,8 @@
 # 安全模型
 
 > 151 正在按 [ADR-083](../adr/ADR-083-domain-passkeys.md) 和[访问契约](../contracts/management-access.md)分项实施：ACC-11 已取消临时授权与 once 会话，ACC-12/13 已接入逐来源登记、独立版本、注册验证启用与停用即时失效；ACC-14 已更新按实例与 RP 的登录名/状态计算；ACC-15 已统一 Web 登录/注册界面；ACC-15a 已将 TUI 拆分为 Passkey 管理与登录会话管理。
+>
+> 152（ADR-084，2026-12-19）起按[反代入口契约](../contracts/reverse-proxy.md)取消 HTTPS 域名入口的同机回环必要条件，支持同机、跨主机与容器反代：外部来源仍须真实 socket 信息、外部非 IP 非 localhost 域名与原 Host/Origin/转发头一致；转发头不构成代理身份或回环授权，异机转发按实际 socket 对端共享限流。151 原文与 ADR-082/083 保留为历史决定。
 
 > 状态：已冻结（v1.0）· 配套：[CONSTITUTION.md](../../CONSTITUTION.md)、[REST 契约](../contracts/rest-api.md)、[ADR-021](../adr/ADR-021-passkey-v1.md)、[M0 spec](../../specs/010-foundation/spec.md)
 
@@ -59,7 +61,7 @@ ACTIVE → REVOKED
 
 ### 2.4 WebAuthn 安全约束
 
-- **按入口确定 RP**：本机 `localhost` 使用 RP ID `localhost`；`127.0.0.1` / `[::1]`、私网 HTTP 与 IP 地址不提供 Passkey、配对或业务访问，仅显示公开提示；同机回环 HTTPS 反代可达多个独立批准的外部 HTTPS 域名，RP ID 为完整规范 hostname（不提升父域），同名不同端口共享 RP 范围但新端口须单独本机批准。候选域名需本机批准、手输配对码并完成注册验证后才启用；注册、认证、challenge 与凭据按来源和 RP 隔离；原域名凭据按注册申请来源回填 RP，无法确认的旧记录保留不迁移。注册名含当前 RP 域名、机器名与实例短码（各字段 ≤64 UTF-8 字节，超长机器名按完整字符缩短、超长域名中间省略带稳定摘要标记，旧名不回写）。认证按 `credentialId + rpId` 精确查找并排除已撤销凭据及其设备；`passkeyRegistered` 只统计当前实例与当前 RP 的有效凭据及未撤销关联记录，跨实例、跨 RP 与无 RP 的旧凭据均拒绝。
+- **按入口确定 RP**：本机 `localhost` 使用 RP ID `localhost`；`127.0.0.1` / `[::1]`、私网 HTTP 与 IP 地址不提供 Passkey、配对或业务访问，仅显示公开提示；同机、跨主机与容器 HTTPS 反代可达多个独立批准的外部 HTTPS 域名（152 取消同机回环必要条件），RP ID 为完整规范 hostname（不提升父域），同名不同端口共享 RP 范围但新端口须单独本机批准。候选域名需本机批准、手输配对码并完成注册验证后才启用；注册、认证、challenge 与凭据按来源和 RP 隔离；原域名凭据按注册申请来源回填 RP，无法确认的旧记录保留不迁移。注册名含当前 RP 域名、机器名与实例短码（各字段 ≤64 UTF-8 字节，超长机器名按完整字符缩短、超长域名中间省略带稳定摘要标记，旧名不回写）。认证按 `credentialId + rpId` 精确查找并排除已撤销凭据及其设备；`passkeyRegistered` 只统计当前实例与当前 RP 的有效凭据及未撤销关联记录，跨实例、跨 RP 与无 RP 的旧凭据均拒绝。
 - 注册：`residentKey: required`、`userVerification: required`、`attestation: none`；验证 origin、RP ID、UV、challenge；`excludeCredentials` 防止重复注册。
 - 认证：`allowCredentials` 为空（discoverable credential），`userVerification: required`；服务端按返回的 credential ID 查找，验证签名、challenge、origin、RP ID、计数器。
 - Challenge：32 字节随机，TTL 5 分钟，一次性消费，绑定 ceremony 类型与 pairing request / device。
@@ -73,7 +75,7 @@ ACTIVE → REVOKED
 - 所有非 GET / HEAD 请求必须携带与当前入口精确一致的 `Origin`，并与入口的协议 + 主机 + 端口匹配；合法 GET 无 `Origin` 按目标、会话与路由权限处理，禁止通配 CORS 或反射来源。
 - 已认证的变更请求还必须携带 `x-csrf-token`，值来自 `GET /api/auth/session`；服务端与会话绑定校验。
 - Passkey 注册 / 认证端点无会话（或仅 enrollment Cookie），不要求 CSRF Token，但必须校验入口 Origin 与 enrollment 来源；enrollment Cookie 为 SameSite=Lax，HTTPS 时 `Secure`。
-- 入口统一由服务端 security 层基于原始 socket 对端/本机目标、Host、协议、端口、Origin 与转发头判定，Fastify 始终 `trustProxy: false`：本机 localhost 直连（Host localhost 且端口匹配）；回环 IP 与非回环监听的 RFC 1918 私网 HTTP（对端与本机目标均为 RFC 1918 IPv4，Host 为目标 IP，无转发头）仅显示公开提示页且无配对/登录/业务能力；仅同机回环代理的 HTTPS 反代（保留外部 Host，覆盖单一 `X-Forwarded-Proto: https` 与客户端地址，矛盾/链式/来源不明拒绝）；已启用外部 HTTPS 来源拥有完整入口能力；未登记候选域名仅开放公开壳、bootstrap、注册申请与持有效 enrollment 的注册接口；已停用来源仅公开壳与三项全 false 的 bootstrap。远程请求提供的转发头不构成代理信任；候选、停用来源与私网业务在确认/授权前关闭。
+- 入口统一由服务端 security 层基于原始 socket 对端/本机目标、Host、协议、端口、Origin 与转发头判定，Fastify 始终 `trustProxy: false`：本机 localhost 直连（Host localhost 且端口匹配）；回环 IP 与非回环监听的 RFC 1918 私网 HTTP（对端与本机目标均为 RFC 1918 IPv4，Host 为目标 IP，无转发头）仅显示公开提示页且无配对/登录/业务能力；HTTPS 反代（同机、跨主机或容器）须真实 socket 信息有效、Host 为外部非 IP 非 localhost 域名、协议为单值 `X-Forwarded-Proto: https`，可选 `X-Forwarded-Host` / `X-Forwarded-Port` / `X-Forwarded-For` / `X-Real-IP` / `Forwarded` 必须与 Host 推导来源一致，缺失 / 重复 / 链式 / 矛盾 / 非法头与裸 IP、localhost 伪造 Host 拒绝，不再因代理位于异机、非 RFC 1918 网段、IPv6 或容器网桥而拒绝；已启用外部 HTTPS 来源拥有完整入口能力；未登记候选域名仅开放公开壳、bootstrap、注册申请与持有效 enrollment 的注册接口；已停用来源仅公开壳与三项全 false 的 bootstrap。代理 IP、网段和转发头不产生身份授权；`/api/fs/directories` 等本机专用能力只允许 `localhost` 直连；候选、停用来源与私网业务在确认/授权前关闭。
 - 传输：公网 HTTP 一律拒绝；HTTPS Cookie 带 `Secure` 并按入口设置/清除。WebAuthn 仅 localhost 和已确认非 IP 外部 HTTPS 域名可用。
 - WebSocket/HMR：握手校验入口、精确 Origin 与绑定来源的 session；心跳与每条消息重新校验绝对 / 空闲期限与撤销状态，换绑/撤销后以 1008 关闭。
 - TUI IPC：TUI 每 5 分钟发送 `system.ping` 保活；IPC 意外断开时最多重连 2 次，避免空闲 30 分钟后误停 Server。
@@ -100,6 +102,9 @@ ACTIVE → REVOKED
 | 其他已认证 API | 每会话 600 次 / 分钟（可配置） |
 
 限流状态可存内存（单进程）；重启后允许重置，但必须写审计。
+
+- 按地址维度以真实 socket 对端为安全边界：来自异机反代（非回环 socket 对端）的访问按实际对端地址（代理 IP）限流，客户端自报的 `X-Forwarded-For` / `Forwarded` 不能刷新额度，同一代理后的访问者共享额度；同机回环代理可使用受控代理写入的客户端地址。会话与 Token 维度限制不变。
+- 拒绝审计 `security.access_denied` 仅记录 `code`、`reason`、`method`、`requestId`（及可选 `clientSessionId`），不记录 Cookie、密钥、配对码、挑战或原始转发头；`HTTPS_REQUIRED` 仅用于真正缺少 HTTPS 的远程访问，来源 / 转发信息不合法统一为 `ORIGIN_INVALID`。
 
 ## 3. 审批分级（ToolPermissionEngine）
 
@@ -185,10 +190,10 @@ ACTIVE → REVOKED
 
 - 不保证隔离恶意项目脚本、npm lifecycle、任意 Shell 对主机文件的访问；
 - 不保证物理设备不可复制；Passkey 可能通过 iCloud / Google 等同步到其他设备，只能称“可信凭据 / 浏览器授权”；
-- 不保证所有浏览器 / 平台支持 WebAuthn；不支持时只能 `允许本次`；
+- 不保证所有浏览器 / 平台支持 WebAuthn；不支持时无法在该浏览器完成 Passkey 注册或登录；
 - 不保证 `127.0.0.1` 或局域网 IP 可使用 Passkey（RP ID 不支持 IP）；
 - 不保证 TUI 不可用时能恢复访问；V1 没有 Web 侧的“忘记 Passkey”流程；
-- 不保证反向代理配置正确、TLS 终止安全由部署者负责；
+- 不保证反向代理配置正确、TLS 终止安全、后端端口隔离、防火墙 / 安全组 / 网络隔离生效或多级代理头归一化；这些由部署者负责，Larness 不会自动检测或宣称已验证。来自同一异机代理的访问者共享按实际 socket 对端的限流额度；
 - 不保证第三方网页可被 iframe 嵌入；
 - 不保证 Larness 崩溃后 PTY / 子进程 / 未完成 Turn 原状态恢复。
 

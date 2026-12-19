@@ -1,6 +1,8 @@
 # WebSocket 与事件契约
 
 > 151 按[新访问契约](management-access.md)实施：握手不接受临时授权；已停用来源与候选未确认入口不能开通连接；停用来源在事务提交后以 1008（`origin_disabled`）关闭该来源全部会话的业务 WS 与开发 HMR，其他来源和 localhost 连接不受影响。
+>
+> 152 按[反代入口契约](reverse-proxy.md)取消同机回环必要条件：同机、跨主机与容器反代使用相同握手判定；异机来源限流以实际 socket 对端共享额度。
 
 > 状态：M0 已冻结（握手 / 订阅 / 序号）；M1 起补充主题事件。  
 > 权威状态在 SQLite；WebSocket 只负责通知与增量推送。
@@ -8,7 +10,7 @@
 ## 1. 连接与握手
 
 - 端点：`GET /ws`（HTTP Upgrade）。
-- 与 REST 复用同一管理面入口判定：校验原始 socket 对端/本机目标、Host、端口、传输与转发的可信边界；候选 HTTPS 域名、已停用来源、未确认来源、公网明文与伪造转发头在授权前拒绝（`403 ORIGIN_INVALID` / `HTTPS_REQUIRED`）。
+- 与 REST 复用同一管理面入口判定：校验原始 socket 对端/本机目标、Host、端口、传输与转发头一致性（同机、跨主机与容器反代均适用，正常异机转发不因网络位置拒绝，转发头与代理地址不授予身份或回环权限）；候选 HTTPS 域名、已停用来源、未确认来源、裸 IP / localhost 伪造 Host、公网明文与缺失 / 重复 / 矛盾 / 链式转发头在授权前拒绝（`403 ORIGIN_INVALID` / `HTTPS_REQUIRED`）。
 - 必须携带与该入口精确一致的 `Origin`（缺失或不匹配 `403 ORIGIN_INVALID`）及绑定该入口来源的有效 `larness_session` Cookie（缺失或过期 `401 UNAUTHENTICATED`）。
 - 登出、过期、设备撤销或来源停用会作废对应会话并在事务提交后通过 `1008` 关闭关联连接；停用来源同时使该来源会话、在途申请、enrollment 与挑战失效，其他已启用来源不受影响。确认前候选域名不能开通 WS。
 - 不接受 URL 查询参数中的 Token。

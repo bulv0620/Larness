@@ -66,6 +66,12 @@ describe("collectStatus", () => {
       expect(report.checks.find((check) => check.id === "proxy")?.detail).toContain(
         "https://agent.example.test enabled (binding revision 1)",
       );
+      const https = report.checks.find((check) => check.id === "https");
+      expect(https?.detail).toContain("reverse proxy");
+      expect(https?.detail).not.toContain("requires a same-host");
+      expect(https?.detail).not.toContain("temporary LAN pairing");
+      expect(https?.detail).toContain("not verified by Larness");
+      expect(status.warnings.join(" ")).not.toContain("0.0.0.0");
     });
   });
 

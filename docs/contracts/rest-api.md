@@ -1,9 +1,11 @@
 # REST API 契约
 
 > 151 已按[新访问契约](management-access.md)实施：ACC-7～ACC-16 取消临时访问并只保留注册用配对与 Passkey 会话，接入逐来源域名集合、注册验证启用与停用即时失效、按实例与 RP 登录名、统一登录/注册界面及本机 Passkey / 登录会话管理；旧 `once`、`allow_once` / `trust` 输入拒绝。
+>
+> 152 已按[反代入口契约](reverse-proxy.md)取消同机回环必要条件：同机、跨主机与容器 HTTPS 反代共用入口判定，外部非 IP 非 localhost 域名在真实 socket 与一致转发头下进入候选 / 启用 / 停用来源流程；转发头与代理地址不授予身份或回环权限，异机转发按实际 socket 对端共享按地址限流。
 
 > 现行 REST 契约覆盖 M0–M5 与 M6 之后的发布后切片。按阶段追加的条款与兼容入口在对应章节注明。
-> Base URL：默认监听 `127.0.0.1:3210`；浏览器来源由[管理面访问契约](management-access.md)统一判定（localhost / 回环 IP、私网 HTTP、同机回环 HTTPS 反代及本机确认的外部 HTTPS 域名）。Vite 是 dev 的内部受管前端，不改变 API 来源；见 [入口契约](runtime-entry.md)。所有业务接口前缀 `/api`。
+> Base URL：默认监听 `127.0.0.1:3210`；浏览器来源由[管理面访问契约](management-access.md)与[反代入口契约](reverse-proxy.md)统一判定（localhost / 回环 IP、私网 HTTP、同机 / 跨主机 / 容器 HTTPS 反代及本机确认的外部 HTTPS 域名）。Vite 是 dev 的内部受管前端，不改变 API 来源；见 [入口契约](runtime-entry.md)。所有业务接口前缀 `/api`。
 
 ## 1. 通用约定
 
@@ -23,8 +25,9 @@
 
 ### 入口与请求来源
 
-- 所有 `/api/*`、页面与静态资源、`/ws` 与开发 HMR 使用同一入口判定：本机 localhost HTTP（端口与监听匹配）、回环 IP / 私网 RFC 1918 HTTP（仅公开提示，不提供配对、登录或业务访问）、同机回环 HTTPS 反代（外部 Host、覆盖 `X-Forwarded-Proto: https` 与单一客户端转发值）以及本机确认的外部 HTTPS 域名（未确认候选仅开放公开壳、bootstrap 与注册申请）。
-- 写请求及 WS/HMR 升级必须带有与入口精确一致的 `Origin`；合法 GET 无 `Origin` 按目标、会话与原路由权限处理，禁止通配 CORS 或反射来源。远程公网 HTTP、伪造/矛盾转发头、非私网目标、Host/Origin/端口不符在授权前拒绝（`HTTPS_REQUIRED` / `ORIGIN_INVALID`）。
+- 所有 `/api/*`、页面与静态资源、`/ws` 与开发 HMR 使用同一入口判定：本机 localhost HTTP（端口与监听匹配）、回环 IP / 私网 RFC 1918 HTTP（仅公开提示，不提供配对、登录或业务访问）、HTTPS 反代（同机、跨主机或容器；保留外部 Host、单值 `X-Forwarded-Proto: https` 与可选转发头一致，代理位置 / 网段不受限）以及本机确认的外部 HTTPS 域名（未确认候选仅开放公开壳、bootstrap 与注册申请）。裸 IP、localhost 转发 Host、非法 socket、缺失 / 重复 / 矛盾 / 链式转发头拒绝；转发头不授予身份或回环能力。
+- 写请求及 WS/HMR 升级必须带有与入口精确一致的 `Origin`；合法 GET 无 `Origin` 按目标、会话与原路由权限处理，禁止通配 CORS 或反射来源。远程公网 HTTP、伪造/矛盾转发头、非私网目标、Host/Origin/端口不符在授权前拒绝（`HTTPS_REQUIRED` / `ORIGIN_INVALID`）。`/api/fs/directories` 等本机专用接口只允许 `localhost` 直连，经同机或异机转发的外部来源会话拒绝（`403 FORBIDDEN`）。
+- 异机反代的按地址限流以实际 socket 对端（代理地址）为键，同一代理后的访问者共享额度，客户端自报地址不能刷新额度；应用 / 会话 / 配对 Token 等维度保持不变。
 - 会话、注册申请、enrollment 与 WebAuthn challenge/credential 绑定来源与 RP；临时 `once` 会话已移除，旧 `once` 记录在 REST、WS 与 HMR 一律无效。候选 HTTPS 域名在本机批准并兑换前只开放页面壳、最小 bootstrap 与注册申请，批准与兑换都不签发会话，完成 Passkey 注册验证后才创建工作区会话。旧来源换绑后会话与未完成材料失效，凭据按 RP 保留。
 
 ## 2. 错误码
@@ -34,8 +37,8 @@
 | `VALIDATION_ERROR` | 400 | 参数 / 查询 / 请求体不合法 |
 | `UNAUTHENTICATED` | 401 | 无有效会话 |
 | `FORBIDDEN` | 403 | 已认证但无权访问 |
-| `ORIGIN_INVALID` | 403 | Origin / Referer 不在允许列表 |
-| `HTTPS_REQUIRED` | 403 | 非 loopback 请求未通过 HTTPS（含 WebSocket） |
+| `ORIGIN_INVALID` | 403 | Origin / Host / 端口 / 转发头或来源不合法（含未通过入口判定） |
+| `HTTPS_REQUIRED` | 403 | 真正缺少 HTTPS 声明的远程访问（公网明文、代理未声明或声明 `X-Forwarded-Proto: http`；含 WebSocket） |
 | `CSRF_INVALID` | 403 | CSRF Token 缺失或不匹配 |
 | `NOT_FOUND` | 404 | 资源不存在（不泄漏他人资源是否存在） |
 | `NOT_INITIALIZED` | 409 | 尚未完成本机初始化 |

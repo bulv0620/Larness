@@ -147,6 +147,7 @@
 - [149 成果文件卡使用 Material 类型图标](149-artifact-file-icons/spec.md)（done）
 - [150 本机 PM2 管理命令](150-pm2-cli/spec.md)（done）
 - [151 管理面只配 host 和 port，按域名使用 Passkey](151-access-config/spec.md)（done）
+- [152 管理面支持跨主机 HTTPS 反代](152-reverse-proxy/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 

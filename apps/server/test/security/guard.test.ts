@@ -1,9 +1,81 @@
+import { request as httpRequest, type IncomingHttpHeaders } from "node:http";
+import { networkInterfaces } from "node:os";
 import { describe, expect, it } from "vitest";
 import { startServer } from "../../src/bootstrap/start.js";
+import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { listAllSessions, touchSession } from "../../src/db/repositories/browser-sessions.js";
 import { connectIpc } from "../../src/ipc/client.js";
 import { createLogSink, getFreePort, testConfig, withTempDir, writeConfig } from "../helpers.js";
 import { createSoftwareAuthenticator, registrationResponse } from "../webauthn/authenticator.js";
+
+function privateIpv4(): string | null {
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.family !== "IPv4" || entry.internal) continue;
+      const [first, second] = entry.address.split(".").map(Number);
+      if (
+        first === 10 ||
+        (first === 172 && second !== undefined && second >= 16 && second <= 31) ||
+        (first === 192 && second === 168)
+      ) {
+        return entry.address;
+      }
+    }
+  }
+  return null;
+}
+
+interface HttpResult {
+  status: number;
+  headers: IncomingHttpHeaders;
+  body: string;
+  json<T = unknown>(): T;
+}
+
+function request(
+  hostname: string,
+  port: number,
+  options: {
+    method?: string;
+    path: string;
+    headers?: Record<string, string>;
+    body?: unknown;
+  },
+): Promise<HttpResult> {
+  return new Promise((resolve, reject) => {
+    const payload = options.body === undefined ? undefined : JSON.stringify(options.body);
+    const headers: Record<string, string> = { ...(options.headers ?? {}) };
+    if (payload !== undefined) {
+      headers["content-type"] = "application/json";
+      headers["content-length"] = String(Buffer.byteLength(payload));
+    }
+    const req = httpRequest(
+      {
+        hostname,
+        port,
+        method: options.method ?? "GET",
+        path: options.path,
+        headers,
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer) => chunks.push(chunk));
+        res.on("end", () => {
+          const body = Buffer.concat(chunks).toString("utf8");
+          resolve({
+            status: res.statusCode ?? 0,
+            headers: res.headers,
+            body,
+            json: <T = unknown>() => JSON.parse(body) as T,
+          });
+        });
+      },
+    );
+    req.on("error", reject);
+    if (payload !== undefined) req.write(payload);
+    req.end();
+  });
+}
 
 function setCookieHeader(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value.join("; ") : (value ?? "");
@@ -198,8 +270,118 @@ describe("security guard", () => {
           },
         });
         expect(forged.statusCode).toBe(403);
-        expect(forged.json()).toMatchObject({ error: { code: "HTTPS_REQUIRED" } });
+        expect(forged.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
       } finally {
+        await running.shutdown("test");
+      }
+    });
+  });
+
+  it("accepts cross-host forwarded requests and shares per-address rate limits across claimed addresses", async () => {
+    const lanAddress = privateIpv4();
+    if (lanAddress === null) return;
+    await withTempDir(async (dir) => {
+      const port = await getFreePort();
+      const running = await startServer({
+        env: {
+          LARNESS_DATA_DIR: dir,
+          LARNESS_PORT: String(port),
+          LARNESS_HOST: "0.0.0.0",
+        },
+        logDestination: createLogSink().stream,
+      });
+      const client = await connectIpc({ dataDir: dir, client: "tui" });
+      try {
+        await client.request("init.apply", {
+          host: "0.0.0.0",
+          port,
+          channel: "stable",
+        });
+
+        const bootstrap = await request(lanAddress, port, {
+          path: "/api/bootstrap",
+          headers: {
+            host: "agent.example.test",
+            "x-forwarded-proto": "https",
+            "x-forwarded-for": "127.0.0.1",
+          },
+        });
+        expect(bootstrap.status).toBe(200);
+        expect(bootstrap.json()).toMatchObject({
+          initialized: true,
+          auth: {
+            authenticated: false,
+            pairingEnabled: true,
+            passkeyEnabled: false,
+            passkeyRegistered: false,
+            passkeyOrigin: "https://agent.example.test",
+          },
+        });
+
+        for (let index = 0; index < 10; index += 1) {
+          const created = await request(lanAddress, port, {
+            method: "POST",
+            path: "/api/pairing/requests",
+            headers: {
+              host: "agent.example.test",
+              origin: "https://agent.example.test",
+              "x-forwarded-proto": "https",
+              "x-forwarded-for": `203.0.113.${10 + index}`,
+            },
+            body: {},
+          });
+          expect(created.status).toBe(201);
+        }
+
+        const limited = await request(lanAddress, port, {
+          method: "POST",
+          path: "/api/pairing/requests",
+          headers: {
+            host: "agent.example.test",
+            origin: "https://agent.example.test",
+            "x-forwarded-proto": "https",
+            "x-forwarded-for": "198.51.100.200",
+          },
+          body: {},
+        });
+        expect(limited.status).toBe(429);
+        expect(limited.json()).toMatchObject({ error: { code: "RATE_LIMITED" } });
+
+        const denied = await request(lanAddress, port, {
+          path: "/api/bootstrap",
+          headers: {
+            host: "agent.example.test",
+            "x-forwarded-proto": "https",
+            "x-forwarded-for": "203.0.113.7, 10.0.0.1",
+            cookie: "larness_session=secret-cookie-value",
+            "x-request-id": "proxy-invalid-headers",
+          },
+        });
+        expect(denied.status).toBe(403);
+        expect(denied.json()).toMatchObject({
+          error: { code: "ORIGIN_INVALID", requestId: "proxy-invalid-headers" },
+        });
+
+        const auditRows = listRecentAudit(running.db, 200);
+        expect(auditRows).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              action: "security.rate_limited",
+              decision: "deny",
+            }),
+            expect.objectContaining({
+              action: "security.access_denied",
+              decision: "deny",
+              detailsJson: expect.stringContaining('"reason":"forwarded_headers_invalid"'),
+            }),
+          ]),
+        );
+        const serialized = JSON.stringify(auditRows);
+        expect(serialized).not.toContain("secret-cookie-value");
+        expect(serialized).not.toContain("203.0.113.7");
+        expect(serialized).not.toContain("10.0.0.1");
+      } finally {
+        client.close();
         await running.shutdown("test");
       }
     });

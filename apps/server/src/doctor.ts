@@ -225,7 +225,7 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
       "https",
       "HTTPS / 访问入口",
       "warn",
-      `listening on ${listen}; plain HTTP is limited to localhost/loopback and temporary LAN pairing; public access requires a same-host HTTPS reverse proxy`,
+      `listening on ${listen}; plain HTTP is limited to localhost and private LAN notice; public HTTPS domains use a reverse proxy (same-host, cross-host, or container); deployment network isolation is not verified by Larness`,
     );
     add(
       "webauthn",

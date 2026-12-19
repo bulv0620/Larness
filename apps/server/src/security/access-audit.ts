@@ -3,9 +3,7 @@ import { appendAudit } from "../db/repositories/audit.js";
 import type { EntryDecision } from "./access.js";
 
 export function entryRejectionCode(decision: EntryDecision): "HTTPS_REQUIRED" | "ORIGIN_INVALID" {
-  return decision.reason === "https_required" || decision.reason === "proxy_untrusted"
-    ? "HTTPS_REQUIRED"
-    : "ORIGIN_INVALID";
+  return decision.reason === "https_required" ? "HTTPS_REQUIRED" : "ORIGIN_INVALID";
 }
 
 export interface AccessDeniedAuditInput {

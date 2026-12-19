@@ -20,7 +20,7 @@ larness tui
 
 ## 监听地址与 HTTPS
 
-管理面访问配置只有 `server.host` 和 `server.port`（默认 `127.0.0.1:3210`）。只在本机使用时无需改动，通过 `http://localhost:3210` 注册和登录 Passkey；设为 `0.0.0.0` 只改变监听地址，其他设备经私网明文 HTTP 直连时仅显示需要 HTTPS 的公开提示，不提供配对、登录或业务访问。公网或固定域名访问请使用**同机 HTTPS 反向代理**（终止 TLS、保留外部 Host、覆盖转发头、转发 WS、限制后端直连）：首次访问新域名时只能发起注册申请，在本机 TUI 核对来源、允许、手输配对码并完成 Passkey 注册验证后该域名才启用；多个已登记 HTTPS 域名可同时使用，可在 TUI「访问域名」页分别停用或重新启用，不影响其他域名和 localhost。示例见 [同机 HTTPS 反向代理](docs/guides/reverse-proxy.md) 与 [安装指南](docs/guides/install.md)。旧配置键 `server.publicUrl`、`server.trustedProxies`、`auth`、`webauthn` 与 `LARNESS_PUBLIC_URL` 已移除；旧文件会报错并给出两项配置示例，不会自动覆盖。
+管理面访问配置只有 `server.host` 和 `server.port`（默认 `127.0.0.1:3210`）。只在本机使用时无需改动，通过 `http://localhost:3210` 注册和登录 Passkey；设为 `0.0.0.0` 只改变监听地址，其他设备经私网明文 HTTP 直连时仅显示需要 HTTPS 的公开提示，不提供配对、登录或业务访问。公网或固定域名访问使用 **HTTPS 反向代理**（同机、跨主机或容器均可）：**部署者必须先用主机防火墙、安全组或隔离网络把后端端口限制为只允许预定代理与本机访问**；代理终止 TLS、保留外部 Host、覆盖或清除客户端转发头并转发 WS / HMR。Larness 只配置 `host` 与 `port`，无需填写域名、代理地址或密钥，也不会验证网络隔离；来自同一异机代理的访问者共享按代理 socket 对端计算的限流额度。首次访问新域名时只能发起注册申请，在本机 TUI 核对来源、允许、手输配对码并完成 Passkey 注册验证后该域名才启用；多个已登记 HTTPS 域名可同时使用，可在 TUI「访问域名」页分别停用或重新启用，不影响其他域名和 localhost。示例、端口隔离、限流与排错见 [HTTPS 反向代理](docs/guides/reverse-proxy.md) 与 [安装指南](docs/guides/install.md)。旧配置键 `server.publicUrl`、`server.trustedProxies`、`auth`、`webauthn` 与 `LARNESS_PUBLIC_URL` 已移除；旧文件会报错并给出两项配置示例，不会自动覆盖。
 
 ## 可以做什么
 

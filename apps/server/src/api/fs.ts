@@ -4,7 +4,6 @@ import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { HttpError } from "../errors.js";
-import { isLoopbackAddress } from "../security/transport.js";
 
 const ListingQuerySchema = z.object({
   path: z.string().min(1).max(4_096).optional(),
@@ -73,7 +72,7 @@ export function registerFsRoutes(app: FastifyInstance): void {
   app.get<{ Querystring: { path?: string } }>(
     "/api/fs/directories",
     async (request): Promise<DirectoryListing> => {
-      if (!isLoopbackAddress(request.ip)) {
+      if (request.accessEntry?.kind !== "localhost") {
         throw new HttpError("FORBIDDEN", "directory browsing is available on this machine only");
       }
 

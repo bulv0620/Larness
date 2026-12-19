@@ -6,14 +6,27 @@ import { connect } from "node:net";
 import path from "node:path";
 import type { Duplex } from "node:stream";
 
-// Disposable loopback TLS reverse proxy; never consumes user certificates.
+export interface UnifiedTlsFixtureOptions {
+  /** Upstream address the proxy connects to; use a non-loopback interface to exercise cross-host sockets. */
+  targetHost?: string;
+  listenHost?: string;
+  listenPort?: number;
+  localAddress?: string;
+}
+
+// Disposable TLS reverse proxy; never consumes user certificates.
 export async function startUnifiedTlsFixture(
   root: string,
   targetPort: number,
   hosts: readonly string[] = ["agent.example.test"],
+  options: UnifiedTlsFixtureOptions = {},
 ) {
   const primaryHost = hosts[0];
   if (primaryHost === undefined) throw new Error("TLS fixture requires at least one host");
+  const targetHost = options.targetHost ?? "127.0.0.1";
+  const listenHost = options.listenHost ?? "127.0.0.1";
+  const listenPort = options.listenPort ?? 0;
+  const upstreamLocalAddress = options.localAddress;
   const directory = path.join(root, "tls");
   await mkdir(directory, { recursive: true });
   const config = path.join(directory, "fixture.cnf");
@@ -79,8 +92,9 @@ export async function startUnifiedTlsFixture(
     (req, res) => {
       const upstream = request(
         {
-          host: "127.0.0.1",
+          host: targetHost,
           port: targetPort,
+          ...(upstreamLocalAddress === undefined ? {} : { localAddress: upstreamLocalAddress }),
           path: req.url,
           method: req.method,
           headers: forwardedHeaders(req.headers, req.socket.remoteAddress),
@@ -104,7 +118,11 @@ export async function startUnifiedTlsFixture(
     socket.on("close", () => sockets.delete(socket));
   });
   server.on("upgrade", (req, socket, head) => {
-    const upstream = connect(targetPort, "127.0.0.1");
+    const upstream = connect({
+      port: targetPort,
+      host: targetHost,
+      ...(upstreamLocalAddress === undefined ? {} : { localAddress: upstreamLocalAddress }),
+    });
     sockets.add(upstream);
     upstream.on("close", () => {
       sockets.delete(upstream);
@@ -126,7 +144,7 @@ export async function startUnifiedTlsFixture(
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
+    server.listen(listenPort, listenHost, () => {
       server.off("error", reject);
       resolve();
     });
@@ -137,6 +155,8 @@ export async function startUnifiedTlsFixture(
   return {
     hosts,
     port: address.port,
+    targetHost,
+    listenHost,
     origin: originFor(),
     originFor,
     close: async () => {

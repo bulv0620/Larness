@@ -18,7 +18,7 @@
 |---|---|---|---|
 | 初始化 / 配对 | 通过（macOS） | `apps/server/src/pairing`、`init`、TUI；ADR-006/024/025；`test/pairing`、`test/tui` | 本机操作者误批准；TUI 不可用时无法新增设备 |
 | Passkey / WebAuthn | 通过（macOS） | `apps/server/src/webauthn`；ADR-021；`test/webauthn`、auth E2E | 可同步 Passkey 不等于物理设备绑定；RP ID / Origin 限制 |
-| 会话 / CSRF / Origin / HTTPS | 通过 | `auth/sessions`、`security/guard`、`csrf`；`test/auth`、`test/security` | 已授权 Cookie 失窃；反向代理配置错误 |
+| 会话 / CSRF / Origin / HTTPS | 通过 | `auth/sessions`、`security/guard`、`csrf`；`test/auth`、`test/security`；152 跨主机反代入口矩阵与真实 Caddy 容器验证 | 已授权 Cookie 失窃；反向代理配置错误或部署者未隔离后端端口（Larness 不验证防火墙 / 网络隔离）；同一异机代理共享按地址限流额度 |
 | 本机 IPC / TUI | 通过 | `ipc/`、`tui/`；IPC Token 文件 0600；保活/重连测试 | 同 OS 账户可读进程/数据；非跨用户隔离 |
 | Agent 工具与审批 | 通过（策略） | `packages/agent`、`modules/agent`、ADR-040/050 | autonomous 免逐次审批；任意命令仍有账户权限 |
 | 项目边界 / 文件锁 | 通过 | `files/scope`、`locks/`、`projectWriteLock`；路径与锁测试 | 外部进程可绕过应用锁；不声称 OS 原子性 |
@@ -48,7 +48,7 @@
 
 - Windows 11 / 10 与 Ubuntu 24.04 已完成对应实机验证；其他 Linux 发行版未验证。
 - 真实第三方兼容端点、真实长会话压缩。图片输入属于当前功能边界。
-- 远程 HTTPS 反向代理 / 独立预览域的实际部署。
+- 真实公网 DNS / 证书、两台物理机或独立 Linux 主机上的 HTTPS 反向代理部署（152 已用隔离 Linux 容器 + 真实 Caddy 与宿主非回环上游验证；独立预览域仍为未实测）。
 - npm provenance / CI 发布（按用户要求不做 CI）。
 
 ## 5. 发布前检查
