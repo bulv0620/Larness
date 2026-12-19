@@ -79,7 +79,7 @@
   "bin": {
     "larness": "app.js"
   },
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Larness — local-first agent workspace for projects, terminals, services and deployments",
   "license": "MIT",
   "keywords": [
