@@ -13,8 +13,7 @@ const base: StatusReport = {
   ipc: { ok: true, clients: 2, detail: "ok" },
   sessions: { online: 3, pendingPairings: 1 },
   browserUrl: "http://localhost:3210",
-  externalOrigin: null,
-  bindingRevision: 0,
+  accessOrigins: [],
   webauthn: { enabled: true, rpId: "localhost", origin: "http://localhost:3210", reason: null },
   warnings: ["server is not running"],
   dataDir: "/tmp/larness",
@@ -47,10 +46,9 @@ describe("status formatting", () => {
   it("shows a confirmed reverse proxy origin when present", () => {
     const text = formatStatus({
       ...base,
-      externalOrigin: "https://agent.example.test",
-      bindingRevision: 2,
+      accessOrigins: [{ origin: "https://agent.example.test", enabled: true, bindingRevision: 2 }],
     });
-    expect(text).toContain("Proxy    https://agent.example.test");
+    expect(text).toContain("Proxy    https://agent.example.test enabled (binding revision 2)");
   });
 
   it("marks stopped instances", () => {

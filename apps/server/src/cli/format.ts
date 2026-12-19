@@ -41,7 +41,18 @@ export function formatStatus(report: StatusReport): string {
 
   lines.push(`Listen   ${report.listen.host}:${report.listen.port}`);
   lines.push(`Browser  ${report.browserUrl}`);
-  lines.push(`Proxy    ${report.externalOrigin ?? "none (not confirmed)"}`);
+  lines.push(
+    `Proxy    ${
+      report.accessOrigins.length === 0
+        ? "none (not confirmed)"
+        : report.accessOrigins
+            .map(
+              (item) =>
+                `${item.origin} ${item.enabled ? "enabled" : "disabled"} (binding revision ${item.bindingRevision})`,
+            )
+            .join("; ")
+    }`,
+  );
   lines.push(`Data     ${report.dataDir}`);
   lines.push(`Mode     ${describeMode(report)}`);
 

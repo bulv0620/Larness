@@ -18,7 +18,16 @@ export function formatStatus(status: StatusReport): string {
     `初始化: ${status.initialized ? "yes" : "no"}`,
     `监听: ${status.listen.host}:${status.listen.port}`,
     `浏览器: ${status.browserUrl}`,
-    `反代: ${status.externalOrigin ?? "未确认"}`,
+    `访问域名: ${
+      status.accessOrigins.length === 0
+        ? "未登记"
+        : status.accessOrigins
+            .map(
+              (item) =>
+                `${item.origin} ${item.enabled ? "已启用" : "已停用"} (v${item.bindingRevision})`,
+            )
+            .join("；")
+    }`,
     `数据库: ${
       status.db === null
         ? "未初始化"

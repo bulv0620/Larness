@@ -38,7 +38,6 @@ const pair = {
   clientLabel: "Test browser",
   clientOrigin: "http://localhost:3210",
   accessKind: "localhost",
-  currentExternalOrigin: null,
   bindingRevision: 0,
   userAgent: "fake",
   createdAt: 1,

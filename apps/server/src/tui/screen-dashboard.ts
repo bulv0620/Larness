@@ -3,6 +3,7 @@ import { disconnected, displayError, ServiceStopped } from "./page-error.js";
 export { displayError } from "./page-error.js";
 
 import type { IpcClient } from "../ipc/client.js";
+import { runDomainsPage } from "./domains.js";
 import { runReadingPage } from "./reading-page.js";
 import { runResourcePage } from "./resource-pages.js";
 import { type ScreenStatus, StatusSchema } from "./schemas.js";
@@ -19,8 +20,8 @@ export async function runScreenDashboard(deps: {
   const { terminal, client } = deps;
   const attached = deps.attached === true;
   const menu = attached
-    ? ["配对", "设备", "日志", "审计", "停止服务", "退出面板"]
-    : ["配对", "设备", "日志", "审计", "退出并停止服务"];
+    ? ["配对", "设备", "访问域名", "日志", "审计", "停止服务", "退出面板"]
+    : ["配对", "设备", "访问域名", "日志", "审计", "退出并停止服务"];
   const exitIndex = menu.length - 1;
   let selected = 0;
   let page: "overview" | "exit" | "stop" | "child" = "overview";
@@ -78,7 +79,18 @@ export async function runScreenDashboard(deps: {
           : "正在读取运行状态…",
         `监听：${status ? `${status.listen.host}:${status.listen.port}` : "读取中"}`,
         `浏览器：${deps.webUrl ?? status?.browserUrl ?? "读取中"}`,
-        `反代：${status ? (status.externalOrigin ?? "未确认") : "读取中"}`,
+        `访问域名：${
+          status === null
+            ? "读取中"
+            : status.accessOrigins.length === 0
+              ? "未登记"
+              : status.accessOrigins
+                  .map(
+                    (item) =>
+                      `${item.origin} ${item.enabled ? "已启用" : "已停用"} (v${item.bindingRevision})`,
+                  )
+                  .join("；")
+        }`,
         status
           ? `待配对 ${status.sessions.pendingPairings} · 活跃会话 ${status.sessions.online}`
           : "",
@@ -91,8 +103,8 @@ export async function runScreenDashboard(deps: {
         loading ? "正在刷新…" : error,
       ],
       footer: attached
-        ? "↑↓ 选择 · Enter 打开 · p/d/l/a · r 刷新 · q 退出面板"
-        : "↑↓ 选择 · Enter 打开 · p/d/l/a · r 刷新 · q 退出",
+        ? "↑↓ 选择 · Enter 打开 · p/d/m/l/a · r 刷新 · q 退出面板"
+        : "↑↓ 选择 · Enter 打开 · p/d/m/l/a · r 刷新 · q 退出",
     });
   };
   const refresh = () => {
@@ -185,8 +197,9 @@ export async function runScreenDashboard(deps: {
       const shortcuts: Record<string, number> = {
         p: 0,
         d: 1,
-        l: 2,
-        a: 3,
+        m: 2,
+        l: 3,
+        a: 4,
         q: exitIndex,
       };
       const shortcut = shortcuts[key.name];
@@ -198,7 +211,7 @@ export async function runScreenDashboard(deps: {
         render();
         continue;
       }
-      if (attached && selected === 4) {
+      if (attached && selected === 5) {
         page = "stop";
         confirmStop = false;
         render();
@@ -220,7 +233,8 @@ export async function runScreenDashboard(deps: {
       try {
         if (selected === 0 || selected === 1)
           await runResourcePage(selected === 0 ? "pairing" : "devices", { client, terminal });
-        else await runReadingPage(selected === 2 ? "logs" : "audit", deps);
+        else if (selected === 2) await runDomainsPage({ client, terminal });
+        else await runReadingPage(selected === 3 ? "logs" : "audit", deps);
       } catch (cause) {
         if (disconnected(cause) || cause instanceof TerminalInterrupted) throw cause;
         if (!(cause instanceof NavigationCancelled)) {

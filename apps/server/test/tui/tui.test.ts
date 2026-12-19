@@ -19,8 +19,7 @@ const status: StatusReport = {
   ipc: { ok: true, clients: 1, detail: "local" },
   sessions: { online: 0, pendingPairings: 0 },
   browserUrl: "http://localhost:3210",
-  externalOrigin: null,
-  bindingRevision: 0,
+  accessOrigins: [],
   webauthn: {
     enabled: true,
     rpId: "localhost",
@@ -123,7 +122,6 @@ describe("TUI pairing view", () => {
     clientLabel: "Chrome",
     clientOrigin: "http://localhost:3210",
     accessKind: "localhost",
-    currentExternalOrigin: null,
     bindingRevision: 0,
     userAgent: "test-agent",
     createdAt: 0,
@@ -365,7 +363,7 @@ describe("TUI formatting and dashboard", () => {
     expect(text).toContain("schema 2");
     expect(text).toContain("localhost:3210");
     expect(text).toContain("浏览器: http://localhost:3210");
-    expect(text).toContain("反代: 未确认");
+    expect(text).toContain("访问域名: 未登记");
     expect(formatAudit([])).toContain("无");
     expect(
       formatAudit([

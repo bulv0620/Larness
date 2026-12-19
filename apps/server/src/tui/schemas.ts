@@ -7,7 +7,13 @@ export const StatusSchema = z.object({
   initialized: z.boolean(),
   listen: z.object({ host: z.string(), port: z.number() }),
   browserUrl: z.string(),
-  externalOrigin: z.string().nullable(),
+  accessOrigins: z.array(
+    z.object({
+      origin: z.string(),
+      enabled: z.boolean(),
+      bindingRevision: z.number().int().min(0),
+    }),
+  ),
   sessions: z.object({ online: z.number(), pendingPairings: z.number() }),
   warnings: z.array(z.string()),
 });
@@ -44,7 +50,6 @@ export const PairingListSchema = z.object({
       clientLabel: z.string().nullable(),
       clientOrigin: z.string().nullable(),
       accessKind: z.enum(ACCESS_KINDS),
-      currentExternalOrigin: z.string().nullable(),
       bindingRevision: z.number().int().min(0),
       userAgent: z.string().nullable(),
       createdAt: z.number(),
@@ -80,4 +85,10 @@ export const RevokeSchema = z.object({
   revokedCredentials: z.number(),
   revokedSessions: z.number(),
 });
+export const AccessOriginSchema = z.object({
+  origin: z.string(),
+  enabled: z.boolean(),
+  bindingRevision: z.number().int().min(0),
+});
+export const AccessListSchema = z.object({ origins: z.array(AccessOriginSchema) });
 export const OkSchema = z.object({ ok: z.literal(true) });

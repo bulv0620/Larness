@@ -1,7 +1,13 @@
 import { isIPv4, isIPv6 } from "node:net";
 import { isIpHostname } from "@larness/shared";
 
-export type AccessKind = "localhost" | "loopback-ip" | "lan-http" | "https" | "https-candidate";
+export type AccessKind =
+  | "localhost"
+  | "loopback-ip"
+  | "lan-http"
+  | "https"
+  | "https-candidate"
+  | "https-disabled";
 
 export type AccessRejectReason =
   | "missing_source"
@@ -20,7 +26,9 @@ export interface EntryCapabilities {
   pair: boolean;
   /** May authenticate with an existing session (or credential) for this entry. */
   authenticate: boolean;
-  /** May register or use a passkey bound to this entry's RP. */
+  /** May register a passkey bound to this entry's RP within an approved enrollment. */
+  registerPasskey: boolean;
+  /** May use an existing passkey to authenticate on this entry. */
   usePasskey: boolean;
   /** May access workspace REST, business WS and dev HMR. */
   workspace: boolean;
@@ -39,6 +47,7 @@ export interface AccessInput {
   method?: string;
   requireOrigin?: boolean;
   confirmedExternalOrigins?: readonly string[];
+  disabledExternalOrigins?: readonly string[];
 }
 
 export interface EntryDecision {
@@ -58,6 +67,7 @@ export interface RequestAccessContext {
   listenHost: string;
   listenPort: number;
   confirmedExternalOrigins?: readonly string[];
+  disabledExternalOrigins?: readonly string[];
 }
 
 export interface RequestLike {
@@ -79,6 +89,31 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const NO_CAPABILITIES: EntryCapabilities = {
   pair: false,
   authenticate: false,
+  registerPasskey: false,
+  usePasskey: false,
+  workspace: false,
+};
+
+const LOCALHOST_CAPABILITIES: EntryCapabilities = {
+  pair: true,
+  authenticate: true,
+  registerPasskey: true,
+  usePasskey: true,
+  workspace: true,
+};
+
+const CONFIRMED_HTTPS_CAPABILITIES: EntryCapabilities = {
+  pair: true,
+  authenticate: true,
+  registerPasskey: true,
+  usePasskey: true,
+  workspace: true,
+};
+
+const CANDIDATE_HTTPS_CAPABILITIES: EntryCapabilities = {
+  pair: true,
+  authenticate: false,
+  registerPasskey: true,
   usePasskey: false,
   workspace: false,
 };
@@ -539,7 +574,14 @@ export function classifyAccess(input: AccessInput): EntryDecision {
     }
 
     const confirmed = normalizeConfirmedOrigins(input.confirmedExternalOrigins);
-    const kind: AccessKind = confirmed.has(expectedOrigin) ? "https" : "https-candidate";
+    const disabled = normalizeConfirmedOrigins(input.disabledExternalOrigins);
+    const isConfirmed = confirmed.has(expectedOrigin);
+    const isDisabled = !isConfirmed && disabled.has(expectedOrigin);
+    const kind: AccessKind = isConfirmed
+      ? "https"
+      : isDisabled
+        ? "https-disabled"
+        : "https-candidate";
     const originCheck = checkOrigin(originRaw, expectedOrigin, requireOrigin);
     if (!originCheck.ok) {
       return deny("origin_invalid", {
@@ -554,28 +596,18 @@ export function classifyAccess(input: AccessInput): EntryDecision {
     }
 
     const passkeyAllowed = !isIpHostname(host.hostname);
-    const isConfirmed = kind === "https";
+    const capabilities = !passkeyAllowed
+      ? { ...NO_CAPABILITIES }
+      : isConfirmed
+        ? CONFIRMED_HTTPS_CAPABILITIES
+        : isDisabled
+          ? NO_CAPABILITIES
+          : CANDIDATE_HTTPS_CAPABILITIES;
     return allow(
       kind,
       expectedOrigin,
       host.hostname,
-      isConfirmed
-        ? passkeyAllowed
-          ? {
-              pair: true,
-              authenticate: true,
-              usePasskey: true,
-              workspace: true,
-            }
-          : { ...NO_CAPABILITIES }
-        : passkeyAllowed
-          ? {
-              pair: true,
-              authenticate: false,
-              usePasskey: false,
-              workspace: false,
-            }
-          : { ...NO_CAPABILITIES },
+      { ...capabilities },
       originCheck.matches,
       originCheck.requestOrigin,
       { clientAddress, proxyTrusted: true },
@@ -603,14 +635,7 @@ export function classifyAccess(input: AccessInput): EntryDecision {
       kind,
       expectedOrigin,
       host.hostname,
-      kind === "localhost"
-        ? {
-            pair: true,
-            authenticate: true,
-            usePasskey: true,
-            workspace: true,
-          }
-        : { ...NO_CAPABILITIES },
+      kind === "localhost" ? { ...LOCALHOST_CAPABILITIES } : { ...NO_CAPABILITIES },
       originCheck.matches,
       originCheck.requestOrigin,
     );
@@ -678,6 +703,7 @@ export interface OriginEntry {
 export function classifyOriginEntry(
   origin: string,
   confirmedExternalOrigins?: readonly string[],
+  disabledExternalOrigins?: readonly string[],
 ): OriginEntry | null {
   if (typeof origin !== "string" || origin.length === 0) return null;
   let url: URL;
@@ -720,8 +746,13 @@ export function classifyOriginEntry(
     return null;
   }
   const confirmed = normalizeConfirmedOrigins(confirmedExternalOrigins);
+  const disabled = normalizeConfirmedOrigins(disabledExternalOrigins);
   return {
-    kind: confirmed.has(url.origin) ? "https" : "https-candidate",
+    kind: confirmed.has(url.origin)
+      ? "https"
+      : disabled.has(url.origin)
+        ? "https-disabled"
+        : "https-candidate",
     origin: url.origin,
     hostname,
   };
@@ -745,6 +776,7 @@ export function requestAccessInput(
     method: options.method ?? request.method,
     requireOrigin: options.requireOrigin,
     confirmedExternalOrigins: context.confirmedExternalOrigins,
+    disabledExternalOrigins: context.disabledExternalOrigins,
   };
 }
 

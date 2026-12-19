@@ -42,6 +42,7 @@ const PROXY = {
 const NO_CAPABILITIES = {
   pair: false,
   authenticate: false,
+  registerPasskey: false,
   usePasskey: false,
   workspace: false,
 };
@@ -60,6 +61,7 @@ describe("loopback HTTP entries", () => {
       capabilities: {
         pair: true,
         authenticate: true,
+        registerPasskey: true,
         usePasskey: true,
         workspace: true,
       },
@@ -335,6 +337,7 @@ describe("HTTPS reverse proxy entries", () => {
     expect(decision.capabilities).toEqual({
       pair: true,
       authenticate: false,
+      registerPasskey: true,
       usePasskey: false,
       workspace: false,
     });
@@ -353,6 +356,7 @@ describe("HTTPS reverse proxy entries", () => {
     expect(decision.capabilities).toEqual({
       pair: true,
       authenticate: true,
+      registerPasskey: true,
       usePasskey: true,
       workspace: true,
     });

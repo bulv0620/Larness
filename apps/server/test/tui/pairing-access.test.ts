@@ -5,7 +5,6 @@ import { formatPairingRequests, type PairingItem, runPairingView } from "../../s
 import { runResourcePage } from "../../src/tui/resource-pages.js";
 import { TerminalInterrupted, TerminalSession } from "../../src/tui/terminal.js";
 
-const A = "https://a.example.test";
 const B = "https://b.example.test";
 
 function item(overrides: Partial<PairingItem> = {}): PairingItem {
@@ -16,7 +15,6 @@ function item(overrides: Partial<PairingItem> = {}): PairingItem {
     clientLabel: "Test browser",
     clientOrigin: "http://localhost:3210",
     accessKind: "localhost",
-    currentExternalOrigin: null,
     bindingRevision: 0,
     userAgent: "fake",
     createdAt: 1,
@@ -57,14 +55,13 @@ describe("TUI pairing registration views", () => {
     const candidate = item({
       clientOrigin: B,
       accessKind: "https-candidate",
-      currentExternalOrigin: A,
       bindingRevision: 2,
     });
     const formatted = formatPairingRequests([candidate]);
     expect(formatted).toContain("123456");
-    expect(formatted).toContain(`当前外部来源: ${A}`);
     expect(formatted).toContain(`新外部来源: ${B}`);
-    expect(formatted).toContain("失效");
+    expect(formatted).toContain("完成 Passkey 注册后该来源启用");
+    expect(formatted).not.toContain("当前外部来源");
     expect(formatPairingRequests([])).toContain("无");
   });
 
@@ -72,7 +69,6 @@ describe("TUI pairing registration views", () => {
     const candidate = item({
       clientOrigin: B,
       accessKind: "https-candidate",
-      currentExternalOrigin: A,
       bindingRevision: 2,
     });
     const output: string[] = [];
@@ -102,8 +98,8 @@ describe("TUI pairing registration views", () => {
         },
       },
     ]);
-    expect(output.join("\n")).toContain(`当前外部来源: ${A}`);
     expect(output.join("\n")).toContain(`新外部来源: ${B}`);
+    expect(output.join("\n")).toContain("不影响其他已登记来源");
     expect(output.join("\n")).toContain("ABCDE-12345");
   });
 
@@ -155,7 +151,6 @@ describe("TUI pairing registration views", () => {
       requestId: "pair_candidate",
       clientOrigin: B,
       accessKind: "https-candidate",
-      currentExternalOrigin: A,
       bindingRevision: 2,
     });
     const approvals: unknown[] = [];
@@ -174,13 +169,13 @@ describe("TUI pairing registration views", () => {
       await vi.waitFor(() => expect(f.latest()).toContain("配对操作"));
       expect(f.latest()).toContain("› 允许注册");
       expect(f.latest()).not.toContain("始终允许");
-      expect(f.latest()).toContain(`当前外部来源: ${A}`);
       expect(f.latest()).toContain(`新外部来源: ${B}`);
+      expect(f.latest()).toContain("不影响其他已登记来源");
       f.send("\r");
       await vi.waitFor(() => expect(f.latest()).toContain("批准确认"));
       expect(f.latest()).toContain("› 取消");
       expect(f.latest()).toContain(`来源：${B}`);
-      expect(f.latest()).toContain("失效");
+      expect(f.latest()).toContain("不影响其他已登记来源");
       f.send("\r");
       await vi.waitFor(() => expect(f.latest()).toContain("配对操作"));
       expect(approvals).toEqual([]);

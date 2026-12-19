@@ -5,10 +5,7 @@ import { describe, expect, it } from "vitest";
 import { registerPairingRoutes } from "../../src/api/pairing.js";
 import { registerWebAuthnRoutes } from "../../src/api/webauthn.js";
 import { startServer } from "../../src/bootstrap/start.js";
-import {
-  getEnabledAccessOrigins,
-  listAccessOrigins,
-} from "../../src/db/repositories/access-origins.js";
+import { listAccessOrigins } from "../../src/db/repositories/access-origins.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { registerErrorHandler } from "../../src/errors.js";
 import { connectIpc } from "../../src/ipc/client.js";
@@ -54,10 +51,11 @@ async function setup(dir: string) {
 }
 
 describe("pairing API entry binding", () => {
-  it("binds a candidate domain only on redemption with no session, then registers and logs in with its RP", async () => {
+  it("enables a candidate origin only after Passkey registration while keeping existing origins and sessions", async () => {
     await withTempDir(async (dir) => {
       const { running, client, app } = await setup(dir);
-      const authenticator = createSoftwareAuthenticator();
+      const authenticatorB = createSoftwareAuthenticator();
+      const authenticatorC = createSoftwareAuthenticator();
       try {
         const createdB = await app.inject({
           method: "POST",
@@ -80,7 +78,6 @@ describe("pairing API entry binding", () => {
           url: `/api/pairing/requests/${requestB.requestId}`,
         });
         expect(pollMissingToken.statusCode).toBe(404);
-
         const pollWrongOrigin = await app.inject({
           method: "GET",
           url: `/api/pairing/requests/${requestB.requestId}`,
@@ -89,26 +86,20 @@ describe("pairing API entry binding", () => {
         expect(pollWrongOrigin.statusCode).toBe(404);
 
         const listed = (await client.request("pairing.list", { status: "pending" })) as {
-          requests: Array<{
-            requestId: string;
-            accessKind: string;
-            currentExternalOrigin: string | null;
-            bindingRevision: number;
-          }>;
+          requests: Array<Record<string, unknown>>;
         };
         const listedB = listed.requests.find((item) => item.requestId === requestB.requestId);
         expect(listedB).toMatchObject({
           accessKind: "https-candidate",
-          currentExternalOrigin: null,
+          clientOrigin: B,
           bindingRevision: 0,
         });
         expect(listedB).not.toHaveProperty("decision");
         expect(listedB).not.toHaveProperty("trustAvailable");
+        expect(listedB).not.toHaveProperty("currentExternalOrigin");
 
         await expect(
-          client.request("pairing.approve", {
-            requestId: requestB.requestId,
-          }),
+          client.request("pairing.approve", { requestId: requestB.requestId }),
         ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
 
         const approvedB = (await client.request("pairing.approve", {
@@ -166,14 +157,56 @@ describe("pairing API entry binding", () => {
         expect(enrollmentHeaderB).toContain("HttpOnly");
         expect(enrollmentHeaderB).toContain("Secure");
         expect(enrollmentHeaderB).not.toContain("larness_session=");
-        expect(listAccessOrigins(running.db)).toEqual([
-          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
-        ]);
-        expect(getEnabledAccessOrigins(running.db)).toEqual([B]);
+        expect(listAccessOrigins(running.db)).toEqual([]);
         expect(running.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get()).toEqual({
           n: 0,
         });
 
+        const enrollmentCookieB = `larness_enrollment=${cookieValue(enrollmentHeaderB, "larness_enrollment")}`;
+        const optionsB = await app.inject({
+          method: "POST",
+          url: "/api/webauthn/registration/options",
+          headers: { origin: B, cookie: enrollmentCookieB },
+        });
+        expect(optionsB.statusCode).toBe(200);
+        const optionsBBody = optionsB.json() as {
+          challengeId: string;
+          options: { challenge: string; rp: { id: string } };
+        };
+        expect(optionsBBody.options.rp.id).toBe("b.example.test");
+        const verifiedB = await app.inject({
+          method: "POST",
+          url: "/api/webauthn/registration/verify",
+          headers: { origin: B, cookie: enrollmentCookieB },
+          payload: {
+            challengeId: optionsBBody.challengeId,
+            response: registrationResponse(authenticatorB, {
+              challenge: optionsBBody.options.challenge,
+              origin: B,
+              rpId: "b.example.test",
+            }),
+          },
+        });
+        expect(verifiedB.statusCode).toBe(201);
+        const registrationHeaderB = setCookieHeader(verifiedB.headers["set-cookie"]);
+        expect(registrationHeaderB).toContain("larness_session=");
+        expect(registrationHeaderB).toContain("Secure");
+        const sessionBToken = cookieValue(registrationHeaderB, "larness_session");
+        expect(listAccessOrigins(running.db)).toEqual([
+          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
+        ]);
+        expect(running.sqlite.prepare("SELECT rp_id FROM webauthn_credentials").all()).toEqual([
+          { rp_id: "b.example.test" },
+        ]);
+
+        const sessionBBody = verifiedB.json() as { clientSessionId: string };
+        expect(
+          running.sqlite
+            .prepare("SELECT revoked_at FROM browser_sessions WHERE id = ?")
+            .get(sessionBBody.clientSessionId),
+        ).toEqual({ revoked_at: null });
+
+        // A second origin C registers independently; B stays enabled and its session stays valid.
         const createdC = await app.inject({
           method: "POST",
           url: "/api/pairing/requests",
@@ -190,7 +223,6 @@ describe("pairing API entry binding", () => {
             bindingRevision: 0,
           },
         })) as { code: string };
-
         const redeemC = await app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
@@ -198,90 +230,84 @@ describe("pairing API entry binding", () => {
           payload: { requestId: requestC.requestId, code: approvedC.code },
         });
         expect(redeemC.statusCode).toBe(200);
-        expect(redeemC.json()).toMatchObject({ status: "passkey_required" });
-        const enrollmentHeader = setCookieHeader(redeemC.headers["set-cookie"]);
-        expect(enrollmentHeader).toContain("larness_enrollment=");
-        expect(enrollmentHeader).toContain("Secure");
-        expect(enrollmentHeader).not.toContain("larness_session=");
-        expect(listAccessOrigins(running.db)).toEqual([
-          expect.objectContaining({ origin: B, enabled: false, revision: 2 }),
-          expect.objectContaining({ origin: C, enabled: true, revision: 1 }),
-        ]);
-        expect(getEnabledAccessOrigins(running.db)).toEqual([C]);
-
-        const enrollmentCookie = `larness_enrollment=${cookieValue(enrollmentHeader, "larness_enrollment")}`;
-        const options = await app.inject({
+        const enrollmentHeaderC = setCookieHeader(redeemC.headers["set-cookie"]);
+        expect(enrollmentHeaderC).toContain("Secure");
+        expect(enrollmentHeaderC).not.toContain("larness_session=");
+        const optionsC = await app.inject({
           method: "POST",
           url: "/api/webauthn/registration/options",
-          headers: { origin: C, cookie: enrollmentCookie },
+          headers: {
+            origin: C,
+            cookie: `larness_enrollment=${cookieValue(enrollmentHeaderC, "larness_enrollment")}`,
+          },
         });
-        expect(options.statusCode).toBe(200);
-        const optionsBody = options.json() as {
+        const optionsCBody = optionsC.json() as {
           challengeId: string;
           options: { challenge: string; rp: { id: string } };
         };
-        expect(optionsBody.options.rp.id).toBe("c.example.test");
-
-        const verified = await app.inject({
+        expect(optionsCBody.options.rp.id).toBe("c.example.test");
+        const verifiedC = await app.inject({
           method: "POST",
           url: "/api/webauthn/registration/verify",
-          headers: { origin: C, cookie: enrollmentCookie },
+          headers: {
+            origin: C,
+            cookie: `larness_enrollment=${cookieValue(enrollmentHeaderC, "larness_enrollment")}`,
+          },
           payload: {
-            challengeId: optionsBody.challengeId,
-            response: registrationResponse(authenticator, {
-              challenge: optionsBody.options.challenge,
+            challengeId: optionsCBody.challengeId,
+            response: registrationResponse(authenticatorC, {
+              challenge: optionsCBody.options.challenge,
               origin: C,
               rpId: "c.example.test",
             }),
           },
         });
-        expect(verified.statusCode).toBe(201);
-        const registrationCookie = setCookieHeader(verified.headers["set-cookie"]);
-        expect(registrationCookie).toContain("larness_session=");
-        expect(registrationCookie).toContain("Secure");
-        expect(running.sqlite.prepare("SELECT rp_id FROM webauthn_credentials").get()).toEqual({
-          rp_id: "c.example.test",
-        });
+        expect(verifiedC.statusCode).toBe(201);
+        expect(listAccessOrigins(running.db)).toEqual([
+          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
+          expect.objectContaining({ origin: C, enabled: true, revision: 1 }),
+        ]);
+        expect(
+          running.sqlite
+            .prepare("SELECT revoked_at FROM browser_sessions WHERE id = ?")
+            .get(sessionBBody.clientSessionId),
+        ).toEqual({ revoked_at: null });
 
-        const authOptions = await app.inject({
+        const loginOptionsC = await app.inject({
           method: "POST",
           url: "/api/webauthn/authentication/options",
           headers: { origin: C },
         });
-        expect(authOptions.statusCode).toBe(200);
-        const authBody = authOptions.json() as {
+        const loginOptionsCBody = loginOptionsC.json() as {
           challengeId: string;
           options: { challenge: string };
         };
-        const login = await app.inject({
+        const loginC = await app.inject({
           method: "POST",
           url: "/api/webauthn/authentication/verify",
           headers: { origin: C },
           payload: {
-            challengeId: authBody.challengeId,
-            response: authenticationResponse(authenticator, {
-              challenge: authBody.options.challenge,
+            challengeId: loginOptionsCBody.challengeId,
+            response: authenticationResponse(authenticatorC, {
+              challenge: loginOptionsCBody.options.challenge,
               origin: C,
               rpId: "c.example.test",
               counter: 1,
             }),
           },
         });
-        expect(login.statusCode).toBe(200);
-        expect(setCookieHeader(login.headers["set-cookie"])).toContain("Secure");
-
-        // Previous confirmed domain B is now an unconfirmed candidate and cannot use Passkey login.
-        const oldDomainOptions = await app.inject({
+        expect(loginC.statusCode).toBe(200);
+        expect(setCookieHeader(loginC.headers["set-cookie"])).toContain("Secure");
+        const loginBOptions = await app.inject({
           method: "POST",
           url: "/api/webauthn/authentication/options",
           headers: { origin: B },
         });
-        expect(oldDomainOptions.statusCode).toBe(403);
-        expect(oldDomainOptions.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
+        expect(loginBOptions.statusCode).toBe(200);
 
         const audit = listRecentAudit(running.db, 200);
         expect(audit.map((row) => row.action)).toEqual(
-          expect.arrayContaining(["access.binding.changed", "pairing.redeem_failed"]),
+          expect.arrayContaining(["access.origin.enabled", "pairing.redeem_failed"]),
         );
         const serialized = JSON.stringify(audit);
         expect(serialized).not.toContain(approvedB.code);
@@ -289,6 +315,7 @@ describe("pairing API entry binding", () => {
         expect(serialized).not.toContain("WRONG00000");
         expect(serialized).not.toContain(requestB.pollToken);
         expect(serialized).not.toContain(requestC.pollToken);
+        expect(serialized).not.toContain(sessionBToken);
       } finally {
         await app.close();
         client.close();

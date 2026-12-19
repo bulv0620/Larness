@@ -9,7 +9,6 @@ export interface PairingItem {
   clientLabel: string | null;
   clientOrigin: string | null;
   accessKind: AccessKind;
-  currentExternalOrigin: string | null;
   bindingRevision: number;
   userAgent: string | null;
   createdAt: number;
@@ -28,13 +27,12 @@ export function pairingAccessConfirmation(
 }
 
 export function pairingAccessNotice(
-  item: Pick<PairingItem, "accessKind" | "clientOrigin" | "currentExternalOrigin">,
+  item: Pick<PairingItem, "accessKind" | "clientOrigin">,
 ): string[] {
   const lines: string[] = [];
   if (item.accessKind === "https-candidate") {
-    lines.push(`当前外部来源: ${item.currentExternalOrigin ?? "未绑定"}`);
     lines.push(`新外部来源: ${item.clientOrigin ?? "未知"}`);
-    lines.push("确认并兑换后旧来源的连接、会话与未完成注册材料将失效；本机入口不受影响。");
+    lines.push("本机批准并完成 Passkey 注册后该来源启用；不影响其他已登记来源。");
   }
   if (item.accessKind === "https") {
     lines.push(`已确认外部来源: ${item.clientOrigin ?? "未知"}`);

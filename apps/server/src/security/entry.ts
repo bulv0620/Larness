@@ -1,15 +1,17 @@
 import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
 import type { FastifyRequest } from "fastify";
 import type { Database } from "../db/client.js";
-import { getEnabledAccessOrigins } from "../db/repositories/access-origins.js";
+import { listAccessOrigins } from "../db/repositories/access-origins.js";
 import { deriveEntryWebAuthn } from "../webauthn/rp.js";
 import { classifyRequest, type EntryDecision, type RequestAccessContext } from "./access.js";
 
 export function currentAccessContext(db: Database, config: AppConfig): RequestAccessContext {
+  const origins = listAccessOrigins(db);
   return {
     listenHost: config.server.host,
     listenPort: config.server.port,
-    confirmedExternalOrigins: getEnabledAccessOrigins(db),
+    confirmedExternalOrigins: origins.filter((row) => row.enabled).map((row) => row.origin),
+    disabledExternalOrigins: origins.filter((row) => !row.enabled).map((row) => row.origin),
   };
 }
 

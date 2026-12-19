@@ -28,7 +28,7 @@ export interface DevWebOptions {
   webRoot: string;
   roots: string[];
   config: AppConfig;
-  confirmedExternalOrigins?: () => readonly string[];
+  accessOrigins?: () => { enabled: readonly string[]; disabled: readonly string[] };
   resolveSession(
     request: FastifyRequest,
     origin: string,
@@ -145,8 +145,11 @@ export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): vo
       throw rejection(request, "ORIGIN_INVALID", "request_boundary_invalid", hmr);
     }
     let confirmedExternalOrigins: readonly string[] = [];
+    let disabledExternalOrigins: readonly string[] = [];
     try {
-      confirmedExternalOrigins = options.confirmedExternalOrigins?.() ?? [];
+      const origins = options.accessOrigins?.() ?? { enabled: [], disabled: [] };
+      confirmedExternalOrigins = origins.enabled;
+      disabledExternalOrigins = origins.disabled;
     } catch {
       throw rejection(request, "ORIGIN_INVALID", "access_binding_unavailable", hmr);
     }
@@ -160,6 +163,7 @@ export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): vo
             listenHost: options.config.server.host,
             listenPort: options.config.server.port,
             confirmedExternalOrigins,
+            disabledExternalOrigins,
           },
           { requireOrigin: hmr },
         );

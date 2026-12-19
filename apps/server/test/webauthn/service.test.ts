@@ -6,6 +6,10 @@ import { describe, expect, it } from "vitest";
 import { resolveActiveSession } from "../../src/auth/sessions.js";
 import { type OpenedDatabase, openDatabase } from "../../src/db/client.js";
 import { runMigrations } from "../../src/db/migrate.js";
+import {
+  createAccessOrigin,
+  setAccessOriginEnabled,
+} from "../../src/db/repositories/access-origins.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { createAuthSettings } from "../../src/db/repositories/auth-settings.js";
 import { getDeviceRequestById } from "../../src/db/repositories/device-requests.js";
@@ -18,6 +22,7 @@ import {
   redeemPairingCode,
 } from "../../src/pairing/service.js";
 import { instanceSuffix } from "../../src/webauthn/identity.js";
+import { deriveEntryWebAuthn } from "../../src/webauthn/rp.js";
 import {
   authenticationOptions,
   listDevices,
@@ -780,3 +785,147 @@ describe("WebAuthn origin and RP ownership", () => {
 function getChallengeOrigin(db: Parameters<typeof getChallenge>[0], id: string): string | null {
   return getChallenge(db, id)?.origin ?? null;
 }
+
+describe("origin state during registration verification", () => {
+  it("rejects enrollment when the origin was enabled concurrently or disabled after options", async () => {
+    await withTempDir(async (dir) => {
+      const harness = await setup(dir);
+      const authenticator = createSoftwareAuthenticator();
+      try {
+        const candidateOrigin = "https://a.example.test";
+        const created = createPairingRequest(harness.pairing, {
+          clientOrigin: candidateOrigin,
+          clientLabel: "A",
+          userAgent: "test-agent",
+          now: NOW,
+        });
+        expect(created.request.accessKind).toBe("https-candidate");
+        const approved = approvePairingRequest(harness.pairing, {
+          requestId: created.request.id,
+          accessConfirmation: {
+            origin: candidateOrigin,
+            accessKind: "https-candidate",
+            bindingRevision: 0,
+          },
+          now: NOW,
+        });
+        const redeemed = redeemPairingCode(harness.pairing, {
+          requestId: created.request.id,
+          code: approved.code,
+          pollToken: created.pollToken,
+          origin: candidateOrigin,
+          now: NOW,
+        });
+        if (redeemed.kind !== "enrollment") throw new Error("expected enrollment");
+        const entryA = deriveEntryWebAuthn({
+          kind: "https",
+          origin: candidateOrigin,
+          hostname: "a.example.test",
+        });
+        const optionsA = await registrationOptions(harness.options, {
+          origin: candidateOrigin,
+          enrollmentToken: redeemed.token,
+          webAuthn: entryA,
+        });
+        createAccessOrigin(harness.opened.db, {
+          origin: candidateOrigin,
+          enabled: true,
+          now: NOW + 1,
+        });
+        await expect(
+          verifyRegistration(harness.options, {
+            origin: candidateOrigin,
+            enrollmentToken: redeemed.token,
+            challengeId: optionsA.challengeId,
+            response: registrationResponse(authenticator, {
+              challenge: optionsA.options.challenge,
+              origin: candidateOrigin,
+              rpId: "a.example.test",
+            }) as never,
+            webAuthn: entryA,
+          }),
+        ).rejects.toMatchObject({ code: "ENROLLMENT_EXPIRED" });
+        expect(
+          harness.opened.sqlite.prepare("SELECT count(*) AS n FROM webauthn_credentials").get(),
+        ).toEqual({ n: 0 });
+        expect(
+          harness.opened.sqlite.prepare("SELECT count(*) AS n FROM trusted_devices").get(),
+        ).toEqual({ n: 0 });
+        expect(
+          harness.opened.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get(),
+        ).toEqual({ n: 0 });
+        expect(getDeviceRequestById(harness.opened.db, created.request.id)?.status).toBe(
+          "enrollment_pending",
+        );
+
+        const enabledOrigin = "https://b.example.test";
+        createAccessOrigin(harness.opened.db, {
+          origin: enabledOrigin,
+          enabled: true,
+          now: NOW + 2,
+        });
+        const createdB = createPairingRequest(harness.pairing, {
+          clientOrigin: enabledOrigin,
+          clientLabel: "B",
+          userAgent: "test-agent",
+          now: NOW,
+        });
+        expect(createdB.request).toMatchObject({ accessKind: "https", bindingRevision: 1 });
+        const approvedB = approvePairingRequest(harness.pairing, {
+          requestId: createdB.request.id,
+          accessConfirmation: {
+            origin: enabledOrigin,
+            accessKind: "https",
+            bindingRevision: 1,
+          },
+          now: NOW,
+        });
+        const redeemedB = redeemPairingCode(harness.pairing, {
+          requestId: createdB.request.id,
+          code: approvedB.code,
+          pollToken: createdB.pollToken,
+          origin: enabledOrigin,
+          now: NOW,
+        });
+        if (redeemedB.kind !== "enrollment") throw new Error("expected enrollment");
+        const entryB = deriveEntryWebAuthn({
+          kind: "https",
+          origin: enabledOrigin,
+          hostname: "b.example.test",
+        });
+        const optionsB = await registrationOptions(harness.options, {
+          origin: enabledOrigin,
+          enrollmentToken: redeemedB.token,
+          webAuthn: entryB,
+        });
+        setAccessOriginEnabled(harness.opened.db, {
+          origin: enabledOrigin,
+          enabled: false,
+          expectedRevision: 1,
+          now: NOW + 3,
+        });
+        await expect(
+          verifyRegistration(harness.options, {
+            origin: enabledOrigin,
+            enrollmentToken: redeemedB.token,
+            challengeId: optionsB.challengeId,
+            response: registrationResponse(authenticator, {
+              challenge: optionsB.options.challenge,
+              origin: enabledOrigin,
+              rpId: "b.example.test",
+            }) as never,
+            webAuthn: entryB,
+          }),
+        ).rejects.toMatchObject({ code: "ENROLLMENT_EXPIRED" });
+        expect(
+          harness.opened.sqlite.prepare("SELECT count(*) AS n FROM webauthn_credentials").get(),
+        ).toEqual({ n: 0 });
+        expect(
+          harness.opened.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get(),
+        ).toEqual({ n: 0 });
+      } finally {
+        harness.opened.close();
+      }
+    });
+  });
+});

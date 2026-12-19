@@ -13,9 +13,15 @@ import { isInitialized } from "../auth/initialized.js";
 import { issueSession } from "../auth/sessions.js";
 import { generateOpaqueToken, hashToken } from "../auth/tokens.js";
 import type { Database, DbExecutor } from "../db/client.js";
+import {
+  AccessOriginError,
+  createAccessOrigin,
+  getOriginBindingState,
+} from "../db/repositories/access-origins.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import { revokeDeviceSessions } from "../db/repositories/browser-sessions.js";
 import {
+  expireIncompleteRequestsByOrigin,
   getDeviceRequestByEnrollmentTokenHash,
   getDeviceRequestById,
   updateDeviceRequest,
@@ -37,7 +43,7 @@ import {
   createWebAuthnCredential,
   getActiveCredentialByDevice,
   getCredentialByCredentialId,
-  listActiveCredentials,
+  listActiveCredentialsByRpId,
   listCredentialsByDevice,
   revokeCredentialsByDevice,
   updateCredentialUsage,
@@ -138,6 +144,65 @@ function assertEnrollmentOrigin(enrollment: DeviceRequestRow, origin: string | n
   }
 }
 
+function assertEnrollmentActive(
+  db: DbExecutor,
+  enrollment: DeviceRequestRow,
+  webAuthn: WebAuthnRuntime,
+): void {
+  const origin = enrollment.clientOrigin;
+  if (origin === null || origin !== webAuthn.origin) {
+    throw new WebAuthnError("ORIGIN_INVALID", "enrollment does not belong to this origin");
+  }
+  if (enrollment.accessKind === "localhost") {
+    if (webAuthn.rpId !== "localhost" || enrollment.bindingRevision !== 0) {
+      throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+    }
+    return;
+  }
+  if (enrollment.accessKind !== "https" && enrollment.accessKind !== "https-candidate") {
+    throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+  }
+  let state: ReturnType<typeof getOriginBindingState>;
+  try {
+    state = getOriginBindingState(db, origin);
+  } catch {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin is not available");
+  }
+  if (enrollment.bindingRevision === null || state.revision !== enrollment.bindingRevision) {
+    throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+  }
+  if (enrollment.accessKind === "https" && !state.enabled) {
+    throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+  }
+  if (enrollment.accessKind === "https-candidate" && state.registered) {
+    throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+  }
+  if (webAuthn.rpId !== new URL(origin).hostname.toLowerCase()) {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the RP ID");
+  }
+}
+
+function assertEnabledAuthenticationOrigin(db: DbExecutor, webAuthn: WebAuthnRuntime): void {
+  if (webAuthn.origin.startsWith("https://")) {
+    if (webAuthn.rpId !== new URL(webAuthn.origin).hostname.toLowerCase()) {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the RP ID");
+    }
+    let state: ReturnType<typeof getOriginBindingState>;
+    try {
+      state = getOriginBindingState(db, webAuthn.origin);
+    } catch {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin is not available");
+    }
+    if (!state.enabled) {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin is not enabled");
+    }
+    return;
+  }
+  if (!/^http:\/\/localhost(?::\d+)?$/.test(webAuthn.origin) || webAuthn.rpId !== "localhost") {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin is not available");
+  }
+}
+
 function readReportedCounter(response: AuthenticationResponseJSON): number | null {
   const encoded = response.response.authenticatorData;
 
@@ -206,6 +271,7 @@ export async function registrationOptions(
   const now = nowOf(options);
   const enrollment = requireEnrollment(options, input.enrollmentToken, now);
   assertEnrollmentOrigin(enrollment, input.origin);
+  assertEnrollmentActive(options.db, enrollment, webAuthn);
   const instanceId = getMeta(options.db, "instance_id") ?? "larness-instance";
   const identity = passkeyUserIdentity({
     instanceId,
@@ -225,10 +291,12 @@ export async function registrationOptions(
       residentKey: "required",
       userVerification: "required",
     },
-    excludeCredentials: listActiveCredentials(options.db).map((credential) => ({
-      id: credential.credentialId,
-      transports: parseTransports(credential.transportsJson),
-    })),
+    excludeCredentials: listActiveCredentialsByRpId(options.db, webAuthn.rpId).map(
+      (credential) => ({
+        id: credential.credentialId,
+        transports: parseTransports(credential.transportsJson),
+      }),
+    ),
     timeout: 60_000,
     challenge,
   });
@@ -263,6 +331,7 @@ export async function verifyRegistration(
   const now = nowOf(options);
   const enrollment = requireEnrollment(options, input.enrollmentToken, now);
   assertEnrollmentOrigin(enrollment, input.origin);
+  assertEnrollmentActive(options.db, enrollment, webAuthn);
   const challenge = getChallenge(options.db, input.challengeId);
 
   if (
@@ -311,15 +380,19 @@ export async function verifyRegistration(
       if (
         current === null ||
         current.status !== "enrollment_pending" ||
+        current.enrollmentExpiresAt === null ||
+        current.enrollmentExpiresAt <= now ||
         current.enrollmentTokenHash !== hashToken(input.enrollmentToken)
       ) {
-        throw new WebAuthnError("PASSKEY_REGISTRATION_FAILED", "registration failed");
+        throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
       }
+      assertEnrollmentOrigin(current, input.origin);
+      assertEnrollmentActive(tx, current, webAuthn);
 
       const device = createTrustedDevice(tx, {
-        label: enrollment.clientLabel ?? "Passkey device",
-        createdByRequestId: enrollment.id,
-        userAgent: enrollment.userAgent ?? undefined,
+        label: current.clientLabel ?? "Passkey device",
+        createdByRequestId: current.id,
+        userAgent: current.userAgent ?? undefined,
         createdAt: now,
       });
 
@@ -336,18 +409,45 @@ export async function verifyRegistration(
         createdAt: now,
       });
 
-      updateDeviceRequest(tx, enrollment.id, {
+      updateDeviceRequest(tx, current.id, {
         status: "redeemed",
         redeemedAt: now,
         enrollmentTokenHash: null,
+        enrollmentExpiresAt: null,
       });
+
+      let originRevision =
+        current.accessKind === "https" ? getOriginBindingState(tx, webAuthn.origin).revision : 0;
+      if (current.accessKind === "https-candidate") {
+        const origin = createAccessOrigin(tx, {
+          origin: webAuthn.origin,
+          enabled: true,
+          now,
+        });
+        originRevision = origin.revision;
+        updateDeviceRequest(tx, current.id, { bindingRevision: originRevision });
+        expireIncompleteRequestsByOrigin(tx, webAuthn.origin, now);
+        appendAudit(tx, {
+          action: "access.origin.enabled",
+          decision: "allow",
+          resourceType: "access_origin",
+          resourceId: webAuthn.origin,
+          details: {
+            origin: webAuthn.origin,
+            bindingRevision: originRevision,
+            firstRegistration: true,
+            requestId: current.id,
+          },
+          now,
+        });
+      }
 
       const issued = issueSession(tx, {
         now,
         ttlMinutes: SESSION_TTL_MINUTES,
         deviceId: device.id,
         origin: webAuthn.origin,
-        userAgent: enrollment.userAgent ?? undefined,
+        userAgent: current.userAgent ?? undefined,
       });
 
       appendAudit(tx, {
@@ -359,7 +459,10 @@ export async function verifyRegistration(
           aaguid: info.aaguid,
           credentialDeviceType: info.credentialDeviceType,
           backedUp: info.credentialBackedUp,
-          requestId: enrollment.id,
+          requestId: current.id,
+          origin: webAuthn.origin,
+          rpId: webAuthn.rpId,
+          bindingRevision: originRevision,
         },
         now,
       });
@@ -385,6 +488,9 @@ export async function verifyRegistration(
     if (error instanceof WebAuthnError) {
       throw error;
     }
+    if (error instanceof AccessOriginError && error.code === "CORRUPT") {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin is not available");
+    }
 
     throw new WebAuthnError("PASSKEY_REGISTRATION_FAILED", "registration failed");
   }
@@ -398,6 +504,7 @@ export async function authenticationOptions(
   const webAuthn = input.webAuthn ?? options.webAuthn;
   assertWebAuthnConfigured(webAuthn);
   assertCanonicalOrigin(webAuthn, input.origin);
+  assertEnabledAuthenticationOrigin(options.db, webAuthn);
 
   const now = nowOf(options);
   const challenge = generateOpaqueToken();
@@ -433,6 +540,7 @@ export async function verifyAuthentication(
   const webAuthn = input.webAuthn ?? options.webAuthn;
   assertWebAuthnConfigured(webAuthn);
   assertCanonicalOrigin(webAuthn, input.origin);
+  assertEnabledAuthenticationOrigin(options.db, webAuthn);
 
   const now = nowOf(options);
   const challenge = getChallenge(options.db, input.challengeId);

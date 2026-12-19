@@ -58,7 +58,6 @@ describe("IPC pairing registration approvals", () => {
         expect(item).toMatchObject({
           requestId: candidate.id,
           accessKind: "https-candidate",
-          currentExternalOrigin: null,
           bindingRevision: 0,
         });
         expect(item).not.toHaveProperty("decision");

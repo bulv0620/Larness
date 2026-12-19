@@ -251,12 +251,16 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
     }
 
     if (pathname.startsWith("/api/webauthn/")) {
-      if (!decision.capabilities.usePasskey) {
+      const registration = pathname.startsWith("/api/webauthn/registration/");
+      const allowed = registration
+        ? decision.capabilities.registerPasskey
+        : decision.capabilities.usePasskey;
+      if (!allowed) {
         auditAccessDenied(deps.db, {
           requestId: request.id,
           method: request.method,
           code: "ORIGIN_INVALID",
-          reason: "passkey_unavailable",
+          reason: registration ? "passkey_registration_unavailable" : "passkey_unavailable",
           now: timestamp,
         });
         throw new HttpError("ORIGIN_INVALID", "Passkey is not available for this entry");

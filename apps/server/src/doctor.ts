@@ -7,7 +7,7 @@ import BetterSqlite3 from "better-sqlite3";
 import { satisfies } from "semver";
 import { type LoadedConfig, loadConfig } from "./bootstrap/config.js";
 import { inspectInstanceLock } from "./bootstrap/lock.js";
-import { inspectAccessBinding, inspectDatabase } from "./db/inspect.js";
+import { inspectAccessOrigins, inspectDatabase } from "./db/inspect.js";
 import { expectedMigrationCount } from "./db/migrate.js";
 import { DATA_SUBDIRS, resolveDataDir } from "./platform/paths.js";
 import { SERVER_VERSION, SUPPORTED_NODE_RANGE } from "./version.js";
@@ -201,19 +201,24 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
     const listen = `${loaded.config.server.host}:${loaded.config.server.port}`;
     const browserUrl = localBrowserUrl(loaded.config.server.host, loaded.config.server.port);
     add("browser", "浏览器地址", "ok", browserUrl);
-    const binding = inspectAccessBinding(path.join(dataDir, "larness.db"));
-    if (binding === null) {
-      add("proxy", "已确认反代域名", "skip", "database not initialized");
-    } else if (!binding.ok) {
-      add("proxy", "已确认反代域名", "fail", binding.detail);
+    const access = inspectAccessOrigins(path.join(dataDir, "larness.db"));
+    if (access === null) {
+      add("proxy", "访问域名", "skip", "database not initialized");
+    } else if (!access.ok) {
+      add("proxy", "访问域名", "fail", access.detail);
     } else {
       add(
         "proxy",
-        "已确认反代域名",
+        "访问域名",
         "ok",
-        binding.externalOrigin === null
-          ? `none (not confirmed); ${binding.detail === "ok" ? `binding revision ${binding.revision}` : binding.detail}`
-          : `${binding.externalOrigin} (binding revision ${binding.revision})`,
+        access.origins.length === 0
+          ? "none (not confirmed)"
+          : access.origins
+              .map(
+                (item) =>
+                  `${item.origin} ${item.enabled ? "enabled" : "disabled"} (binding revision ${item.bindingRevision})`,
+              )
+              .join("; "),
       );
     }
     add(

@@ -34,7 +34,7 @@ import { registerWebAuthnRoutes } from "./api/webauthn.js";
 import { registerWebSearchRoutes } from "./api/webSearch.js";
 import { resolveActiveSession } from "./auth/sessions.js";
 import type { Database } from "./db/client.js";
-import { getEnabledAccessOrigins } from "./db/repositories/access-origins.js";
+import { listAccessOrigins } from "./db/repositories/access-origins.js";
 import { appendAudit } from "./db/repositories/audit.js";
 import { type DevWebOptions, registerDevWeb } from "./dev-web/routes.js";
 import { registerErrorHandler } from "./errors.js";
@@ -285,7 +285,13 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
     registerDevWeb(app, {
       ...options.devWeb,
       config: services.config,
-      confirmedExternalOrigins: () => getEnabledAccessOrigins(services.db),
+      accessOrigins: () => {
+        const origins = listAccessOrigins(services.db);
+        return {
+          enabled: origins.filter((row) => row.enabled).map((row) => row.origin),
+          disabled: origins.filter((row) => !row.enabled).map((row) => row.origin),
+        };
+      },
       resolveSession: (request, origin) =>
         resolveActiveSession(services.db, request.cookies.larness_session ?? "", {
           idleTtlMinutes: IDLE_TTL_MINUTES,

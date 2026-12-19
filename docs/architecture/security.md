@@ -1,6 +1,6 @@
 # 安全模型
 
-> 151 正在按 [ADR-083](../adr/ADR-083-domain-passkeys.md) 和[访问契约](../contracts/management-access.md)分项实施：ACC-11 已取消临时授权与 once 会话，仅保留本机批准的注册配对；域名集合（ACC-12/13）、按 RP 登录名（ACC-14）、登录界面（ACC-15）与 TUI 管理页（ACC-15a）随后更新。
+> 151 正在按 [ADR-083](../adr/ADR-083-domain-passkeys.md) 和[访问契约](../contracts/management-access.md)分项实施：ACC-11 已取消临时授权与 once 会话，ACC-12/13 已接入逐来源登记、独立版本、注册验证启用与停用即时失效；按 RP 登录名（ACC-14）、登录界面（ACC-15）与 TUI 管理页（ACC-15a）随后更新。
 
 > 状态：已冻结（v1.0）· 配套：[CONSTITUTION.md](../../CONSTITUTION.md)、[REST 契约](../contracts/rest-api.md)、[ADR-021](../adr/ADR-021-passkey-v1.md)、[M0 spec](../../specs/010-foundation/spec.md)
 
@@ -37,12 +37,13 @@ ACTIVE → REVOKED
 
 落库时 `CODE_ISSUED` 表示为 `status=approved` 且 `code_hash` 非空；`ENROLLMENT_PENDING` 表示为 `status=enrollment_pending`；`redeemed` 表示 Passkey 注册完成。浏览器轮询看到 `approved` 后输入配对码。
 
-- 申请：`requestId`（服务端随机）、6 位短编号、`pollToken`（仅浏览器持有，兑换时必须回传）；TTL 10 分钟。只有 localhost、已确认 HTTPS 与非 IP 候选 HTTPS 可申请；回环 IP 与私网 HTTP 仅显示公开提示，不创建申请；IP 来源拒绝。
-- 审批：只在本机 TUI 进行；TUI 显示短编号、时间、Origin、User-Agent 与完整来源影响；IP / UA 只用于辨认，不是身份。批准必须携带匹配的 `accessConfirmation`，只决定允许注册，不签发会话。
-- 配对码：批准后生成 ≥ 50 bit 随机码，仅 TUI 展示；TTL 5 分钟；最多 5 次尝试；原子消费；仅返回 5 分钟 enrollment Cookie（不签发会话）。
-- 完成 Passkey 注册验证后才创建设备 / credential / 会话；旧 `allow_once` / `trust` 决策与 `once` 会话类型已移除，旧 `once` 行在 REST、WS 与 HMR 一律无效。
+- 申请：`requestId`（服务端随机）、6 位短编号、`pollToken`（仅浏览器持有，兑换时必须回传）；TTL 10 分钟。只有 localhost、已启用 HTTPS 与非 IP 候选 HTTPS 可申请；回环 IP、私网 HTTP、IP 来源与已停用来源拒绝且不创建申请。
+- 审批：只在本机 TUI 进行；TUI 显示短编号、时间、Origin、User-Agent 与完整来源影响；IP / UA 只用于辨认，不是身份。批准必须携带匹配申请记录与来源当前独立版本的 `accessConfirmation`，只决定允许注册，不签发会话。
+- 配对码：批准后生成 ≥ 50 bit 随机码，仅 TUI 展示；TTL 5 分钟；最多 5 次尝试；原子消费；仅返回 5 分钟 enrollment Cookie（不签发会话）。候选来源仅可在 `/api/webauthn/registration/*` 内使用 enrollment 完成注册。
+- 首次注册验证成功事务内才启用候选来源（独立版本 1）、创建设备 / credential / 会话并标记申请 redeemed；失败整体回滚。已有启用来源再次注册只新增凭据/设备，不改变来源版本。旧 `allow_once` / `trust` 决策与 `once` 会话类型已移除，旧 `once` 行在 REST、WS 与 HMR 一律无效。
 - 不签发长期设备 Token / Cookie；不存在 refresh token。
-- TUI 撤销设备时，事务性作废 credential、设备与会话，并断开关联 WebSocket。
+- 每个外部 HTTPS 来源独立启用与版本（`access_origins`）。本机 TUI 的 `access.setEnabled` CAS 停用来源时，在同一事务吊销该来源全部会话、过期在途注册申请/enrollment 并消费挑战，提交后立刻关闭对应业务 WS 与 HMR；其他来源和 localhost 不受影响。重新启用递增版本、保留凭据但旧会话不复活。已停用来源在入口分类为 `https-disabled`，能力全假，仅公开壳与最小 bootstrap。
+- TUI 撤销凭据 / 浏览器会话按 ACC-15a 管理操作契约执行；现有 `devices.revoke` 事务作废选中设备关联 credential、设备与会话并断开关联 WebSocket。
 
 ### 2.3 会话、Cookie 与 Passkey 登录
 
@@ -58,7 +59,7 @@ ACTIVE → REVOKED
 
 ### 2.4 WebAuthn 安全约束
 
-- **按入口确定 RP**：本机 `localhost` 使用 RP ID `localhost`；`127.0.0.1` / `[::1]`、私网 HTTP 与 IP 地址不提供 Passkey、配对或业务访问，仅显示公开提示；同机回环 HTTPS 反代可达新域名或已确认单一外部 HTTPS 域名，RP ID 为确认 hostname，需在本机确认并成功兑换后生效。注册、认证、challenge 与凭据按来源和 RP 隔离；原域名凭据按注册申请来源回填 RP，无法确认的旧记录保留不迁移。
+- **按入口确定 RP**：本机 `localhost` 使用 RP ID `localhost`；`127.0.0.1` / `[::1]`、私网 HTTP 与 IP 地址不提供 Passkey、配对或业务访问，仅显示公开提示；同机回环 HTTPS 反代可达多个独立批准的外部 HTTPS 域名，RP ID 为完整规范 hostname（不提升父域），同名不同端口共享 RP 范围但新端口须单独本机批准。候选域名需本机批准、手输配对码并完成注册验证后才启用；注册、认证、challenge 与凭据按来源和 RP 隔离；原域名凭据按注册申请来源回填 RP，无法确认的旧记录保留不迁移。
 - 注册：`residentKey: required`、`userVerification: required`、`attestation: none`；验证 origin、RP ID、UV、challenge；`excludeCredentials` 防止重复注册。
 - 认证：`allowCredentials` 为空（discoverable credential），`userVerification: required`；服务端按返回的 credential ID 查找，验证签名、challenge、origin、RP ID、计数器。
 - Challenge：32 字节随机，TTL 5 分钟，一次性消费，绑定 ceremony 类型与 pairing request / device。
@@ -72,7 +73,7 @@ ACTIVE → REVOKED
 - 所有非 GET / HEAD 请求必须携带与当前入口精确一致的 `Origin`，并与入口的协议 + 主机 + 端口匹配；合法 GET 无 `Origin` 按目标、会话与路由权限处理，禁止通配 CORS 或反射来源。
 - 已认证的变更请求还必须携带 `x-csrf-token`，值来自 `GET /api/auth/session`；服务端与会话绑定校验。
 - Passkey 注册 / 认证端点无会话（或仅 enrollment Cookie），不要求 CSRF Token，但必须校验入口 Origin 与 enrollment 来源；enrollment Cookie 为 SameSite=Lax，HTTPS 时 `Secure`。
-- 入口统一由服务端 security 层基于原始 socket 对端/本机目标、Host、协议、端口、Origin 与转发头判定，Fastify 始终 `trustProxy: false`：本机 localhost 直连（Host localhost 且端口匹配）；回环 IP 与非回环监听的 RFC 1918 私网 HTTP（对端与本机目标均为 RFC 1918 IPv4，Host 为目标 IP，无转发头）仅显示公开提示页且无配对/登录/业务能力；仅同机回环代理的 HTTPS 反代（保留外部 Host，覆盖单一 `X-Forwarded-Proto: https` 与客户端地址，矛盾/链式/来源不明拒绝）；候选外部 HTTPS 域名仅开放公开壳、bootstrap 与注册申请。远程请求提供的转发头不构成代理信任；候选域名与私网业务在确认/授权前关闭。
+- 入口统一由服务端 security 层基于原始 socket 对端/本机目标、Host、协议、端口、Origin 与转发头判定，Fastify 始终 `trustProxy: false`：本机 localhost 直连（Host localhost 且端口匹配）；回环 IP 与非回环监听的 RFC 1918 私网 HTTP（对端与本机目标均为 RFC 1918 IPv4，Host 为目标 IP，无转发头）仅显示公开提示页且无配对/登录/业务能力；仅同机回环代理的 HTTPS 反代（保留外部 Host，覆盖单一 `X-Forwarded-Proto: https` 与客户端地址，矛盾/链式/来源不明拒绝）；已启用外部 HTTPS 来源拥有完整入口能力；未登记候选域名仅开放公开壳、bootstrap、注册申请与持有效 enrollment 的注册接口；已停用来源仅公开壳与三项全 false 的 bootstrap。远程请求提供的转发头不构成代理信任；候选、停用来源与私网业务在确认/授权前关闭。
 - 传输：公网 HTTP 一律拒绝；HTTPS Cookie 带 `Secure` 并按入口设置/清除。WebAuthn 仅 localhost 和已确认非 IP 外部 HTTPS 域名可用。
 - WebSocket/HMR：握手校验入口、精确 Origin 与绑定来源的 session；心跳与每条消息重新校验绝对 / 空闲期限与撤销状态，换绑/撤销后以 1008 关闭。
 - TUI IPC：TUI 每 5 分钟发送 `system.ping` 保活；IPC 意外断开时最多重连 2 次，避免空闲 30 分钟后误停 Server。

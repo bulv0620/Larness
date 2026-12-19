@@ -59,6 +59,9 @@ export function deriveEntryWebAuthn(input: EntryWebAuthnInput): WebAuthnRuntime 
   if (input.kind === "https-candidate") {
     return { ...base, enabled: false, reason: "unconfirmed_origin" };
   }
+  if (input.kind === "https-disabled") {
+    return { ...base, enabled: false, reason: "disabled_origin" };
+  }
   return isIpHostname(input.hostname)
     ? { ...base, enabled: false, reason: "rp_id_is_ip" }
     : { ...base, enabled: true, reason: null };

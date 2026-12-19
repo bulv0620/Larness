@@ -1,6 +1,6 @@
 # REST API 契约
 
-> 151 正在按[新访问契约](management-access.md)分项实施：ACC-7～ACC-11 已取消临时访问并只保留注册用配对与 Passkey 会话；域名集合、按域名注册与登录界面随 ACC-12～ACC-16 更新。下文涉及尚未到达节点的细节在对应任务替换。
+> 151 正在按[新访问契约](management-access.md)分项实施：ACC-7～ACC-11 已取消临时访问并只保留注册用配对与 Passkey 会话；ACC-13 已接入逐来源域名集合、注册验证启用与停用即时失效。按 RP 登录名（ACC-14）与统一登录界面（ACC-15）继续更新。
 
 > 现行 REST 契约覆盖 M0–M5 与 M6 之后的发布后切片。按阶段追加的条款与兼容入口在对应章节注明。
 > Base URL：默认监听 `127.0.0.1:3210`；浏览器来源由[管理面访问契约](management-access.md)统一判定（localhost / 回环 IP、私网 HTTP、同机回环 HTTPS 反代及本机确认的外部 HTTPS 域名）。Vite 是 dev 的内部受管前端，不改变 API 来源；见 [入口契约](runtime-entry.md)。所有业务接口前缀 `/api`。
@@ -130,8 +130,8 @@
 
 规则：
 
-- 未初始化、回环 IP、私网 HTTP 或停用入口时 `auth.pairingEnabled`、`auth.passkeyEnabled`、`auth.passkeyRegistered` 均为 `false`，不返回数据目录、主机名、设备数量；`passkeyOrigin` 只返回当前入口规范来源或空字符串，不暴露其他来源。
-- `passkeyEnabled`、`passkeyRegistered` 按当前入口和其 RP 计算：只有 localhost 或已确认且非 IP 的外部 HTTPS 入口可用。回环 IP / 私网 HTTP 仅提示改用 localhost 或 HTTPS 域名，不返回可信凭据状态，也不可创建注册申请。
+- 未初始化、回环 IP、私网 HTTP 或已停用入口时 `auth.pairingEnabled`、`auth.passkeyEnabled`、`auth.passkeyRegistered` 均为 `false`，不返回数据目录、主机名、设备数量或其他已登记来源；`passkeyOrigin` 只返回当前入口规范来源或空字符串。
+- `passkeyEnabled`、`passkeyRegistered` 按当前入口和其 RP 计算：只有 localhost 或已启用且非 IP 的外部 HTTPS 入口可用；多个已启用 HTTPS 来源并存、各自独立版本。回环 IP / 私网 HTTP 仅提示改用 localhost 或 HTTPS 域名，不返回可信凭据状态，也不可创建注册申请。已停用来源仅公开壳与最小 bootstrap（三项 false），不发申请、挑战或会话，不能按新域名重新注册绕过停用。
 - 未确认候选 HTTPS 域名的 `/api/bootstrap` 为最小公开信息：`authenticated=false`、`passkeyEnabled=false`、`passkeyRegistered=false`、`pairingEnabled=true`，不披露其他域名、已有会话或凭据状态。
 - `passkeyRegistered` 只表示当前入口 RP “是否已存在有效可信凭据”，不返回数量与标签。
 - 已认证时 `authenticated=true`，但不在此返回会话详情。
@@ -158,7 +158,7 @@
 ```
 
 - `shortCode` 仅用于与 TUI 核对，不是凭据；`pollToken` 只存于浏览器内存，兑换时通过 `x-pairing-token` 回传。
-- 仅 localhost、已确认 HTTPS 与非 IP 候选 HTTPS 可创建注册申请；回环 IP 与私网 HTTP 返回 `ORIGIN_INVALID`。服务端按实际入口记录请求 `Origin`、`accessKind` 与当前 `bindingRevision`（不信任 body）。
+- 仅 localhost、已启用 HTTPS 与非 IP 候选 HTTPS 可创建注册申请；回环 IP、私网 HTTP、已停用来源与 IP 来源返回 `ORIGIN_INVALID`。服务端按实际入口记录请求 `Origin`、`accessKind` 与该来源当前独立 `bindingRevision`（未登记为 0，不信任 body）。
 - 速率：每 IP 10 次 / 分钟。
 
 ### GET `/api/pairing/requests/:requestId`
@@ -177,7 +177,7 @@
 { "requestId": "pair_…", "code": "7K3M-9Q2X" }
 ```
 
-请求头：`x-pairing-token: <pollToken>`、精确 `Origin`（缺失或不匹配返回 `ORIGIN_INVALID`，轮询凭据缺失或错误返回 `NOT_FOUND`）。配对码原子消费；同一码不可再次使用。候选 HTTPS 域名在本机批准且配对码成功兑换的同一事务中才写入外部绑定并递增 `bindingRevision`；旧外部来源的连接、会话、未完成申请与挑战同时失效，旧会话在事务提交后通知关闭，失败或取消不改变绑定。原来源的凭据保留，重新确认原来源不会复活旧会话。批准与兑换均不签发会话。
+请求头：`x-pairing-token: <pollToken>`、精确 `Origin`（缺失或不匹配返回 `ORIGIN_INVALID`，轮询凭据缺失或错误返回 `NOT_FOUND`）。配对码原子消费；同一码不可再次使用。批准与兑换均不签发会话，也不改变来源启用状态或其他来源的会话 / 材料；候选 HTTPS 在本机批准并兑换后只进入 enrollment，注册验证成功才在同一事务中启用来源、登记凭据并创建首个会话。已停用来源的请求已被过期，兑换返回 `CONFLICT` / `PAIRING_EXPIRED`。
 
 成功 `200`，`Set-Cookie: larness_enrollment`（HttpOnly、Path=/api/webauthn/registration、5 分钟）：
 
@@ -189,7 +189,7 @@
 }
 ```
 
-申请进入 `enrollment_pending`；完成 Passkey 注册验证后才创建设备、签发会话并标记 `redeemed`。注册失败 / 超时可重试，直到 enrollment 过期；过期需重新申请。HTTPS 来源的 enrollment Cookie 必须带 `Secure`；来源隔离、不跨域共享。
+申请进入 `enrollment_pending`；完成 Passkey 注册验证后才创建设备、签发会话并标记 `redeemed`。首次注册候选来源在验证成功事务内启用（候选期间 `/api/webauthn/registration/*` 仅允许持有效 enrollment 的注册，其他 Passkey 接口与业务访问关闭）；已有启用来源的再次注册只新增凭据与设备，不改变来源版本。注册失败 / 超时可重试，直到 enrollment 过期；来源被停用或版本变化使 enrollment 失效。HTTPS 来源的 enrollment Cookie 必须带 `Secure`；来源隔离、不跨域共享。
 
 失败：`CODE_INVALID`（剩余尝试次数在 `details.attemptsLeft`）、`PAIRING_DENIED`、`PAIRING_EXPIRED`、`RATE_LIMITED`、`ORIGIN_INVALID`、`NOT_FOUND`、`CONFLICT`；WebAuthn 配置无效时批准返回 `ORIGIN_INVALID` / `WEBAUTHN_NOT_CONFIGURED`。旧的 `decision: allow_once | trust` 请求体被参数校验拒绝。
 
@@ -219,8 +219,8 @@
 
 ### POST `/api/webauthn/registration/options`
 
-- 需要 `larness_enrollment` Cookie（配对码兑换后签发，5 分钟），不接受普通会话代替；enrollment 绑定签发来源，跨来源拒绝。
-- 校验 Origin 与当前入口；生成绑定来源的一次性 challenge（5 分钟），RP ID 按已确认入口计算（localhost 或外部 HTTPS 域名，IP / 未确认候选来源不可用），返回：
+- 需要 `larness_enrollment` Cookie（配对码兑换后签发，5 分钟），不接受普通会话代替；enrollment 绑定签发来源、申请与来源版本，跨来源、来源停用或版本变化拒绝（`ENROLLMENT_EXPIRED` / `ORIGIN_INVALID`）。
+- 校验 Origin 与当前入口；生成绑定来源的一次性 challenge（5 分钟），RP ID 为 localhost 或当前 HTTPS 域名 hostname（候选来源仅可完成本次注册，IP / 已停用来源不可用）；`excludeCredentials` 只包含本实例当前 RP 的有效凭据。返回：
 
 ```json
 {
@@ -251,9 +251,9 @@
 { "challengeId": "chl_…", "response": { /* RegistrationResponseJSON */ } }
 ```
 
-- 需要同一个 enrollment Cookie；校验 challenge、Origin、RP ID、UV，attestation `none`。
-- 成功：创建 `trusted_devices` + `webauthn_credentials`，配对申请标记 `redeemed`，清 enrollment Cookie，签发 `larness_session`，返回与 `GET /api/auth/session` 相同结构（`201`）。
-- 重复 credential / 验证失败：`PASSKEY_REGISTRATION_FAILED`；challenge 过期：`CHALLENGE_EXPIRED`。浏览器不支持 WebAuthn 时由 Web 端阻止并提示，不发起验证。
+- 需要同一个 enrollment Cookie；校验 challenge、Origin、RP ID、UV，attestation `none`，并在事务内复核申请状态、来源版本（候选须仍未登记；已启用来源须仍启用且版本一致）与单次消费。
+- 成功（同一事务）：创建 `trusted_devices` + `webauthn_credentials`，配对申请标记 `redeemed`，候选来源按需启用（独立版本 1）并使同来源其他在途申请过期，清 enrollment Cookie，签发 `larness_session`，返回与 `GET /api/auth/session` 相同结构（`201`）。任一步失败整体回滚，不启用来源、不产生部分凭据/会话。
+- 重复 credential / 验证失败：`PASSKEY_REGISTRATION_FAILED`；challenge 过期：`CHALLENGE_EXPIRED`；enrollment 过期、来源停用或版本变化：`ENROLLMENT_EXPIRED`（停用入口由入口层返回 `ORIGIN_INVALID`）。浏览器不支持 WebAuthn 时由 Web 端阻止并提示，不发起验证。
 
 ### POST `/api/webauthn/authentication/options`
 
@@ -264,7 +264,7 @@
 ```
 
 - `allowCredentials` 为空，使用 discoverable credential；不暴露账号是否存在。
-- 来源与当前入口不符或不是已确认域名：`ORIGIN_INVALID`；当前入口不提供 Passkey 或 RP ID 为 IP：`WEBAUTHN_NOT_CONFIGURED`。
+- 仅在已启用 HTTPS 来源或 localhost 上可发起认证；候选、已停用、回环 IP、私网 HTTP 与来源不符返回 `ORIGIN_INVALID`；当前入口不提供 Passkey 或 RP ID 为 IP：`WEBAUTHN_NOT_CONFIGURED`。
 
 ### POST `/api/webauthn/authentication/verify`
 

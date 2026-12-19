@@ -4,7 +4,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { ENROLLMENT_COOKIE } from "../auth/sessions.js";
 import type { Database } from "../db/client.js";
-import { getEnabledAccessOrigins } from "../db/repositories/access-origins.js";
+import { listAccessOrigins } from "../db/repositories/access-origins.js";
 import { HttpError } from "../errors.js";
 import {
   createPairingRequest,
@@ -79,7 +79,12 @@ function resolveEntry(deps: PairingApiDeps, origin: string | null): OriginEntry 
   if (origin === null || origin.length === 0) {
     throw new HttpError("ORIGIN_INVALID", "Origin is required");
   }
-  const entry = classifyOriginEntry(origin, getEnabledAccessOrigins(deps.db));
+  const origins = listAccessOrigins(deps.db);
+  const entry = classifyOriginEntry(
+    origin,
+    origins.filter((row) => row.enabled).map((row) => row.origin),
+    origins.filter((row) => !row.enabled).map((row) => row.origin),
+  );
   if (entry === null) {
     throw new HttpError("ORIGIN_INVALID", "Origin is not a valid access entry");
   }

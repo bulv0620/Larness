@@ -75,11 +75,84 @@ export function inspectPendingInitialization(file: string) {
   }
 }
 
+export interface AccessOriginInspectionItem {
+  origin: string;
+  enabled: boolean;
+  bindingRevision: number;
+}
+
+export interface AccessOriginsInspection {
+  ok: boolean;
+  origins: AccessOriginInspectionItem[];
+  detail: string;
+}
+
 export interface AccessBindingInspection {
   ok: boolean;
   externalOrigin: string | null;
   revision: number;
   detail: string;
+}
+
+export function inspectAccessOrigins(file: string): AccessOriginsInspection | null {
+  if (!existsSync(file)) return null;
+  let sqlite: BetterSqlite3.Database | null = null;
+  try {
+    sqlite = new BetterSqlite3(file, { readonly: true, fileMustExist: true });
+    const hasMeta = sqlite
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'")
+      .get();
+    const hasOrigins = sqlite
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'access_origins'")
+      .get();
+    if (!hasMeta && !hasOrigins) {
+      return { ok: true, origins: [], detail: "not initialized" };
+    }
+    if (hasOrigins) {
+      const rows = sqlite
+        .prepare("SELECT origin, enabled, revision FROM access_origins ORDER BY origin")
+        .all() as { origin: unknown; enabled: unknown; revision: unknown }[];
+      const origins: AccessOriginInspectionItem[] = [];
+      for (const row of rows) {
+        if (
+          !validStoredOrigin(row.origin) ||
+          (row.enabled !== 0 && row.enabled !== 1) ||
+          typeof row.revision !== "number" ||
+          !Number.isSafeInteger(row.revision) ||
+          row.revision <= 0
+        ) {
+          return { ok: false, origins: [], detail: "access origin metadata is corrupt" };
+        }
+        origins.push({
+          origin: row.origin,
+          enabled: row.enabled === 1,
+          bindingRevision: row.revision,
+        });
+      }
+      return { ok: true, origins, detail: "ok" };
+    }
+    const legacy = inspectAccessBinding(file);
+    if (legacy === null) return null;
+    if (!legacy.ok) return { ok: false, origins: [], detail: legacy.detail };
+    return {
+      ok: true,
+      origins:
+        legacy.externalOrigin === null
+          ? []
+          : [
+              {
+                origin: legacy.externalOrigin,
+                enabled: true,
+                bindingRevision: legacy.revision,
+              },
+            ],
+      detail: legacy.detail,
+    };
+  } catch {
+    return { ok: false, origins: [], detail: "access origin metadata is unreadable" };
+  } finally {
+    sqlite?.close();
+  }
 }
 
 function validStoredOrigin(value: unknown): value is string {

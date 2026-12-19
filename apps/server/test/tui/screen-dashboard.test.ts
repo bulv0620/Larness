@@ -33,7 +33,7 @@ const status = {
   running: true,
   listen: { host: "127.0.0.1", port: 3210 },
   browserUrl: "http://localhost:3210",
-  externalOrigin: null,
+  accessOrigins: [],
   sessions: { online: 2, pendingPairings: 1 },
   warnings: [],
 };
@@ -47,7 +47,7 @@ describe("screen dashboard", () => {
       await vi.waitFor(() => expect(f.latest()).toContain("活跃会话 2"));
       expect(f.latest()).toContain("监听：127.0.0.1:3210");
       expect(f.latest()).toContain("浏览器：http://localhost:3210");
-      expect(f.latest()).toContain("反代：未确认");
+      expect(f.latest()).toContain("访问域名：未登记");
       expect(request).toHaveBeenCalledTimes(1);
       f.stdin.write("q");
       await vi.waitFor(() => expect(f.latest()).toContain("退出确认"));
@@ -166,7 +166,7 @@ describe("screen dashboard", () => {
     const run = runScreenDashboard({ terminal: f.terminal, client: { request }, attached: true });
     try {
       await vi.waitFor(() => expect(f.latest()).toContain("附加模式"));
-      for (let index = 0; index < 4; index += 1) f.stdin.write("\x1b[B");
+      for (let index = 0; index < 5; index += 1) f.stdin.write("\x1b[B");
       f.stdin.write("\r");
       await vi.waitFor(() => expect(f.latest()).toContain("停止服务确认"));
       f.stdin.write("\x1b[B");

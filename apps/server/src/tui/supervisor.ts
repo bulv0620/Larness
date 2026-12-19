@@ -14,7 +14,7 @@ import {
   loadConfig,
   resolveConfig,
 } from "../bootstrap/config.js";
-import { inspectAccessBinding, inspectPendingInitialization } from "../db/inspect.js";
+import { inspectAccessOrigins, inspectPendingInitialization } from "../db/inspect.js";
 import { findServerRoot } from "../db/migrate.js";
 import { DevWebAttachedSchema, DevWebControl, devWebCache } from "../dev-web/control.js";
 import { waitChildMessage } from "../dev-web/managed.js";
@@ -360,13 +360,22 @@ export async function startManagedRuntime(
     await stop();
     throw error;
   }
-  const binding = inspectAccessBinding(path.join(dataDir, "larness.db"));
-  const externalOrigin = binding?.ok === true ? binding.externalOrigin : null;
+  const access = inspectAccessOrigins(path.join(dataDir, "larness.db"));
   out(pc.bold("Larness"));
   out(`${pc.green("✓")} 数据目录 ${dataDir}`);
   out(`${pc.green("✓")} 监听     ${loaded.config.server.host}:${port}`);
   out(`${pc.green("✓")} 浏览器   ${webUrl}`);
-  out(`${pc.green("✓")} 反代     ${externalOrigin ?? "未确认"}`);
+  if (access === null || !access.ok) {
+    out(`${pc.yellow("!")} 访问域名 不可用`);
+  } else if (access.origins.length === 0) {
+    out(`${pc.green("✓")} 访问域名 未登记`);
+  } else {
+    for (const item of access.origins) {
+      out(
+        `${pc.green("✓")} 访问域名 ${item.origin} ${item.enabled ? "已启用" : "已停用"} (v${item.bindingRevision})`,
+      );
+    }
+  }
   out(`${pc.green("✓")} IPC      ${path.join(dataDir, "ipc")}`);
   return {
     dataDir,

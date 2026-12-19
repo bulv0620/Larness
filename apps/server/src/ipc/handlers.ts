@@ -7,10 +7,7 @@ import {
 import type { z } from "zod";
 import { isInitialized } from "../auth/initialized.js";
 import type { Database } from "../db/client.js";
-import {
-  getEnabledAccessOrigins,
-  getOriginBindingState,
-} from "../db/repositories/access-origins.js";
+import { AccessOriginError, getOriginBindingState } from "../db/repositories/access-origins.js";
 import { appendAudit, listRecentAudit } from "../db/repositories/audit.js";
 import { listAllSessions, revokeSession } from "../db/repositories/browser-sessions.js";
 import { countOnlineSessions, countPendingPairings } from "../db/stats.js";
@@ -24,11 +21,14 @@ import {
   PairingError,
   type PairingErrorCode,
 } from "../pairing/service.js";
+import { listAccessOriginsForIpc, setAccessOriginEnabled } from "../security/access-admin.js";
 import { emitSessionRevoked } from "../security/session-events.js";
 import { collectStatus } from "../status.js";
 import { DeviceAdminError, listDevices, revokeDevice } from "../webauthn/service.js";
 import { readNewestLogLines } from "./logs.js";
 import {
+  AccessListParamsSchema,
+  AccessSetEnabledParamsSchema,
   AuditTailParamsSchema,
   DeviceRevokeParamsSchema,
   InitApplyParamsSchema,
@@ -163,8 +163,6 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
 
       case "pairing.list": {
         const params = parseParams(PairingListParamsSchema, request.params);
-        const enabledOrigins = getEnabledAccessOrigins(deps.db);
-        const currentExternalOrigin = enabledOrigins[0] ?? null;
         const requests = listPairingRequests(deps, { status: params.status, now: now() }).map(
           (row) => {
             const bindingRevision =
@@ -179,7 +177,6 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
               clientLabel: row.clientLabel,
               clientOrigin: row.clientOrigin,
               accessKind: row.accessKind,
-              currentExternalOrigin,
               bindingRevision,
               userAgent: row.userAgent,
               createdAt: row.createdAt,
@@ -214,6 +211,35 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
           return { ok: true };
         } catch (error) {
           throw mapPairingError(error);
+        }
+      }
+
+      case "access.list": {
+        parseParams(AccessListParamsSchema, request.params);
+        return { origins: listAccessOriginsForIpc(deps.db) };
+      }
+
+      case "access.setEnabled": {
+        const params = parseParams(AccessSetEnabledParamsSchema, request.params);
+        try {
+          return setAccessOriginEnabled(deps.db, {
+            origin: params.origin,
+            enabled: params.enabled,
+            expectedRevision: params.bindingRevision,
+            now: now(),
+          });
+        } catch (error) {
+          if (error instanceof AccessOriginError) {
+            throw new IpcError(
+              error.code === "VALIDATION_ERROR"
+                ? "VALIDATION_ERROR"
+                : error.code === "CONFLICT"
+                  ? "CONFLICT"
+                  : "INTERNAL",
+              error.message,
+            );
+          }
+          throw error;
         }
       }
 

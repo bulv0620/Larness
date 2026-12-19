@@ -16,7 +16,7 @@
 | ACC-10 | 核实私网终端回显并重新交接 | ACC-9 | `dropped` |
 | ACC-11 | 取消临时授权并关闭 IP 登录 | ACC-9 | `done` |
 | ACC-12 | 迁移到按来源登记和独立版本 | ACC-11 | `done` |
-| ACC-13 | 接通域名注册、停用和在线失效 | ACC-12 | `todo` |
+| ACC-13 | 接通域名注册、停用和在线失效 | ACC-12 | `done` |
 | ACC-14 | 按实例和 RP 登录并标记注册名 | ACC-13 | `todo` |
 | ACC-15 | 统一注册与登录界面 | ACC-14 | `todo` |
 | ACC-15a | 拆分 TUI 的 Passkey 管理和登录会话管理 | ACC-15 | `todo` |
@@ -162,3 +162,12 @@ ACC-16 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项�
 - 覆盖：`0041_access_origins` 建表 `access_origins(origin PK, enabled 0/1, revision > 0, created_at, updated_at)` 与 CHECK；空库迁移；有效旧单绑定继承为启用并保留版本（`enabled=1`、原版本），旧 `app_meta.access_*` 删除；仅合法正版本/空来源正版本合法，来源缺版本 / 0 / 非法版本 / 非规范或带路径来源在迁移前置校验拒绝且不改 schema / 元数据 / 会话 / 申请；历史来源仅由可核实 `webauthn_credentials.rp_id` 与 `created_by_request_id → device_requests.client_origin` 精确匹配的规范 HTTPS 记录恢复为 `enabled=0, revision=1`（拒绝不匹配、IP、localhost、缺 RP、未知来源，不让历史记录覆盖已继承启用来源）；迁移吊销全部旧会话、消费挑战、过期在途申请并清空码 / enrollment 材料、保留项目 / 会话历史 / 设备 / 凭据；迁移用 `__drizzle_migrations` 插入触发器模拟中断后整体回滚，移除触发器重跑成功；`backups` 不可写时启动在迁移前失败（库仍为 40），修复后重启备份并迁移到 41；仓库支持独立来源版本、首次登记、CAS 启停、重复 / 过期版本 / 未登记 CONFLICT、并发首次登记单成功、事务回滚、损坏行全表失败关闭（不写回 / 修补）；运行分类改读启用来源集合，配对请求 / 批准 / 兑换按来源自身版本校验（过渡期保持单启用来源替换与旧来源会话 / 申请 / 挑战失效），状态 / doctor 读取 `access_origins` 并统一报告 `access origin metadata is corrupt`。
 - 契约同步：`docs/contracts/data-model.md` 更新 `0041_access_origins`、迁移继承 / 历史来源恢复 / 故障关闭规则；旧 `access-binding` 仓库删除并由 `access-origins` 取代。
 - 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁）；下一项 ACC-13（来源集合、首次注册事务、access.list / setEnabled 与 TUI 域名页）。
+
+### ACC-13 接通域名注册、停用和在线失效
+
+- 提交：`feat(access): add per-origin registration and domain controls (ACC-13)`。
+- 测试顺序偏差：核心接线先落盘，再补 `test/security/origin-registration.test.ts`、`test/tui/domains.test.ts`，并扩展 `test/webauthn/service.test.ts` 竞态用例；随后改写既有入口/配对/请求链测试适配多来源语义。新增测试暴露并修复：localhost 配对误走外部 HTTPS 规范化导致创建失败、TUI 冲突刷新复用同一 busy 状态被 `load` 忽略且刷新清掉错误、TUI Escape 连发、注册测试 HTTPS 反代需真实 TCP socket（`app.inject` 无本地地址）与高频率 WebAuthn 限流、测试助手 localhost `accessKind` 判定、并发首次注册限流窗口。不冒充先红后绿。
+- 绿：`pnpm --filter @larness/server exec vitest run test/security/origin-registration.test.ts test/tui/domains.test.ts test/webauthn/service.test.ts` 25 项通过后扩展为 26 项；服务端全量 221 通过 / 5 跳过（226 文件）、1317 通过 / 15 跳过；`pnpm check` 退出 0（Biome 917 文件；Web 71 文件 / 526 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 226 文件 / 1317 通过 + 15 跳过）。
+- 覆盖：入口分类拆为 `https`（启用）、`https-candidate`（未登记，仅注册申请与 enrollment 注册）、`https-disabled`（已停用，能力全假）；多来源并行登记 A/B 及同 host 不同端口 A:8443 均独立版本 1，同名 RP 共享 `excludeCredentials`/凭据校验但端口须单独批准；候选批准与兑换不启用来源、无会话，注册 options/verify 走 enrollment 并在验证成功事务内启用来源、创建设备/凭据/会话、过期同来源其他在途申请；并发首次注册仅一次 201，另一次 410 `ENROLLMENT_EXPIRED`，只产生一枚凭据/设备/会话与一条来源；既有来源再次注册只新增凭据/设备；`access.list` 返回 `origin/enabled/bindingRevision`，`access.setEnabled` CAS 启停（未知/过期 versions CONFLICT、非法来源 VALIDATION_ERROR、并发单成功、拒绝审计 `access.origin.denied`）；停用事务吊销该来源全部会话、过期在途申请/enrollment、消费挑战，提交后 1008 `origin_disabled` 关闭业务 WS（HMR 共用 `session.revoked` 通道），对应来源 REST 403 / session 401 / 新注册、认证、业务 WS 全部拒绝，bootstrap 三项 false 且不泄露其他来源；其他已启用来源与 localhost 持续工作；重新启用递增版本、旧会话仍 401、旧 enrollment 410、原凭据重新登录成功且不新增凭据；注册 options 后来源被停用或并发启用时 verify 事务内复核失败 `ENROLLMENT_EXPIRED` 且无部分写入；审计写入失败时设备/凭据/会话/来源整体回滚，移除触发器后重试成功；TUI 访问域名页列表/详情/影响/默认取消/启停提交/冲突刷新保留错误与选中 origin/超时结果待确认不自动重试/空态；`system.status` / `doctor` / CLI / TUI 概览改用 `accessOrigins` 列表并显示损坏失败关闭。
+- 契约同步：`docs/contracts/{rest-api,ipc,tui,ws-events,runtime-entry,data-model}.md` 与 `docs/architecture/security.md` 更新多来源、候选注册启用、停用失效、`access.list` / `access.setEnabled`、`https-disabled` 与状态/诊断字段。
+- 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁，含真实 TLS 反代/双浏览器/HMR 联测）；下一项 ACC-14。

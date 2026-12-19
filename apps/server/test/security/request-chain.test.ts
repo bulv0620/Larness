@@ -376,7 +376,7 @@ describe("management request chain", () => {
     });
   });
 
-  it("isolates candidate domains, binds on redemption without a session and closes old WS after commit", async () => {
+  it("isolates candidate domains and adds a second origin only after registration without disrupting the old origin", async () => {
     await withTempDir(async (dir) => {
       const { running, client, port } = await start(dir);
       try {
@@ -485,20 +485,14 @@ describe("management request chain", () => {
         expect(createdB.status).toBe(201);
         const requestB = createdB.json<{ requestId: string; pollToken: string }>();
         const listed = (await client.request("pairing.list", { status: "pending" })) as {
-          requests: Array<{
-            requestId: string;
-            accessKind: string;
-            currentExternalOrigin: string | null;
-            bindingRevision: number;
-          }>;
+          requests: Array<Record<string, unknown>>;
         };
-        expect(listed.requests.find((item) => item.requestId === requestB.requestId)).toMatchObject(
-          {
-            accessKind: "https-candidate",
-            currentExternalOrigin: A,
-            bindingRevision: 0,
-          },
-        );
+        const listedB = listed.requests.find((item) => item.requestId === requestB.requestId);
+        expect(listedB).toMatchObject({
+          accessKind: "https-candidate",
+          bindingRevision: 0,
+        });
+        expect(listedB).not.toHaveProperty("currentExternalOrigin");
         const approvedB = (await client.request("pairing.approve", {
           requestId: requestB.requestId,
           accessConfirmation: {
@@ -523,66 +517,53 @@ describe("management request chain", () => {
         expect(redeemCookie).toContain("Secure");
         expect(redeemCookie).not.toContain("larness_session=");
         expect(listAccessOrigins(running.db)).toEqual([
-          expect.objectContaining({ origin: A, enabled: false, revision: 2 }),
-          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
-        ]);
-        expect(getEnabledAccessOrigins(running.db)).toEqual([B]);
-
-        const closedA = await socketA.closed;
-        expect(closedA.code).toBe(1008);
-        expect(closedA.reason).toContain("binding_changed");
-
-        // Confirmed B has no credential yet: it cannot authenticate without registering.
-        const bootstrapBConfirmed = await request("127.0.0.1", port, {
-          path: "/api/bootstrap",
-          headers: proxyHeaders("b.example.test"),
-        });
-        expect(bootstrapBConfirmed.json()).toMatchObject({
-          auth: {
-            passkeyEnabled: true,
-            passkeyOrigin: B,
-            passkeyRegistered: false,
-          },
-        });
-
-        const createdA = await request("127.0.0.1", port, {
-          method: "POST",
-          path: "/api/pairing/requests",
-          headers: proxyHeaders("a.example.test", { origin: A }),
-          body: {},
-        });
-        expect(createdA.status).toBe(201);
-        const requestA = createdA.json<{ requestId: string; pollToken: string }>();
-        const approvedA = (await client.request("pairing.approve", {
-          requestId: requestA.requestId,
-          accessConfirmation: {
-            origin: A,
-            accessKind: "https-candidate",
-            bindingRevision: 2,
-          },
-        })) as { code: string };
-        const redeemA = await request("127.0.0.1", port, {
-          method: "POST",
-          path: "/api/pairing/redeem",
-          headers: proxyHeaders("a.example.test", {
-            origin: A,
-            "x-pairing-token": requestA.pollToken,
-          }),
-          body: { requestId: requestA.requestId, code: approvedA.code },
-        });
-        expect(redeemA.status).toBe(200);
-        expect(listAccessOrigins(running.db)).toEqual([
-          expect.objectContaining({ origin: A, enabled: true, revision: 3 }),
-          expect.objectContaining({ origin: B, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: A, enabled: true, revision: 1 }),
         ]);
         expect(getEnabledAccessOrigins(running.db)).toEqual([A]);
+        expect(socketA.socket.readyState).toBe(WebSocket.OPEN);
 
+        const enrollmentB = `larness_enrollment=${cookieValue(redeemCookie, "larness_enrollment")}`;
+        const optionsB = await request("127.0.0.1", port, {
+          method: "POST",
+          path: "/api/webauthn/registration/options",
+          headers: proxyHeaders("b.example.test", { origin: B, cookie: enrollmentB }),
+        });
+        expect(optionsB.status).toBe(200);
+        const optionsBBody = optionsB.json<{
+          challengeId: string;
+          options: { challenge: string; rp: { id: string } };
+        }>();
+        expect(optionsBBody.options.rp.id).toBe("b.example.test");
+        const authenticatorB = createSoftwareAuthenticator();
+        const verifiedB = await request("127.0.0.1", port, {
+          method: "POST",
+          path: "/api/webauthn/registration/verify",
+          headers: proxyHeaders("b.example.test", { origin: B, cookie: enrollmentB }),
+          body: {
+            challengeId: optionsBBody.challengeId,
+            response: registrationResponse(authenticatorB, {
+              challenge: optionsBBody.options.challenge,
+              origin: B,
+              rpId: "b.example.test",
+            }),
+          },
+        });
+        expect(verifiedB.status).toBe(201);
+        const sessionBHeader = setCookieHeader(verifiedB.headers["set-cookie"]);
+        expect(sessionBHeader).toContain("larness_session=");
+        expect(sessionBHeader).toContain("Secure");
+        expect(listAccessOrigins(running.db)).toEqual([
+          expect.objectContaining({ origin: A, enabled: true, revision: 1 }),
+          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
+        ]);
+        expect(getEnabledAccessOrigins(running.db)).toEqual([A, B]);
+
+        expect(socketA.socket.readyState).toBe(WebSocket.OPEN);
         const oldASession = await request("127.0.0.1", port, {
           path: "/api/projects",
           headers: proxyHeaders("a.example.test", { cookie: cookieA }),
         });
-        expect(oldASession.status).toBe(401);
-
+        expect(oldASession.status).toBe(200);
         const bootstrapAAgain = await request("127.0.0.1", port, {
           path: "/api/bootstrap",
           headers: proxyHeaders("a.example.test"),
@@ -590,14 +571,26 @@ describe("management request chain", () => {
         expect(bootstrapAAgain.json()).toMatchObject({
           auth: { passkeyEnabled: true, passkeyRegistered: true, passkeyOrigin: A },
         });
+        const bootstrapBConfirmed = await request("127.0.0.1", port, {
+          path: "/api/bootstrap",
+          headers: proxyHeaders("b.example.test"),
+        });
+        expect(bootstrapBConfirmed.json()).toMatchObject({
+          auth: {
+            passkeyEnabled: true,
+            passkeyRegistered: true,
+            passkeyOrigin: B,
+          },
+        });
+        socketA.socket.close();
+        await socketA.closed;
 
         const audit = JSON.stringify(listRecentAudit(running.db, 200));
-        expect(audit).toContain("access.binding.changed");
+        expect(audit).toContain("access.origin.enabled");
         expect(audit).not.toContain(sessionA.token);
         expect(audit).not.toContain(approvedB.code);
-        expect(audit).not.toContain(approvedA.code);
         expect(audit).not.toContain(requestB.pollToken);
-        expect(audit).not.toContain(requestA.pollToken);
+        expect(audit).not.toContain(cookieValue(sessionBHeader, "larness_session"));
       } finally {
         client.close();
         await running.shutdown("test");

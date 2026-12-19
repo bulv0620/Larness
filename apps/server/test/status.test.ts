@@ -20,8 +20,7 @@ describe("collectStatus", () => {
       expect(status.pid).toBeNull();
       expect(status.listen).toEqual({ host: "127.0.0.1", port: 3210 });
       expect(status.browserUrl).toBe("http://localhost:3210");
-      expect(status.externalOrigin).toBeNull();
-      expect(status.bindingRevision).toBe(0);
+      expect(status.accessOrigins).toEqual([]);
       expect(status.db).toBeNull();
       expect(status.ipc).toBeNull();
       expect(status.sessions).toEqual({ online: 0, pendingPairings: 0 });
@@ -51,8 +50,9 @@ describe("collectStatus", () => {
       const status = await collectStatus({ dataDir: dir, env: {} });
       expect(status.listen).toEqual({ host: "0.0.0.0", port: 4321 });
       expect(status.browserUrl).toBe("http://localhost:4321");
-      expect(status.externalOrigin).toBe("https://agent.example.test");
-      expect(status.bindingRevision).toBe(1);
+      expect(status.accessOrigins).toEqual([
+        { origin: "https://agent.example.test", enabled: true, bindingRevision: 1 },
+      ]);
       expect(status.warnings.join(" ")).not.toContain("corrupt");
 
       const report = await runDoctor({ dataDir: dir, env: {} });
@@ -64,7 +64,7 @@ describe("collectStatus", () => {
         status: "ok",
       });
       expect(report.checks.find((check) => check.id === "proxy")?.detail).toContain(
-        "https://agent.example.test (binding revision 1)",
+        "https://agent.example.test enabled (binding revision 1)",
       );
     });
   });
@@ -75,7 +75,7 @@ describe("collectStatus", () => {
       const status = await collectStatus({ dataDir: dir, env: {} });
       expect(status.listen).toEqual({ host: "192.168.1.20", port: 4123 });
       expect(status.browserUrl).toBe("http://192.168.1.20:4123");
-      expect(status.externalOrigin).toBeNull();
+      expect(status.accessOrigins).toEqual([]);
     });
   });
 
@@ -94,8 +94,7 @@ describe("collectStatus", () => {
       }
 
       const status = await collectStatus({ dataDir: dir, env: {} });
-      expect(status.externalOrigin).toBeNull();
-      expect(status.bindingRevision).toBe(0);
+      expect(status.accessOrigins).toEqual([]);
       expect(status.warnings).toContain("access origin metadata is corrupt");
 
       const report = await runDoctor({ dataDir: dir, env: {} });
@@ -134,8 +133,7 @@ describe("collectStatus", () => {
       }
 
       const status = await collectStatus({ dataDir: dir, env: {} });
-      expect(status.externalOrigin).toBeNull();
-      expect(status.bindingRevision).toBe(0);
+      expect(status.accessOrigins).toEqual([]);
       expect(status.warnings).toContain("access origin metadata is corrupt");
 
       const report = await runDoctor({ dataDir: dir, env: {} });

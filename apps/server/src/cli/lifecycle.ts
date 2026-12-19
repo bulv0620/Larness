@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { localBrowserUrl } from "@larness/shared";
 import { inspectInstanceLock, isProcessAlive } from "../bootstrap/lock.js";
-import { inspectAccessBinding } from "../db/inspect.js";
+import { inspectAccessOrigins } from "../db/inspect.js";
 import { findServerRoot } from "../db/migrate.js";
 import { ipcTokenPath } from "../ipc/address.js";
 import { connectIpc } from "../ipc/client.js";
@@ -129,6 +129,22 @@ async function requestShutdown(dataDir: string): Promise<boolean> {
   }
 }
 
+function writeOriginLines(io: LifecycleIo, access: ReturnType<typeof inspectAccessOrigins>): void {
+  if (access === null || !access.ok) {
+    io.stdout("[larness] proxy unavailable\n");
+    return;
+  }
+  if (access.origins.length === 0) {
+    io.stdout("[larness] proxy none (not confirmed)\n");
+    return;
+  }
+  for (const item of access.origins) {
+    io.stdout(
+      `[larness] origin ${item.origin} ${item.enabled ? "enabled" : "disabled"} (binding revision ${item.bindingRevision})\n`,
+    );
+  }
+}
+
 export async function startCommand(
   io: LifecycleIo,
   options: StartCommandOptions = {},
@@ -143,13 +159,11 @@ export async function startCommand(
     const pid = lock?.record?.pid;
     const mode = lock?.record?.mode ?? "unknown";
     const dev = lock?.record?.dev === true ? " dev" : "";
-    const binding = inspectAccessBinding(path.join(dataDir, "larness.db"));
+    const access = inspectAccessOrigins(path.join(dataDir, "larness.db"));
     io.stdout(`[larness] already running (${mode}${dev})${pid ? `, pid ${pid}` : ""}\n`);
     io.stdout(`[larness] listen ${loaded.config.server.host}:${port}\n`);
     io.stdout(`[larness] browser ${localBrowserUrl(loaded.config.server.host, port)}\n`);
-    io.stdout(
-      `[larness] proxy ${binding?.ok === true ? (binding.externalOrigin ?? "none") : "unavailable"}\n`,
-    );
+    writeOriginLines(io, access);
     return EXIT_OK;
   }
 
@@ -229,13 +243,11 @@ export async function startCommand(
     return EXIT_FAILURE;
   }
 
-  const binding = inspectAccessBinding(path.join(dataDir, "larness.db"));
+  const access = inspectAccessOrigins(path.join(dataDir, "larness.db"));
   io.stdout(`[larness] server started, pid ${pid}\n`);
   io.stdout(`[larness] listen ${loaded.config.server.host}:${port}\n`);
   io.stdout(`[larness] browser ${localBrowserUrl(loaded.config.server.host, port)}\n`);
-  io.stdout(
-    `[larness] proxy ${binding?.ok === true ? (binding.externalOrigin ?? "none") : "unavailable"}\n`,
-  );
+  writeOriginLines(io, access);
   io.stdout(`[larness] logs ${daemonLogPath(dataDir)}\n`);
 
   const { readBarrierSummary } = await import("./status.js");

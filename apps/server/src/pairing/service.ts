@@ -10,28 +10,20 @@ import { generateOpaqueToken, hashToken, tokenMatchesHash } from "../auth/tokens
 import type { Database, DbExecutor } from "../db/client.js";
 import {
   AccessOriginError,
-  createAccessOrigin,
-  getEnabledAccessOrigins,
   getOriginBindingState,
-  setAccessOriginEnabled,
+  listAccessOrigins,
+  normalizeExternalOrigin,
 } from "../db/repositories/access-origins.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import {
-  listSessionsByOrigin,
-  revokeSessionsByOrigin,
-} from "../db/repositories/browser-sessions.js";
-import {
   createDeviceRequest,
-  expireIncompleteRequestsByOrigin,
   getDeviceRequestById,
   listDeviceRequests,
   updateDeviceRequest,
 } from "../db/repositories/device-requests.js";
-import { invalidateChallengesByOrigin } from "../db/repositories/webauthn-challenges.js";
 import type { DeviceRequestRow, DeviceRequestStatus } from "../db/schema.js";
 import { immediateTransaction } from "../db/transaction.js";
 import { classifyOriginEntry, type AccessKind as EntryAccessKind } from "../security/access.js";
-import { emitSessionRevoked } from "../security/session-events.js";
 import { deriveEntryWebAuthn } from "../webauthn/rp.js";
 import {
   ENROLLMENT_TTL_MS,
@@ -142,6 +134,14 @@ function requireRequest(db: DbExecutor, requestId: string): DeviceRequestRow {
   return request;
 }
 
+function originLists(db: DbExecutor): { enabled: string[]; disabled: string[] } {
+  const origins = listAccessOrigins(db);
+  return {
+    enabled: origins.filter((row) => row.enabled).map((row) => row.origin),
+    disabled: origins.filter((row) => !row.enabled).map((row) => row.origin),
+  };
+}
+
 function registrationKind(
   kind: EntryAccessKind,
 ): kind is "localhost" | "https" | "https-candidate" {
@@ -202,8 +202,8 @@ export function createPairingRequest(
   requireInitialized(options.db);
 
   const now = input.now ?? Date.now();
-  const enabledOrigins = getEnabledAccessOrigins(options.db);
-  const entry = classifyOriginEntry(input.clientOrigin, enabledOrigins);
+  const { enabled, disabled } = originLists(options.db);
+  const entry = classifyOriginEntry(input.clientOrigin, enabled, disabled);
   if (entry === null) {
     throw new PairingError("ORIGIN_INVALID", "pairing origin is not an allowed entry");
   }
@@ -309,6 +309,14 @@ export function getPairingStatus(
   };
 }
 
+function currentOriginRevision(
+  tx: DbExecutor,
+  kind: "localhost" | "https" | "https-candidate",
+  origin: string,
+): number {
+  return kind === "localhost" ? 0 : getOriginBindingState(tx, origin).revision;
+}
+
 export function approvePairingRequest(
   options: PairingServiceOptions,
   input: ApprovePairingInput,
@@ -329,13 +337,13 @@ export function approvePairingRequest(
         throw new PairingError("CONFLICT", "pairing request is no longer pending");
       }
 
-      const enabledOrigins = getEnabledAccessOrigins(tx);
+      const { enabled, disabled } = originLists(tx);
       const kind = request.accessKind;
       const origin = request.clientOrigin;
       if (kind === null || origin === null) {
         throw new PairingError("ORIGIN_INVALID", "pairing request entry is not recorded");
       }
-      const entry = classifyOriginEntry(origin, enabledOrigins);
+      const entry = classifyOriginEntry(origin, enabled, disabled);
       if (entry === null || entry.kind !== kind || !registrationKind(kind)) {
         throw new PairingError("ORIGIN_INVALID", "pairing origin is no longer valid");
       }
@@ -345,8 +353,11 @@ export function approvePairingRequest(
       if (request.bindingRevision === null) {
         throw new PairingError("CONFLICT", "pairing request has no binding revision");
       }
-      const currentRevision =
-        kind === "localhost" ? 0 : getOriginBindingState(tx, entry.origin).revision;
+      const currentRevision = currentOriginRevision(
+        tx,
+        kind,
+        kind === "localhost" ? origin : normalizeExternalOrigin(origin),
+      );
       if (currentRevision !== request.bindingRevision) {
         throw new PairingError("CONFLICT", "access origin changed");
       }
@@ -401,7 +412,6 @@ export function approvePairingRequest(
       if (error.code === "CORRUPT") {
         throw new PairingError("ORIGIN_INVALID", "access origin metadata is corrupt");
       }
-      throw error;
     }
     throw error;
   }
@@ -458,7 +468,7 @@ export function denyPairingRequest(
 }
 
 type RedeemOutcome =
-  | { kind: "enrollment"; token: string; expiresAt: number; revokedSessionIds: string[] }
+  | { kind: "enrollment"; token: string; expiresAt: number }
   | { kind: "invalid"; attemptsLeft: number }
   | { kind: "expired" }
   | { kind: "rate_limited" };
@@ -554,13 +564,13 @@ export function redeemPairingCode(
         return { kind: "invalid", attemptsLeft };
       }
 
-      const enabledOrigins = getEnabledAccessOrigins(tx);
+      const { enabled, disabled } = originLists(tx);
       const kind = request.accessKind;
       const origin = request.clientOrigin;
       if (kind === null || origin === null) {
         throw new PairingError("ORIGIN_INVALID", "pairing request entry is not recorded");
       }
-      const entry = classifyOriginEntry(origin, enabledOrigins);
+      const entry = classifyOriginEntry(origin, enabled, disabled);
       if (entry === null || !registrationKind(kind) || entry.kind !== kind) {
         if (kind === "https" || kind === "https-candidate") {
           throw new PairingError("CONFLICT", "access origin changed");
@@ -570,68 +580,23 @@ export function redeemPairingCode(
       if (isIpHostname(entry.hostname)) {
         throw new PairingError("ORIGIN_INVALID", "pairing origin cannot use Passkey");
       }
-      const originState = kind === "localhost" ? null : getOriginBindingState(tx, origin);
-      if (
-        (kind === "https" || kind === "https-candidate") &&
-        (request.bindingRevision === null ||
-          originState === null ||
-          request.bindingRevision !== originState.revision)
-      ) {
-        throw new PairingError("CONFLICT", "access origin changed");
+      if (request.bindingRevision === null) {
+        throw new PairingError("CONFLICT", "pairing request has no binding revision");
       }
-      if (kind === "localhost" && request.bindingRevision !== 0) {
-        throw new PairingError("CONFLICT", "access origin changed");
-      }
-
-      let revokedSessionIds: string[] = [];
-      let confirmedRevision = request.bindingRevision ?? 0;
-      if (kind === "https-candidate") {
-        const previousOrigins = [...enabledOrigins];
-        const previousOrigin = previousOrigins[0] ?? null;
-        const toRevoke = new Set<string>();
-        for (const candidateOrigin of [...previousOrigins, origin]) {
-          for (const session of listSessionsByOrigin(tx, candidateOrigin)) {
-            if (session.revokedAt === null) toRevoke.add(session.id);
+      if (kind === "localhost") {
+        if (request.bindingRevision !== 0) {
+          throw new PairingError("CONFLICT", "access origin changed");
+        }
+      } else {
+        const normalizedOrigin = normalizeExternalOrigin(origin);
+        const state = getOriginBindingState(tx, normalizedOrigin);
+        if (kind === "https") {
+          if (!state.enabled || state.revision !== request.bindingRevision) {
+            throw new PairingError("CONFLICT", "access origin changed");
           }
+        } else if (state.registered || state.revision !== request.bindingRevision) {
+          throw new PairingError("CONFLICT", "access origin changed");
         }
-
-        for (const previous of previousOrigins) {
-          const state = getOriginBindingState(tx, previous);
-          setAccessOriginEnabled(tx, {
-            origin: previous,
-            enabled: false,
-            expectedRevision: state.revision,
-            now,
-          });
-          expireIncompleteRequestsByOrigin(tx, previous, now);
-        }
-        const nextState = originState?.registered
-          ? setAccessOriginEnabled(tx, {
-              origin,
-              enabled: true,
-              expectedRevision: originState.revision,
-              now,
-            })
-          : createAccessOrigin(tx, { origin, enabled: true, now });
-        for (const candidateOrigin of [...previousOrigins, origin]) {
-          revokeSessionsByOrigin(tx, candidateOrigin, now);
-          invalidateChallengesByOrigin(tx, candidateOrigin, now);
-        }
-        revokedSessionIds = [...toRevoke];
-        confirmedRevision = nextState.revision;
-        appendAudit(tx, {
-          action: "access.binding.changed",
-          decision: "allow",
-          resourceType: "access_binding",
-          resourceId: origin,
-          details: {
-            previousOrigin,
-            externalOrigin: origin,
-            bindingRevision: nextState.revision,
-            requestId: request.id,
-          },
-          now,
-        });
       }
 
       const enrollmentToken = generateOpaqueToken();
@@ -642,7 +607,6 @@ export function redeemPairingCode(
         codeHash: null,
         enrollmentTokenHash: hashToken(enrollmentToken),
         enrollmentExpiresAt,
-        bindingRevision: confirmedRevision,
       });
 
       appendAudit(tx, {
@@ -655,7 +619,7 @@ export function redeemPairingCode(
           enrollmentExpiresAt,
           origin,
           accessKind: kind,
-          bindingRevision: confirmedRevision,
+          bindingRevision: request.bindingRevision,
         },
         now,
       });
@@ -664,7 +628,6 @@ export function redeemPairingCode(
         kind: "enrollment",
         token: enrollmentToken,
         expiresAt: enrollmentExpiresAt,
-        revokedSessionIds,
       };
     });
   } catch (error) {
@@ -676,7 +639,6 @@ export function redeemPairingCode(
       if (error.code === "CORRUPT") {
         throw new PairingError("ORIGIN_INVALID", "access origin metadata is corrupt");
       }
-      throw error;
     }
     throw error;
   }
@@ -692,9 +654,6 @@ export function redeemPairingCode(
     case "rate_limited":
       throw new PairingError("RATE_LIMITED", "too many pairing code attempts");
     case "enrollment":
-      for (const sessionId of outcome.revokedSessionIds) {
-        emitSessionRevoked(sessionId, "binding_changed");
-      }
       return {
         kind: "enrollment",
         requestId: input.requestId,

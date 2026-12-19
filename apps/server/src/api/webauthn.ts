@@ -4,7 +4,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simp
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { ENROLLMENT_COOKIE, SESSION_COOKIE, sessionCookieOptions } from "../auth/sessions.js";
-import { getEnabledAccessOrigins } from "../db/repositories/access-origins.js";
+import { listAccessOrigins } from "../db/repositories/access-origins.js";
 import { HttpError } from "../errors.js";
 import { classifyOriginEntry } from "../security/access.js";
 import { deriveEntryWebAuthn, WebAuthnError } from "../webauthn/rp.js";
@@ -73,11 +73,16 @@ function throwWebAuthn(error: unknown): never {
   throw error;
 }
 
-function resolveWebAuthn(deps: WebAuthnApiDeps, origin: string | null): WebAuthnRuntime {
+function availableWebAuthn(deps: WebAuthnApiDeps, origin: string | null): WebAuthnRuntime {
   if (origin === null || origin.length === 0) {
     throw new WebAuthnError("ORIGIN_INVALID", "Origin is required");
   }
-  const entry = classifyOriginEntry(origin, getEnabledAccessOrigins(deps.db));
+  const origins = listAccessOrigins(deps.db);
+  const entry = classifyOriginEntry(
+    origin,
+    origins.filter((row) => row.enabled).map((row) => row.origin),
+    origins.filter((row) => !row.enabled).map((row) => row.origin),
+  );
   if (entry === null) {
     throw new WebAuthnError("ORIGIN_INVALID", "Origin is not a valid access entry");
   }
@@ -87,14 +92,49 @@ function resolveWebAuthn(deps: WebAuthnApiDeps, origin: string | null): WebAuthn
     }
     return deps.webAuthn;
   }
-  if (entry.kind === "https") {
+  if (entry.kind === "https" || entry.kind === "https-candidate") {
     return deriveEntryWebAuthn({
-      kind: entry.kind,
+      kind: "https",
       origin: entry.origin,
       hostname: entry.hostname,
     });
   }
   throw new WebAuthnError("ORIGIN_INVALID", "WebAuthn is not available for this entry");
+}
+
+function resolveRegistrationWebAuthn(
+  deps: WebAuthnApiDeps,
+  origin: string | null,
+): WebAuthnRuntime {
+  if (origin === null || origin.length === 0) {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin is required");
+  }
+  const origins = listAccessOrigins(deps.db);
+  const entry = classifyOriginEntry(
+    origin,
+    origins.filter((row) => row.enabled).map((row) => row.origin),
+    origins.filter((row) => !row.enabled).map((row) => row.origin),
+  );
+  if (entry === null) {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin is not a valid access entry");
+  }
+  if (entry.kind === "localhost") {
+    if (entry.origin !== deps.webAuthn.origin) {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the local origin");
+    }
+    return deps.webAuthn;
+  }
+  if (entry.kind === "https" || entry.kind === "https-candidate") {
+    return deriveEntryWebAuthn({
+      kind: "https",
+      origin: entry.origin,
+      hostname: entry.hostname,
+    });
+  }
+  throw new WebAuthnError(
+    "ORIGIN_INVALID",
+    "WebAuthn registration is not available for this entry",
+  );
 }
 
 function sessionBody(session: WebAuthnSession): Record<string, unknown> {
@@ -132,7 +172,7 @@ export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDe
     const origin = firstHeader(request.headers.origin);
 
     try {
-      const webAuthn = resolveWebAuthn(deps, origin);
+      const webAuthn = resolveRegistrationWebAuthn(deps, origin);
       return await registrationOptions(deps, {
         origin,
         enrollmentToken,
@@ -149,7 +189,7 @@ export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDe
     const origin = firstHeader(request.headers.origin);
 
     try {
-      const webAuthn = resolveWebAuthn(deps, origin);
+      const webAuthn = resolveRegistrationWebAuthn(deps, origin);
       const session = await verifyRegistration(deps, {
         origin,
         enrollmentToken,
@@ -173,7 +213,7 @@ export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDe
   app.post("/api/webauthn/authentication/options", async (request) => {
     const origin = firstHeader(request.headers.origin);
     try {
-      const webAuthn = resolveWebAuthn(deps, origin);
+      const webAuthn = availableWebAuthn(deps, origin);
       return await authenticationOptions(deps, { origin, webAuthn });
     } catch (error) {
       throwWebAuthn(error);
@@ -185,7 +225,7 @@ export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDe
     const origin = firstHeader(request.headers.origin);
 
     try {
-      const webAuthn = resolveWebAuthn(deps, origin);
+      const webAuthn = availableWebAuthn(deps, origin);
       const session = await verifyAuthentication(deps, {
         origin,
         challengeId: body.challengeId,
