@@ -1,11 +1,13 @@
 import { WorkspaceHome } from "@/features/workspace/WorkspaceHome";
 import { AccessNotice, accessNoticeFor } from "./AccessNotice";
 import { AuthErrorState } from "./AuthFrame";
-import { RequireAuth } from "./RequireAuth";
-import { useBootstrap } from "./useAuth";
+import { AuthScreen } from "./AuthScreen";
+import { useBootstrap, useSession } from "./useAuth";
 
 export function HomeRoute() {
   const bootstrap = useBootstrap();
+  const notice = accessNoticeFor(bootstrap.data);
+  const session = useSession(bootstrap.data !== undefined && notice === null);
 
   if (bootstrap.isPending) return null;
 
@@ -18,17 +20,10 @@ export function HomeRoute() {
     );
   }
 
-  const notice = accessNoticeFor(bootstrap.data);
   if (notice !== null) return <AccessNotice kind={notice} />;
 
-  const auth = bootstrap.data.auth;
-  const originMatches = window.location.origin === auth.passkeyOrigin;
-  const usable = auth.passkeyEnabled && originMatches;
-  const unauthenticatedTo = usable && auth.passkeyRegistered ? "/login" : "/pair";
+  if (session.isPending) return null;
+  if (session.data) return <WorkspaceHome version={bootstrap.data.app?.version} />;
 
-  return (
-    <RequireAuth redirectTo={unauthenticatedTo}>
-      <WorkspaceHome version={bootstrap.data.app?.version} />
-    </RequireAuth>
-  );
+  return <AuthScreen bootstrap={bootstrap.data} />;
 }

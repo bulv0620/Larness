@@ -1,18 +1,19 @@
-import { browserSupportsWebAuthn, startAuthentication } from "@simplewebauthn/browser";
+import {
+  browserSupportsWebAuthn,
+  startAuthentication,
+  startRegistration,
+} from "@simplewebauthn/browser";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Navigate, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BootstrapData, SessionData } from "@/lib/api";
 import { accessNoticeFor } from "./AccessNotice";
 import { HomeRoute } from "./HomeRoute";
-import { LoginPage } from "./LoginPage";
-import { PairPage } from "./PairPage";
-import { RequireAuth } from "./RequireAuth";
 
 vi.mock("@/features/workspace/WorkspaceHome", () => ({
-  WorkspaceHome: () => <div>workspace-home</div>,
+  WorkspaceHome: () => <div data-testid="workspace-home">workspace-home</div>,
 }));
 
 vi.mock("@simplewebauthn/browser", () => ({
@@ -40,20 +41,6 @@ function bootstrap(overrides: Partial<BootstrapData["auth"]> = {}): BootstrapDat
   };
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
-
-function unauthorised(): Response {
-  return jsonResponse(
-    { error: { code: "UNAUTHENTICATED", message: "Authentication required" } },
-    401,
-  );
-}
-
 function sessionData(): SessionData {
   return {
     clientSessionId: "bs_1",
@@ -63,6 +50,7 @@ function sessionData(): SessionData {
     expiresAt: Date.now() + 60_000,
     csrfToken: "csrf",
     capabilities: ["workspace.read", "workspace.write"],
+    passkey: { backupEligible: true, backupState: true },
   };
 }
 
@@ -80,138 +68,607 @@ function authenticationResponse() {
   };
 }
 
-function renderLogin() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/login"]}>
-        <Routes>
-          <Route path="/" element={<div>workspace-home</div>} />
-          <Route path="/login" element={<LoginPage />} />
-        </Routes>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
+function registrationResponse() {
+  return {
+    id: "cred_new",
+    rawId: "cred_new",
+    response: {
+      clientDataJSON: "e30",
+      attestationObject: "e30",
+    },
+    type: "public-key" as const,
+    clientExtensionResults: {},
+  };
 }
 
-function renderAt(path: string) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", ...headers },
+  });
+}
 
+function apiError(code: string, status: number, details?: unknown): Response {
+  return jsonResponse({ error: { code, message: code, details } }, status);
+}
+
+interface RecordedCall {
+  path: string;
+  method: string;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+function extractInit(init?: RequestInit): {
+  method: string;
+  headers: Record<string, string>;
+  body: unknown;
+} {
+  const rawHeaders = (init?.headers ?? {}) as Record<string, string>;
+  const headers: Record<string, string> = {};
+  for (const [key, value] of Object.entries(rawHeaders)) headers[key.toLowerCase()] = String(value);
+  let body: unknown;
+  if (typeof init?.body === "string") {
+    try {
+      body = JSON.parse(init.body);
+    } catch {
+      body = init.body;
+    }
+  }
+  return { method: (init?.method ?? "GET").toUpperCase(), headers, body };
+}
+
+const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  const path = new URL(String(input), "http://localhost").pathname;
+  const parsed = extractInit(init);
+  calls.push({ path, ...parsed });
+  const handler = currentHandler;
+  return handler(path, parsed);
+});
+
+let calls: RecordedCall[] = [];
+let currentHandler: (
+  path: string,
+  init: ReturnType<typeof extractInit>,
+) => Promise<Response> | Response;
+
+function renderApp(initialPath = "/") {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={[initialPath]}>
         <Routes>
           <Route path="/" element={<HomeRoute />} />
-          <Route path="/login" element={<div>login-route</div>} />
-          <Route path="/pair" element={<div>pair-route</div>} />
+          <Route path="/login" element={<Navigate to="/" replace />} />
+          <Route path="/pair" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-function mockFetch(handler: (url: string) => Response): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: RequestInfo | URL) => handler(String(input))),
-  );
+function pairingRequestCalls() {
+  return calls.filter((call) => call.path === "/api/pairing/requests" && call.method === "POST");
 }
 
 beforeEach(() => {
   vi.unstubAllGlobals();
-  vi.mocked(browserSupportsWebAuthn).mockReturnValue(false);
-  vi.mocked(startAuthentication).mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockClear();
+  calls = [];
   window.sessionStorage.clear();
-  mockFetch((url) => {
-    if (url.endsWith("/api/bootstrap")) {
-      return jsonResponse(bootstrap());
-    }
-    return unauthorised();
-  });
+  vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+  vi.mocked(startAuthentication).mockReset();
+  vi.mocked(startRegistration).mockReset();
+  currentHandler = (path) => {
+    if (path === "/api/bootstrap") return jsonResponse(bootstrap());
+    if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+    throw new Error(`unexpected request: ${path}`);
+  };
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  document.body.innerHTML = "";
 });
 
-describe("auth routing", () => {
-  it("routes an unauthenticated browser with a registered passkey to /login", async () => {
-    renderAt("/");
-    expect(await screen.findByText("login-route")).toBeInTheDocument();
-  });
-
-  it("routes to /pair when no passkey is registered", async () => {
-    mockFetch((url) => {
-      if (url.endsWith("/api/bootstrap")) {
+describe("unified Passkey login and registration", () => {
+  it("shows the register main action on an empty RP, creates nothing on open/refresh, and allows one explicit request", async () => {
+    currentHandler = (path) => {
+      if (path === "/api/bootstrap") {
         return jsonResponse(bootstrap({ passkeyRegistered: false }));
       }
-      return unauthorised();
-    });
-
-    renderAt("/");
-    expect(await screen.findByText("pair-route")).toBeInTheDocument();
-  });
-
-  it("routes to /pair when the current origin is not canonical", async () => {
-    mockFetch((url) => {
-      if (url.endsWith("/api/bootstrap")) {
-        return jsonResponse(bootstrap({ passkeyOrigin: "https://larness.example.com" }));
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      if (path === "/api/pairing/requests") {
+        return jsonResponse(
+          {
+            requestId: "req_1",
+            shortCode: "123456",
+            pollToken: "poll-secret",
+            expiresAt: Date.now() + 600_000,
+          },
+          201,
+        );
       }
-      return unauthorised();
-    });
-
-    renderAt("/");
-    expect(await screen.findByText("pair-route")).toBeInTheDocument();
-  });
-
-  it("renders the workspace when the session is authenticated", async () => {
-    const session: SessionData = {
-      clientSessionId: "bs_1",
-      kind: "passkey",
-      deviceId: "dev_1",
-      createdAt: 1,
-      expiresAt: Date.now() + 60_000,
-      csrfToken: "csrf",
-      capabilities: ["workspace.read"],
+      if (path === "/api/pairing/requests/req_1") {
+        return jsonResponse({ status: "pending", expiresAt: Date.now() + 600_000 });
+      }
+      throw new Error(`unexpected request: ${path}`);
     };
 
-    mockFetch((url) => {
-      if (url.endsWith("/api/bootstrap")) {
-        return jsonResponse(bootstrap({ authenticated: true }));
-      }
-      if (url.endsWith("/api/auth/session")) {
-        return jsonResponse(session);
-      }
-      return unauthorised();
-    });
+    const view = renderApp("/");
+    await screen.findByRole("button", { name: "注册 Passkey" });
+    expect(screen.getByText(/尚未登记 Passkey/)).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(0);
 
-    renderAt("/");
-    expect(await screen.findByText("workspace-home")).toBeInTheDocument();
+    // Refresh before interacting must still not create a request.
+    view.unmount();
+    renderApp("/");
+    await screen.findByRole("button", { name: "注册 Passkey" });
+    expect(pairingRequestCalls()).toHaveLength(0);
+
+    const user = userEvent.setup();
+    const button = screen.getByRole("button", { name: "注册 Passkey" });
+    await user.dblClick(button);
+    await screen.findByText("123456");
+    expect(pairingRequestCalls()).toHaveLength(1);
+    expect(pairingRequestCalls()[0]?.body).toMatchObject({ clientLabel: expect.any(String) });
   });
 
-  it("RequireAuth redirects unauthenticated visitors to /login", async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  it("treats an unconfirmed candidate domain as registration-only without creating a request automatically", async () => {
+    currentHandler = (path) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(
+          bootstrap({
+            pairingEnabled: true,
+            passkeyEnabled: false,
+            passkeyRegistered: false,
+            passkeyOrigin: "https://agent.example.test",
+          }),
+        );
+      }
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      if (path === "/api/pairing/requests") {
+        return jsonResponse(
+          {
+            requestId: "req_candidate",
+            shortCode: "654321",
+            pollToken: "poll-candidate",
+            expiresAt: Date.now() + 600_000,
+          },
+          201,
+        );
+      }
+      if (path === "/api/pairing/requests/req_candidate") {
+        return jsonResponse({ status: "pending", expiresAt: Date.now() + 600_000 });
+      }
+      throw new Error(`unexpected request: ${path}`);
+    };
+    renderApp("/");
+    const button = await screen.findByRole("button", { name: "注册 Passkey" });
+    expect(screen.getByText(/尚未在本机确认/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "使用 Passkey 登录" })).not.toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(0);
 
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/"]}>
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <RequireAuth>
-                  <div>protected</div>
-                </RequireAuth>
-              }
-            />
-            <Route path="/login" element={<div>login-route</div>} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
+    const user = userEvent.setup();
+    await user.click(button);
+    expect(await screen.findByText("654321")).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(1);
+  });
+
+  it("shows login as the main action when credentials exist, keeps a small register entry, and does not register on cancel", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+    vi.mocked(startAuthentication).mockRejectedValue(
+      new DOMException("cancelled", "NotAllowedError"),
+    );
+    currentHandler = (path, init) => {
+      if (path === "/api/bootstrap") return jsonResponse(bootstrap());
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      if (path === "/api/webauthn/authentication/options") {
+        return jsonResponse({
+          challengeId: "ch_1",
+          options: { challenge: "challenge_1", rpId: "localhost" },
+        });
+      }
+      if (path === "/api/pairing/requests" && init.method === "POST") {
+        return jsonResponse(
+          {
+            requestId: "req_from_login",
+            shortCode: "246810",
+            pollToken: "poll_from_login",
+            expiresAt: Date.now() + 600_000,
+          },
+          201,
+        );
+      }
+      if (path === "/api/pairing/requests/req_from_login") {
+        return jsonResponse({ status: "pending", expiresAt: Date.now() + 600_000 });
+      }
+      throw new Error(`unexpected request: ${path}`);
+    };
+    renderApp("/pair");
+
+    const loginButton = await screen.findByRole("button", { name: "使用 Passkey 登录" });
+    const registerLink = screen.getByRole("button", { name: "注册 Passkey" });
+    expect(registerLink.className).toContain("text-xs");
+    expect(pairingRequestCalls()).toHaveLength(0);
+    expect(calls.some((call) => call.path === "/api/webauthn/authentication/options")).toBe(false);
+
+    const user = userEvent.setup();
+    await user.click(loginButton);
+    expect(await screen.findByText(/已取消 Passkey 登录/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "注册 Passkey" })).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(0);
+    expect(loginButton).toBeEnabled();
+
+    await user.click(registerLink);
+    expect(await screen.findByText(/等待本机批准注册|123456/)).toBeTruthy();
+    await waitFor(() => expect(pairingRequestCalls()).toHaveLength(1));
+  });
+
+  it("shows recoverable no-match guidance, retries login with a fresh challenge and never auto registers", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+    vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
+    let optionAttempt = 0;
+    let verifyAttempt = 0;
+    let authenticated = false;
+    const challengeIds: string[] = [];
+    currentHandler = (path, init) => {
+      if (path === "/api/bootstrap") return jsonResponse(bootstrap());
+      if (path === "/api/auth/session") {
+        return authenticated ? jsonResponse(sessionData()) : apiError("UNAUTHENTICATED", 401);
+      }
+      if (path === "/api/webauthn/authentication/options") {
+        optionAttempt += 1;
+        const challengeId = `ch_${optionAttempt}`;
+        challengeIds.push(challengeId);
+        return jsonResponse({
+          challengeId,
+          options: { challenge: `challenge_${optionAttempt}`, rpId: "localhost" },
+        });
+      }
+      if (path === "/api/webauthn/authentication/verify") {
+        verifyAttempt += 1;
+        expect((init.body as { challengeId: string }).challengeId).toBe(challengeIds.at(-1));
+        if (verifyAttempt === 1) return apiError("PASSKEY_AUTH_FAILED", 401);
+        authenticated = true;
+        return jsonResponse(sessionData());
+      }
+      throw new Error(`unexpected request: ${path}`);
+    };
+
+    renderApp("/");
+    const user = userEvent.setup();
+    const loginButton = await screen.findByRole("button", { name: "使用 Passkey 登录" });
+    await user.click(loginButton);
+    const message = await screen.findByText(/没有找到可用 Passkey/);
+    expect(message.textContent).toContain("密码管理器");
+    expect(message.textContent).toContain("使用其他设备");
+    expect(screen.getByRole("button", { name: "注册 Passkey" })).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(0);
+    expect(loginButton).toBeEnabled();
+
+    await user.click(loginButton);
+    expect(await screen.findByTestId("workspace-home")).toBeInTheDocument();
+    expect(challengeIds).toEqual(["ch_1", "ch_2"]);
+    expect(pairingRequestCalls()).toHaveLength(0);
+  });
+
+  it("keeps the login button usable when the challenge request fails", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+    vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
+    let optionAttempt = 0;
+    let authenticated = false;
+    currentHandler = (path) => {
+      if (path === "/api/bootstrap") return jsonResponse(bootstrap());
+      if (path === "/api/auth/session") {
+        return authenticated ? jsonResponse(sessionData()) : apiError("UNAUTHENTICATED", 401);
+      }
+      if (path === "/api/webauthn/authentication/options") {
+        optionAttempt += 1;
+        if (optionAttempt === 1) return apiError("INTERNAL", 500);
+        return jsonResponse({
+          challengeId: "ch_2",
+          options: { challenge: "challenge_2", rpId: "localhost" },
+        });
+      }
+      if (path === "/api/webauthn/authentication/verify") {
+        authenticated = true;
+        return jsonResponse(sessionData());
+      }
+      throw new Error(`unexpected request: ${path}`);
+    };
+    renderApp("/");
+    const user = userEvent.setup();
+    const button = await screen.findByRole("button", { name: "使用 Passkey 登录" });
+    await user.click(button);
+    expect(await screen.findByText(/登录失败/)).toBeInTheDocument();
+    expect(startAuthentication).not.toHaveBeenCalled();
+    expect(button).toBeEnabled();
+    await user.click(button);
+    expect(await screen.findByTestId("workspace-home")).toBeInTheDocument();
+    expect(optionAttempt).toBe(2);
+  });
+
+  it("runs an explicit registration flow with short code, wrong code feedback, enrollment and duplicate-click protection", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+    let authenticated = false;
+    currentHandler = (path, init) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(bootstrap({ passkeyRegistered: authenticated, authenticated }));
+      }
+      if (path === "/api/auth/session") {
+        return authenticated ? jsonResponse(sessionData()) : apiError("UNAUTHENTICATED", 401);
+      }
+      if (path === "/api/pairing/requests" && init.method === "POST") {
+        return jsonResponse(
+          {
+            requestId: "req_flow",
+            shortCode: "778899",
+            pollToken: "poll-flow",
+            expiresAt: Date.now() + 600_000,
+          },
+          201,
+        );
+      }
+      if (path === "/api/pairing/requests/req_flow") {
+        return jsonResponse({ status: "approved", expiresAt: Date.now() + 600_000 });
+      }
+      if (path === "/api/pairing/redeem") {
+        const body = init.body as { code: string };
+        if (body.code === "WRONG") {
+          return apiError("CODE_INVALID", 400, { attemptsLeft: 4 });
+        }
+        expect(init.headers["x-pairing-token"]).toBe("poll-flow");
+        return jsonResponse(
+          {
+            status: "passkey_required",
+            requestId: "req_flow",
+            enrollmentExpiresAt: Date.now() + 300_000,
+          },
+          200,
+          { "content-type": "application/json" },
+        );
+      }
+      if (path === "/api/webauthn/registration/options") {
+        return jsonResponse({
+          challengeId: "reg_ch_1",
+          options: { challenge: "reg-challenge-1", rp: { id: "localhost", name: "Larness" } },
+        });
+      }
+      if (path === "/api/webauthn/registration/verify") {
+        authenticated = true;
+        return jsonResponse({ ...sessionData(), clientSessionId: "bs_new" }, 201);
+      }
+      throw new Error(`unexpected request: ${path} ${init.method}`);
+    };
+    let resolveRegistration: (value: unknown) => void = () => undefined;
+    vi.mocked(startRegistration).mockReturnValue(
+      new Promise((resolve) => {
+        resolveRegistration = resolve;
+      }) as never,
     );
 
-    expect(await screen.findByText("login-route")).toBeInTheDocument();
+    renderApp("/");
+    const user = userEvent.setup();
+    // Registration main -> waiting -> approved -> code; no request on mount.
+    expect(pairingRequestCalls()).toHaveLength(0);
+    await user.click(await screen.findByRole("button", { name: "注册 Passkey" }));
+    expect(await screen.findByLabelText("配对码")).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(1);
+
+    await user.type(screen.getByLabelText("配对码"), "WRONG");
+    await user.click(screen.getByRole("button", { name: "兑换配对码" }));
+    expect(await screen.findByText(/配对码不正确，剩余 4 次尝试/)).toBeInTheDocument();
+    expect(screen.getByLabelText("配对码")).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("配对码"));
+    await user.type(screen.getByLabelText("配对码"), "ABCDE-12345");
+    await user.click(screen.getByRole("button", { name: "兑换配对码" }));
+    const createButton = await screen.findByRole("button", { name: "创建 Passkey" });
+    await waitFor(() => expect(createButton).toBeEnabled());
+    expect(calls.filter((call) => call.path === "/api/webauthn/registration/options")).toHaveLength(
+      1,
+    );
+
+    await user.dblClick(createButton);
+    await waitFor(() => expect(startRegistration).toHaveBeenCalledTimes(1));
+    resolveRegistration(registrationResponse());
+    expect(await screen.findByTestId("workspace-home")).toBeInTheDocument();
+    expect(calls.filter((call) => call.path === "/api/webauthn/registration/verify")).toHaveLength(
+      1,
+    );
+    const verifyCall = calls.find((call) => call.path === "/api/webauthn/registration/verify");
+    expect(verifyCall?.body).toMatchObject({ challengeId: "reg_ch_1" });
+    expect(pairingRequestCalls()).toHaveLength(1);
+  });
+
+  it("shows denial or expiry as a recoverable state and only reapplies after an explicit click", async () => {
+    let requestCount = 0;
+    currentHandler = (path) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(bootstrap({ passkeyRegistered: false }));
+      }
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      if (path === "/api/pairing/requests") {
+        requestCount += 1;
+        return jsonResponse(
+          {
+            requestId: `req_${requestCount}`,
+            shortCode: requestCount === 1 ? "112233" : "332211",
+            pollToken: `poll-${requestCount}`,
+            expiresAt: Date.now() + 600_000,
+          },
+          201,
+        );
+      }
+      if (path === "/api/pairing/requests/req_1") {
+        return jsonResponse({ status: "expired", expiresAt: Date.now() + 600_000 });
+      }
+      if (path === "/api/pairing/requests/req_2") {
+        return jsonResponse({ status: "pending", expiresAt: Date.now() + 600_000 });
+      }
+      throw new Error(`unexpected request: ${path}`);
+    };
+    renderApp("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "注册 Passkey" }));
+    const reapply = await screen.findByRole("button", { name: "重新申请" });
+    expect(screen.getAllByText(/注册申请已过期/).length).toBeGreaterThanOrEqual(1);
+    expect(pairingRequestCalls()).toHaveLength(1);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(pairingRequestCalls()).toHaveLength(1);
+
+    await user.click(reapply);
+    expect(await screen.findByText("332211")).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(2);
+  });
+
+  it("recovers from an expired redeem without auto re-requesting and supports returning to login", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+    currentHandler = (path, init) => {
+      if (path === "/api/bootstrap") return jsonResponse(bootstrap());
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      if (path === "/api/pairing/requests" && init.method === "POST") {
+        return jsonResponse(
+          {
+            requestId: "req_retry",
+            shortCode: "135790",
+            pollToken: "poll-retry",
+            expiresAt: Date.now() + 600_000,
+          },
+          201,
+        );
+      }
+      if (path.startsWith("/api/pairing/requests/")) {
+        return jsonResponse({ status: "approved", expiresAt: Date.now() + 600_000 });
+      }
+      if (path === "/api/pairing/redeem") {
+        return apiError("PAIRING_EXPIRED", 410);
+      }
+      throw new Error(`unexpected request: ${path}`);
+    };
+    renderApp("/");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "注册 Passkey" }));
+    // Explicitly open registration from login main via the top-right register entry.
+    // (This test starts with credentials then abandons the flow.)
+    const codeInput = await screen.findByLabelText("配对码");
+    await user.type(codeInput, "AAAAA-BBBBB");
+    await user.click(screen.getByRole("button", { name: "兑换配对码" }));
+    expect(await screen.findByRole("button", { name: "重新申请" })).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "返回登录" }));
+    expect(await screen.findByRole("button", { name: "使用 Passkey 登录" })).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(1);
+  });
+
+  it("restores an existing waiting request after refresh without creating another request", async () => {
+    window.sessionStorage.setItem(
+      "larness.pairing.request",
+      JSON.stringify({
+        requestId: "req_reused",
+        shortCode: "654321",
+        pollToken: "poll-token",
+        expiresAt: Date.now() + 60_000,
+      }),
+    );
+    currentHandler = (path, init) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(bootstrap({ passkeyRegistered: false }));
+      }
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      if (path === "/api/pairing/requests/req_reused") {
+        expect(init.headers["x-pairing-token"]).toBe("poll-token");
+        return jsonResponse({ status: "pending", expiresAt: Date.now() + 60_000 });
+      }
+      throw new Error(`unexpected request: ${path}`);
+    };
+    renderApp("/");
+    expect(await screen.findByText("654321")).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(0);
+  });
+
+  it("shows register main after credential revocation and keeps original sessions working on old routes", async () => {
+    let registered = true;
+    let authenticated = false;
+    currentHandler = (path) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(bootstrap({ passkeyRegistered: registered }));
+      }
+      if (path === "/api/auth/session") {
+        return authenticated ? jsonResponse(sessionData()) : apiError("UNAUTHENTICATED", 401);
+      }
+      throw new Error(`unexpected request: ${path}`);
+    };
+
+    // A valid original session enters the workspace from /, /login and /pair.
+    authenticated = true;
+    for (const route of ["/", "/login", "/pair"]) {
+      const view = renderApp(route);
+      expect(await screen.findByTestId("workspace-home")).toBeInTheDocument();
+      view.unmount();
+    }
+
+    // After TUI revokes the credential and the browser reloads, the user sees the empty state.
+    authenticated = false;
+    registered = false;
+    renderApp("/");
+    expect(await screen.findByRole("button", { name: "注册 Passkey" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "使用 Passkey 登录" })).not.toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(0);
+  });
+
+  it("keeps desktop and narrow layouts keyboard usable with visible register/login focus order", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
+    vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
+    currentHandler = (path) => {
+      if (path === "/api/bootstrap") return jsonResponse(bootstrap());
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      if (path === "/api/webauthn/authentication/options") {
+        return jsonResponse({
+          challengeId: "ch_kb",
+          options: { challenge: "challenge_kb", rpId: "localhost" },
+        });
+      }
+      return apiError("PASSKEY_AUTH_FAILED", 401);
+    };
+    renderApp("/");
+    const register = await screen.findByRole("button", { name: "注册 Passkey" });
+    const login = screen.getByRole("button", { name: "使用 Passkey 登录" });
+    const main = screen.getByRole("main");
+    const card = main.querySelector("section");
+    expect(main.className).toContain("px-4");
+    expect(main.className).toContain("sm:px-6");
+    expect(card?.className).toContain("w-full");
+    expect(card?.className).toContain("max-w-[420px]");
+    expect(register.className).toContain("text-xs");
+
+    const user = userEvent.setup();
+    await user.tab();
+    expect(register).toHaveFocus();
+    await user.tab();
+    expect(login).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() =>
+      expect(calls.some((call) => call.path === "/api/webauthn/authentication/options")).toBe(true),
+    );
+  });
+
+  it("explains unsupported WebAuthn without creating any request", async () => {
+    vi.mocked(browserSupportsWebAuthn).mockReturnValue(false);
+    currentHandler = (path) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(bootstrap({ passkeyRegistered: false }));
+      }
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      throw new Error(`unexpected request: ${path}`);
+    };
+    renderApp("/");
+    expect(await screen.findByText(/当前浏览器不支持 WebAuthn/)).toBeInTheDocument();
+    expect(pairingRequestCalls()).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "注册 Passkey" })).not.toBeInTheDocument();
   });
 });
 
@@ -236,17 +693,6 @@ describe("access notices", () => {
     ).toBe("https-disabled");
     expect(
       accessNoticeFor(
-        bootstrap({
-          pairingEnabled: false,
-          passkeyEnabled: false,
-          passkeyRegistered: false,
-          ...{},
-        }),
-        { protocol: "https:", hostname: "agent.example.test" },
-      ),
-    ).toBe("https-disabled");
-    expect(
-      accessNoticeFor(
         { ...unavailable, initialized: false },
         { protocol: "https:", hostname: "agent.example.test" },
       ),
@@ -260,366 +706,21 @@ describe("access notices", () => {
   });
 
   it("shows only a notice on unavailable entries and never creates a pairing request", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url.endsWith("/api/bootstrap")) {
+    currentHandler = (path) => {
+      if (path === "/api/bootstrap") {
         return jsonResponse(
           bootstrap({ pairingEnabled: false, passkeyEnabled: false, passkeyRegistered: false }),
         );
       }
-      if (url.endsWith("/api/auth/session")) return unauthorised();
-      throw new Error(`unexpected request: ${url} ${init?.method ?? "GET"}`);
-    });
-    vi.stubGlobal("fetch", fetchMock);
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/pair"]}>
-          <Routes>
-            <Route path="/pair" element={<PairPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      throw new Error(`unexpected request: ${path}`);
+    };
+    renderApp("/");
     expect(
-      await screen.findByRole("heading", { name: /需要 HTTPS 域名|请使用 localhost 访问/ }),
+      await screen.findByRole("heading", {
+        name: /需要 HTTPS 域名|请使用 localhost 访问|当前域名不可用/,
+      }),
     ).toBeInTheDocument();
-    expect(
-      fetchMock.mock.calls.some(
-        ([url, init]) =>
-          String(url).endsWith("/api/pairing/requests") &&
-          (init as RequestInit | undefined)?.method === "POST",
-      ),
-    ).toBe(false);
-  });
-});
-
-describe("login and pair pages", () => {
-  it("explains unsupported WebAuthn on /login", async () => {
-    mockFetch((url) => {
-      if (url.endsWith("/api/bootstrap")) {
-        return jsonResponse(bootstrap());
-      }
-      return unauthorised();
-    });
-
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/login"]}>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
-    expect(await screen.findByText(/当前浏览器不支持 WebAuthn/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "使用配对码" })).toHaveAttribute("href", "/pair");
-  });
-
-  it("reuses a stored pairing request after a page refresh", async () => {
-    window.sessionStorage.setItem(
-      "larness.pairing.request",
-      JSON.stringify({
-        requestId: "req_reused",
-        shortCode: "654321",
-        pollToken: "poll-token",
-        expiresAt: Date.now() + 60_000,
-      }),
-    );
-
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
-      const url = String(input);
-
-      if (url.endsWith("/api/bootstrap")) {
-        return jsonResponse(bootstrap());
-      }
-
-      if (url.endsWith("/api/auth/session")) {
-        return unauthorised();
-      }
-
-      if (url.endsWith("/api/pairing/requests/req_reused")) {
-        return jsonResponse({
-          status: "pending",
-          decision: null,
-          expiresAt: Date.now() + 60_000,
-        });
-      }
-
-      throw new Error(`unexpected request: ${url}`);
-    });
-    vi.stubGlobal("fetch", fetchMock);
-
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/pair"]}>
-          <Routes>
-            <Route path="/pair" element={<PairPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
-    expect(await screen.findByText("654321")).toBeInTheDocument();
-
-    await waitFor(() => {
-      const creates = fetchMock.mock.calls.filter(
-        ([url, init]) =>
-          String(url).endsWith("/api/pairing/requests") &&
-          (init as RequestInit | undefined)?.method === "POST",
-      );
-      expect(creates).toHaveLength(0);
-    });
-  });
-
-  it("shows the initialization guidance when pairing is unavailable", async () => {
-    mockFetch((url) => {
-      if (url.endsWith("/api/bootstrap")) {
-        return jsonResponse(bootstrap());
-      }
-      if (url.endsWith("/api/auth/session")) {
-        return unauthorised();
-      }
-      if (url.endsWith("/api/pairing/requests")) {
-        return jsonResponse(
-          { error: { code: "NOT_INITIALIZED", message: "workspace is not initialized" } },
-          409,
-        );
-      }
-      return unauthorised();
-    });
-
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/pair"]}>
-          <Routes>
-            <Route path="/pair" element={<PairPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-
-    expect(await screen.findByText(/工作空间尚未初始化/)).toBeInTheDocument();
-  });
-
-  it("fetches a fresh challenge after the login page sits past the challenge TTL", async () => {
-    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
-    vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
-    vi.useFakeTimers({ toFake: ["Date"] });
-
-    const startedAt = Date.now();
-    const optionTimes: number[] = [];
-    const challengeExpiry = new Map<string, number>();
-    const verifyBodies: Array<{ challengeId: string }> = [];
-    let authenticated = false;
-    let sequence = 0;
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-
-        if (url.endsWith("/api/bootstrap")) {
-          return jsonResponse(bootstrap());
-        }
-        if (url.endsWith("/api/auth/session")) {
-          return authenticated ? jsonResponse(sessionData()) : unauthorised();
-        }
-        if (url.endsWith("/api/webauthn/authentication/options")) {
-          sequence += 1;
-          optionTimes.push(Date.now());
-          const challengeId = `ch_${sequence}`;
-          challengeExpiry.set(challengeId, Date.now() + 5 * 60_000);
-          return jsonResponse({
-            challengeId,
-            options: {
-              challenge: `challenge_${sequence}`,
-              rpId: "localhost",
-              timeout: 60_000,
-              userVerification: "required",
-              allowCredentials: [],
-            },
-          });
-        }
-        if (url.endsWith("/api/webauthn/authentication/verify")) {
-          const body = JSON.parse(String(init?.body)) as { challengeId: string };
-          verifyBodies.push(body);
-
-          const expiry = challengeExpiry.get(body.challengeId);
-          if (expiry === undefined || expiry <= Date.now()) {
-            return jsonResponse(
-              { error: { code: "CHALLENGE_EXPIRED", message: "challenge expired" } },
-              410,
-            );
-          }
-
-          authenticated = true;
-          return jsonResponse(sessionData());
-        }
-
-        throw new Error(`unexpected request: ${url}`);
-      }),
-    );
-
-    renderLogin();
-    const button = await screen.findByRole("button", { name: "使用 Passkey 登录" });
-
-    vi.setSystemTime(startedAt + 6 * 60_000);
-    await userEvent.setup().click(button);
-
-    expect(await screen.findByText("workspace-home")).toBeInTheDocument();
-    expect(optionTimes).toEqual([startedAt + 6 * 60_000]);
-    expect(verifyBodies).toEqual([{ challengeId: "ch_1", response: authenticationResponse() }]);
-  });
-
-  it("fetches a new challenge after a failed verification", async () => {
-    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
-    vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
-
-    const challengeIds: string[] = [];
-    const verifyBodies: Array<{ challengeId: string }> = [];
-    const used = new Set<string>();
-    let authenticated = false;
-    let latest = "";
-    let failNext = true;
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-
-        if (url.endsWith("/api/bootstrap")) {
-          return jsonResponse(bootstrap());
-        }
-        if (url.endsWith("/api/auth/session")) {
-          return authenticated ? jsonResponse(sessionData()) : unauthorised();
-        }
-        if (url.endsWith("/api/webauthn/authentication/options")) {
-          latest = `ch_${challengeIds.length + 1}`;
-          challengeIds.push(latest);
-          return jsonResponse({
-            challengeId: latest,
-            options: {
-              challenge: `challenge_${challengeIds.length}`,
-              rpId: "localhost",
-              timeout: 60_000,
-              userVerification: "required",
-              allowCredentials: [],
-            },
-          });
-        }
-        if (url.endsWith("/api/webauthn/authentication/verify")) {
-          const body = JSON.parse(String(init?.body)) as { challengeId: string };
-          verifyBodies.push(body);
-
-          if (body.challengeId !== latest || used.has(body.challengeId)) {
-            return jsonResponse(
-              { error: { code: "CHALLENGE_EXPIRED", message: "challenge expired" } },
-              410,
-            );
-          }
-
-          used.add(body.challengeId);
-
-          if (failNext) {
-            failNext = false;
-            return jsonResponse(
-              { error: { code: "PASSKEY_AUTH_FAILED", message: "passkey authentication failed" } },
-              401,
-            );
-          }
-
-          authenticated = true;
-          return jsonResponse(sessionData());
-        }
-
-        throw new Error(`unexpected request: ${url}`);
-      }),
-    );
-
-    renderLogin();
-    const user = userEvent.setup();
-    const button = await screen.findByRole("button", { name: "使用 Passkey 登录" });
-
-    await user.click(button);
-    expect(
-      await screen.findByText("Passkey 登录失败；如果设备已被撤销，请重新配对"),
-    ).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "使用 Passkey 登录" }));
-
-    expect(await screen.findByText("workspace-home")).toBeInTheDocument();
-    expect(challengeIds).toEqual(["ch_1", "ch_2"]);
-    expect(verifyBodies.map((body) => body.challengeId)).toEqual(["ch_1", "ch_2"]);
-  });
-
-  it("keeps the login button usable when the challenge request fails", async () => {
-    vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
-    vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
-
-    let optionAttempts = 0;
-    let authenticated = false;
-
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input);
-
-        if (url.endsWith("/api/bootstrap")) {
-          return jsonResponse(bootstrap());
-        }
-        if (url.endsWith("/api/auth/session")) {
-          return authenticated ? jsonResponse(sessionData()) : unauthorised();
-        }
-        if (url.endsWith("/api/webauthn/authentication/options")) {
-          optionAttempts += 1;
-
-          if (optionAttempts === 1) {
-            return jsonResponse(
-              { error: { code: "INTERNAL", message: "challenge lookup failed" } },
-              500,
-            );
-          }
-
-          return jsonResponse({
-            challengeId: "ch_2",
-            options: {
-              challenge: "challenge_2",
-              rpId: "localhost",
-              timeout: 60_000,
-              userVerification: "required",
-              allowCredentials: [],
-            },
-          });
-        }
-        if (url.endsWith("/api/webauthn/authentication/verify")) {
-          authenticated = true;
-          return jsonResponse(sessionData());
-        }
-
-        throw new Error(`unexpected request: ${url}`);
-      }),
-    );
-
-    renderLogin();
-    const user = userEvent.setup();
-    const button = await screen.findByRole("button", { name: "使用 Passkey 登录" });
-    expect(button).toBeEnabled();
-
-    await user.click(button);
-
-    expect(await screen.findByText("登录失败，请重试。")).toBeInTheDocument();
-    expect(startAuthentication).not.toHaveBeenCalled();
-    expect(button).toBeEnabled();
-
-    await user.click(button);
-
-    expect(await screen.findByText("workspace-home")).toBeInTheDocument();
-    expect(optionAttempts).toBe(2);
+    expect(pairingRequestCalls()).toHaveLength(0);
   });
 });

@@ -18,7 +18,7 @@
 | ACC-12 | 迁移到按来源登记和独立版本 | ACC-11 | `done` |
 | ACC-13 | 接通域名注册、停用和在线失效 | ACC-12 | `done` |
 | ACC-14 | 按实例和 RP 登录并标记注册名 | ACC-13 | `done` |
-| ACC-15 | 统一注册与登录界面 | ACC-14 | `todo` |
+| ACC-15 | 统一注册与登录界面 | ACC-14 | `done` |
 | ACC-15a | 拆分 TUI 的 Passkey 管理和登录会话管理 | ACC-15 | `todo` |
 | ACC-16 | 多域名与跨浏览器联测并交接 | ACC-15a | `todo` |
 
@@ -34,10 +34,10 @@
 ## 域名与注册
 
 - [x] **ACC-11（A3、A4、A12、A16）**　先测旧授权在接口、持久会话、WS 和 HMR 均不可再用。删除 allow_once / trust 二选一、临时签发及客户端分支。注册保留本机允许或拒绝、短编号和手输一次性码。兑换关联原申请与发起浏览器，批准和兑换均无会话。回环 IP 和私网仅提示。同步 IPC、TUI、REST、会话类型、相关测试夹具与 E2E 登录准备，禁止保留测试专用登录旁路。
-- [ ] **ACC-12（A8～A11、A16）**　从 0040 向前迁移，建立逐来源状态、版本、事务与查询。测空库、原有效绑定、历史域名待启用、未知 RP、缺版本、备份失败、升级中断和重启。旧临时授权、在途申请与挑战不可复用。更新数据模型。不得删除用户数据。
-- [ ] **ACC-13（A6～A11、A16）**　接入来源集合、首次注册事务、access.list / access.setEnabled 与 TUI 域名页。校验精确来源、独立版本和凭据归属。补齐并发注册、停用与验证竞态、回滚、旧连接关闭、其他域名继续使用和重新启用测试。更新 status、doctor、IPC、TUI、REST、WS、运行入口和安全架构。
-- [ ] **ACC-14（A12～A17）**　调整 webauthn/identity、service、bootstrap、凭据查询和关联撤销。按当前实例及 RP 计算注册状态，排除已撤销项。新用户名和显示名同时含域名、机器、实例短码。验证长度、回退、真实 options、旧凭据再登录、不同浏览器独立会话、跨实例和跨 RP 拒绝。更新 REST 与数据模型。
-- [ ] **ACC-15（A3、A4、A12～A15）**　整合 HomeRoute、PairPage、登录和旧路由。空态主注册，已有凭据时主登录、右上角小号注册。无自动申请。覆盖刷新、无匹配凭据、取消、批准、错码、过期、重复点击、撤销后重载和原会话有效路径。测试桌面与窄屏、键盘焦点、错误可恢复和 TUI 脱敏显示。
+- [x] **ACC-12（A8～A11、A16）**　从 0040 向前迁移，建立逐来源状态、版本、事务与查询。测空库、原有效绑定、历史域名待启用、未知 RP、缺版本、备份失败、升级中断和重启。旧临时授权、在途申请与挑战不可复用。更新数据模型。不得删除用户数据。
+- [x] **ACC-13（A6～A11、A16）**　接入来源集合、首次注册事务、access.list / access.setEnabled 与 TUI 域名页。校验精确来源、独立版本和凭据归属。补齐并发注册、停用与验证竞态、回滚、旧连接关闭、其他域名继续使用和重新启用测试。更新 status、doctor、IPC、TUI、REST、WS、运行入口和安全架构。
+- [x] **ACC-14（A12～A17）**　调整 webauthn/identity、service、bootstrap、凭据查询和关联撤销。按当前实例及 RP 计算注册状态，排除已撤销项。新用户名和显示名同时含域名、机器、实例短码。验证长度、回退、真实 options、旧凭据再登录、不同浏览器独立会话、跨实例和跨 RP 拒绝。更新 REST 与数据模型。
+- [x] **ACC-15（A3、A4、A12～A15）**　整合 HomeRoute、PairPage、登录和旧路由。空态主注册，已有凭据时主登录、右上角小号注册。无自动申请。覆盖刷新、无匹配凭据、取消、批准、错码、过期、重复点击、撤销后重载和原会话有效路径。测试桌面与窄屏、键盘焦点、错误可恢复和 TUI 脱敏显示。
 - [ ] **ACC-15a（A15、A18～A20）**　按[管理操作契约](../../docs/contracts/management-access.md#本机管理凭据和登录会话)先写 IPC、TUI 和失效范围的失败测试。在前台受管与附加模式拆除旧设备入口，分别实现 Passkey 管理和登录会话管理的列表、详情、确认与刷新。复核 devices.revoke 只影响选中凭据及其会话，sessions.revoke 仅影响选中浏览器会话。覆盖关联歧义、同名记录、过期、并发、超时、最后一枚提示、状态计数和审计。同步 IPC、TUI 与受影响的帮助文案，提交前跑真实 PTY 和 pnpm check。
 - [ ] **ACC-16（A1～A20、门禁）**　更新 smoke-unified、auth / prod E2E、TUI PTY、CLI、README、安装和反代示例。用两个独立浏览器环境和同会话多标签页实测 TUI 单独踢出、再登录、撤销凭据及其他会话不受影响。私网直连以真实浏览器验证拒绝。终端正例转至 HTTPS，先等订阅和输入权生效，再输入并验证指定输出、业务事件、关闭和错误路径，禁止固定延时或削弱断言。完整串行复跑下方命令，特别复核 auth 命令输出与 unified 后半段。按[新验收表](acceptance.md#第二轮交接要求)提交脱敏证据和未跑项，交给独立验收者。
 
@@ -180,3 +180,11 @@ ACC-16 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项�
 - 覆盖：`passkeyUserIdentity` 保持 `user.id = sha256(instance_id)` 原字节；`user.name = <域名> · <机器 slug> · <短码>`、`user.displayName = Larness · <域名> · <机器名> · <短码>`（localhost、外部域名、同机同名不同实例均区分；域大小写归一、国际化域 punycode；主机名非 ASCII 的 slug 回退 `larness` 且显示保留原文）；两个字段按 UTF-8 字节 ≤64：优先按完整 code point 缩短机器名并保留短码，超长域名中段省略 + 完整域名的稳定 4 位 hex 摘要标记（同前缀不同域名可区分且重复稳定），无替换字符；真实 `registration/options` 断言新名称与 `rp.id`；旧/回填 RP 凭据可再登录，RP 为 NULL 的旧凭据在任何 RP 拒绝；跨 RP（即使签名方按目标 RP 签名）返回 `PASSKEY_AUTH_FAILED`；跨实例同一认证器因无凭据记录拒绝；同一凭据两浏览器独立会话均有效，撤销其中一会话另一会话仍有效；`passkeyRegistered` / 活跃凭据查询按当前 RP 且同时排除已撤销凭据与已撤销设备关联记录（bootstrap 撤销后 false）。
 - 契约同步：`docs/contracts/{rest-api,data-model}.md` 与 `docs/architecture/security.md` 更新新显示字段、长度/回退规则、RP 归属查询与排除撤销项说明。
 - 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁）；真机 iPhone 显示另列；下一项 ACC-15。
+
+### ACC-15 统一注册与登录界面
+
+- 提交：`feat(web): unify passkey login and registration screen (ACC-15)`。
+- 红：新增 `apps/web/src/features/auth/auth.test.tsx` 后在旧 `HomeRoute` / `LoginPage` / `PairPage` 上运行失败：空 RP 无主注册按钮、已有凭据无右上角小号注册入口、旧路由与旧页面各自逻辑；整合为 `AuthScreen` 后又发现本地 `startRegistration` 与 `@simplewebauthn/browser` 导入同名遮蔽导致真实创建未被调用，以及测试 mock 默认支持与请求处理签名问题，修正后转绿。
+- 绿：`pnpm --filter @larness/web test:file src/features/auth/auth.test.tsx` 14 项通过；`pnpm check` 退出 0（Biome 915 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 226 文件 / 1320 通过 + 15 跳过）。
+- 覆盖：`HomeRoute` 以 bootstrap + 会话驱动，`/login` 与 `/pair` 重定向 `/`、已登录任意旧路由进入工作区且不清原会话；空 RP（含候选 HTTPS）主按钮「注册 Passkey」，已有凭据主按钮「使用 Passkey 登录」+ 右上角小号 `text-xs` 注册入口；打开/刷新/恢复等待中申请/登录取消/无匹配凭据均不自动 POST 申请；请求中与挑战请求失败按钮恢复可用、错误可重试；注册 token 无匹配显示无有效凭据重试并以新挑战重新登录；手输配对码错码展示剩余次数、可重试兑换、过期/拒绝/重载覆盖恢复与 `重新申请` 显式点击、恢复等待申请恢复轮询不重复申请、enrollment 后创建 Passkey 验证一次并进入工作区、重复点击/双击只发一次 options/verify；本机撤销后 bootstrap 刷新回到注册主界面；浏览器不支持 WebAuthn 明确提示且不申请；loopback IP / LAN HTTP / 已停用 HTTPS / 未初始化仅提示不申请；桌面与窄屏宽度类、键盘 Tab 顺序与 Enter 触发登录；`docs/architecture/stack.md` 更新路由与旧路径重定向说明。
+- 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁与真实浏览器截图）；下一项 ACC-15a（TUI 拆分 Passkey 管理与登录会话管理）。
