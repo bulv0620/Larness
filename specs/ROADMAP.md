@@ -1453,6 +1453,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ACC-13 | [接通域名注册、停用和在线失效](151-access-config/tasks.md#域名与注册) | ACC-12 | `todo` |
 | ACC-14 | [按实例和 RP 登录并标记注册名](151-access-config/tasks.md#域名与注册) | ACC-13 | `todo` |
 | ACC-15 | [统一注册与登录界面](151-access-config/tasks.md#域名与注册) | ACC-14 | `todo` |
-| ACC-16 | [多域名与跨浏览器联测并交接](151-access-config/tasks.md#域名与注册) | ACC-15 | `todo` |
+| ACC-15a | [拆分 TUI 的 Passkey 管理和登录会话管理](151-access-config/tasks.md#域名与注册) | ACC-15 | `todo` |
+| ACC-16 | [多域名与跨浏览器联测并交接](151-access-config/tasks.md#域名与注册) | ACC-15a | `todo` |
 
-**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1～A17、整仓检查、构建、认证与生产 E2E。候选 b8ba317 未通过。ACC-10 原私网终端场景按新决策调整为私网拒绝与 HTTPS 终端验证，转入 ACC-16。完成 ACC-7～9 和 ACC-11～16 后重新验收，期间不得标记切片 done、发布或打 tag。
+**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1～A20、整仓检查、构建、认证与生产 E2E。候选 b8ba317 未通过。ACC-10 原私网终端场景按新决策调整为私网拒绝与 HTTPS 终端验证，转入 ACC-16。完成 ACC-7～9 和 ACC-11～16 后重新验收，期间不得标记切片 done、发布或打 tag。

@@ -145,6 +145,7 @@
 - `system.status` 实际返回 `running`、`db {ok, schemaVersion, initialized}`、`ipc {ok, clients}`、`sessions {online, pendingPairings}` 与 `warnings[]`；`system.doctor` 返回 `{version, dataDir, checks[]}`。
 - `pairing.list` 返回 `{ requests[] }`，每项含 `requestId / shortCode / status / decision / clientLabel / clientOrigin / accessKind / currentExternalOrigin / bindingRevision / userAgent / createdAt / expiresAt / trustAvailable`；`trustAvailable` 按当前来源的 Passkey 能力与绑定版本计算，私网 HTTP / 回环 IP 始终为 false。
 - `pairing.approve` 返回 `{ code, expiresAt }`（`code` 为未格式化的一次性码，仅此一次返回）；`pairing.deny` 返回 `{ ok: true }`。
+- **151 待实施**　按[管理操作契约](management-access.md#本机管理凭据和登录会话)区分 Passkey 与浏览器会话。devices.list 的 credentials[] 增加 rpId 和有效会话数，以内部记录 id 关联。若沿用 devices.revoke，除 deviceId 外同时提供目标凭据记录 ID，唯一归属校验失败返回 NOT_FOUND 或 CONFLICT。sessions.list 增加规范 origin、当前会话的浏览器与系统摘要、有效状态及所关联的凭据记录 ID。历史字段缺失显示未知，不能猜测关联。sessions.revoke 仍只接收浏览器 sessionId。IPC 请求与响应均用 Zod 校验。下列为首轮实现。
 - `devices.list` 返回 `{ devices[] }`，每项含 `id / label / createdAt / lastSeenAt / revokedAt / credentials[]`；`devices.revoke` 返回 `{ ok, revokedCredentials, revokedSessions }`。
 - `sessions.list` 返回 `{ sessions[] }`；`sessions.revoke` 返回 `{ ok }` 并在 1 秒内关闭对应 WebSocket。
 - `server.shutdown` 需 `confirm: true`；可选 `source: "cli" | "tui"`（缺省按旧客户端视为 `tui`），服务端写 `server.shutdown` 审计并以 `ipc:<source>` 触发关闭；响应返回后延迟触发关闭，以便客户端收到确认。管理面在资源、锁与日志 flush 完成后以退出码 0 结束进程。

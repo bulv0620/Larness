@@ -10,7 +10,7 @@
 
 ## 阻塞与待确认
 
-- **151 管理面访问验收 `blocked`**（2026-12-19，`task/151-access-config`，候选 `b8ba317`）　公共鉴权、绑定完整性与默认端口待修复。用户批准 [ADR-083](docs/adr/ADR-083-domain-passkeys.md)，取消临时访问，改为按域名注册和登录。私网拒绝、HTTPS 终端和跨浏览器复用按[第二轮要求](specs/151-access-config/acceptance.md#第二轮交接要求)重新交接，禁止发布。
+- **151 管理面访问验收 `blocked`**（2026-12-19，`task/151-access-config`，候选 `b8ba317`）　公共鉴权、绑定完整性与默认端口待修复。用户批准 [ADR-083](docs/adr/ADR-083-domain-passkeys.md)，取消临时访问，改为按域名注册和登录。私网拒绝、HTTPS 终端、跨浏览器复用及 TUI 的凭据与登录会话分开管理按[第二轮要求](specs/151-access-config/acceptance.md#第二轮交接要求)重新交接，禁止发布。
 
 - **产品决策类待决项**：遥测（Q-006）、备份保留与清理前置（Q-010 / Q-034）、artifacts 删除（Q-011）、多语言 / 内置 TLS / Passkey 恢复（Q-012 / Q-013 / Q-016）、正式服务 `secretRef` 注入（Q-029）、`agent_events` 等保留期（Q-033）、解析隔离与视觉 OCR（Q-077 / Q-078）、checkpoint 事实面（Q-111）、`RESOURCE_LOCKED` 的 Web 提示（Q-114）仍未决，属产品决策而非验证缺口，按真实使用问题驱动，不阻塞当前范围。见 [遗留问题](docs/open-questions.md#待决)。
 - **证据口径（2026-12-02 用户确认）**：116–120、122–125、128–133 的观感 / 实机项与 082/083、Q-039、TR-3 / TR-4 已由用户确认真机目视通过并从本节移出；原记录中未复跑的检查（完整 auth 套件、`test:e2e:prod`、Windows / Ubuntu、真实 Provider 长任务）不再作为阻塞，也不据此宣称已验证，需要时另开验证切片。
