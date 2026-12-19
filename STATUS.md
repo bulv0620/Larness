@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-当前无正在实施的任务。151 首轮验收已退回并批准 [ADR-083](docs/adr/ADR-083-domain-passkeys.md)；ACC-7、ACC-8 已收口，下一项为 [ACC-9](specs/151-access-config/tasks.md#首轮返工)，按任务表顺序继续返工，不发布、不打 tag。
+当前无正在实施的任务。151 返工中（分支 `task/151-access-config`）：ACC-7～ACC-9 已收口，ACC-10 已按新决策撤销；下一项为 [ACC-11](specs/151-access-config/tasks.md#域名与注册)（取消临时授权并关闭 IP 登录），按任务表顺序继续实施，不发布、不打 tag。
 
 ## 阻塞与待确认
 

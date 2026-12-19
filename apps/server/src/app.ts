@@ -1,5 +1,10 @@
 import cookie from "@fastify/cookie";
-import { type AppConfig, IDLE_TTL_MINUTES, type WebAuthnRuntime } from "@larness/shared";
+import {
+  type AppConfig,
+  IDLE_TTL_MINUTES,
+  localBrowserUrl,
+  type WebAuthnRuntime,
+} from "@larness/shared";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 import { registerApprovalRoutes } from "./api/approvals.js";
 import { registerAuthRoutes } from "./api/auth.js";
@@ -111,17 +116,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
 
   if (options.services) {
     const { host, port } = options.services.config.server;
-    const injectHost =
-      host === "0.0.0.0" ||
-      host === "::" ||
-      host === "localhost" ||
-      host === "127.0.0.1" ||
-      host === "::1" ||
-      host === "[::1]"
-        ? `localhost:${port}`
-        : host.includes(":")
-          ? `[${host}]:${port}`
-          : `${host}:${port}`;
+    const injectHost = new URL(localBrowserUrl(host, port)).host;
     const originalInject = app.inject.bind(app);
     const wrappedInject = ((opts: unknown, callback?: unknown): unknown => {
       let next = opts;

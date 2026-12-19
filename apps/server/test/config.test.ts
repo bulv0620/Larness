@@ -1,6 +1,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DEFAULT_APP_CONFIG, serializeConfig } from "@larness/shared";
+import {
+  DEFAULT_APP_CONFIG,
+  deriveWebAuthn,
+  localBrowserUrl,
+  serializeConfig,
+} from "@larness/shared";
 import { describe, expect, it } from "vitest";
 import { ConfigError, loadConfig } from "../src/bootstrap/config.js";
 import { testConfig, withTempDir, writeConfig } from "./helpers.js";
@@ -29,6 +34,26 @@ describe("loadConfig", () => {
         rpName: "Larness",
         reason: null,
       });
+    });
+  });
+
+  it("normalizes localhost origins and browser URLs for the default HTTP port 80", async () => {
+    expect(deriveWebAuthn({ port: 80 })).toMatchObject({
+      enabled: true,
+      origin: "http://localhost",
+      rpId: "localhost",
+      reason: null,
+    });
+    expect(deriveWebAuthn({ port: 3210 }).origin).toBe("http://localhost:3210");
+    expect(localBrowserUrl("127.0.0.1", 80)).toBe("http://localhost");
+    expect(localBrowserUrl("0.0.0.0", 80)).toBe("http://localhost");
+    expect(localBrowserUrl("127.0.0.1", 3210)).toBe("http://localhost:3210");
+    expect(localBrowserUrl("192.168.1.20", 80)).toBe("http://192.168.1.20");
+
+    await withTempDir(async (dir) => {
+      await writeConfig(dir, { server: { host: "127.0.0.1", port: 80 } });
+      const loaded = await loadConfig({ dataDir: dir, env: {} });
+      expect(loaded.webAuthn.origin).toBe("http://localhost");
     });
   });
 

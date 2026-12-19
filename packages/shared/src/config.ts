@@ -215,7 +215,7 @@ export const DEFAULT_APP_CONFIG: AppConfig = {
 
 export function localBrowserUrl(host: string, port: number): string {
   const normalized = host.trim().toLowerCase();
-  if (
+  const displayHost =
     normalized === "127.0.0.1" ||
     normalized === "localhost" ||
     normalized === "0.0.0.0" ||
@@ -223,13 +223,12 @@ export function localBrowserUrl(host: string, port: number): string {
     normalized === "::1" ||
     normalized === "[::1]" ||
     normalized === "::ffff:127.0.0.1"
-  ) {
-    return `http://localhost:${port}`;
-  }
-  if (normalized.includes(":")) {
-    return `http://[${normalized.replace(/^\[|\]$/g, "")}]:${port}`;
-  }
-  return `http://${normalized}:${port}`;
+      ? "localhost"
+      : normalized.includes(":")
+        ? `[${normalized.replace(/^\[|\]$/g, "")}]`
+        : normalized;
+  // URL origin serialization omits the default HTTP port and lowercases hosts.
+  return new URL(`http://${displayHost}:${port}`).origin;
 }
 
 export function serializeConfig(config: AppConfig): string {
@@ -263,7 +262,7 @@ export function deriveWebAuthn(
 ): WebAuthnRuntime {
   return {
     enabled: true,
-    origin: `http://localhost:${server.port}`,
+    origin: new URL(`http://localhost:${server.port}`).origin,
     rpId: "localhost",
     rpName,
     reason: null,

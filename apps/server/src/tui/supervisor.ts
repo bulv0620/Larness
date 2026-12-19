@@ -218,7 +218,7 @@ export async function startManagedRuntime(
   const loaded: LoadedConfig = await loadManagedConfig(dataDir);
   const port = loaded.config.server.port;
   const localBase = `http://127.0.0.1:${port}`;
-  const serverUrl = `http://localhost:${port}`;
+  const serverUrl = localBrowserUrl("127.0.0.1", port);
   const webUrl = localBrowserUrl(loaded.config.server.host, port);
   const devOrigin = webUrl;
   if (await httpOk(`${localBase}/api/health`))

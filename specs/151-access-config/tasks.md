@@ -12,7 +12,7 @@
 | ACC-6 | 浏览器、部署文档、端到端验证与交接 | ACC-5 | `done` |
 | ACC-7 | 收窄鉴权例外并补齐拒绝审计 | ACC-6 | `done` |
 | ACC-8 | 拒绝缺少有效版本的外部来源绑定 | ACC-7 | `done` |
-| ACC-9 | 统一 localhost 默认端口的来源格式 | ACC-8 | `todo` |
+| ACC-9 | 统一 localhost 默认端口的来源格式 | ACC-8 | `done` |
 | ACC-10 | 核实私网终端回显并重新交接 | ACC-9 | `dropped` |
 | ACC-11 | 取消临时授权并关闭 IP 登录 | ACC-9 | `todo` |
 | ACC-12 | 迁移到按来源登记和独立版本 | ACC-11 | `todo` |
@@ -28,7 +28,7 @@
 
 - [x] **ACC-7（A6，阻塞）**　修订 server/security/guard、ws/server 和 dev-web/routes 的鉴权分工。只有明确匹配业务 WS 或开发 HMR 专用路由的真实升级请求可交由对应握手处理器校验。普通 API 必须始终执行入口、会话、CSRF 和限流检查。补充真实请求链与握手拒绝审计测试，覆盖未登录、来源不符、会话过期、缺少 CSRF、非升级请求和合法连接。拒绝须可关联且不含秘密。
 - [x] **ACC-8（A11）**　统一 db/repositories/access-binding 和 db/inspect 的绑定完整性校验。外部来源已存在时必须有合法正版本。测试空实例、正常绑定、缺版本、零版本、损坏状态及回滚。验证运行时拒绝使用损坏记录，status / doctor 给出一致诊断，不自动覆盖记录。
-- [ ] **ACC-9（A1、A2）**　调整 shared/config、配对与开发入口的来源规范化，覆盖 localhost 端口 80 与 3210 对照。检查实际 TUI 的 trustAvailable、批准、注册与再登录，错误端口仍拒绝。测试无需占用系统 80 端口。
+- [x] **ACC-9（A1、A2）**　调整 shared/config、配对与开发入口的来源规范化，覆盖 localhost 端口 80 与 3210 对照。检查实际 TUI 的 trustAvailable、批准、注册与再登录，错误端口仍拒绝。测试无需占用系统 80 端口。
 - **ACC-10（已撤销）**　用户取消临时访问，旧私网 HTTP 成功路径不再适用。两次回显失败未判通过。A4 私网拒绝和 A5 真实终端闭环转交 ACC-16，原安全与业务断言保留。
 
 ## 域名与注册
@@ -136,3 +136,11 @@ ACC-16 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项�
 - 绿：`pnpm --filter @larness/server exec vitest run test/db/access-binding.test.ts test/status.test.ts test/pairing/access-binding.test.ts test/db/management-access-migration.test.ts` 4 个文件 37 项通过；`pnpm check` 退出 0（Biome 908 文件；Web 71 文件 / 524 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 221 文件 / 1285 通过 + 15 跳过）。
 - 覆盖：`getAccessBinding` 与 `inspectAccessBinding` 对外部来源存在但缺版本或版本为 0 统一判为 `CORRUPT` / `access binding revision metadata is corrupt`，返回失败关闭状态且不虚构来源；空实例未绑定版本 0 与“来源为空 + 正版本”仍合法；正常绑定版本 1 通过；`setAccessBinding` 在损坏记录上抛错且不覆盖原 `app_meta` 值；`collectStatus` 报 warning、`externalOrigin=null`、`bindingRevision=0`，`doctor` 的 `proxy` 检查失败并给出同一诊断；运行时配对申请在损坏记录上失败关闭；status / doctor 只读检查不改写元数据。
 - 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（留 ACC-16 完整门禁）；下一项 ACC-9。
+
+### ACC-9 统一 localhost 默认端口的来源格式
+
+- 提交：`fix(access): normalize localhost origins on the default HTTP port (ACC-9)`。
+- 红：新增 `test/config.test.ts` 的默认端口断言与 `test/pairing/local-port.test.ts` 的 port 80 全流程测试后 2 项失败：`deriveWebAuthn({ port: 80 }).origin` 返回 `http://localhost:80`（未按标准 URL 省略默认端口），`localBrowserUrl(..., 80)` 同样保留 `:80`；实际 IPC `pairing.list` 对 `http://localhost` 的 localhost 请求给出 `trustAvailable=false`（与入口允许 Passkey 不一致）。
+- 绿：`pnpm --filter @larness/server exec vitest run test/config.test.ts test/pairing/local-port.test.ts test/security/access.test.ts test/tui/supervisor.test.ts` 4 个文件 66 项通过；`pnpm check` 退出 0（Biome 909 文件；Web 71 文件 / 524 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 222 文件 / 1288 通过 + 15 跳过）。
+- 覆盖：`localBrowserUrl` 以标准 URL origin 输出（协议/主机小写、端口 80 省略、非默认端口保留，IPv4/IPv6/0.0.0.0/回环映射保持既有推荐地址）；`deriveWebAuthn` 使用同一规范化来源；`app.inject` 默认 Host、supervisor 的 serverUrl 同步规范化；不绑定系统 80 端口，通过 `createApp({services})` + 实际 IPC handler 验证 port 80 的 `pairing.list` `trustAvailable=true`、`pairing.approve`（trust）、`pairing.redeem` 进入 enrollment、`registration/options` + `registration/verify` 注册、`authentication/options` + `authentication/verify` 再登录及会话 `origin=http://localhost`；错误端口 `http://localhost:3210` 的 REST 申请拒绝、IPC trustAvailable=false 且 trust 批准返回 FORBIDDEN；保留 port 3210 对照与默认端口拒绝未规范化来源的行为。
+- 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（留 ACC-16 完整门禁）；ACC-10 已撤销，下一项 ACC-11。
