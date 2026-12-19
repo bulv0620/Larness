@@ -1470,5 +1470,5 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 |---|---|---|---|
 | PRX-1 | [统一跨主机来源判定与限流](152-reverse-proxy/tasks.md#prx-1) | ACC-20 | `done` |
 | PRX-2 | [验证注册、登录、REST 与长连接](152-reverse-proxy/tasks.md#prx-2) | PRX-1 | `done` |
-| PRX-3 | [复现异机 Caddy 与容器访问](152-reverse-proxy/tasks.md#prx-3) | PRX-2 | `todo` |
+| PRX-3 | [复现异机 Caddy 与容器访问](152-reverse-proxy/tasks.md#prx-3) | PRX-2 | `done` |
 | PRX-4 | [同步部署文档并交接验收](152-reverse-proxy/tasks.md#prx-4) | PRX-3 | `todo` |

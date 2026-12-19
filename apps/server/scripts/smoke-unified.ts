@@ -1,4 +1,5 @@
 // Real managed dev -> built -> dev acceptance in a disposable workspace.
+import { execFileSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import path from "node:path";
@@ -6,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import {
   type Browser,
+  type BrowserContext,
   type WebSocket as BrowserSocket,
   chromium,
   type Page,
@@ -183,6 +185,15 @@ class AttachedTui {
 
   frameContains(text: string): boolean {
     return this.frame().includes(text);
+  }
+
+  pairingCode(): string {
+    const match = /([A-Z0-9]{5}-[A-Z0-9]{5})/.exec(this.frame());
+    const code = match?.[1];
+    if (code === undefined) {
+      throw new VerificationError("pairing code missing from attached TUI");
+    }
+    return code;
   }
 
   selected(): string[] {
@@ -442,6 +453,42 @@ function privateIpv4(): string | null {
         return entry.address;
       }
     }
+  }
+  return null;
+}
+
+function addressCategory(address: string): "loopback" | "non-loopback-ipv4" | "non-loopback-ipv6" {
+  const normalized = address.replace(/^\[/, "").replace(/\]$/, "");
+  if (normalized === "::1" || normalized.startsWith("127.")) return "loopback";
+  return normalized.includes(":") ? "non-loopback-ipv6" : "non-loopback-ipv4";
+}
+
+/** Read live TCP endpoints from the OS and report whether the backend accepted a non-loopback peer. */
+function nonLoopbackSocketEvidence(port: number, expectedHost: string): string | null {
+  try {
+    const output = execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:ESTABLISHED"], {
+      encoding: "utf8",
+    });
+    for (const line of output.split("\n")) {
+      const match = /(\S+):(\d+)->(\S+):(\d+)/.exec(line);
+      if (match === null) continue;
+      const leftHost = match[1] ?? "";
+      const leftPort = Number(match[2] ?? 0);
+      const rightHost = match[3] ?? "";
+      const rightPort = Number(match[4] ?? 0);
+      if (leftPort !== port && rightPort !== port) continue;
+      const serverHost = leftPort === port ? leftHost : rightHost;
+      const peerHost = leftPort === port ? rightHost : leftHost;
+      const serverAddress = serverHost.replace(/^\[/, "").replace(/\]$/, "");
+      const peerAddress = peerHost.replace(/^\[/, "").replace(/\]$/, "");
+      if (serverAddress !== expectedHost && peerAddress !== expectedHost) continue;
+      const serverCategory = addressCategory(serverAddress);
+      const peerCategory = addressCategory(peerAddress);
+      if (serverCategory === "loopback" || peerCategory === "loopback") continue;
+      return `peer=${peerCategory} local=${serverCategory}`;
+    }
+  } catch {
+    return null;
   }
   return null;
 }
@@ -988,6 +1035,401 @@ async function runDualTlsSequence(
     tui?.close();
     client?.close();
     await Promise.all(contexts.map((context) => context?.close()));
+    await runtime.stop();
+  }
+}
+
+async function runCrossHostTlsSequence(
+  browser: Browser,
+  load: typeof import("../src/tui/supervisor.js"),
+  rootDirectory: string,
+) {
+  stage = "cross-host TLS preparation";
+  const upstreamHost = privateIpv4();
+  if (upstreamHost === null) {
+    console.log("SKIP cross-host TLS: no RFC1918 IPv4 interface");
+    return;
+  }
+  const serverPort = await getFreePort();
+  const dataDir = path.join(rootDirectory, "cross-host-data");
+  await mkdir(dataDir);
+  await writeFile(
+    path.join(dataDir, "config.json"),
+    `${JSON.stringify({ server: { host: "0.0.0.0", port: serverPort } }, null, 2)}\n`,
+    { mode: 0o600 },
+  );
+  const projectRoot = path.join(rootDirectory, "cross-host-project");
+  await mkdir(projectRoot);
+  let proxy: Awaited<ReturnType<typeof startUnifiedTlsFixture>> | undefined =
+    await startUnifiedTlsFixture(
+      path.join(rootDirectory, "cross-host-tls"),
+      serverPort,
+      ["agent.example.test"],
+      { targetHost: upstreamHost },
+    );
+  const origin = proxy.origin;
+  process.env.LARNESS_DATA_DIR = dataDir;
+  const runtime = await load.startManagedRuntime({ dev: true, out: () => undefined });
+  let client: IpcClient | undefined;
+  let tui: AttachedTui | undefined;
+  const contexts: BrowserContext[] = [];
+  try {
+    check(
+      runtime.webUrl === `http://localhost:${serverPort}`,
+      "cross-host local browser address changed",
+    );
+    client = await connectIpc({ dataDir, client: "cross-host-smoke" });
+    await client.request("init.apply", {});
+    tui = new AttachedTui(dataDir);
+    await tui.start();
+    const contextA = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      viewport: { width: 1280, height: 800 },
+    });
+    const contextB = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      viewport: { width: 1280, height: 800 },
+    });
+    contexts.push(contextA, contextB);
+    const track = (page: Page) => {
+      const state = {
+        hmr: [] as BrowserSocket[],
+        hmrConnected: 0,
+        business: [] as BrowserSocket[],
+      };
+      page.on("websocket", (socket) => {
+        const pathname = new URL(socket.url()).pathname;
+        if (pathname === "/_larness/dev/hmr") {
+          state.hmr.push(socket);
+          socket.on("framereceived", (event) => {
+            try {
+              if (
+                z
+                  .object({ type: z.literal("connected") })
+                  .safeParse(JSON.parse(String(event.payload))).success
+              ) {
+                state.hmrConnected += 1;
+              }
+            } catch {}
+          });
+        } else if (pathname === "/ws") {
+          state.business.push(socket);
+        }
+      });
+      return state;
+    };
+    const pageA = await contextA.newPage();
+    const trackA = track(pageA);
+    const authA = await virtualAuthenticator(pageA);
+    stage = "cross-host candidate shell";
+    await pageA.goto(origin);
+    await pageA
+      .getByRole("button", { name: "注册 Passkey", exact: true })
+      .waitFor({ state: "visible", timeout: 20_000 });
+    const bootstrapResponse = await pageFetch(pageA, "/api/bootstrap");
+    check(bootstrapResponse.ok, "cross-host candidate bootstrap unavailable");
+    const bootstrap = parse(
+      z.object({
+        initialized: z.boolean(),
+        auth: z.object({
+          authenticated: z.boolean(),
+          pairingEnabled: z.boolean(),
+          passkeyEnabled: z.boolean(),
+          passkeyRegistered: z.boolean(),
+          passkeyOrigin: z.string(),
+        }),
+      }),
+      JSON.parse(bootstrapResponse.text) as unknown,
+      "cross-host candidate bootstrap",
+    );
+    check(
+      bootstrap.initialized &&
+        bootstrap.auth.pairingEnabled &&
+        !bootstrap.auth.passkeyEnabled &&
+        !bootstrap.auth.authenticated &&
+        bootstrap.auth.passkeyOrigin === origin,
+      "cross-host candidate bootstrap mismatch",
+    );
+    await pageA.reload();
+    await pageA
+      .getByRole("button", { name: "注册 Passkey", exact: true })
+      .waitFor({ state: "visible", timeout: 20_000 });
+    const pendingBefore = parse(
+      z.object({ requests: z.array(z.object({ requestId: z.string() })) }),
+      await client.request("pairing.list", { status: "pending" }),
+      "cross-host pending pairings before click",
+    );
+    check(pendingBefore.requests.length === 0, "candidate refresh created a pairing request");
+    await pageA.getByRole("button", { name: "注册 Passkey", exact: true }).click();
+    await pageA.waitForSelector('[data-request-id][data-stage="waiting"]', { timeout: 20_000 });
+    const requestId = await pageA.locator("[data-request-id]").getAttribute("data-request-id");
+    check(requestId, "cross-host pair request missing");
+    const pending = parse(
+      z.object({
+        requests: z.array(
+          z.object({
+            requestId: z.string(),
+            shortCode: z.string(),
+            clientOrigin: z.string(),
+            accessKind: z.string(),
+            bindingRevision: z.number(),
+          }),
+        ),
+      }),
+      await client.request("pairing.list", { status: "pending" }),
+      "cross-host pending pairings",
+    );
+    const item = pending.requests[0];
+    if (
+      pending.requests.length !== 1 ||
+      item === undefined ||
+      item.requestId !== requestId ||
+      item.clientOrigin !== origin ||
+      item.accessKind !== "https-candidate" ||
+      item.bindingRevision !== 0
+    ) {
+      throw new VerificationError("cross-host pairing request mismatch");
+    }
+    stage = "cross-host attached TUI approval";
+    await tui.tap("p", "待审批配对");
+    await tui.waitSelected(item.shortCode);
+    await tui.tap("\r", "配对操作");
+    await tui.wait(origin);
+    check(tui.frameContains(origin), "attached TUI did not show the external origin");
+    await tui.tap("\r", "批准确认");
+    await tui.waitSelected("取消");
+    check(!tui.frameContains("› 确认"), "attached TUI approval did not default to cancel");
+    await tui.move("\x1b[B", [[1, "确认"]]);
+    await tui.tap("\r", "仅显示本次");
+    const pairCode = tui.pairingCode();
+    hiddenValues.add(pairCode);
+    await tui.tap("\r", "Larness · 控制面板");
+    const approved = parse(
+      z.object({ requests: z.array(z.object({ requestId: z.string() })) }),
+      await client.request("pairing.list", { status: "approved" }),
+      "cross-host approved pairings",
+    );
+    check(
+      approved.requests.length === 1 && approved.requests[0]?.requestId === requestId,
+      "expected exactly one TUI approval",
+    );
+    const codeInput = pageA.getByLabel("配对码");
+    await codeInput.waitFor({ state: "visible", timeout: 20_000 });
+    await codeInput.fill(pairCode);
+    await pageA.getByRole("button", { name: "兑换配对码" }).click();
+    const create = pageA.getByRole("button", { name: "创建 Passkey", exact: true });
+    await create.waitFor({ state: "visible", timeout: 20_000 });
+    await create.click();
+    await pageA.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    const origins = parse(
+      z.object({
+        origins: z.array(
+          z.object({ origin: z.string(), enabled: z.boolean(), bindingRevision: z.number() }),
+        ),
+      }),
+      await client.request("access.list"),
+      "cross-host access origins",
+    );
+    check(
+      origins.origins.length === 1 &&
+        origins.origins[0]?.origin === origin &&
+        origins.origins[0]?.enabled === true &&
+        origins.origins[0]?.bindingRevision === 1,
+      "cross-host origin was not enabled after verification",
+    );
+    const cookiesA = await contextA.cookies(origin);
+    check(
+      cookiesA.find((cookie) => cookie.name === "larness_session")?.secure === true,
+      "cross-host session cookie missing Secure",
+    );
+    stage = "cross-host live connections";
+    await waitFor(() => trackA.hmrConnected > 0, "cross-host HMR missing");
+    const socketEvidence = nonLoopbackSocketEvidence(serverPort, upstreamHost);
+    check(socketEvidence !== null, "backend did not observe a non-loopback proxy socket");
+    const project = parse(
+      z.object({ id: z.string() }),
+      await api(pageA, origin, "/api/projects", {
+        rootPath: projectRoot,
+        name: "Cross-host fixture",
+      }),
+      "cross-host project",
+    );
+    const workspaceSession = parse(
+      z.object({ id: z.string() }),
+      await api(pageA, origin, "/api/sessions", {
+        projectId: project.id,
+        title: "Cross-host session",
+      }),
+      "cross-host session",
+    );
+    await businessSocket(pageA, workspaceSession.id);
+    await verifyTerminal(pageA);
+    stage = "cross-host Monaco";
+    await verifyMonaco(pageA);
+    const exportedCredentials = (
+      await authA.cdp.send("WebAuthn.getCredentials", {
+        authenticatorId: authA.authenticatorId,
+      })
+    ).credentials;
+    check(exportedCredentials.length === 1, "cross-host credential missing");
+    stage = "cross-host TUI exit and second browser login";
+    await tui.quit();
+    tui = undefined;
+    check(
+      (await pageFetch(pageA, "/api/auth/session")).ok,
+      "attached TUI exit stopped the cross-host service",
+    );
+    const pageB = await contextB.newPage();
+    const trackB = track(pageB);
+    const cdpB = await contextB.newCDPSession(pageB);
+    await cdpB.send("WebAuthn.enable");
+    const { authenticatorId: authenticatorB } = await cdpB.send(
+      "WebAuthn.addVirtualAuthenticator",
+      {
+        options: {
+          protocol: "ctap2",
+          transport: "internal",
+          hasResidentKey: true,
+          hasUserVerification: true,
+          isUserVerified: true,
+          automaticPresenceSimulation: true,
+        },
+      },
+    );
+    for (const credential of exportedCredentials) {
+      await cdpB.send("WebAuthn.addCredential", { authenticatorId: authenticatorB, credential });
+    }
+    await pageB.goto(origin);
+    const loginB = pageB.getByRole("button", { name: "使用 Passkey 登录", exact: true });
+    await loginB.waitFor({ state: "visible", timeout: 20_000 });
+    await loginB.click();
+    await pageB.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await waitFor(() => trackB.hmrConnected > 0, "cross-host second browser HMR missing");
+    await businessSocket(pageB, workspaceSession.id);
+    const allPairsBeforeProxyChange = parse(
+      z.object({ requests: z.array(z.object({ requestId: z.string() })) }),
+      await client.request("pairing.list", {}),
+      "all cross-host pairings before proxy change",
+    );
+    check(
+      allPairsBeforeProxyChange.requests.length === 1,
+      "cross-host login created another pairing request",
+    );
+    const devicesBefore = parse(
+      z.object({
+        devices: z.array(z.object({ credentials: z.array(z.object({ id: z.string() })) })),
+      }),
+      await client.request("devices.list"),
+      "cross-host devices before proxy change",
+    );
+    check(
+      devicesBefore.devices.length === 1 && devicesBefore.devices[0]?.credentials.length === 1,
+      "cross-host login added credentials or devices",
+    );
+    stage = "cross-host proxy replacement";
+    const hmrBeforeReconnect = trackB.hmrConnected;
+    const oldProxy = proxy;
+    const replacementPort = oldProxy.port;
+    await oldProxy.close();
+    proxy = undefined;
+    proxy = await startUnifiedTlsFixture(
+      path.join(rootDirectory, "cross-host-tls-replacement"),
+      serverPort,
+      ["agent.example.test"],
+      { targetHost: upstreamHost, listenPort: replacementPort },
+    );
+    check(proxy.origin === origin, "replacement proxy changed the external origin");
+    await pageB.goto(origin);
+    await pageB.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    const sessionAfterProxy = await pageFetch(pageB, "/api/auth/session");
+    check(sessionAfterProxy.ok, "cross-host session was lost after proxy replacement");
+    await waitFor(
+      () => trackB.hmrConnected > hmrBeforeReconnect,
+      "cross-host HMR did not reconnect after proxy replacement",
+    );
+    await businessSocket(pageB, workspaceSession.id);
+    const contextC = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      viewport: { width: 1280, height: 800 },
+    });
+    contexts.push(contextC);
+    const pageC = await contextC.newPage();
+    const virtualC = await virtualAuthenticator(pageC);
+    for (const credential of exportedCredentials) {
+      await virtualC.cdp.send("WebAuthn.addCredential", {
+        authenticatorId: virtualC.authenticatorId,
+        credential,
+      });
+    }
+    await pageC.goto(origin);
+    await pageC.getByRole("button", { name: "使用 Passkey 登录", exact: true }).click();
+    await pageC.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    const originsAfter = parse(
+      z.object({
+        origins: z.array(
+          z.object({ origin: z.string(), enabled: z.boolean(), bindingRevision: z.number() }),
+        ),
+      }),
+      await client.request("access.list"),
+      "cross-host access origins after proxy replacement",
+    );
+    check(
+      originsAfter.origins.length === 1 &&
+        originsAfter.origins[0]?.origin === origin &&
+        originsAfter.origins[0]?.bindingRevision === 1,
+      "proxy replacement changed access origin state",
+    );
+    const devicesAfter = parse(
+      z.object({
+        devices: z.array(z.object({ credentials: z.array(z.object({ id: z.string() })) })),
+      }),
+      await client.request("devices.list"),
+      "cross-host devices after proxy replacement",
+    );
+    check(
+      devicesAfter.devices.length === 1 && devicesAfter.devices[0]?.credentials.length === 1,
+      "proxy replacement changed credentials",
+    );
+    const allPairsAfter = parse(
+      z.object({ requests: z.array(z.object({ requestId: z.string() })) }),
+      await client.request("pairing.list", {}),
+      "all cross-host pairings after proxy replacement",
+    );
+    check(allPairsAfter.requests.length === 1, "proxy replacement created another pairing request");
+    stage = "cross-host logout";
+    await pageC.getByTestId("logout-button").click();
+    await pageC
+      .getByRole("button", { name: "使用 Passkey 登录", exact: true })
+      .waitFor({ state: "visible", timeout: 20_000 });
+    check(
+      !(await pageFetch(pageC, "/api/auth/session")).ok,
+      "cross-host logout did not revoke the current session",
+    );
+    check(
+      (await pageFetch(pageB, "/api/auth/session")).ok,
+      "cross-host logout revoked another browser session",
+    );
+    const logs = (
+      await Promise.all(
+        (
+          await readdir(path.join(dataDir, "logs"))
+        )
+          .filter((name) => name.endsWith(".log"))
+          .map((name) => readFile(path.join(dataDir, "logs", name), "utf8")),
+      )
+    ).join("\n");
+    check(
+      !logs.includes(fakeKey) && !logs.includes(pairCode),
+      "cross-host secret leaked into logs",
+    );
+    console.log(
+      `PASS cross-host TLS reverse proxy: backend socket ${socketEvidence}, attached TUI single approval/manual code, TUI exit then second browser reuses credential, proxy replacement reconnect, REST/WSS/HMR/terminal/Monaco, logout`,
+    );
+  } finally {
+    tui?.close();
+    client?.close();
+    await Promise.all(contexts.map((context) => context.close()));
+    if (proxy !== undefined) await proxy.close();
     await runtime.stop();
   }
 }
@@ -1575,6 +2017,8 @@ register("data:text/javascript,"+encodeURIComponent('export async function resol
       await dualProxy.close();
     }
   }
+  stage = "cross-host TLS";
+  await runCrossHostTlsSequence(browser, supervisor, root);
   await verifyLegacy(supervisor);
   console.log("PASS unified entry real browser acceptance");
 } catch (error) {

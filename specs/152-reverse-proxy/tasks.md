@@ -6,7 +6,7 @@
 |---|---|---|---|
 | PRX-1 | 统一跨主机来源判定与限流 | ACC-20 | `done` |
 | PRX-2 | 验证注册、登录、REST 与长连接 | PRX-1 | `done` |
-| PRX-3 | 复现异机 Caddy 与容器访问 | PRX-2 | `todo` |
+| PRX-3 | 复现异机 Caddy 与容器访问 | PRX-2 | `done` |
 | PRX-4 | 同步部署文档并交接验收 | PRX-3 | `todo` |
 
 ## PRX-1
@@ -29,9 +29,9 @@
 
 预计 2 天，覆盖 A2～A7、A9～A12。
 
-- [ ] 扩展 apps/server/scripts/smoke-unified.ts 与 unified-tls-fixture.ts 等现有夹具，使用真实非回环连接。用真实浏览器、虚拟认证器和附加 TUI 验证一次批准、手输配对码、另一浏览器环境复用原凭据、退出 TUI 后登录和换代理后重连。验证业务 WSS、开发 HMR 与终端输入，等待 data-input-state=active，再断言指定输出与关闭。
-- [ ] 交付独立可复跑的真实 Caddy 验证步骤或脚本，列出前置条件、命令、隔离拓扑和清理方法。按[计划](plan.md)实测 Linux 后端、独立代理及容器网络，确认代理可达、第三方无法直连后端。保留同机对照。禁止在用户生产环境测试。
-- [ ] 跑构建、统一入口 smoke、TUI PTY、认证 E2E 和真实 Caddy 验证。将复现命令和脱敏结果填入验收表。环境不足时记录缺口，不得将模拟转发记为实测通过。
+- [x] 扩展 apps/server/scripts/smoke-unified.ts 与 unified-tls-fixture.ts 等现有夹具，使用真实非回环连接。用真实浏览器、虚拟认证器和附加 TUI 验证一次批准、手输配对码、另一浏览器环境复用原凭据、退出 TUI 后登录和换代理后重连。验证业务 WSS、开发 HMR 与终端输入，等待 data-input-state=active，再断言指定输出与关闭。
+- [x] 交付独立可复跑的真实 Caddy 验证步骤或脚本，列出前置条件、命令、隔离拓扑和清理方法。按[计划](plan.md)实测 Linux 后端、独立代理及容器网络，确认代理可达、第三方无法直连后端。保留同机对照。禁止在用户生产环境测试。
+- [x] 跑构建、统一入口 smoke、TUI PTY、认证 E2E 和真实 Caddy 验证。将复现命令和脱敏结果填入验收表。环境不足时记录缺口，不得将模拟转发记为实测通过。
 
 ## PRX-4
 
@@ -55,6 +55,9 @@ pnpm test:smoke:unified
 pnpm test:tui:pty
 pnpm test:e2e:auth
 pnpm test:e2e:prod
+
+# 真实 Caddy + Linux 后端容器（独立于日常 pnpm check；需 Docker 守护进程、openssl 与先执行 pnpm build）
+pnpm test:caddy
 ```
 
 ## 验收记录
@@ -74,3 +77,10 @@ pnpm test:e2e:prod
 - 绿：`vitest run test/security/cross-host-proxy.test.ts test/dev-web/cross-host.test.ts` 7/7；PRX-2 三组定向命令：`test/config.test.ts test/init test/tui test/ipc` 21 文件 / 143 项，`test/security test/db test/auth test/pairing test/webauthn` 25 文件 / 218 项，`test/api/pairing.test.ts test/api/webauthn.test.ts test/ws test/dev-web` 8 文件 / 23 项；`pnpm check` 退出码 0（biome 927 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 234 文件 / 1382 通过 + 15 跳过）。
 - 覆盖：未登记 / 已启用 / 已停用三种来源的 bootstrap、公开壳、注册、登录、REST、WS 与 dev HMR；注册拒绝 / 错码 / 过期 / 兑换后未验证前的来源与会话状态；enrollment / session / 登录 / 退出 Cookie 的 `Secure`、`HttpOnly`、`SameSite=Lax`、`Path`、`Max-Age` 与清除；缺会话、无效 CSRF、跨来源写与升级、普通 API 携带伪 `Upgrade`、纯 GET `/ws`、缺失 Origin 的 WS / HMR；跨主机与同机回环反代下 `/api/fs/directories` 和自报 `127.0.0.1` 均拒绝；WS 实时连接、退出关闭（1008）、禁用立即断线、重新启用旧会话不复活、原凭据重新登录、换代理 IP / 自报客户端地址保留凭据与有效会话、换外部端口成为候选新来源；双域名与 localhost 隔离、会话踢出只断目标会话、凭据撤销只断该凭据并保持其他来源有效、审计不含令牌 / 配对码；矛盾 / 缺失转发头与裸 IP / localhost 伪装拒绝且审计脱敏；并发首次注册仅一次 201 + 一次 410；重启前 schema 41、无新迁移、配置与项目 / 凭据 / 启用及停用来源保留，停用来源继续拒绝且重新启用后旧会话不复活。
 - 沿用与未测：登录提交前停用 / 撤销竞态由既有 `test/webauthn/login-concurrency.test.ts` 覆盖并在本组通过；未运行 0.8.0 旧二进制，升级兼容性用与 0.8.0 相同的 schema 41 临时数据与仓库迁移验证。未跑 `pnpm build`、smoke、TUI PTY、浏览器 E2E、Windows / Ubuntu。
+
+### PRX-3 复现异机 Caddy 与容器访问
+
+- 夹具扩展：`apps/server/scripts/unified-tls-fixture.ts` 增加 `targetHost` / `listenHost` / `listenPort` / `localAddress` 选项，保留同机默认行为；`apps/server/scripts/smoke-unified.ts` 新增 `runCrossHostTlsSequence`：以 `server.host=0.0.0.0`、私网 IPv4 上游和真实浏览器 / 虚拟认证器 / 附加 PTY TUI（node-pty）验证候选人页面与刷新不申请、TUI 详情显示外部来源与默认取消后一次批准、手输配对码、注册启用与 Secure Cookie、业务 WSS / 开发 HMR / 终端 `data-input-state=active` 后指定输出并关闭 / Monaco；退出附加 TUI 后用第二浏览器上下文复用原凭据登录，无新增申请或凭据；关闭并以相同端口启动替换 TLS 代理后原会话与 HMR / WSS 重连、第三浏览器上下文仍可用原凭据登录；退出仅撤销当前会话。通过 OS 连接表（`lsof`）断言后端实际接受非回环到非回环 IPv4 连接（证据输出脱敏为 `peer=non-loopback-ipv4 local=non-loopback-ipv4`）。
+- 真实 Caddy 脚本：新增 `scripts/verify-cross-host-caddy.mjs` 与根命令 `pnpm test:caddy`。前置条件为 Docker 守护进程运行、已执行 `pnpm build`、本机有 `openssl` 与 Playwright Chromium；脚本临时 `npm pack` 候选包，构建并运行 Linux `node:24-bookworm` 后端容器（两项配置 `0.0.0.0:3210`，不发布宿主端口）与独立 `caddy:2.11.9` 容器（后端私有网络 + 边缘网络，最小 `reverse_proxy` / 清理转发头规则与临时自签证书），第三容器仅在边缘网络；实测代理容器可达后端、第三容器无法解析或直连后端 IP:3210、后端 Linux `/proc/net/tcp` 显示与 Caddy 的非回环建立连接，真实 Chromium 经 Caddy 完成候选页面、一次本机 IPC 批准与手输配对码、注册、Secure Cookie、REST 与 WSS；脚本 finally 清理容器 / 网络 / 本次构建镜像 / 临时目录。脚本不改用户生产代理、防火墙、域名、数据目录或 PM2。
+- 结果：`pnpm build` 退出 0；`pnpm test:smoke:unified` 退出 0（11 行 PASS，含新增跨主机阶段与原有同机 HTTPS / 双域名阶段）；`pnpm test:caddy` 退出 0（`PASS caddy ready`、`PASS caddy network isolation`、`PASS caddy Linux backend browser flow: CONNECTED peer=non-loopback-ipv4 local=non-loopback-ipv4`、`CLEANUP cross-host caddy resources removed`）；`pnpm test:tui:pty` 19 场景 PASS；`pnpm test:e2e:auth` 23 passed（4.3m）。
+- 偏差与未测：真实 Caddy 验证在 macOS arm64 的 Docker Desktop Linux 容器 / 隔离桥接网络完成，不是两台物理机或独立 Linux 主机；使用一次性自签证书与测试域名，未验证公网 DNS / 真实证书；Caddy 脚本审批走容器内本机 IPC，真实附加 TUI 批准与手输码由 smoke-unified 覆盖；未在 Windows / Ubuntu 实机复跑。证据见[验收表](acceptance.md#prx-3-真实-caddy-与跨主机验证)。
