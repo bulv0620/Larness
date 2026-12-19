@@ -15,7 +15,7 @@ import { appendAudit } from "../db/repositories/audit.js";
 import { touchSession } from "../db/repositories/browser-sessions.js";
 import { HMR_PATH } from "../dev-web/control.js";
 import { HttpError } from "../errors.js";
-import type { EntryDecision } from "./access.js";
+import { type EntryDecision, rateLimitAddress } from "./access.js";
 import { auditAccessDenied, entryRejectionCode } from "./access-audit.js";
 import { classifyHttpRequest, currentAccessContext } from "./entry.js";
 import { RateLimiter } from "./rate-limit.js";
@@ -84,7 +84,10 @@ export function isDedicatedUpgradeRequest(
 }
 
 function clientKey(request: FastifyRequest, decision: EntryDecision): string {
-  return decision.clientAddress ?? request.raw.socket.remoteAddress ?? request.ip ?? "unknown";
+  if (decision.peerAddress === null) {
+    return request.raw.socket.remoteAddress ?? request.ip ?? "unknown";
+  }
+  return rateLimitAddress(decision);
 }
 
 function rateScope(

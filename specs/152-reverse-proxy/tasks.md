@@ -4,7 +4,7 @@
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
-| PRX-1 | 统一跨主机来源判定与限流 | ACC-20 | `todo` |
+| PRX-1 | 统一跨主机来源判定与限流 | ACC-20 | `done` |
 | PRX-2 | 验证注册、登录、REST 与长连接 | PRX-1 | `todo` |
 | PRX-3 | 复现异机 Caddy 与容器访问 | PRX-2 | `todo` |
 | PRX-4 | 同步部署文档并交接验收 | PRX-3 | `todo` |
@@ -13,9 +13,9 @@
 
 预计 1 天，覆盖 A1、A8～A10。
 
-- [ ] 在 apps/server/test/security 固定 0.8.0 的合法异机请求被判 proxy_untrusted 的失败证据。补回环、非回环、容器、IPv6、端口、缺失与冲突头、裸 IP、非法套接字矩阵。区分正常无 Origin 的导航与要求 Origin 的操作。
-- [ ] 在 apps/server/src/security 的 access、guard、access-audit 中落地统一判定。保持 app.ts 全局 trustProxy 关闭。异机代理切换自报地址不能刷新限流额度。确认错误分类、审计脱敏、配置和默认监听不变。
-- [ ] 跑下方前两组定向测试。只替换 ADR-084 明确取代的旧断言，保留同机正例及其余拒绝场景。
+- [x] 在 apps/server/test/security 固定 0.8.0 的合法异机请求被判 proxy_untrusted 的失败证据。补回环、非回环、容器、IPv6、端口、缺失与冲突头、裸 IP、非法套接字矩阵。区分正常无 Origin 的导航与要求 Origin 的操作。
+- [x] 在 apps/server/src/security 的 access、guard、access-audit 中落地统一判定。保持 app.ts 全局 trustProxy 关闭。异机代理切换自报地址不能刷新限流额度。确认错误分类、审计脱敏、配置和默认监听不变。
+- [x] 跑下方前两组定向测试。只替换 ADR-084 明确取代的旧断言，保留同机正例及其余拒绝场景。
 
 ## PRX-2
 
@@ -56,3 +56,12 @@ pnpm test:tui:pty
 pnpm test:e2e:auth
 pnpm test:e2e:prod
 ```
+
+## 验收记录
+
+### PRX-1 统一跨主机来源判定与限流
+
+- 红：新增 / 改写 `test/security/access.test.ts` 与 `guard.test.ts` 后 `vitest run test/security/access.test.ts test/security/guard.test.ts` 共 36 项失败：合法异机 / 容器 / IPv6 请求返回 `proxy_untrusted` 而非候选条目；缺少本机 socket 地址被归为 `proxy_untrusted`；转发路径对 IP Host 仍返回无能力的 `https-candidate`；`peerAddress` 与 `rateLimitAddress` 缺失；伪造本机转发头的拒绝码仍为 `HTTPS_REQUIRED`；真实非回环 HTTP 连接下 bootstrap 被拒为 403。
+- 绿：`access.test.ts + guard.test.ts` 75/75；PRX-1 前两组定向命令 `test/config.test.ts test/init test/tui test/ipc` 21 文件 / 143 项通过，`test/security test/db test/auth test/pairing test/webauthn` 24 文件 / 212 项通过；`pnpm check` 退出码 0（biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件 / 1375 通过 + 15 跳过）。全量首轮曾遇既有 `test/resources/m2-poc.test.ts` native watcher 超时，单文件 4/4 通过后复跑整仓通过。
+- 实现：`classifyAccess` 在验证真实 `remoteAddress` / `localAddress` 与外部非 IP 域名 Host 后统一解释 `X-Forwarded-Proto: https` 与可选 `X-Forwarded-Host/Port/For`、`X-Real-IP`、`Forwarded`；拒绝 localhost / 裸 IP Host、缺失或非法 socket、缺失 / 矛盾 / 重复 / 链式转发头；保留同机回环正例、私网 / 公网回环规则、端口隔离与默认 443 规范化。`EntryDecision` 增加 `peerAddress`，`rateLimitAddress` 仅在同机回环转发时使用可信客户端地址，异机转发固定按实际 socket 对端限流（切换 `X-Forwarded-For` 不刷新额度）。移除 `proxy_untrusted` 原因，`entryRejectionCode` 仅把 `https_required` 映射为 `HTTPS_REQUIRED`，其余拒绝为 `ORIGIN_INVALID`；审计仍只写 `code/reason/method/requestId`。`app.ts` 未改，保持 `trustProxy: false`。
+- 偏差与保留：对照现有 `test/api/files.test.ts` 与 151 契约，合法 GET 带不匹配 `Origin` 仍按 SameSite 会话保护读取，不改成拒绝；写操作、专用握手与 `requireOrigin` 强制精确 Origin，无 Origin 导航 / GET 保持原授权。旧断言中仅替换被 152 取代的异机 `proxy_untrusted`、IP 转发候选与拒绝码分类；同机正例和其他拒绝场景保留。无配置、默认监听、数据库或依赖变更。

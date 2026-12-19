@@ -18,7 +18,6 @@ export type AccessRejectReason =
   | "https_required"
   | "forwarded_headers_unexpected"
   | "forwarded_headers_invalid"
-  | "proxy_untrusted"
   | "listener_invalid";
 
 export interface EntryCapabilities {
@@ -59,7 +58,11 @@ export interface EntryDecision {
   capabilities: EntryCapabilities;
   originMatches: boolean | null;
   requestOrigin: string | null;
+  /** Normalized address of the actual TCP peer; never taken from request headers. */
+  peerAddress: string | null;
+  /** Client address claimed by forwarding headers, if any. Not an authorization input. */
   clientAddress: string | null;
+  /** True when forwarded HTTPS entry rules matched; never an identity or loopback grant. */
   proxyTrusted: boolean;
 }
 
@@ -347,6 +350,7 @@ function deny(
       | "hostname"
       | "originMatches"
       | "requestOrigin"
+      | "peerAddress"
       | "clientAddress"
       | "proxyTrusted"
     >
@@ -361,6 +365,7 @@ function deny(
     capabilities: { ...NO_CAPABILITIES },
     originMatches: extra.originMatches ?? null,
     requestOrigin: extra.requestOrigin ?? null,
+    peerAddress: extra.peerAddress ?? null,
     clientAddress: extra.clientAddress ?? null,
     proxyTrusted: extra.proxyTrusted ?? false,
   };
@@ -373,7 +378,11 @@ function allow(
   capabilities: EntryCapabilities,
   originMatches: boolean | null,
   requestOrigin: string | null,
-  extra: { clientAddress?: string | null; proxyTrusted?: boolean } = {},
+  extra: {
+    peerAddress?: string | null;
+    clientAddress?: string | null;
+    proxyTrusted?: boolean;
+  } = {},
 ): EntryDecision {
   return {
     allowed: true,
@@ -384,9 +393,43 @@ function allow(
     capabilities,
     originMatches,
     requestOrigin,
+    peerAddress: extra.peerAddress ?? null,
     clientAddress: extra.clientAddress ?? null,
     proxyTrusted: extra.proxyTrusted ?? false,
   };
+}
+
+function normalizeForwardedFor(rawValue: string): string | null {
+  let value = rawValue.trim();
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+    value = value.slice(1, -1).trim();
+  }
+  if (value.length === 0 || value.includes("%")) return null;
+
+  if (value.startsWith("[")) {
+    const end = value.indexOf("]");
+    if (end === -1) return null;
+    const inner = value.slice(1, end);
+    if (inner.length === 0 || !isIPv6(inner)) return null;
+    const rest = value.slice(end + 1);
+    if (rest.length > 0) {
+      if (!/^:[0-9]{1,5}$/.test(rest)) return null;
+      const port = Number.parseInt(rest.slice(1), 10);
+      if (port < 1 || port > 65535) return null;
+    }
+    return normalizeAddress(inner);
+  }
+
+  const firstColon = value.indexOf(":");
+  if (firstColon !== -1 && value.indexOf(":", firstColon + 1) === -1) {
+    const host = value.slice(0, firstColon);
+    const portText = value.slice(firstColon + 1);
+    if (!isIPv4(host) || !/^[0-9]{1,5}$/.test(portText)) return null;
+    const port = Number.parseInt(portText, 10);
+    if (port < 1 || port > 65535) return null;
+    return normalizeAddress(host);
+  }
+  return normalizeAddress(value);
 }
 
 function validSingleForwardedHeader(
@@ -399,6 +442,7 @@ function validSingleForwardedHeader(
   let proto: string | null = null;
   let host: string | null = null;
   let forAddress: string | null = null;
+  const seen = new Set<string>();
 
   for (const part of raw.split(";")) {
     const trimmed = part.trim();
@@ -406,6 +450,8 @@ function validSingleForwardedHeader(
     const equals = trimmed.indexOf("=");
     if (equals <= 0) return { ok: false, protoHttps: false, forAddress: null };
     const key = trimmed.slice(0, equals).trim().toLowerCase();
+    if (seen.has(key)) return { ok: false, protoHttps: false, forAddress: null };
+    seen.add(key);
     let value = trimmed.slice(equals + 1).trim();
     if (value.startsWith('"') && value.endsWith('"') && value.length >= 2) {
       value = value.slice(1, -1);
@@ -413,20 +459,15 @@ function validSingleForwardedHeader(
     if (value.length === 0) return { ok: false, protoHttps: false, forAddress: null };
     if (key === "proto") {
       const lower = value.toLowerCase();
-      if (proto !== null && proto !== lower)
+      if (lower !== "https" && lower !== "http") {
         return { ok: false, protoHttps: false, forAddress: null };
+      }
       proto = lower;
     } else if (key === "host") {
-      if (host !== null && host.toLowerCase() !== value.toLowerCase()) {
-        return { ok: false, protoHttps: false, forAddress: null };
-      }
       host = value;
     } else if (key === "for") {
-      const normalized = normalizeAddress(value.replace(/^\[|\]$/g, "").replace(/:\d+$/, ""));
+      const normalized = normalizeForwardedFor(value);
       if (normalized === null) return { ok: false, protoHttps: false, forAddress: null };
-      if (forAddress !== null && forAddress !== normalized) {
-        return { ok: false, protoHttps: false, forAddress: null };
-      }
       forAddress = normalized;
     } else {
       return { ok: false, protoHttps: false, forAddress: null };
@@ -481,43 +522,40 @@ export function classifyAccess(input: AccessInput): EntryDecision {
   const local = normalizeAddress(localRaw);
   if (local === null) return deny("missing_source");
 
+  const withPeer = (decision: EntryDecision): EntryDecision => ({ ...decision, peerAddress: peer });
   const forwarding = hasForwardingHeaders(headers);
 
   if (forwarding) {
-    if (!isLoopbackAddress(peer) || !isLoopbackAddress(local)) {
-      if (
-        isRfc1918Address(peer) &&
-        localProvided &&
-        isRfc1918Address(local) &&
-        !isLoopbackListenHost(input.listenHost) &&
-        isIPv4(host.hostname) &&
-        normalizeAddress(host.hostname) === local &&
-        (host.port ?? 80) === input.listenPort
-      ) {
-        return deny("forwarded_headers_unexpected");
-      }
-      return deny("proxy_untrusted");
-    }
     if (!localProvided) {
-      return deny("proxy_untrusted");
+      return withPeer(deny("missing_source"));
     }
-    if (isLoopbackHostname(host.hostname)) {
-      return deny("host_not_allowed");
+    if (
+      isRfc1918Address(peer) &&
+      isRfc1918Address(local) &&
+      !isLoopbackListenHost(input.listenHost) &&
+      isIPv4(host.hostname) &&
+      normalizeAddress(host.hostname) === local &&
+      (host.port ?? 80) === input.listenPort
+    ) {
+      return withPeer(deny("forwarded_headers_unexpected"));
+    }
+    if (isLoopbackHostname(host.hostname) || isIpHostname(host.hostname)) {
+      return withPeer(deny("host_not_allowed"));
     }
 
     const xfp = stringHeader(headers, "x-forwarded-proto");
     if (xfp === null || xfp.trim().length === 0) {
-      return deny("forwarded_headers_invalid");
+      return withPeer(deny("forwarded_headers_invalid"));
     }
     if (xfp.includes(",") || xfp.includes(";")) {
-      return deny("forwarded_headers_invalid");
+      return withPeer(deny("forwarded_headers_invalid"));
     }
     const proto = xfp.trim().toLowerCase();
     if (proto === "http") {
-      return deny("https_required");
+      return withPeer(deny("https_required"));
     }
     if (proto !== "https") {
-      return deny("forwarded_headers_invalid");
+      return withPeer(deny("forwarded_headers_invalid"));
     }
 
     const expectedOrigin = originFor("https", host, 443);
@@ -525,38 +563,38 @@ export function classifyAccess(input: AccessInput): EntryDecision {
 
     const xfh = stringHeader(headers, "x-forwarded-host");
     if (xfh !== null) {
-      if (xfh.includes(",")) return deny("forwarded_headers_invalid");
+      if (xfh.includes(",")) return withPeer(deny("forwarded_headers_invalid"));
       const parsedXfh = parseHostHeader(xfh);
       if (parsedXfh === null || originFor("https", parsedXfh, 443) !== expectedOrigin) {
-        return deny("forwarded_headers_invalid");
+        return withPeer(deny("forwarded_headers_invalid"));
       }
     }
 
     const xfPort = stringHeader(headers, "x-forwarded-port");
     if (xfPort !== null) {
       if (!/^[1-9][0-9]{0,4}$/.test(xfPort.trim())) {
-        return deny("forwarded_headers_invalid");
+        return withPeer(deny("forwarded_headers_invalid"));
       }
       if (Number.parseInt(xfPort.trim(), 10) !== expectedPort) {
-        return deny("forwarded_headers_invalid");
+        return withPeer(deny("forwarded_headers_invalid"));
       }
     }
 
     let clientAddress: string | null = null;
     const xff = stringHeader(headers, "x-forwarded-for");
     if (xff !== null) {
-      if (xff.includes(",")) return deny("forwarded_headers_invalid");
+      if (xff.includes(",")) return withPeer(deny("forwarded_headers_invalid"));
       const normalized = normalizeAddress(xff.trim());
-      if (normalized === null) return deny("forwarded_headers_invalid");
+      if (normalized === null) return withPeer(deny("forwarded_headers_invalid"));
       clientAddress = normalized;
     }
     const realIp = stringHeader(headers, "x-real-ip");
     if (realIp !== null) {
-      if (realIp.includes(",")) return deny("forwarded_headers_invalid");
+      if (realIp.includes(",")) return withPeer(deny("forwarded_headers_invalid"));
       const normalized = normalizeAddress(realIp.trim());
-      if (normalized === null) return deny("forwarded_headers_invalid");
+      if (normalized === null) return withPeer(deny("forwarded_headers_invalid"));
       if (clientAddress !== null && clientAddress !== normalized) {
-        return deny("forwarded_headers_invalid");
+        return withPeer(deny("forwarded_headers_invalid"));
       }
       clientAddress ??= normalized;
     }
@@ -564,10 +602,10 @@ export function classifyAccess(input: AccessInput): EntryDecision {
     const forwarded = stringHeader(headers, "forwarded");
     if (forwarded !== null) {
       const checked = validSingleForwardedHeader(forwarded, expectedOrigin, expectedPort);
-      if (!checked.ok) return deny("forwarded_headers_invalid");
+      if (!checked.ok) return withPeer(deny("forwarded_headers_invalid"));
       if (checked.forAddress !== null) {
         if (clientAddress !== null && clientAddress !== checked.forAddress) {
-          return deny("forwarded_headers_invalid");
+          return withPeer(deny("forwarded_headers_invalid"));
         }
         clientAddress ??= checked.forAddress;
       }
@@ -584,74 +622,79 @@ export function classifyAccess(input: AccessInput): EntryDecision {
         : "https-candidate";
     const originCheck = checkOrigin(originRaw, expectedOrigin, requireOrigin);
     if (!originCheck.ok) {
-      return deny("origin_invalid", {
-        kind,
-        origin: expectedOrigin,
-        hostname: host.hostname,
-        originMatches: originCheck.matches,
-        requestOrigin: originCheck.requestOrigin,
-        clientAddress,
-        proxyTrusted: true,
-      });
+      return withPeer(
+        deny("origin_invalid", {
+          kind,
+          origin: expectedOrigin,
+          hostname: host.hostname,
+          originMatches: originCheck.matches,
+          requestOrigin: originCheck.requestOrigin,
+          clientAddress,
+          proxyTrusted: true,
+        }),
+      );
     }
 
-    const passkeyAllowed = !isIpHostname(host.hostname);
-    const capabilities = !passkeyAllowed
-      ? { ...NO_CAPABILITIES }
-      : isConfirmed
-        ? CONFIRMED_HTTPS_CAPABILITIES
-        : isDisabled
-          ? NO_CAPABILITIES
-          : CANDIDATE_HTTPS_CAPABILITIES;
-    return allow(
-      kind,
-      expectedOrigin,
-      host.hostname,
-      { ...capabilities },
-      originCheck.matches,
-      originCheck.requestOrigin,
-      { clientAddress, proxyTrusted: true },
+    const capabilities = isConfirmed
+      ? CONFIRMED_HTTPS_CAPABILITIES
+      : isDisabled
+        ? NO_CAPABILITIES
+        : CANDIDATE_HTTPS_CAPABILITIES;
+    return withPeer(
+      allow(
+        kind,
+        expectedOrigin,
+        host.hostname,
+        { ...capabilities },
+        originCheck.matches,
+        originCheck.requestOrigin,
+        { clientAddress, proxyTrusted: true },
+      ),
     );
   }
 
   if (isLoopbackAddress(peer) && isLoopbackAddress(local)) {
-    if (input.protocol !== "http") return deny("https_required");
-    if (!isLoopbackHostname(host.hostname)) return deny("host_not_allowed");
+    if (input.protocol !== "http") return withPeer(deny("https_required"));
+    if (!isLoopbackHostname(host.hostname)) return withPeer(deny("host_not_allowed"));
     const effectivePort = host.port ?? 80;
-    if (effectivePort !== input.listenPort) return deny("port_mismatch");
+    if (effectivePort !== input.listenPort) return withPeer(deny("port_mismatch"));
     const expectedOrigin = originFor("http", host, 80);
     const originCheck = checkOrigin(originRaw, expectedOrigin, requireOrigin);
     if (!originCheck.ok) {
-      return deny("origin_invalid", {
-        kind: host.hostname === "localhost" ? "localhost" : "loopback-ip",
-        origin: expectedOrigin,
-        hostname: host.hostname,
-        originMatches: originCheck.matches,
-        requestOrigin: originCheck.requestOrigin,
-      });
+      return withPeer(
+        deny("origin_invalid", {
+          kind: host.hostname === "localhost" ? "localhost" : "loopback-ip",
+          origin: expectedOrigin,
+          hostname: host.hostname,
+          originMatches: originCheck.matches,
+          requestOrigin: originCheck.requestOrigin,
+        }),
+      );
     }
     const kind: AccessKind = host.hostname === "localhost" ? "localhost" : "loopback-ip";
-    return allow(
-      kind,
-      expectedOrigin,
-      host.hostname,
-      kind === "localhost" ? { ...LOCALHOST_CAPABILITIES } : { ...NO_CAPABILITIES },
-      originCheck.matches,
-      originCheck.requestOrigin,
+    return withPeer(
+      allow(
+        kind,
+        expectedOrigin,
+        host.hostname,
+        kind === "localhost" ? { ...LOCALHOST_CAPABILITIES } : { ...NO_CAPABILITIES },
+        originCheck.matches,
+        originCheck.requestOrigin,
+      ),
     );
   }
 
   if (isLoopbackAddress(peer)) {
-    return deny("host_not_allowed");
+    return withPeer(deny("host_not_allowed"));
   }
 
   if (!isRfc1918Address(peer) || !isRfc1918Address(local)) {
-    if (input.protocol !== "https") return deny("https_required");
-    return deny("host_not_allowed");
+    if (input.protocol !== "https") return withPeer(deny("https_required"));
+    return withPeer(deny("host_not_allowed"));
   }
 
   if (isLoopbackListenHost(input.listenHost)) {
-    return deny("host_not_allowed");
+    return withPeer(deny("host_not_allowed"));
   }
 
   const listenAddress = normalizeAddress(input.listenHost);
@@ -662,36 +705,58 @@ export function classifyAccess(input: AccessInput): EntryDecision {
     listenAddress !== "::" &&
     listenAddress !== local
   ) {
-    return deny("listener_invalid");
+    return withPeer(deny("listener_invalid"));
   }
-  if (input.protocol !== "http") return deny("https_required");
+  if (input.protocol !== "http") return withPeer(deny("https_required"));
 
   if (!isIPv4(host.hostname) || normalizeAddress(host.hostname) !== local) {
-    return deny("host_not_allowed");
+    return withPeer(deny("host_not_allowed"));
   }
   const effectivePort = host.port ?? 80;
-  if (effectivePort !== input.listenPort) return deny("port_mismatch");
+  if (effectivePort !== input.listenPort) return withPeer(deny("port_mismatch"));
 
   const expectedOrigin = originFor("http", host, 80);
   const originCheck = checkOrigin(originRaw, expectedOrigin, requireOrigin);
   if (!originCheck.ok) {
-    return deny("origin_invalid", {
-      kind: "lan-http",
-      origin: expectedOrigin,
-      hostname: host.hostname,
-      originMatches: originCheck.matches,
-      requestOrigin: originCheck.requestOrigin,
-    });
+    return withPeer(
+      deny("origin_invalid", {
+        kind: "lan-http",
+        origin: expectedOrigin,
+        hostname: host.hostname,
+        originMatches: originCheck.matches,
+        requestOrigin: originCheck.requestOrigin,
+      }),
+    );
   }
 
-  return allow(
-    "lan-http",
-    expectedOrigin,
-    host.hostname,
-    { ...NO_CAPABILITIES },
-    originCheck.matches,
-    originCheck.requestOrigin,
+  return withPeer(
+    allow(
+      "lan-http",
+      expectedOrigin,
+      host.hostname,
+      { ...NO_CAPABILITIES },
+      originCheck.matches,
+      originCheck.requestOrigin,
+    ),
   );
+}
+
+export function rateLimitAddress(
+  decision: Pick<EntryDecision, "kind" | "peerAddress" | "clientAddress">,
+): string {
+  const forwarded =
+    decision.kind === "https" ||
+    decision.kind === "https-candidate" ||
+    decision.kind === "https-disabled";
+  if (
+    forwarded &&
+    decision.peerAddress !== null &&
+    isLoopbackAddress(decision.peerAddress) &&
+    decision.clientAddress !== null
+  ) {
+    return decision.clientAddress;
+  }
+  return decision.peerAddress ?? decision.clientAddress ?? "unknown";
 }
 
 export interface OriginEntry {
