@@ -66,7 +66,7 @@
 | Q-114 | `RESOURCE_LOCKED` 的 Web 提示是否要显示阻塞原因与 `larness unlock`？ | 125 只做 CLI / `status` / `doctor`；Web 仍只显示通用「project is locked」 | 待定：需要把屏障原因纳入项目只读视图，或在错误 payload 增加 reason（契约变更） | [125 spec §3](../specs/125-lock-settlement/spec.md#3-非目标) |
 | Q-117 | `docs/contracts/rest-api.md` 的 `GET /api/system/info` 有文档但代码里没有该路由？ | 135 新增 `/api/system/host` 时发现该漂移：契约仍描述 `version` / `node` / `platform` / `arch` / `dataDir` / `initializedAt` / `uptimeMs`，`apps/server/src` 无 `system/info` 路由 | 待定：要么删除该契约段，要么按契约补实现（会新增指纹面，需评估） | [135 tasks](../specs/135-server-host-label/tasks.md)、[rest-api](contracts/rest-api.md) |
 | Q-118 | 优雅关闭完成后仍有第三方句柄让 Node 事件循环存活，具体来源未定位（PDF / canvas / 原生 worker？） | 136 以入口显式退出兜底；147 再对锁已释放后的残余 PID 自动强制终止；后续复现时用 inspector / `process.getActiveResourcesInfo()` 定位，不阻塞当前发布 | 退出可靠性、残留进程 | [136 spec](../specs/136-shutdown-exit/spec.md#13-开放问题)、[147 spec](../specs/147-stop-residual-process/spec.md#13-开放问题) |
-| Q-119 | Passkey 注册名是否提供自定义 / 重命名入口？同一实例的多条凭据（同实例两个浏览器）如何区分？ | 146 只做自动派生：`operator@<主机名 slug>-<实例短码>`；不提供 TUI / Web 改名，也不限制 `authentication/options` 的 `allowCredentials`（公开端点，填入本实例凭据会暴露凭据 ID 与数量） | 可读性、凭据 ID 暴露面 | [146 spec §13](../specs/146-passkey-instance-identity/spec.md#13-开放问题) |
+| Q-119 | Passkey 注册名是否提供自定义 / 重命名入口？同一实例的多条凭据（同实例两个浏览器）如何区分？ | [151](../specs/151-access-config/spec.md) 在 146 基础上增加域名标记，同一实例同一域名的多枚凭据仍用相同派生名。不提供 TUI / Web 改名，也不限制 `authentication/options` 的 `allowCredentials`（公开端点，填入本实例凭据会暴露凭据 ID 与数量） | 可读性、凭据 ID 暴露面 | [146 spec §13](../specs/146-passkey-instance-identity/spec.md#13-开放问题) |
 
 
 ## 已解决
@@ -126,7 +126,7 @@ Q-022（2026-11-03）：人类在阅读 M2-0 PoC 后明确开始 M2-1，G-PoC-M2
 |---|---|---|
 | Q-001 | V1 使用 Passkey / WebAuthn，不再签发长期设备 Token | [ADR-021](adr/ADR-021-passkey-v1.md) |
 | Q-020 | 2026-11-02 人类明确开始实现，G-Spec-TUI / ADR-027 通过，T0-1 → T0-2 → T0-3 先于 M2 | [ADR-027](adr/ADR-027-tui-screen-and-input.md) |
-| Q-019 | 初始约定为一个 canonical RP ID / Origin。151 实施后允许本机入口与一个本机确认的外部 HTTPS 来源并存 | [ADR-021](adr/ADR-021-passkey-v1.md)、[ADR-082](adr/ADR-082-management-access.md) |
+| Q-019 | 151 按实例与域名区分 Passkey，localhost 与多个本机批准的 HTTPS 来源并存，可单独停用，取消临时访问 | [ADR-021](adr/ADR-021-passkey-v1.md)、[ADR-082](adr/ADR-082-management-access.md)、[ADR-083](adr/ADR-083-domain-passkeys.md) |
 | Q-007 | 产品名与命名空间统一为 Larness；默认数据目录使用 Larness | [ADR-022](adr/ADR-022-product-name-larness.md) |
 
 ## 已确认（勿重复讨论）

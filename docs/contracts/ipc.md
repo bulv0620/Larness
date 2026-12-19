@@ -1,5 +1,7 @@
 # 本机 IPC 契约（TUI ↔ Server）
 
+> 151 首轮实现待修订。按[新访问契约](management-access.md)验收，移除批准模式，新增本机域名列表与启停操作。下文涉及旧流程的细节随对应任务替换。
+
 > 状态：M0 基线。本机受 OS 权限保护的通道，不监听 TCP、不经公网、不经过 Fastify。
 > 客户端：`node app.js tui`、`node app.js status`、测试用 IPC 客户端。
 

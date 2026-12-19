@@ -1,12 +1,12 @@
 # 151 实施计划
 
-按 [spec](spec.md)、[ADR-082](../../docs/adr/ADR-082-management-access.md) 和[契约](../../docs/contracts/management-access.md)执行。每步先用旧实现证明失败，逐项提交，前一项未完成不启动下一项。
+[规格](spec.md) 和[访问契约](../../docs/contracts/management-access.md) 已按 [ADR-083](../../docs/adr/ADR-083-domain-passkeys.md) 修订。ACC-1～6 是已退回的首轮实现，保留两项配置与有效安全检查。按[任务表](tasks.md)逐项先红后绿，每项独立提交，未完成整体验收不得发布。
 
-1. **配置读取和写入分离。** 在 packages/shared/src/config.ts 区分可省略默认项的磁盘格式和完整运行时对象。复用 bootstrap/config.ts 的文件校验、环境覆盖、再次校验顺序。init/service.ts 与 init/recovery.ts 的正常写入、崩溃重放使用同一序列化规则，拒绝旧键并给出替换示例，不建旧格式适配器。删除旧环境覆盖和向导参数。过渡阶段继续保护原本机入口，新来源接线完成前保持关闭。
-2. **管理入口的统一判定。** 在 Server security 层集中规范化套接字、Host、外部协议、端口及 Origin，输出入口种类和允许的操作。区分「可发起配对」和「有资格认证」。先做纯判定与表驱动测试，再接入各路由。核对 app.ts 的 Fastify trustProxy、原始 socket 与 request.ip，避免用已经转发的 IP 证明代理可信。禁止候选来源直接填入全局 webAuthn。
-3. **持久化与升级。** 检查 db/schema.ts、迁移和 repositories，按需向前扩展 app_meta、device_requests、browser_sessions、webauthn_challenges、webauthn_credentials。复用已有 client_origin、设备关联和事务。只验证凭据归属与项目保留所需的最小旧库样例，不做历史版本矩阵。另测全新库、数据损坏、并发冲突与失败回滚。绑定变更只在事务提交后通知在线连接。
-4. **原子接线。** 在 security/guard.ts、security/transport.ts、api/bootstrap.ts、api/pairing.ts、pairing/service.ts、ipc、tui、auth/sessions.ts、webauthn、ws/server.ts 和 dev-web 共享请求级入口。Web 端更新配对、注册、登录、重连和风险提示。新入口若无法完成全部授权校验则保持关闭。审查重启后加载、会话轮询、凭据筛选、Cookie 清理、WS/HMR 的长连接失效。
-5. **浏览器和交付。** 检查非安全上下文下 crypto.randomUUID 等调用，必要时用 crypto.getRandomValues 生成标准 UUID，禁止弱随机数或模拟浏览器安全上下文。检查 WebSocket 地址、TUI 向导、dev supervisor、CLI、状态、doctor、安装与反代示例。用户动作反馈按[统一消息反馈](../../docs/architecture/ui-feedback.md)处理。记录真实界面和终端结果。
+1. **先修复已有阻塞。** ACC-7～9 覆盖真正的普通 HTTP 与升级路由、旧绑定完整性和 URL 默认端口。后续替换单域名存储时保留旧库读取测试。ACC-10 的旧私网成功路径已取消，失败记录保留，测试责任移到 ACC-16。
+2. **取消临时会话。** ACC-11 同步收紧前后端、IPC 和 TUI。沿用原注册配对通道，旧临时授权立即不可用。IP 导航只到提示页，测试不可退化为仅隐藏按钮。候选来源尚未接入新事务时保持关闭。
+3. **按来源登记。** ACC-12 先建立来源集合和逐来源版本、迁移及回滚测试，暂不对外开放新来源。ACC-13 把批准、配对码兑换、注册完成拆成三次有条件的状态变更，只有最后一步允许新增来源与会话。接通本机停用、重新启用、撤销和在线失效。验证 A 与 B 并行时互不改写。
+4. **按实例和 RP 登录。** ACC-14 统一 bootstrap、WebAuthn 和注册名。复用 146 的 user.id。ACC-15 用服务端状态驱动单个登录页，保留手输配对码。先显示可执行的下一步，只有明确点击才创建申请或调用系统认证器。交互反馈遵守[统一消息反馈](../../docs/architecture/ui-feedback.md)。
+5. **独立交接。** ACC-16 做真实 Server、TLS、TUI、两个浏览器环境、WS/HMR 与终端联测。新浏览器不得复制站点状态，使用同一测试认证器或等价的虚拟凭据夹具完成独立断言。真实 iPhone 显示和系统跨设备流程单列证据，未实测必须注明。
 
 ## 风险与回滚
 

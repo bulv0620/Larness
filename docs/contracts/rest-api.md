@@ -1,5 +1,7 @@
 # REST API 契约
 
+> 151 首轮实现待修订。按[新访问契约](management-access.md)验收，只保留注册用配对与 Passkey 会话，域名在注册验证成功时启用。下文涉及旧流程的细节随对应任务替换。
+
 > 现行 REST 契约覆盖 M0–M5 与 M6 之后的发布后切片。按阶段追加的条款与兼容入口在对应章节注明。
 > Base URL：默认监听 `127.0.0.1:3210`；浏览器来源由[管理面访问契约](management-access.md)统一判定（localhost / 回环 IP、私网 HTTP、同机回环 HTTPS 反代及本机确认的外部 HTTPS 域名）。Vite 是 dev 的内部受管前端，不改变 API 来源；见 [入口契约](runtime-entry.md)。所有业务接口前缀 `/api`。
 

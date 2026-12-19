@@ -1,5 +1,7 @@
 # 安全模型
 
+> 151 待实施变更见 [ADR-083](../adr/ADR-083-domain-passkeys.md) 和[访问契约](../contracts/management-access.md)。取消临时授权，注册由本机批准，凭据按实例和 RP 验证，多个 HTTPS 来源可独立停用。下文旧流程随实现更新。
+
 > 状态：已冻结（v1.0）· 配套：[CONSTITUTION.md](../../CONSTITUTION.md)、[REST 契约](../contracts/rest-api.md)、[ADR-021](../adr/ADR-021-passkey-v1.md)、[M0 spec](../../specs/010-foundation/spec.md)
 
 ## 1. 身份与信任边界

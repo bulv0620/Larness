@@ -1,5 +1,7 @@
 # TUI 页面与输入契约
 
+> 151 首轮实现待修订。按[新访问契约](management-access.md)验收，配对仅用于注册，保留手输码，增加域名单独停用与重新启用。下文涉及旧流程的细节随对应任务替换。
+
 > 状态：accepted（2026-11-02 人类指令开始实现）；T0-1～T0-3 已实施，2026-11-02 人类验收通过。配套 specs/016-tui-experience/spec.md、ADR-027。IPC protocolVersion=1，传输和权限继续以 ipc.md 为准。
 
 ## 页面结构

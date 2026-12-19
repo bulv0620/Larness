@@ -1,5 +1,7 @@
 # 运行入口与开发前端转发契约
 
+> 151 首轮实现待修订。按[新访问契约](management-access.md)验收，IP 仅作提示，localhost 与多个独立批准的 HTTPS 来源并存。下文涉及旧流程的细节随对应任务替换。
+
 > 状态：accepted（2026-11-02 人类指令开始实现）；配套 [ADR-028](../adr/ADR-028-unified-dev-entry.md) / [017 spec](../../specs/017-unified-entry/spec.md)。U0-1～U0-3 已完成，同目录模式切换见 [验收记录](../../specs/017-unified-entry/acceptance.md)。
 
 ## 1. 地址和配置

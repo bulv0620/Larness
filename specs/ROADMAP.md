@@ -1432,9 +1432,9 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：CLI 与锁测试 113 项、整仓检查、构建和 macOS 双 PM2 实例验证通过。见[验收记录](150-pm2-cli/tasks.md#验收记录)。
 
-### 2026-12-19 管理面只配置 host 和 port（151）
+### 2026-12-19 管理面只配 host 和 port，按域名使用 Passkey（151）
 
-[规格](151-access-config/spec.md) 首轮独立验收退回，下一项为 ACC-7。按 [ADR-082](../docs/adr/ADR-082-management-access.md) 收敛访问配置，私网明文只允许临时配对，反代域名通过本机配对确认。先读[契约](../docs/contracts/management-access.md)，逐项执行。
+[规格](151-access-config/spec.md) 首轮独立验收退回，下一项为 ACC-7。按 [ADR-083](../docs/adr/ADR-083-domain-passkeys.md) 同步调整注册和登录，保留手输配对码，取消临时访问，多个 HTTPS 域名可独立启停。先读[契约](../docs/contracts/management-access.md)，逐项执行。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1447,6 +1447,12 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ACC-7 | [收窄鉴权例外并补齐拒绝审计](151-access-config/tasks.md#首轮返工) | ACC-6 | `todo` |
 | ACC-8 | [拒绝缺少有效版本的外部来源绑定](151-access-config/tasks.md#首轮返工) | ACC-7 | `todo` |
 | ACC-9 | [统一 localhost 默认端口的来源格式](151-access-config/tasks.md#首轮返工) | ACC-8 | `todo` |
-| ACC-10 | [核实私网终端回显并重新交接](151-access-config/tasks.md#首轮返工) | ACC-9 | `todo` |
+| ACC-10 | [核实私网终端回显并重新交接](151-access-config/tasks.md#首轮返工) | ACC-9 | `dropped` |
+| ACC-11 | [取消临时授权并关闭 IP 登录](151-access-config/tasks.md#域名与注册) | ACC-9 | `todo` |
+| ACC-12 | [迁移到按来源登记和独立版本](151-access-config/tasks.md#域名与注册) | ACC-11 | `todo` |
+| ACC-13 | [接通域名注册、停用和在线失效](151-access-config/tasks.md#域名与注册) | ACC-12 | `todo` |
+| ACC-14 | [按实例和 RP 登录并标记注册名](151-access-config/tasks.md#域名与注册) | ACC-13 | `todo` |
+| ACC-15 | [统一注册与登录界面](151-access-config/tasks.md#域名与注册) | ACC-14 | `todo` |
+| ACC-16 | [多域名与跨浏览器联测并交接](151-access-config/tasks.md#域名与注册) | ACC-15 | `todo` |
 
-**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1–A11、整仓检查、构建、认证与生产 E2E。候选 b8ba317 未通过。ACC-7～10 完成后重新验收，期间不得标记 done、发布或打 tag。
+**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1～A17、整仓检查、构建、认证与生产 E2E。候选 b8ba317 未通过。ACC-10 原私网终端场景按新决策调整为私网拒绝与 HTTPS 终端验证，转入 ACC-16。完成 ACC-7～9 和 ACC-11～16 后重新验收，期间不得标记切片 done、发布或打 tag。
