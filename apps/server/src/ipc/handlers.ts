@@ -10,6 +10,7 @@ import type { Database } from "../db/client.js";
 import { AccessOriginError, getOriginBindingState } from "../db/repositories/access-origins.js";
 import { appendAudit, listRecentAudit } from "../db/repositories/audit.js";
 import { listActivePasskeySessions } from "../db/repositories/browser-sessions.js";
+import { listAllCredentials } from "../db/repositories/webauthn-credentials.js";
 import { countOnlineSessions, countPendingPairings } from "../db/stats.js";
 import { runDoctor } from "../doctor.js";
 import { applyInit, InitError } from "../init/service.js";
@@ -21,6 +22,7 @@ import {
   type PairingErrorCode,
 } from "../pairing/service.js";
 import { listAccessOriginsForIpc, setAccessOriginEnabled } from "../security/access-admin.js";
+import { shortMarkers } from "../security/record-markers.js";
 import {
   listActiveSessionsForIpc,
   revokeActiveSessionForIpc,
@@ -250,6 +252,9 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
       case "devices.list": {
         parseParams(EmptyParamsSchema, request.params);
         const activeSessions = listActivePasskeySessions(deps.db, now(), IDLE_TTL_MINUTES);
+        const markers = shortMarkers(
+          listAllCredentials(deps.db).map((credential) => credential.id),
+        );
         const activeByDevice = new Map<string, number>();
         for (const session of activeSessions) {
           if (session.deviceId === null) continue;
@@ -264,6 +269,7 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
             revokedAt: device.revokedAt,
             credentials: credentials.map((credential) => ({
               id: credential.id,
+              marker: markers.get(credential.id) ?? credential.id.slice(0, 8),
               rpId: credential.rpId,
               type: "passkey",
               backupEligible: credential.backupEligible,

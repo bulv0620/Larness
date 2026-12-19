@@ -68,6 +68,7 @@ export const DevicesSchema = z.object({
       credentials: z.array(
         z.object({
           id: z.string(),
+          marker: z.string(),
           rpId: z.string().nullable(),
           type: z.string(),
           backupEligible: z.boolean(),
@@ -89,6 +90,7 @@ export const SessionItemSchema = z.object({
   browser: z.string().nullable(),
   system: z.string().nullable(),
   credentialId: z.string().nullable(),
+  credentialMarker: z.string().nullable(),
   status: z.literal("active"),
   createdAt: z.number(),
   lastSeenAt: z.number(),

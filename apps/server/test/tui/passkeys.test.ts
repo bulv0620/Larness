@@ -67,6 +67,7 @@ function longDevicesResponse(reverse = false) {
         credentials: [
           credential({
             id: `cred_${code}_00000000-0000-0000-0000-000000000000`,
+            marker: `cred_${code}`,
             rpId: `work${code}.example.test`,
             createdAt: 1,
             lastUsedAt: null,
@@ -83,6 +84,7 @@ const A = "https://a.example.test";
 function credential(overrides: Partial<FixtureCredential> = {}): FixtureCredential {
   return {
     id: "cred_aaaa1111-1111-1111-1111-111111111111",
+    marker: "cred_aaaa1",
     rpId: A,
     type: "passkey",
     backupEligible: true,
@@ -97,6 +99,7 @@ function credential(overrides: Partial<FixtureCredential> = {}): FixtureCredenti
 
 interface FixtureCredential {
   id: string;
+  marker: string;
   rpId: string;
   type: string;
   backupEligible: boolean;
@@ -136,6 +139,7 @@ function devicesResponse(): { devices: FixtureDevice[] } {
         credentials: [
           credential({
             id: "cred_aaaa2222-2222-2222-2222-222222222222",
+            marker: "cred_aaaa2",
             createdAt: Date.parse("2026-12-02T10:00:00.000Z"),
             lastUsedAt: null,
             activeSessionCount: 0,
@@ -299,7 +303,7 @@ describe("TUI Passkey management", () => {
     });
     const run = runPasskeysPage({ terminal: f.terminal, client: { request } });
     try {
-      await vi.waitFor(() => expect(f.latest()).toContain("cred_aaa"));
+      await vi.waitFor(() => expect(f.latest()).toContain("cred_aaaa1"));
       f.send("\r");
       await vi.waitFor(() => expect(f.latest()).toContain("Passkey 详情"));
       expect(f.latest()).toContain("最后一枚");
@@ -331,7 +335,7 @@ describe("TUI Passkey management", () => {
     const request = vi.fn(async () => response);
     const run = runPasskeysPage({ terminal: f.terminal, client: { request } });
     try {
-      await vi.waitFor(() => expect(f.latest()).toContain("cred_aaa"));
+      await vi.waitFor(() => expect(f.latest()).toContain("cred_aaaa1"));
       expect(f.latest()).toContain(`${A} · 已撤销 · 会话 0`);
       f.send("\r");
       await vi.waitFor(() => expect(f.latest()).toContain("Passkey 详情"));
@@ -432,6 +436,54 @@ describe("TUI Passkey management", () => {
       await run;
     } finally {
       f.terminal.close();
+    }
+  });
+
+  it("reports the committed active session count from the revoke response", async () => {
+    const f = fixture();
+    const single = devicesResponse();
+    single.devices = [single.devices[0]];
+    single.devices[0].credentials[0].activeSessionCount = 1;
+    let revoked = false;
+    const request = vi.fn(async (method: string) => {
+      if (method === "devices.list") {
+        if (revoked) {
+          single.devices[0].revokedAt = 5000;
+          single.devices[0].credentials[0].revokedAt = 5000;
+          single.devices[0].credentials[0].activeSessionCount = 0;
+        }
+        return single;
+      }
+      if (method === "devices.revoke") {
+        revoked = true;
+        return { ok: true, revokedCredentials: 1, revokedSessions: 2 };
+      }
+      throw new Error(`unexpected ${method}`);
+    });
+    const run = runPasskeysPage({ terminal: f.terminal, client: { request } });
+    try {
+      await vi.waitFor(() => expect(f.latest()).toContain("cred_aaaa1"));
+      f.send("\r");
+      await vi.waitFor(() => expect(f.latest()).toContain("Passkey 详情"));
+      expect(f.latest()).toContain("有效登录会话数：1");
+      f.send("\r");
+      await vi.waitFor(() => expect(f.latest()).toContain("撤销 Passkey 确认"));
+      expect(f.latest()).toContain("受影响有效会话：1");
+      f.send("\x1b[B\r");
+      await vi.waitFor(() =>
+        expect(f.latest()).toContain("已撤销 Passkey cred_aaaa1：结束 2 个会话"),
+      );
+      await vi.waitFor(() => expect(f.latest()).toContain("状态：已撤销"));
+      expect(f.latest()).toContain("有效登录会话数：0");
+      f.send("\x1b");
+      await vi.waitFor(() => expect(f.latest()).toContain("Larness · Passkey 管理"));
+      f.send("\x1b");
+      await run;
+    } finally {
+      f.terminal.close();
+      await run.catch((error: unknown) => {
+        if (!(error instanceof TerminalInterrupted)) throw error;
+      });
     }
   });
 
@@ -553,6 +605,7 @@ describe("TUI Passkey management", () => {
           credentials: [
             credential({
               id: "cred_long_1234",
+              marker: "cred_lon",
               rpId: long,
               createdAt: 1,
               lastUsedAt: null,

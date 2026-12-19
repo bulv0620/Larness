@@ -1,6 +1,6 @@
 /**
  * Short display markers for internal record ids. Each marker starts at a short
- * prefix and expands only when it collides with another visible record.
+ * prefix and expands only when it collides with another record in the same set.
  */
 export function shortMarkers(ids: Iterable<string>, minimum = 8): Map<string, string> {
   const unique = Array.from(new Set(ids));

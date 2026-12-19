@@ -8,6 +8,7 @@ import {
 } from "../db/repositories/browser-sessions.js";
 import { listAllCredentials } from "../db/repositories/webauthn-credentials.js";
 import { immediateTransaction } from "../db/transaction.js";
+import { shortMarkers } from "./record-markers.js";
 import { summarizeUserAgent, type UserAgentSummary } from "./session-display.js";
 import { emitSessionRevoked } from "./session-events.js";
 
@@ -27,6 +28,7 @@ export interface SessionListItem extends UserAgentSummary {
   kind: "passkey";
   origin: string | null;
   credentialId: string | null;
+  credentialMarker: string | null;
   status: "active";
   createdAt: number;
   lastSeenAt: number;
@@ -39,8 +41,10 @@ export function listActiveSessionsForIpc(
   now: number,
   idleTtlMinutes: number,
 ): SessionListItem[] {
+  const credentials = listAllCredentials(db);
+  const markers = shortMarkers(credentials.map((credential) => credential.id));
   const credentialsByDevice = new Map<string, string[]>();
-  for (const credential of listAllCredentials(db)) {
+  for (const credential of credentials) {
     const records = credentialsByDevice.get(credential.deviceId) ?? [];
     records.push(credential.id);
     credentialsByDevice.set(credential.deviceId, records);
@@ -50,6 +54,8 @@ export function listActiveSessionsForIpc(
     const records =
       session.deviceId === null ? undefined : credentialsByDevice.get(session.deviceId);
     const summary = summarizeUserAgent(session.userAgent);
+    const credentialId =
+      records !== undefined && records.length === 1 ? (records[0] ?? null) : null;
     return {
       id: session.id,
       deviceId: session.deviceId,
@@ -57,7 +63,9 @@ export function listActiveSessionsForIpc(
       origin: session.origin,
       browser: summary.browser,
       system: summary.system,
-      credentialId: records !== undefined && records.length === 1 ? (records[0] ?? null) : null,
+      credentialId,
+      credentialMarker:
+        credentialId === null ? null : (markers.get(credentialId) ?? credentialId.slice(0, 8)),
       status: "active",
       createdAt: session.createdAt,
       lastSeenAt: session.lastSeenAt,

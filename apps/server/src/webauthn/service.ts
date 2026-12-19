@@ -1,4 +1,9 @@
-import { type AppConfig, SESSION_TTL_MINUTES, type WebAuthnRuntime } from "@larness/shared";
+import {
+  type AppConfig,
+  IDLE_TTL_MINUTES,
+  SESSION_TTL_MINUTES,
+  type WebAuthnRuntime,
+} from "@larness/shared";
 import {
   type AuthenticationResponseJSON,
   generateAuthenticationOptions,
@@ -10,7 +15,7 @@ import {
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { csrfTokenFor } from "../auth/csrf.js";
 import { isInitialized } from "../auth/initialized.js";
-import { issueSession } from "../auth/sessions.js";
+import { isActivePasskeySession, issueSession } from "../auth/sessions.js";
 import { generateOpaqueToken, hashToken } from "../auth/tokens.js";
 import type { Database, DbExecutor } from "../db/client.js";
 import {
@@ -19,7 +24,7 @@ import {
   getOriginBindingState,
 } from "../db/repositories/access-origins.js";
 import { appendAudit } from "../db/repositories/audit.js";
-import { revokeDeviceSessions } from "../db/repositories/browser-sessions.js";
+import { listSessionsByDevice, revokeDeviceSessions } from "../db/repositories/browser-sessions.js";
 import {
   expireIncompleteRequestsByOrigin,
   getDeviceRequestByEnrollmentTokenHash,
@@ -769,7 +774,12 @@ export function revokeDevice(
       if (!revokeCredential(tx, credential.id, now)) {
         throw new DeviceAdminError("CONFLICT", "credential record is already revoked");
       }
-      const revokedSessions = revokeDeviceSessions(tx, device.id, now);
+      // Count only sessions that are still valid at commit time while still revoking
+      // every historical unrevoked row associated with this registration record.
+      const revokedSessions = listSessionsByDevice(tx, device.id).filter((session) =>
+        isActivePasskeySession(session, now, IDLE_TTL_MINUTES),
+      ).length;
+      revokeDeviceSessions(tx, device.id, now);
       revokeTrustedDevice(tx, device.id, now);
 
       appendAudit(tx, {

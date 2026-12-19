@@ -63,6 +63,7 @@ function session(overrides: Record<string, unknown> = {}) {
     browser: "Chrome 141",
     system: "macOS",
     credentialId: "cred_aaaa1111-1111-1111-1111-111111111111",
+    credentialMarker: "cred_aaaa1",
     status: "active",
     createdAt: Date.parse("2026-12-19T08:00:00.000Z"),
     lastSeenAt: Date.parse("2026-12-19T08:10:00.000Z"),
@@ -101,6 +102,7 @@ function longSessionsResponse(reverse = false) {
         browser: "Chrome 141",
         system: "macOS",
         credentialId: `cred_${code}_00000000-0000-0000-0000-000000000000`,
+        credentialMarker: `cred_${code}`,
         createdAt: Date.parse("2026-12-19T08:00:00.000Z"),
         lastSeenAt: Date.parse("2026-12-19T08:10:00.000Z"),
       });
@@ -132,7 +134,36 @@ describe("TUI login session management", () => {
       await vi.waitFor(() => expect(f.latest()).toContain("bs_aaaa1"));
       expect(f.latest()).toContain("bs_aaaa2");
       expect(f.latest()).toContain(`${A} · Chrome 141 / macOS`);
-      expect(f.latest()).toContain("cred_aaa");
+      expect(f.latest()).toContain("cred_aaaa1");
+      f.send("\x1b");
+      await run;
+    } finally {
+      f.terminal.close();
+    }
+  });
+
+  it("uses the server-provided credential marker without re-shortening an active subset", async () => {
+    const f = fixture();
+    const request = vi.fn(async () => ({
+      sessions: [
+        session({
+          credentialId: "cred_aaaa1",
+          credentialMarker: "cred_aaaa1",
+        }),
+      ],
+    }));
+    const run = runSessionsPage({ terminal: f.terminal, client: { request } });
+    try {
+      await vi.waitFor(() => expect(f.latest()).toContain("bs_aaaa1"));
+      const labels = screenLines(f.latest()).filter((line) => line.includes("Chrome 141 / macOS"));
+      expect(labels).toHaveLength(1);
+      expect(labels[0]).toMatch(/· cred_aaaa1$/);
+      expect(labels[0]).not.toMatch(/· cred_aaa$/);
+      f.send("\r");
+      await vi.waitFor(() => expect(f.latest()).toContain("登录会话详情"));
+      expect(f.latest()).toContain("关联 Passkey：cred_aaaa1");
+      f.send("\x1b");
+      await vi.waitFor(() => expect(f.latest()).toContain("Larness · 登录会话管理"));
       f.send("\x1b");
       await run;
     } finally {
@@ -153,6 +184,7 @@ describe("TUI login session management", () => {
             browser: null,
             system: null,
             credentialId: null,
+            credentialMarker: null,
           }),
           session({
             id: "bs_aaaa2222-2222-2222-2222-222222222222",
@@ -210,7 +242,7 @@ describe("TUI login session management", () => {
       expect(f.latest()).toContain(`访问来源：${A}`);
       expect(f.latest()).toContain("浏览器：Chrome 141");
       expect(f.latest()).toContain("系统：macOS");
-      expect(f.latest()).toContain("关联 Passkey：cred_aaa");
+      expect(f.latest()).toContain("关联 Passkey：cred_aaaa1");
       expect(f.latest()).toContain("状态：有效");
       expect(f.latest()).toContain("登录时间：");
       expect(f.latest()).toContain("最近活动：");

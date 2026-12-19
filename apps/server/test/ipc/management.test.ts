@@ -3,7 +3,10 @@ import { startServer } from "../../src/bootstrap/start.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { createBrowserSession, revokeSession } from "../../src/db/repositories/browser-sessions.js";
 import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
-import { createWebAuthnCredential } from "../../src/db/repositories/webauthn-credentials.js";
+import {
+  createWebAuthnCredential,
+  revokeCredential,
+} from "../../src/db/repositories/webauthn-credentials.js";
 import { connectIpc } from "../../src/ipc/client.js";
 import { sessionEvents } from "../../src/security/session-events.js";
 import { createLogSink, getFreePort, withTempDir } from "../helpers.js";
@@ -34,6 +37,7 @@ type SessionList = {
     browser: string | null;
     system: string | null;
     credentialId: string | null;
+    credentialMarker: string | null;
     status: string;
     createdAt: number;
     lastSeenAt: number;
@@ -61,6 +65,7 @@ type DeviceList = {
     revokedAt: number | null;
     credentials: Array<{
       id: string;
+      marker: string;
       rpId: string | null;
       type: string;
       backupEligible: boolean;
@@ -216,6 +221,7 @@ describe("IPC passkey and browser session management", () => {
           browser: null,
           system: null,
           credentialId: null,
+          credentialMarker: null,
           status: "active",
         });
         const listedIds = sessions.sessions.map((item) => item.id);
@@ -281,6 +287,85 @@ describe("IPC passkey and browser session management", () => {
         expect(serialized).not.toContain("raw-secret-credential");
         expect(serialized).not.toContain("hash-a1");
         expect(serialized).not.toContain(sessionA1.tokenHash ?? "hash-a1");
+      } finally {
+        client.close();
+        await running.shutdown("test");
+      }
+    });
+  });
+
+  it("uses consistent credential markers across passkey and session listings", async () => {
+    await withTempDir(async (dir) => {
+      const { running, client, origin } = await setup(dir);
+      try {
+        const now = Date.now();
+        const deviceA = createTrustedDevice(running.db, { label: "MacBook", createdAt: now });
+        const credentialA = createWebAuthnCredential(running.db, {
+          deviceId: deviceA.id,
+          credentialId: "raw-marker-credential-a",
+          publicKey: "key-marker-a",
+          rpId: "localhost",
+          createdAt: now,
+        });
+        const deviceB = createTrustedDevice(running.db, { label: "MacBook", createdAt: now });
+        const credentialB = createWebAuthnCredential(running.db, {
+          deviceId: deviceB.id,
+          credentialId: "raw-marker-credential-b",
+          publicKey: "key-marker-b",
+          rpId: "localhost",
+          createdAt: now,
+        });
+        const deviceC = createTrustedDevice(running.db, { label: "MacBook", createdAt: now });
+        const credentialC = createWebAuthnCredential(running.db, {
+          deviceId: deviceC.id,
+          credentialId: "raw-marker-credential-c",
+          publicKey: "key-marker-c",
+          rpId: "localhost",
+          createdAt: now,
+        });
+        running.sqlite
+          .prepare("UPDATE webauthn_credentials SET id = ? WHERE id = ?")
+          .run("cred_aaaa1", credentialA.id);
+        running.sqlite
+          .prepare("UPDATE webauthn_credentials SET id = ? WHERE id = ?")
+          .run("cred_aaaa2", credentialB.id);
+        running.sqlite
+          .prepare("UPDATE webauthn_credentials SET id = ? WHERE id = ?")
+          .run("cred_aaaa3", credentialC.id);
+        revokeCredential(running.db, "cred_aaaa3", now);
+
+        // Only the first credential has an active session. Both pages still need to
+        // show the same collision-expanded marker computed over all credentials.
+        const sessionA = createBrowserSession(running.db, {
+          tokenHash: "hash-marker-a",
+          kind: "passkey",
+          deviceId: deviceA.id,
+          origin,
+          userAgent: CHROME_MAC,
+          createdAt: now,
+          expiresAt: now + 3_600_000,
+        });
+
+        const devices = (await client.request("devices.list")) as DeviceList;
+        const markers = new Map(
+          devices.devices.flatMap((device) =>
+            device.credentials.map((credential) => [credential.id, credential.marker] as const),
+          ),
+        );
+        expect(markers.get("cred_aaaa1")).toBe("cred_aaaa1");
+        expect(markers.get("cred_aaaa2")).toBe("cred_aaaa2");
+        expect(markers.get("cred_aaaa3")).toBe("cred_aaaa3");
+
+        const sessions = (await client.request("sessions.list")) as SessionList;
+        expect(sessions.sessions).toHaveLength(1);
+        expect(sessions.sessions[0]).toMatchObject({
+          id: sessionA.id,
+          credentialId: "cred_aaaa1",
+          credentialMarker: "cred_aaaa1",
+        });
+        expect(JSON.stringify({ devices, sessions })).not.toContain("raw-marker-credential");
+        expect(JSON.stringify({ devices, sessions })).not.toContain("key-marker");
+        expect(JSON.stringify({ devices, sessions })).not.toContain("hash-marker");
       } finally {
         client.close();
         await running.shutdown("test");
@@ -417,6 +502,9 @@ describe("IPC passkey and browser session management", () => {
         );
         expect(
           sessions.sessions.find((item) => item.id === ambiguousSession.id)?.credentialId,
+        ).toBeNull();
+        expect(
+          sessions.sessions.find((item) => item.id === ambiguousSession.id)?.credentialMarker,
         ).toBeNull();
         const devices = (await client.request("devices.list")) as DeviceList;
         expect(

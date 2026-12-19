@@ -387,7 +387,7 @@ def main():
                         session.send(b"s")
                         session.wait("Larness · 登录会话管理", start)
                         session.wait("bs_bbbb2", start)
-                        session.wait("cred_aaa", start)
+                        session.wait("cred_aaaa2", start)
                         session.wait("Firefox 142 / Linux", start)
                         session.record("sessions-list-100x30")
                         start = len(session.read())

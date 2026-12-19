@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { IpcClient } from "../ipc/client.js";
 import { IpcClientError } from "../ipc/client.js";
-import { shortMarkers } from "./markers.js";
+import { shortMarkers } from "../security/record-markers.js";
 import { disconnected, displayError } from "./page-error.js";
 import { OkSchema, SessionsSchema } from "./schemas.js";
 import { bodyLines, clipLine } from "./screen.js";
@@ -20,7 +20,6 @@ class SessionsPage {
   private view: View = "list";
   private sessions: SessionRow[] = [];
   private sessionMarkers = new Map<string, string>();
-  private credentialMarkers = new Map<string, string>();
   private selectedId: string | null = null;
   private selected = 0;
   private confirmed = false;
@@ -45,11 +44,6 @@ class SessionsPage {
 
   private sessionMarker(id: string): string {
     return this.sessionMarkers.get(id) ?? id.slice(0, 8);
-  }
-
-  private credentialMarker(id: string | null): string | null {
-    if (id === null) return null;
-    return this.credentialMarkers.get(id) ?? id.slice(0, 8);
   }
 
   private failure(error: unknown, write = false): string {
@@ -82,9 +76,6 @@ class SessionsPage {
         const previousId = this.selectedId;
         this.sessions = SessionsSchema.parse(value).sessions;
         this.sessionMarkers = shortMarkers(this.sessions.map((item) => item.id));
-        this.credentialMarkers = shortMarkers(
-          this.sessions.flatMap((item) => (item.credentialId === null ? [] : [item.credentialId])),
-        );
         const previousIndex =
           previousId === null ? -1 : this.sessions.findIndex((item) => item.id === previousId);
         this.selected =
@@ -164,13 +155,12 @@ class SessionsPage {
   }
 
   private content(): { title: string; body: string[]; footer: string } {
-    const credentialText = (id: string | null) => this.credentialMarker(id) ?? "关联凭据未知";
     if (this.view === "list") {
       const labels = this.sessions.map(
         (session) =>
           `${this.sessionMarker(session.id)} · ${session.origin ?? "未知来源"} · ${
             session.browser ?? "未知浏览器"
-          } / ${session.system ?? "未知系统"} · ${credentialText(session.credentialId)}`,
+          } / ${session.system ?? "未知系统"} · ${session.credentialMarker ?? "关联凭据未知"}`,
       );
       return {
         title: "登录会话管理",
@@ -202,7 +192,7 @@ class SessionsPage {
           "确认踢出此会话？",
           `目标：${origin} · ${marker}`,
           `浏览器/系统：${session?.browser ?? "未知浏览器"} / ${session?.system ?? "未知系统"}`,
-          `关联 Passkey：${session === undefined ? "未知" : (this.credentialMarker(session.credentialId) ?? "未知")}`,
+          `关联 Passkey：${session === undefined ? "未知" : (session.credentialMarker ?? "未知")}`,
           "仅影响所选会话；不会撤销 Passkey 或影响其他会话，之后仍可用原 Passkey 重新登录。",
           "",
           `${this.confirmed ? "  " : "› "}取消`,
@@ -222,9 +212,7 @@ class SessionsPage {
         `访问来源：${origin}`,
         `浏览器：${session?.browser ?? "未知浏览器"}`,
         `系统：${session?.system ?? "未知系统"}`,
-        `关联 Passkey：${
-          session === undefined ? "未知" : (this.credentialMarker(session.credentialId) ?? "未知")
-        }`,
+        `关联 Passkey：${session === undefined ? "未知" : (session.credentialMarker ?? "未知")}`,
         `状态：${session === undefined ? "未找到" : "有效"}`,
         `登录时间：${session === undefined ? "未知" : time(session.createdAt)}`,
         `最近活动：${session === undefined ? "未知" : time(session.lastSeenAt)}`,

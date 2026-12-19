@@ -6,9 +6,9 @@
 
 ## 当前进行中
 
-- **ACC-19**（151 第二轮返工，分支 `task/151-access-config`，开始 2026-12-19）：统一 Passkey 与登录会话两页的凭据短标记（跨页唯一对应同前缀凭据），撤销 Passkey 结果按事务提交时实际结束的有效会话统计，保留历史行撤销；同步 IPC/TUI 契约并补测过期、已撤销及确认期间新增会话。计划改动 `apps/server/src/ipc/handlers.ts`、`security/session-admin.ts`、`tui/{passkeys,sessions,markers}.ts`、`webauthn/service.ts` 与相关测试/契约。
+- **ACC-20**（151 第二轮返工，分支 `task/151-access-config`，开始 2026-12-19）：按任务表命令串行验证，重做第二轮退回场景（登录并发、三页长列表、跨页凭据标记与有效会话计数），刷新脱敏证据，更新验收交接、状态与路线图，待独立复验；不发布、不打 tag。计划改动 `specs/151-access-config/{tasks,acceptance}.md`、`specs/ROADMAP.md`、`STATUS.md` 与脱敏证据。
 
-151 返工进度：ACC-17～18 已收口；按任务表继续 ACC-19～20，不发布、不打 tag。
+151 返工进度：ACC-17～19 已收口；按任务表继续 ACC-20 后重新交接独立验收，不发布、不打 tag。
 
 ## 阻塞与待确认
 

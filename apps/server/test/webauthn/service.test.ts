@@ -12,7 +12,7 @@ import {
 } from "../../src/db/repositories/access-origins.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { createAuthSettings } from "../../src/db/repositories/auth-settings.js";
-import { revokeSession } from "../../src/db/repositories/browser-sessions.js";
+import { createBrowserSession, revokeSession } from "../../src/db/repositories/browser-sessions.js";
 import { getDeviceRequestById } from "../../src/db/repositories/device-requests.js";
 import { ensureInstanceId, getMeta } from "../../src/db/repositories/meta.js";
 import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
@@ -841,6 +841,96 @@ describe("WebAuthn authentication and revocation", () => {
             (row) => row.action === "device.revoke_denied",
           ),
         ).toHaveLength(1);
+      } finally {
+        harness.opened.close();
+      }
+    });
+  });
+
+  it("counts only active sessions when revoking while still revoking historical rows", async () => {
+    await withTempDir(async (dir) => {
+      const harness = await setup(dir);
+      try {
+        const { session } = await register(harness);
+        const record = listDevices(harness.options).find(
+          (item) => item.device.id === session.deviceId,
+        )?.credentials[0];
+        expect(record).toBeDefined();
+
+        // A session added while the operator was confirming is counted and revoked.
+        const lateActive = createBrowserSession(harness.opened.db, {
+          tokenHash: "hash-late-active",
+          kind: "passkey",
+          deviceId: session.deviceId,
+          origin: ORIGIN,
+          createdAt: NOW,
+          expiresAt: NOW + 3_600_000,
+        });
+        const idle = createBrowserSession(harness.opened.db, {
+          tokenHash: "hash-idle",
+          kind: "passkey",
+          deviceId: session.deviceId,
+          origin: ORIGIN,
+          createdAt: NOW - 31 * 60_000,
+          expiresAt: NOW + 3_600_000,
+        });
+        const absolutelyExpired = createBrowserSession(harness.opened.db, {
+          tokenHash: "hash-expired",
+          kind: "passkey",
+          deviceId: session.deviceId,
+          origin: ORIGIN,
+          createdAt: NOW,
+          expiresAt: NOW,
+        });
+        harness.opened.sqlite
+          .prepare(
+            "INSERT INTO browser_sessions (id, device_id, token_hash, kind, origin, created_at, last_seen_at, expires_at, revoked_at) VALUES (?, ?, ?, 'once', ?, ?, ?, ?, NULL)",
+          )
+          .run(
+            "bs_once_historical",
+            session.deviceId,
+            "hash-once",
+            ORIGIN,
+            NOW,
+            NOW,
+            NOW + 3_600_000,
+          );
+        const alreadyRevoked = createBrowserSession(harness.opened.db, {
+          tokenHash: "hash-revoked",
+          kind: "passkey",
+          deviceId: session.deviceId,
+          origin: ORIGIN,
+          createdAt: NOW,
+          expiresAt: NOW + 3_600_000,
+        });
+        revokeSession(harness.opened.db, alreadyRevoked.id, NOW - 5);
+
+        const result = revokeDevice(harness.options, {
+          deviceId: session.deviceId,
+          credentialId: record?.id ?? "",
+        });
+        expect(result).toEqual({ revokedCredentials: 1, revokedSessions: 2 });
+
+        const rows = harness.opened.sqlite
+          .prepare("SELECT id, revoked_at FROM browser_sessions")
+          .all() as Array<{ id: string; revoked_at: number | null }>;
+        const revokedAt = new Map(rows.map((row) => [row.id, row.revoked_at]));
+        expect(revokedAt.get(session.sessionId)).toBe(NOW);
+        expect(revokedAt.get(lateActive.id)).toBe(NOW);
+        expect(revokedAt.get(idle.id)).toBe(NOW);
+        expect(revokedAt.get(absolutelyExpired.id)).toBe(NOW);
+        expect(revokedAt.get("bs_once_historical")).toBe(NOW);
+        expect(revokedAt.get(alreadyRevoked.id)).toBe(NOW - 5);
+
+        const audit = listRecentAudit(harness.opened.db, 50).find(
+          (row) => row.action === "device.revoked" && row.decision === "allow",
+        );
+        expect(audit).toBeDefined();
+        expect(JSON.parse(audit?.detailsJson ?? "{}")).toMatchObject({
+          credentialRecordId: record?.id,
+          revokedCredentials: 1,
+          revokedSessions: 2,
+        });
       } finally {
         harness.opened.close();
       }

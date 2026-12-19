@@ -476,6 +476,7 @@ async function runManagementSequence(
               browser: z.string().nullable(),
               system: z.string().nullable(),
               credentialId: z.string().nullable(),
+              credentialMarker: z.string().nullable(),
               status: z.string(),
             }),
           ),
@@ -494,6 +495,7 @@ async function runManagementSequence(
               credentials: z.array(
                 z.object({
                   id: z.string(),
+                  marker: z.string(),
                   rpId: z.string().nullable(),
                   activeSessionCount: z.number(),
                   revokedAt: z.number().nullable(),
@@ -519,6 +521,8 @@ async function runManagementSequence(
           /^Chrome \d+$/.test(item.browser ?? "") &&
           item.system === "macOS" &&
           item.credentialId === credential?.id &&
+          item.credentialMarker === credential?.marker &&
+          item.credentialMarker !== null &&
           item.status === "active",
       ),
       "session listing did not report origin/browser/credential",

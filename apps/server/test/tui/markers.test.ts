@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shortMarkers } from "../../src/tui/markers.js";
+import { shortMarkers } from "../../src/security/record-markers.js";
 
 describe("TUI internal record markers", () => {
   it("uses short prefixes and expands colliding records until unique", () => {

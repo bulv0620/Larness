@@ -1,7 +1,6 @@
 import type { z } from "zod";
 import type { IpcClient } from "../ipc/client.js";
 import { IpcClientError } from "../ipc/client.js";
-import { shortMarkers } from "./markers.js";
 import { disconnected, displayError } from "./page-error.js";
 import { DevicesSchema, RevokeSchema } from "./schemas.js";
 import { bodyLines, clipLine } from "./screen.js";
@@ -13,6 +12,7 @@ type CredentialEntry = DeviceEntry["credentials"][number];
 interface PasskeyRow {
   credentialId: string;
   deviceId: string;
+  marker: string;
   label: string;
   rpId: string | null;
   createdAt: number;
@@ -34,6 +34,7 @@ function flattenCredentials(devices: DeviceEntry[]): PasskeyRow[] {
     device.credentials.map((credential: CredentialEntry) => ({
       credentialId: credential.id,
       deviceId: device.id,
+      marker: credential.marker,
       label: device.label,
       rpId: credential.rpId,
       createdAt: credential.createdAt,
@@ -52,7 +53,6 @@ type View = "list" | "detail" | "confirm";
 class PasskeysPage {
   private view: View = "list";
   private rows: PasskeyRow[] = [];
-  private markers = new Map<string, string>();
   private selectedId: string | null = null;
   private selected = 0;
   private confirmed = false;
@@ -73,10 +73,6 @@ class PasskeysPage {
 
   private get row(): PasskeyRow | undefined {
     return this.rows.find((item) => item.credentialId === this.selectedId);
-  }
-
-  private marker(id: string): string {
-    return this.markers.get(id) ?? id.slice(0, 8);
   }
 
   private isLastActive(row: PasskeyRow): boolean {
@@ -121,7 +117,6 @@ class PasskeysPage {
         if (generation !== this.generation) return;
         const previousId = this.selectedId;
         this.rows = flattenCredentials(DevicesSchema.parse(value).devices);
-        this.markers = shortMarkers(this.rows.map((row) => row.credentialId));
         const previousIndex =
           previousId === null ? -1 : this.rows.findIndex((row) => row.credentialId === previousId);
         this.selected =
@@ -157,7 +152,7 @@ class PasskeysPage {
     this.error = "";
     this.result = "";
     this.terminal.blockInput(true);
-    const marker = this.marker(row.credentialId);
+    const marker = row.marker;
     this.render();
     void this.client
       .request("devices.revoke", {
@@ -207,7 +202,7 @@ class PasskeysPage {
     if (this.view === "list") {
       const labels = this.rows.map(
         (row) =>
-          `${this.marker(row.credentialId)} · ${row.rpId ?? "未知域名"} · ${
+          `${row.marker} · ${row.rpId ?? "未知域名"} · ${
             row.revoked ? "已撤销" : "有效"
           } · 会话 ${row.activeSessionCount}`,
       );
@@ -232,7 +227,7 @@ class PasskeysPage {
       };
     }
     const row = this.row;
-    const marker = row === undefined ? "未找到" : this.marker(row.credentialId);
+    const marker = row?.marker ?? "未找到";
     const domain = row?.rpId ?? "未知域名";
     if (this.view === "confirm") {
       return {

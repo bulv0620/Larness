@@ -43,7 +43,7 @@ ACTIVE → REVOKED
 - 首次注册验证成功事务内才启用候选来源（独立版本 1）、创建设备 / credential / 会话并标记申请 redeemed；失败整体回滚。已有启用来源再次注册只新增凭据/设备，不改变来源版本。旧 `allow_once` / `trust` 决策与 `once` 会话类型已移除，旧 `once` 行在 REST、WS 与 HMR 一律无效。
 - 不签发长期设备 Token / Cookie；不存在 refresh token。
 - 每个外部 HTTPS 来源独立启用与版本（`access_origins`）。本机 TUI 的 `access.setEnabled` CAS 停用来源时，在同一事务吊销该来源全部会话、过期在途注册申请/enrollment 并消费挑战，提交后立刻关闭对应业务 WS 与 HMR；其他来源和 localhost 不受影响。重新启用递增版本、保留凭据但旧会话不复活。已停用来源在入口分类为 `https-disabled`，能力全假，仅公开壳与最小 bootstrap。
-- TUI 撤销凭据 / 浏览器会话按管理操作契约执行：`devices.revoke` 必须同时提供 `deviceId` 与内部凭据记录 `credentialId`，事务校验存在、唯一 1:1 关联且未撤销（歧义或已撤销拒绝），只作废选中凭据、其注册记录与全部关联会话并在提交后断开关联 WebSocket/HMR；`sessions.revoke` 只接收浏览器会话行 ID，事务复核当前有效后仅撤销该会话行并关闭其全部标签页连接。两者均写脱敏审计（成功与拒绝区分动作，不含原始 WebAuthn credential ID、令牌、Cookie 或 UA 原文），失败回滚不发事件。
+- TUI 撤销凭据 / 浏览器会话按管理操作契约执行：`devices.revoke` 必须同时提供 `deviceId` 与内部凭据记录 `credentialId`，事务校验存在、唯一 1:1 关联且未撤销（歧义或已撤销拒绝），只作废选中凭据、其注册记录与全部关联会话并在提交后断开关联 WebSocket/HMR；`sessions.revoke` 只接收浏览器会话行 ID，事务复核当前有效后仅撤销该会话行并关闭其全部标签页连接。两者均写脱敏审计（成功与拒绝区分动作，不含原始 WebAuthn credential ID、令牌、Cookie 或 UA 原文），失败回滚不发事件。撤销 Passkey 仍使全部未撤销历史会话行失效，但 `revokedSessions` 只统计事务提交时仍有效的 passkey 会话；两页凭据短标记由 IPC 按全部内部凭据记录（含已撤销）统一扩展并返回，禁止按当前有效会话子集重算。
 
 ### 2.3 会话、Cookie 与 Passkey 登录
 

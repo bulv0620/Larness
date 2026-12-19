@@ -23,8 +23,8 @@
 | ACC-16 | 多域名与跨浏览器联测并交接 | ACC-15a | `done` |
 | ACC-17 | 登录提交时复核来源与凭据状态 | ACC-16 | `done` |
 | ACC-18 | 修复三个 TUI 长列表的选择跟随 | ACC-17 | `done` |
-| ACC-19 | 统一跨页凭据标识和有效会话计数 | ACC-18 | `in_progress` |
-| ACC-20 | 重新交接并独立复验 | ACC-19 | `todo` |
+| ACC-19 | 统一跨页凭据标识和有效会话计数 | ACC-18 | `done` |
+| ACC-20 | 重新交接并独立复验 | ACC-19 | `in_progress` |
 
 ## 第二轮返工
 
@@ -236,3 +236,11 @@ ACC-20 重新跑完整命令表和[验收表](acceptance.md)的网络场景。�
 - 绿：`pnpm --filter @larness/server exec vitest run test/tui/passkeys.test.ts test/tui/sessions.test.ts test/tui/domains.test.ts test/tui/terminal.test.ts` 4 文件 26 项通过；新增真实 PTY `long-lists` 场景（30 项 Passkey / 登录会话 / 访问域名，100×30 与 80×24 切换、滚动到第 21 与第 30 条、详情打开同一条、确认默认取消）通过；`pnpm --filter @larness/server build` 通过；`pnpm test:tui:pty` 18 场景全部 PASS；`pnpm check` 退出 0（Biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件 227 通过 + 5 跳过 / 1350 通过 + 15 跳过）。复跑过程记录：首次全量 `m2-poc` watcher 超时 1 项，单文件复跑 4/4 后整仓复跑通过；另一次全量 Web 并行运行既有 `FileTreePanel.test.tsx` happy-dom worker SIGABRT，复跑通过（与独立验收记录的已知环境抖动一致）。
 - 覆盖：三个页面渲染时改用实际换行后的 `bodyLines` 查找唯一 `› ` 选中行并据此滚动（不再把未选中行的两个前导空格当作定位行，长地址换行也能定位）；`TerminalSession` 非小尺寸 resize 后通知页面重绘（保留小尺寸输入暂停语义），页面收到更新后重新计算列表偏移；首尾钳制、刷新按稳定 ID 保持选择、从详情返回与 80×24↔100×30 缩放后选中项唯一可见，确认页仍默认取消。真实 PTY 新增 `long-lists` 回归（原 17 场景 + 1）。
 - 未跑项：auth / prod E2E、smoke、Windows / Ubuntu（ACC-20 串行复跑完整门禁）；下一项 ACC-19。
+
+### ACC-19 统一跨页凭据标识和有效会话计数
+
+- 提交：`fix(tui): align credential markers and effective revocation counts (ACC-19)`。
+- 测试顺序偏差：标记与计数实现和对应测试同批完成，未单独保留红阶段输出；旧行为由第二轮独立复核证据 [scroll-s.txt / counts.txt](evidence/review-2/counts.txt) 记录（会话页将 `cred_aaaa1` 按有效子集缩短为 `cred_aaa`，确认页 1 个有效会话而结果提示结束 3 个）。
+- 绿：`pnpm --filter @larness/server exec vitest run test/ipc/management.test.ts test/webauthn/service.test.ts test/tui/passkeys.test.ts test/tui/sessions.test.ts test/tui/domains.test.ts test/tui/markers.test.ts test/api/webauthn.test.ts test/security/session-display.test.ts` 8 文件 57 项通过；`pnpm --filter @larness/server build` 通过；`pnpm test:tui:pty` 18 场景全部 PASS（管理场景随新标记更新 `cred_aaaa2`）；`pnpm check` 退出 0（Biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件 227 通过 + 5 跳过 / 1354 通过 + 15 跳过）。首次检查类型错误 `createBrowserSession` 不接受旧 `once` 类型，改为显式历史行 SQL 夹具后通过；另一次 `m2-poc` watcher 超时 1 项单文件复跑 4/4 后整仓复跑通过。
+- 覆盖：`shortMarkers` 移至 `security/record-markers.ts`，IPC `devices.list` credentials[] 返回 `marker`、`sessions.list` 返回 `credentialMarker`，两者按全部内部凭据记录（含已撤销）统一冲突扩展，TUI 直接展示服务端标识不再按当前会话子集重算；IPC 新测试强制同前缀 `cred_aaaa1` / `cred_aaaa2` / `cred_aaaa3`（仅第一枚有有效会话，第三枚已撤销）断言两页都展示 `cred_aaaa1` 等完整可对应标记且不泄露原始 credential ID / 公钥 / token hash；TUI 会话页测试断言单条有效会话仍显示服务端 `cred_aaaa1` 而不是 `cred_aaa`。`devices.revoke` 在事务内先统计当前有效 passkey 会话数（与列表/概览同一 `isActivePasskeySession(now, 30 分钟空闲)` 判定），再保留原 `revokeDeviceSessions` 对该注册记录全部未撤销历史行的失效处理；服务测试覆盖空闲过期、绝对过期、旧 `once`、已撤销行（保留原 `revokedAt`）、确认期间新增会话（计入并撤销），断言返回与成功审计 `revokedSessions` 只统计 2 个有效会话而所有历史行均已失效；TUI Passkey 页测试断言确认页快照 1 个会话、结果按服务端返回值显示结束 2 个并刷新为 0。同步 `docs/contracts/{ipc,tui,management-access,data-model}.md` 与 `docs/architecture/security.md`。
+- 未跑项：完整 auth / prod E2E、smoke、Windows / Ubuntu（留 ACC-20 完整命令表）；下一项 ACC-20。
