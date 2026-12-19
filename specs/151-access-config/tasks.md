@@ -1,6 +1,6 @@
 # 151 工作 Agent 任务表
 
-入口为 [spec](spec.md) → [plan](plan.md) → 本表 → [ADR-083](../../docs/adr/ADR-083-domain-passkeys.md) 和[访问契约](../../docs/contracts/management-access.md)。按仓库 [AGENTS.md](../../AGENTS.md) 先登记、先写失败测试、逐项验收并提交。每次只取首个依赖已完成的 todo。第二轮交接已退回，先读[独立复核](acceptance.md#第二轮独立复核)，从 ACC-17 开始。
+入口为 [spec](spec.md) → [plan](plan.md) → 本表 → [ADR-083](../../docs/adr/ADR-083-domain-passkeys.md) 和[访问契约](../../docs/contracts/management-access.md)。按仓库 [AGENTS.md](../../AGENTS.md) 先登记、先写失败测试、逐项验收并提交。每次只取首个依赖已完成的 todo。2026-12-19 [第三轮独立验收通过](acceptance.md#第三轮独立验收)。ACC-10 已撤销，其余任务均完成，当前无待办。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
@@ -25,6 +25,10 @@
 | ACC-18 | 修复三个 TUI 长列表的选择跟随 | ACC-17 | `done` |
 | ACC-19 | 统一跨页凭据标识和有效会话计数 | ACC-18 | `done` |
 | ACC-20 | 重新交接并独立复验 | ACC-19 | `done` |
+
+## 独立验收结论
+
+2026-12-19，候选 `1592e0a` 通过 macOS 范围复验。登录并发、长列表、跨页标记与有效会话计数退回项已关闭。生产 E2E 首跑文件树滚动断言失败，原命令完整重跑通过，原因未定位。真机范围和全部结果见[验收表](acceptance.md#第三轮独立验收)。未发布或打 tag。
 
 ## 第二轮返工
 

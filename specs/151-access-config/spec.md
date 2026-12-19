@@ -2,7 +2,7 @@
 id: 151-access-config
 title: 管理面只配 host 和 port，按域名使用 Passkey
 milestone: 发布后
-status: ready
+status: done
 depends_on: [017-unified-entry, 112-lifecycle-commands, 146-passkey-instance-identity]
 owners: [human]
 created: 2026-12-19
@@ -10,6 +10,8 @@ updated: 2026-12-19
 ---
 
 # 151 管理面只配 host 和 port，按域名使用 Passkey
+
+> 2026-12-19 [第三轮独立验收通过](acceptance.md#第三轮独立验收)。验收范围和未跑项见记录。
 
 2026-12-19 首轮退回后，用户将登录与注册收敛到同一切片。两项配置沿用 [ADR-082](../../docs/adr/ADR-082-management-access.md)，身份与来源以 [ADR-083](../../docs/adr/ADR-083-domain-passkeys.md) 和[访问契约](../../docs/contracts/management-access.md)为准。首轮验收材料只作历史记录。
 

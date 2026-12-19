@@ -1434,7 +1434,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 ### 2026-12-19 管理面只配 host 和 port，按域名使用 Passkey（151）
 
-[规格](151-access-config/spec.md) 第二轮独立验收退回后已完成 ACC-17～ACC-20 返工并重新交接独立验收；按 [ADR-083](../docs/adr/ADR-083-domain-passkeys.md) 同步调整注册和登录，保留手输配对码，取消临时访问，多个 HTTPS 域名可独立启停。先读[契约](../docs/contracts/management-access.md)，逐项执行。
+[规格](151-access-config/spec.md) 已于 2026-12-19 通过 macOS 范围独立验收。按 [ADR-083](../docs/adr/ADR-083-domain-passkeys.md) 取消临时访问，注册须手输配对码，多个 HTTPS 域名可独立启停。TUI 分开管理 Passkey 和登录会话。见[契约](../docs/contracts/management-access.md)。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1460,4 +1460,4 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ACC-19 | [统一跨页凭据标识和有效会话计数](151-access-config/tasks.md#第二轮返工) | ACC-18 | `done` |
 | ACC-20 | [重新交接并独立复验](151-access-config/tasks.md#第二轮返工) | ACC-19 | `done` |
 
-**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1～A20、整仓检查、构建、认证与生产 E2E。候选 b1fba69 第二轮复核退回；ACC-17～20 已返工并重新交接（候选为 ACC-20 交接提交，见[第二轮工作 Agent 交接（ACC-20）](151-access-config/acceptance.md#第二轮工作-agent-交接acc-20)），等待独立复验，期间不得标记切片 done、发布或打 tag。
+**门禁通过**　候选 `1592e0a` 的 A1～A20 已按 macOS 范围复验。文件树滚动用例首跑失败、完整复跑通过，实机限制与证据见[第三轮独立验收](151-access-config/acceptance.md#第三轮独立验收)。
