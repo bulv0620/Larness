@@ -487,13 +487,16 @@ const net = require("node:net");
 const dns = require("node:dns/promises");
 const https = require("node:https");
 (async () => {
-  let dnsBlocked = false;
+  let resolved = [];
   try {
-    await Promise.race([
-      dns.lookup("backend"),
+    resolved = await Promise.race([
+      dns.lookup("backend", { all: true }),
       new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500)),
     ]);
-  } catch { dnsBlocked = true; }
+  } catch {}
+  // An external DNS search/wildcard may map a single-label name to an unrelated IP;
+  // isolation requires that no returned address is the backend container address.
+  const dnsBackendLeaked = resolved.some((entry) => entry.address === process.env.BACKEND_IP);
   const directBlocked = await new Promise((resolve) => {
     let settled = false;
     const socket = net.connect({ host: process.env.BACKEND_IP, port: 3210 });
@@ -521,8 +524,8 @@ const https = require("node:https");
     request.on("error", () => resolve(null));
     request.end();
   });
-  console.log(JSON.stringify({ dnsBlocked, directBlocked, proxyStatus }));
-  process.exit(!dnsBlocked || !directBlocked || proxyStatus !== 200 ? 1 : 0);
+  console.log(JSON.stringify({ dnsBackendLeaked, directBlocked, proxyStatus }));
+  process.exit(dnsBackendLeaked || !directBlocked || proxyStatus !== 200 ? 1 : 0);
 })().catch((error) => { console.error(error.message); process.exit(1); });
 `,
     ],
@@ -530,11 +533,11 @@ const https = require("node:https");
   );
   const third = JSON.parse(thirdResult.trim().split("\n").at(-1));
   check(
-    third.dnsBlocked === true && third.directBlocked === true && third.proxyStatus === 200,
+    third.dnsBackendLeaked === false && third.directBlocked === true && third.proxyStatus === 200,
     "third network endpoint isolation check failed",
   );
   console.log(
-    "PASS caddy network isolation: proxy->backend reachable; third container on edge cannot resolve or connect to backend:3210 directly; backend has no published host port",
+    "PASS caddy network isolation: proxy->backend reachable; third container on edge cannot resolve the backend container address or connect to backend:3210 directly; backend has no published host port",
   );
 
   browser = await chromium.launch({

@@ -18,9 +18,9 @@ Larness 是运行在单台主机上的单工作空间 AI-first Web IDE：
 ```text
 Remote Browser A ─┐
 Remote Browser B ─┼── HTTPS reverse proxy / tunnel ──┐
-Local Browser ────┘                                  │
+Local Browser ────┘   (same-host / cross-host / container; deployer isolates backend port)
                                                      ▼
-                                        Fastify Web + Auth (127.0.0.1:3210)
+                                        Fastify Web + Auth (server.host:server.port, default 127.0.0.1:3210)
                                           REST /api + WebSocket /ws + 静态资源
                                                      │
                           ┌──────────────────────────┼──────────────────────────┐

@@ -1,6 +1,6 @@
 # 152 管理面反代入口契约
 
-[ADR-084](../adr/ADR-084-management-reverse-proxy.md) 已确认。本页是[切片 152](../../specs/152-reverse-proxy/spec.md)的目标契约。0.8.0 仍按 [151](management-access.md) 运行。本页只替换同机限定及受影响的地址处理，未提及的权限和错误路径沿用 151。
+[ADR-084](../adr/ADR-084-management-reverse-proxy.md) 已确认，本页自 [152](../../specs/152-reverse-proxy/spec.md) 起生效；0.8.0 及之前按 [151](management-access.md) 的历史同机规则运行。本页只替换同机限定及受影响的地址处理，未提及的权限和错误路径沿用 151。部署隔离、跨主机 / 容器实测证据与未测范围见 [152 验收表](../../specs/152-reverse-proxy/acceptance.md)。
 
 ## 边界
 

@@ -7,7 +7,7 @@
 | PRX-1 | 统一跨主机来源判定与限流 | ACC-20 | `done` |
 | PRX-2 | 验证注册、登录、REST 与长连接 | PRX-1 | `done` |
 | PRX-3 | 复现异机 Caddy 与容器访问 | PRX-2 | `done` |
-| PRX-4 | 同步部署文档并交接验收 | PRX-3 | `todo` |
+| PRX-4 | 同步部署文档并交接验收 | PRX-3 | `done` |
 
 ## PRX-1
 
@@ -37,8 +37,8 @@
 
 预计 0.5 天，覆盖 A1～A12。
 
-- [ ] 核对 README.md、docs/guides/install.md、docs/guides/reverse-proxy.md、docs/architecture/security.md、docs/contracts 下受影响的入口与权限说明。先检查端口隔离，再给出两项配置和最小 Caddy 示例。说明共享限流、升级保留数据、回退、HTTPS_REQUIRED 和来源不匹配排查。保留旧决定的历史原文。
-- [ ] 按文档复跑示例和全部门禁，逐项填入验收表。区分当前结果、未测项与环境限制。提交后交给独立验收，切片保持待验收，不打 tag、不发布。
+- [x] 核对 README.md、docs/guides/install.md、docs/guides/reverse-proxy.md、docs/architecture/security.md、docs/contracts 下受影响的入口与权限说明。先检查端口隔离，再给出两项配置和最小 Caddy 示例。说明共享限流、升级保留数据、回退、HTTPS_REQUIRED 和来源不匹配排查。保留旧决定的历史原文。
+- [x] 按文档复跑示例和全部门禁，逐项填入验收表。区分当前结果、未测项与环境限制。提交后交给独立验收，切片保持待验收，不打 tag、不发布。
 
 ## 串行验收命令
 
@@ -81,6 +81,14 @@ pnpm test:caddy
 ### PRX-3 复现异机 Caddy 与容器访问
 
 - 夹具扩展：`apps/server/scripts/unified-tls-fixture.ts` 增加 `targetHost` / `listenHost` / `listenPort` / `localAddress` 选项，保留同机默认行为；`apps/server/scripts/smoke-unified.ts` 新增 `runCrossHostTlsSequence`：以 `server.host=0.0.0.0`、私网 IPv4 上游和真实浏览器 / 虚拟认证器 / 附加 PTY TUI（node-pty）验证候选人页面与刷新不申请、TUI 详情显示外部来源与默认取消后一次批准、手输配对码、注册启用与 Secure Cookie、业务 WSS / 开发 HMR / 终端 `data-input-state=active` 后指定输出并关闭 / Monaco；退出附加 TUI 后用第二浏览器上下文复用原凭据登录，无新增申请或凭据；关闭并以相同端口启动替换 TLS 代理后原会话与 HMR / WSS 重连、第三浏览器上下文仍可用原凭据登录；退出仅撤销当前会话。通过 OS 连接表（`lsof`）断言后端实际接受非回环到非回环 IPv4 连接（证据输出脱敏为 `peer=non-loopback-ipv4 local=non-loopback-ipv4`）。
-- 真实 Caddy 脚本：新增 `scripts/verify-cross-host-caddy.mjs` 与根命令 `pnpm test:caddy`。前置条件为 Docker 守护进程运行、已执行 `pnpm build`、本机有 `openssl` 与 Playwright Chromium；脚本临时 `npm pack` 候选包，构建并运行 Linux `node:24-bookworm` 后端容器（两项配置 `0.0.0.0:3210`，不发布宿主端口）与独立 `caddy:2.11.9` 容器（后端私有网络 + 边缘网络，最小 `reverse_proxy` / 清理转发头规则与临时自签证书），第三容器仅在边缘网络；实测代理容器可达后端、第三容器无法解析或直连后端 IP:3210、后端 Linux `/proc/net/tcp` 显示与 Caddy 的非回环建立连接，真实 Chromium 经 Caddy 完成候选页面、一次本机 IPC 批准与手输配对码、注册、Secure Cookie、REST 与 WSS；脚本 finally 清理容器 / 网络 / 本次构建镜像 / 临时目录。脚本不改用户生产代理、防火墙、域名、数据目录或 PM2。
+- 真实 Caddy 脚本：新增 `scripts/verify-cross-host-caddy.mjs` 与根命令 `pnpm test:caddy`。前置条件为 Docker 守护进程运行、已执行 `pnpm build`、本机有 `openssl` 与 Playwright Chromium；脚本临时 `npm pack` 候选包，构建并运行 Linux `node:24-bookworm` 后端容器（两项配置 `0.0.0.0:3210`，不发布宿主端口）与独立 `caddy:2.11.9` 容器（后端私有网络 + 边缘网络，最小 `reverse_proxy` / 清理转发头规则与临时自签证书），第三容器仅在边缘网络；实测代理容器可达后端、第三容器无法将 `backend` 解析为后端容器地址或直连后端容器 IP:3210（PRX-4 复跑时修正脚本以兼容外部通配 DNS）、后端 Linux `/proc/net/tcp` 显示与 Caddy 的非回环建立连接，真实 Chromium 经 Caddy 完成候选页面、一次本机 IPC 批准与手输配对码、注册、Secure Cookie、REST 与 WSS；脚本 finally 清理容器 / 网络 / 本次构建镜像 / 临时目录。脚本不改用户生产代理、防火墙、域名、数据目录或 PM2。
 - 结果：`pnpm build` 退出 0；`pnpm test:smoke:unified` 退出 0（11 行 PASS，含新增跨主机阶段与原有同机 HTTPS / 双域名阶段）；`pnpm test:caddy` 退出 0（`PASS caddy ready`、`PASS caddy network isolation`、`PASS caddy Linux backend browser flow: CONNECTED peer=non-loopback-ipv4 local=non-loopback-ipv4`、`CLEANUP cross-host caddy resources removed`）；`pnpm test:tui:pty` 19 场景 PASS；`pnpm test:e2e:auth` 23 passed（4.3m）。
 - 偏差与未测：真实 Caddy 验证在 macOS arm64 的 Docker Desktop Linux 容器 / 隔离桥接网络完成，不是两台物理机或独立 Linux 主机；使用一次性自签证书与测试域名，未验证公网 DNS / 真实证书；Caddy 脚本审批走容器内本机 IPC，真实附加 TUI 批准与手输码由 smoke-unified 覆盖；未在 Windows / Ubuntu 实机复跑。证据见[验收表](acceptance.md#prx-3-真实-caddy-与跨主机验证)。
+
+### PRX-4 同步部署文档并交接验收
+
+- 文档核对与同步：重写 `docs/guides/reverse-proxy.md`，先说明端口隔离（防火墙 / 安全组 / 隔离网络 / 容器网络 / 加密链路，Larness 不验证），再给出 `server.host` / `server.port` 两项最小配置、最小 Caddy 示例与同机对照，并说明 nginx 示例、首次注册与来源登记、停用 / 启用 / 凭据、异机共享按 socket 对端限流、本机专用接口边界、`HTTPS_REQUIRED` / `ORIGIN_INVALID` / `UNAUTHENTICATED` / `CSRF_INVALID` / `RATE_LIMITED` 排错、从 0.8.0 升级保留数据与回退步骤。同步 `README.md`、`docs/guides/install.md`、`docs/architecture/{security,overview}.md`、`docs/contracts/{reverse-proxy,management-access,rest-api,runtime-entry,ws-events}.md`、`docs/known-limitations.md` 与 `docs/security/review.md`；`management-access.md` 末尾保留 0.8.0 原同机限定原文与历史指针，未修改 ADR-082 / 083 / 084。
+- 诊断文案：`apps/server/src/doctor.ts` 去除「requires a same-host HTTPS reverse proxy / temporary LAN pairing」，改为同机 / 跨主机 / 容器反代与非回环监听不误报，并明确 Larness 未验证部署网络隔离。红：`test/status.test.ts` 新增断言在旧文案上失败（`same-host`、`temporary LAN pairing`）；绿：`test/status.test.ts` 19/19。文档中两项最小配置用构建产物 `0.0.0.0:<临时端口>` 实测 `start` / `status` / `doctor` / `stop` 退出码均 0，输出 `Origins none (unregistered)` 与诊断非回环监听说明；最小 Caddyfile 片段经 `caddy:2.11.9` `caddy validate` 退出 0（仅空格缩进格式提示），真实端到端由 `pnpm test:caddy` 覆盖。nginx 本机不可用，仅静态核对未执行。
+- 门禁复跑（退出码均 0）：三组 Server 专项 21 文件 / 143 项，25 文件 / 218 项，8 文件 / 23 项；`pnpm check`（Biome 927 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 234 文件（229 通过 + 5 跳过）/ 1382 通过 + 15 跳过）；`pnpm build`；`pnpm test:smoke:init`（2 行 PASS）；`pnpm test:smoke:unified`（11 行 PASS）；`pnpm test:tui:pty`（19 场景 PASS）；`pnpm test:e2e:auth`（首跑 22/23，`m1.spec.ts` 页面 reload 后模块加载失败；单测复跑通过后原命令完整复跑 23 passed / 4.4m）；`pnpm test:e2e:prod`（23 passed / 2.9m）；`pnpm test:caddy`（修正后 3 行 PASS + `CLEANUP cross-host caddy resources removed`）。
+- 门禁发现与修复：`pnpm test:caddy` 首跑及复跑在隔离断言失败（`dnsBlocked:false, directBlocked:true, proxyStatus:200`），原因是宿主外部通配 DNS 将单标签 `backend` 解析到无关地址而非后端容器 IP；`scripts/verify-cross-host-caddy.mjs` 改为断言解析结果不包含真实后端容器地址，同时保留第三方直连后端 IP:3210 被阻断与经 Caddy 代理 200 的对照，复跑通过。
+- 交接与偏差：`specs/152-reverse-proxy/acceptance.md` 已逐项填写 A1～A12 工作 Agent 证据与候选环境 / 拓扑 / 门禁 / 失败复跑 / 未测项，独立复验列保持「待验」；spec 保持 `ready`，切片未标 done，不打 tag、不发布。未测：两台物理机 / 独立 Linux 主机 / 真实公网域名与证书、0.8.0 旧二进制升级或回退、Windows / Ubuntu 全套复跑、nginx 示例执行、Caddy 脚本中的真实 TUI 审批（真实 TUI 由 smoke-unified 覆盖）。

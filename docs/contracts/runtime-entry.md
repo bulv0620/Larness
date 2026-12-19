@@ -1,6 +1,8 @@
 # 运行入口与开发前端转发契约
 
 > 151 按[新访问契约](management-access.md)实施：IP 仅作提示，localhost 与多个独立批准、可单独停用的 HTTPS 来源并存；每个来源独立版本，停用来源仅公开提示页。
+>
+> 152 按[反代入口契约](reverse-proxy.md)取消同机回环必要条件：同机、跨主机与容器反代共用入口与来源规则；后端监听地址由部署者在网络层限制可达范围，Larness 不验证防火墙 / 网络隔离。
 
 > 状态：accepted（2026-11-02 人类指令开始实现）；配套 [ADR-028](../adr/ADR-028-unified-dev-entry.md) / [017 spec](../../specs/017-unified-entry/spec.md)。U0-1～U0-3 已完成，同目录模式切换见 [验收记录](../../specs/017-unified-entry/acceptance.md)。
 
@@ -8,7 +10,7 @@
 
 两种模式从同一个 dataDir 加载 config.json。访问配置只有 `server.host` 与 `server.port`（默认 127.0.0.1:3210），`LARNESS_HOST` / `LARNESS_PORT` 只覆盖运行值，不落盘；`LARNESS_PUBLIC_URL` 与旧键 `server.publicUrl`、`server.trustedProxies`、`auth`、`webauthn` 已移除，旧文件拒绝启动并给出两项配置示例。同一目录只能运行一个实例。
 
-浏览器入口由[管理面访问契约](management-access.md)和 Server 入口分类统一决定：本机 localhost、同机回环 HTTPS 反代及本机确认后的多个外部 HTTPS 域名（逐来源独立版本，可单独停用/重新启用）；回环 IP、私网 HTTP 与已停用来源仅显示公开提示页，不提供注册申请、登录或业务访问。内部 Vite 使用 OS 自动分配的 127.0.0.1 端口，不是 server.port 或配置持久化内容。无新的用户配置键/用户环境变量，无 IPC/业务 WS 版本变更；数据库前向扩展见[数据模型](data-model.md)。
+浏览器入口由[管理面访问契约](management-access.md)与[反代入口契约](reverse-proxy.md)及 Server 入口分类统一决定：本机 localhost、HTTPS 反代（同机、跨主机与容器共享规则）及本机确认后的多个外部 HTTPS 域名（逐来源独立版本，可单独停用/重新启用）；回环 IP、私网 HTTP 与已停用来源仅显示公开提示页，不提供注册申请、登录或业务访问。内部 Vite 使用 OS 自动分配的 127.0.0.1 端口，不是 server.port 或配置持久化内容。无新的用户配置键/用户环境变量，无 IPC/业务 WS 版本变更；数据库前向扩展见[数据模型](data-model.md)。非回环监听的可达范围由部署者通过网络隔离限制；Larness 不自动验证防火墙。
 
 旧配置不存在可自定义的 HTTP 来源地址，均按监听 host / port 派生本机入口；不会自动删除/重建数据或改写文件。已确认的 HTTPS 反代来源不要求外部端口与本机监听端口相同。
 
