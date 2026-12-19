@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { DbExecutor } from "../client.js";
 import { newId } from "../ids.js";
-import { type WebAuthnCredentialRow, webauthnCredentials } from "../schema.js";
+import { trustedDevices, type WebAuthnCredentialRow, webauthnCredentials } from "../schema.js";
 
 export interface CreateWebAuthnCredentialInput {
   deviceId: string;
@@ -54,8 +54,23 @@ export function getCredentialByCredentialId(
   );
 }
 
+function activeCredentialQuery(db: DbExecutor) {
+  return db
+    .select({ credential: webauthnCredentials })
+    .from(webauthnCredentials)
+    .innerJoin(trustedDevices, eq(webauthnCredentials.deviceId, trustedDevices.id));
+}
+
+const ACTIVE_CREDENTIAL_FILTER = and(
+  isNull(webauthnCredentials.revokedAt),
+  isNull(trustedDevices.revokedAt),
+);
+
 export function listActiveCredentials(db: DbExecutor): WebAuthnCredentialRow[] {
-  return db.select().from(webauthnCredentials).where(isNull(webauthnCredentials.revokedAt)).all();
+  return activeCredentialQuery(db)
+    .where(ACTIVE_CREDENTIAL_FILTER)
+    .all()
+    .map((row) => row.credential);
 }
 
 export function getActiveCredentialByDevice(
@@ -63,12 +78,10 @@ export function getActiveCredentialByDevice(
   deviceId: string,
 ): WebAuthnCredentialRow | null {
   return (
-    db
-      .select()
-      .from(webauthnCredentials)
-      .where(and(eq(webauthnCredentials.deviceId, deviceId), isNull(webauthnCredentials.revokedAt)))
+    activeCredentialQuery(db)
+      .where(and(ACTIVE_CREDENTIAL_FILTER, eq(webauthnCredentials.deviceId, deviceId)))
       .orderBy(desc(webauthnCredentials.createdAt))
-      .get() ?? null
+      .get()?.credential ?? null
   );
 }
 
@@ -136,11 +149,10 @@ export function revokeCredential(db: DbExecutor, id: string, now = Date.now()): 
 }
 
 export function listActiveCredentialsByRpId(db: DbExecutor, rpId: string): WebAuthnCredentialRow[] {
-  return db
-    .select()
-    .from(webauthnCredentials)
-    .where(and(isNull(webauthnCredentials.revokedAt), eq(webauthnCredentials.rpId, rpId)))
-    .all();
+  return activeCredentialQuery(db)
+    .where(and(ACTIVE_CREDENTIAL_FILTER, eq(webauthnCredentials.rpId, rpId)))
+    .all()
+    .map((row) => row.credential);
 }
 
 export function getActiveCredentialByCredentialIdAndRpId(
@@ -149,17 +161,15 @@ export function getActiveCredentialByCredentialIdAndRpId(
   rpId: string,
 ): WebAuthnCredentialRow | null {
   return (
-    db
-      .select()
-      .from(webauthnCredentials)
+    activeCredentialQuery(db)
       .where(
         and(
+          ACTIVE_CREDENTIAL_FILTER,
           eq(webauthnCredentials.credentialId, credentialId),
           eq(webauthnCredentials.rpId, rpId),
-          isNull(webauthnCredentials.revokedAt),
         ),
       )
-      .get() ?? null
+      .get()?.credential ?? null
   );
 }
 
@@ -169,17 +179,15 @@ export function getActiveCredentialByDeviceAndRpId(
   rpId: string,
 ): WebAuthnCredentialRow | null {
   return (
-    db
-      .select()
-      .from(webauthnCredentials)
+    activeCredentialQuery(db)
       .where(
         and(
+          ACTIVE_CREDENTIAL_FILTER,
           eq(webauthnCredentials.deviceId, deviceId),
           eq(webauthnCredentials.rpId, rpId),
-          isNull(webauthnCredentials.revokedAt),
         ),
       )
       .orderBy(desc(webauthnCredentials.createdAt))
-      .get() ?? null
+      .get()?.credential ?? null
   );
 }

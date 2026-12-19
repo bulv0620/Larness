@@ -12,9 +12,12 @@ import {
 } from "../../src/db/repositories/access-origins.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { createAuthSettings } from "../../src/db/repositories/auth-settings.js";
+import { revokeSession } from "../../src/db/repositories/browser-sessions.js";
 import { getDeviceRequestById } from "../../src/db/repositories/device-requests.js";
 import { ensureInstanceId, getMeta } from "../../src/db/repositories/meta.js";
+import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
 import { getChallenge } from "../../src/db/repositories/webauthn-challenges.js";
+import { createWebAuthnCredential } from "../../src/db/repositories/webauthn-credentials.js";
 import {
   approvePairingRequest,
   createPairingRequest,
@@ -128,8 +131,10 @@ describe("WebAuthn registration", () => {
         const instanceId = getMeta(harness.opened.db, "instance_id");
         expect(instanceId).not.toBeNull();
         const suffix = instanceSuffix(instanceId ?? "");
-        expect(result.options.user.name).toBe(`operator@macbook-pro-${suffix}`);
-        expect(result.options.user.displayName).toBe(`Larness · MacBook-Pro · ${suffix}`);
+        expect(result.options.user.name).toBe(`localhost · macbook-pro · ${suffix}`);
+        expect(result.options.user.displayName).toBe(
+          `Larness · localhost · MacBook-Pro · ${suffix}`,
+        );
         expect(result.options.user.id).toBe(
           isoBase64URL.fromBuffer(
             createHash("sha256")
@@ -166,8 +171,10 @@ describe("WebAuthn registration", () => {
             enrollmentToken: secondEnrollment.token,
           });
 
-          expect(firstOptions.options.user.name).toMatch(/^operator@macbook-pro-[0-9a-f]{4}$/);
-          expect(secondOptions.options.user.name).toMatch(/^operator@macbook-pro-[0-9a-f]{4}$/);
+          expect(firstOptions.options.user.name).toMatch(/^localhost · macbook-pro · [0-9a-f]{4}$/);
+          expect(secondOptions.options.user.name).toMatch(
+            /^localhost · macbook-pro · [0-9a-f]{4}$/,
+          );
           expect(firstOptions.options.user.name).not.toBe(secondOptions.options.user.name);
           expect(firstOptions.options.user.displayName).not.toBe(
             secondOptions.options.user.displayName,
@@ -544,6 +551,174 @@ describe("WebAuthn authentication and revocation", () => {
       } finally {
         harness.opened.close();
       }
+    });
+  });
+
+  it("keeps independent browser sessions and rejects cross-RP, cross-instance and RP-less legacy credentials", async () => {
+    await withTempDir(async (firstDir) => {
+      await withTempDir(async (secondDir) => {
+        const first = await setup(firstDir);
+        const second = await setup(secondDir);
+        try {
+          const { authenticator } = await register(first);
+          const firstOptions = await authenticationOptions(first.options, { origin: ORIGIN });
+          const firstLogin = await verifyAuthentication(first.options, {
+            origin: ORIGIN,
+            challengeId: firstOptions.challengeId,
+            response: authenticationResponse(authenticator, {
+              challenge: firstOptions.options.challenge,
+              origin: ORIGIN,
+              rpId: "localhost",
+              counter: 1,
+            }) as never,
+          });
+          const secondOptions = await authenticationOptions(first.options, { origin: ORIGIN });
+          const secondLogin = await verifyAuthentication(first.options, {
+            origin: ORIGIN,
+            challengeId: secondOptions.challengeId,
+            response: authenticationResponse(authenticator, {
+              challenge: secondOptions.options.challenge,
+              origin: ORIGIN,
+              rpId: "localhost",
+              counter: 2,
+            }) as never,
+          });
+          expect(firstLogin.sessionId).not.toBe(secondLogin.sessionId);
+          expect(
+            resolveActiveSession(first.opened.db, firstLogin.token, { now: NOW + 10 }),
+          ).not.toBeNull();
+          expect(
+            resolveActiveSession(first.opened.db, secondLogin.token, { now: NOW + 10 }),
+          ).not.toBeNull();
+          revokeSession(first.opened.db, firstLogin.sessionId, NOW + 20);
+          expect(
+            resolveActiveSession(first.opened.db, firstLogin.token, { now: NOW + 30 }),
+          ).toBeNull();
+          expect(
+            resolveActiveSession(first.opened.db, secondLogin.token, { now: NOW + 30 }),
+          ).not.toBeNull();
+
+          // Cross-RP: credential registered for A cannot authenticate on B even with B's RP ID signature.
+          const legacyA = createSoftwareAuthenticator();
+          await createAccessOrigin(first.opened.db, {
+            origin: "https://a.example.test",
+            enabled: true,
+            now: NOW,
+          });
+          await createAccessOrigin(first.opened.db, {
+            origin: "https://b.example.test",
+            enabled: true,
+            now: NOW,
+          });
+          const deviceA = createTrustedDevice(first.opened.db, { label: "A", createdAt: NOW });
+          createWebAuthnCredential(first.opened.db, {
+            deviceId: deviceA.id,
+            credentialId: isoBase64URL.fromBuffer(Uint8Array.from(legacyA.credentialId)),
+            publicKey: isoBase64URL.fromBuffer(Uint8Array.from(legacyA.cosePublicKey)),
+            rpId: "a.example.test",
+            createdAt: NOW,
+          });
+          const webAuthnB = deriveEntryWebAuthn({
+            kind: "https",
+            origin: "https://b.example.test",
+            hostname: "b.example.test",
+          });
+          const optionsB = await authenticationOptions(first.options, {
+            origin: "https://b.example.test",
+            webAuthn: webAuthnB,
+          });
+          await expect(
+            verifyAuthentication(first.options, {
+              origin: "https://b.example.test",
+              challengeId: optionsB.challengeId,
+              response: authenticationResponse(legacyA, {
+                challenge: optionsB.options.challenge,
+                origin: "https://b.example.test",
+                rpId: "b.example.test",
+                counter: 1,
+              }) as never,
+              webAuthn: webAuthnB,
+            }),
+          ).rejects.toMatchObject({ code: "PASSKEY_AUTH_FAILED" });
+
+          // Historical credential with a verified RP id still logs in on that RP.
+          const webAuthnA = deriveEntryWebAuthn({
+            kind: "https",
+            origin: "https://a.example.test",
+            hostname: "a.example.test",
+          });
+          const optionsA = await authenticationOptions(first.options, {
+            origin: "https://a.example.test",
+            webAuthn: webAuthnA,
+          });
+          const loginA = await verifyAuthentication(first.options, {
+            origin: "https://a.example.test",
+            challengeId: optionsA.challengeId,
+            response: authenticationResponse(legacyA, {
+              challenge: optionsA.options.challenge,
+              origin: "https://a.example.test",
+              rpId: "a.example.test",
+              counter: 1,
+            }) as never,
+            webAuthn: webAuthnA,
+          });
+          expect(loginA.kind).toBe("passkey");
+
+          // Cross-instance: same authenticator has no credential record in another workspace.
+          await createAccessOrigin(second.opened.db, {
+            origin: "https://a.example.test",
+            enabled: true,
+            now: NOW,
+          });
+          const instanceOptions = await authenticationOptions(second.options, {
+            origin: "https://a.example.test",
+            webAuthn: webAuthnA,
+          });
+          await expect(
+            verifyAuthentication(second.options, {
+              origin: "https://a.example.test",
+              challengeId: instanceOptions.challengeId,
+              response: authenticationResponse(legacyA, {
+                challenge: instanceOptions.options.challenge,
+                origin: "https://a.example.test",
+                rpId: "a.example.test",
+                counter: 2,
+              }) as never,
+              webAuthn: webAuthnA,
+            }),
+          ).rejects.toMatchObject({ code: "PASSKEY_AUTH_FAILED" });
+
+          // Credential without a verifiable RP id (legacy NULL) is not accepted for any RP.
+          const unresolved = createSoftwareAuthenticator();
+          const unresolvedDevice = createTrustedDevice(first.opened.db, {
+            label: "Unknown",
+            createdAt: NOW,
+          });
+          createWebAuthnCredential(first.opened.db, {
+            deviceId: unresolvedDevice.id,
+            credentialId: isoBase64URL.fromBuffer(Uint8Array.from(unresolved.credentialId)),
+            publicKey: isoBase64URL.fromBuffer(Uint8Array.from(unresolved.cosePublicKey)),
+            rpId: null,
+            createdAt: NOW,
+          });
+          const localOptions = await authenticationOptions(first.options, { origin: ORIGIN });
+          await expect(
+            verifyAuthentication(first.options, {
+              origin: ORIGIN,
+              challengeId: localOptions.challengeId,
+              response: authenticationResponse(unresolved, {
+                challenge: localOptions.options.challenge,
+                origin: ORIGIN,
+                rpId: "localhost",
+                counter: 1,
+              }) as never,
+            }),
+          ).rejects.toMatchObject({ code: "PASSKEY_AUTH_FAILED" });
+        } finally {
+          first.opened.close();
+          second.opened.close();
+        }
+      });
     });
   });
 

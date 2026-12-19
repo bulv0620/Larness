@@ -277,6 +277,7 @@ export async function registrationOptions(
     instanceId,
     hostname: serverHostInfo(options.hostname === undefined ? {} : { hostname: options.hostname })
       .hostname,
+    domain: webAuthn.rpId,
   });
 
   const challenge = generateOpaqueToken();

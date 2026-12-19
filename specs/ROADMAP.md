@@ -1451,7 +1451,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ACC-11 | [取消临时授权并关闭 IP 登录](151-access-config/tasks.md#域名与注册) | ACC-9 | `done` |
 | ACC-12 | [迁移到按来源登记和独立版本](151-access-config/tasks.md#域名与注册) | ACC-11 | `done` |
 | ACC-13 | [接通域名注册、停用和在线失效](151-access-config/tasks.md#域名与注册) | ACC-12 | `done` |
-| ACC-14 | [按实例和 RP 登录并标记注册名](151-access-config/tasks.md#域名与注册) | ACC-13 | `todo` |
+| ACC-14 | [按实例和 RP 登录并标记注册名](151-access-config/tasks.md#域名与注册) | ACC-13 | `done` |
 | ACC-15 | [统一注册与登录界面](151-access-config/tasks.md#域名与注册) | ACC-14 | `todo` |
 | ACC-15a | [拆分 TUI 的 Passkey 管理和登录会话管理](151-access-config/tasks.md#域名与注册) | ACC-15 | `todo` |
 | ACC-16 | [多域名与跨浏览器联测并交接](151-access-config/tasks.md#域名与注册) | ACC-15a | `todo` |

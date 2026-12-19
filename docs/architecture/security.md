@@ -1,6 +1,6 @@
 # 安全模型
 
-> 151 正在按 [ADR-083](../adr/ADR-083-domain-passkeys.md) 和[访问契约](../contracts/management-access.md)分项实施：ACC-11 已取消临时授权与 once 会话，ACC-12/13 已接入逐来源登记、独立版本、注册验证启用与停用即时失效；按 RP 登录名（ACC-14）、登录界面（ACC-15）与 TUI 管理页（ACC-15a）随后更新。
+> 151 正在按 [ADR-083](../adr/ADR-083-domain-passkeys.md) 和[访问契约](../contracts/management-access.md)分项实施：ACC-11 已取消临时授权与 once 会话，ACC-12/13 已接入逐来源登记、独立版本、注册验证启用与停用即时失效；ACC-14 已更新按实例与 RP 的登录名/状态计算；登录界面（ACC-15）与 TUI 管理页（ACC-15a）随后更新。
 
 > 状态：已冻结（v1.0）· 配套：[CONSTITUTION.md](../../CONSTITUTION.md)、[REST 契约](../contracts/rest-api.md)、[ADR-021](../adr/ADR-021-passkey-v1.md)、[M0 spec](../../specs/010-foundation/spec.md)
 
@@ -59,7 +59,7 @@ ACTIVE → REVOKED
 
 ### 2.4 WebAuthn 安全约束
 
-- **按入口确定 RP**：本机 `localhost` 使用 RP ID `localhost`；`127.0.0.1` / `[::1]`、私网 HTTP 与 IP 地址不提供 Passkey、配对或业务访问，仅显示公开提示；同机回环 HTTPS 反代可达多个独立批准的外部 HTTPS 域名，RP ID 为完整规范 hostname（不提升父域），同名不同端口共享 RP 范围但新端口须单独本机批准。候选域名需本机批准、手输配对码并完成注册验证后才启用；注册、认证、challenge 与凭据按来源和 RP 隔离；原域名凭据按注册申请来源回填 RP，无法确认的旧记录保留不迁移。
+- **按入口确定 RP**：本机 `localhost` 使用 RP ID `localhost`；`127.0.0.1` / `[::1]`、私网 HTTP 与 IP 地址不提供 Passkey、配对或业务访问，仅显示公开提示；同机回环 HTTPS 反代可达多个独立批准的外部 HTTPS 域名，RP ID 为完整规范 hostname（不提升父域），同名不同端口共享 RP 范围但新端口须单独本机批准。候选域名需本机批准、手输配对码并完成注册验证后才启用；注册、认证、challenge 与凭据按来源和 RP 隔离；原域名凭据按注册申请来源回填 RP，无法确认的旧记录保留不迁移。注册名含当前 RP 域名、机器名与实例短码（各字段 ≤64 UTF-8 字节，超长机器名按完整字符缩短、超长域名中间省略带稳定摘要标记，旧名不回写）。认证按 `credentialId + rpId` 精确查找并排除已撤销凭据及其设备；`passkeyRegistered` 只统计当前实例与当前 RP 的有效凭据及未撤销关联记录，跨实例、跨 RP 与无 RP 的旧凭据均拒绝。
 - 注册：`residentKey: required`、`userVerification: required`、`attestation: none`；验证 origin、RP ID、UV、challenge；`excludeCredentials` 防止重复注册。
 - 认证：`allowCredentials` 为空（discoverable credential），`userVerification: required`；服务端按返回的 credential ID 查找，验证签名、challenge、origin、RP ID、计数器。
 - Challenge：32 字节随机，TTL 5 分钟，一次性消费，绑定 ceremony 类型与 pairing request / device。

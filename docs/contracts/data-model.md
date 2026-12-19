@@ -134,7 +134,7 @@ CREATE INDEX idx_audit_action ON audit_logs(action, created_at);
 
 `app_meta` 在 M0 同时承担初始化标记与实例 ID；不把配置写入数据库（配置在 `config.json`，秘密在 SecretStore）。
 
-Passkey 的 RP ID / Origin 来自配置，不入库；`webauthn_challenges` 由定时任务清理，过期挑战不可复用。`trusted_devices` 不再保存任何长期 Token。注册时的 `user.name` / `user.displayName` 由 `instance_id` 与服务端主机名派生，只用于系统密码管理器显示，同样不入库。
+Passkey 的 RP ID / Origin 来自配置，不入库；`webauthn_challenges` 由定时任务清理，过期挑战不可复用。`trusted_devices` 不再保存任何长期 Token。注册时的 `user.name` / `user.displayName` 由 `instance_id`、服务端主机名与当前 RP 域名派生（两个字段各 ≤64 UTF-8 字节，含域名、机器与实例短码；完整规则见[访问契约](management-access.md#passkey-归属和名称)），只用于系统密码管理器显示，同样不入库；已保存凭据的名字不回写。注册状态查询按当前 RP 过滤凭据且排除已撤销凭据或设备记录，孤立/未知 RP 的旧凭据保留但不参与认证。
 
 ### 151 管理面来源归属（迁移 `0040_management_access`、`0041_access_origins`）
 

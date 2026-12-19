@@ -24,7 +24,10 @@ import {
   expireIncompleteRequestsByOrigin,
   getDeviceRequestById,
 } from "../../src/db/repositories/device-requests.js";
-import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
+import {
+  createTrustedDevice,
+  revokeTrustedDevice,
+} from "../../src/db/repositories/trusted-devices.js";
 import {
   createChallenge,
   getChallenge,
@@ -465,6 +468,15 @@ describe("entry-scoped authorization data", () => {
           rpId: null,
           createdAt: 1,
         });
+        const revokedDevice = createTrustedDevice(opened.db, { label: "Revoked", createdAt: 1 });
+        revokeTrustedDevice(opened.db, revokedDevice.id, 5);
+        const revokedDeviceCredential = createWebAuthnCredential(opened.db, {
+          deviceId: revokedDevice.id,
+          credentialId: "credential-revoked-device",
+          publicKey: "key",
+          rpId: "a.example.test",
+          createdAt: 1,
+        });
 
         expect(legacy.rpId).toBeNull();
         expect(
@@ -488,6 +500,21 @@ describe("entry-scoped authorization data", () => {
         ).toBe(credA.id);
         expect(
           getActiveCredentialByDeviceAndRpId(opened.db, deviceA.id, "b.example.test"),
+        ).toBeNull();
+        expect(
+          listActiveCredentialsByRpId(opened.db, "a.example.test").some(
+            (row) => row.id === revokedDeviceCredential.id,
+          ),
+        ).toBe(false);
+        expect(
+          getActiveCredentialByCredentialIdAndRpId(
+            opened.db,
+            "credential-revoked-device",
+            "a.example.test",
+          ),
+        ).toBeNull();
+        expect(
+          getActiveCredentialByDeviceAndRpId(opened.db, revokedDevice.id, "a.example.test"),
         ).toBeNull();
       } finally {
         opened.close();

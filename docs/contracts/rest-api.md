@@ -227,7 +227,7 @@
   "challengeId": "chl_…",
   "options": {
     "rp": { "id": "localhost", "name": "Larness" },
-    "user": { "id": "…", "name": "operator@macbook-pro-3f9c", "displayName": "Larness · MacBook-Pro · 3f9c" },
+    "user": { "id": "…", "name": "agent.example.test · mac-mini · 3f9c", "displayName": "Larness · agent.example.test · Mac-mini · 3f9c" },
     "challenge": "…",
     "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }, { "type": "public-key", "alg": -257 }],
     "timeout": 60000,
@@ -242,7 +242,7 @@
 ```
 
 - `options` 为 SimpleWebAuthn 的 `PublicKeyCredentialCreationOptionsJSON` 子集；完整字段以库输出为准。
-- `user.id` 固定为 `sha256(instance_id)`；`user.name` / `user.displayName` 由实例短码（`sha256(instance_id)` 前 4 位十六进制）与服务端主机名派生，只用于在系统密码管理器中区分不同机器。认证仍按 credential ID 校验；已注册凭据的名字不会被回写，需要区分时在 TUI 撤销该设备后重新配对。
+- `user.id` 固定为 `sha256(instance_id)`；`user.name`（`<域名> · <机器slug> · <短码>`）与 `user.displayName`（`Larness · <域名> · <机器名> · <短码>`）由当前规范 RP 域名（小写 ASCII，国际化域名转 punycode）、机器名 slug/显示名与实例短码（`sha256(instance_id)` 前 4 位十六进制）派生，只用于在系统密码管理器中区分不同来源与机器。两个字段各不超过 64 个 UTF-8 字节：优先按完整字符缩短机器名，保留短码；超长域名中间省略并带完整域名的稳定 4 位十六进制摘要短标记。旧凭据不改名。认证仍按 credential ID 与所属 RP 校验；`passkeyRegistered` / 登录只认未撤销凭据及其未撤销设备/注册记录。
 - 失败：`ENROLLMENT_EXPIRED`、`WEBAUTHN_NOT_CONFIGURED`、`ORIGIN_INVALID`、`RATE_LIMITED`。
 
 ### POST `/api/webauthn/registration/verify`

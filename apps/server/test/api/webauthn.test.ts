@@ -215,6 +215,14 @@ describe("WebAuthn REST API", () => {
         });
         expect(revokedSession.statusCode).toBe(401);
 
+        const bootstrapAfterRevoke = await started.running.app.inject({
+          method: "GET",
+          url: "/api/bootstrap",
+        });
+        expect(bootstrapAfterRevoke.json()).toMatchObject({
+          auth: { passkeyRegistered: false, passkeyEnabled: true },
+        });
+
         const newOptions = await started.running.app.inject({
           method: "POST",
           url: "/api/webauthn/authentication/options",

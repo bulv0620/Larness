@@ -17,7 +17,7 @@
 | ACC-11 | 取消临时授权并关闭 IP 登录 | ACC-9 | `done` |
 | ACC-12 | 迁移到按来源登记和独立版本 | ACC-11 | `done` |
 | ACC-13 | 接通域名注册、停用和在线失效 | ACC-12 | `done` |
-| ACC-14 | 按实例和 RP 登录并标记注册名 | ACC-13 | `todo` |
+| ACC-14 | 按实例和 RP 登录并标记注册名 | ACC-13 | `done` |
 | ACC-15 | 统一注册与登录界面 | ACC-14 | `todo` |
 | ACC-15a | 拆分 TUI 的 Passkey 管理和登录会话管理 | ACC-15 | `todo` |
 | ACC-16 | 多域名与跨浏览器联测并交接 | ACC-15a | `todo` |
@@ -171,3 +171,12 @@ ACC-16 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项�
 - 覆盖：入口分类拆为 `https`（启用）、`https-candidate`（未登记，仅注册申请与 enrollment 注册）、`https-disabled`（已停用，能力全假）；多来源并行登记 A/B 及同 host 不同端口 A:8443 均独立版本 1，同名 RP 共享 `excludeCredentials`/凭据校验但端口须单独批准；候选批准与兑换不启用来源、无会话，注册 options/verify 走 enrollment 并在验证成功事务内启用来源、创建设备/凭据/会话、过期同来源其他在途申请；并发首次注册仅一次 201，另一次 410 `ENROLLMENT_EXPIRED`，只产生一枚凭据/设备/会话与一条来源；既有来源再次注册只新增凭据/设备；`access.list` 返回 `origin/enabled/bindingRevision`，`access.setEnabled` CAS 启停（未知/过期 versions CONFLICT、非法来源 VALIDATION_ERROR、并发单成功、拒绝审计 `access.origin.denied`）；停用事务吊销该来源全部会话、过期在途申请/enrollment、消费挑战，提交后 1008 `origin_disabled` 关闭业务 WS（HMR 共用 `session.revoked` 通道），对应来源 REST 403 / session 401 / 新注册、认证、业务 WS 全部拒绝，bootstrap 三项 false 且不泄露其他来源；其他已启用来源与 localhost 持续工作；重新启用递增版本、旧会话仍 401、旧 enrollment 410、原凭据重新登录成功且不新增凭据；注册 options 后来源被停用或并发启用时 verify 事务内复核失败 `ENROLLMENT_EXPIRED` 且无部分写入；审计写入失败时设备/凭据/会话/来源整体回滚，移除触发器后重试成功；TUI 访问域名页列表/详情/影响/默认取消/启停提交/冲突刷新保留错误与选中 origin/超时结果待确认不自动重试/空态；`system.status` / `doctor` / CLI / TUI 概览改用 `accessOrigins` 列表并显示损坏失败关闭。
 - 契约同步：`docs/contracts/{rest-api,ipc,tui,ws-events,runtime-entry,data-model}.md` 与 `docs/architecture/security.md` 更新多来源、候选注册启用、停用失效、`access.list` / `access.setEnabled`、`https-disabled` 与状态/诊断字段。
 - 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁，含真实 TLS 反代/双浏览器/HMR 联测）；下一项 ACC-14。
+
+### ACC-14 按实例和 RP 登录并标记注册名
+
+- 提交：`feat(webauthn): scope passkey identity and status by instance and RP (ACC-14)`。
+- 过程说明：identity 测试先改后红（6/8 失败于旧 `operator@...-短码` 名称），随后实现新名称格式并转绿；凭据查询排除撤销设备/凭据与新增 service 测试在实现同批补齐，未单独保留第二段红记录。
+- 绿：`pnpm --filter @larness/server exec vitest run test/webauthn test/db/access-origins.test.ts test/api/webauthn.test.ts` 4 个文件 43 项通过；`pnpm check` 退出 0（Biome 917 文件；Web 71 文件 / 526 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 226 文件 / 1320 通过 + 15 跳过）。
+- 覆盖：`passkeyUserIdentity` 保持 `user.id = sha256(instance_id)` 原字节；`user.name = <域名> · <机器 slug> · <短码>`、`user.displayName = Larness · <域名> · <机器名> · <短码>`（localhost、外部域名、同机同名不同实例均区分；域大小写归一、国际化域 punycode；主机名非 ASCII 的 slug 回退 `larness` 且显示保留原文）；两个字段按 UTF-8 字节 ≤64：优先按完整 code point 缩短机器名并保留短码，超长域名中段省略 + 完整域名的稳定 4 位 hex 摘要标记（同前缀不同域名可区分且重复稳定），无替换字符；真实 `registration/options` 断言新名称与 `rp.id`；旧/回填 RP 凭据可再登录，RP 为 NULL 的旧凭据在任何 RP 拒绝；跨 RP（即使签名方按目标 RP 签名）返回 `PASSKEY_AUTH_FAILED`；跨实例同一认证器因无凭据记录拒绝；同一凭据两浏览器独立会话均有效，撤销其中一会话另一会话仍有效；`passkeyRegistered` / 活跃凭据查询按当前 RP 且同时排除已撤销凭据与已撤销设备关联记录（bootstrap 撤销后 false）。
+- 契约同步：`docs/contracts/{rest-api,data-model}.md` 与 `docs/architecture/security.md` 更新新显示字段、长度/回退规则、RP 归属查询与排除撤销项说明。
+- 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁）；真机 iPhone 显示另列；下一项 ACC-15。
