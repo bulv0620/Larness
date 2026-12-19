@@ -17,7 +17,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
-| 2026-12-19 | 152 管理面支持跨主机 HTTPS 反代 | 候选 `10694b3` 独立复验通过，含 A9 来源冲突、Linux 容器与真实 Caddy、两套 E2E。未发布 | [152](specs/152-reverse-proxy/acceptance.md#第二轮独立复验) |
+| 2026-12-19 | 152 管理面支持跨主机 HTTPS 反代 | 候选 `10694b3` 独立复验通过，含 A9 来源冲突、Linux 容器与真实 Caddy、两套 E2E。已随 `0.9.0` 发布 | [152](specs/152-reverse-proxy/acceptance.md#第二轮独立复验) |
 | 2026-12-19 | 151 管理面两项配置与按域名使用 Passkey | macOS 独立验收通过。支持多域名独立启停，TUI 分开管理凭据与登录会话。生产 E2E 完整复跑通过，真实 iPhone 与跨设备同步未测 | [151](specs/151-access-config/acceptance.md#第三轮独立验收) |
 | 2026-12-17 | 150 本机 PM2 管理命令（PCLI-1） | 管理面关闭后可查看、停止、重启、跟踪日志和监控当前实例应用。整仓检查、构建与 macOS 双实例验证通过 | [150](specs/150-pm2-cli/tasks.md) |
 | 2026-12-13 | 149 成果文件卡使用 Material 类型图标（AF-1） | 用户直接要求「对话产物的文件图标也用material图标」。088 已把附件标签接到 `FileTypeIcon`（Material Icon Theme），但「本次成果」与工具卡的文件入口仍用 lucide `FileText`，同一个文件在两处图标不一致。`ResultCard` 的 `icon` 从 `LucideIcon` 改为 `ReactNode` 图标槽并统一包 `text-accent`，`FileResultCard` 传 13px `FileTypeIcon`；预览 / 终端卡改传既有 lucide 图标元素，chip 形状、打开文件与错误提示不变。纯 Web，无 REST / WS / IPC / 数据库 / 配置 / 依赖变更。红：新增 2 项失败（找不到 `--file-icon`，仍渲染 `lucide-file-text`）；绿：`FileResultCard.test.tsx` 4/4、`AttachmentStrip.test.tsx` 9/9、web typecheck、定向 biome 6 文件；`pnpm check` 退出码 0（biome 890 文件；web 70 文件 / 522 项；agent 8 文件 / 80 通过 + 1 跳过；server 206 文件 / 1179 通过 + 15 跳过）、`pnpm build` 通过。未跑 E2E、auth / prod E2E、Windows / Ubuntu；浅 / 深主题下彩色图标与 chip 的实际观感待实机确认 | [149](specs/149-artifact-file-icons/tasks.md) |
@@ -41,10 +41,9 @@
 
 ## 交付基线
 
-- 当前 npm `latest` 为 `0.8.0`（registry 2026-12-19T08:50Z，tag `v0.8.0` → `3771f8c`，`gitHead=3771f8c`；889 文件 / 22.9 MB，stage id `61247424…`）。含 151：管理面仅 `host` / `port` 两项配置、按域名注册与启停 Passkey、TUI 分离 Passkey 管理与登录会话管理、数据库迁移 `0040` / `0041` 至 schema 41。发布前 `pnpm check` / `pnpm build` / `platform-smoke` / `verify-npm-pack --install` 通过；发布后从 registry 安装验证 `--version` 与空数据目录启动（`/api/health` 200、schema 41、`stop` 退出码 0）；仓库 `npm pack` 的 shasum / integrity / 文件数 / 解包大小与 registry 完全一致。
-- `0.9.0`（2026-12-19）已完成发布准备：版本号已 bump、tag `v0.9.0` 指向发布提交，包含 152 管理面跨主机 HTTPS 反代（A9 来源冲突修复）；发布前 `pnpm check`（biome 927 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 234 文件 / 1383 通过 + 15 跳过）、`pnpm build`、`platform-smoke`、`verify-npm-pack --install` 通过；实际 registry 发布、`latest` 与 `gitHead` 由发布后确认。
-- 上一版本 `0.7.2`（2026-12-17T14:03Z，tag `v0.7.2` → `30fade8`，`gitHead=30fade8`；885 文件 / 22.4 MB，`dist.shasum=bd8d7bc1…`）。含 M5-F2/F3（Ubuntu 24.04 实机验证与 Linux 安装/关闭修复）、NV-6、148–150。
-- 更早的 `0.7.1`（tag `v0.7.1` → `a7083e4`）含 147 停止后残余进程强制结束；`0.7.0`（tag `v0.7.0` → `ba532cc`）含 137–146 与 NV-1～NV-5；`0.6.2`（tag `v0.6.2` → `236c4f1`）起 registry 记录 `gitHead`，更早的 `0.6.1` 用预打 tarball 发布、无 `gitHead`，`0.6.0` 不是本仓库发布的，无 bump 提交，内容止于 132。
+- 当前 npm `latest` 为 `0.9.0`（registry 2026-12-19T15:37:42Z，tag `v0.9.0` → `a6b7e4f`，`gitHead=a6b7e4f5ac812e7a721dc0ffc18c6c80f2b4572d`；889 文件 / 22.9 MB，`dist.shasum=a4cdfada…`，stage id `0c0b0893…`）。含 152：管理面支持同机 / 跨主机 / 容器 HTTPS 反代，统一入口判定与同机 / 异机反代显式冲突 `Origin` 拒绝，保留 0.8.0 数据与同机反代；发布前 `pnpm check` / `pnpm build` / `platform-smoke` / `verify-npm-pack --install` 通过；发布后从 registry 安装验证 `--version` 与空数据目录启动（`/api/health` 200、schema 41、`stop` 退出码 0）；仓库 `npm pack` 的 shasum / integrity / 文件数 / 解包大小与 registry 完全一致。
+- 上一版本 `0.8.0`（registry 2026-12-19T08:50Z，tag `v0.8.0` → `3771f8c`，`gitHead=3771f8c`；889 文件 / 22.9 MB，`dist.shasum=db18590c…`，stage id `61247424-520b-4e6c-b175-8c248c1d9fa7`）。含 151：管理面仅 `host` / `port` 两项配置、按域名注册与启停 Passkey、TUI 分离 Passkey 管理与登录会话管理、数据库迁移 `0040` / `0041` 至 schema 41。
+- 更早的 `0.7.2`（registry 2026-12-17T14:03Z，tag `v0.7.2` → `30fade8`，`gitHead=30fade8`；885 文件 / 22.4 MB，`dist.shasum=bd8d7bc1…`）含 M5-F2/F3（Ubuntu 24.04 实机验证与 Linux 安装/关闭修复）、NV-6、148–150；`0.7.1`（tag `v0.7.1` → `a7083e4`）含 147 停止后残余进程强制结束；`0.7.0`（tag `v0.7.0` → `ba532cc`）含 137–146 与 NV-1～NV-5；`0.6.2`（tag `v0.6.2` → `236c4f1`）起 registry 记录 `gitHead`，更早的 `0.6.1` 用预打 tarball 发布、无 `gitHead`，`0.6.0` 不是本仓库发布的，无 bump 提交，内容止于 132。
 - 迁移至 `0041`（schemaVersion 41，151 新增 `0040_management_access`、`0041_access_origins`）。
 
 ## 维护记录（已收口）
