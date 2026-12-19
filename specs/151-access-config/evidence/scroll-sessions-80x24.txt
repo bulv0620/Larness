@@ -1,0 +1,24 @@
+Larness · 登录会话管理
+───────────────────────────────────────────────────────────────────────────────
+  bs_p02 · https://w02.example.test · Chrome 141 / macOS · cred_p02
+  bs_p03 · https://w03.example.test · Chrome 141 / macOS · cred_p03
+  bs_p04 · https://w04.example.test · Chrome 141 / macOS · cred_p04
+  bs_p05 · https://w05.example.test · Chrome 141 / macOS · cred_p05
+  bs_p06 · https://w06.example.test · Chrome 141 / macOS · cred_p06
+  bs_p07 · https://w07.example.test · Chrome 141 / macOS · cred_p07
+  bs_p08 · https://w08.example.test · Chrome 141 / macOS · cred_p08
+  bs_p09 · https://w09.example.test · Chrome 141 / macOS · cred_p09
+  bs_p10 · https://w10.example.test · Chrome 141 / macOS · cred_p10
+  bs_p11 · https://w11.example.test · Chrome 141 / macOS · cred_p11
+  bs_p12 · https://w12.example.test · Chrome 141 / macOS · cred_p12
+  bs_p13 · https://w13.example.test · Chrome 141 / macOS · cred_p13
+  bs_p14 · https://w14.example.test · Chrome 141 / macOS · cred_p14
+  bs_p15 · https://w15.example.test · Chrome 141 / macOS · cred_p15
+  bs_p16 · https://w16.example.test · Chrome 141 / macOS · cred_p16
+  bs_p17 · https://w17.example.test · Chrome 141 / macOS · cred_p17
+  bs_p18 · https://w18.example.test · Chrome 141 / macOS · cred_p18
+  bs_p19 · https://w19.example.test · Chrome 141 / macOS · cred_p19
+  bs_p20 · https://w20.example.test · Chrome 141 / macOS · cred_p20
+› bs_p21 · https://w21.example.test · Chrome 141 / macOS · cred_p21
+───────────────────────────────────────────────────────────────────────────────
+↑↓ 选择 · Enter 打开 · r 刷新 · Esc 返回控制面板

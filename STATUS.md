@@ -6,13 +6,11 @@
 
 ## 当前进行中
 
-- **ACC-20**（151 第二轮返工，分支 `task/151-access-config`，开始 2026-12-19）：按任务表命令串行验证，重做第二轮退回场景（登录并发、三页长列表、跨页凭据标记与有效会话计数），刷新脱敏证据，更新验收交接、状态与路线图，待独立复验；不发布、不打 tag。计划改动 `specs/151-access-config/{tasks,acceptance}.md`、`specs/ROADMAP.md`、`STATUS.md` 与脱敏证据。
-
-151 返工进度：ACC-17～19 已收口；按任务表继续 ACC-20 后重新交接独立验收，不发布、不打 tag。
+当前无正在实施的任务。151 第二轮返工（分支 `task/151-access-config`）：ACC-17～ACC-20 已提交（候选为 ACC-20 交接提交，独立验收者以 `git rev-parse HEAD` 固定）；已按[第二轮独立复核](specs/151-access-config/acceptance.md#第二轮独立复核)完成登录提交复核、三页长列表、跨页凭据短标记与有效会话计数、双 TLS 域名与真实 TUI 跨浏览器验证及完整串行门禁，重新交接独立验收，不发布、不打 tag。
 
 ## 阻塞与待确认
 
-- **151 管理面访问验收 `blocked`**（2026-12-19，`task/151-access-config`，候选 `b1fba69`）　首轮返工通过常规复核。登录与撤销并发时的状态复核、TUI 长列表、跨页标识与有效会话计数待处理。按[第二轮独立复核](specs/151-access-config/acceptance.md#第二轮独立复核)完成 ACC-17～20 后重新交接，不发布、不打 tag。
+- **151 管理面访问验收 `blocked`**（2026-12-19，`task/151-access-config`，ACC-20 交接提交）　第二轮退回项 ACC-17～ACC-20 已返工并按[第二轮工作 Agent 交接（ACC-20）](specs/151-access-config/acceptance.md#第二轮工作-agent-交接acc-20)提交脱敏证据与未跑项；等待独立复验，期间不发布、不打 tag。
 
 - **产品决策类待决项**：遥测（Q-006）、备份保留与清理前置（Q-010 / Q-034）、artifacts 删除（Q-011）、多语言 / 内置 TLS / Passkey 恢复（Q-012 / Q-013 / Q-016）、正式服务 `secretRef` 注入（Q-029）、`agent_events` 等保留期（Q-033）、解析隔离与视觉 OCR（Q-077 / Q-078）、checkpoint 事实面（Q-111）、`RESOURCE_LOCKED` 的 Web 提示（Q-114）仍未决，属产品决策而非验证缺口，按真实使用问题驱动，不阻塞当前范围。见 [遗留问题](docs/open-questions.md#待决)。
 - **证据口径（2026-12-02 用户确认）**：116–120、122–125、128–133 的观感 / 实机项与 082/083、Q-039、TR-3 / TR-4 已由用户确认真机目视通过并从本节移出；原记录中未复跑的检查（完整 auth 套件、`test:e2e:prod`、Windows / Ubuntu、真实 Provider 长任务）不再作为阻塞，也不据此宣称已验证，需要时另开验证切片。

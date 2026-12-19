@@ -66,6 +66,28 @@
 - 对应覆盖与偏差：A1～A3/A7/A10～A12 的配置、来源规范化、注册事务与 UI 由 smoke/PTY/E2E 及服务端测试覆盖；A4 LAN 真实浏览器拒绝与 A5 HTTPS 终端/业务事件由 `smoke-unified` 覆盖，A6/旧协议/临时会话拒绝由安全回归测试覆盖；A13～A15/A18～A20 的双上下文、同会话双标签、会话踢出、撤销凭据、最后一枚提示与审计由 `test:smoke:unified`、`test:tui:pty`、`test/ipc/management.test.ts`、`test/webauthn/service.test.ts`、`test/ws/server.test.ts` 覆盖；A8/A9/A16/A17 的多来源并发/停用启用/跨 RP/身份名称由 `test/security/origin-registration.test.ts`、`test/security/request-chain.test.ts`、`test/security/no-temporary-sessions.test.ts`、`test/webauthn/{identity,service}.test.ts` 覆盖。E2E 过程中顺带修复退出登录后同址页面未刷新到登录态的问题（`useLogout` 退出成功后整页回到 `/`）。
 - 未跑项与限制：未在 Windows / Ubuntu 复跑全套；未用真实 iPhone/系统密码管理器或第二台物理设备（LAN 为本机 RFC 1918 接口真实 Chromium；A17 真机显示、跨设备同步与 A8 两个真实 TLS 域名的浏览器并发未实机演示，由自签 TLS fixture 单域往返与集成测试覆盖）；未使用真实公网域名/证书；未发布、未打 tag。最终验收结论由独立验收者填写。
 
+### 第二轮工作 Agent 交接（ACC-20）
+
+- 候选分支、提交及基线：分支 `task/151-access-config`；第二轮返工链 ACC-17 `b7fa8f4` → ACC-18 `ef8c56a` → ACC-19 `2ac9248` → ACC-20（本交接、脚本与脱敏证据所在提交，独立验收者以 `git rev-parse HEAD` 固定）。未发布、未打 tag，切片未标 done。
+- 环境：macOS arm64；Node v24.22.2；pnpm 10.34.9；Python 3.13.5；OpenSSL 3.0.16；Chromium/Playwright 1.65.0；仅使用系统临时目录、一次性自签证书与虚拟认证器；未使用用户配置、真实凭据、真实公网域名或真实 PM2 服务。
+- 第二轮退回项处理与可复验证据：
+  - ACC-17 / A9、A15、A16、A19：`verifyAuthentication` 在异步验证前记录来源版本，提交事务内重新校验来源启用状态与版本、有效凭据及其注册记录归属；失败写拒绝审计，不更新使用记录、不签发会话、不写登录成功审计。`apps/server/test/webauthn/login-concurrency.test.ts` 用验证结果门控确定性覆盖停用、停用后重新启用、凭据撤销先完成、注册记录撤销先完成、登录先完成后撤销，以及另一 HTTPS 域名在 A 暂停期间正常登录。静态风险与实际测试结果仍分开；未在真实浏览器复现错误签发。
+  - ACC-18 / A20：三个 TUI 列表按实际换行后的正文定位唯一 `› ` 选中行，并在非小尺寸 resize 后重绘重算偏移。单测覆盖 80×24、100×30 的下移、首尾钳制、刷新重排、缩放、详情返回、Enter 打开同一条与确认默认取消；真实 PTY 新增 `long-lists`（30 项 × 三页）并提交 [scroll-passkeys-80x24](evidence/scroll-passkeys-80x24.txt)、[scroll-passkeys-100x30](evidence/scroll-passkeys-100x30.txt)、[scroll-sessions-80x24](evidence/scroll-sessions-80x24.txt)、[scroll-sessions-100x30](evidence/scroll-sessions-100x30.txt)、[scroll-domains-80x24](evidence/scroll-domains-80x24.txt)、[scroll-domains-100x30](evidence/scroll-domains-100x30.txt)。
+  - ACC-19 / A18～A20：IPC `devices.list` 返回 `marker`、`sessions.list` 返回 `credentialMarker`，两页统一按全部内部凭据（含已撤销）计算冲突扩展短标记，TUI 不再按有效子集重算；`devices.revoke` 保留全部历史行的撤销失效处理，`revokedSessions` 只统计事务提交时有效 passkey 会话（与列表/概览同一 30 分钟空闲 + 绝对期限判定）。单测覆盖同前缀 `cred_aaaa1`/`cred_aaaa2`/`cred_aaaa3` 且仅第一枚有有效会话、空闲过期、绝对过期、`once`、已撤销及确认期间新增会话；真实 PTY 新增 `counts`，证据 [Passkey 页](evidence/counts-passkeys-100x30.txt)、[会话页](evidence/counts-sessions-100x30.txt)、[详情](evidence/counts-passkey-detail-100x30.txt)、[撤销结果](evidence/counts-passkey-revoked-100x30.txt)、[空态](evidence/counts-sessions-empty-100x30.txt)，显示两页均为 `cred_aaaa1`、确认 1 个有效会话、结果结束 1 个且三条历史行均已失效。同步 IPC/TUI/管理/数据模型/安全文档契约。
+  - 双 TLS 域名与真实 TUI 跨浏览器：`smoke-unified` 的 browser management 场景改用真实 80×24 附加 TUI（node-pty）驱动默认取消、踢出 A、撤销凭据（两个浏览器上下文 + 同会话双标签）；新增 dual TLS domains 阶段在 `agent.example.test`、`other.example.test`、localhost 各注册并登录，真实附加 TUI 默认取消、停用/重新启用 A，验证 A REST/WS/HMR 失效、B/localhost 持续、重新启用后旧会话仍 401、原 Passkey 可再登录且无新增申请/凭据。
+- 最终串行命令结果：
+  - `pnpm --filter @larness/server exec vitest run test/config.test.ts test/init test/tui test/ipc`：21 文件 / 143 项通过。
+  - `pnpm --filter @larness/server exec vitest run test/security test/db test/auth test/pairing test/webauthn`：24 文件 / 191 项通过。
+  - `pnpm --filter @larness/server exec vitest run test/api/pairing.test.ts test/api/webauthn.test.ts test/ws test/dev-web`：7 文件 / 22 项通过。
+  - `pnpm check`：退出 0；Biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件（227 通过 + 5 跳过）/ 1354 通过 + 15 跳过。
+  - `pnpm build`：退出 0。
+  - `pnpm test:smoke:init`：退出 0（2 行 PASS）。
+  - `LARNESS_UNIFIED_RECORD_DIR=specs/151-access-config/evidence pnpm test:smoke:unified`：退出 0，10 行 PASS（HTTP dev→built→dev；真实 TUI browser management；LAN 私网拒绝；HTTPS dev→built 终端输入权等待、指定输出/关闭、WS/HMR/Monaco/CSP/秘密解密与撤销；dual TLS domains A/B + localhost；legacy 旧键拒绝与最小配置双模式；unified entry）。
+  - `LARNESS_TUI_RECORD_DIR=specs/151-access-config/evidence pnpm test:tui:pty`：退出 0，19 场景 PASS（原 17 项 + `long-lists` + `counts`）。
+  - `pnpm test:e2e:auth`：23 passed（4.4m）。`pnpm test:e2e:prod`：23 passed（2.8m）。
+- 证据：上述新增证据，刷新后的 [HTTP dev](evidence/http-1-dev.png)、[HTTP built](evidence/http-2-built.png)、[HTTP 回 dev](evidence/http-3-dev.png)、[HTTPS dev](evidence/https-1-dev.png)、[HTTPS built](evidence/https-2-built.png)、[LAN 私网拒绝](evidence/lan-reject.png)，以及既有概览/日志/审计/Passkey/会话/附加模式转录；其中 [撤销后只读](evidence/passkeys-revoked-100x30.txt)、[会话列表](evidence/sessions-list-100x30.txt)、[会话详情](evidence/sessions-detail-100x30.txt) 已反映新标记与有效会话计数。全部为临时 fixture 脱敏输出，不含配对码、Cookie、令牌、密钥或原始 WebAuthn credential ID。
+- 偏差与已观察限制：中间多次 `pnpm check` 出现既有 `test/resources/m2-poc.test.ts` watcher 超时 1 项与 Web `FileTreePanel.test.tsx` happy-dom worker SIGABRT，单文件/整仓复跑通过，最终串行命令表一次通过，未改测试配置或放宽断言。仅验证 macOS arm64；Windows / Ubuntu 未复跑；未用真实 iPhone/系统密码管理器或第二台物理设备（LAN 为本机 RFC 1918 接口真实 Chromium；双 TLS 域名为一次性自签证书与同机回环反代）；未使用真实公网域名/证书；未发布、未打 tag。最终验收结论由独立验收者填写。
+
 ## 工作 Agent 交接
 
 - 候选分支、提交及基线：分支 `task/151-access-config`；基线 `c04e3fb`（ACC-5）；候选提交为本文件与交接证据所在提交 `feat(access): complete browser compatibility, docs and verified handoff (ACC-6)`（独立验收者以 `git rev-parse HEAD` 固定候选提交）。实现链：ACC-1 `7e9fe5a` → ACC-2 `6ee4937` → ACC-3 `fe472a2` → ACC-4 `57011ca` → ACC-5 `c04e3fb` → ACC-6。未发布、未打 tag。

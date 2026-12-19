@@ -4,7 +4,7 @@ Larness · Passkey 详情
 域名：attached.example.test
 来源标签：Attached MacBook
 状态：有效
-注册时间：12/19/2026, 2:36:22 PM (Asia/Shanghai)
+注册时间：12/19/2026, 3:40:23 PM (Asia/Shanghai)
 最近使用：从未
 有效登录会话数：1
 

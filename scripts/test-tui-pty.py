@@ -61,6 +61,18 @@ def tap(session, key, expected, timeout=20):
     return session.wait(expected, start, timeout)
 
 
+def wait_frame(session, text, timeout=20):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        session.read()
+        if text in latest_frame(session):
+            return
+        if session.proc.poll() is not None:
+            raise AssertionError(f"TUI exited {session.proc.returncode} while waiting for frame text {text!r}")
+        time.sleep(0.02)
+    raise AssertionError(f"Timed out waiting for frame text {text!r}")
+
+
 def free_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -204,7 +216,7 @@ def main():
         finally:
             session.close()
 
-        for mode in ["normal", "dev-normal", "dev-web-failure", "dev-web-killed", "dev-sigterm", "pairing", "reading", "management", "long-lists", "server-exit", "ctrl-c", "sigterm", "sighup", "startup-sigterm", "startup-failure"]:
+        for mode in ["normal", "dev-normal", "dev-web-failure", "dev-web-killed", "dev-sigterm", "pairing", "reading", "management", "long-lists", "counts", "server-exit", "ctrl-c", "sigterm", "sighup", "startup-sigterm", "startup-failure"]:
             directory = root / mode
             directory.mkdir()
             port = free_port()
@@ -456,6 +468,7 @@ def main():
                             b"\x1b[B",
                             [(10, "cred_p11"), (10, "cred_p21"), (9, "cred_p30")],
                         )
+                        session.record("scroll-passkeys-100x30")
                         tap(session, b"\r", "Passkey 详情")
                         session.wait("凭据标识：cred_p30")
                         session.wait("域名：w30.example.test")
@@ -471,6 +484,7 @@ def main():
                             [(10, "cred_p20"), (10, "cred_p10"), (9, "cred_p01")],
                         )
                         move_selection(session, b"\x1b[B", [(10, "cred_p11"), (10, "cred_p21")])
+                        session.record("scroll-passkeys-80x24")
                         tap(session, b"\r", "Passkey 详情")
                         session.wait("凭据标识：cred_p21")
                         session.wait("域名：w21.example.test")
@@ -484,6 +498,7 @@ def main():
                         tap(session, b"s", "Larness · 登录会话管理")
                         wait_selected(session, "bs_p01")
                         move_selection(session, b"\x1b[B", [(10, "bs_p11"), (10, "bs_p21")])
+                        session.record("scroll-sessions-80x24")
                         tap(session, b"\r", "登录会话详情")
                         session.wait("会话标识：bs_p21")
                         session.wait("访问来源：https://w21.example.test")
@@ -494,6 +509,7 @@ def main():
                         session.wait("Larness · 登录会话管理", start)
                         wait_selected(session, "bs_p21")
                         move_selection(session, b"\x1b[B", [(9, "bs_p30")])
+                        session.record("scroll-sessions-100x30")
                         tap(session, b"\r", "登录会话详情")
                         session.wait("会话标识：bs_p30")
                         tap(session, b"\x1b", "Larness · 登录会话管理")
@@ -506,10 +522,12 @@ def main():
                             b"\x1b[B",
                             [(10, "https://w11.example.test"), (10, "https://w21.example.test")],
                         )
+                        session.record("scroll-domains-100x30")
                         start = len(session.read())
                         session.resize(24, 80)
                         session.wait("Larness · 访问域名", start)
                         wait_selected(session, "https://w21.example.test")
+                        session.record("scroll-domains-80x24")
                         move_selection(session, b"\x1b[B", [(9, "https://w30.example.test")])
                         tap(session, b"\r", "域名详情")
                         session.wait("域名：https://w30.example.test")
@@ -517,6 +535,83 @@ def main():
                         wait_selected(session, "取消")
                         tap(session, b"\x1b", "域名详情")
                         tap(session, b"\x1b", "Larness · 访问域名")
+                        tap(session, b"\x1b", "Larness · 控制面板")
+                        tap(session, b"q", "退出确认")
+                        session.send(b"\x1b[B\r")
+                    elif mode == "counts":
+                        now_ms = int(time.time() * 1000)
+                        origin = f"http://localhost:{port}"
+                        conn = sqlite3.connect(directory / "larness.db", timeout=5)
+                        conn.execute("PRAGMA busy_timeout = 5000")
+                        conn.execute(
+                            "INSERT INTO trusted_devices (id, label, created_at, last_seen_at, revoked_at) VALUES (?, ?, ?, NULL, NULL)",
+                            ("dev_count_a", "Count A", now_ms - 1000),
+                        )
+                        conn.execute(
+                            "INSERT INTO trusted_devices (id, label, created_at, last_seen_at, revoked_at) VALUES (?, ?, ?, NULL, NULL)",
+                            ("dev_count_b", "Count B", now_ms - 2000),
+                        )
+                        conn.execute(
+                            "INSERT INTO webauthn_credentials (id, device_id, credential_id, public_key, rp_id, counter, transports_json, backup_eligible, backup_state, created_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, 'localhost', 0, '[]', 1, 0, ?, NULL, NULL)",
+                            ("cred_aaaa1", "dev_count_a", "raw-count-a", "key-count-a", now_ms - 1000),
+                        )
+                        conn.execute(
+                            "INSERT INTO webauthn_credentials (id, device_id, credential_id, public_key, rp_id, counter, transports_json, backup_eligible, backup_state, created_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, 'localhost', 0, '[]', 1, 0, ?, NULL, NULL)",
+                            ("cred_aaaa2", "dev_count_b", "raw-count-b", "key-count-b", now_ms - 2000),
+                        )
+                        sessions_rows = [
+                            ("bs_count1", "dev_count_a", "hash-count-active", now_ms, now_ms, now_ms + 3600000, None),
+                            ("bs_count_idle", "dev_count_a", "hash-count-idle", now_ms - 31 * 60000, now_ms - 31 * 60000, now_ms + 3600000, None),
+                            ("bs_count_expired", "dev_count_a", "hash-count-expired", now_ms, now_ms, now_ms - 1000, None),
+                        ]
+                        for session_id, device_id, token_hash, created_at, last_seen_at, expires_at, revoked_at in sessions_rows:
+                            conn.execute(
+                                "INSERT INTO browser_sessions (id, device_id, token_hash, kind, origin, ip, user_agent, created_at, last_seen_at, expires_at, revoked_at) VALUES (?, ?, ?, 'passkey', ?, ?, ?, ?, ?, ?, ?)",
+                                (session_id, device_id, token_hash, origin, "198.51.100.20", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36", created_at, last_seen_at, expires_at, revoked_at),
+                            )
+                        conn.commit()
+                        conn.close()
+
+                        tap(session, b"s", "Larness · 登录会话管理")
+                        wait_selected(session, "bs_count")
+                        wait_frame(session, "1 项")
+                        wait_frame(session, "cred_aaaa1")
+                        assert "cred_aaaa2" not in latest_frame(session), "inactive credential appeared in active session list"
+                        assert "· cred_aaa\n" not in latest_frame(session), "active session list re-shortened the credential marker"
+                        session.record("counts-sessions-100x30")
+                        tap(session, b"\x1b", "Larness · 控制面板")
+
+                        tap(session, b"d", "Larness · Passkey 管理")
+                        wait_selected(session, "cred_aaaa1")
+                        wait_frame(session, "会话 1")
+                        wait_frame(session, "会话 0")
+                        wait_frame(session, "cred_aaaa2")
+                        session.record("counts-passkeys-100x30")
+                        tap(session, b"\r", "Passkey 详情")
+                        wait_frame(session, "凭据标识：cred_aaaa1")
+                        wait_frame(session, "有效登录会话数：1")
+                        session.record("counts-passkey-detail-100x30")
+                        tap(session, b"\r", "撤销 Passkey 确认")
+                        wait_selected(session, "取消")
+                        assert "› 确认撤销" not in latest_frame(session)
+                        tap(session, b"\r", "Passkey 详情")
+                        tap(session, b"\r", "撤销 Passkey 确认")
+                        tap(session, b"\x1b[B\r", "已撤销 Passkey cred_aaaa1：结束 1 个会话")
+                        wait_frame(session, "状态：已撤销")
+                        session.record("counts-passkey-revoked-100x30")
+
+                        conn = sqlite3.connect(directory / "larness.db", timeout=5)
+                        conn.execute("PRAGMA busy_timeout = 5000")
+                        rows = dict(conn.execute("SELECT id, revoked_at FROM browser_sessions WHERE device_id = 'dev_count_a'").fetchall())
+                        conn.close()
+                        assert len(rows) == 3 and all(value is not None for value in rows.values()), "historical device sessions were not invalidated"
+
+                        tap(session, b"\x1b", "Larness · Passkey 管理")
+                        wait_frame(session, "cred_aaaa2")
+                        tap(session, b"\x1b", "Larness · 控制面板")
+                        tap(session, b"s", "Larness · 登录会话管理")
+                        wait_frame(session, "暂无有效登录会话")
+                        session.record("counts-sessions-empty-100x30")
                         tap(session, b"\x1b", "Larness · 控制面板")
                         tap(session, b"q", "退出确认")
                         session.send(b"\x1b[B\r")

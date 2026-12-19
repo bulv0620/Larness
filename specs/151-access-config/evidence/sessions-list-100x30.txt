@@ -2,7 +2,7 @@ Larness · 登录会话管理
 ───────────────────────────────────────────────────────────────────────────────────────────────────
 1 项
 
-› bs_bbbb2 · https://a.example.test · Firefox 142 / Linux · cred_aaa
+› bs_bbbb2 · https://a.example.test · Firefox 142 / Linux · cred_aaaa2
 
 
 

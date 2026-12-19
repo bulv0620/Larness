@@ -3,17 +3,20 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "n
 import { networkInterfaces, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import {
   type Browser,
   type WebSocket as BrowserSocket,
   chromium,
   type Page,
 } from "@playwright/test";
+import { type IPty, spawn as spawnPty } from "node-pty";
 import { z } from "zod";
 import { openDatabase } from "../src/db/client.js";
 import { touchSession } from "../src/db/repositories/browser-sessions.js";
 import { connectIpc, type IpcClient } from "../src/ipc/client.js";
 import { getSecretRow } from "../src/modules/models/repository.js";
+import { shortMarkers } from "../src/security/record-markers.js";
 import { SecretStore } from "../src/security/secretStore.js";
 import type { ManagedRuntime } from "../src/tui/supervisor.js";
 import { getFreePort } from "../test/helpers.js";
@@ -97,6 +100,119 @@ async function virtualAuthenticator(page: Page) {
   });
   return { cdp, authenticatorId };
 }
+class AttachedTui {
+  private readonly proc: IPty;
+  private output = "";
+  private exited: Promise<number>;
+  private closed = false;
+
+  constructor(dataDir: string) {
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined && !key.startsWith("LARNESS_")) env[key] = value;
+    }
+    env.LARNESS_DATA_DIR = dataDir;
+    env.LARNESS_PM2_AUTO_INSTALL = "0";
+    env.TERM = "xterm-256color";
+    env.NO_COLOR = "1";
+    this.proc = spawnPty(
+      process.execPath,
+      [path.join(workspace, "apps/server/dist/tui.js"), "--attach"],
+      {
+        name: "xterm-256color",
+        cols: 100,
+        rows: 30,
+        cwd: workspace,
+        env,
+      },
+    );
+    this.exited = new Promise<number>((resolve) => {
+      this.proc.onExit(({ exitCode }) => resolve(exitCode));
+    });
+    this.proc.onData((chunk) => {
+      this.output += chunk;
+    });
+  }
+
+  private frame(): string {
+    const latest = this.output.split("\x1b[2J").at(-1) ?? "";
+    return stripVTControlCharacters(latest).replace(/\r/g, "");
+  }
+
+  private selectedLines(): string[] {
+    return this.frame()
+      .split("\n")
+      .filter((line) => line.startsWith("› "));
+  }
+
+  async wait(text: string, after = 0, timeout = 20_000): Promise<string> {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      if (this.output.slice(after).includes(text)) return this.output;
+      await new Promise((done) => setTimeout(done, 25));
+    }
+    throw new VerificationError(`attached TUI did not show ${JSON.stringify(text)}`);
+  }
+
+  async waitSelected(prefix: string, timeout = 20_000): Promise<void> {
+    const end = Date.now() + timeout;
+    while (Date.now() < end) {
+      const rows = this.selectedLines();
+      if (rows.length === 1 && rows[0]?.startsWith(`› ${prefix}`)) return;
+      await new Promise((done) => setTimeout(done, 25));
+    }
+    throw new VerificationError(`attached TUI did not select ${JSON.stringify(prefix)}`);
+  }
+
+  async start(): Promise<void> {
+    await this.wait("Larness · 控制面板");
+  }
+
+  async tap(key: string, expected: string): Promise<void> {
+    const start = this.output.length;
+    this.proc.write(key);
+    await this.wait(expected, start);
+  }
+
+  async move(key: "\x1b[A" | "\x1b[B", expectedPrefixes: Array<[number, string]>): Promise<void> {
+    for (const [count, prefix] of expectedPrefixes) {
+      this.proc.write(key.repeat(count));
+      await this.waitSelected(prefix);
+    }
+  }
+
+  frameContains(text: string): boolean {
+    return this.frame().includes(text);
+  }
+
+  selected(): string[] {
+    return this.selectedLines();
+  }
+
+  async quit(): Promise<void> {
+    const start = this.output.length;
+    this.proc.write("q");
+    await this.wait("退出确认", start);
+    this.proc.write("\x1b[B\r");
+    const code = await Promise.race([
+      this.exited,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new VerificationError("attached TUI did not exit")), 20_000),
+      ),
+    ]);
+    this.closed = true;
+    check(code === 0, "attached TUI exited with an error");
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    try {
+      this.proc.kill();
+    } catch {}
+  }
+}
+
 async function pageFetch(
   page: Page,
   route: string,
@@ -350,6 +466,7 @@ async function runManagementSequence(
   const contextB = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const pageA1 = await contextA.newPage();
   let client: IpcClient | undefined;
+  let tui: AttachedTui | undefined;
   interface Tracked {
     hmr: BrowserSocket[];
     business: BrowserSocket[];
@@ -535,8 +652,32 @@ async function runManagementSequence(
       "device listing session count mismatch",
     );
 
-    stage = "TUI session kick for browser A";
-    await client.request("sessions.revoke", { sessionId: sessionA.clientSessionId });
+    stage = "real attached TUI session kick for browser A";
+    const sessionMarkers = shortMarkers(initialSessions.sessions.map((item) => item.id));
+    const markerA = sessionMarkers.get(sessionA.clientSessionId);
+    const firstSession = initialSessions.sessions[0];
+    check(markerA !== undefined && firstSession !== undefined, "session marker missing");
+    const targetIndex = initialSessions.sessions.findIndex(
+      (item) => item.id === sessionA.clientSessionId,
+    );
+    tui = new AttachedTui(directory);
+    await tui.start();
+    await tui.tap("s", "Larness · 登录会话管理");
+    await tui.waitSelected(sessionMarkers.get(firstSession.id) ?? "");
+    if (targetIndex > 0) await tui.move("\x1b[B", [[targetIndex, markerA]]);
+    await tui.tap("\r", "登录会话详情");
+    await tui.wait(`会话标识：${markerA}`);
+    await tui.tap("\r", "踢出会话确认");
+    await tui.waitSelected("取消");
+    check(!tui.frameContains("› 确认踢出"), "TUI kick confirmation did not default to cancel");
+    await tui.tap("\r", "登录会话详情");
+    check(
+      (await pageFetch(pageA1, "/api/auth/session")).ok,
+      "cancelled TUI kick ended browser A session",
+    );
+    await tui.tap("\r", "踢出会话确认");
+    await tui.move("\x1b[B", [[1, "确认踢出"]]);
+    await tui.tap("\r", `已踢出会话 ${markerA}`);
     await waitFor(
       async () =>
         (await pageFetch(pageA1, "/api/auth/session")).status === 401 &&
@@ -598,11 +739,20 @@ async function runManagementSequence(
     check(afterRelogin.sessions.length === 2, "expected two active sessions after re-login");
     check((await deviceState()).devices[0]?.credentials.length === 1, "re-login added a key");
 
-    stage = "TUI passkey revoke for both browsers";
-    await client.request("devices.revoke", {
-      deviceId: device.id,
-      credentialId: credential.id,
-    });
+    stage = "real attached TUI passkey revoke for both browsers";
+    const credentialMarker = credential.marker;
+    check(credentialMarker.length > 0, "credential marker missing");
+    await tui.tap("\x1b", "Larness · 控制面板");
+    await tui.tap("d", "Larness · Passkey 管理");
+    await tui.waitSelected(credentialMarker);
+    await tui.tap("\r", "Passkey 详情");
+    await tui.tap("\r", "撤销 Passkey 确认");
+    await tui.waitSelected("取消");
+    check(!tui.frameContains("› 确认撤销"), "TUI revoke confirmation did not default to cancel");
+    await tui.tap("\r", "Passkey 详情");
+    await tui.tap("\r", "撤销 Passkey 确认");
+    await tui.move("\x1b[B", [[1, "确认撤销"]]);
+    await tui.tap("\r", `已撤销 Passkey ${credentialMarker}：结束 2 个会话`);
     await waitFor(
       async () =>
         (await pageFetch(pageA1, "/api/auth/session")).status === 401 &&
@@ -624,13 +774,220 @@ async function runManagementSequence(
     await pageA1
       .getByRole("button", { name: "注册 Passkey", exact: true })
       .waitFor({ state: "visible", timeout: 20_000 });
+    await tui.tap("\x1b", "Larness · Passkey 管理");
+    await tui.tap("\x1b", "Larness · 控制面板");
+    await tui.quit();
+    tui = undefined;
     console.log(
-      "PASS browser management: two contexts share one passkey, TUI kick closes only A tabs, re-login keeps key count, revoke passkey ends all",
+      "PASS browser management: real attached TUI defaults to cancel, kicks only A tabs, re-login keeps key count, revokes passkey for both",
     );
   } finally {
+    tui?.close();
     client?.close();
     await contextA.close();
     await contextB.close();
+    await runtime.stop();
+  }
+}
+
+async function runDualTlsSequence(
+  browser: Browser,
+  load: typeof import("../src/tui/supervisor.js"),
+  dataDir: string,
+  serverPort: number,
+  proxy: Awaited<ReturnType<typeof startUnifiedTlsFixture>>,
+) {
+  stage = "dual TLS domain preparation";
+  const localOrigin = `http://localhost:${serverPort}`;
+  const originA = proxy.originFor("agent.example.test");
+  const originB = proxy.originFor("other.example.test");
+  process.env.LARNESS_DATA_DIR = dataDir;
+  const runtime = await load.startManagedRuntime({ dev: true, out: () => undefined });
+  let client: IpcClient | undefined;
+  let tui: AttachedTui | undefined;
+  const contexts = await Promise.all(
+    [0, 1, 2].map(() =>
+      browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 800 } }),
+    ),
+  );
+  const [contextA, contextB, contextL] = contexts;
+  try {
+    check(contextA && contextB && contextL, "dual TLS browser contexts missing");
+    check(runtime.webUrl === localOrigin, "dual TLS local browser address changed");
+    client = await connectIpc({ dataDir, client: "dual-tls-smoke" });
+    await client.request("init.apply", {});
+    const track = (page: Page) => {
+      const state = {
+        hmr: [] as BrowserSocket[],
+        hmrConnected: 0,
+        business: [] as BrowserSocket[],
+      };
+      page.on("websocket", (socket) => {
+        const pathname = new URL(socket.url()).pathname;
+        if (pathname === "/_larness/dev/hmr") {
+          state.hmr.push(socket);
+          socket.on("framereceived", (event) => {
+            try {
+              if (
+                z
+                  .object({ type: z.literal("connected") })
+                  .safeParse(JSON.parse(String(event.payload))).success
+              )
+                state.hmrConnected += 1;
+            } catch {}
+          });
+        } else if (pathname === "/ws") {
+          state.business.push(socket);
+        }
+      });
+      return state;
+    };
+    const pageA = await contextA.newPage();
+    const pageB = await contextB.newPage();
+    const pageL = await contextL.newPage();
+    const trackA = track(pageA);
+    const trackB = track(pageB);
+    const trackL = track(pageL);
+    await virtualAuthenticator(pageA);
+    await virtualAuthenticator(pageB);
+    await virtualAuthenticator(pageL);
+
+    stage = "dual TLS domain A registration";
+    await pageA.goto(originA);
+    await pair(pageA, client, originA, true);
+    await waitFor(() => trackA.hmrConnected > 0, "dual TLS domain A HMR missing");
+    stage = "dual TLS domain B registration";
+    await pageB.goto(originB);
+    await pair(pageB, client, originB, true);
+    await waitFor(() => trackB.hmrConnected > 0, "dual TLS domain B HMR missing");
+    stage = "dual TLS localhost registration";
+    await pageL.goto(localOrigin);
+    await pair(pageL, client, localOrigin, false);
+    await waitFor(() => trackL.hmrConnected > 0, "dual TLS localhost HMR missing");
+
+    const project = parse(
+      z.object({ id: z.string() }),
+      await api(pageA, originA, "/api/projects", {
+        rootPath: path.join(root, "project"),
+        name: "Dual TLS fixture",
+      }),
+      "dual TLS project",
+    );
+    const workspaceSession = parse(
+      z.object({ id: z.string() }),
+      await api(pageA, originA, "/api/sessions", {
+        projectId: project.id,
+        title: "Dual TLS session",
+      }),
+      "dual TLS session",
+    );
+    await businessSocket(pageA, workspaceSession.id);
+    await businessSocket(pageB, workspaceSession.id);
+    await businessSocket(pageL, workspaceSession.id);
+    const credentialsBefore = parse(
+      z.object({
+        devices: z.array(z.object({ credentials: z.array(z.object({ id: z.string() })) })),
+      }),
+      await client.request("devices.list"),
+      "dual TLS devices",
+    ).devices.flatMap((device) => device.credentials).length;
+    check(credentialsBefore === 3, "expected three per-domain credentials");
+
+    stage = "dual TLS TUI disable domain A";
+    tui = new AttachedTui(dataDir);
+    await tui.start();
+    await tui.tap("m", "Larness · 访问域名");
+    await tui.waitSelected(originA);
+    await tui.tap("\r", "域名详情");
+    await tui.wait(`域名：${originA}`);
+    await tui.tap("\r", "停用域名确认");
+    await tui.waitSelected("取消");
+    check(!tui.frameContains("› 确认停用"), "TUI domain disable did not default to cancel");
+    await tui.move("\x1b[B", [[1, "确认停用"]]);
+    await tui.tap("\r", `已停用 ${originA}`);
+
+    await waitFor(
+      async () => (await pageFetch(pageA, "/api/auth/session")).status === 401,
+      "disabled domain A session still authenticates",
+    );
+    await waitFor(
+      async () =>
+        await pageA.evaluate<boolean>(
+          "!window.unifiedBusiness || window.unifiedBusiness.readyState===WebSocket.CLOSED",
+        ),
+      "disabled domain A business WS did not close",
+    );
+    await waitFor(
+      () => trackA.hmr.length > 0 && trackA.hmr.every((socket) => socket.isClosed()),
+      "disabled domain A HMR did not close",
+    );
+    check(
+      (await pageFetch(pageB, "/api/auth/session")).ok &&
+        (await pageFetch(pageL, "/api/auth/session")).ok,
+      "disabling domain A affected domain B or localhost",
+    );
+    check(
+      (await pageB.evaluate<boolean>(
+        "window.unifiedBusiness && window.unifiedBusiness.readyState===WebSocket.OPEN",
+      )) &&
+        (await pageL.evaluate<boolean>(
+          "window.unifiedBusiness && window.unifiedBusiness.readyState===WebSocket.OPEN",
+        )) &&
+        trackB.hmr.some((socket) => !socket.isClosed()) &&
+        trackL.hmr.some((socket) => !socket.isClosed()),
+      "disabling domain A closed domain B or localhost connections",
+    );
+
+    stage = "dual TLS TUI re-enable domain A";
+    await tui.tap("\r", "启用域名确认");
+    await tui.waitSelected("取消");
+    await tui.move("\x1b[B", [[1, "确认启用"]]);
+    await tui.tap("\r", `已启用 ${originA}`);
+    check(
+      (await pageFetch(pageA, "/api/auth/session")).status === 401,
+      "re-enabled domain A revived an old session",
+    );
+    check(
+      (await pageFetch(pageB, "/api/auth/session")).ok &&
+        (await pageFetch(pageL, "/api/auth/session")).ok,
+      "re-enabling domain A affected other origins",
+    );
+    await pageA.goto(originA);
+    const reloginA = pageA.getByRole("button", { name: "使用 Passkey 登录", exact: true });
+    await reloginA.waitFor({ state: "visible", timeout: 20_000 });
+    await reloginA.click();
+    await pageA.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    check(
+      (await pageFetch(pageA, "/api/auth/session")).ok,
+      "re-enabled domain A could not log in with the existing passkey",
+    );
+    const pending = parse(
+      z.object({ requests: z.array(z.object({ requestId: z.string() })) }),
+      await client.request("pairing.list", { status: "pending" }),
+      "dual TLS pending pairings",
+    );
+    const credentialsAfter = parse(
+      z.object({
+        devices: z.array(z.object({ credentials: z.array(z.object({ id: z.string() })) })),
+      }),
+      await client.request("devices.list"),
+      "dual TLS devices after re-enable",
+    ).devices.flatMap((device) => device.credentials).length;
+    check(
+      pending.requests.length === 0 && credentialsAfter === credentialsBefore,
+      "domain A re-login created a registration request or credential",
+    );
+    await tui.tap("\x1b", "Larness · 访问域名");
+    await tui.tap("\x1b", "Larness · 控制面板");
+    await tui.quit();
+    tui = undefined;
+    console.log(
+      "PASS dual TLS domains A/B + localhost: real attached TUI defaults to cancel, disables only A connections, re-enable keeps old sessions dead and existing passkey login works",
+    );
+  } finally {
+    tui?.close();
+    client?.close();
+    await Promise.all(contexts.map((context) => context?.close()));
     await runtime.stop();
   }
 }
@@ -1197,6 +1554,26 @@ register("data:text/javascript,"+encodeURIComponent('export async function resol
     });
   } finally {
     await tlsProxy.close();
+  }
+  stage = "dual TLS domains";
+  {
+    const dualPort = await getFreePort();
+    const dualData = path.join(root, "dual-data");
+    await mkdir(dualData);
+    await writeFile(
+      path.join(dualData, "config.json"),
+      `${JSON.stringify({ server: { host: "127.0.0.1", port: dualPort } }, null, 2)}\n`,
+      { mode: 0o600 },
+    );
+    const dualProxy = await startUnifiedTlsFixture(path.join(root, "dual-tls"), dualPort, [
+      "agent.example.test",
+      "other.example.test",
+    ]);
+    try {
+      await runDualTlsSequence(browser, supervisor, dualData, dualPort, dualProxy);
+    } finally {
+      await dualProxy.close();
+    }
   }
   await verifyLegacy(supervisor);
   console.log("PASS unified entry real browser acceptance");

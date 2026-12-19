@@ -4,11 +4,11 @@ Larness · 登录会话详情
 访问来源：https://a.example.test
 浏览器：Firefox 142
 系统：Linux
-关联 Passkey：cred_aaa
+关联 Passkey：cred_aaaa2
 状态：有效
-登录时间：12/19/2026, 2:36:02 PM (Asia/Shanghai)
-最近活动：12/19/2026, 2:36:02 PM (Asia/Shanghai)
-有效期至：12/19/2026, 3:36:02 PM (Asia/Shanghai)
+登录时间：12/19/2026, 3:39:44 PM (Asia/Shanghai)
+最近活动：12/19/2026, 3:39:44 PM (Asia/Shanghai)
+有效期至：12/19/2026, 4:39:44 PM (Asia/Shanghai)
 
 仅踢出所选浏览器会话，共用该会话的标签页连接将断开。
 不会撤销 Passkey 或影响其他会话；之后仍可用原 Passkey 重新登录。

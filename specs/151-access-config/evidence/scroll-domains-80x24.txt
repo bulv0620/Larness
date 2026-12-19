@@ -1,0 +1,24 @@
+Larness · 访问域名
+───────────────────────────────────────────────────────────────────────────────
+  https://w02.example.test · 已启用 · 版本 1
+  https://w03.example.test · 已启用 · 版本 1
+  https://w04.example.test · 已启用 · 版本 1
+  https://w05.example.test · 已启用 · 版本 1
+  https://w06.example.test · 已启用 · 版本 1
+  https://w07.example.test · 已启用 · 版本 1
+  https://w08.example.test · 已启用 · 版本 1
+  https://w09.example.test · 已启用 · 版本 1
+  https://w10.example.test · 已启用 · 版本 1
+  https://w11.example.test · 已启用 · 版本 1
+  https://w12.example.test · 已启用 · 版本 1
+  https://w13.example.test · 已启用 · 版本 1
+  https://w14.example.test · 已启用 · 版本 1
+  https://w15.example.test · 已启用 · 版本 1
+  https://w16.example.test · 已启用 · 版本 1
+  https://w17.example.test · 已启用 · 版本 1
+  https://w18.example.test · 已启用 · 版本 1
+  https://w19.example.test · 已启用 · 版本 1
+  https://w20.example.test · 已启用 · 版本 1
+› https://w21.example.test · 已启用 · 版本 1
+───────────────────────────────────────────────────────────────────────────────
+↑↓ 选择 · Enter 打开 · r 刷新 · Esc 返回控制面板

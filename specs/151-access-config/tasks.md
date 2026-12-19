@@ -24,16 +24,16 @@
 | ACC-17 | 登录提交时复核来源与凭据状态 | ACC-16 | `done` |
 | ACC-18 | 修复三个 TUI 长列表的选择跟随 | ACC-17 | `done` |
 | ACC-19 | 统一跨页凭据标识和有效会话计数 | ACC-18 | `done` |
-| ACC-20 | 重新交接并独立复验 | ACC-19 | `in_progress` |
+| ACC-20 | 重新交接并独立复验 | ACC-19 | `done` |
 
 ## 第二轮返工
 
 2026-12-19，候选 `b1fba69` 按[独立复核](acceptance.md#第二轮独立复核)退回。保留 ACC-1～16 交付记录。仍按 A1～A20 验收，逐项先红后绿并提交。
 
-- [ ] **ACC-17（A9、A15、A16、A19）**　对登录验证与本机撤销、停用并发的完成顺序补确定性测试。提交登录会话前，在同一事务内复核来源启用状态及版本、凭据与关联记录的有效归属。覆盖停用后重启用、撤销先完成、登录先完成和其他域名不受影响。旧授权失效后不得再生成有效会话或登录成功审计。保留静态风险与实际测试结果的区别。
-- [ ] **ACC-18（A20）**　在 80×24 和 100×30 下为 Passkey、登录会话、访问域名分别准备超出一屏的列表。上移下移、到达首尾、刷新重排、缩放和详情返回都要看得到唯一选中项，Enter 打开同一条。验证确认页仍默认取消，新增真实 PTY 回归。
-- [ ] **ACC-19（A18～A20）**　两页使用能唯一对应的凭据标识，覆盖同前缀凭据中只有一枚持有有效会话的情况。保留所有历史行的撤销失效处理，结果提示按事务提交时实际结束的有效会话统计。补测空闲过期、绝对过期、已撤销及确认期间新增会话。同步受影响的 IPC 和 TUI 契约。
-- [ ] **ACC-20（重新交接）**　按下方命令表串行验证，重做第二轮退回场景，保留双 TLS 域名和真实 TUI 跨浏览器验证，提交新候选及脱敏证据。更新状态与路线图，待独立复验，不发布、不打 tag。
+- [x] **ACC-17（A9、A15、A16、A19）**　对登录验证与本机撤销、停用并发的完成顺序补确定性测试。提交登录会话前，在同一事务内复核来源启用状态及版本、凭据与关联记录的有效归属。覆盖停用后重启用、撤销先完成、登录先完成和其他域名不受影响。旧授权失效后不得再生成有效会话或登录成功审计。保留静态风险与实际测试结果的区别。
+- [x] **ACC-18（A20）**　在 80×24 和 100×30 下为 Passkey、登录会话、访问域名分别准备超出一屏的列表。上移下移、到达首尾、刷新重排、缩放和详情返回都要看得到唯一选中项，Enter 打开同一条。验证确认页仍默认取消，新增真实 PTY 回归。
+- [x] **ACC-19（A18～A20）**　两页使用能唯一对应的凭据标识，覆盖同前缀凭据中只有一枚持有有效会话的情况。保留所有历史行的撤销失效处理，结果提示按事务提交时实际结束的有效会话统计。补测空闲过期、绝对过期、已撤销及确认期间新增会话。同步受影响的 IPC 和 TUI 契约。
+- [x] **ACC-20（重新交接）**　按下方命令表串行验证，重做第二轮退回场景，保留双 TLS 域名和真实 TUI 跨浏览器验证，提交新候选及脱敏证据。更新状态与路线图，待独立复验，不发布、不打 tag。
 
 
 ## 首轮返工
@@ -244,3 +244,26 @@ ACC-20 重新跑完整命令表和[验收表](acceptance.md)的网络场景。�
 - 绿：`pnpm --filter @larness/server exec vitest run test/ipc/management.test.ts test/webauthn/service.test.ts test/tui/passkeys.test.ts test/tui/sessions.test.ts test/tui/domains.test.ts test/tui/markers.test.ts test/api/webauthn.test.ts test/security/session-display.test.ts` 8 文件 57 项通过；`pnpm --filter @larness/server build` 通过；`pnpm test:tui:pty` 18 场景全部 PASS（管理场景随新标记更新 `cred_aaaa2`）；`pnpm check` 退出 0（Biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件 227 通过 + 5 跳过 / 1354 通过 + 15 跳过）。首次检查类型错误 `createBrowserSession` 不接受旧 `once` 类型，改为显式历史行 SQL 夹具后通过；另一次 `m2-poc` watcher 超时 1 项单文件复跑 4/4 后整仓复跑通过。
 - 覆盖：`shortMarkers` 移至 `security/record-markers.ts`，IPC `devices.list` credentials[] 返回 `marker`、`sessions.list` 返回 `credentialMarker`，两者按全部内部凭据记录（含已撤销）统一冲突扩展，TUI 直接展示服务端标识不再按当前会话子集重算；IPC 新测试强制同前缀 `cred_aaaa1` / `cred_aaaa2` / `cred_aaaa3`（仅第一枚有有效会话，第三枚已撤销）断言两页都展示 `cred_aaaa1` 等完整可对应标记且不泄露原始 credential ID / 公钥 / token hash；TUI 会话页测试断言单条有效会话仍显示服务端 `cred_aaaa1` 而不是 `cred_aaa`。`devices.revoke` 在事务内先统计当前有效 passkey 会话数（与列表/概览同一 `isActivePasskeySession(now, 30 分钟空闲)` 判定），再保留原 `revokeDeviceSessions` 对该注册记录全部未撤销历史行的失效处理；服务测试覆盖空闲过期、绝对过期、旧 `once`、已撤销行（保留原 `revokedAt`）、确认期间新增会话（计入并撤销），断言返回与成功审计 `revokedSessions` 只统计 2 个有效会话而所有历史行均已失效；TUI Passkey 页测试断言确认页快照 1 个会话、结果按服务端返回值显示结束 2 个并刷新为 0。同步 `docs/contracts/{ipc,tui,management-access,data-model}.md` 与 `docs/architecture/security.md`。
 - 未跑项：完整 auth / prod E2E、smoke、Windows / Ubuntu（留 ACC-20 完整命令表）；下一项 ACC-20。
+
+### ACC-20 重新交接并独立复验
+
+- 提交：候选为本次交接、脚本与脱敏证据所在提交（分支 `task/151-access-config`，独立验收者以 `git rev-parse HEAD` 固定）；实现提交链 ACC-17 `b7fa8f4` → ACC-18 `ef8c56a` → ACC-19 `2ac9248` → ACC-20 本提交。未发布、未打 tag，切片未标 done。
+- 环境：macOS arm64；Node v24.22.2；pnpm 10.34.9；Python 3.13.5；OpenSSL 3.0.16；Chromium/Playwright 1.65.0；仅系统临时目录、一次性自签证书与虚拟认证器；未使用用户配置、真实凭据、真实域名或真实 PM2 服务。
+- 串行命令结果：
+  - `pnpm --filter @larness/server exec vitest run test/config.test.ts test/init test/tui test/ipc`：21 文件 / 143 项通过。
+  - `pnpm --filter @larness/server exec vitest run test/security test/db test/auth test/pairing test/webauthn`：24 文件 / 191 项通过。
+  - `pnpm --filter @larness/server exec vitest run test/api/pairing.test.ts test/api/webauthn.test.ts test/ws test/dev-web`：7 文件 / 22 项通过。
+  - `pnpm check`：退出 0；Biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件（227 通过 + 5 跳过）/ 1354 通过 + 15 跳过。
+  - `pnpm build`：退出 0（server 四入口 + web 构建）。
+  - `pnpm test:smoke:init`：退出 0（2 行 PASS）。
+  - `LARNESS_UNIFIED_RECORD_DIR=specs/151-access-config/evidence pnpm test:smoke:unified`：退出 0，10 行 PASS（HTTP 同目录 dev→built→dev；browser management 改为真实 80×24 附加 TUI 驱动默认取消、踢出 A 两个标签、B 保持、原凭据重登不变数量、撤销凭据结束全部会话；LAN 私网拒绝；HTTPS dev→built 含终端输入权等待与指定输出/关闭、业务 WS、HMR、Monaco/CSP、秘密解密与撤销；新增 dual TLS domains A/B + localhost：真实附加 TUI 默认取消停用 A，A REST/WS/HMR 失效而 B/localhost 持续，重新启用后旧会话仍 401、原 Passkey 可再登录且无新增申请/凭据；legacy 旧键拒绝与两项最小配置双模式；unified entry）。
+  - `LARNESS_TUI_RECORD_DIR=specs/151-access-config/evidence pnpm test:tui:pty`：退出 0，19 场景 PASS（原 17 项 + 新增 `long-lists` 30 项三页 80×24 / 100×30 滚动/缩放/详情/默认取消 + 新增 `counts` 同前缀凭据跨页标记、确认 1 个有效会话、结果结束 1 个、三条历史行均失效与空态）。
+  - `pnpm test:e2e:auth`：23 passed（4.4m）。`pnpm test:e2e:prod`：23 passed（2.8m）。
+- 复测过程记录：中间多次 `pnpm check` 曾出现既有 `test/resources/m2-poc.test.ts` watcher 超时 1 项与 Web `FileTreePanel.test.tsx` happy-dom worker SIGABRT；单文件/整仓复跑均通过，最终命令表串行运行一次通过，未修改测试或放宽断言。独立复核首轮曾受验收脚本 `umask 077` 影响 `paths.test.ts`，本次按本机默认 022 运行。
+- 重做退回场景：
+  - ACC-17：`test/webauthn/login-concurrency.test.ts` 用 `verifyAuthenticationResponse` 返回后门控确定性覆盖停用、停用后重启用、撤销凭据先完成、撤销注册记录先完成、登录先完成后撤销；保留静态发现风险与实际测试的区别（未在真实浏览器复现错误签发）。
+  - ACC-18：三页单测覆盖 80×24 / 100×30 下移、首尾、刷新重排、缩放、详情返回与唯一选中项；真实 PTY `long-lists` 对照证据 [scroll-passkeys-80x24](evidence/scroll-passkeys-80x24.txt)、[scroll-passkeys-100x30](evidence/scroll-passkeys-100x30.txt)、[scroll-sessions-80x24](evidence/scroll-sessions-80x24.txt)、[scroll-sessions-100x30](evidence/scroll-sessions-100x30.txt)、[scroll-domains-80x24](evidence/scroll-domains-80x24.txt)、[scroll-domains-100x30](evidence/scroll-domains-100x30.txt)。
+  - ACC-19：IPC 同前缀 `cred_aaaa1`/`cred_aaaa2`/`cred_aaaa3`（第三枚已撤销、仅第一枚有有效会话）断言两页 `marker`/`credentialMarker` 一致；服务测试覆盖空闲过期、绝对过期、`once`、已撤销与确认期间新增会话；真实 PTY `counts` 证据 [Passkey 页](evidence/counts-passkeys-100x30.txt)、[会话页](evidence/counts-sessions-100x30.txt)、[详情](evidence/counts-passkey-detail-100x30.txt)、[撤销结果](evidence/counts-passkey-revoked-100x30.txt)、[空态](evidence/counts-sessions-empty-100x30.txt)。原管理与两页证据已随新标记与计数刷新：[撤销后只读](evidence/passkeys-revoked-100x30.txt)、[会话列表](evidence/sessions-list-100x30.txt)、[会话详情](evidence/sessions-detail-100x30.txt)。
+  - 双 TLS 域名与真实 TUI：`smoke-unified` 新阶段在 `agent.example.test`、`other.example.test`、localhost 各注册并登录，真实附加 TUI 默认取消、停用/重新启用 A，核对 A 的 REST/WS/HMR 与 B/localhost 持续；原 browser management 场景也改用真实附加 TUI 驱动会话踢出与凭据撤销（两个独立浏览器上下文 + 同会话双标签）。
+- 证据：上述新证据 + 刷新后的 [HTTP dev](evidence/http-1-dev.png)、[HTTP built](evidence/http-2-built.png)、[HTTP 回 dev](evidence/http-3-dev.png)、[HTTPS dev](evidence/https-1-dev.png)、[HTTPS built](evidence/https-2-built.png)、[LAN 私网拒绝](evidence/lan-reject.png) 与既有概览/日志/审计/Passkey/会话/附加模式转录；全部为临时 fixture 脱敏输出。
+- 未跑/限制：仅 macOS arm64；Windows / Ubuntu 未复跑；未用真实 iPhone/系统密码管理器或第二台物理设备（LAN 为本机 RFC 1918 接口真实 Chromium；双 TLS 域名为一次性自签证书与同机回环反代；未使用真实公网域名/证书）；未发布、未打 tag；最终独立验收结论由独立验收者填写。
