@@ -4,7 +4,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from "@simp
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { ENROLLMENT_COOKIE, SESSION_COOKIE, sessionCookieOptions } from "../auth/sessions.js";
-import { getAccessBinding } from "../db/repositories/access-binding.js";
+import { getEnabledAccessOrigins } from "../db/repositories/access-origins.js";
 import { HttpError } from "../errors.js";
 import { classifyOriginEntry } from "../security/access.js";
 import { deriveEntryWebAuthn, WebAuthnError } from "../webauthn/rp.js";
@@ -77,8 +77,7 @@ function resolveWebAuthn(deps: WebAuthnApiDeps, origin: string | null): WebAuthn
   if (origin === null || origin.length === 0) {
     throw new WebAuthnError("ORIGIN_INVALID", "Origin is required");
   }
-  const binding = getAccessBinding(deps.db);
-  const entry = classifyOriginEntry(origin, binding.externalOrigin);
+  const entry = classifyOriginEntry(origin, getEnabledAccessOrigins(deps.db));
   if (entry === null) {
     throw new WebAuthnError("ORIGIN_INVALID", "Origin is not a valid access entry");
   }

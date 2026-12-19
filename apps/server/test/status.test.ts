@@ -4,12 +4,7 @@ import { describe, expect, it } from "vitest";
 import { startServer } from "../src/bootstrap/start.js";
 import { openDatabase } from "../src/db/client.js";
 import { runMigrations } from "../src/db/migrate.js";
-import {
-  ACCESS_BINDING_REVISION_KEY,
-  ACCESS_EXTERNAL_ORIGIN_KEY,
-  setAccessBinding,
-} from "../src/db/repositories/access-binding.js";
-import { getMeta, setMeta } from "../src/db/repositories/meta.js";
+import { createAccessOrigin } from "../src/db/repositories/access-origins.js";
 import { runDoctor } from "../src/doctor.js";
 import { ensureDataDirs } from "../src/platform/paths.js";
 import { collectStatus } from "../src/status.js";
@@ -45,9 +40,8 @@ describe("collectStatus", () => {
       const opened = openDatabase(path.join(dir, "larness.db"));
       try {
         runMigrations(opened.db);
-        setAccessBinding(opened.db, {
-          externalOrigin: "https://agent.example.test",
-          expectedRevision: 0,
+        createAccessOrigin(opened.db, {
+          origin: "https://agent.example.test",
           now: 1,
         });
       } finally {
@@ -85,12 +79,16 @@ describe("collectStatus", () => {
     });
   });
 
-  it("reports corrupt access binding metadata fails closed without inventing a domain", async () => {
+  it("reports corrupt access origin rows fails closed without inventing a domain", async () => {
     await withTempDir(async (dir) => {
-      const opened = openDatabase(path.join(dir, "larness.db"));
+      const dbPath = path.join(dir, "larness.db");
+      const opened = openDatabase(dbPath);
       try {
         runMigrations(opened.db);
-        setMeta(opened.db, "access_binding_revision", "not-a-number");
+        createAccessOrigin(opened.db, { origin: "https://agent.example.test", now: 1 });
+        opened.sqlite.pragma("ignore_check_constraints = ON");
+        opened.sqlite.exec("UPDATE access_origins SET revision = 0");
+        opened.sqlite.pragma("ignore_check_constraints = OFF");
       } finally {
         opened.close();
       }
@@ -98,56 +96,67 @@ describe("collectStatus", () => {
       const status = await collectStatus({ dataDir: dir, env: {} });
       expect(status.externalOrigin).toBeNull();
       expect(status.bindingRevision).toBe(0);
-      expect(status.warnings).toContain("access binding revision metadata is corrupt");
+      expect(status.warnings).toContain("access origin metadata is corrupt");
 
       const report = await runDoctor({ dataDir: dir, env: {} });
       expect(report.checks.find((check) => check.id === "proxy")).toMatchObject({
         status: "fail",
-        detail: "access binding revision metadata is corrupt",
+        detail: "access origin metadata is corrupt",
       });
+
+      const after = openDatabase(dbPath);
+      try {
+        expect(after.sqlite.prepare("SELECT origin, revision FROM access_origins").all()).toEqual([
+          { origin: "https://agent.example.test", revision: 0 },
+        ]);
+      } finally {
+        after.close();
+      }
     });
   });
 
   it.each([
-    ["missing revision", null],
-    ["zero revision", "0"],
-  ])(
-    "rejects an external origin with %s as corrupt without changing metadata",
-    async (_label, revision) => {
-      await withTempDir(async (dir) => {
-        const dbPath = path.join(dir, "larness.db");
-        const opened = openDatabase(dbPath);
-        try {
-          runMigrations(opened.db);
-          setMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY, "https://agent.example.test", 1);
-          if (revision !== null) {
-            setMeta(opened.db, ACCESS_BINDING_REVISION_KEY, revision, 1);
-          }
-        } finally {
-          opened.close();
-        }
+    ["invalid enabled flag", "UPDATE access_origins SET enabled = 2"],
+    ["invalid origin scheme", "UPDATE access_origins SET origin = 'http://agent.example.test'"],
+    ["invalid origin path", "UPDATE access_origins SET origin = 'https://agent.example.test/path'"],
+  ])("rejects corrupt stored origin rows (%s) without changing metadata", async (_label, sql) => {
+    await withTempDir(async (dir) => {
+      const dbPath = path.join(dir, "larness.db");
+      const opened = openDatabase(dbPath);
+      try {
+        runMigrations(opened.db);
+        createAccessOrigin(opened.db, { origin: "https://agent.example.test", now: 1 });
+        opened.sqlite.pragma("ignore_check_constraints = ON");
+        opened.sqlite.exec(sql);
+        opened.sqlite.pragma("ignore_check_constraints = OFF");
+      } finally {
+        opened.close();
+      }
 
-        const status = await collectStatus({ dataDir: dir, env: {} });
-        expect(status.externalOrigin).toBeNull();
-        expect(status.bindingRevision).toBe(0);
-        expect(status.warnings).toContain("access binding revision metadata is corrupt");
+      const status = await collectStatus({ dataDir: dir, env: {} });
+      expect(status.externalOrigin).toBeNull();
+      expect(status.bindingRevision).toBe(0);
+      expect(status.warnings).toContain("access origin metadata is corrupt");
 
-        const report = await runDoctor({ dataDir: dir, env: {} });
-        expect(report.checks.find((check) => check.id === "proxy")).toMatchObject({
-          status: "fail",
-          detail: "access binding revision metadata is corrupt",
-        });
-
-        const after = openDatabase(dbPath);
-        try {
-          expect(getMeta(after.db, ACCESS_EXTERNAL_ORIGIN_KEY)).toBe("https://agent.example.test");
-          expect(getMeta(after.db, ACCESS_BINDING_REVISION_KEY)).toBe(revision);
-        } finally {
-          after.close();
-        }
+      const report = await runDoctor({ dataDir: dir, env: {} });
+      expect(report.checks.find((check) => check.id === "proxy")).toMatchObject({
+        status: "fail",
+        detail: "access origin metadata is corrupt",
       });
-    },
-  );
+
+      const after = openDatabase(dbPath);
+      try {
+        expect(
+          after.sqlite.prepare("SELECT origin, enabled, revision FROM access_origins").all(),
+        ).toEqual([{ origin: expect.any(String), enabled: expect.any(Number), revision: 1 }]);
+        expect(after.sqlite.prepare("SELECT count(*) AS n FROM access_origins").get()).toEqual({
+          n: 1,
+        });
+      } finally {
+        after.close();
+      }
+    });
+  });
 
   it("reports running state from the lock file", async () => {
     await withTempDir(async (dir) => {
@@ -160,7 +169,7 @@ describe("collectStatus", () => {
         expect(status.running).toBe(true);
         expect(status.pid).toBe(process.pid);
         expect(status.uptimeMs).toBeGreaterThanOrEqual(0);
-        expect(status.db).toMatchObject({ ok: true, schemaVersion: 40 });
+        expect(status.db).toMatchObject({ ok: true, schemaVersion: 41 });
       } finally {
         await running.shutdown("test");
       }

@@ -4,7 +4,11 @@ import { describe, expect, it } from "vitest";
 import WebSocket from "ws";
 import { issueSession } from "../../src/auth/sessions.js";
 import { startServer } from "../../src/bootstrap/start.js";
-import { getAccessBinding, setAccessBinding } from "../../src/db/repositories/access-binding.js";
+import {
+  createAccessOrigin,
+  getEnabledAccessOrigins,
+  listAccessOrigins,
+} from "../../src/db/repositories/access-origins.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
 import { createWebAuthnCredential } from "../../src/db/repositories/webauthn-credentials.js";
@@ -376,7 +380,7 @@ describe("management request chain", () => {
     await withTempDir(async (dir) => {
       const { running, client, port } = await start(dir);
       try {
-        setAccessBinding(running.db, { externalOrigin: A, expectedRevision: 0, now: 1 });
+        createAccessOrigin(running.db, { origin: A, now: 1 });
         const deviceA = createTrustedDevice(running.db, { label: "A", createdAt: 1 });
         createWebAuthnCredential(running.db, {
           deviceId: deviceA.id,
@@ -492,7 +496,7 @@ describe("management request chain", () => {
           {
             accessKind: "https-candidate",
             currentExternalOrigin: A,
-            bindingRevision: 1,
+            bindingRevision: 0,
           },
         );
         const approvedB = (await client.request("pairing.approve", {
@@ -500,7 +504,7 @@ describe("management request chain", () => {
           accessConfirmation: {
             origin: B,
             accessKind: "https-candidate",
-            bindingRevision: 1,
+            bindingRevision: 0,
           },
         })) as { code: string };
         const redeemB = await request("127.0.0.1", port, {
@@ -518,7 +522,11 @@ describe("management request chain", () => {
         expect(redeemCookie).toContain("larness_enrollment=");
         expect(redeemCookie).toContain("Secure");
         expect(redeemCookie).not.toContain("larness_session=");
-        expect(getAccessBinding(running.db)).toEqual({ externalOrigin: B, revision: 2 });
+        expect(listAccessOrigins(running.db)).toEqual([
+          expect.objectContaining({ origin: A, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
+        ]);
+        expect(getEnabledAccessOrigins(running.db)).toEqual([B]);
 
         const closedA = await socketA.closed;
         expect(closedA.code).toBe(1008);
@@ -563,7 +571,11 @@ describe("management request chain", () => {
           body: { requestId: requestA.requestId, code: approvedA.code },
         });
         expect(redeemA.status).toBe(200);
-        expect(getAccessBinding(running.db)).toEqual({ externalOrigin: A, revision: 3 });
+        expect(listAccessOrigins(running.db)).toEqual([
+          expect.objectContaining({ origin: A, enabled: true, revision: 3 }),
+          expect.objectContaining({ origin: B, enabled: false, revision: 2 }),
+        ]);
+        expect(getEnabledAccessOrigins(running.db)).toEqual([A]);
 
         const oldASession = await request("127.0.0.1", port, {
           path: "/api/projects",

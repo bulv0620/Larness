@@ -7,7 +7,10 @@ import {
 import type { z } from "zod";
 import { isInitialized } from "../auth/initialized.js";
 import type { Database } from "../db/client.js";
-import { getAccessBinding } from "../db/repositories/access-binding.js";
+import {
+  getEnabledAccessOrigins,
+  getOriginBindingState,
+} from "../db/repositories/access-origins.js";
 import { appendAudit, listRecentAudit } from "../db/repositories/audit.js";
 import { listAllSessions, revokeSession } from "../db/repositories/browser-sessions.js";
 import { countOnlineSessions, countPendingPairings } from "../db/stats.js";
@@ -160,21 +163,29 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
 
       case "pairing.list": {
         const params = parseParams(PairingListParamsSchema, request.params);
-        const binding = getAccessBinding(deps.db);
+        const enabledOrigins = getEnabledAccessOrigins(deps.db);
+        const currentExternalOrigin = enabledOrigins[0] ?? null;
         const requests = listPairingRequests(deps, { status: params.status, now: now() }).map(
-          (row) => ({
-            requestId: row.id,
-            shortCode: row.shortCode,
-            status: row.status,
-            clientLabel: row.clientLabel,
-            clientOrigin: row.clientOrigin,
-            accessKind: row.accessKind,
-            currentExternalOrigin: binding.externalOrigin,
-            bindingRevision: binding.revision,
-            userAgent: row.userAgent,
-            createdAt: row.createdAt,
-            expiresAt: row.expiresAt,
-          }),
+          (row) => {
+            const bindingRevision =
+              row.clientOrigin !== null &&
+              (row.accessKind === "https" || row.accessKind === "https-candidate")
+                ? getOriginBindingState(deps.db, row.clientOrigin).revision
+                : 0;
+            return {
+              requestId: row.id,
+              shortCode: row.shortCode,
+              status: row.status,
+              clientLabel: row.clientLabel,
+              clientOrigin: row.clientOrigin,
+              accessKind: row.accessKind,
+              currentExternalOrigin,
+              bindingRevision,
+              userAgent: row.userAgent,
+              createdAt: row.createdAt,
+              expiresAt: row.expiresAt,
+            };
+          },
         );
 
         return { requests };

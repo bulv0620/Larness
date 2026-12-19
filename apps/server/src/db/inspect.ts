@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { isOriginUrl } from "@larness/shared";
+import { isIpHostname, isOriginUrl } from "@larness/shared";
 import BetterSqlite3 from "better-sqlite3";
 import { parseInitPending } from "../init/recovery.js";
 import { appliedMigrationCount, quickCheck } from "./migrate.js";
@@ -82,6 +82,21 @@ export interface AccessBindingInspection {
   detail: string;
 }
 
+function validStoredOrigin(value: unknown): value is string {
+  if (typeof value !== "string" || !isOriginUrl(value)) return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      url.origin === value &&
+      url.hostname !== "localhost" &&
+      !isIpHostname(url.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function inspectAccessBinding(file: string): AccessBindingInspection | null {
   if (!existsSync(file)) return null;
   let sqlite: BetterSqlite3.Database | null = null;
@@ -93,6 +108,56 @@ export function inspectAccessBinding(file: string): AccessBindingInspection | nu
         .get()
     ) {
       return { ok: true, externalOrigin: null, revision: 0, detail: "not initialized" };
+    }
+    if (
+      sqlite
+        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'access_origins'")
+        .get()
+    ) {
+      const rows = sqlite
+        .prepare("SELECT origin, enabled, revision FROM access_origins ORDER BY origin")
+        .all() as { origin: unknown; enabled: unknown; revision: unknown }[];
+      let enabled: { origin: string; revision: number } | null = null;
+      let enabledCount = 0;
+      for (const row of rows) {
+        if (
+          !validStoredOrigin(row.origin) ||
+          (row.enabled !== 0 && row.enabled !== 1) ||
+          typeof row.revision !== "number" ||
+          !Number.isSafeInteger(row.revision) ||
+          row.revision <= 0
+        ) {
+          return {
+            ok: false,
+            externalOrigin: null,
+            revision: 0,
+            detail: "access origin metadata is corrupt",
+          };
+        }
+        if (row.enabled === 1) {
+          enabledCount += 1;
+          if (enabled === null) enabled = { origin: row.origin, revision: row.revision };
+        }
+      }
+      if (enabledCount === 1 && enabled !== null) {
+        return {
+          ok: true,
+          externalOrigin: enabled.origin,
+          revision: enabled.revision,
+          detail: "ok",
+        };
+      }
+      return {
+        ok: true,
+        externalOrigin: null,
+        revision: 0,
+        detail:
+          enabledCount > 1
+            ? "multiple enabled access origins"
+            : rows.length > 0
+              ? `${rows.length} pending access origin(s)`
+              : "ok",
+      };
     }
     const rows = sqlite
       .prepare("SELECT key, value FROM app_meta WHERE key IN (?, ?)")

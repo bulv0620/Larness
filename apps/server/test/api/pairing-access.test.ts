@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 import { registerPairingRoutes } from "../../src/api/pairing.js";
 import { registerWebAuthnRoutes } from "../../src/api/webauthn.js";
 import { startServer } from "../../src/bootstrap/start.js";
-import { getAccessBinding } from "../../src/db/repositories/access-binding.js";
+import {
+  getEnabledAccessOrigins,
+  listAccessOrigins,
+} from "../../src/db/repositories/access-origins.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { registerErrorHandler } from "../../src/errors.js";
 import { connectIpc } from "../../src/ipc/client.js";
@@ -116,7 +119,7 @@ describe("pairing API entry binding", () => {
             bindingRevision: 0,
           },
         })) as { code: string };
-        expect(getAccessBinding(running.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(listAccessOrigins(running.db)).toEqual([]);
 
         const redeemNoToken = await app.inject({
           method: "POST",
@@ -125,7 +128,7 @@ describe("pairing API entry binding", () => {
           payload: { requestId: requestB.requestId, code: approvedB.code },
         });
         expect(redeemNoToken.statusCode).toBe(404);
-        expect(getAccessBinding(running.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(listAccessOrigins(running.db)).toEqual([]);
 
         const wrongOrigin = await app.inject({
           method: "POST",
@@ -135,7 +138,7 @@ describe("pairing API entry binding", () => {
         });
         expect(wrongOrigin.statusCode).toBe(403);
         expect(wrongOrigin.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
-        expect(getAccessBinding(running.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(listAccessOrigins(running.db)).toEqual([]);
 
         const wrongCode = await app.inject({
           method: "POST",
@@ -144,7 +147,7 @@ describe("pairing API entry binding", () => {
           payload: { requestId: requestB.requestId, code: "WRONG00000" },
         });
         expect(wrongCode.statusCode).toBe(400);
-        expect(getAccessBinding(running.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(listAccessOrigins(running.db)).toEqual([]);
 
         const redeemB = await app.inject({
           method: "POST",
@@ -163,7 +166,10 @@ describe("pairing API entry binding", () => {
         expect(enrollmentHeaderB).toContain("HttpOnly");
         expect(enrollmentHeaderB).toContain("Secure");
         expect(enrollmentHeaderB).not.toContain("larness_session=");
-        expect(getAccessBinding(running.db)).toEqual({ externalOrigin: B, revision: 1 });
+        expect(listAccessOrigins(running.db)).toEqual([
+          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
+        ]);
+        expect(getEnabledAccessOrigins(running.db)).toEqual([B]);
         expect(running.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get()).toEqual({
           n: 0,
         });
@@ -181,7 +187,7 @@ describe("pairing API entry binding", () => {
           accessConfirmation: {
             origin: C,
             accessKind: "https-candidate",
-            bindingRevision: 1,
+            bindingRevision: 0,
           },
         })) as { code: string };
 
@@ -197,7 +203,11 @@ describe("pairing API entry binding", () => {
         expect(enrollmentHeader).toContain("larness_enrollment=");
         expect(enrollmentHeader).toContain("Secure");
         expect(enrollmentHeader).not.toContain("larness_session=");
-        expect(getAccessBinding(running.db)).toEqual({ externalOrigin: C, revision: 2 });
+        expect(listAccessOrigins(running.db)).toEqual([
+          expect.objectContaining({ origin: B, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: C, enabled: true, revision: 1 }),
+        ]);
+        expect(getEnabledAccessOrigins(running.db)).toEqual([C]);
 
         const enrollmentCookie = `larness_enrollment=${cookieValue(enrollmentHeader, "larness_enrollment")}`;
         const options = await app.inject({

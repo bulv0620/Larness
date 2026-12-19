@@ -15,7 +15,7 @@
 | ACC-9 | 统一 localhost 默认端口的来源格式 | ACC-8 | `done` |
 | ACC-10 | 核实私网终端回显并重新交接 | ACC-9 | `dropped` |
 | ACC-11 | 取消临时授权并关闭 IP 登录 | ACC-9 | `done` |
-| ACC-12 | 迁移到按来源登记和独立版本 | ACC-11 | `todo` |
+| ACC-12 | 迁移到按来源登记和独立版本 | ACC-11 | `done` |
 | ACC-13 | 接通域名注册、停用和在线失效 | ACC-12 | `todo` |
 | ACC-14 | 按实例和 RP 登录并标记注册名 | ACC-13 | `todo` |
 | ACC-15 | 统一注册与登录界面 | ACC-14 | `todo` |
@@ -153,3 +153,12 @@ ACC-16 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项�
 - 覆盖：移除 `allow_once` / `trust` 协议字段与 IPC 决策参数，`pairing.approve` 必填与申请及当前绑定一致的 `accessConfirmation`，旧 `decision` 输入按参数错误拒绝；`pairing.redeem` 必须带发起浏览器持有的 `x-pairing-token`（缺失 / 错误 `NOT_FOUND`）与精确 `Origin`，批准与兑换都不签发会话，仅返回 5 分钟 enrollment Cookie；注册验证成功后才创建 passkey 会话；旧 `once` 会话在 REST、`/api/auth/session` 与 WS 均被拒绝（共享 `resolveActiveSession` 同时覆盖 HMR），`countOnlineSessions` 排除旧 `once`；回环 IP 与私网 RFC 1918 HTTP 能力全关、bootstrap 三项全 false 且不暴露 localhost，配对 / Passkey / 业务 API 与 WS 均 403，Web 端 `AccessNotice` 仅显示 localhost 同端口或 HTTPS 提示且不发起注册申请；网关仅放行 localhost / HTTPS / 候选 HTTPS 的配对路径与具备 Passkey 能力的 WebAuthn 路径；TUI 注册视图改为「允许注册 / 拒绝 / 返回」并携带确认对象，删除明文临时配对选项；测试夹具 `startAuthorizedServer` 与 E2E 登录准备改为真实注册流程，无测试专用登录旁路。
 - 契约同步：`docs/contracts/{management-access,rest-api,ipc,tui,runtime-entry,data-model}.md` 与 `docs/architecture/security.md` 更新临时会话、决策参数、回环 IP / 私网提示与注册流程说明。
 - 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁与真实浏览器联测；`scripts/e2e-ipc.ts` 已切换为确认对象调用，E2E 场景与 `smoke-unified` 仍在 ACC-16 更新）；下一项 ACC-12。
+
+### ACC-12 迁移到按来源登记和独立版本
+
+- 提交：`feat(db): migrate management access to per-origin state (ACC-12)`。
+- 测试顺序偏差：迁移 `0041_access_origins`、`access-origins` 仓库与运行时接线先落盘，随后补充 `test/db/access-origins-migration.test.ts`、`test/db/access-origins.test.ts` 并改写旧绑定测试；新增测试暴露并修复：中断迁移断言需按 drizzle 包装错误处理、同源并发首次登记才是冲突、损坏来源行需对全表校验（`getAccessOrigin`/`createAccessOrigin` 均先校验全表）、原测试 helper 需回退到 0039 才能继续覆盖 0040 回填、状态诊断与 hardcoded schema 40 断言同步到 41。不冒充先红后绿。
+- 绿：`pnpm --filter @larness/server exec vitest run test/db/access-origins-migration.test.ts test/db/access-origins.test.ts` 2 个文件 27 项通过；服务端全量 `pnpm --filter @larness/server exec vitest run` 219 通过 / 5 跳过（224 文件）、1307 通过 / 15 跳过；`pnpm check` 退出 0（Biome 913 文件；Web 71 文件 / 526 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 224 文件 / 1307 通过 + 15 跳过）。首轮全量中既有 `m2-poc` watcher 超时 1 项，单独复跑 4/4 后整仓复跑通过（已知偶发）。
+- 覆盖：`0041_access_origins` 建表 `access_origins(origin PK, enabled 0/1, revision > 0, created_at, updated_at)` 与 CHECK；空库迁移；有效旧单绑定继承为启用并保留版本（`enabled=1`、原版本），旧 `app_meta.access_*` 删除；仅合法正版本/空来源正版本合法，来源缺版本 / 0 / 非法版本 / 非规范或带路径来源在迁移前置校验拒绝且不改 schema / 元数据 / 会话 / 申请；历史来源仅由可核实 `webauthn_credentials.rp_id` 与 `created_by_request_id → device_requests.client_origin` 精确匹配的规范 HTTPS 记录恢复为 `enabled=0, revision=1`（拒绝不匹配、IP、localhost、缺 RP、未知来源，不让历史记录覆盖已继承启用来源）；迁移吊销全部旧会话、消费挑战、过期在途申请并清空码 / enrollment 材料、保留项目 / 会话历史 / 设备 / 凭据；迁移用 `__drizzle_migrations` 插入触发器模拟中断后整体回滚，移除触发器重跑成功；`backups` 不可写时启动在迁移前失败（库仍为 40），修复后重启备份并迁移到 41；仓库支持独立来源版本、首次登记、CAS 启停、重复 / 过期版本 / 未登记 CONFLICT、并发首次登记单成功、事务回滚、损坏行全表失败关闭（不写回 / 修补）；运行分类改读启用来源集合，配对请求 / 批准 / 兑换按来源自身版本校验（过渡期保持单启用来源替换与旧来源会话 / 申请 / 挑战失效），状态 / doctor 读取 `access_origins` 并统一报告 `access origin metadata is corrupt`。
+- 契约同步：`docs/contracts/data-model.md` 更新 `0041_access_origins`、迁移继承 / 历史来源恢复 / 故障关闭规则；旧 `access-binding` 仓库删除并由 `access-origins` 取代。
+- 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁）；下一项 ACC-13（来源集合、首次注册事务、access.list / setEnabled 与 TUI 域名页）。

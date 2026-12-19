@@ -38,7 +38,7 @@ export interface AccessInput {
   headers?: Record<string, string | string[] | undefined>;
   method?: string;
   requireOrigin?: boolean;
-  confirmedExternalOrigin?: string | null;
+  confirmedExternalOrigins?: readonly string[];
 }
 
 export interface EntryDecision {
@@ -57,7 +57,7 @@ export interface EntryDecision {
 export interface RequestAccessContext {
   listenHost: string;
   listenPort: number;
-  confirmedExternalOrigin?: string | null;
+  confirmedExternalOrigins?: readonly string[];
 }
 
 export interface RequestLike {
@@ -254,6 +254,15 @@ function normalizeConfirmedOrigin(value: string | null | undefined): string | nu
   } catch {
     return null;
   }
+}
+
+function normalizeConfirmedOrigins(values: readonly string[] | undefined): Set<string> {
+  const confirmed = new Set<string>();
+  for (const value of values ?? []) {
+    const normalized = normalizeConfirmedOrigin(value);
+    if (normalized !== null) confirmed.add(normalized);
+  }
+  return confirmed;
 }
 
 function checkOrigin(
@@ -529,8 +538,8 @@ export function classifyAccess(input: AccessInput): EntryDecision {
       }
     }
 
-    const confirmed = normalizeConfirmedOrigin(input.confirmedExternalOrigin);
-    const kind: AccessKind = confirmed === expectedOrigin ? "https" : "https-candidate";
+    const confirmed = normalizeConfirmedOrigins(input.confirmedExternalOrigins);
+    const kind: AccessKind = confirmed.has(expectedOrigin) ? "https" : "https-candidate";
     const originCheck = checkOrigin(originRaw, expectedOrigin, requireOrigin);
     if (!originCheck.ok) {
       return deny("origin_invalid", {
@@ -668,7 +677,7 @@ export interface OriginEntry {
 
 export function classifyOriginEntry(
   origin: string,
-  confirmedExternalOrigin?: string | null,
+  confirmedExternalOrigins?: readonly string[],
 ): OriginEntry | null {
   if (typeof origin !== "string" || origin.length === 0) return null;
   let url: URL;
@@ -710,12 +719,9 @@ export function classifyOriginEntry(
   if (rawHostname === "localhost" || (normalized !== null && isLoopbackAddress(normalized))) {
     return null;
   }
-  const confirmed =
-    typeof confirmedExternalOrigin === "string" && confirmedExternalOrigin.length > 0
-      ? normalizeConfirmedOrigin(confirmedExternalOrigin)
-      : null;
+  const confirmed = normalizeConfirmedOrigins(confirmedExternalOrigins);
   return {
-    kind: confirmed === url.origin ? "https" : "https-candidate",
+    kind: confirmed.has(url.origin) ? "https" : "https-candidate",
     origin: url.origin,
     hostname,
   };
@@ -738,7 +744,7 @@ export function requestAccessInput(
     headers: request.headers,
     method: options.method ?? request.method,
     requireOrigin: options.requireOrigin,
-    confirmedExternalOrigin: context.confirmedExternalOrigin,
+    confirmedExternalOrigins: context.confirmedExternalOrigins,
   };
 }
 

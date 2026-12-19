@@ -638,6 +638,26 @@ export const browserSessions = sqliteTable(
   ],
 );
 
+/** Per-external-origin registration state and independent CAS revision. */
+export const accessOrigins = sqliteTable(
+  "access_origins",
+  {
+    origin: text("origin").primaryKey(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+    revision: integer("revision").notNull(),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    check("access_origins_enabled", sql`${table.enabled} IN (0, 1)`),
+    check("access_origins_revision", sql`${table.revision} > 0`),
+    check(
+      "access_origins_origin",
+      sql`length(${table.origin}) > 8 AND substr(${table.origin}, 1, 8) = 'https://'`,
+    ),
+  ],
+);
+
 export const auditLogs = sqliteTable(
   "audit_logs",
   {
@@ -746,6 +766,7 @@ export type TrustedDeviceRow = typeof trustedDevices.$inferSelect;
 export type WebAuthnCredentialRow = typeof webauthnCredentials.$inferSelect;
 export type WebAuthnChallengeRow = typeof webauthnChallenges.$inferSelect;
 export type BrowserSessionRow = typeof browserSessions.$inferSelect;
+export type AccessOriginRow = typeof accessOrigins.$inferSelect;
 export type AuditLogRow = typeof auditLogs.$inferSelect;
 
 export const commandExecutions = sqliteTable(

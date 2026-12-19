@@ -281,6 +281,13 @@
       "when": 1797614726787,
       "tag": "0040_management_access",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1797655646074,
+      "tag": "0041_access_origins",
+      "breakpoints": true
     }
   ]
 }

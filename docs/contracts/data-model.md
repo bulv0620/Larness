@@ -29,7 +29,7 @@ CREATE TABLE app_meta (
   value      TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
--- 关键键：initialized_at、schema_version、instance_id、access_external_origin、access_binding_revision
+-- 关键键：initialized_at、schema_version、instance_id（旧 access_* 绑定键由 0041 迁移删除）
 
 CREATE TABLE auth_settings (
   id               INTEGER PRIMARY KEY CHECK (id = 1),
@@ -136,11 +136,13 @@ CREATE INDEX idx_audit_action ON audit_logs(action, created_at);
 
 Passkey 的 RP ID / Origin 来自配置，不入库；`webauthn_challenges` 由定时任务清理，过期挑战不可复用。`trusted_devices` 不再保存任何长期 Token。注册时的 `user.name` / `user.displayName` 由 `instance_id` 与服务端主机名派生，只用于系统密码管理器显示，同样不入库。
 
-### 151 管理面来源归属（迁移 `0040_management_access`）
+### 151 管理面来源归属（迁移 `0040_management_access`、`0041_access_origins`）
 
-- `app_meta` 保存 `access_external_origin`（已确认外部 HTTPS 来源，缺省不存在）与 `access_binding_revision`（非负整数，缺省 0）；仓库 `db/repositories/access-binding.ts` 负责读取、CAS 版本比较和单调递增，损坏或非法元数据失败关闭。
-- `device_requests` 增加 `access_kind` 与 `binding_revision`；`browser_sessions` 与 `webauthn_challenges` 增加 `origin`；`webauthn_credentials` 增加 `rp_id`。新建记录写入对应来源 / RP；凭据查询按 RP 过滤，无法确认 RP 的旧凭据保留 `rp_id=NULL`，不归到新域名。
-- 升级保留项目、会话历史、设备与凭据；旧未完成申请（`pending` / `approved` / `enrollment_pending`）置为 `expired` 并清除配对码 / enrollment 材料，旧会话吊销，旧挑战标记已消费，不导入旧配置来源或代理列表。凭据 `rp_id` 仅由 `trusted_devices.created_by_request_id → device_requests.client_origin` 派生，缺失或不可解析时保持 NULL。
+- `0040`：`device_requests` 增加 `access_kind` 与 `binding_revision`；`browser_sessions` 与 `webauthn_challenges` 增加 `origin`；`webauthn_credentials` 增加 `rp_id`。新建记录写入对应来源 / RP；凭据查询按 RP 过滤，无法确认 RP 的旧凭据保留 `rp_id=NULL`，不归到新域名。凭据 `rp_id` 仅由 `trusted_devices.created_by_request_id → device_requests.client_origin` 派生，缺失或不可解析时保持 NULL。
+- `0041`：新增 `access_origins(origin PRIMARY KEY, enabled, revision, created_at, updated_at)`，按规范 HTTPS 来源唯一保存启用状态与独立正整数版本；`CHECK` 约束启用值 0/1、版本 > 0、来源以 `https://` 开头。仓库 `db/repositories/access-origins.ts` 负责列表 / 查询 / 首次登记（版本 1）/ CAS 启停（版本 +1）与损坏状态失败关闭；每次读取先校验全表，非法来源、非 0/1 启用值、非正整数版本或不可读行一律拒绝，不自动修补。
+- 迁移旧 `app_meta.access_external_origin` / `access_binding_revision`：仅在来源为规范 HTTPS 来源且版本为正整数时继承为启用来源并保留原版本；来源缺失但版本非负合法时丢弃旧键不虚构来源；来源存在但缺版本、版本为 0 / 非法或来源非法时由迁移前置校验拒绝整次升级（事务未开始，不改库）。迁移完成后删除两条旧键。
+- 历史来源恢复：仅当旧 `webauthn_credentials.rp_id` 非空、非 IP 且 `trusted_devices.created_by_request_id → device_requests.client_origin` 是可核实的规范 HTTPS 来源（主机与 `rp_id` 精确相等、端口非默认或合法显式端口）时，插入 `enabled=0, revision=1` 的待本机启用来源；只知道 RP、来源不明或不一致时不推断，保留凭据记录。已有启用来源不被覆盖。
+- 升级保留项目、会话历史、设备与凭据；旧未完成申请（`pending` / `approved` / `enrollment_pending`）置为 `expired` 并清除配对码 / enrollment 材料，全部旧浏览器会话吊销，未消费挑战标记已消费；不导入旧配置来源或代理列表。`device_requests.decision` 为不再写入的旧列，行保留。
 
 ## 3. M1 表（工作区与 Agent）
 

@@ -343,7 +343,7 @@ describe("HTTPS reverse proxy entries", () => {
   it("classifies the confirmed external origin with passkey and workspace access", () => {
     const decision = classifyAccess({
       ...PROXY,
-      confirmedExternalOrigin: "https://agent.example.test",
+      confirmedExternalOrigins: ["https://agent.example.test"],
     });
     expect(decision).toMatchObject({
       allowed: true,
@@ -363,7 +363,7 @@ describe("HTTPS reverse proxy entries", () => {
       ...PROXY,
       hostHeader: "agent.example.test:8443",
       originHeader: "https://agent.example.test:8443",
-      confirmedExternalOrigin: "https://agent.example.test:8443",
+      confirmedExternalOrigins: ["https://agent.example.test:8443"],
       headers: {
         "x-forwarded-proto": "https",
         "x-forwarded-host": "agent.example.test:8443",
@@ -381,7 +381,7 @@ describe("HTTPS reverse proxy entries", () => {
       ...PROXY,
       hostHeader: "agent.example.test:443",
       originHeader: "https://agent.example.test",
-      confirmedExternalOrigin: "https://agent.example.test",
+      confirmedExternalOrigins: ["https://agent.example.test"],
       headers: {
         "x-forwarded-proto": "https",
         "x-forwarded-host": "agent.example.test:443",
@@ -523,7 +523,7 @@ describe("HTTPS reverse proxy entries", () => {
       hostHeader: "203.0.113.50",
       originHeader: "https://203.0.113.50",
       headers: { "x-forwarded-proto": "https" },
-      confirmedExternalOrigin: "https://203.0.113.50",
+      confirmedExternalOrigins: ["https://203.0.113.50"],
     });
     expect(confirmed).toMatchObject({ allowed: true, kind: "https" });
     expect(confirmed.capabilities).toEqual(NO_CAPABILITIES);

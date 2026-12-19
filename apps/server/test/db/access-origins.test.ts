@@ -3,12 +3,15 @@ import { describe, expect, it } from "vitest";
 import { openDatabase } from "../../src/db/client.js";
 import { runMigrations } from "../../src/db/migrate.js";
 import {
-  ACCESS_BINDING_REVISION_KEY,
-  ACCESS_EXTERNAL_ORIGIN_KEY,
-  AccessBindingError,
-  getAccessBinding,
-  setAccessBinding,
-} from "../../src/db/repositories/access-binding.js";
+  AccessOriginError,
+  createAccessOrigin,
+  getAccessOrigin,
+  getEnabledAccessOrigins,
+  getOriginBindingState,
+  listAccessOrigins,
+  normalizeExternalOrigin,
+  setAccessOriginEnabled,
+} from "../../src/db/repositories/access-origins.js";
 import { appendAudit, listRecentAudit } from "../../src/db/repositories/audit.js";
 import {
   createBrowserSession,
@@ -21,7 +24,6 @@ import {
   expireIncompleteRequestsByOrigin,
   getDeviceRequestById,
 } from "../../src/db/repositories/device-requests.js";
-import { deleteMeta, getMeta, setMeta } from "../../src/db/repositories/meta.js";
 import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
 import {
   createChallenge,
@@ -44,178 +46,185 @@ async function openMigrated(dir: string) {
   return opened;
 }
 
-describe("access binding persistence", () => {
-  it("starts unbound at revision 0 and persists monotonic replacements", async () => {
+describe("access origins persistence", () => {
+  it("starts empty and persists independent per-origin state and revision", async () => {
     await withTempDir(async (dir) => {
       const opened = await openMigrated(dir);
       try {
-        expect(getAccessBinding(opened.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(listAccessOrigins(opened.db)).toEqual([]);
+        expect(getEnabledAccessOrigins(opened.db)).toEqual([]);
+        expect(getAccessOrigin(opened.db, "https://a.example.test")).toBeNull();
+        expect(getOriginBindingState(opened.db, "https://a.example.test")).toEqual({
+          registered: false,
+          enabled: false,
+          revision: 0,
+        });
 
-        const first = setAccessBinding(opened.db, {
-          externalOrigin: "https://a.example.test",
-          expectedRevision: 0,
+        const a = createAccessOrigin(opened.db, {
+          origin: "https://a.example.test",
           now: 10,
         });
-        expect(first).toEqual({ externalOrigin: "https://a.example.test", revision: 1 });
-
-        const second = setAccessBinding(opened.db, {
-          externalOrigin: "https://b.example.test:8443",
-          expectedRevision: 1,
+        expect(a).toEqual({
+          origin: "https://a.example.test",
+          enabled: true,
+          revision: 1,
+          createdAt: 10,
+          updatedAt: 10,
+        });
+        const b = createAccessOrigin(opened.db, {
+          origin: "https://b.example.test:8443",
+          enabled: false,
           now: 20,
         });
-        expect(second).toEqual({
-          externalOrigin: "https://b.example.test:8443",
+        expect(b).toMatchObject({
+          origin: "https://b.example.test:8443",
+          enabled: false,
+          revision: 1,
+        });
+
+        expect(getEnabledAccessOrigins(opened.db)).toEqual(["https://a.example.test"]);
+        expect(getOriginBindingState(opened.db, "https://a.example.test")).toEqual({
+          registered: true,
+          enabled: true,
+          revision: 1,
+        });
+
+        const disabledA = setAccessOriginEnabled(opened.db, {
+          origin: "https://a.example.test",
+          enabled: false,
+          expectedRevision: 1,
+          now: 30,
+        });
+        expect(disabledA).toMatchObject({ enabled: false, revision: 2, updatedAt: 30 });
+        expect(getAccessOrigin(opened.db, "https://b.example.test:8443")?.revision).toBe(1);
+        expect(getEnabledAccessOrigins(opened.db)).toEqual([]);
+
+        const reenabledB = setAccessOriginEnabled(opened.db, {
+          origin: "https://b.example.test:8443",
+          enabled: true,
+          expectedRevision: 1,
+          now: 40,
+        });
+        expect(reenabledB.revision).toBe(2);
+        expect(getAccessOrigin(opened.db, "https://a.example.test")).toMatchObject({
+          enabled: false,
           revision: 2,
         });
-        expect(getAccessBinding(opened.db)).toEqual(second);
+        expect(getEnabledAccessOrigins(opened.db)).toEqual(["https://b.example.test:8443"]);
       } finally {
         opened.close();
       }
-
       const reopened = openDatabase(path.join(dir, "larness.db"));
       try {
-        expect(getAccessBinding(reopened.db)).toEqual({
-          externalOrigin: "https://b.example.test:8443",
-          revision: 2,
-        });
+        expect(listAccessOrigins(reopened.db)).toHaveLength(2);
       } finally {
         reopened.close();
       }
     });
   });
 
-  it("rejects stale revisions with CONFLICT and leaves the binding unchanged", async () => {
+  it("rejects duplicates, stale revisions and unknown origins without overwriting state", async () => {
     await withTempDir(async (dir) => {
       const opened = await openMigrated(dir);
       try {
-        setAccessBinding(opened.db, {
-          externalOrigin: "https://a.example.test",
-          expectedRevision: 0,
-          now: 10,
-        });
+        createAccessOrigin(opened.db, { origin: "https://a.example.test", now: 10 });
+        expect(() =>
+          createAccessOrigin(opened.db, { origin: "https://a.example.test", now: 20 }),
+        ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
 
-        let error: unknown;
-        try {
-          setAccessBinding(opened.db, {
-            externalOrigin: "https://b.example.test",
+        expect(() =>
+          setAccessOriginEnabled(opened.db, {
+            origin: "https://a.example.test",
+            enabled: false,
             expectedRevision: 0,
-            now: 20,
-          });
-        } catch (caught) {
-          error = caught;
-        }
-        expect(error).toBeInstanceOf(AccessBindingError);
-        expect(error).toMatchObject({ code: "CONFLICT" });
-        expect(getAccessBinding(opened.db)).toEqual({
-          externalOrigin: "https://a.example.test",
-          revision: 1,
-        });
+            now: 30,
+          }),
+        ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
+        expect(
+          setAccessOriginEnabled(opened.db, {
+            origin: "https://a.example.test",
+            enabled: false,
+            expectedRevision: 1,
+            now: 31,
+          }),
+        ).toMatchObject({ enabled: false, revision: 2 });
 
         expect(() =>
-          setAccessBinding(opened.db, {
-            externalOrigin: "http://plain.example.test",
-            expectedRevision: 1,
+          setAccessOriginEnabled(opened.db, {
+            origin: "https://missing.example.test",
+            enabled: true,
+            expectedRevision: 0,
+            now: 40,
           }),
-        ).toThrow(/https origin/);
+        ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
+
+        expect(() => createAccessOrigin(opened.db, { origin: "http://a.example.test" })).toThrow(
+          expect.objectContaining({ code: "VALIDATION_ERROR" }),
+        );
         expect(() =>
-          setAccessBinding(opened.db, {
-            externalOrigin: "https://a.example.test/path",
-            expectedRevision: 1,
-          }),
-        ).toThrow(/https origin/);
-        expect(getAccessBinding(opened.db).revision).toBe(1);
+          createAccessOrigin(opened.db, { origin: "https://a.example.test/path" }),
+        ).toThrow(expect.objectContaining({ code: "VALIDATION_ERROR" }));
+        expect(() => createAccessOrigin(opened.db, { origin: "https://203.0.113.10" })).toThrow(
+          expect.objectContaining({ code: "VALIDATION_ERROR" }),
+        );
+        expect(() => createAccessOrigin(opened.db, { origin: "https://localhost" })).toThrow(
+          expect.objectContaining({ code: "VALIDATION_ERROR" }),
+        );
+        expect(normalizeExternalOrigin("https://a.example.test")).toBe("https://a.example.test");
+        expect(getAccessOrigin(opened.db, "https://a.example.test")).toMatchObject({
+          enabled: false,
+          revision: 2,
+        });
       } finally {
         opened.close();
       }
     });
   });
 
-  it("allows only one of two concurrent binding replacements", async () => {
+  it("allows only one of two concurrent first registrations", async () => {
     await withTempDir(async (dir) => {
       const opened = await openMigrated(dir);
       try {
         const results = await Promise.allSettled([
           Promise.resolve().then(() =>
             immediateTransaction(opened.db, (tx) =>
-              setAccessBinding(tx, {
-                externalOrigin: "https://a.example.test",
-                expectedRevision: 0,
-                now: 10,
-              }),
+              createAccessOrigin(tx, { origin: "https://a.example.test", now: 10 }),
             ),
           ),
           Promise.resolve().then(() =>
             immediateTransaction(opened.db, (tx) =>
-              setAccessBinding(tx, {
-                externalOrigin: "https://b.example.test",
-                expectedRevision: 0,
-                now: 11,
-              }),
+              createAccessOrigin(tx, { origin: "https://a.example.test", now: 11 }),
             ),
           ),
         ]);
         expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
         const rejected = results.find((result) => result.status === "rejected");
         expect(rejected).toMatchObject({ reason: { code: "CONFLICT" } });
-        expect(getAccessBinding(opened.db).revision).toBe(1);
+        expect(listAccessOrigins(opened.db)).toHaveLength(1);
       } finally {
         opened.close();
       }
     });
   });
 
-  it("rolls back binding replacement, invalidation and audit together", async () => {
+  it("rolls back origin changes and audit together", async () => {
     await withTempDir(async (dir) => {
       const opened = await openMigrated(dir);
       try {
-        setAccessBinding(opened.db, {
-          externalOrigin: "https://a.example.test",
-          expectedRevision: 0,
-          now: 10,
-        });
-        const session = createBrowserSession(opened.db, {
-          tokenHash: "hash-a",
-          kind: "passkey",
-          origin: "https://a.example.test",
-          createdAt: 1,
-          expiresAt: 100_000,
-        });
-        const request = createDeviceRequest(opened.db, {
-          shortCode: "123456",
-          pollTokenHash: "poll",
-          clientOrigin: "https://a.example.test",
-          accessKind: "https",
-          bindingRevision: 1,
-          createdAt: 1,
-          expiresAt: 100_000,
-        });
-
         expect(() =>
           immediateTransaction(opened.db, (tx) => {
-            setAccessBinding(tx, {
-              externalOrigin: "https://b.example.test",
-              expectedRevision: 1,
-              now: 20,
-            });
-            revokeSessionsByOrigin(tx, "https://a.example.test", 20);
-            expireIncompleteRequestsByOrigin(tx, "https://a.example.test", 20);
+            createAccessOrigin(tx, { origin: "https://a.example.test", now: 10 });
             appendAudit(tx, {
-              action: "access.binding.changed",
+              action: "access.origin.changed",
               decision: "allow",
-              details: { from: "https://a.example.test", to: "https://b.example.test" },
-              now: 20,
+              resourceType: "access_origin",
+              resourceId: "https://a.example.test",
+              now: 10,
             });
             throw new Error("injected failure");
           }),
         ).toThrow(/injected failure/);
-
-        expect(getAccessBinding(opened.db)).toEqual({
-          externalOrigin: "https://a.example.test",
-          revision: 1,
-        });
-        expect(getSessionByTokenHash(opened.db, "hash-a")?.revokedAt).toBeNull();
-        expect(getSessionByTokenHash(opened.db, "hash-a")?.id).toBe(session.id);
-        expect(getDeviceRequestById(opened.db, request.id)?.status).toBe("pending");
+        expect(listAccessOrigins(opened.db)).toEqual([]);
         expect(listRecentAudit(opened.db)).toHaveLength(0);
       } finally {
         opened.close();
@@ -223,73 +232,50 @@ describe("access binding persistence", () => {
     });
   });
 
-  it("fails closed on corrupt binding metadata", async () => {
-    await withTempDir(async (dir) => {
-      const opened = await openMigrated(dir);
-      try {
-        setMeta(opened.db, ACCESS_BINDING_REVISION_KEY, "not-a-number", 1);
-        expect(() => getAccessBinding(opened.db)).toThrow(/corrupt/i);
+  it.each([
+    ["zero revision", "UPDATE access_origins SET revision = 0", true],
+    ["negative revision", "UPDATE access_origins SET revision = -1", true],
+    ["text revision", "UPDATE access_origins SET revision = 'bad'", true],
+    ["invalid enabled flag", "UPDATE access_origins SET enabled = 2", true],
+    ["invalid origin scheme", "UPDATE access_origins SET origin = 'http://a.example.test'", false],
+    ["origin path", "UPDATE access_origins SET origin = 'https://a.example.test/path'", false],
+  ])(
+    "fails closed on corrupt stored origin rows (%s)",
+    async (_label, sql, lookupByOriginalThrows) => {
+      await withTempDir(async (dir) => {
+        const opened = await openMigrated(dir);
+        try {
+          createAccessOrigin(opened.db, { origin: "https://a.example.test", now: 10 });
+          opened.sqlite.pragma("ignore_check_constraints = ON");
+          opened.sqlite.exec(sql);
+          opened.sqlite.pragma("ignore_check_constraints = OFF");
 
-        setMeta(opened.db, ACCESS_BINDING_REVISION_KEY, "-1", 1);
-        expect(() => getAccessBinding(opened.db)).toThrow(/corrupt/i);
-
-        setMeta(opened.db, ACCESS_BINDING_REVISION_KEY, "2", 1);
-        setMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY, "http://plain.example.test", 1);
-        expect(() => getAccessBinding(opened.db)).toThrow(/corrupt/i);
-
-        setMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY, "https://agent.example.test/path", 1);
-        expect(() => getAccessBinding(opened.db)).toThrow(/corrupt/i);
-      } finally {
-        opened.close();
-      }
-    });
-  });
-
-  it("rejects a bound external origin without a positive revision and never overwrites it", async () => {
-    await withTempDir(async (dir) => {
-      const opened = await openMigrated(dir);
-      try {
-        expect(getAccessBinding(opened.db)).toEqual({ externalOrigin: null, revision: 0 });
-        const first = setAccessBinding(opened.db, {
-          externalOrigin: "https://agent.example.test",
-          expectedRevision: 0,
-          now: 1,
-        });
-        expect(first).toEqual({ externalOrigin: "https://agent.example.test", revision: 1 });
-
-        deleteMeta(opened.db, ACCESS_BINDING_REVISION_KEY);
-        expect(() => getAccessBinding(opened.db)).toThrow(/corrupt/i);
-        expect(() =>
-          setAccessBinding(opened.db, {
-            externalOrigin: "https://other.example.test",
-            expectedRevision: 0,
-            now: 2,
-          }),
-        ).toThrow(/corrupt/i);
-        expect(getMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY)).toBe("https://agent.example.test");
-        expect(getMeta(opened.db, ACCESS_BINDING_REVISION_KEY)).toBeNull();
-
-        setMeta(opened.db, ACCESS_BINDING_REVISION_KEY, "0", 2);
-        expect(() => getAccessBinding(opened.db)).toThrow(/corrupt/i);
-        expect(() =>
-          setAccessBinding(opened.db, {
-            externalOrigin: "https://other.example.test",
-            expectedRevision: 0,
-            now: 3,
-          }),
-        ).toThrow(/corrupt/i);
-        expect(getMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY)).toBe("https://agent.example.test");
-        expect(getMeta(opened.db, ACCESS_BINDING_REVISION_KEY)).toBe("0");
-
-        // An unbound origin with a positive revision remains valid after clearing.
-        deleteMeta(opened.db, ACCESS_EXTERNAL_ORIGIN_KEY);
-        setMeta(opened.db, ACCESS_BINDING_REVISION_KEY, "2", 4);
-        expect(getAccessBinding(opened.db)).toEqual({ externalOrigin: null, revision: 2 });
-      } finally {
-        opened.close();
-      }
-    });
-  });
+          expect(() => listAccessOrigins(opened.db)).toThrow(/corrupt/i);
+          expect(() => getEnabledAccessOrigins(opened.db)).toThrow(/corrupt/i);
+          expect(() => getOriginBindingState(opened.db, "https://a.example.test")).toThrow(
+            AccessOriginError,
+          );
+          if (lookupByOriginalThrows) {
+            expect(() => getAccessOrigin(opened.db, "https://a.example.test")).toThrow(/corrupt/i);
+            expect(() =>
+              setAccessOriginEnabled(opened.db, {
+                origin: "https://a.example.test",
+                enabled: false,
+                expectedRevision: 1,
+                now: 20,
+              }),
+            ).toThrow(AccessOriginError);
+          }
+          // Does not rewrite the corrupt row.
+          expect(opened.sqlite.prepare("SELECT count(*) AS n FROM access_origins").get()).toEqual({
+            n: 1,
+          });
+        } finally {
+          opened.close();
+        }
+      });
+    },
+  );
 });
 
 describe("entry-scoped authorization data", () => {

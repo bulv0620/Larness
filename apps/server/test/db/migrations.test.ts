@@ -27,7 +27,7 @@ describe("migrations", () => {
         expect(opened.sqlite.pragma("foreign_keys", { simple: true })).toBe(1);
         expect(opened.sqlite.pragma("busy_timeout", { simple: true })).toBe(5000);
         expect(quickCheck(opened.sqlite)).toBe(true);
-        expect(appliedMigrationCount(opened.sqlite)).toBe(40);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(41);
 
         const sessionColumns = opened.sqlite.prepare("PRAGMA table_info(sessions)").all() as {
           name: string;
@@ -77,6 +77,7 @@ describe("migrations", () => {
             "memories",
             "memory_revisions",
             "memory_suppressions",
+            "access_origins",
           ]),
         );
 
@@ -158,7 +159,7 @@ describe("migrations", () => {
 
       try {
         runMigrations(opened.db);
-        expect(appliedMigrationCount(opened.sqlite)).toBe(40);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(41);
       } finally {
         opened.close();
       }
@@ -267,7 +268,7 @@ describe("migrations", () => {
         const copy = openDatabase(target);
 
         try {
-          expect(appliedMigrationCount(copy.sqlite)).toBe(40);
+          expect(appliedMigrationCount(copy.sqlite)).toBe(41);
         } finally {
           copy.close();
         }
@@ -304,7 +305,7 @@ describe("migrations", () => {
 
         runMigrations(opened.db);
 
-        expect(appliedMigrationCount(opened.sqlite)).toBe(40);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(41);
         expect(
           opened.sqlite.prepare("SELECT agent_profile FROM sessions WHERE id = ?").get("ses_old"),
         ).toMatchObject({ agent_profile: "coding" });
@@ -345,7 +346,7 @@ describe("migrations", () => {
           .run("att_legacy", "ses_legacy", "image/png", "digest", png, 320, 200, 5);
 
         runMigrations(opened.db);
-        expect(appliedMigrationCount(opened.sqlite)).toBe(40);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(41);
 
         const columns = (
           opened.sqlite.prepare("PRAGMA table_info(session_attachments)").all() as {

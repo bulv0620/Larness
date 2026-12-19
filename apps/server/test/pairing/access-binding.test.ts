@@ -6,16 +6,15 @@ import { issueSession, resolveActiveSession } from "../../src/auth/sessions.js";
 import { type OpenedDatabase, openDatabase } from "../../src/db/client.js";
 import { runMigrations } from "../../src/db/migrate.js";
 import {
-  ACCESS_BINDING_REVISION_KEY,
-  ACCESS_EXTERNAL_ORIGIN_KEY,
-  getAccessBinding,
-  setAccessBinding,
-} from "../../src/db/repositories/access-binding.js";
+  createAccessOrigin,
+  getEnabledAccessOrigins,
+  getOriginBindingState,
+  listAccessOrigins,
+} from "../../src/db/repositories/access-origins.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { createAuthSettings } from "../../src/db/repositories/auth-settings.js";
 import { createBrowserSession } from "../../src/db/repositories/browser-sessions.js";
 import { getDeviceRequestById } from "../../src/db/repositories/device-requests.js";
-import { deleteMeta, setMeta } from "../../src/db/repositories/meta.js";
 import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
 import { createChallenge, getChallenge } from "../../src/db/repositories/webauthn-challenges.js";
 import {
@@ -101,7 +100,7 @@ function redeem(
   });
 }
 
-describe("pairing access confirmations and binding changes", () => {
+describe("pairing access confirmations and per-origin versions", () => {
   it("only registers localhost and non-IP HTTPS entries without temporary sessions", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
@@ -148,7 +147,8 @@ describe("pairing access confirmations and binding changes", () => {
 
         const redeemed = redeem(harness.options, created, approved.code, LOCAL, 3_000);
         expect(redeemed.kind).toBe("enrollment");
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(listAccessOrigins(harness.opened.db)).toEqual([]);
+        expect(getEnabledAccessOrigins(harness.opened.db)).toEqual([]);
         expect(
           harness.opened.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get(),
         ).toEqual({ n: 0 });
@@ -158,7 +158,7 @@ describe("pairing access confirmations and binding changes", () => {
     });
   });
 
-  it("does not change binding on candidate approval or failed redemption, and binds only on successful redemption", async () => {
+  it("does not change origins on candidate approval or failed redemption, and registers the candidate origin on successful redemption", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
       try {
@@ -189,7 +189,7 @@ describe("pairing access confirmations and binding changes", () => {
           accessConfirmation: confirm(B, "https-candidate", 0),
           now: 2_000,
         });
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(listAccessOrigins(harness.opened.db)).toEqual([]);
         expect(getDeviceRequestById(harness.opened.db, created.request.id)?.status).toBe(
           "approved",
         );
@@ -197,16 +197,18 @@ describe("pairing access confirmations and binding changes", () => {
         expect(() => redeem(harness.options, created, approved.code, A, 3_000)).toThrow(
           expect.objectContaining({ code: "ORIGIN_INVALID" }),
         );
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(listAccessOrigins(harness.opened.db)).toEqual([]);
 
         expect(() => redeem(harness.options, created, "WRONG00000", B, 3_000)).toThrow(
           expect.objectContaining({ code: "CODE_INVALID" }),
         );
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(listAccessOrigins(harness.opened.db)).toEqual([]);
 
         const redeemed = redeem(harness.options, created, approved.code, B, 3_000);
         expect(redeemed.kind).toBe("enrollment");
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 1 });
+        expect(listAccessOrigins(harness.opened.db)).toEqual([
+          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
+        ]);
         expect(getDeviceRequestById(harness.opened.db, created.request.id)).toMatchObject({
           status: "enrollment_pending",
           bindingRevision: 1,
@@ -232,15 +234,11 @@ describe("pairing access confirmations and binding changes", () => {
     });
   });
 
-  it("rebinding invalidates old origin sessions, pairings and challenges but preserves credentials and avoids revival", async () => {
+  it("replaces the single active external origin with independent per-origin revisions while preserving credentials", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
       try {
-        setAccessBinding(harness.opened.db, {
-          externalOrigin: A,
-          expectedRevision: 0,
-          now: 10,
-        });
+        await createAccessOrigin(harness.opened.db, { origin: A, now: 10 });
 
         const device = createTrustedDevice(harness.opened.db, { label: "A device", createdAt: 1 });
         createWebAuthnCredential(harness.opened.db, {
@@ -265,7 +263,7 @@ describe("pairing access confirmations and binding changes", () => {
           expiresAt: 100_000,
         });
         const oldPending = request(harness.options, A, 1_500);
-        expect(oldPending.request.accessKind).toBe("https");
+        expect(oldPending.request).toMatchObject({ accessKind: "https", bindingRevision: 1 });
 
         const revokedEvents: string[] = [];
         const listener = (event: { sessionId: string; reason: string }) => {
@@ -277,13 +275,16 @@ describe("pairing access confirmations and binding changes", () => {
           const candidateB = request(harness.options, B, 1_000);
           const approved = approvePairingRequest(harness.options, {
             requestId: candidateB.request.id,
-            accessConfirmation: confirm(B, "https-candidate", 1),
+            accessConfirmation: confirm(B, "https-candidate", 0),
             now: 2_000,
           });
           expect(revokedEvents).toEqual([]);
           const redeemed = redeem(harness.options, candidateB, approved.code, B, 3_000);
           expect(redeemed.kind).toBe("enrollment");
-          expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
+          expect(listAccessOrigins(harness.opened.db)).toEqual([
+            expect.objectContaining({ origin: A, enabled: false, revision: 2 }),
+            expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
+          ]);
           expect(revokedEvents).toEqual([`${oldSession.session.id}:binding_changed`]);
           expect(
             resolveActiveSession(harness.opened.db, oldSession.token, { now: 3_001 }),
@@ -294,7 +295,6 @@ describe("pairing access confirmations and binding changes", () => {
           );
           expect(listActiveCredentialsByRpId(harness.opened.db, "a.example.test")).toHaveLength(1);
 
-          // A fresh passkey session on B is revoked when A is re-confirmed.
           const sessionB = issueSession(harness.opened.db, {
             deviceId: device.id,
             origin: B,
@@ -302,7 +302,10 @@ describe("pairing access confirmations and binding changes", () => {
             ttlMinutes: 1_000,
           });
           const candidateA = request(harness.options, A, 4_000);
-          expect(candidateA.request.accessKind).toBe("https-candidate");
+          expect(candidateA.request).toMatchObject({
+            accessKind: "https-candidate",
+            bindingRevision: 2,
+          });
           const approvedA = approvePairingRequest(harness.options, {
             requestId: candidateA.request.id,
             accessConfirmation: confirm(A, "https-candidate", 2),
@@ -310,7 +313,10 @@ describe("pairing access confirmations and binding changes", () => {
           });
           const redeemedA = redeem(harness.options, candidateA, approvedA.code, A, 6_000);
           expect(redeemedA.kind).toBe("enrollment");
-          expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: A, revision: 3 });
+          expect(listAccessOrigins(harness.opened.db)).toEqual([
+            expect.objectContaining({ origin: A, enabled: true, revision: 3 }),
+            expect.objectContaining({ origin: B, enabled: false, revision: 2 }),
+          ]);
           expect(revokedEvents).toContain(`${sessionB.session.id}:binding_changed`);
           expect(
             resolveActiveSession(harness.opened.db, sessionB.token, { now: 6_001 }),
@@ -328,15 +334,11 @@ describe("pairing access confirmations and binding changes", () => {
     });
   });
 
-  it("allows at most one concurrent candidate binding and rolls back failures atomically", async () => {
+  it("keeps per-origin requests independent and rolls back failed origin replacement atomically", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
       try {
-        setAccessBinding(harness.opened.db, {
-          externalOrigin: A,
-          expectedRevision: 0,
-          now: 10,
-        });
+        await createAccessOrigin(harness.opened.db, { origin: A, now: 10 });
         const oldSession = createBrowserSession(harness.opened.db, {
           tokenHash: "hash-a",
           kind: "passkey",
@@ -350,50 +352,59 @@ describe("pairing access confirmations and binding changes", () => {
         const requestC = request(harness.options, C, 1_000);
         const approvedB = approvePairingRequest(harness.options, {
           requestId: requestB.request.id,
-          accessConfirmation: confirm(B, "https-candidate", 1),
+          accessConfirmation: confirm(B, "https-candidate", 0),
           now: 2_000,
         });
         const approvedC = approvePairingRequest(harness.options, {
           requestId: requestC.request.id,
-          accessConfirmation: confirm(C, "https-candidate", 1),
+          accessConfirmation: confirm(C, "https-candidate", 0),
           now: 2_000,
         });
 
         const first = redeem(harness.options, requestB, approvedB.code, B, 3_000);
         expect(first.kind).toBe("enrollment");
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
+        expect(listAccessOrigins(harness.opened.db)).toEqual([
+          expect.objectContaining({ origin: A, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
+        ]);
 
-        expect(() => redeem(harness.options, requestC, approvedC.code, C, 3_001)).toThrow(
-          expect.objectContaining({ code: "CONFLICT" }),
-        );
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
-        expect(getDeviceRequestById(harness.opened.db, requestC.request.id)?.status).toBe(
-          "approved",
-        );
+        // C's own origin revision is independent from B's change.
+        const second = redeem(harness.options, requestC, approvedC.code, C, 3_001);
+        expect(second.kind).toBe("enrollment");
+        expect(listAccessOrigins(harness.opened.db)).toEqual([
+          expect.objectContaining({ origin: A, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: B, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: C, enabled: true, revision: 1 }),
+        ]);
 
-        // Roll back binding + invalidation + enrollment when the audit write fails.
-        const requestD = request(harness.options, C, 3_500);
+        // Roll back origin changes + invalidation + enrollment when the audit write fails.
+        const requestD = request(harness.options, B, 3_500);
+        expect(requestD.request.bindingRevision).toBe(2);
         const approvedD = approvePairingRequest(harness.options, {
           requestId: requestD.request.id,
-          accessConfirmation: confirm(C, "https-candidate", 2),
+          accessConfirmation: confirm(B, "https-candidate", 2),
           now: 3_600,
         });
-        const sessionB = createBrowserSession(harness.opened.db, {
-          tokenHash: "hash-b",
+        const sessionC = createBrowserSession(harness.opened.db, {
+          tokenHash: "hash-c",
           kind: "passkey",
-          origin: B,
+          origin: C,
           createdAt: 3_700,
           expiresAt: 100_000,
         });
         harness.opened.sqlite.exec(
           "CREATE TRIGGER fail_binding_audit BEFORE INSERT ON audit_logs WHEN NEW.action = 'access.binding.changed' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END",
         );
-        expect(() => redeem(harness.options, requestD, approvedD.code, C, 4_000)).toThrow();
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
+        expect(() => redeem(harness.options, requestD, approvedD.code, B, 4_000)).toThrow();
+        expect(listAccessOrigins(harness.opened.db)).toEqual([
+          expect.objectContaining({ origin: A, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: B, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: C, enabled: true, revision: 1 }),
+        ]);
         expect(
           harness.opened.sqlite
             .prepare("SELECT revoked_at FROM browser_sessions WHERE id = ?")
-            .get(sessionB.id),
+            .get(sessionC.id),
         ).toEqual({ revoked_at: null });
         expect(getDeviceRequestById(harness.opened.db, requestD.request.id)?.status).toBe(
           "approved",
@@ -401,32 +412,34 @@ describe("pairing access confirmations and binding changes", () => {
         expect(
           harness.opened.sqlite
             .prepare("SELECT count(*) AS n FROM browser_sessions WHERE origin = ?")
-            .get(C),
+            .get(B),
         ).toEqual({ n: 0 });
         harness.opened.sqlite.exec("DROP TRIGGER fail_binding_audit");
 
-        expect(() => redeem(harness.options, requestC, approvedC.code, C, 4_100)).toThrow(
-          expect.objectContaining({ code: "CONFLICT" }),
-        );
+        const retry = redeem(harness.options, requestD, approvedD.code, B, 4_100);
+        expect(retry.kind).toBe("enrollment");
+        expect(listAccessOrigins(harness.opened.db)).toEqual([
+          expect.objectContaining({ origin: A, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: B, enabled: true, revision: 3 }),
+          expect.objectContaining({ origin: C, enabled: false, revision: 2 }),
+        ]);
       } finally {
         harness.opened.close();
       }
     });
   });
 
-  it("fails closed when binding metadata is corrupt", async () => {
+  it("fails closed when stored origin metadata is corrupt", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
       try {
-        setMeta(harness.opened.db, ACCESS_BINDING_REVISION_KEY, "bad", 1);
+        await createAccessOrigin(harness.opened.db, { origin: A, now: 10 });
+        harness.opened.sqlite.pragma("ignore_check_constraints = ON");
+        harness.opened.sqlite.exec("UPDATE access_origins SET revision = 0");
+        harness.opened.sqlite.pragma("ignore_check_constraints = OFF");
         expect(() => request(harness.options, LOCAL)).toThrow(/corrupt/i);
-
-        deleteMeta(harness.opened.db, ACCESS_BINDING_REVISION_KEY);
-        setMeta(harness.opened.db, ACCESS_EXTERNAL_ORIGIN_KEY, A, 2);
-        expect(() => request(harness.options, LOCAL)).toThrow(/corrupt/i);
-
-        setMeta(harness.opened.db, ACCESS_BINDING_REVISION_KEY, "0", 2);
-        expect(() => request(harness.options, LOCAL)).toThrow(/corrupt/i);
+        expect(() => getOriginBindingState(harness.opened.db, A)).toThrow(/corrupt/i);
+        expect(() => listAccessOrigins(harness.opened.db)).toThrow(/corrupt/i);
       } finally {
         harness.opened.close();
       }
@@ -448,7 +461,11 @@ describe("pairing access confirmations and binding changes", () => {
         });
         const redeemed = redeem(harness.options, created, approved.code, A, 3_000);
         expect(redeemed.kind).toBe("enrollment");
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: A, revision: 1 });
+        expect(getOriginBindingState(harness.opened.db, A)).toEqual({
+          registered: true,
+          enabled: true,
+          revision: 1,
+        });
 
         const entryWebAuthn = deriveEntryWebAuthn({
           kind: "https",
@@ -489,24 +506,35 @@ describe("pairing access confirmations and binding changes", () => {
             .get(session.sessionId),
         ).toEqual({ origin: A });
 
-        // Old credential remains usable for RP A after switching away and back.
         const candidateB = request(harness.options, B);
         const approvedB = approvePairingRequest(harness.options, {
           requestId: candidateB.request.id,
-          accessConfirmation: confirm(B, "https-candidate", 1),
+          accessConfirmation: confirm(B, "https-candidate", 0),
           now: 4_000,
         });
         redeem(harness.options, candidateB, approvedB.code, B, 5_000);
-        expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
+        expect(listAccessOrigins(harness.opened.db)).toEqual([
+          expect.objectContaining({ origin: A, enabled: false, revision: 2 }),
+          expect.objectContaining({ origin: B, enabled: true, revision: 1 }),
+        ]);
         expect(listActiveCredentialsByRpId(harness.opened.db, "a.example.test")).toHaveLength(1);
 
         const candidateA = request(harness.options, A);
+        expect(candidateA.request).toMatchObject({
+          accessKind: "https-candidate",
+          bindingRevision: 2,
+        });
         const approvedA = approvePairingRequest(harness.options, {
           requestId: candidateA.request.id,
           accessConfirmation: confirm(A, "https-candidate", 2),
           now: 6_000,
         });
         redeem(harness.options, candidateA, approvedA.code, A, 7_000);
+        expect(getOriginBindingState(harness.opened.db, A)).toEqual({
+          registered: true,
+          enabled: true,
+          revision: 3,
+        });
         clock = 7_000;
         const authOptions = await authenticationOptions(webauthnOptions, {
           origin: A,

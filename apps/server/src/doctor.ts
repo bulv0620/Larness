@@ -212,7 +212,7 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
         "已确认反代域名",
         "ok",
         binding.externalOrigin === null
-          ? `none (not confirmed); binding revision ${binding.revision}`
+          ? `none (not confirmed); ${binding.detail === "ok" ? `binding revision ${binding.revision}` : binding.detail}`
           : `${binding.externalOrigin} (binding revision ${binding.revision})`,
       );
     }

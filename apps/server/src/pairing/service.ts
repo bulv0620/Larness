@@ -9,10 +9,12 @@ import { isInitialized } from "../auth/initialized.js";
 import { generateOpaqueToken, hashToken, tokenMatchesHash } from "../auth/tokens.js";
 import type { Database, DbExecutor } from "../db/client.js";
 import {
-  AccessBindingError,
-  getAccessBinding,
-  setAccessBinding,
-} from "../db/repositories/access-binding.js";
+  AccessOriginError,
+  createAccessOrigin,
+  getEnabledAccessOrigins,
+  getOriginBindingState,
+  setAccessOriginEnabled,
+} from "../db/repositories/access-origins.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import {
   listSessionsByOrigin,
@@ -187,7 +189,7 @@ function auditDenial(
 
 function errorReason(error: unknown): string {
   if (error instanceof PairingError) return error.code;
-  if (error instanceof AccessBindingError) {
+  if (error instanceof AccessOriginError) {
     return error.code === "CONFLICT" ? "CONFLICT" : "ACCESS_BINDING_UNAVAILABLE";
   }
   return "INTERNAL";
@@ -200,8 +202,8 @@ export function createPairingRequest(
   requireInitialized(options.db);
 
   const now = input.now ?? Date.now();
-  const binding = getAccessBinding(options.db);
-  const entry = classifyOriginEntry(input.clientOrigin, binding.externalOrigin);
+  const enabledOrigins = getEnabledAccessOrigins(options.db);
+  const entry = classifyOriginEntry(input.clientOrigin, enabledOrigins);
   if (entry === null) {
     throw new PairingError("ORIGIN_INVALID", "pairing origin is not an allowed entry");
   }
@@ -218,6 +220,8 @@ export function createPairingRequest(
   if (!runtime.enabled) {
     throw new PairingError("WEBAUTHN_NOT_CONFIGURED", "WebAuthn is not configured");
   }
+  const originRevision =
+    entry.kind === "localhost" ? 0 : getOriginBindingState(options.db, entry.origin).revision;
 
   const pollToken = generateOpaqueToken();
   const pollTokenHash = hashToken(pollToken);
@@ -236,7 +240,7 @@ export function createPairingRequest(
           clientLabel: input.clientLabel,
           clientOrigin: entry.origin,
           accessKind: entry.kind,
-          bindingRevision: binding.revision,
+          bindingRevision: originRevision,
           userAgent: input.userAgent,
           ip: input.ip,
         });
@@ -250,7 +254,7 @@ export function createPairingRequest(
             origin: entry.origin,
             label: input.clientLabel,
             accessKind: entry.kind,
-            bindingRevision: binding.revision,
+            bindingRevision: originRevision,
           },
           now,
         });
@@ -325,13 +329,13 @@ export function approvePairingRequest(
         throw new PairingError("CONFLICT", "pairing request is no longer pending");
       }
 
-      const binding = getAccessBinding(tx);
+      const enabledOrigins = getEnabledAccessOrigins(tx);
       const kind = request.accessKind;
       const origin = request.clientOrigin;
       if (kind === null || origin === null) {
         throw new PairingError("ORIGIN_INVALID", "pairing request entry is not recorded");
       }
-      const entry = classifyOriginEntry(origin, binding.externalOrigin);
+      const entry = classifyOriginEntry(origin, enabledOrigins);
       if (entry === null || entry.kind !== kind || !registrationKind(kind)) {
         throw new PairingError("ORIGIN_INVALID", "pairing origin is no longer valid");
       }
@@ -341,16 +345,21 @@ export function approvePairingRequest(
       if (request.bindingRevision === null) {
         throw new PairingError("CONFLICT", "pairing request has no binding revision");
       }
+      const currentRevision =
+        kind === "localhost" ? 0 : getOriginBindingState(tx, entry.origin).revision;
+      if (currentRevision !== request.bindingRevision) {
+        throw new PairingError("CONFLICT", "access origin changed");
+      }
 
       const confirmation = input.accessConfirmation;
       if (confirmation.origin !== origin || confirmation.accessKind !== kind) {
         throw new PairingError("ORIGIN_INVALID", "access confirmation does not match");
       }
       if (
-        confirmation.bindingRevision !== binding.revision ||
+        confirmation.bindingRevision !== currentRevision ||
         confirmation.bindingRevision !== request.bindingRevision
       ) {
-        throw new PairingError("CONFLICT", "access binding changed");
+        throw new PairingError("CONFLICT", "access origin changed");
       }
 
       const runtime = registrationWebAuthn(options, kind, entry.origin, entry.hostname);
@@ -376,7 +385,7 @@ export function approvePairingRequest(
         details: {
           origin,
           accessKind: kind,
-          bindingRevision: binding.revision,
+          bindingRevision: currentRevision,
         },
         now,
       });
@@ -385,9 +394,12 @@ export function approvePairingRequest(
     });
   } catch (error) {
     auditDenial(options, "pairing.approve_denied", input.requestId, errorReason(error), now);
-    if (error instanceof AccessBindingError) {
+    if (error instanceof AccessOriginError) {
       if (error.code === "CONFLICT") {
-        throw new PairingError("CONFLICT", "access binding conflict");
+        throw new PairingError("CONFLICT", "access origin conflict");
+      }
+      if (error.code === "CORRUPT") {
+        throw new PairingError("ORIGIN_INVALID", "access origin metadata is corrupt");
       }
       throw error;
     }
@@ -542,56 +554,71 @@ export function redeemPairingCode(
         return { kind: "invalid", attemptsLeft };
       }
 
-      const binding = getAccessBinding(tx);
+      const enabledOrigins = getEnabledAccessOrigins(tx);
       const kind = request.accessKind;
       const origin = request.clientOrigin;
       if (kind === null || origin === null) {
         throw new PairingError("ORIGIN_INVALID", "pairing request entry is not recorded");
       }
-      const entry = classifyOriginEntry(origin, binding.externalOrigin);
+      const entry = classifyOriginEntry(origin, enabledOrigins);
       if (entry === null || !registrationKind(kind) || entry.kind !== kind) {
         if (kind === "https" || kind === "https-candidate") {
-          throw new PairingError("CONFLICT", "access binding changed");
+          throw new PairingError("CONFLICT", "access origin changed");
         }
         throw new PairingError("ORIGIN_INVALID", "pairing entry no longer matches");
       }
       if (isIpHostname(entry.hostname)) {
         throw new PairingError("ORIGIN_INVALID", "pairing origin cannot use Passkey");
       }
+      const originState = kind === "localhost" ? null : getOriginBindingState(tx, origin);
       if (
         (kind === "https" || kind === "https-candidate") &&
-        (request.bindingRevision === null || request.bindingRevision !== binding.revision)
+        (request.bindingRevision === null ||
+          originState === null ||
+          request.bindingRevision !== originState.revision)
       ) {
-        throw new PairingError("CONFLICT", "access binding changed");
+        throw new PairingError("CONFLICT", "access origin changed");
+      }
+      if (kind === "localhost" && request.bindingRevision !== 0) {
+        throw new PairingError("CONFLICT", "access origin changed");
       }
 
       let revokedSessionIds: string[] = [];
-      let confirmedRevision = request.bindingRevision;
+      let confirmedRevision = request.bindingRevision ?? 0;
       if (kind === "https-candidate") {
-        const previousOrigin = binding.externalOrigin;
+        const previousOrigins = [...enabledOrigins];
+        const previousOrigin = previousOrigins[0] ?? null;
         const toRevoke = new Set<string>();
-        for (const candidateOrigin of [previousOrigin, origin]) {
-          if (candidateOrigin === null) continue;
+        for (const candidateOrigin of [...previousOrigins, origin]) {
           for (const session of listSessionsByOrigin(tx, candidateOrigin)) {
             if (session.revokedAt === null) toRevoke.add(session.id);
           }
         }
 
-        const updated = setAccessBinding(tx, {
-          externalOrigin: origin,
-          expectedRevision: binding.revision,
-          now,
-        });
-        if (previousOrigin !== null) {
-          expireIncompleteRequestsByOrigin(tx, previousOrigin, now);
+        for (const previous of previousOrigins) {
+          const state = getOriginBindingState(tx, previous);
+          setAccessOriginEnabled(tx, {
+            origin: previous,
+            enabled: false,
+            expectedRevision: state.revision,
+            now,
+          });
+          expireIncompleteRequestsByOrigin(tx, previous, now);
         }
-        for (const candidateOrigin of [previousOrigin, origin]) {
-          if (candidateOrigin === null) continue;
+        const nextState = originState?.registered
+          ? setAccessOriginEnabled(tx, {
+              origin,
+              enabled: true,
+              expectedRevision: originState.revision,
+              now,
+            })
+          : createAccessOrigin(tx, { origin, enabled: true, now });
+        for (const candidateOrigin of [...previousOrigins, origin]) {
           revokeSessionsByOrigin(tx, candidateOrigin, now);
           invalidateChallengesByOrigin(tx, candidateOrigin, now);
         }
         revokedSessionIds = [...toRevoke];
-        confirmedRevision = updated.revision;
+        confirmedRevision = nextState.revision;
         appendAudit(tx, {
           action: "access.binding.changed",
           decision: "allow",
@@ -600,7 +627,7 @@ export function redeemPairingCode(
           details: {
             previousOrigin,
             externalOrigin: origin,
-            bindingRevision: updated.revision,
+            bindingRevision: nextState.revision,
             requestId: request.id,
           },
           now,
@@ -642,9 +669,12 @@ export function redeemPairingCode(
     });
   } catch (error) {
     auditDenial(options, "pairing.redeem_failed", input.requestId, errorReason(error), now);
-    if (error instanceof AccessBindingError) {
+    if (error instanceof AccessOriginError) {
       if (error.code === "CONFLICT") {
-        throw new PairingError("CONFLICT", "access binding conflict");
+        throw new PairingError("CONFLICT", "access origin conflict");
+      }
+      if (error.code === "CORRUPT") {
+        throw new PairingError("ORIGIN_INVALID", "access origin metadata is corrupt");
       }
       throw error;
     }

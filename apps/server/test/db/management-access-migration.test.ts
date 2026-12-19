@@ -17,11 +17,14 @@ async function previousMigrations(dir: string): Promise<string> {
   const journal = JSON.parse(await readFile(journalPath, "utf8")) as {
     entries: { tag: string }[];
   };
-  const latest = journal.entries.at(-1);
-  if (latest === undefined) throw new Error("missing journal entry");
-  journal.entries = journal.entries.slice(0, -1);
+  const keep = journal.entries.findIndex((entry) => entry.tag === "0039_user_input_requests");
+  if (keep === -1) throw new Error("missing 0039 journal entry");
+  const removed = journal.entries.slice(keep + 1);
+  journal.entries = journal.entries.slice(0, keep + 1);
   await writeFile(journalPath, JSON.stringify(journal));
-  await rm(path.join(target, `${latest.tag}.sql`), { force: true });
+  for (const entry of removed) {
+    await rm(path.join(target, `${entry.tag}.sql`), { force: true });
+  }
   return target;
 }
 
@@ -96,7 +99,7 @@ describe("management access migration", () => {
 
         runMigrations(opened.db);
 
-        expect(appliedMigrationCount(opened.sqlite)).toBe(40);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(41);
         expect(quickCheck(opened.sqlite)).toBe(true);
         expect(columnNames(opened.sqlite, "device_requests")).toEqual(
           expect.arrayContaining(["access_kind", "binding_revision"]),
@@ -162,6 +165,11 @@ describe("management access migration", () => {
         expect(
           opened.sqlite.prepare("SELECT count(*) AS n FROM webauthn_credentials").get(),
         ).toEqual({ n: 4 });
+        expect(
+          opened.sqlite
+            .prepare("SELECT origin, enabled, revision FROM access_origins ORDER BY origin")
+            .all(),
+        ).toEqual([{ origin: "https://agent.example.test", enabled: 0, revision: 1 }]);
       } finally {
         opened.close();
       }
@@ -173,7 +181,7 @@ describe("management access migration", () => {
       const opened = openDatabase(path.join(dir, "larness.db"));
       try {
         runMigrations(opened.db);
-        expect(appliedMigrationCount(opened.sqlite)).toBe(40);
+        expect(appliedMigrationCount(opened.sqlite)).toBe(41);
         expect(columnNames(opened.sqlite, "device_requests")).toEqual(
           expect.arrayContaining(["access_kind", "binding_revision"]),
         );
@@ -183,6 +191,9 @@ describe("management access migration", () => {
         expect(
           opened.sqlite.prepare("SELECT count(*) AS n FROM webauthn_credentials").get(),
         ).toEqual({ n: 0 });
+        expect(opened.sqlite.prepare("SELECT count(*) AS n FROM access_origins").get()).toEqual({
+          n: 0,
+        });
       } finally {
         opened.close();
       }

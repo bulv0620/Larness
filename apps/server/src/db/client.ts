@@ -9,7 +9,9 @@ function createSqlite(file: string): BetterSqlite3.Database {
   return new BetterSqlite3(file);
 }
 
-export type Database = BetterSQLite3Database<typeof schema>;
+export type Database = BetterSQLite3Database<typeof schema> & {
+  $client: BetterSqlite3.Database;
+};
 
 export interface OpenedDatabase {
   db: Database;
