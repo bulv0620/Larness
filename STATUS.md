@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-当前无正在实施的任务。152 的 PRX-1～PRX-4 已提交并交接，等待独立验收；未发布、未打 tag，切片未标 done。
+当前无正在实施的任务。152 候选 `407286e` 的 [A9 未通过独立验收](specs/152-reverse-proxy/acceptance.md#首轮独立验收)，待工作 Agent 完成 [PRX-5](specs/152-reverse-proxy/tasks.md#prx-5) 后复验。
 
 ## 阻塞与待确认
 

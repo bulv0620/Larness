@@ -1,6 +1,6 @@
 # 152 验收记录
 
-分支 `task/152-reverse-proxy` 的 PRX-1～PRX-4 已完成实现、文档同步与工作 Agent 自测，**待独立验收**。判定依据见[验收场景](spec.md#验收场景)、[入口契约](../../docs/contracts/reverse-proxy.md)和[门禁命令](tasks.md#串行验收命令)。本页独立复验列保持「待验」；工作 Agent 未将切片标为 `done`、未改 spec 状态、未打 tag、未发布。
+**首轮退回，暂不发布。** 候选 `407286e` 实测支持跨主机 Caddy，A9 的反代读取请求仍接受显式冲突的 Origin。按 [PRX-5](tasks.md#prx-5) 修复并重新交接。判定依据见[验收场景](spec.md#验收场景)、[入口契约](../../docs/contracts/reverse-proxy.md)和[门禁命令](tasks.md#串行验收命令)。
 
 ## 工作 Agent 交接
 
@@ -40,22 +40,22 @@
 - 文档中的最小 Caddyfile 片段经 `caddy:2.11.9` 容器 `caddy validate` 退出 0（输出 `Valid configuration`；仅因空格缩进提示一次 `caddy fmt` 警告）。`pnpm test:caddy` 以同一组最小 `reverse_proxy` / `header_up` 规则完成真实浏览器端到端验证（夹具附加测试证书与随机端口）。本机无 nginx，nginx 示例仅静态核对，未执行。
 - PRX-4 修正 `apps/server/src/doctor.ts` 的过时文案「same-host HTTPS reverse proxy / temporary LAN pairing」，并补充 `apps/server/test/status.test.ts` 断言：诊断不再声称必须同机反代、不再提临时 LAN 配对、明确不验证网络隔离，也不对 `0.0.0.0` 误报异常。
 
-### 验收场景逐项证据（工作 Agent）
+### 验收场景逐项证据
 
 | 场景 | 最少证据 | 工作 Agent | 独立复验 |
 |---|---|---|---|
-| A1 | 默认监听和最小配置 | `smoke-init` 2 项；`smoke-unified` legacy 两项配置 dev/built 行；`test/config.test.ts`、`test/init/`、`test/tui/`；`test/status.test.ts`「separates the listen address, local browser URL and confirmed reverse proxy origin」；构建产物按文档最小配置实测 start/status/doctor/stop 均退出 0 | 待验 |
-| A2 | Linux 后端与异机 Caddy 首次打开、刷新、主动申请 | `pnpm test:caddy`：PASS caddy ready；浏览器打开候选页、刷新后 `pairing.list` 为空、点击后仅一条 `https-candidate` 申请且 `bindingRevision=0`（见 `scripts/verify-cross-host-caddy.mjs`）；`smoke-unified` cross-host 阶段同样验证候选页 / 刷新不申请 / 附加 TUI 显示外部域名 | 待验 |
-| A3 | 注册失败无授权，批准一次并完成注册 | `test/security/cross-host-proxy.test.ts`「opens only the candidate flow, rejects aborted registration and enables the origin only after verification」「commits only one concurrent first registration through the cross-host proxy」；`smoke-unified` cross-host 单次批准 / 手输码 / 默认取消 / 注册启用；`test:caddy` 一次批准、手输配对码、注册后来源版本 1；`test/webauthn/login-concurrency.test.ts` 在本组通过 | 待验 |
-| A4 | 跨浏览器登录、REST、WSS、终端回显、HMR、退出 | `smoke-unified` cross-host：退出附加 TUI 后第二浏览器复用原凭据、REST / WSS / HMR / 终端输入权就绪后指定输出与关闭 / Monaco、退出仅失效当前会话；`test:caddy` Secure Cookie、REST 项目创建、WSS 订阅；`test/dev-web/cross-host.test.ts`；`test:e2e:auth` / `test:e2e:prod` 各 23 passed | 待验 |
-| A5 | 更换代理地址前后的凭据数、来源版本和会话重连 | `test/security/cross-host-proxy.test.ts`「keeps credentials and sessions when the proxy address changes, treats a new port as a new origin, and scopes disable/re-enable/kick/revoke」；`smoke-unified` cross-host 阶段替换同端口 TLS 代理后原会话、HMR、WSS 重连，第二 / 第三浏览器复用原凭据且申请数与凭据数不增加、来源版本保持 1 | 待验 |
-| A6 | 从 0.8.0 保留数据升级、停用与重新启用 | `test/security/cross-host-proxy.test.ts`「keeps 0.8.0 schema data, projects, credentials and disabled origins across a restart without reset」（相同 schema 41 临时数据重启，无需迁移 / 重置），并发首次注册与停用 / 重启用用例；`smoke-unified` 双域名阶段停用后旧会话不复活、重新启用后原 Passkey 登录；文档说明升级保留与回退步骤。未运行 0.8.0 旧二进制 | 待验 |
-| A7 | 代理与第三方到同一后端端口的连通性对照 | `pnpm test:caddy`：代理容器访问后端 `/api/health`；第三容器仅边缘网络，解析结果不包含后端容器地址且直连后端容器私网 IP:3210 失败，经 Caddy 访问 200；后端无宿主端口；Linux `/proc/net/tcp` 为 `peer=non-loopback-ipv4 local=non-loopback-ipv4`；脚本自动清理 | 待验 |
-| A8 | 本机、裸 IP、明文和本机专用能力的边界 | `test/security/access.test.ts` 回环 IP / 私网 HTTP 仅提示、公网 HTTP 拒绝、转发 Host 为裸 IP 或 localhost 拒绝、自报地址不授予回环身份；`test/security/guard.test.ts` 远程明文拒绝；`test/security/cross-host-proxy.test.ts`「enforces session, CSRF, Origin, loopback-only and WebSocket boundaries…」；PRX-2 修复 `/api/fs/directories` 仅按 `accessEntry.kind === "localhost"` 许可，同机 / 跨主机外部转发均 403；`smoke-unified` LAN HTTP 浏览器拒绝行 | 待验 |
-| A9 | 矛盾头、端口和 Origin 的正反例 | `test/security/access.test.ts`（缺失 / 重复 / 链式 / 矛盾转发头、非默认外部端口、默认 443 规范化、Host 与 Origin 精确匹配、仅真正缺 HTTPS 映射 `HTTPS_REQUIRED`）；`test/security/guard.test.ts`；`test/security/cross-host-proxy.test.ts`「rejects contradictory or fake forwarded headers and keeps private LAN HTTP notice-only」（403 `ORIGIN_INVALID` / `HTTPS_REQUIRED`、requestId 与脱敏 `security.access_denied` 审计）；`test:caddy` 非默认端口及真实浏览器 Origin | 待验 |
-| A10 | 授权、CSRF、限流与握手拒绝 | `test/security/guard.test.ts`「accepts cross-host forwarded requests and shares per-address rate limits across claimed addresses」；`test/security/cross-host-proxy.test.ts` 缺会话 / 无效 CSRF / 跨来源写与升级 / 伪 Upgrade / 纯 GET WS / 缺失 Origin / 自报 127.0.0.1 拒绝；`test/dev-web/cross-host.test.ts` HMR 会话与 Origin 检查；`test/security/access.test.ts` 异机按 socket 对端限流固定且 `X-Forwarded-For` 切换不刷新额度 | 待验 |
-| A11 | 并发停用、撤销、会话失效与多域名隔离 | `test/security/cross-host-proxy.test.ts` 停用即时关闭 WS（1008）、重新启用旧会话不复活、会话踢出与凭据撤销范围、双域名与 localhost 隔离、并发首次注册仅一次成功；`test/webauthn/login-concurrency.test.ts` 覆盖登录提交前停用 / 撤销并发；`test/dev-web/cross-host.test.ts` 停用关闭 HMR；`smoke-unified` 双域名 A/B + localhost 与真实 TUI 踢出 / 撤销行；`smoke-unified` browser management 行验证只踢目标会话、撤销凭据结束其全部会话 | 待验 |
-| A12 | 同机、异机、容器实测及诊断说明 | 同机：`smoke-unified` 同机 HTTPS 阶段；异机：`smoke-unified` cross-host 真实私网非回环阶段；容器：`pnpm test:caddy` Linux 后端 + 独立 Caddy；`test/status.test.ts` 与构建产物按文档最小配置实测 `status` / `doctor`（列出 `accessOrigins`，不虚构域名，不误报 `0.0.0.0`，明确未验证网络隔离）；`test/security/cross-host-proxy.test.ts` 与 `guard.test.ts` 验证错误响应 `requestId` 与脱敏审计可按 ID 追踪；`docs/guides/reverse-proxy.md` 同步排错章节 | 待验 |
+| A1 | 默认监听和最小配置 | `smoke-init` 2 项；`smoke-unified` legacy 两项配置 dev/built 行；`test/config.test.ts`、`test/init/`、`test/tui/`；`test/status.test.ts`「separates the listen address, local browser URL and confirmed reverse proxy origin」；构建产物按文档最小配置实测 start/status/doctor/stop 均退出 0 | 通过，初始化和两项配置 |
+| A2 | Linux 后端与异机 Caddy 首次打开、刷新、主动申请 | `pnpm test:caddy`：PASS caddy ready；浏览器打开候选页、刷新后 `pairing.list` 为空、点击后仅一条 `https-candidate` 申请且 `bindingRevision=0`（见 `scripts/verify-cross-host-caddy.mjs`）；`smoke-unified` cross-host 阶段同样验证候选页 / 刷新不申请 / 附加 TUI 显示外部域名 | 通过，真实 Caddy 和 Linux 后端 |
+| A3 | 注册失败无授权，批准一次并完成注册 | `test/security/cross-host-proxy.test.ts`「opens only the candidate flow, rejects aborted registration and enables the origin only after verification」「commits only one concurrent first registration through the cross-host proxy」；`smoke-unified` cross-host 单次批准 / 手输码 / 默认取消 / 注册启用；`test:caddy` 一次批准、手输配对码、注册后来源版本 1；`test/webauthn/login-concurrency.test.ts` 在本组通过 | 通过，拒绝、过期、错码和批准 |
+| A4 | 跨浏览器登录、REST、WSS、终端回显、HMR、退出 | `smoke-unified` cross-host：退出附加 TUI 后第二浏览器复用原凭据、REST / WSS / HMR / 终端输入权就绪后指定输出与关闭 / Monaco、退出仅失效当前会话；`test:caddy` Secure Cookie、REST 项目创建、WSS 订阅；`test/dev-web/cross-host.test.ts`；`test:e2e:auth` / `test:e2e:prod` 各 23 passed | 通过，见下方 A4 补验 |
+| A5 | 更换代理地址前后的凭据数、来源版本和会话重连 | `test/security/cross-host-proxy.test.ts`「keeps credentials and sessions when the proxy address changes, treats a new port as a new origin, and scopes disable/re-enable/kick/revoke」；`smoke-unified` cross-host 阶段替换同端口 TLS 代理后原会话、HMR、WSS 重连，第二 / 第三浏览器复用原凭据且申请数与凭据数不增加、来源版本保持 1 | 通过，切换对端与替换反代后重连 |
+| A6 | 从 0.8.0 保留数据升级、停用与重新启用 | `test/security/cross-host-proxy.test.ts`「keeps 0.8.0 schema data, projects, credentials and disabled origins across a restart without reset」（相同 schema 41 临时数据重启，无需迁移 / 重置），并发首次注册与停用 / 重启用用例；`smoke-unified` 双域名阶段停用后旧会话不复活、重新启用后原 Passkey 登录；文档说明升级保留与回退步骤。未运行 0.8.0 旧二进制 | 通过，旧标签源码启动后升级 |
+| A7 | 代理与第三方到同一后端端口的连通性对照 | `pnpm test:caddy`：代理容器访问后端 `/api/health`；第三容器仅边缘网络，解析结果不包含后端容器地址且直连后端容器私网 IP:3210 失败，经 Caddy 访问 200；后端无宿主端口；Linux `/proc/net/tcp` 为 `peer=non-loopback-ipv4 local=non-loopback-ipv4`；脚本自动清理 | 通过，三容器隔离对照 |
+| A8 | 本机、裸 IP、明文和本机专用能力的边界 | `test/security/access.test.ts` 回环 IP / 私网 HTTP 仅提示、公网 HTTP 拒绝、转发 Host 为裸 IP 或 localhost 拒绝、自报地址不授予回环身份；`test/security/guard.test.ts` 远程明文拒绝；`test/security/cross-host-proxy.test.ts`「enforces session, CSRF, Origin, loopback-only and WebSocket boundaries…」；PRX-2 修复 `/api/fs/directories` 仅按 `accessEntry.kind === "localhost"` 许可，同机 / 跨主机外部转发均 403；`smoke-unified` LAN HTTP 浏览器拒绝行 | 通过，含本机目录权限 |
+| A9 | 矛盾头、端口和 Origin 的正反例 | `test/security/access.test.ts`（缺失 / 重复 / 链式 / 矛盾转发头、非默认外部端口、默认 443 规范化、Host 与 Origin 精确匹配、仅真正缺 HTTPS 映射 `HTTPS_REQUIRED`）；`test/security/guard.test.ts`；`test/security/cross-host-proxy.test.ts`「rejects contradictory or fake forwarded headers and keeps private LAN HTTP notice-only」（403 `ORIGIN_INVALID` / `HTTPS_REQUIRED`、requestId 与脱敏 `security.access_denied` 审计）；`test:caddy` 非默认端口及真实浏览器 Origin | **未通过**，冲突 Origin 的 GET 返回 200 |
+| A10 | 授权、CSRF、限流与握手拒绝 | `test/security/guard.test.ts`「accepts cross-host forwarded requests and shares per-address rate limits across claimed addresses」；`test/security/cross-host-proxy.test.ts` 缺会话 / 无效 CSRF / 跨来源写与升级 / 伪 Upgrade / 纯 GET WS / 缺失 Origin / 自报 127.0.0.1 拒绝；`test/dev-web/cross-host.test.ts` HMR 会话与 Origin 检查；`test/security/access.test.ts` 异机按 socket 对端限流固定且 `X-Forwarded-For` 切换不刷新额度 | 通过，限流及权限专项 |
+| A11 | 并发停用、撤销、会话失效与多域名隔离 | `test/security/cross-host-proxy.test.ts` 停用即时关闭 WS（1008）、重新启用旧会话不复活、会话踢出与凭据撤销范围、双域名与 localhost 隔离、并发首次注册仅一次成功；`test/webauthn/login-concurrency.test.ts` 覆盖登录提交前停用 / 撤销并发；`test/dev-web/cross-host.test.ts` 停用关闭 HMR；`smoke-unified` 双域名 A/B + localhost 与真实 TUI 踢出 / 撤销行；`smoke-unified` browser management 行验证只踢目标会话、撤销凭据结束其全部会话 | 通过，并发、撤销与双域名隔离 |
+| A12 | 同机、异机、容器实测及诊断说明 | 同机：`smoke-unified` 同机 HTTPS 阶段；异机：`smoke-unified` cross-host 真实私网非回环阶段；容器：`pnpm test:caddy` Linux 后端 + 独立 Caddy；`test/status.test.ts` 与构建产物按文档最小配置实测 `status` / `doctor`（列出 `accessOrigins`，不虚构域名，不误报 `0.0.0.0`，明确未验证网络隔离）；`test/security/cross-host-proxy.test.ts` 与 `guard.test.ts` 验证错误响应 `requestId` 与脱敏审计可按 ID 追踪；`docs/guides/reverse-proxy.md` 同步排错章节 | 通过，含诊断与配置校验 |
 
 ### 未测项与限制
 
@@ -66,7 +66,6 @@
 - Caddy 脚本的批准与配对码经容器内本机 IPC 完成，非真实 TUI；真实附加 TUI 的单次批准、默认取消与手输配对码由 `smoke-unified` 覆盖。
 - 外部通配 DNS 可能把单标签 `backend` 解析为无关地址；隔离测试已改为验证解析结果不包含实际后端容器地址，配合直连阻断与代理可达对照，不把无关 DNS 应答误判为解析到后端。
 - `pnpm test:e2e:auth` 首跑的 `m1.spec.ts` 页面模块加载失败单测复跑与完整复跑均通过，原因未定位；未修改测试或放宽断言。
-- 独立验收尚未进行；独立复验列保持「待验」，最终结论由独立验收者填写。
 
 ## PRX-3 真实 Caddy 与跨主机验证（历史记录，PRX-4 复跑后更新）
 
@@ -81,6 +80,28 @@
 - PRX-2 集成覆盖补充见[任务表](tasks.md#prx-2)：真实非回环 socket 的候选 / 启用 / 停用来源、Cookie 属性、授权与 CSRF、WS / HMR、换代理与换端口、停用 / 重启用 / 撤销 / 踢出、并发注册、脱敏审计及 schema 41 数据重启。
 - PRX-4 其余门禁：`pnpm check` 退出 0；`pnpm build` 退出 0；`pnpm test:tui:pty` 19 场景 PASS；`pnpm test:e2e:auth` 完整复跑 23 passed；`pnpm test:e2e:prod` 23 passed；三组 Server 专项 143 / 218 / 23 项通过。
 
-## 独立验收
+## 首轮独立验收
 
-待工作 Agent 交接后核对候选版本、复跑门禁和真实代理场景，记录偏差、阻塞项、未测范围与结论。工作 Agent 不填写独立复验列。
+2026-12-19，分支 `task/152-reverse-proxy`，候选 `407286e`，对照规格提交 `035cc2f`。macOS arm64，Node v24.22.2，pnpm 10.34.9，Docker Desktop 28.5.1。只使用临时数据和测试凭据。**A9 未通过，退回 [PRX-5](tasks.md#prx-5)。**
+
+### A9 复现
+
+在临时实例中，以 HTTPS 来源 A 的有效会话经非回环上游读取同一项目列表。固定 Host、转发协议、Cookie、方法和路径，只改变请求的 Origin。响应只记录状态码。
+
+| GET /api/projects | 预期 | 实际 |
+|---|---|---|
+| 无 Origin | 200 | 200 |
+| Origin 与 A 一致 | 200 | 200 |
+| Origin 指向另一个域名 B | 403 ORIGIN_INVALID | **200** |
+
+[入口契约第 3 项](../../docs/contracts/reverse-proxy.md#服务端行为)要求有 Origin 时精确比对，[REST 契约](../../docs/contracts/rest-api.md)要求来源冲突在授权前拒绝。[checkOrigin](../../apps/server/src/security/access.ts#L332) 对不强制携带 Origin 的请求放行了比对失败的结果。[新增断言](../../apps/server/test/security/access.test.ts#L795)也将反代 GET 冲突判作成功。PRX-1 备注引用的[文件下载用例](../../apps/server/test/api/files.test.ts#L841)使用 [localhost 直连夹具](../../apps/server/test/support/server.ts#L42)，不要求外部反代采用相同行为。这里仅证明服务端没有按约拒绝请求。测试使用了有效会话，未证明未经认证即可取数或其他网页能读取响应。
+
+### 独立实测
+
+- 三组服务端专项分别通过 143、218、23 项。构建和初始化 smoke 通过。默认堆内存下整仓检查及 FileTreePanel.test.tsx 单跑均在约 4 GiB 耗尽堆内存后 SIGABRT。经用户确认，以 `NODE_OPTIONS=--max-old-space-size=8192 pnpm check` 完整复跑通过。Biome 927 文件，类型检查通过，Web 527 项，Agent 80 项通过、1 项跳过，Server 1382 项通过、15 项跳过。未改断言或仓库配置。
+- A6 额外使用 `git archive` 导出 `v0.8.0`（`3771f8c`）与候选的服务端源码。在临时副本复用 [schema 41 用例](../../apps/server/test/security/cross-host-proxy.test.ts#L1083)，将首次启动切换到旧版 startServer 和回环上游。旧版注册 A、B，创建项目并停用 B。关闭后沿用原目录，以候选版本启动并切到非回环上游。原配置、迁移数、凭据数、A 现有会话、项目、B 停用状态和重新启用后旧会话失效均通过，原凭据能重登。A9 在第二次启动后用上述三组 GET 对照。未用已发布的 npm 二进制，未实测降级。
+- 独立执行 `pnpm test:caddy` 通过。Linux 后端和 Caddy 2.11.9 处于独立容器，后端实见非回环套接字。隔离网络中的第三容器可经代理访问，不能直接连接后端 3210。真实 Chromium 注册、Secure Cookie、REST、WSS 均通过。清理后未见本次容器或网络。文档首个最小 Caddyfile 经容器内 caddy validate 通过。
+- 临时目录仅配置 host、port，构建版 start、status、doctor、stop 均退出 0。status 未虚构已登记域名，doctor 说明未验证网络隔离。未使用用户实际部署、两台物理机、公网证书或真实手机，未复跑 Windows / Ubuntu 全套。
+- 统一入口 smoke 11 项通过，含非回环 TLS 上游、手输配对码、退出 TUI 后跨浏览器登录、替换代理后重新连接、终端回显、HMR 与双域名停用。TUI PTY 19 项通过。非回环场景已实际执行。注意部分集成测试在宿主缺少私网 IPv4 时会直接返回，复验时须核对真实连接证据。
+- A4 在候选临时副本用 [TLS 夹具](../../apps/server/scripts/unified-tls-fixture.ts) 追加消息验证。初次自制用例禁用了 Turn 执行，又在 WSS 等待只落库的输入事件，未收到。核对发布路径后启用真实执行队列和仓库的测试模型适配器。注册后关闭本机控制连接，复用同一凭据登录。通过 HTTPS 创建项目与会话，订阅 WSS，提交消息返回 202。事件历史查回对应 user.message 和 turn.created，WSS 收到 turn.status、assistant.delta、assistant.message、turn.completed。未连接外部模型。
+- 生产构建 E2E 23/23 通过（2.8 分钟）。认证 E2E 首跑 22/23，[终端标签恢复场景](../../e2e-auth/terminals.spec.ts#L348)等待第六个改名后的标签 15 秒超时。原命令 `pnpm test:e2e:auth` 完整复跑 23/23 通过（4.4 分钟），未调整超时和断言。首跑原因未定位。

@@ -8,6 +8,7 @@
 | PRX-2 | 验证注册、登录、REST 与长连接 | PRX-1 | `done` |
 | PRX-3 | 复现异机 Caddy 与容器访问 | PRX-2 | `done` |
 | PRX-4 | 同步部署文档并交接验收 | PRX-3 | `done` |
+| PRX-5 | 拒绝 HTTPS 反代入口显式冲突的 Origin 并重新交接 | PRX-4 | `todo` |
 
 ## PRX-1
 
@@ -39,6 +40,14 @@
 
 - [x] 核对 README.md、docs/guides/install.md、docs/guides/reverse-proxy.md、docs/architecture/security.md、docs/contracts 下受影响的入口与权限说明。先检查端口隔离，再给出两项配置和最小 Caddy 示例。说明共享限流、升级保留数据、回退、HTTPS_REQUIRED 和来源不匹配排查。保留旧决定的历史原文。
 - [x] 按文档复跑示例和全部门禁，逐项填入验收表。区分当前结果、未测项与环境限制。提交后交给独立验收，切片保持待验收，不打 tag、不发布。
+
+## PRX-5
+
+预计 0.5 天，修复[首轮独立验收](acceptance.md#首轮独立验收)发现的 A9 偏差。保持原[反代入口契约](../../docs/contracts/reverse-proxy.md)和[REST 契约](../../docs/contracts/rest-api.md)。
+
+- [ ] 先为外部 HTTPS 入口补回归测试。在同一有效会话下，GET /api/projects 未带 Origin 或携带匹配值均应成功，显式携带其他来源须返回 403 ORIGIN_INVALID 并有可关联的脱敏审计。修正 apps/server/test/security/access.test.ts 里把反代 GET 来源冲突判为允许的断言，覆盖导航和 HEAD。
+- [ ] 在统一入口处理显式冲突。同机和异机反代一致。保留无 Origin 导航、合法读取、写操作及 WS/HMR 强制验证的规则。不要改动 151 的 localhost 直连下载场景或增加配置。
+- [ ] 复跑定向测试及下方门禁，记录实际结果，交回新候选独立复验。若宿主无私网 IPv4，明确列出跳过的非回环测试，不把提前返回计作实测。
 
 ## 串行验收命令
 

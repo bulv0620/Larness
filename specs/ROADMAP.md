@@ -1464,7 +1464,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 ## 152 管理面支持跨主机 HTTPS 反代（2026-12-19）
 
-[规格](152-reverse-proxy/spec.md) 已就绪。沿用 151 的两项访问配置和按来源授权，按 [ADR-084](../docs/adr/ADR-084-management-reverse-proxy.md) 支持异机 Caddy 与容器。PRX-1～PRX-4 已实现并由工作 Agent 提交交接材料（含未测范围），待[独立验收](152-reverse-proxy/acceptance.md)；未打 tag、未发布。
+[规格](152-reverse-proxy/spec.md) 沿用 151 的两项访问配置和按来源授权，按 [ADR-084](../docs/adr/ADR-084-management-reverse-proxy.md) 支持异机 Caddy 与容器。候选 `407286e` 的 A9 未通过[首轮独立验收](152-reverse-proxy/acceptance.md#首轮独立验收)，待 PRX-5 返工后复验。
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1472,3 +1472,4 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | PRX-2 | [验证注册、登录、REST 与长连接](152-reverse-proxy/tasks.md#prx-2) | PRX-1 | `done` |
 | PRX-3 | [复现异机 Caddy 与容器访问](152-reverse-proxy/tasks.md#prx-3) | PRX-2 | `done` |
 | PRX-4 | [同步部署文档并交接验收](152-reverse-proxy/tasks.md#prx-4) | PRX-3 | `done` |
+| PRX-5 | [拒绝 HTTPS 反代入口显式冲突的 Origin 并重新交接](152-reverse-proxy/tasks.md#prx-5) | PRX-4 | `todo` |
