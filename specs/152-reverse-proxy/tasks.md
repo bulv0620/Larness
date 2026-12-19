@@ -5,7 +5,7 @@
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
 | PRX-1 | 统一跨主机来源判定与限流 | ACC-20 | `done` |
-| PRX-2 | 验证注册、登录、REST 与长连接 | PRX-1 | `todo` |
+| PRX-2 | 验证注册、登录、REST 与长连接 | PRX-1 | `done` |
 | PRX-3 | 复现异机 Caddy 与容器访问 | PRX-2 | `todo` |
 | PRX-4 | 同步部署文档并交接验收 | PRX-3 | `todo` |
 
@@ -21,9 +21,9 @@
 
 预计 1 天，覆盖 A2～A6、A8～A11。
 
-- [ ] 从 apps/server/test 的 api、pairing、webauthn、auth、ws、dev-web、ipc 覆盖实际路由。核对未登记、已启用、已停用三种来源。缺会话、无效 CSRF、跨来源、错误升级、伪称本机均须按原权限拒绝，含 /api/fs/directories。核对 Cookie 属性。
-- [ ] 测试注册中止与并发、登录提交前停用或撤销、A 与 B 隔离、重新启用、凭据撤销与会话踢出。原来源换代理保留凭据与有效会话，换外部端口需按新来源处理。使用 0.8.0 临时数据验证无需重置。
-- [ ] 发现遗漏时修复相应接线。若原路径已满足要求，保留新回归测试并说明。跑下方三组定向测试。
+- [x] 从 apps/server/test 的 api、pairing、webauthn、auth、ws、dev-web、ipc 覆盖实际路由。核对未登记、已启用、已停用三种来源。缺会话、无效 CSRF、跨来源、错误升级、伪称本机均须按原权限拒绝，含 /api/fs/directories。核对 Cookie 属性。
+- [x] 测试注册中止与并发、登录提交前停用或撤销、A 与 B 隔离、重新启用、凭据撤销与会话踢出。原来源换代理保留凭据与有效会话，换外部端口需按新来源处理。使用 0.8.0 临时数据验证无需重置。
+- [x] 发现遗漏时修复相应接线。若原路径已满足要求，保留新回归测试并说明。跑下方三组定向测试。
 
 ## PRX-3
 
@@ -65,3 +65,12 @@ pnpm test:e2e:prod
 - 绿：`access.test.ts + guard.test.ts` 75/75；PRX-1 前两组定向命令 `test/config.test.ts test/init test/tui test/ipc` 21 文件 / 143 项通过，`test/security test/db test/auth test/pairing test/webauthn` 24 文件 / 212 项通过；`pnpm check` 退出码 0（biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件 / 1375 通过 + 15 跳过）。全量首轮曾遇既有 `test/resources/m2-poc.test.ts` native watcher 超时，单文件 4/4 通过后复跑整仓通过。
 - 实现：`classifyAccess` 在验证真实 `remoteAddress` / `localAddress` 与外部非 IP 域名 Host 后统一解释 `X-Forwarded-Proto: https` 与可选 `X-Forwarded-Host/Port/For`、`X-Real-IP`、`Forwarded`；拒绝 localhost / 裸 IP Host、缺失或非法 socket、缺失 / 矛盾 / 重复 / 链式转发头；保留同机回环正例、私网 / 公网回环规则、端口隔离与默认 443 规范化。`EntryDecision` 增加 `peerAddress`，`rateLimitAddress` 仅在同机回环转发时使用可信客户端地址，异机转发固定按实际 socket 对端限流（切换 `X-Forwarded-For` 不刷新额度）。移除 `proxy_untrusted` 原因，`entryRejectionCode` 仅把 `https_required` 映射为 `HTTPS_REQUIRED`，其余拒绝为 `ORIGIN_INVALID`；审计仍只写 `code/reason/method/requestId`。`app.ts` 未改，保持 `trustProxy: false`。
 - 偏差与保留：对照现有 `test/api/files.test.ts` 与 151 契约，合法 GET 带不匹配 `Origin` 仍按 SameSite 会话保护读取，不改成拒绝；写操作、专用握手与 `requireOrigin` 强制精确 Origin，无 Origin 导航 / GET 保持原授权。旧断言中仅替换被 152 取代的异机 `proxy_untrusted`、IP 转发候选与拒绝码分类；同机正例和其他拒绝场景保留。无配置、默认监听、数据库或依赖变更。
+
+### PRX-2 验证注册、登录、REST 与长连接
+
+- 测试新增：`apps/server/test/support/cross-host.ts`、`apps/server/test/security/cross-host-proxy.test.ts`（6 项）与 `apps/server/test/dev-web/cross-host.test.ts`（1 项），使用真实 `0.0.0.0` 监听与本机非回环 IPv4 socket 模拟独立主机上的反代，所有 HTTP / WS / HMR 请求都带真实 `X-Forwarded-Proto: https`、外部 Host 与 Origin；测试用限流器仅放宽额度，不改变生产默认。
+- 红：新增套件首轮有测试夹具问题（dev-web 用例未创建 `devWebCache` 临时目录、两处计数 / 时点断言错误），修正夹具后出现 2 项真实失败：同机回环反代与跨主机反代下，持有外部 HTTPS 来源有效会话调用 `GET /api/fs/directories` 时，同机反代因 `request.ip` 为 `127.0.0.1` 被误判为本机目录浏览返回 200，违反「外部转发不能获得回环权限」；跨主机已因 socket 非回环返回 403。
+- 修复：`apps/server/src/api/fs.ts` 不再用 `isLoopbackAddress(request.ip)`，改为只允许统一入口分类的 `request.accessEntry?.kind === "localhost"`；缺少入口或外部 / 转发来源一律 `403 FORBIDDEN`。其余实际路由接线无需修改，保留回归测试。
+- 绿：`vitest run test/security/cross-host-proxy.test.ts test/dev-web/cross-host.test.ts` 7/7；PRX-2 三组定向命令：`test/config.test.ts test/init test/tui test/ipc` 21 文件 / 143 项，`test/security test/db test/auth test/pairing test/webauthn` 25 文件 / 218 项，`test/api/pairing.test.ts test/api/webauthn.test.ts test/ws test/dev-web` 8 文件 / 23 项；`pnpm check` 退出码 0（biome 927 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 234 文件 / 1382 通过 + 15 跳过）。
+- 覆盖：未登记 / 已启用 / 已停用三种来源的 bootstrap、公开壳、注册、登录、REST、WS 与 dev HMR；注册拒绝 / 错码 / 过期 / 兑换后未验证前的来源与会话状态；enrollment / session / 登录 / 退出 Cookie 的 `Secure`、`HttpOnly`、`SameSite=Lax`、`Path`、`Max-Age` 与清除；缺会话、无效 CSRF、跨来源写与升级、普通 API 携带伪 `Upgrade`、纯 GET `/ws`、缺失 Origin 的 WS / HMR；跨主机与同机回环反代下 `/api/fs/directories` 和自报 `127.0.0.1` 均拒绝；WS 实时连接、退出关闭（1008）、禁用立即断线、重新启用旧会话不复活、原凭据重新登录、换代理 IP / 自报客户端地址保留凭据与有效会话、换外部端口成为候选新来源；双域名与 localhost 隔离、会话踢出只断目标会话、凭据撤销只断该凭据并保持其他来源有效、审计不含令牌 / 配对码；矛盾 / 缺失转发头与裸 IP / localhost 伪装拒绝且审计脱敏；并发首次注册仅一次 201 + 一次 410；重启前 schema 41、无新迁移、配置与项目 / 凭据 / 启用及停用来源保留，停用来源继续拒绝且重新启用后旧会话不复活。
+- 沿用与未测：登录提交前停用 / 撤销竞态由既有 `test/webauthn/login-concurrency.test.ts` 覆盖并在本组通过；未运行 0.8.0 旧二进制，升级兼容性用与 0.8.0 相同的 schema 41 临时数据与仓库迁移验证。未跑 `pnpm build`、smoke、TUI PTY、浏览器 E2E、Windows / Ubuntu。
