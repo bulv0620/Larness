@@ -1434,7 +1434,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 ### 2026-12-19 管理面只配 host 和 port，按域名使用 Passkey（151）
 
-[规格](151-access-config/spec.md) 首轮独立验收退回，下一项为 ACC-7。按 [ADR-083](../docs/adr/ADR-083-domain-passkeys.md) 同步调整注册和登录，保留手输配对码，取消临时访问，多个 HTTPS 域名可独立启停。先读[契约](../docs/contracts/management-access.md)，逐项执行。
+[规格](151-access-config/spec.md) 第二轮独立验收退回，下一项为 ACC-17。按 [ADR-083](../docs/adr/ADR-083-domain-passkeys.md) 同步调整注册和登录，保留手输配对码，取消临时访问，多个 HTTPS 域名可独立启停。先读[契约](../docs/contracts/management-access.md)，逐项执行。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1455,5 +1455,9 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ACC-15 | [统一注册与登录界面](151-access-config/tasks.md#域名与注册) | ACC-14 | `done` |
 | ACC-15a | [拆分 TUI 的 Passkey 管理和登录会话管理](151-access-config/tasks.md#域名与注册) | ACC-15 | `done` |
 | ACC-16 | [多域名与跨浏览器联测并交接](151-access-config/tasks.md#域名与注册) | ACC-15a | `done` |
+| ACC-17 | [登录提交时复核来源与凭据状态](151-access-config/tasks.md#第二轮返工) | ACC-16 | `todo` |
+| ACC-18 | [修复三个 TUI 长列表的选择跟随](151-access-config/tasks.md#第二轮返工) | ACC-17 | `todo` |
+| ACC-19 | [统一跨页凭据标识和有效会话计数](151-access-config/tasks.md#第二轮返工) | ACC-18 | `todo` |
+| ACC-20 | [重新交接并独立复验](151-access-config/tasks.md#第二轮返工) | ACC-19 | `todo` |
 
-**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1～A20、整仓检查、构建、认证与生产 E2E。候选 b8ba317 未通过。ACC-10 原私网终端场景按新决策调整为私网拒绝与 HTTPS 终端验证，转入 ACC-16。完成 ACC-7～9 和 ACC-11～16 后重新验收，期间不得标记切片 done、发布或打 tag。
+**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1～A20、整仓检查、构建、认证与生产 E2E。候选 b1fba69 退回。私网拒绝与 HTTPS 终端已复验通过。完成 ACC-17～20 后重新独立验收，期间不得标记切片 done、发布或打 tag。

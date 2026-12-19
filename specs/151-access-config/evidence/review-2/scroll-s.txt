@@ -1,0 +1,49 @@
+Larness · 登录会话管理
+───────────────────────────────────────────────────────────────────────────────
+25 项
+
+  bs_00100 · https://work01.example.test · 未知浏览器 / 未知系统 · cred_001
+  bs_00200 · https://work02.example.test · 未知浏览器 / 未知系统 · cred_002
+  bs_00300 · https://work03.example.test · 未知浏览器 / 未知系统 · cred_003
+  bs_00400 · https://work04.example.test · 未知浏览器 / 未知系统 · cred_004
+  bs_00500 · https://work05.example.test · 未知浏览器 / 未知系统 · cred_005
+  bs_00600 · https://work06.example.test · 未知浏览器 / 未知系统 · cred_006
+  bs_00700 · https://work07.example.test · 未知浏览器 / 未知系统 · cred_007
+  bs_00800 · https://work08.example.test · 未知浏览器 / 未知系统 · cred_008
+  bs_00900 · https://work09.example.test · 未知浏览器 / 未知系统 · cred_009
+  bs_01000 · https://work10.example.test · 未知浏览器 / 未知系统 · cred_010
+  bs_01100 · https://work11.example.test · 未知浏览器 / 未知系统 · cred_011
+  bs_01200 · https://work12.example.test · 未知浏览器 / 未知系统 · cred_012
+  bs_01300 · https://work13.example.test · 未知浏览器 / 未知系统 · cred_013
+  bs_01400 · https://work14.example.test · 未知浏览器 / 未知系统 · cred_014
+  bs_01500 · https://work15.example.test · 未知浏览器 / 未知系统 · cred_015
+  bs_01600 · https://work16.example.test · 未知浏览器 / 未知系统 · cred_016
+  bs_01700 · https://work17.example.test · 未知浏览器 / 未知系统 · cred_017
+  bs_01800 · https://work18.example.test · 未知浏览器 / 未知系统 · cred_018
+───────────────────────────────────────────────────────────────────────────────
+↑↓ 选择 · Enter 打开 · r 刷新 · Esc 返回控制面板
+
+Larness · 登录会话详情
+───────────────────────────────────────────────────────────────────────────────
+会话标识：bs_02100
+访问来源：https://work21.example.test
+浏览器：未知浏览器
+系统：未知系统
+关联 Passkey：cred_021
+状态：有效
+登录时间：12/19/2026, 2:44:49 PM (Asia/Shanghai)
+最近活动：12/19/2026, 2:44:49 PM (Asia/Shanghai)
+有效期至：12/19/2026, 3:14:49 PM (Asia/Shanghai)
+
+仅踢出所选浏览器会话，共用该会话的标签页连接将断开。
+不会撤销 Passkey 或影响其他会话；之后仍可用原 Passkey 重新登录。
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────
+Enter 踢出此会话 · r 刷新 · Esc 返回列表
