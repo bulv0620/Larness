@@ -1434,7 +1434,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 ### 2026-12-19 管理面只配置 host 和 port（151）
 
-[规格](151-access-config/spec.md) 已就绪。按 [ADR-082](../docs/adr/ADR-082-management-access.md) 收敛访问配置，私网明文只允许临时配对，反代域名通过本机配对确认。先读[契约](../docs/contracts/management-access.md)，逐项执行。
+[规格](151-access-config/spec.md) 首轮独立验收退回，下一项为 ACC-7。按 [ADR-082](../docs/adr/ADR-082-management-access.md) 收敛访问配置，私网明文只允许临时配对，反代域名通过本机配对确认。先读[契约](../docs/contracts/management-access.md)，逐项执行。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1444,5 +1444,9 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ACC-4 | [本机确认、配对与来源绑定](151-access-config/tasks.md) | ACC-3 | `done` |
 | ACC-5 | [管理面各入口统一授权和在线失效](151-access-config/tasks.md) | ACC-4 | `done` |
 | ACC-6 | [浏览器、部署文档、端到端验证与交接](151-access-config/tasks.md) | ACC-5 | `done` |
+| ACC-7 | [收窄鉴权例外并补齐拒绝审计](151-access-config/tasks.md#首轮返工) | ACC-6 | `todo` |
+| ACC-8 | [拒绝缺少有效版本的外部来源绑定](151-access-config/tasks.md#首轮返工) | ACC-7 | `todo` |
+| ACC-9 | [统一 localhost 默认端口的来源格式](151-access-config/tasks.md#首轮返工) | ACC-8 | `todo` |
+| ACC-10 | [核实私网终端回显并重新交接](151-access-config/tasks.md#首轮返工) | ACC-9 | `todo` |
 
-**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1–A11、整仓检查、构建、认证与生产 E2E。ACC-1～ACC-6 实现与交接证据已提交（2026-12-19），等待独立验收；通过前 spec 不标 done，不发布、不打 tag。
+**门禁**　[独立验收表](151-access-config/acceptance.md)覆盖 A1–A11、整仓检查、构建、认证与生产 E2E。候选 b8ba317 未通过。ACC-7～10 完成后重新验收，期间不得标记 done、发布或打 tag。

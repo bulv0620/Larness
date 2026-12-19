@@ -1,6 +1,6 @@
 # 151 工作 Agent 任务表
 
-入口为 [spec](spec.md) → [plan](plan.md) → 本表 → [ADR-082](../../docs/adr/ADR-082-management-access.md) 和[访问契约](../../docs/contracts/management-access.md)。按仓库 [AGENTS.md](../../AGENTS.md) 先登记、先写失败测试、逐项验收并提交。每次只取首个依赖已完成的 todo。文档准备已完成，不代表任何实现已通过。
+入口为 [spec](spec.md) → [plan](plan.md) → 本表 → [ADR-082](../../docs/adr/ADR-082-management-access.md) 和[访问契约](../../docs/contracts/management-access.md)。按仓库 [AGENTS.md](../../AGENTS.md) 先登记、先写失败测试、逐项验收并提交。每次只取首个依赖已完成的 todo。首轮交接已退回，先读[独立复核](acceptance.md#首轮退回依据)，从 ACC-7 开始。
 
 | ID | 交付 | 依赖 | 状态 |
 |---|---|---|---|
@@ -10,6 +10,19 @@
 | ACC-4 | 本机确认、配对与来源绑定 | ACC-3 | `done` |
 | ACC-5 | 管理面各入口统一授权和在线失效 | ACC-4 | `done` |
 | ACC-6 | 浏览器、部署文档、端到端验证与交接 | ACC-5 | `done` |
+| ACC-7 | 收窄鉴权例外并补齐拒绝审计 | ACC-6 | `todo` |
+| ACC-8 | 拒绝缺少有效版本的外部来源绑定 | ACC-7 | `todo` |
+| ACC-9 | 统一 localhost 默认端口的来源格式 | ACC-8 | `todo` |
+| ACC-10 | 核实私网终端回显并重新交接 | ACC-9 | `todo` |
+
+## 首轮返工
+
+2026-12-19，用户选择退回工作 Agent，原验收标准不变。保留 ACC-1～6 的历史记录，按下列顺序逐项先红后绿，每次提交前跑 pnpm check。
+
+- [ ] **ACC-7（A6，阻塞）**　修订 server/security/guard、ws/server 和 dev-web/routes 的鉴权分工。只有明确匹配业务 WS 或开发 HMR 专用路由的真实升级请求可交由对应握手处理器校验。普通 API 必须始终执行入口、会话、CSRF 和限流检查。补充真实请求链与握手拒绝审计测试，覆盖未登录、来源不符、会话过期、缺少 CSRF、非升级请求和合法连接。拒绝须可关联且不含秘密。
+- [ ] **ACC-8（A11）**　统一 db/repositories/access-binding 和 db/inspect 的绑定完整性校验。外部来源已存在时必须有合法正版本。测试空实例、正常绑定、缺版本、零版本、损坏状态及回滚。验证运行时拒绝使用损坏记录，status / doctor 给出一致诊断，不自动覆盖记录。
+- [ ] **ACC-9（A1、A2）**　调整 shared/config、配对与开发入口的来源规范化，覆盖 localhost 端口 80 与 3210 对照。检查实际 TUI 的 trustAvailable、批准、注册与再登录，错误端口仍拒绝。测试无需占用系统 80 端口。
+- [ ] **ACC-10（A3～A5、门禁）**　核对 smoke-unified 的终端输入权、订阅就绪与回显顺序。同步检查真实页面，若输入权就绪后仍失败，修复产品问题。保留输入、收到指定输出、关闭终端、业务事件及错误路径的断言，不用固定延时掩盖问题。补齐 127.0.0.1 与私网浏览器验证。完整串行复跑下方命令，尤其是 auth 的命令输出用例和 unified 后半段 HTTPS / 旧配置用例，记录候选提交、失败与未跑项后交回独立验收。
 
 ## 逐项交付
 

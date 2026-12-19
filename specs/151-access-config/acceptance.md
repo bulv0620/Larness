@@ -1,6 +1,6 @@
 # 151 独立验收表
 
-当前阶段为规格交接，尚无实现证据。工作 Agent 填写候选提交、环境及复现方法，独立验收者在同一提交复跑并记录结果。未验证项明确标为待验，不得以既有版本测试代替。
+**2026-12-19 首轮独立验收未通过。** 候选 `b8ba317` 已退回。下方工作 Agent 交接记录保留原文，独立结果见[首轮退回依据](#首轮退回依据)。
 
 ## 工作 Agent 交接
 
@@ -36,15 +36,32 @@
 
 | 场景 | 复核动作 | 实现证据 | 独立结论 |
 |---|---|---|---|
-| A1、A2 | 空目录和最小 JSON 分别启动，核对 TUI、文件、实际监听、环境优先级、非法输入与重启 | `apps/server/test/config.test.ts`（默认/两项 JSON/环境覆盖/旧键/非法输入/序列化）、`test/init/service.test.ts`、`test/ipc/init-integration.test.ts`、`smoke-init`、`smoke-unified` 最小 JSON dev↔built、TUI 概览转录与 `test/cli/format.test.ts` / `test/tui/init-settings.test.ts` | 待验 |
-| A3 | localhost 虚拟认证器注册再登录，127.0.0.1 临时配对；检查 REST、WS、HMR、终端和撤销 | `e2e-auth/auth.spec.ts`、`terminals.spec.ts`、`m1.spec.ts`（23/23，auth 与 prod）、`smoke-unified` HTTP dev→built→dev（HMR/WS/Monaco/撤销）、`test/security/request-chain.test.ts` localhost 与 127.0.0.1 用例、`test/dev-web/vite.test.ts`、[HTTP 截图](evidence/http-1-dev.png) | 待验 |
-| A4、A5 | 用另一设备或隔离网络中的真实浏览器直连私网 IP，确认非安全上下文、明文警示、临时配对、发消息、实时回执、打开终端、拒绝持久信任 | `smoke-unified` `PASS LAN HTTP real browser`（host 0.0.0.0 + RFC1918 IP，`isSecureContext=false`、无 `crypto.randomUUID`/Clipboard API、缺失确认/trust/Passkey 拒绝、allow_once、项目/会话/消息/WS/终端）、`apps/web/src/lib/browser.test.ts`、`test/security/access.test.ts` RFC 1918 边界、`test/security/request-chain.test.ts` 私网真实 TCP/WS、`test/tui/pairing-access.test.ts` 明文警示与隐藏始终允许、[LAN 截图](evidence/lan-1-ui.png) | 待验 |
-| A6 | 验证公网 HTTP、伪造代理、错端口、跨来源兑换、无会话、CSRF 和 WS 拒绝，检查日志和审计 | `test/security/access.test.ts`、`test/security/guard.test.ts`、`test/security/request-chain.test.ts`（真实 HTTP/WS，错端口/跨来源/无会话/CSRF/伪造或矛盾转发头/审计脱敏）、`test/api/pairing-access.test.ts` | 待验 |
-| A7 | 实际同机 TLS 反代至回环端口，使用测试域名、WSS、Secure Cookie 和虚拟认证器完成首次配对、再登录与重启 | `smoke-unified` HTTPS dev→built（临时同机 TLS 代理、测试域名 `agent.example.test`、候选确认对象、兑换绑定、Secure Cookie、WSS/HMR、Passkey 注册/退出/再登录、重启沿用；[https dev](evidence/https-1-dev.png)、[https built](evidence/https-2-built.png)）、`test/api/pairing-access.test.ts`、`test/security/request-chain.test.ts` | 待验 |
-| A8、A9 | 测试第二域名取消、并发、换绑、旧连接关闭、跨域材料拒绝、原域名恢复登录 | `test/pairing/access-binding.test.ts`（确认对象、版本冲突、事务回滚、并发、换绑失效、原凭据保留）、`test/api/pairing-access.test.ts`、`test/ipc/pairing-access.test.ts`、`test/tui/pairing-access.test.ts`（新旧来源/默认取消/换绑影响）、`test/security/request-chain.test.ts`（候选隔离与旧 WS 提交后关闭）、`test/db/management-access-migration.test.ts` | 待验 |
-| A10、A11 | 旧键一次性报错，替换为最小配置，原域名重新确认后验证原凭据和项目保留。另测新格式初始化恢复、写入失败与 TUI 离线 | `test/config.test.ts` 旧键错误不打印值；`smoke-unified` legacy 全旧键不变更拒绝 + 两项最小配置双模式；`test/init/service.test.ts`（版本 2 恢复、版本 1 拒绝、回滚、历史哈希）；`test/db/management-access-migration.test.ts`（项目/凭据/RP 保留）；`test/security/request-chain.test.ts` 原域名确认；`test/status.test.ts` 损坏绑定诊断与 doctor fail；`test/pairing/access-binding.test.ts` 损坏/失败关闭；`test/startup.test.ts` 失败清理；PTY 初始化/恢复/离线/退出场景 | 待验 |
-| 门禁 | 复跑[任务表](tasks.md#验证命令与记录)命令，核对实际改动、契约、范围、升级备份和剩余风险 | 交接记录中的完整命令表结果；`pnpm check`（Web 524、Agent 80+1 skip、Server 1279+15 skip）、`pnpm build`、smoke-init、smoke-unified、tui-pty 15、e2e:auth 23、e2e:prod 23 全部退出 0；证据目录为脱敏临时 fixture 输出 | 待验 |
+| A1、A2 | 空目录和最小 JSON 分别启动，核对 TUI、文件、实际监听、环境优先级、非法输入与重启 | `apps/server/test/config.test.ts`（默认/两项 JSON/环境覆盖/旧键/非法输入/序列化）、`test/init/service.test.ts`、`test/ipc/init-integration.test.ts`、`smoke-init`、`smoke-unified` 最小 JSON dev↔built、TUI 概览转录与 `test/cli/format.test.ts` / `test/tui/init-settings.test.ts` | 默认和两项配置通过。端口 80 退回 ACC-9 |
+| A3 | localhost 虚拟认证器注册再登录，127.0.0.1 临时配对；检查 REST、WS、HMR、终端和撤销 | `e2e-auth/auth.spec.ts`、`terminals.spec.ts`、`m1.spec.ts`（23/23，auth 与 prod）、`smoke-unified` HTTP dev→built→dev（HMR/WS/Monaco/撤销）、`test/security/request-chain.test.ts` localhost 与 127.0.0.1 用例、`test/dev-web/vite.test.ts`、[HTTP 截图](evidence/http-1-dev.png) | 本机认证与 WS 套件通过。127.0.0.1 完整浏览器流程待补，见 ACC-10 |
+| A4、A5 | 用另一设备或隔离网络中的真实浏览器直连私网 IP，确认非安全上下文、明文警示、临时配对、发消息、实时回执、打开终端、拒绝持久信任 | `smoke-unified` `PASS LAN HTTP real browser`（host 0.0.0.0 + RFC1918 IP，`isSecureContext=false`、无 `crypto.randomUUID`/Clipboard API、缺失确认/trust/Passkey 拒绝、allow_once、项目/会话/消息/WS/终端）、`apps/web/src/lib/browser.test.ts`、`test/security/access.test.ts` RFC 1918 边界、`test/security/request-chain.test.ts` 私网真实 TCP/WS、`test/tui/pairing-access.test.ts` 明文警示与隐藏始终允许、[LAN 截图](evidence/lan-1-ui.png) | 配对与消息通过。终端回显连续两次失败。未完成第二设备或隔离网络验证 |
+| A6 | 验证公网 HTTP、伪造代理、错端口、跨来源兑换、无会话、CSRF 和 WS 拒绝，检查日志和审计 | `test/security/access.test.ts`、`test/security/guard.test.ts`、`test/security/request-chain.test.ts`（真实 HTTP/WS，错端口/跨来源/无会话/CSRF/伪造或矛盾转发头/审计脱敏）、`test/api/pairing-access.test.ts` | 退回 ACC-7。公共鉴权例外未限定路由 |
+| A7 | 实际同机 TLS 反代至回环端口，使用测试域名、WSS、Secure Cookie 和虚拟认证器完成首次配对、再登录与重启 | `smoke-unified` HTTPS dev→built（临时同机 TLS 代理、测试域名 `agent.example.test`、候选确认对象、兑换绑定、Secure Cookie、WSS/HMR、Passkey 注册/退出/再登录、重启沿用；[https dev](evidence/https-1-dev.png)、[https built](evidence/https-2-built.png)）、`test/api/pairing-access.test.ts`、`test/security/request-chain.test.ts` | 独立 TLS 测试通过注册、确认与再登录。完整 HTTPS HMR 流程待复验 |
+| A8、A9 | 测试第二域名取消、并发、换绑、旧连接关闭、跨域材料拒绝、原域名恢复登录 | `test/pairing/access-binding.test.ts`（确认对象、版本冲突、事务回滚、并发、换绑失效、原凭据保留）、`test/api/pairing-access.test.ts`、`test/ipc/pairing-access.test.ts`、`test/tui/pairing-access.test.ts`（新旧来源/默认取消/换绑影响）、`test/security/request-chain.test.ts`（候选隔离与旧 WS 提交后关闭）、`test/db/management-access-migration.test.ts` | 集成测试和双域名 Chromium 换绑通过 |
+| A10、A11 | 旧键一次性报错，替换为最小配置，原域名重新确认后验证原凭据和项目保留。另测新格式初始化恢复、写入失败与 TUI 离线 | `test/config.test.ts` 旧键错误不打印值；`smoke-unified` legacy 全旧键不变更拒绝 + 两项最小配置双模式；`test/init/service.test.ts`（版本 2 恢复、版本 1 拒绝、回滚、历史哈希）；`test/db/management-access-migration.test.ts`（项目/凭据/RP 保留）；`test/security/request-chain.test.ts` 原域名确认；`test/status.test.ts` 损坏绑定诊断与 doctor fail；`test/pairing/access-binding.test.ts` 损坏/失败关闭；`test/startup.test.ts` 失败清理；PTY 初始化/恢复/离线/退出场景 | A10 实测通过。A11 版本缺失时判为正常，退回 ACC-8 |
+| 门禁 | 复跑[任务表](tasks.md#验证命令与记录)命令，核对实际改动、契约、范围、升级备份和剩余风险 | 交接记录中的完整命令表结果；`pnpm check`（Web 524、Agent 80+1 skip、Server 1279+15 skip）、`pnpm build`、smoke-init、smoke-unified、tui-pty 15、e2e:auth 23、e2e:prod 23 全部退出 0；证据目录为脱敏临时 fixture 输出 | 未通过。unified 两次失败，auth 22/23，单项重跑通过 |
+
+## 首轮退回依据
+
+候选 `b8ba3175965310e07c8f112f9702eb3c1926cb5f`，规格基线 `bf5cc63`，macOS arm64，Node 24.22.2，pnpm 10.34.9。独立复核仅改文档。用户确认交回工作 Agent 修复，保留原验收标准。
+
+1. **ACC-7 / A6，发布阻塞。** 静态审查 [guard.ts](../../apps/server/src/security/guard.ts) 第 135–139 行。全局 onRequest 在入口分类前依据升级请求头直接返回，未核对实际路由或握手状态。专用 preValidation 仅覆盖 [业务 WS](../../apps/server/src/ws/server.ts) 和[开发 HMR](../../apps/server/src/dev-web/routes.ts)，普通 REST 处理器依赖全局检查。不能据此保证所有受保护路由均执行入口、会话与 CSRF 校验。WS 握手拒绝分支也缺少与入口拒绝对应的脱敏审计。此结论来自代码审查，未对真实实例尝试未授权访问。
+2. **ACC-8 / A11。** 在迁移至 40 的临时空库只设置外部来源，缺失绑定版本。正常新库应是未绑定、版本 0，首次绑定写入的版本至少为 1。[getAccessBinding](../../apps/server/src/db/repositories/access-binding.ts) 返回了已绑定来源和版本 0，[inspectAccessBinding](../../apps/server/src/db/inspect.ts) 同时返回 ok=true。对这种不完整状态应拒绝使用并报告损坏。
+3. **ACC-9 / A1、A2。** 以 resolveConfig → 浏览器 URL 标准化 → classifyAccess → isPairingTrustAvailable 作纯函数对照。3210 返回 true。80 时 [deriveWebAuthn](../../packages/shared/src/config.ts) 保留显式 :80，浏览器和入口判定得到 http://localhost。入口允许 Passkey，[配对服务](../../apps/server/src/pairing/service.ts) 却判定 trustAvailable=false。未占用系统 80 端口。
+4. **ACC-10 / A4、A5。** 两次 `pnpm test:smoke:unified` 都通过 HTTP dev → built → dev，并在本机私网 IPv4 经真实 Chromium 走到终端，均以 `FAIL LAN terminal: LAN terminal output missing` 退出 1。按 AGENTS.md 第 9 条停止重试。脚本 [smoke-unified.ts](../../apps/server/scripts/smoke-unified.ts) 第 510–523 行等待终端 ID 后立刻输入；[LiveTerminalView.tsx](../../apps/web/src/features/terminals/LiveTerminalView.tsx) 在未取得输入权时不会发送输入。先验证输入权时序，现有证据不能断定是脚本竞态还是实际终端缺陷。两次均未执行该脚本后半段 HTTPS 和旧配置场景。
+
+## 独立验证记录
+
+- `pnpm check` 退出 0，Web 524 通过，Agent 80 通过 / 1 跳过，Server 1279 通过 / 15 跳过。`pnpm build`、`pnpm test:smoke:init`、`pnpm test:tui:pty`（15 场景）通过。
+- `pnpm test:e2e:auth` 退出 1，22/23。commands.spec.ts 第 108 行 5 秒内仅看到「等待命令输出…」，未看到 running。相同候选单跑 `pnpm test:e2e:auth commands.spec.ts` 1/1 通过。没有将单项重跑计作整套通过。`pnpm test:e2e:prod` 23/23 通过。部分套件并行，prod 及命令 E2E 单项重跑使用相同候选的独立临时副本、单独端口和输出目录。返工交接需串行复核。
+- **额外实测 A7–A10。** 临时构建 `bf5cc63` 的 Server 与 Web，在独立数据目录和同机测试 TLS 反代下，用 Chromium 虚拟认证器注册 Passkey、创建项目并停服。新 CLI 对旧文件同时列出四个已移除键和最小示例，文件未变。仅替换为 host、port 后启动，在原域名经本机 IPC 确认临时配对，清空 Cookie，用原 Passkey 登录。设备 ID、项目 ID 一致。再从测试域名 A 切往 B，A 原会话失效，重新确认 A 后原 Passkey 可再登录。未使用真实域名或证书。
+- **PM2。** 在该临时实例的私有 PM2_HOME 启动单个测试服务，旧版 stop、新版 start 前后 PID 一致，`larness pm2 list` 可见。测试后仅清理该临时守护和目录。未操作用户实例或默认 PM2。
+- 未使用第二台设备或独立网络命名空间，未在 Windows、Ubuntu 重验。未运行发布流程。
 
 ## 最终结论
 
-待独立验收。记录候选提交、验收时间、通过或退回原因及需返工的场景编号。通过后再将 spec 标为 done，并更新 STATUS 和 ROADMAP。
+**退回，不发布。** 先完成 [ACC-7～ACC-10](tasks.md#首轮返工)，补齐原门禁和证据，再按新的候选提交独立复验。
