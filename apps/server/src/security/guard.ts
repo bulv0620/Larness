@@ -54,14 +54,6 @@ function readCookie(header: string | undefined, name: string): string {
   return "";
 }
 
-function isPublicPath(pathname: string): boolean {
-  return (
-    pathname === "/api/bootstrap" ||
-    pathname.startsWith("/api/pairing/") ||
-    pathname.startsWith("/api/webauthn/")
-  );
-}
-
 function headerText(value: string | string[] | undefined): string | null {
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.join(", ");
@@ -194,54 +186,72 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
     }
 
     const isApi = pathname.startsWith("/api/");
+    const method = request.method.toUpperCase();
 
     if (!isApi) {
-      if (
-        decision.kind === "https-candidate" &&
-        request.method !== "GET" &&
-        request.method !== "HEAD"
-      ) {
+      if (!decision.capabilities.workspace && method !== "GET" && method !== "HEAD") {
         auditAccessDenied(deps.db, {
           requestId: request.id,
           method: request.method,
           code: "ORIGIN_INVALID",
-          reason: "candidate_shell_only",
+          reason: "shell_read_only",
           now: timestamp,
         });
-        throw new HttpError("ORIGIN_INVALID", "Access is limited to pairing before confirmation");
+        throw new HttpError("ORIGIN_INVALID", "Access is limited to the public shell");
       }
       return;
     }
 
-    if (isApi) {
-      if (pathname === "/api/health") {
+    if (pathname === "/api/health" || pathname === "/api/bootstrap") {
+      return;
+    }
+
+    const applyRateLimit = (): void => {
+      const scope = rateScope(request, decision);
+      if (scope === null) {
         return;
       }
-      if (
-        decision.kind === "https-candidate" &&
-        !(pathname === "/api/bootstrap" || pathname.startsWith("/api/pairing/"))
-      ) {
-        if (pathname === "/api/auth/session" && request.method === "GET") {
-          auditAccessDenied(deps.db, {
-            requestId: request.id,
-            method: request.method,
-            code: "UNAUTHENTICATED",
-            reason: "candidate_pairing_only",
+      const rate = limiter.consume(
+        `${scope.scope}:${scope.key}`,
+        scope.limit,
+        RATE_WINDOW_MS,
+        timestamp,
+      );
+      if (!rate.allowed) {
+        try {
+          appendAudit(deps.db, {
+            action: "security.rate_limited",
+            decision: "deny",
+            details: { scope: scope.scope, method: request.method, requestId: request.id },
             now: timestamp,
           });
-          throw new HttpError("UNAUTHENTICATED", "Authentication required");
+        } catch {
+          // Rate limiting still applies if audit storage is unavailable.
         }
+        throw new HttpError("RATE_LIMITED", "Too many requests", {
+          status: ERROR_HTTP_STATUS.RATE_LIMITED,
+          details: { retryAfterMs: rate.retryAfterMs },
+        });
+      }
+    };
+
+    if (pathname.startsWith("/api/pairing/")) {
+      if (!decision.capabilities.pair) {
         auditAccessDenied(deps.db, {
           requestId: request.id,
           method: request.method,
           code: "ORIGIN_INVALID",
-          reason: "candidate_pairing_only",
+          reason: "pairing_unavailable",
           now: timestamp,
         });
-        throw new HttpError("ORIGIN_INVALID", "Access is limited to pairing before confirmation");
+        throw new HttpError("ORIGIN_INVALID", "Pairing is not available for this entry");
       }
+      applyRateLimit();
+      return;
+    }
 
-      if (pathname.startsWith("/api/webauthn/") && !decision.capabilities.usePasskey) {
+    if (pathname.startsWith("/api/webauthn/")) {
+      if (!decision.capabilities.usePasskey) {
         auditAccessDenied(deps.db, {
           requestId: request.id,
           method: request.method,
@@ -251,36 +261,29 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
         });
         throw new HttpError("ORIGIN_INVALID", "Passkey is not available for this entry");
       }
+      applyRateLimit();
+      return;
+    }
 
-      const scope = rateScope(request, decision);
-      if (scope !== null) {
-        const rate = limiter.consume(
-          `${scope.scope}:${scope.key}`,
-          scope.limit,
-          RATE_WINDOW_MS,
-          timestamp,
-        );
-        if (!rate.allowed) {
-          try {
-            appendAudit(deps.db, {
-              action: "security.rate_limited",
-              decision: "deny",
-              details: { scope: scope.scope, method: request.method, requestId: request.id },
-              now: timestamp,
-            });
-          } catch {
-            // Rate limiting still applies if audit storage is unavailable.
-          }
-          throw new HttpError("RATE_LIMITED", "Too many requests", {
-            status: ERROR_HTTP_STATUS.RATE_LIMITED,
-            details: { retryAfterMs: rate.retryAfterMs },
-          });
-        }
+    if (!decision.capabilities.workspace) {
+      if (method === "GET" && pathname === "/api/auth/session") {
+        auditAccessDenied(deps.db, {
+          requestId: request.id,
+          method: request.method,
+          code: "UNAUTHENTICATED",
+          reason: "entry_unauthenticated",
+          now: timestamp,
+        });
+        throw new HttpError("UNAUTHENTICATED", "Authentication required");
       }
-
-      if (isPublicPath(pathname)) {
-        return;
-      }
+      auditAccessDenied(deps.db, {
+        requestId: request.id,
+        method: request.method,
+        code: "ORIGIN_INVALID",
+        reason: "workspace_unavailable",
+        now: timestamp,
+      });
+      throw new HttpError("ORIGIN_INVALID", "Workspace access is not available for this entry");
     }
 
     if (!isInitialized(deps.db)) {
@@ -292,17 +295,6 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
         now: timestamp,
       });
       throw new HttpError("NOT_INITIALIZED", "Workspace is not initialized");
-    }
-
-    if (!decision.capabilities.workspace) {
-      auditAccessDenied(deps.db, {
-        requestId: request.id,
-        method: request.method,
-        code: "ORIGIN_INVALID",
-        reason: "workspace_unavailable",
-        now: timestamp,
-      });
-      throw new HttpError("ORIGIN_INVALID", "Workspace access is not available for this entry");
     }
 
     const mutating = MUTATING_METHODS.has(request.method);

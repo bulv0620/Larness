@@ -120,7 +120,6 @@ describe("TUI pairing view", () => {
     requestId: "pair_1",
     shortCode: "123456",
     status: "pending",
-    decision: null,
     clientLabel: "Chrome",
     clientOrigin: "http://localhost:3210",
     accessKind: "localhost",
@@ -129,30 +128,27 @@ describe("TUI pairing view", () => {
     userAgent: "test-agent",
     createdAt: 0,
     expiresAt: 600_000,
-    trustAvailable: true,
   };
 
-  it("formats pending requests with origin and trust availability", () => {
-    const text = formatPairingRequests([item, { ...item, trustAvailable: false }]);
+  it("formats pending registration requests with origin", () => {
+    const text = formatPairingRequests([item]);
     expect(text).toContain("123456");
     expect(text).toContain("http://localhost:3210");
-    expect(text).toContain("可用");
-    expect(text).toContain("不可用");
     expect(formatPairingRequests([])).toContain("无");
   });
 
-  it("approves a request and shows the one-time code", async () => {
+  it("approves a registration request with confirmation and shows the one-time code", async () => {
     const output: string[] = [];
     const answers = ["123456", "a", "y"];
-    let approvals = 0;
+    const approvals: unknown[] = [];
 
     const client = {
-      request: async (method: string) => {
+      request: async (method: string, params?: unknown) => {
         if (method === "pairing.list") {
           return { requests: [item] };
         }
         if (method === "pairing.approve") {
-          approvals += 1;
+          approvals.push(params);
           return { code: "abcde12345", expiresAt: 0 };
         }
         return { ok: true };
@@ -165,13 +161,22 @@ describe("TUI pairing view", () => {
       ask: async () => answers.shift() ?? "",
     });
 
-    expect(approvals).toBe(1);
+    expect(approvals).toEqual([
+      {
+        requestId: item.requestId,
+        accessConfirmation: {
+          origin: item.clientOrigin,
+          accessKind: item.accessKind,
+          bindingRevision: item.bindingRevision,
+        },
+      },
+    ]);
     expect(output.join("\n")).toContain("ABCDE-12345");
   });
 
-  it.each(["a", "t"])("keeps the code visible until Enter after approval %s", async (choice) => {
+  it("keeps the code visible until Enter after approval", async () => {
     const output: string[] = [];
-    const answers = ["123456", choice, "y"];
+    const answers = ["123456", "a", "y"];
     let resume: (value: string) => void = () => {
       throw new Error("pause prompt not shown");
     };
@@ -242,7 +247,7 @@ describe("TUI pairing view", () => {
     expect(output.join("\n")).not.toContain("审批失败");
   });
 
-  it("refuses trust when the entry does not allow it", async () => {
+  it("ignores the removed trust choice", async () => {
     const output: string[] = [];
     const answers = ["123456", "t"];
     let approvals = 0;
@@ -250,7 +255,7 @@ describe("TUI pairing view", () => {
     const client = {
       request: async (method: string) => {
         if (method === "pairing.list") {
-          return { requests: [{ ...item, trustAvailable: false }] };
+          return { requests: [item] };
         }
         approvals += 1;
         return { ok: true };
@@ -264,7 +269,6 @@ describe("TUI pairing view", () => {
     });
 
     expect(approvals).toBe(0);
-    expect(output.join("\n")).toContain("不支持始终允许");
   });
 
   it("denies a request after confirmation", async () => {

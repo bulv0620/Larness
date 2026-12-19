@@ -175,7 +175,7 @@ describe("access binding persistence", () => {
         });
         const session = createBrowserSession(opened.db, {
           tokenHash: "hash-a",
-          kind: "once",
+          kind: "passkey",
           origin: "https://a.example.test",
           createdAt: 1,
           expiresAt: 100_000,
@@ -323,14 +323,14 @@ describe("entry-scoped authorization data", () => {
       try {
         const a = createBrowserSession(opened.db, {
           tokenHash: "hash-a",
-          kind: "once",
+          kind: "passkey",
           origin: "https://a.example.test",
           createdAt: 1,
           expiresAt: 100,
         });
         const b = createBrowserSession(opened.db, {
           tokenHash: "hash-b",
-          kind: "once",
+          kind: "passkey",
           origin: "https://b.example.test",
           createdAt: 1,
           expiresAt: 100,

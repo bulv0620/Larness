@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
 import { ApiError, apiFetch, operationError } from "@/lib/api";
+import { AccessNotice, accessNoticeFor } from "./AccessNotice";
 import { useBootstrap, useSession } from "./useAuth";
 
 interface AuthenticationOptions {
@@ -74,6 +75,11 @@ export function LoginPage() {
 
   if (session.data) {
     return <Navigate to={target} replace />;
+  }
+
+  const notice = accessNoticeFor(bootstrap.data);
+  if (notice !== null) {
+    return <AccessNotice kind={notice} />;
   }
 
   const login = async (): Promise<void> => {

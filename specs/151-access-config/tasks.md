@@ -14,7 +14,7 @@
 | ACC-8 | 拒绝缺少有效版本的外部来源绑定 | ACC-7 | `done` |
 | ACC-9 | 统一 localhost 默认端口的来源格式 | ACC-8 | `done` |
 | ACC-10 | 核实私网终端回显并重新交接 | ACC-9 | `dropped` |
-| ACC-11 | 取消临时授权并关闭 IP 登录 | ACC-9 | `todo` |
+| ACC-11 | 取消临时授权并关闭 IP 登录 | ACC-9 | `done` |
 | ACC-12 | 迁移到按来源登记和独立版本 | ACC-11 | `todo` |
 | ACC-13 | 接通域名注册、停用和在线失效 | ACC-12 | `todo` |
 | ACC-14 | 按实例和 RP 登录并标记注册名 | ACC-13 | `todo` |
@@ -33,7 +33,7 @@
 
 ## 域名与注册
 
-- [ ] **ACC-11（A3、A4、A12、A16）**　先测旧授权在接口、持久会话、WS 和 HMR 均不可再用。删除 allow_once / trust 二选一、临时签发及客户端分支。注册保留本机允许或拒绝、短编号和手输一次性码。兑换关联原申请与发起浏览器，批准和兑换均无会话。回环 IP 和私网仅提示。同步 IPC、TUI、REST、会话类型、相关测试夹具与 E2E 登录准备，禁止保留测试专用登录旁路。
+- [x] **ACC-11（A3、A4、A12、A16）**　先测旧授权在接口、持久会话、WS 和 HMR 均不可再用。删除 allow_once / trust 二选一、临时签发及客户端分支。注册保留本机允许或拒绝、短编号和手输一次性码。兑换关联原申请与发起浏览器，批准和兑换均无会话。回环 IP 和私网仅提示。同步 IPC、TUI、REST、会话类型、相关测试夹具与 E2E 登录准备，禁止保留测试专用登录旁路。
 - [ ] **ACC-12（A8～A11、A16）**　从 0040 向前迁移，建立逐来源状态、版本、事务与查询。测空库、原有效绑定、历史域名待启用、未知 RP、缺版本、备份失败、升级中断和重启。旧临时授权、在途申请与挑战不可复用。更新数据模型。不得删除用户数据。
 - [ ] **ACC-13（A6～A11、A16）**　接入来源集合、首次注册事务、access.list / access.setEnabled 与 TUI 域名页。校验精确来源、独立版本和凭据归属。补齐并发注册、停用与验证竞态、回滚、旧连接关闭、其他域名继续使用和重新启用测试。更新 status、doctor、IPC、TUI、REST、WS、运行入口和安全架构。
 - [ ] **ACC-14（A12～A17）**　调整 webauthn/identity、service、bootstrap、凭据查询和关联撤销。按当前实例及 RP 计算注册状态，排除已撤销项。新用户名和显示名同时含域名、机器、实例短码。验证长度、回退、真实 options、旧凭据再登录、不同浏览器独立会话、跨实例和跨 RP 拒绝。更新 REST 与数据模型。
@@ -144,3 +144,12 @@ ACC-16 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项�
 - 绿：`pnpm --filter @larness/server exec vitest run test/config.test.ts test/pairing/local-port.test.ts test/security/access.test.ts test/tui/supervisor.test.ts` 4 个文件 66 项通过；`pnpm check` 退出 0（Biome 909 文件；Web 71 文件 / 524 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 222 文件 / 1288 通过 + 15 跳过）。
 - 覆盖：`localBrowserUrl` 以标准 URL origin 输出（协议/主机小写、端口 80 省略、非默认端口保留，IPv4/IPv6/0.0.0.0/回环映射保持既有推荐地址）；`deriveWebAuthn` 使用同一规范化来源；`app.inject` 默认 Host、supervisor 的 serverUrl 同步规范化；不绑定系统 80 端口，通过 `createApp({services})` + 实际 IPC handler 验证 port 80 的 `pairing.list` `trustAvailable=true`、`pairing.approve`（trust）、`pairing.redeem` 进入 enrollment、`registration/options` + `registration/verify` 注册、`authentication/options` + `authentication/verify` 再登录及会话 `origin=http://localhost`；错误端口 `http://localhost:3210` 的 REST 申请拒绝、IPC trustAvailable=false 且 trust 批准返回 FORBIDDEN；保留 port 3210 对照与默认端口拒绝未规范化来源的行为。
 - 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（留 ACC-16 完整门禁）；ACC-10 已撤销，下一项 ACC-11。
+
+### ACC-11 取消临时授权并关闭 IP 登录
+
+- 提交：`feat(access): remove temporary authorization and close IP login (ACC-11)`。
+- 红：新增 `test/security/no-temporary-sessions.test.ts` 并更新 `test/security/access.test.ts`、`test/auth/session.test.ts` 后 9 项失败：poll 响应仍带 `decision: null`；旧 `once` 会话在 `/api/auth/session` 仍返回 200；`LARNESS_HOST=0.0.0.0` 下注入路径与能力判定不匹配；回环 IP / 私网 HTTP 仍有 `pair` / `authenticate` / `workspace` 能力；`issueSession` 仍接受 `once`。
+- 绿：`pnpm --filter @larness/server exec vitest run test/security/no-temporary-sessions.test.ts test/security/access.test.ts test/auth/session.test.ts test/pairing test/api/pairing.test.ts test/api/pairing-access.test.ts test/api/webauthn.test.ts test/ipc/pairing-access.test.ts test/tui test/security/handshake.test.ts test/security/request-chain.test.ts test/security/guard.test.ts` 23 个文件 162 项通过；服务端全量 `pnpm --filter @larness/server exec vitest run` 218 通过 / 5 跳过（223 文件）、1289 通过 / 15 跳过；`pnpm check` 退出 0（Biome 911 文件；Web 71 文件 / 526 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 223 文件 / 1289 通过 + 15 跳过）。
+- 覆盖：移除 `allow_once` / `trust` 协议字段与 IPC 决策参数，`pairing.approve` 必填与申请及当前绑定一致的 `accessConfirmation`，旧 `decision` 输入按参数错误拒绝；`pairing.redeem` 必须带发起浏览器持有的 `x-pairing-token`（缺失 / 错误 `NOT_FOUND`）与精确 `Origin`，批准与兑换都不签发会话，仅返回 5 分钟 enrollment Cookie；注册验证成功后才创建 passkey 会话；旧 `once` 会话在 REST、`/api/auth/session` 与 WS 均被拒绝（共享 `resolveActiveSession` 同时覆盖 HMR），`countOnlineSessions` 排除旧 `once`；回环 IP 与私网 RFC 1918 HTTP 能力全关、bootstrap 三项全 false 且不暴露 localhost，配对 / Passkey / 业务 API 与 WS 均 403，Web 端 `AccessNotice` 仅显示 localhost 同端口或 HTTPS 提示且不发起注册申请；网关仅放行 localhost / HTTPS / 候选 HTTPS 的配对路径与具备 Passkey 能力的 WebAuthn 路径；TUI 注册视图改为「允许注册 / 拒绝 / 返回」并携带确认对象，删除明文临时配对选项；测试夹具 `startAuthorizedServer` 与 E2E 登录准备改为真实注册流程，无测试专用登录旁路。
+- 契约同步：`docs/contracts/{management-access,rest-api,ipc,tui,runtime-entry,data-model}.md` 与 `docs/architecture/security.md` 更新临时会话、决策参数、回环 IP / 私网提示与注册流程说明。
+- 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁与真实浏览器联测；`scripts/e2e-ipc.ts` 已切换为确认对象调用，E2E 场景与 `smoke-unified` 仍在 ACC-16 更新）；下一项 ACC-12。

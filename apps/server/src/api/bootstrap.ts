@@ -21,14 +21,20 @@ export function registerBootstrapRoutes(app: FastifyInstance, deps: BootstrapApi
     const entry = request.accessEntry;
     const candidate = entry?.kind === "https-candidate";
     const runtime = webAuthnForRequest(request, deps.webAuthn);
+    const workspaceUsable = entry?.allowed === true && entry.capabilities.workspace;
     const session =
-      initialized && entry?.capabilities.authenticate === true && entry.origin !== null
+      initialized &&
+      workspaceUsable &&
+      entry !== null &&
+      entry !== undefined &&
+      entry.origin !== null
         ? resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
             now: deps.now?.(),
             idleTtlMinutes: IDLE_TTL_MINUTES,
             origin: entry.origin,
           })
         : null;
+    const pairingEnabled = initialized && entry?.capabilities.pair === true;
     const passkeyEnabled =
       initialized &&
       !candidate &&
@@ -38,17 +44,16 @@ export function registerBootstrapRoutes(app: FastifyInstance, deps: BootstrapApi
       passkeyEnabled && runtime !== null
         ? listActiveCredentialsByRpId(deps.db, runtime.rpId).length > 0
         : false;
+    const passkeyOrigin = entry?.allowed === true ? (entry.origin ?? "") : "";
 
     return {
       app: { name: "Larness", version: SERVER_VERSION },
       initialized,
       auth: {
         authenticated: session !== null,
-        pairingEnabled: initialized && entry?.capabilities.pair === true,
+        pairingEnabled,
         passkeyEnabled,
-        passkeyOrigin: candidate
-          ? (entry?.origin ?? "")
-          : (runtime?.origin ?? entry?.origin ?? deps.webAuthn.origin),
+        passkeyOrigin,
         passkeyRegistered,
       },
       features: { preview: false },

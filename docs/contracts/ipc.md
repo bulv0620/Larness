@@ -1,6 +1,6 @@
 # 本机 IPC 契约（TUI ↔ Server）
 
-> 151 首轮实现待修订。按[新访问契约](management-access.md)验收，移除批准模式，新增本机域名列表与启停操作。下文涉及旧流程的细节随对应任务替换。
+> 151 正在按[新访问契约](management-access.md)分项实施：ACC-11 已移除批准模式与临时会话；域名列表与启停（ACC-13）、Passkey/登录会话管理（ACC-15a）随后更新下文。
 
 > 状态：M0 基线。本机受 OS 权限保护的通道，不监听 TCP、不经公网、不经过 Fastify。
 > 客户端：`node app.js tui`、`node app.js status`、测试用 IPC 客户端。
@@ -69,12 +69,12 @@
 | `system.doctor` | — | `checks[]` | 自检 |
 | `init.status` | — | `initialized, requiredFields` | 初始化状态 |
 | `init.apply` | `host?, port?, channel?` | `ok, origin, rpId, restartRequired` | 仅未初始化；访问配置仅 host / port，空参数沿用配置；不接收密码或 publicUrl；返回本机 origin / RP ID |
-| `pairing.list` | `status?` | `requests[]` | 默认 pending；含 shortCode / Origin / accessKind / currentExternalOrigin / bindingRevision / trustAvailable / UA / 时间 |
-| `pairing.approve` | `requestId, decision: allow_once\|trust, accessConfirmation?: {origin, accessKind, bindingRevision}` | `code, expiresAt` | 生成一次性码；私网 HTTP 或候选 HTTPS 域名必须携带与服务端一致的 accessConfirmation；`trust` 仅在来源支持 Passkey 时可用，且需浏览器注册 Passkey |
+| `pairing.list` | `status?` | `requests[]` | 默认 pending；含 shortCode / Origin / accessKind / currentExternalOrigin / bindingRevision / UA / 时间；不再返回 decision 或 trustAvailable |
+| `pairing.approve` | `requestId, accessConfirmation: {origin, accessKind, bindingRevision}` | `code, expiresAt` | 生成一次性配对码供浏览器注册 Passkey；accessConfirmation 必填并与申请及当前绑定一致；仅 localhost、已确认 HTTPS 与非 IP 候选可批准 |
 | `pairing.deny` | `requestId` | `ok` | 拒绝 |
 | `devices.list` | — | `devices[]` | 含 credential、backup 标志、最后使用、状态 |
 | `devices.revoke` | `deviceId` | `ok` | 事务作废 credential + 设备 + 会话 + WS |
-| `sessions.list` | — | `sessions[]` | 浏览器会话（kind: once / passkey） |
+| `sessions.list` | — | `sessions[]` | 浏览器会话（仅 passkey；旧 once 行不可认证） |
 | `sessions.revoke` | `sessionId` | `ok` | 撤销单个会话 |
 | `logs.tail` | `lines ≤ 500` | `lines[]` | 脱敏后的最近日志 |
 | `audit.tail` | `limit ≤ 200` | `items[]` | 最近审计 |
@@ -107,8 +107,8 @@
 |---|---|---|
 | `pairing.requested` | `requestId, shortCode, createdAt, clientLabel, origin, ip, userAgent` | 新申请 |
 | `pairing.decided` | `requestId, status, codeExpiresAt?` | 批准 / 拒绝 |
-| `pairing.redeemed` | `requestId, sessionId?` | allow_once 兑换成功；trust 的会话在注册后产生 |
-| `pairing.enrollment` | `requestId, expiresAt` | trust 兑换后进入 Passkey 注册窗口 |
+| `pairing.redeemed` | `requestId, expiresAt` | 配对码兑换进入 enrollment；不签发会话 |
+| `pairing.enrollment` | `requestId, expiresAt` | 进入 Passkey 注册窗口（历史契约；以 pairing.redeemed 为准） |
 | `pairing.enrolled` | `requestId, deviceId, credentialId` | Passkey 注册完成 |
 | `device.revoked` | `deviceId` | 设备撤销 |
 | `session.revoked` | `sessionId, reason` | 会话撤销 |
@@ -143,7 +143,7 @@
 
 - 实现范围：`hello`、`system.status`、`system.doctor`、`init.status`、`init.apply`、`pairing.list/approve/deny`、`devices.list/revoke`、`sessions.list/revoke`、`logs.tail`、`audit.tail`、`server.shutdown`。
 - `system.status` 实际返回 `running`、`db {ok, schemaVersion, initialized}`、`ipc {ok, clients}`、`sessions {online, pendingPairings}` 与 `warnings[]`；`system.doctor` 返回 `{version, dataDir, checks[]}`。
-- `pairing.list` 返回 `{ requests[] }`，每项含 `requestId / shortCode / status / decision / clientLabel / clientOrigin / accessKind / currentExternalOrigin / bindingRevision / userAgent / createdAt / expiresAt / trustAvailable`；`trustAvailable` 按当前来源的 Passkey 能力与绑定版本计算，私网 HTTP / 回环 IP 始终为 false。
+- `pairing.list` 返回 `{ requests[] }`，每项含 `requestId / shortCode / status / clientLabel / clientOrigin / accessKind / currentExternalOrigin / bindingRevision / userAgent / createdAt / expiresAt`；不返回 decision 或 trustAvailable。
 - `pairing.approve` 返回 `{ code, expiresAt }`（`code` 为未格式化的一次性码，仅此一次返回）；`pairing.deny` 返回 `{ ok: true }`。
 - **151 待实施**　按[管理操作契约](management-access.md#本机管理凭据和登录会话)区分 Passkey 与浏览器会话。devices.list 的 credentials[] 增加 rpId 和有效会话数，以内部记录 id 关联。若沿用 devices.revoke，除 deviceId 外同时提供目标凭据记录 ID，唯一归属校验失败返回 NOT_FOUND 或 CONFLICT。sessions.list 增加规范 origin、当前会话的浏览器与系统摘要、有效状态及所关联的凭据记录 ID。历史字段缺失显示未知，不能猜测关联。sessions.revoke 仍只接收浏览器 sessionId。IPC 请求与响应均用 Zod 校验。下列为首轮实现。
 - `devices.list` 返回 `{ devices[] }`，每项含 `id / label / createdAt / lastSeenAt / revokedAt / credentials[]`；`devices.revoke` 返回 `{ ok, revokedCredentials, revokedSessions }`。
@@ -181,8 +181,8 @@
 - Vite 目标通过 supervisor/子进程私有控制通道传递，不加入本契约的方法，不进入 system.status Web 地址或数据库。
 - 初始化需要重启时停止全部旧子进程、连接和开发缓存，再用新一代内部目标启动。既有配置保留与发布恢复规则不变。
 
-### 配对来源确认（151 ACC-4）
+### 配对与注册确认（151 ACC-4、ACC-11）
 
-- `pairing.list` 的 `accessKind` 为 `localhost | loopback-ip | lan-http | https | https-candidate`；`currentExternalOrigin` 为当前已确认外部 HTTPS 来源（无则 null）；`bindingRevision` 为当前非负整数绑定版本。绑定元数据损坏时 `pairing.list` / `pairing.approve` 失败关闭。
-- `pairing.approve` 对 `lan-http` 与 `https-candidate` 必须提供 `accessConfirmation`，其中 `origin / accessKind / bindingRevision` 必须同时匹配申请记录与当前绑定；缺失或不匹配返回 `FORBIDDEN`，版本过期返回 `CONFLICT`。审批仅记录决定与确认，不改变外部绑定；候选来源在配对码成功兑换事务中才写入并递增版本。
-- `trust` 仅支持 localhost、已确认 HTTPS 域名和非 IP 的新 HTTPS 域名（候选）；私网 HTTP、回环 IP 与 IP 来源拒绝始终允许。所有拒绝写入脱敏审计（原因码与请求关联，不含配对码、轮询 Token、Cookie 或挑战）。
+- `pairing.list` 的 `accessKind` 为 `localhost | loopback-ip | lan-http | https | https-candidate`（只有前三个可用入口中的 localhost 与 HTTPS 类别会产生申请；回环 IP、私网 HTTP 与 IP 来源不会创建）；`currentExternalOrigin` 为当前已确认外部 HTTPS 来源（无则 null）；`bindingRevision` 为当前非负整数绑定版本。绑定元数据损坏时 `pairing.list` / `pairing.approve` 失败关闭。
+- `pairing.approve` 必须提供 `accessConfirmation`，其中 `origin / accessKind / bindingRevision` 必须同时匹配申请记录与当前绑定；缺失或不匹配返回 `FORBIDDEN`（参数缺失为 `VALIDATION_ERROR`），版本过期返回 `CONFLICT`；已移除的 `decision` 参数按 `VALIDATION_ERROR` 拒绝。审批仅记录决定与确认，不改变外部绑定；不签发会话；候选来源在配对码成功兑换事务中才写入并递增版本（域名集合在 ACC-13 改为注册验证成功后启用）。
+- `pairing.deny` 仅拒绝申请。所有拒绝写入脱敏审计（原因码与请求关联，不含配对码、轮询 Token、Cookie 或挑战）。

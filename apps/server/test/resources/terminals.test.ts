@@ -7,7 +7,11 @@ import { createProject } from "../../src/modules/projects/service.js";
 import { TerminalManager } from "../../src/modules/terminals/manager.js";
 import { resolveManualShell } from "../../src/modules/terminals/shell.js";
 import { withTempDir } from "../helpers.js";
-import { startAuthorizedServer, stopAuthorizedServer } from "../support/server.js";
+import {
+  registerPasskeySession,
+  startAuthorizedServer,
+  stopAuthorizedServer,
+} from "../support/server.js";
 
 it("creates one real PTY by idempotency key, lists shared resources, and terminates explicitly", async () => {
   await withTempDir(async (dir) => {
@@ -167,29 +171,8 @@ async function until(check: () => boolean | Promise<boolean>) {
   throw new Error("Terminal fixture timed out");
 }
 async function secondClient(f: Awaited<ReturnType<typeof startAuthorizedServer>>) {
-  const pending = (
-    await f.running.app.inject({
-      method: "POST",
-      url: "/api/pairing/requests",
-      headers: { origin: f.origin },
-      payload: {},
-    })
-  ).json();
-  const approval = (await f.client.request("pairing.approve", {
-    requestId: pending.requestId,
-    decision: "allow_once",
-  })) as { code: string };
-  const result = await f.running.app.inject({
-    method: "POST",
-    url: "/api/pairing/redeem",
-    headers: { origin: f.origin },
-    payload: { requestId: pending.requestId, code: approval.code },
-  });
-  const raw = String(result.headers["set-cookie"]);
-  return {
-    cookie: `larness_session=${/larness_session=([^;]+)/.exec(raw)?.[1]}`,
-    csrf: result.json().csrfToken as string,
-  };
+  const session = await registerPasskeySession(f.running, f.origin, f.client);
+  return { cookie: session.cookie, csrf: session.csrf };
 }
 async function socketFor(
   f: Awaited<ReturnType<typeof startAuthorizedServer>>,

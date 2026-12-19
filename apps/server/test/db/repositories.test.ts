@@ -103,13 +103,12 @@ describe("repositories", () => {
 
         updateDeviceRequest(opened.db, request.id, {
           status: "approved",
-          decision: "allow_once",
           decidedAt: 150,
         });
 
         const updated = getDeviceRequestById(opened.db, request.id);
         expect(updated?.status).toBe("approved");
-        expect(updated?.decision).toBe("allow_once");
+        expect(updated?.decidedAt).toBe(150);
       } finally {
         opened.close();
       }

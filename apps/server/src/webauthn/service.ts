@@ -343,7 +343,6 @@ export async function verifyRegistration(
       });
 
       const issued = issueSession(tx, {
-        kind: "passkey",
         now,
         ttlMinutes: SESSION_TTL_MINUTES,
         deviceId: device.id,
@@ -537,7 +536,6 @@ export async function verifyAuthentication(
     updateTrustedDeviceLastSeen(tx, device.id, now);
 
     const issued = issueSession(tx, {
-      kind: "passkey",
       now,
       ttlMinutes: SESSION_TTL_MINUTES,
       deviceId: device.id,

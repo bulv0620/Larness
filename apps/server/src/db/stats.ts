@@ -14,6 +14,7 @@ export function countOnlineSessions(db: DbExecutor, now: number, idleTtlMinutes:
     .from(browserSessions)
     .where(
       and(
+        eq(browserSessions.kind, "passkey"),
         isNull(browserSessions.revokedAt),
         gt(browserSessions.expiresAt, now),
         gte(browserSessions.lastSeenAt, idleCutoff),

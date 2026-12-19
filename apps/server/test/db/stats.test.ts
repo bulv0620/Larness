@@ -19,7 +19,7 @@ function createSession(
 ): string {
   return createBrowserSession(db, {
     tokenHash,
-    kind: "once",
+    kind: "passkey",
     createdAt: input.createdAt,
     expiresAt: input.expiresAt,
   }).id;

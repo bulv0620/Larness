@@ -41,7 +41,6 @@ export const PairingListSchema = z.object({
       requestId: z.string(),
       shortCode: z.string(),
       status: z.string(),
-      decision: z.enum(["allow_once", "trust"]).nullable(),
       clientLabel: z.string().nullable(),
       clientOrigin: z.string().nullable(),
       accessKind: z.enum(ACCESS_KINDS),
@@ -50,7 +49,6 @@ export const PairingListSchema = z.object({
       userAgent: z.string().nullable(),
       createdAt: z.number(),
       expiresAt: z.number(),
-      trustAvailable: z.boolean(),
     }),
   ),
 });

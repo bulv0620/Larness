@@ -43,7 +43,6 @@ const NO_CAPABILITIES = {
   pair: false,
   authenticate: false,
   usePasskey: false,
-  trust: false,
   workspace: false,
 };
 
@@ -62,13 +61,12 @@ describe("loopback HTTP entries", () => {
         pair: true,
         authenticate: true,
         usePasskey: true,
-        trust: true,
         workspace: true,
       },
     });
   });
 
-  it("accepts 127.0.0.1 and [::1] as loopback-ip without passkey or trust", () => {
+  it("accepts 127.0.0.1 and [::1] as notice-only loopback-ip entries", () => {
     const v4 = classifyAccess({
       ...LOCAL,
       hostHeader: "127.0.0.1:3210",
@@ -80,13 +78,7 @@ describe("loopback HTTP entries", () => {
       origin: "http://127.0.0.1:3210",
       hostname: "127.0.0.1",
     });
-    expect(v4.capabilities).toMatchObject({
-      pair: true,
-      authenticate: true,
-      usePasskey: false,
-      trust: false,
-      workspace: true,
-    });
+    expect(v4.capabilities).toEqual(NO_CAPABILITIES);
 
     const v6 = classifyAccess({
       ...LOCAL,
@@ -101,7 +93,7 @@ describe("loopback HTTP entries", () => {
       origin: "http://[::1]:3210",
       hostname: "::1",
     });
-    expect(v6.capabilities.usePasskey).toBe(false);
+    expect(v6.capabilities).toEqual(NO_CAPABILITIES);
   });
 
   it("normalizes IPv4-mapped loopback socket addresses and default ports", () => {
@@ -217,7 +209,7 @@ describe("loopback HTTP entries", () => {
 });
 
 describe("RFC 1918 private HTTP entries", () => {
-  it("accepts direct private IPv4 pairing/authenticated entry without passkey", () => {
+  it("accepts direct private IPv4 as notice-only LAN HTTP without authorization", () => {
     const decision = classifyAccess(LAN);
     expect(decision).toMatchObject({
       allowed: true,
@@ -228,13 +220,7 @@ describe("RFC 1918 private HTTP entries", () => {
       originMatches: true,
       proxyTrusted: false,
     });
-    expect(decision.capabilities).toMatchObject({
-      pair: true,
-      authenticate: true,
-      usePasskey: false,
-      trust: false,
-      workspace: true,
-    });
+    expect(decision.capabilities).toEqual(NO_CAPABILITIES);
   });
 
   it.each([
@@ -350,7 +336,6 @@ describe("HTTPS reverse proxy entries", () => {
       pair: true,
       authenticate: false,
       usePasskey: false,
-      trust: false,
       workspace: false,
     });
   });
@@ -369,7 +354,6 @@ describe("HTTPS reverse proxy entries", () => {
       pair: true,
       authenticate: true,
       usePasskey: true,
-      trust: true,
       workspace: true,
     });
   });
@@ -524,7 +508,7 @@ describe("HTTPS reverse proxy entries", () => {
     ).toMatchObject({ allowed: false, reason: "origin_invalid" });
   });
 
-  it("does not permit passkeys for IP external origins", () => {
+  it("does not permit pairing or passkeys for IP external origins", () => {
     const candidate = classifyAccess({
       ...PROXY,
       hostHeader: "203.0.113.50",
@@ -532,7 +516,7 @@ describe("HTTPS reverse proxy entries", () => {
       headers: { "x-forwarded-proto": "https" },
     });
     expect(candidate).toMatchObject({ allowed: true, kind: "https-candidate" });
-    expect(candidate.capabilities.usePasskey).toBe(false);
+    expect(candidate.capabilities).toEqual(NO_CAPABILITIES);
 
     const confirmed = classifyAccess({
       ...PROXY,
@@ -542,11 +526,7 @@ describe("HTTPS reverse proxy entries", () => {
       confirmedExternalOrigin: "https://203.0.113.50",
     });
     expect(confirmed).toMatchObject({ allowed: true, kind: "https" });
-    expect(confirmed.capabilities).toMatchObject({
-      usePasskey: false,
-      trust: false,
-      workspace: true,
-    });
+    expect(confirmed.capabilities).toEqual(NO_CAPABILITIES);
   });
 
   it("rejects missing proxy source or invalid Host and Origin forms", () => {

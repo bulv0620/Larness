@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { deriveWebAuthn, type WebAuthnRuntime } from "@larness/shared";
 import { describe, expect, it } from "vitest";
-import { resolveActiveSession } from "../../src/auth/sessions.js";
+import { issueSession, resolveActiveSession } from "../../src/auth/sessions.js";
 import { type OpenedDatabase, openDatabase } from "../../src/db/client.js";
 import { runMigrations } from "../../src/db/migrate.js";
 import {
@@ -25,7 +25,6 @@ import {
 import {
   approvePairingRequest,
   createPairingRequest,
-  isPairingTrustAvailable,
   type PairingServiceOptions,
   redeemPairingCode,
 } from "../../src/pairing/service.js";
@@ -46,6 +45,7 @@ import {
 
 const LOCAL = "http://localhost:3210";
 const LAN = "http://192.168.1.10:3210";
+const LOOPBACK = "http://127.0.0.1:3210";
 const A = "https://a.example.test";
 const B = "https://b.example.test";
 const C = "https://c.example.test";
@@ -79,28 +79,54 @@ function request(options: PairingServiceOptions, origin: string, now = 1_000) {
 
 function confirm(
   origin: string,
-  accessKind: "lan-http" | "https-candidate" | "https",
+  accessKind: "lan-http" | "https-candidate" | "https" | "localhost" | "loopback-ip",
   revision: number,
 ) {
   return { origin, accessKind, bindingRevision: revision };
 }
 
+function redeem(
+  options: PairingServiceOptions,
+  created: ReturnType<typeof request>,
+  code: string,
+  origin: string,
+  now: number,
+) {
+  return redeemPairingCode(options, {
+    requestId: created.request.id,
+    code,
+    pollToken: created.pollToken,
+    origin,
+    now,
+  });
+}
+
 describe("pairing access confirmations and binding changes", () => {
-  it("requires matching access confirmation for LAN HTTP and hides trust", async () => {
+  it("only registers localhost and non-IP HTTPS entries without temporary sessions", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
       try {
-        const created = request(harness.options, LAN);
+        expect(() => request(harness.options, LOOPBACK)).toThrow(
+          expect.objectContaining({ code: "ORIGIN_INVALID" }),
+        );
+        expect(() => request(harness.options, LAN)).toThrow(
+          expect.objectContaining({ code: "ORIGIN_INVALID" }),
+        );
+        expect(() => request(harness.options, "https://203.0.113.10")).toThrow(
+          expect.objectContaining({ code: "ORIGIN_INVALID" }),
+        );
+
+        const created = request(harness.options, LOCAL);
         expect(created.request).toMatchObject({
-          clientOrigin: LAN,
-          accessKind: "lan-http",
+          clientOrigin: LOCAL,
+          accessKind: "localhost",
           bindingRevision: 0,
         });
 
         expect(() =>
           approvePairingRequest(harness.options, {
             requestId: created.request.id,
-            decision: "allow_once",
+            accessConfirmation: confirm(LOCAL, "https", 0),
             now: 2_000,
           }),
         ).toThrow(expect.objectContaining({ code: "ORIGIN_INVALID" }));
@@ -108,62 +134,31 @@ describe("pairing access confirmations and binding changes", () => {
         expect(() =>
           approvePairingRequest(harness.options, {
             requestId: created.request.id,
-            decision: "allow_once",
-            accessConfirmation: confirm(LAN, "https-candidate", 0),
-            now: 2_000,
-          }),
-        ).toThrow(expect.objectContaining({ code: "ORIGIN_INVALID" }));
-
-        expect(() =>
-          approvePairingRequest(harness.options, {
-            requestId: created.request.id,
-            decision: "allow_once",
-            accessConfirmation: confirm(LAN, "lan-http", 1),
+            accessConfirmation: confirm(LOCAL, "localhost", 1),
             now: 2_000,
           }),
         ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
 
         const approved = approvePairingRequest(harness.options, {
           requestId: created.request.id,
-          decision: "allow_once",
-          accessConfirmation: confirm(LAN, "lan-http", 0),
+          accessConfirmation: confirm(LOCAL, "localhost", 0),
           now: 2_000,
         });
         expect(approved.code).toHaveLength(10);
 
-        expect(() =>
-          approvePairingRequest(harness.options, {
-            requestId: request(harness.options, LAN).request.id,
-            decision: "trust",
-            accessConfirmation: confirm(LAN, "lan-http", 0),
-            now: 3_000,
-          }),
-        ).toThrow(expect.objectContaining({ code: "ORIGIN_INVALID" }));
-
-        const second = request(harness.options, LAN);
-        expect(
-          isPairingTrustAvailable(
-            harness.options,
-            second.request,
-            getAccessBinding(harness.opened.db),
-          ),
-        ).toBe(false);
-
-        const redeemed = redeemPairingCode(harness.options, {
-          requestId: created.request.id,
-          code: approved.code,
-          origin: LAN,
-          now: 3_000,
-        });
-        expect(redeemed.kind).toBe("session");
+        const redeemed = redeem(harness.options, created, approved.code, LOCAL, 3_000);
+        expect(redeemed.kind).toBe("enrollment");
         expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: null, revision: 0 });
+        expect(
+          harness.opened.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get(),
+        ).toEqual({ n: 0 });
       } finally {
         harness.opened.close();
       }
     });
   });
 
-  it("does not change binding on candidate approval or failed redemption, and binds on successful redemption", async () => {
+  it("does not change binding on candidate approval or failed redemption, and binds only on successful redemption", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
       try {
@@ -173,25 +168,17 @@ describe("pairing access confirmations and binding changes", () => {
           accessKind: "https-candidate",
           bindingRevision: 0,
         });
-        expect(
-          isPairingTrustAvailable(
-            harness.options,
-            created.request,
-            getAccessBinding(harness.opened.db),
-          ),
-        ).toBe(true);
 
         expect(() =>
           approvePairingRequest(harness.options, {
             requestId: created.request.id,
-            decision: "allow_once",
+            accessConfirmation: confirm(B, "https", 0),
             now: 2_000,
           }),
         ).toThrow(expect.objectContaining({ code: "ORIGIN_INVALID" }));
         expect(() =>
           approvePairingRequest(harness.options, {
             requestId: created.request.id,
-            decision: "allow_once",
             accessConfirmation: confirm(B, "https-candidate", 1),
             now: 2_000,
           }),
@@ -199,7 +186,6 @@ describe("pairing access confirmations and binding changes", () => {
 
         const approved = approvePairingRequest(harness.options, {
           requestId: created.request.id,
-          decision: "allow_once",
           accessConfirmation: confirm(B, "https-candidate", 0),
           now: 2_000,
         });
@@ -208,38 +194,26 @@ describe("pairing access confirmations and binding changes", () => {
           "approved",
         );
 
-        expect(() =>
-          redeemPairingCode(harness.options, {
-            requestId: created.request.id,
-            code: approved.code,
-            origin: A,
-            now: 3_000,
-          }),
-        ).toThrow(expect.objectContaining({ code: "ORIGIN_INVALID" }));
+        expect(() => redeem(harness.options, created, approved.code, A, 3_000)).toThrow(
+          expect.objectContaining({ code: "ORIGIN_INVALID" }),
+        );
         expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: null, revision: 0 });
 
-        expect(() =>
-          redeemPairingCode(harness.options, {
-            requestId: created.request.id,
-            code: "WRONG00000",
-            origin: B,
-            now: 3_000,
-          }),
-        ).toThrow(expect.objectContaining({ code: "CODE_INVALID" }));
+        expect(() => redeem(harness.options, created, "WRONG00000", B, 3_000)).toThrow(
+          expect.objectContaining({ code: "CODE_INVALID" }),
+        );
         expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: null, revision: 0 });
 
-        const redeemed = redeemPairingCode(harness.options, {
-          requestId: created.request.id,
-          code: approved.code,
-          origin: B,
-          now: 3_000,
-        });
-        expect(redeemed.kind).toBe("session");
+        const redeemed = redeem(harness.options, created, approved.code, B, 3_000);
+        expect(redeemed.kind).toBe("enrollment");
         expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 1 });
         expect(getDeviceRequestById(harness.opened.db, created.request.id)).toMatchObject({
-          status: "redeemed",
+          status: "enrollment_pending",
           bindingRevision: 1,
         });
+        expect(
+          harness.opened.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get(),
+        ).toEqual({ n: 0 });
 
         const audit = listRecentAudit(harness.opened.db, 200);
         expect(audit.map((row) => row.action)).toEqual(
@@ -277,13 +251,11 @@ describe("pairing access confirmations and binding changes", () => {
           createdAt: 1,
         });
 
-        const oldSession = createBrowserSession(harness.opened.db, {
-          tokenHash: "hash-a-session",
-          kind: "passkey",
-          origin: A,
-          createdAt: 1,
-          expiresAt: 100_000,
+        const oldSession = issueSession(harness.opened.db, {
           deviceId: device.id,
+          origin: A,
+          now: 1,
+          ttlMinutes: 1_000,
         });
         const oldChallenge = createChallenge(harness.opened.db, {
           type: "authentication",
@@ -305,22 +277,16 @@ describe("pairing access confirmations and binding changes", () => {
           const candidateB = request(harness.options, B, 1_000);
           const approved = approvePairingRequest(harness.options, {
             requestId: candidateB.request.id,
-            decision: "allow_once",
             accessConfirmation: confirm(B, "https-candidate", 1),
             now: 2_000,
           });
           expect(revokedEvents).toEqual([]);
-          const redeemed = redeemPairingCode(harness.options, {
-            requestId: candidateB.request.id,
-            code: approved.code,
-            origin: B,
-            now: 3_000,
-          });
-          expect(redeemed.kind).toBe("session");
+          const redeemed = redeem(harness.options, candidateB, approved.code, B, 3_000);
+          expect(redeemed.kind).toBe("enrollment");
           expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
-          expect(revokedEvents).toEqual([`${oldSession.id}:binding_changed`]);
+          expect(revokedEvents).toEqual([`${oldSession.session.id}:binding_changed`]);
           expect(
-            resolveActiveSession(harness.opened.db, "hash-a-session", { now: 3_001 }),
+            resolveActiveSession(harness.opened.db, oldSession.token, { now: 3_001 }),
           ).toBeNull();
           expect(getChallenge(harness.opened.db, oldChallenge.id)?.consumedAt).toBe(3_000);
           expect(getDeviceRequestById(harness.opened.db, oldPending.request.id)?.status).toBe(
@@ -328,33 +294,29 @@ describe("pairing access confirmations and binding changes", () => {
           );
           expect(listActiveCredentialsByRpId(harness.opened.db, "a.example.test")).toHaveLength(1);
 
-          const sessionB = (redeemed as { clientSessionId: string }).clientSessionId;
-          expect(
-            harness.opened.sqlite
-              .prepare("SELECT origin FROM browser_sessions WHERE id = ?")
-              .get(sessionB),
-          ).toEqual({ origin: B });
-
-          // Re-confirm A: B sessions are revoked, A credential remains and old A session stays revoked.
+          // A fresh passkey session on B is revoked when A is re-confirmed.
+          const sessionB = issueSession(harness.opened.db, {
+            deviceId: device.id,
+            origin: B,
+            now: 3_500,
+            ttlMinutes: 1_000,
+          });
           const candidateA = request(harness.options, A, 4_000);
           expect(candidateA.request.accessKind).toBe("https-candidate");
           const approvedA = approvePairingRequest(harness.options, {
             requestId: candidateA.request.id,
-            decision: "allow_once",
             accessConfirmation: confirm(A, "https-candidate", 2),
             now: 5_000,
           });
-          const redeemedA = redeemPairingCode(harness.options, {
-            requestId: candidateA.request.id,
-            code: approvedA.code,
-            origin: A,
-            now: 6_000,
-          });
-          expect(redeemedA.kind).toBe("session");
+          const redeemedA = redeem(harness.options, candidateA, approvedA.code, A, 6_000);
+          expect(redeemedA.kind).toBe("enrollment");
           expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: A, revision: 3 });
-          expect(revokedEvents).toContain(`${sessionB}:binding_changed`);
+          expect(revokedEvents).toContain(`${sessionB.session.id}:binding_changed`);
           expect(
-            resolveActiveSession(harness.opened.db, "hash-a-session", { now: 6_001 }),
+            resolveActiveSession(harness.opened.db, sessionB.token, { now: 6_001 }),
+          ).toBeNull();
+          expect(
+            resolveActiveSession(harness.opened.db, oldSession.token, { now: 6_001 }),
           ).toBeNull();
           expect(listActiveCredentialsByRpId(harness.opened.db, "a.example.test")).toHaveLength(1);
         } finally {
@@ -377,61 +339,48 @@ describe("pairing access confirmations and binding changes", () => {
         });
         const oldSession = createBrowserSession(harness.opened.db, {
           tokenHash: "hash-a",
-          kind: "once",
+          kind: "passkey",
           origin: A,
           createdAt: 1,
           expiresAt: 100_000,
         });
+        expect(oldSession.origin).toBe(A);
 
         const requestB = request(harness.options, B, 1_000);
         const requestC = request(harness.options, C, 1_000);
         const approvedB = approvePairingRequest(harness.options, {
           requestId: requestB.request.id,
-          decision: "allow_once",
           accessConfirmation: confirm(B, "https-candidate", 1),
           now: 2_000,
         });
         const approvedC = approvePairingRequest(harness.options, {
           requestId: requestC.request.id,
-          decision: "allow_once",
           accessConfirmation: confirm(C, "https-candidate", 1),
           now: 2_000,
         });
 
-        const first = redeemPairingCode(harness.options, {
-          requestId: requestB.request.id,
-          code: approvedB.code,
-          origin: B,
-          now: 3_000,
-        });
-        expect(first.kind).toBe("session");
+        const first = redeem(harness.options, requestB, approvedB.code, B, 3_000);
+        expect(first.kind).toBe("enrollment");
         expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
 
-        expect(() =>
-          redeemPairingCode(harness.options, {
-            requestId: requestC.request.id,
-            code: approvedC.code,
-            origin: C,
-            now: 3_001,
-          }),
-        ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
+        expect(() => redeem(harness.options, requestC, approvedC.code, C, 3_001)).toThrow(
+          expect.objectContaining({ code: "CONFLICT" }),
+        );
         expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
         expect(getDeviceRequestById(harness.opened.db, requestC.request.id)?.status).toBe(
           "approved",
         );
 
-        // Roll back binding + invalidation + redemption when the audit write fails.
+        // Roll back binding + invalidation + enrollment when the audit write fails.
         const requestD = request(harness.options, C, 3_500);
         const approvedD = approvePairingRequest(harness.options, {
           requestId: requestD.request.id,
-          decision: "allow_once",
           accessConfirmation: confirm(C, "https-candidate", 2),
           now: 3_600,
         });
-        // A fresh A-binding session should survive a failed C redemption.
         const sessionB = createBrowserSession(harness.opened.db, {
           tokenHash: "hash-b",
-          kind: "once",
+          kind: "passkey",
           origin: B,
           createdAt: 3_700,
           expiresAt: 100_000,
@@ -439,14 +388,7 @@ describe("pairing access confirmations and binding changes", () => {
         harness.opened.sqlite.exec(
           "CREATE TRIGGER fail_binding_audit BEFORE INSERT ON audit_logs WHEN NEW.action = 'access.binding.changed' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END",
         );
-        expect(() =>
-          redeemPairingCode(harness.options, {
-            requestId: requestD.request.id,
-            code: approvedD.code,
-            origin: C,
-            now: 4_000,
-          }),
-        ).toThrow();
+        expect(() => redeem(harness.options, requestD, approvedD.code, C, 4_000)).toThrow();
         expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
         expect(
           harness.opened.sqlite
@@ -463,15 +405,9 @@ describe("pairing access confirmations and binding changes", () => {
         ).toEqual({ n: 0 });
         harness.opened.sqlite.exec("DROP TRIGGER fail_binding_audit");
 
-        expect(() =>
-          redeemPairingCode(harness.options, {
-            requestId: requestC.request.id,
-            code: approvedC.code,
-            origin: C,
-            now: 4_100,
-          }),
-        ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
-        expect(oldSession.id).toBeTruthy();
+        expect(() => redeem(harness.options, requestC, approvedC.code, C, 4_100)).toThrow(
+          expect.objectContaining({ code: "CONFLICT" }),
+        );
       } finally {
         harness.opened.close();
       }
@@ -507,18 +443,11 @@ describe("pairing access confirmations and binding changes", () => {
         const created = request(harness.options, A);
         const approved = approvePairingRequest(harness.options, {
           requestId: created.request.id,
-          decision: "trust",
           accessConfirmation: confirm(A, "https-candidate", 0),
           now: 2_000,
         });
-        const redeemed = redeemPairingCode(harness.options, {
-          requestId: created.request.id,
-          code: approved.code,
-          origin: A,
-          now: 3_000,
-        });
+        const redeemed = redeem(harness.options, created, approved.code, A, 3_000);
         expect(redeemed.kind).toBe("enrollment");
-        if (redeemed.kind !== "enrollment") throw new Error("expected enrollment");
         expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: A, revision: 1 });
 
         const entryWebAuthn = deriveEntryWebAuthn({
@@ -564,32 +493,20 @@ describe("pairing access confirmations and binding changes", () => {
         const candidateB = request(harness.options, B);
         const approvedB = approvePairingRequest(harness.options, {
           requestId: candidateB.request.id,
-          decision: "allow_once",
           accessConfirmation: confirm(B, "https-candidate", 1),
           now: 4_000,
         });
-        redeemPairingCode(harness.options, {
-          requestId: candidateB.request.id,
-          code: approvedB.code,
-          origin: B,
-          now: 5_000,
-        });
+        redeem(harness.options, candidateB, approvedB.code, B, 5_000);
         expect(getAccessBinding(harness.opened.db)).toEqual({ externalOrigin: B, revision: 2 });
         expect(listActiveCredentialsByRpId(harness.opened.db, "a.example.test")).toHaveLength(1);
 
         const candidateA = request(harness.options, A);
         const approvedA = approvePairingRequest(harness.options, {
           requestId: candidateA.request.id,
-          decision: "allow_once",
           accessConfirmation: confirm(A, "https-candidate", 2),
           now: 6_000,
         });
-        redeemPairingCode(harness.options, {
-          requestId: candidateA.request.id,
-          code: approvedA.code,
-          origin: A,
-          now: 7_000,
-        });
+        redeem(harness.options, candidateA, approvedA.code, A, 7_000);
         clock = 7_000;
         const authOptions = await authenticationOptions(webauthnOptions, {
           origin: A,

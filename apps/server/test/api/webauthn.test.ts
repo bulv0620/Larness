@@ -44,17 +44,21 @@ async function enroll(
       headers: { origin: started.origin },
       payload: {},
     })
-  ).json() as { requestId: string };
+  ).json() as { requestId: string; pollToken: string };
 
   const approved = (await started.client.request("pairing.approve", {
     requestId: created.requestId,
-    decision: "trust",
+    accessConfirmation: {
+      origin: started.origin,
+      accessKind: "localhost",
+      bindingRevision: 0,
+    },
   })) as { code: string };
 
   const redeem = await started.running.app.inject({
     method: "POST",
     url: "/api/pairing/redeem",
-    headers: { origin: started.origin },
+    headers: { origin: started.origin, "x-pairing-token": created.pollToken },
     payload: { requestId: created.requestId, code: approved.code },
   });
 

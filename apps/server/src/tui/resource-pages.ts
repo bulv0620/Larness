@@ -3,12 +3,7 @@ import type { IpcClient } from "../ipc/client.js";
 import { IpcClientError } from "../ipc/client.js";
 import { formatPairingCode } from "../pairing/code.js";
 import { disconnected, displayError } from "./page-error.js";
-import {
-  pairingAccessConfirmation,
-  pairingAccessNotice,
-  pairingNeedsAccessConfirmation,
-  pairingSupportsTrust,
-} from "./pairing.js";
+import { pairingAccessConfirmation, pairingAccessNotice } from "./pairing.js";
 import {
   DevicesSchema,
   OkSchema,
@@ -61,15 +56,7 @@ class ResourcePage {
   }
   private choices(): string[] {
     if (this.uncertain || this.pairHandled) return ["返回列表"];
-    return this.pair !== undefined && pairingSupportsTrust(this.pair)
-      ? ["允许本次", "始终允许（注册 Passkey）", "拒绝", "返回"]
-      : ["允许本次", "拒绝", "返回"];
-  }
-  private decision(): "allow_once" | "trust" | "deny" {
-    if (this.action === 0) return "allow_once";
-    return this.pair !== undefined && pairingSupportsTrust(this.pair) && this.action === 1
-      ? "trust"
-      : "deny";
+    return ["允许注册", "拒绝", "返回"];
   }
   private failure(error: unknown, write = false): void {
     if (disconnected(error)) this.fatal = error;
@@ -126,41 +113,37 @@ class ResourcePage {
     if (this.busy || this.uncertain || this.pairHandled) return;
     const pair = this.pair;
     const device = this.device;
-    const decision = this.decision();
     if (
       (this.kind === "pairing" && !pair) ||
       (this.kind === "devices" && (!device || device.revokedAt !== null || this.revokeConfirmed))
     )
       return;
+    let method: string;
+    let params: unknown;
+    let denial = false;
+    if (this.kind === "devices") {
+      method = "devices.revoke";
+      params = { deviceId: device?.id };
+    } else if (this.action === 1) {
+      method = "pairing.deny";
+      params = { requestId: pair?.requestId };
+      denial = true;
+    } else {
+      const confirmation = pair === undefined ? undefined : pairingAccessConfirmation(pair);
+      if (confirmation === undefined) {
+        this.error = "该申请缺少来源信息，无法批准";
+        this.view = "actions";
+        return;
+      }
+      method = "pairing.approve";
+      params = { requestId: pair?.requestId, accessConfirmation: confirmation };
+    }
     this.busy = true;
     this.error = "";
     this.confirmed = false;
     this.terminal.blockInput(true);
     const generation = ++this.generation;
     this.render();
-    const method =
-      this.kind === "devices"
-        ? "devices.revoke"
-        : decision === "deny"
-          ? "pairing.deny"
-          : "pairing.approve";
-    const confirmation =
-      this.kind === "pairing" &&
-      pair !== undefined &&
-      decision !== "deny" &&
-      pairingNeedsAccessConfirmation(pair)
-        ? pairingAccessConfirmation(pair)
-        : undefined;
-    const params =
-      this.kind === "devices"
-        ? { deviceId: device?.id }
-        : decision === "deny"
-          ? { requestId: pair?.requestId }
-          : {
-              requestId: pair?.requestId,
-              decision,
-              ...(confirmation === undefined ? {} : { accessConfirmation: confirmation }),
-            };
     void this.client
       .request(method, params)
       .then((value) => {
@@ -170,9 +153,9 @@ class ResourcePage {
           this.result = `已撤销设备：凭据 ${revoked.revokedCredentials} 个，会话 ${revoked.revokedSessions} 个`;
           this.revokeConfirmed = true;
           this.view = "detail";
-        } else if (decision === "deny") {
+        } else if (denial) {
           OkSchema.parse(value);
-          this.result = "已拒绝配对申请";
+          this.result = "已拒绝注册申请";
           this.pairHandled = true;
           this.action = 0;
           this.view = "actions";
@@ -204,7 +187,7 @@ class ResourcePage {
           "",
           `    ${formatPairingCode(this.code.code)}`,
           "",
-          `申请：${this.pair?.shortCode ?? ""} · ${this.decision() === "trust" ? "始终允许" : "允许本次"}`,
+          `申请：${this.pair?.shortCode ?? ""} · 允许注册`,
           `到期：${time(this.code.expiresAt)}`,
           "仅显示本次，不会延长有效期。",
         ],
@@ -241,16 +224,11 @@ class ResourcePage {
     }
     if (this.view === "confirm")
       return {
-        title:
-          this.kind === "devices"
-            ? "撤销确认"
-            : this.decision() === "deny"
-              ? "拒绝确认"
-              : "批准确认",
+        title: this.kind === "devices" ? "撤销确认" : this.action === 1 ? "拒绝确认" : "批准确认",
         body: [
           this.kind === "devices"
             ? `撤销 ${this.device?.label ?? "设备"} 及关联会话？`
-            : `确认${this.choices()[this.action] ?? "批准"}申请 ${this.pair?.shortCode ?? ""}？`,
+            : `确认${this.choices()[this.action] ?? "允许注册"}申请 ${this.pair?.shortCode ?? ""}？`,
           ...(this.kind === "pairing" && this.pair !== undefined
             ? [`来源：${this.pair.clientOrigin ?? "未知"}`, ...pairingAccessNotice(this.pair)]
             : []),

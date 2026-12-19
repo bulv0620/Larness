@@ -32,13 +32,13 @@ describe("cleanupExpired", () => {
 
         createBrowserSession(opened.db, {
           tokenHash: "expired",
-          kind: "once",
+          kind: "passkey",
           createdAt: 1,
           expiresAt: now - 1,
         });
         createBrowserSession(opened.db, {
           tokenHash: "active",
-          kind: "once",
+          kind: "passkey",
           createdAt: 1,
           expiresAt: now + 100,
         });

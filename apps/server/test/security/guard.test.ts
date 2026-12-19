@@ -3,6 +3,7 @@ import { startServer } from "../../src/bootstrap/start.js";
 import { listAllSessions, touchSession } from "../../src/db/repositories/browser-sessions.js";
 import { connectIpc } from "../../src/ipc/client.js";
 import { createLogSink, getFreePort, testConfig, withTempDir, writeConfig } from "../helpers.js";
+import { createSoftwareAuthenticator, registrationResponse } from "../webauthn/authenticator.js";
 
 function setCookieHeader(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value.join("; ") : (value ?? "");
@@ -30,7 +31,7 @@ async function startInitialized(dir: string) {
   return { running, client, origin, port };
 }
 
-async function startAllowOnceSession(started: Awaited<ReturnType<typeof startInitialized>>) {
+async function startRegisteredSession(started: Awaited<ReturnType<typeof startInitialized>>) {
   const created = (
     await started.running.app.inject({
       method: "POST",
@@ -38,22 +39,52 @@ async function startAllowOnceSession(started: Awaited<ReturnType<typeof startIni
       headers: { origin: started.origin },
       payload: {},
     })
-  ).json() as { requestId: string };
+  ).json() as { requestId: string; pollToken: string };
 
   const approved = (await started.client.request("pairing.approve", {
     requestId: created.requestId,
-    decision: "allow_once",
+    accessConfirmation: {
+      origin: started.origin,
+      accessKind: "localhost",
+      bindingRevision: 0,
+    },
   })) as { code: string };
 
   const redeem = await started.running.app.inject({
     method: "POST",
     url: "/api/pairing/redeem",
-    headers: { origin: started.origin },
+    headers: { origin: started.origin, "x-pairing-token": created.pollToken },
     payload: { requestId: created.requestId, code: approved.code },
   });
-
-  const cookie = setCookieHeader(redeem.headers["set-cookie"]);
-  const body = redeem.json() as { csrfToken: string; clientSessionId: string };
+  const enrollment = `larness_enrollment=${cookieValue(
+    setCookieHeader(redeem.headers["set-cookie"]),
+    "larness_enrollment",
+  )}`;
+  const optionsResponse = await started.running.app.inject({
+    method: "POST",
+    url: "/api/webauthn/registration/options",
+    headers: { origin: started.origin, cookie: enrollment },
+  });
+  const options = optionsResponse.json() as {
+    challengeId: string;
+    options: { challenge: string };
+  };
+  const authenticator = createSoftwareAuthenticator();
+  const verify = await started.running.app.inject({
+    method: "POST",
+    url: "/api/webauthn/registration/verify",
+    headers: { origin: started.origin, cookie: enrollment },
+    payload: {
+      challengeId: options.challengeId,
+      response: registrationResponse(authenticator, {
+        challenge: options.options.challenge,
+        origin: started.origin,
+        rpId: "localhost",
+      }),
+    },
+  });
+  const cookie = setCookieHeader(verify.headers["set-cookie"]);
+  const body = verify.json() as { csrfToken: string; clientSessionId: string };
 
   return {
     cookie: `larness_session=${cookieValue(cookie, "larness_session")}`,
@@ -218,7 +249,7 @@ describe("security guard", () => {
       const started = await startInitialized(dir);
 
       try {
-        const session = await startAllowOnceSession(started);
+        const session = await startRegisteredSession(started);
         const stale = Date.now() - 29 * 60_000;
         touchSession(started.running.db, session.sessionId, stale);
 
@@ -264,7 +295,7 @@ describe("security guard", () => {
         expect(unauthenticated.statusCode).toBe(401);
         expect(unauthenticated.json()).toMatchObject({ error: { code: "UNAUTHENTICATED" } });
 
-        const session = await startAllowOnceSession(started);
+        const session = await startRegisteredSession(started);
         const authenticated = await started.running.app.inject({
           method: "GET",
           url: "/api/projects",
@@ -301,7 +332,7 @@ describe("security guard", () => {
       const started = await startInitialized(dir);
 
       try {
-        const session = await startAllowOnceSession(started);
+        const session = await startRegisteredSession(started);
 
         const noOrigin = await started.running.app.inject({
           method: "POST",

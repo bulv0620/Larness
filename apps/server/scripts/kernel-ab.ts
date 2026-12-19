@@ -212,7 +212,7 @@ async function main(): Promise<void> {
     runMigrations(opened.db);
     createBrowserSession(opened.db, {
       tokenHash: hash("kernel-ab-client"),
-      kind: "once",
+      kind: "passkey",
       createdAt: now,
       expiresAt: now + 3_600_000,
     });

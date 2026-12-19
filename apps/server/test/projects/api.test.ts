@@ -7,14 +7,7 @@ import { startServer } from "../../src/bootstrap/start.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
 import { connectIpc } from "../../src/ipc/client.js";
 import { createLogSink, getFreePort, withTempDir } from "../helpers.js";
-
-function cookieValue(header: string, name: string): string {
-  return new RegExp(`${name}=([^;]+)`).exec(header)?.[1] ?? "";
-}
-
-function setCookieHeader(value: string | string[] | undefined): string {
-  return Array.isArray(value) ? value.join("; ") : (value ?? "");
-}
+import { registerPasskeySession } from "../support/server.js";
 
 async function startSession(dir: string) {
   const port = await getFreePort();
@@ -30,34 +23,14 @@ async function startSession(dir: string) {
     port,
     channel: "stable",
   });
-
-  const created = (
-    await running.app.inject({
-      method: "POST",
-      url: "/api/pairing/requests",
-      headers: { origin },
-      payload: {},
-    })
-  ).json() as { requestId: string };
-  const approved = (await client.request("pairing.approve", {
-    requestId: created.requestId,
-    decision: "allow_once",
-  })) as { code: string };
-  const redeem = await running.app.inject({
-    method: "POST",
-    url: "/api/pairing/redeem",
-    headers: { origin },
-    payload: { requestId: created.requestId, code: approved.code },
-  });
-  const body = redeem.json() as { csrfToken: string; clientSessionId: string };
-  const cookie = setCookieHeader(redeem.headers["set-cookie"]);
+  const session = await registerPasskeySession(running, origin, client);
 
   return {
     running,
     client,
     origin,
-    cookie: `larness_session=${cookieValue(cookie, "larness_session")}`,
-    csrf: body.csrfToken,
+    cookie: session.cookie,
+    csrf: session.csrf,
   };
 }
 

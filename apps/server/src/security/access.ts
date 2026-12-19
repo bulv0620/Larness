@@ -16,14 +16,12 @@ export type AccessRejectReason =
   | "listener_invalid";
 
 export interface EntryCapabilities {
-  /** May create / poll / redeem a pairing request for this entry. */
+  /** May create / poll / redeem a registration request for this entry. */
   pair: boolean;
   /** May authenticate with an existing session (or credential) for this entry. */
   authenticate: boolean;
   /** May register or use a passkey bound to this entry's RP. */
   usePasskey: boolean;
-  /** May request a trusted enrollment (otherwise allow_once only). */
-  trust: boolean;
   /** May access workspace REST, business WS and dev HMR. */
   workspace: boolean;
 }
@@ -82,7 +80,6 @@ const NO_CAPABILITIES: EntryCapabilities = {
   pair: false,
   authenticate: false,
   usePasskey: false,
-  trust: false,
   workspace: false,
 };
 
@@ -547,27 +544,29 @@ export function classifyAccess(input: AccessInput): EntryDecision {
       });
     }
 
+    const passkeyAllowed = !isIpHostname(host.hostname);
     const isConfirmed = kind === "https";
-    const passkeyAllowed = isConfirmed && !isIpHostname(host.hostname);
     return allow(
       kind,
       expectedOrigin,
       host.hostname,
       isConfirmed
-        ? {
-            pair: true,
-            authenticate: true,
-            usePasskey: passkeyAllowed,
-            trust: passkeyAllowed,
-            workspace: true,
-          }
-        : {
-            pair: true,
-            authenticate: false,
-            usePasskey: false,
-            trust: false,
-            workspace: false,
-          },
+        ? passkeyAllowed
+          ? {
+              pair: true,
+              authenticate: true,
+              usePasskey: true,
+              workspace: true,
+            }
+          : { ...NO_CAPABILITIES }
+        : passkeyAllowed
+          ? {
+              pair: true,
+              authenticate: false,
+              usePasskey: false,
+              workspace: false,
+            }
+          : { ...NO_CAPABILITIES },
       originCheck.matches,
       originCheck.requestOrigin,
       { clientAddress, proxyTrusted: true },
@@ -591,18 +590,18 @@ export function classifyAccess(input: AccessInput): EntryDecision {
       });
     }
     const kind: AccessKind = host.hostname === "localhost" ? "localhost" : "loopback-ip";
-    const passkeyAllowed = kind === "localhost";
     return allow(
       kind,
       expectedOrigin,
       host.hostname,
-      {
-        pair: true,
-        authenticate: true,
-        usePasskey: passkeyAllowed,
-        trust: passkeyAllowed,
-        workspace: true,
-      },
+      kind === "localhost"
+        ? {
+            pair: true,
+            authenticate: true,
+            usePasskey: true,
+            workspace: true,
+          }
+        : { ...NO_CAPABILITIES },
       originCheck.matches,
       originCheck.requestOrigin,
     );
@@ -655,13 +654,7 @@ export function classifyAccess(input: AccessInput): EntryDecision {
     "lan-http",
     expectedOrigin,
     host.hostname,
-    {
-      pair: true,
-      authenticate: true,
-      usePasskey: false,
-      trust: false,
-      workspace: true,
-    },
+    { ...NO_CAPABILITIES },
     originCheck.matches,
     originCheck.requestOrigin,
   );

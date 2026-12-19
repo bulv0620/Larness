@@ -6,7 +6,6 @@ export interface PairingItem {
   requestId: string;
   shortCode: string;
   status: string;
-  decision: "allow_once" | "trust" | null;
   clientLabel: string | null;
   clientOrigin: string | null;
   accessKind: AccessKind;
@@ -15,20 +14,6 @@ export interface PairingItem {
   userAgent: string | null;
   createdAt: number;
   expiresAt: number;
-  trustAvailable: boolean;
-}
-
-export const PAIRING_PLAINTEXT_WARNING =
-  "明文连接，配对码、会话和终端内容可能被截获或篡改。仅在可信网络使用";
-
-export function pairingSupportsTrust(
-  item: Pick<PairingItem, "accessKind" | "trustAvailable">,
-): boolean {
-  return item.trustAvailable && item.accessKind !== "lan-http";
-}
-
-export function pairingNeedsAccessConfirmation(item: Pick<PairingItem, "accessKind">): boolean {
-  return item.accessKind === "lan-http" || item.accessKind === "https-candidate";
 }
 
 export function pairingAccessConfirmation(
@@ -43,26 +28,16 @@ export function pairingAccessConfirmation(
 }
 
 export function pairingAccessNotice(
-  item: Pick<
-    PairingItem,
-    "accessKind" | "bindingRevision" | "clientOrigin" | "currentExternalOrigin"
-  >,
+  item: Pick<PairingItem, "accessKind" | "clientOrigin" | "currentExternalOrigin">,
 ): string[] {
   const lines: string[] = [];
-  if (item.accessKind === "lan-http") {
-    lines.push(PAIRING_PLAINTEXT_WARNING);
-  }
   if (item.accessKind === "https-candidate") {
     lines.push(`当前外部来源: ${item.currentExternalOrigin ?? "未绑定"}`);
     lines.push(`新外部来源: ${item.clientOrigin ?? "未知"}`);
-    lines.push("确认并兑换后旧来源的连接、会话与未完成配对材料将失效；本机入口不受影响。");
-    lines.push("候选域名必须在本机明确确认，始终允许将与域名确认合为一次动作。");
+    lines.push("确认并兑换后旧来源的连接、会话与未完成注册材料将失效；本机入口不受影响。");
   }
   if (item.accessKind === "https") {
     lines.push(`已确认外部来源: ${item.clientOrigin ?? "未知"}`);
-  }
-  if (item.accessKind === "loopback-ip") {
-    lines.push("回环 IP 仅支持临时配对与已有会话，不提供 Passkey 和始终允许。");
   }
   return lines;
 }
@@ -75,17 +50,16 @@ export interface PairingViewDeps {
 
 export function formatPairingRequests(items: PairingItem[]): string {
   if (items.length === 0) {
-    return "待审批配对申请: 无";
+    return "待审批注册申请: 无";
   }
 
-  const lines = ["待审批配对申请:"];
+  const lines = ["待审批注册申请:"];
 
   for (const item of items) {
     lines.push(
       `  ${item.shortCode}  ${item.clientOrigin ?? "unknown origin"}`,
       `    ${item.clientLabel ?? "unknown client"} · ${new Date(item.createdAt).toISOString()}`,
       `    入口: ${item.accessKind}`,
-      `    始终允许: ${pairingSupportsTrust(item) ? "可用" : "不可用（该来源不支持始终允许）"}`,
       ...pairingAccessNotice(item).map((line) => `    ${line}`),
     );
   }
@@ -117,11 +91,7 @@ export async function runPairingView(deps: PairingViewDeps): Promise<void> {
     return;
   }
 
-  const trust = pairingSupportsTrust(item);
-  const choices = trust
-    ? "a=允许本次 / t=始终允许（注册 Passkey） / d=拒绝"
-    : "a=允许本次 / d=拒绝（该来源不支持始终允许）";
-  const choice = (await deps.ask(`${choices}: `)).trim().toLowerCase();
+  const choice = (await deps.ask("a=允许注册 / d=拒绝: ")).trim().toLowerCase();
 
   if (choice === "d") {
     const confirmed = (await deps.ask("确认拒绝该申请？(y/N): ")).trim().toLowerCase() === "y";
@@ -132,7 +102,7 @@ export async function runPairingView(deps: PairingViewDeps): Promise<void> {
 
     try {
       await deps.client.request("pairing.deny", { requestId: item.requestId });
-      deps.out("已拒绝配对申请");
+      deps.out("已拒绝注册申请");
     } catch (error) {
       deps.out(`拒绝失败: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -140,34 +110,30 @@ export async function runPairingView(deps: PairingViewDeps): Promise<void> {
     return;
   }
 
-  if (choice !== "a" && choice !== "t") {
+  if (choice !== "a") {
     return;
   }
 
-  if (choice === "t" && !trust) {
-    deps.out("该来源不支持始终允许；请选择允许本次");
+  const confirmation = pairingAccessConfirmation(item);
+  if (confirmation === undefined) {
+    deps.out("该申请缺少来源信息，无法批准");
     return;
   }
 
-  const decision = choice === "t" ? "trust" : "allow_once";
   const notice = pairingAccessNotice(item);
   if (notice.length > 0) {
     deps.out(notice.join("\n"));
   }
-  const confirmed = (await deps.ask("确认批准该申请？(y/N): ")).trim().toLowerCase() === "y";
+  const confirmed = (await deps.ask("确认允许注册该申请？(y/N): ")).trim().toLowerCase() === "y";
 
   if (!confirmed) {
     return;
   }
 
   try {
-    const confirmation = pairingNeedsAccessConfirmation(item)
-      ? pairingAccessConfirmation(item)
-      : undefined;
     const result = (await deps.client.request("pairing.approve", {
       requestId: item.requestId,
-      decision,
-      ...(confirmation === undefined ? {} : { accessConfirmation: confirmation }),
+      accessConfirmation: confirmation,
     })) as { code: string; expiresAt: number };
 
     deps.out(

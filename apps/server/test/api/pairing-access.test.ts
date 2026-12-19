@@ -51,7 +51,7 @@ async function setup(dir: string) {
 }
 
 describe("pairing API entry binding", () => {
-  it("binds a candidate domain on redemption with Secure cookies, then registers and logs in with its RP", async () => {
+  it("binds a candidate domain only on redemption with no session, then registers and logs in with its RP", async () => {
     await withTempDir(async (dir) => {
       const { running, client, app } = await setup(dir);
       const authenticator = createSoftwareAuthenticator();
@@ -72,6 +72,12 @@ describe("pairing API entry binding", () => {
             .get(requestB.requestId),
         ).toEqual({ access_kind: "https-candidate", binding_revision: 0, client_origin: B });
 
+        const pollMissingToken = await app.inject({
+          method: "GET",
+          url: `/api/pairing/requests/${requestB.requestId}`,
+        });
+        expect(pollMissingToken.statusCode).toBe(404);
+
         const pollWrongOrigin = await app.inject({
           method: "GET",
           url: `/api/pairing/requests/${requestB.requestId}`,
@@ -87,17 +93,23 @@ describe("pairing API entry binding", () => {
             bindingRevision: number;
           }>;
         };
-        expect(listed.requests.find((item) => item.requestId === requestB.requestId)).toMatchObject(
-          {
-            accessKind: "https-candidate",
-            currentExternalOrigin: null,
-            bindingRevision: 0,
-          },
-        );
+        const listedB = listed.requests.find((item) => item.requestId === requestB.requestId);
+        expect(listedB).toMatchObject({
+          accessKind: "https-candidate",
+          currentExternalOrigin: null,
+          bindingRevision: 0,
+        });
+        expect(listedB).not.toHaveProperty("decision");
+        expect(listedB).not.toHaveProperty("trustAvailable");
+
+        await expect(
+          client.request("pairing.approve", {
+            requestId: requestB.requestId,
+          }),
+        ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
 
         const approvedB = (await client.request("pairing.approve", {
           requestId: requestB.requestId,
-          decision: "allow_once",
           accessConfirmation: {
             origin: B,
             accessKind: "https-candidate",
@@ -106,10 +118,19 @@ describe("pairing API entry binding", () => {
         })) as { code: string };
         expect(getAccessBinding(running.db)).toEqual({ externalOrigin: null, revision: 0 });
 
+        const redeemNoToken = await app.inject({
+          method: "POST",
+          url: "/api/pairing/redeem",
+          headers: { origin: B },
+          payload: { requestId: requestB.requestId, code: approvedB.code },
+        });
+        expect(redeemNoToken.statusCode).toBe(404);
+        expect(getAccessBinding(running.db)).toEqual({ externalOrigin: null, revision: 0 });
+
         const wrongOrigin = await app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
-          headers: { origin: C },
+          headers: { origin: C, "x-pairing-token": requestB.pollToken },
           payload: { requestId: requestB.requestId, code: approvedB.code },
         });
         expect(wrongOrigin.statusCode).toBe(403);
@@ -119,7 +140,7 @@ describe("pairing API entry binding", () => {
         const wrongCode = await app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
-          headers: { origin: B },
+          headers: { origin: B, "x-pairing-token": requestB.pollToken },
           payload: { requestId: requestB.requestId, code: "WRONG00000" },
         });
         expect(wrongCode.statusCode).toBe(400);
@@ -128,22 +149,24 @@ describe("pairing API entry binding", () => {
         const redeemB = await app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
-          headers: { origin: B, "user-agent": "browser-b" },
+          headers: {
+            origin: B,
+            "user-agent": "browser-b",
+            "x-pairing-token": requestB.pollToken,
+          },
           payload: { requestId: requestB.requestId, code: approvedB.code },
         });
         expect(redeemB.statusCode).toBe(200);
-        expect(redeemB.json()).toMatchObject({ status: "session", kind: "once" });
-        const sessionCookieB = setCookieHeader(redeemB.headers["set-cookie"]);
-        expect(sessionCookieB).toContain("larness_session=");
-        expect(sessionCookieB).toContain("HttpOnly");
-        expect(sessionCookieB).toContain("Secure");
+        expect(redeemB.json()).toMatchObject({ status: "passkey_required" });
+        const enrollmentHeaderB = setCookieHeader(redeemB.headers["set-cookie"]);
+        expect(enrollmentHeaderB).toContain("larness_enrollment=");
+        expect(enrollmentHeaderB).toContain("HttpOnly");
+        expect(enrollmentHeaderB).toContain("Secure");
+        expect(enrollmentHeaderB).not.toContain("larness_session=");
         expect(getAccessBinding(running.db)).toEqual({ externalOrigin: B, revision: 1 });
-        const sessionBToken = cookieValue(sessionCookieB, "larness_session");
-        expect(
-          running.sqlite
-            .prepare("SELECT origin FROM browser_sessions WHERE token_hash = ?")
-            .get((await import("../../src/auth/tokens.js")).hashToken(sessionBToken)),
-        ).toEqual({ origin: B });
+        expect(running.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get()).toEqual({
+          n: 0,
+        });
 
         const createdC = await app.inject({
           method: "POST",
@@ -152,10 +175,9 @@ describe("pairing API entry binding", () => {
           payload: { clientLabel: "Browser C" },
         });
         expect(createdC.statusCode).toBe(201);
-        const requestC = createdC.json() as { requestId: string };
+        const requestC = createdC.json() as { requestId: string; pollToken: string };
         const approvedC = (await client.request("pairing.approve", {
           requestId: requestC.requestId,
-          decision: "trust",
           accessConfirmation: {
             origin: C,
             accessKind: "https-candidate",
@@ -166,7 +188,7 @@ describe("pairing API entry binding", () => {
         const redeemC = await app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
-          headers: { origin: C },
+          headers: { origin: C, "x-pairing-token": requestC.pollToken },
           payload: { requestId: requestC.requestId, code: approvedC.code },
         });
         expect(redeemC.statusCode).toBe(200);
@@ -176,12 +198,6 @@ describe("pairing API entry binding", () => {
         expect(enrollmentHeader).toContain("Secure");
         expect(enrollmentHeader).not.toContain("larness_session=");
         expect(getAccessBinding(running.db)).toEqual({ externalOrigin: C, revision: 2 });
-
-        expect(
-          running.sqlite
-            .prepare("SELECT revoked_at FROM browser_sessions WHERE token_hash = ?")
-            .get((await import("../../src/auth/tokens.js")).hashToken(sessionBToken)),
-        ).toEqual({ revoked_at: expect.any(Number) });
 
         const enrollmentCookie = `larness_enrollment=${cookieValue(enrollmentHeader, "larness_enrollment")}`;
         const options = await app.inject({
@@ -261,7 +277,8 @@ describe("pairing API entry binding", () => {
         expect(serialized).not.toContain(approvedB.code);
         expect(serialized).not.toContain(approvedC.code);
         expect(serialized).not.toContain("WRONG00000");
-        expect(serialized).not.toContain(sessionBToken);
+        expect(serialized).not.toContain(requestB.pollToken);
+        expect(serialized).not.toContain(requestC.pollToken);
       } finally {
         await app.close();
         client.close();

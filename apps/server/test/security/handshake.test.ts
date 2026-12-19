@@ -138,7 +138,6 @@ function rawUpgrade(
 function validSession(port: number, running: { db: Parameters<typeof issueSession>[0] }) {
   const origin = `http://localhost:${port}`;
   const issued = issueSession(running.db, {
-    kind: "once",
     now: Date.now(),
     ttlMinutes: 60,
     origin,
@@ -196,7 +195,6 @@ describe("management auth boundaries for upgrades", () => {
       try {
         const session = validSession(port, running);
         const expired = issueSession(running.db, {
-          kind: "once",
           now: Date.now(),
           ttlMinutes: 60,
           origin: session.origin,
@@ -340,7 +338,6 @@ describe("management auth boundaries for upgrades", () => {
       try {
         const session = validSession(port, running);
         const expired = issueSession(running.db, {
-          kind: "once",
           now: Date.now(),
           ttlMinutes: 60,
           origin: session.origin,
@@ -467,7 +464,6 @@ describe("management auth boundaries for upgrades", () => {
       try {
         const session = validSession(started.port, started.running);
         const expired = issueSession(started.running.db, {
-          kind: "once",
           now: Date.now(),
           ttlMinutes: 60,
           origin: session.origin,

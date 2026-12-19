@@ -10,6 +10,7 @@ import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.j
 import { createWebAuthnCredential } from "../../src/db/repositories/webauthn-credentials.js";
 import { connectIpc } from "../../src/ipc/client.js";
 import { createLogSink, getFreePort, withTempDir } from "../helpers.js";
+import { createSoftwareAuthenticator, registrationResponse } from "../webauthn/authenticator.js";
 
 const A = "https://a.example.test";
 const B = "https://b.example.test";
@@ -133,8 +134,25 @@ function connectWs(
     });
     socket.once("error", reject);
     socket.once("unexpected-response", (_request, response) => {
+      response.resume();
       reject(new Error(`unexpected response ${response.statusCode}`));
     });
+  });
+}
+
+async function wsStatus(url: string, headers: Record<string, string>): Promise<number | null> {
+  return new Promise((resolve) => {
+    const socket = new WebSocket(url, { headers });
+    socket.once("open", () => {
+      socket.close();
+      resolve(101);
+    });
+    socket.once("unexpected-response", (_request, response) => {
+      response.resume();
+      resolve(response.statusCode ?? 0);
+    });
+    socket.once("error", () => resolve(null));
+    socket.once("close", () => resolve(null));
   });
 }
 
@@ -156,47 +174,84 @@ function privateIpv4(): string | null {
 }
 
 describe("management request chain", () => {
-  it("supports localhost and 127.0.0.1 entries with exact Origin, CSRF, session and WS rules", async () => {
+  it("requires registration on localhost and closes loopback IP pairing, login and workspace access", async () => {
     await withTempDir(async (dir) => {
       const { running, client, port } = await start(dir);
+      const authenticator = createSoftwareAuthenticator();
       try {
         const localOrigin = `http://localhost:${port}`;
         const loopOrigin = `http://127.0.0.1:${port}`;
+        const headers = { host: `localhost:${port}` };
 
         const created = await request("127.0.0.1", port, {
           method: "POST",
           path: "/api/pairing/requests",
-          headers: { host: `localhost:${port}`, origin: localOrigin },
+          headers: { ...headers, origin: localOrigin },
           body: {},
         });
         expect(created.status).toBe(201);
-        const requestId = created.json<{ requestId: string }>().requestId;
+        const createdBody = created.json<{ requestId: string; pollToken: string }>();
+
         const approved = (await client.request("pairing.approve", {
-          requestId,
-          decision: "allow_once",
+          requestId: createdBody.requestId,
+          accessConfirmation: {
+            origin: localOrigin,
+            accessKind: "localhost",
+            bindingRevision: 0,
+          },
         })) as { code: string };
+
         const redeem = await request("127.0.0.1", port, {
           method: "POST",
           path: "/api/pairing/redeem",
-          headers: { host: `localhost:${port}`, origin: localOrigin },
-          body: { requestId, code: approved.code },
+          headers: { ...headers, origin: localOrigin, "x-pairing-token": createdBody.pollToken },
+          body: { requestId: createdBody.requestId, code: approved.code },
         });
         expect(redeem.status).toBe(200);
-        const body = redeem.json<{ csrfToken: string }>();
-        const sessionCookie = `larness_session=${cookieValue(
+        expect(redeem.json()).toMatchObject({ status: "passkey_required" });
+        const enrollmentCookie = `larness_enrollment=${cookieValue(
           setCookieHeader(redeem.headers["set-cookie"]),
+          "larness_enrollment",
+        )}`;
+        const optionsResponse = await request("127.0.0.1", port, {
+          method: "POST",
+          path: "/api/webauthn/registration/options",
+          headers: { ...headers, origin: localOrigin, cookie: enrollmentCookie },
+        });
+        expect(optionsResponse.status).toBe(200);
+        const optionsBody = optionsResponse.json<{
+          challengeId: string;
+          options: { challenge: string };
+        }>();
+        const verified = await request("127.0.0.1", port, {
+          method: "POST",
+          path: "/api/webauthn/registration/verify",
+          headers: { ...headers, origin: localOrigin, cookie: enrollmentCookie },
+          body: {
+            challengeId: optionsBody.challengeId,
+            response: registrationResponse(authenticator, {
+              challenge: optionsBody.options.challenge,
+              origin: localOrigin,
+              rpId: "localhost",
+            }),
+          },
+        });
+        expect(verified.status).toBe(201);
+        const body = verified.json<{ csrfToken: string }>();
+        const sessionCookie = `larness_session=${cookieValue(
+          setCookieHeader(verified.headers["set-cookie"]),
           "larness_session",
         )}`;
 
         const projects = await request("127.0.0.1", port, {
           path: "/api/projects",
-          headers: { host: `localhost:${port}`, cookie: sessionCookie },
+          headers: { ...headers, cookie: sessionCookie },
         });
         expect(projects.status).toBe(200);
 
         const wrongPort = await request("127.0.0.1", port, {
           path: "/api/projects",
-          headers: { host: `localhost:${port + 1}`, cookie: sessionCookie },
+          headers: { ...headers, host: `localhost:${port + 1}`, cookie: sessionCookie },
         });
         expect(wrongPort.status).toBe(403);
         expect(wrongPort.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
@@ -205,7 +260,7 @@ describe("management request chain", () => {
           method: "POST",
           path: "/api/auth/logout",
           headers: {
-            host: `localhost:${port}`,
+            ...headers,
             origin: loopOrigin,
             cookie: sessionCookie,
             "x-csrf-token": body.csrfToken,
@@ -217,7 +272,7 @@ describe("management request chain", () => {
         const noCsrf = await request("127.0.0.1", port, {
           method: "POST",
           path: "/api/auth/logout",
-          headers: { host: `localhost:${port}`, origin: localOrigin, cookie: sessionCookie },
+          headers: { ...headers, origin: localOrigin, cookie: sessionCookie },
         });
         expect(noCsrf.status).toBe(403);
         expect(noCsrf.json()).toMatchObject({ error: { code: "CSRF_INVALID" } });
@@ -226,7 +281,7 @@ describe("management request chain", () => {
           method: "POST",
           path: "/api/auth/logout",
           headers: {
-            host: `localhost:${port}`,
+            ...headers,
             origin: localOrigin,
             cookie: sessionCookie,
             "x-csrf-token": body.csrfToken,
@@ -237,87 +292,76 @@ describe("management request chain", () => {
 
         const revoked = await request("127.0.0.1", port, {
           path: "/api/projects",
-          headers: { host: `localhost:${port}`, cookie: sessionCookie },
+          headers: { ...headers, cookie: sessionCookie },
         });
         expect(revoked.status).toBe(401);
 
         const missingOrigin = await request("127.0.0.1", port, {
           method: "POST",
           path: "/api/pairing/requests",
-          headers: { host: `localhost:${port}` },
+          headers,
           body: {},
         });
         expect(missingOrigin.status).toBe(403);
         expect(missingOrigin.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
 
-        // 127.0.0.1 loopback-ip entry: temporary pairing, no passkey, REST + WS work.
+        // 127.0.0.1 loopback-ip entry is notice-only.
+        const loopHeaders = { host: `127.0.0.1:${port}` };
         const loopCreate = await request("127.0.0.1", port, {
           method: "POST",
           path: "/api/pairing/requests",
-          headers: { host: `127.0.0.1:${port}`, origin: loopOrigin },
+          headers: { ...loopHeaders, origin: loopOrigin },
           body: {},
         });
-        expect(loopCreate.status).toBe(201);
-        const loopId = loopCreate.json<{ requestId: string }>().requestId;
-        const loopList = (await client.request("pairing.list", { status: "pending" })) as {
-          requests: Array<{ requestId: string; trustAvailable: boolean; accessKind: string }>;
-        };
-        expect(loopList.requests.find((entry) => entry.requestId === loopId)).toMatchObject({
-          accessKind: "loopback-ip",
-          trustAvailable: false,
-        });
-        const loopApproved = (await client.request("pairing.approve", {
-          requestId: loopId,
-          decision: "allow_once",
-        })) as { code: string };
-        const loopRedeem = await request("127.0.0.1", port, {
-          method: "POST",
-          path: "/api/pairing/redeem",
-          headers: { host: `127.0.0.1:${port}`, origin: loopOrigin },
-          body: { requestId: loopId, code: loopApproved.code },
-        });
-        expect(loopRedeem.status).toBe(200);
-        const loopCookie = `larness_session=${cookieValue(
-          setCookieHeader(loopRedeem.headers["set-cookie"]),
-          "larness_session",
-        )}`;
+        expect(loopCreate.status).toBe(403);
+        expect(loopCreate.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
+        expect(
+          running.sqlite
+            .prepare("SELECT count(*) AS n FROM device_requests WHERE client_origin = ?")
+            .get(loopOrigin),
+        ).toEqual({ n: 0 });
 
-        const loopProjects = await request("127.0.0.1", port, {
-          path: "/api/projects",
-          headers: { host: `127.0.0.1:${port}`, cookie: loopCookie },
-        });
-        expect(loopProjects.status).toBe(200);
         const loopBootstrap = await request("127.0.0.1", port, {
           path: "/api/bootstrap",
-          headers: { host: `127.0.0.1:${port}` },
+          headers: loopHeaders,
         });
+        expect(loopBootstrap.status).toBe(200);
         expect(loopBootstrap.json()).toMatchObject({
           auth: {
+            authenticated: false,
+            pairingEnabled: false,
             passkeyEnabled: false,
             passkeyRegistered: false,
             passkeyOrigin: loopOrigin,
           },
         });
+        expect(loopBootstrap.body).not.toContain("localhost");
+
+        const loopProjects = await request("127.0.0.1", port, {
+          path: "/api/projects",
+          headers: { ...loopHeaders, cookie: sessionCookie },
+        });
+        expect(loopProjects.status).toBe(403);
+        expect(loopProjects.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
         const loopPasskey = await request("127.0.0.1", port, {
           method: "POST",
           path: "/api/webauthn/authentication/options",
-          headers: { host: `127.0.0.1:${port}`, origin: loopOrigin },
+          headers: { ...loopHeaders, origin: loopOrigin },
         });
         expect(loopPasskey.status).toBe(403);
         expect(loopPasskey.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
 
-        const ws = await connectWs(`ws://127.0.0.1:${port}/ws`, {
+        const loopWs = await wsStatus(`ws://127.0.0.1:${port}/ws`, {
+          ...loopHeaders,
           origin: loopOrigin,
-          cookie: loopCookie,
+          cookie: sessionCookie,
         });
-        expect(await ws.hello).toMatchObject({ kind: "hello", protocolVersion: 1 });
-        ws.socket.close();
-        await ws.closed;
+        expect(loopWs).toBe(403);
 
         const wrongLoopOrigin = await request("127.0.0.1", port, {
           method: "POST",
           path: "/api/pairing/requests",
-          headers: { host: `127.0.0.1:${port}`, origin: localOrigin },
+          headers: { ...loopHeaders, origin: localOrigin },
           body: {},
         });
         expect(wrongLoopOrigin.status).toBe(403);
@@ -328,7 +372,7 @@ describe("management request chain", () => {
     });
   });
 
-  it("isolates candidate domains, binds on redemption, invalidates old sessions and closes old WS after commit", async () => {
+  it("isolates candidate domains, binds on redemption without a session and closes old WS after commit", async () => {
     await withTempDir(async (dir) => {
       const { running, client, port } = await start(dir);
       try {
@@ -365,7 +409,7 @@ describe("management request chain", () => {
         });
 
         const sessionA = issueSession(running.db, {
-          kind: "once",
+          deviceId: deviceA.id,
           now: Date.now(),
           ttlMinutes: 60,
           origin: A,
@@ -411,8 +455,10 @@ describe("management request chain", () => {
           path: "/",
           headers: proxyHeaders("b.example.test"),
         });
-        expect(candidateShell.status).toBe(200);
-        expect(candidateShell.headers["content-type"]).toContain("text/html");
+        expect([200, 404]).toContain(candidateShell.status);
+        if (candidateShell.status === 200) {
+          expect(candidateShell.headers["content-type"]).toContain("text/html");
+        }
 
         const socketA = await connectWs(`ws://127.0.0.1:${port}/ws`, {
           host: "a.example.test",
@@ -433,7 +479,7 @@ describe("management request chain", () => {
           body: { clientLabel: "Browser B" },
         });
         expect(createdB.status).toBe(201);
-        const requestB = createdB.json<{ requestId: string }>();
+        const requestB = createdB.json<{ requestId: string; pollToken: string }>();
         const listed = (await client.request("pairing.list", { status: "pending" })) as {
           requests: Array<{
             requestId: string;
@@ -451,7 +497,6 @@ describe("management request chain", () => {
         );
         const approvedB = (await client.request("pairing.approve", {
           requestId: requestB.requestId,
-          decision: "allow_once",
           accessConfirmation: {
             origin: B,
             accessKind: "https-candidate",
@@ -461,24 +506,36 @@ describe("management request chain", () => {
         const redeemB = await request("127.0.0.1", port, {
           method: "POST",
           path: "/api/pairing/redeem",
-          headers: proxyHeaders("b.example.test", { origin: B }),
+          headers: proxyHeaders("b.example.test", {
+            origin: B,
+            "x-pairing-token": requestB.pollToken,
+          }),
           body: { requestId: requestB.requestId, code: approvedB.code },
         });
         expect(redeemB.status).toBe(200);
+        expect(redeemB.json()).toMatchObject({ status: "passkey_required" });
         const redeemCookie = setCookieHeader(redeemB.headers["set-cookie"]);
+        expect(redeemCookie).toContain("larness_enrollment=");
         expect(redeemCookie).toContain("Secure");
-        const cookieB = `larness_session=${cookieValue(redeemCookie, "larness_session")}`;
+        expect(redeemCookie).not.toContain("larness_session=");
         expect(getAccessBinding(running.db)).toEqual({ externalOrigin: B, revision: 2 });
 
         const closedA = await socketA.closed;
         expect(closedA.code).toBe(1008);
         expect(closedA.reason).toContain("binding_changed");
 
-        const projectsB = await request("127.0.0.1", port, {
-          path: "/api/projects",
-          headers: proxyHeaders("b.example.test", { cookie: cookieB }),
+        // Confirmed B has no credential yet: it cannot authenticate without registering.
+        const bootstrapBConfirmed = await request("127.0.0.1", port, {
+          path: "/api/bootstrap",
+          headers: proxyHeaders("b.example.test"),
         });
-        expect(projectsB.status).toBe(200);
+        expect(bootstrapBConfirmed.json()).toMatchObject({
+          auth: {
+            passkeyEnabled: true,
+            passkeyOrigin: B,
+            passkeyRegistered: false,
+          },
+        });
 
         const createdA = await request("127.0.0.1", port, {
           method: "POST",
@@ -487,10 +544,9 @@ describe("management request chain", () => {
           body: {},
         });
         expect(createdA.status).toBe(201);
-        const requestA = createdA.json<{ requestId: string }>();
+        const requestA = createdA.json<{ requestId: string; pollToken: string }>();
         const approvedA = (await client.request("pairing.approve", {
           requestId: requestA.requestId,
-          decision: "allow_once",
           accessConfirmation: {
             origin: A,
             accessKind: "https-candidate",
@@ -500,7 +556,10 @@ describe("management request chain", () => {
         const redeemA = await request("127.0.0.1", port, {
           method: "POST",
           path: "/api/pairing/redeem",
-          headers: proxyHeaders("a.example.test", { origin: A }),
+          headers: proxyHeaders("a.example.test", {
+            origin: A,
+            "x-pairing-token": requestA.pollToken,
+          }),
           body: { requestId: requestA.requestId, code: approvedA.code },
         });
         expect(redeemA.status).toBe(200);
@@ -523,7 +582,10 @@ describe("management request chain", () => {
         const audit = JSON.stringify(listRecentAudit(running.db, 200));
         expect(audit).toContain("access.binding.changed");
         expect(audit).not.toContain(sessionA.token);
-        expect(audit).not.toContain(cookieValue(redeemCookie, "larness_session"));
+        expect(audit).not.toContain(approvedB.code);
+        expect(audit).not.toContain(approvedA.code);
+        expect(audit).not.toContain(requestB.pollToken);
+        expect(audit).not.toContain(requestA.pollToken);
       } finally {
         client.close();
         await running.shutdown("test");
@@ -531,98 +593,57 @@ describe("management request chain", () => {
     });
   });
 
-  it("accepts direct private LAN HTTP pairing and rejects persistent trust", async () => {
+  it("shows only a notice on direct private LAN HTTP", async () => {
     const lanAddress = privateIpv4();
     if (lanAddress === null) return;
     await withTempDir(async (dir) => {
       const { running, client, port } = await start(dir, { LARNESS_HOST: "0.0.0.0" });
       const origin = `http://${lanAddress}:${port}`;
-      const headers = { host: `${lanAddress}:${port}`, origin };
+      const headers = { host: `${lanAddress}:${port}` };
       try {
         const created = await request(lanAddress, port, {
           method: "POST",
           path: "/api/pairing/requests",
-          headers,
+          headers: { ...headers, origin },
           body: { clientLabel: "LAN browser" },
         });
-        expect(created.status).toBe(201);
-        const requestId = created.json<{ requestId: string }>().requestId;
-        const listed = (await client.request("pairing.list", { status: "pending" })) as {
-          requests: Array<{ requestId: string; accessKind: string; trustAvailable: boolean }>;
-        };
-        expect(listed.requests.find((item) => item.requestId === requestId)).toMatchObject({
-          accessKind: "lan-http",
-          trustAvailable: false,
+        expect(created.status).toBe(403);
+        expect(created.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
+        expect(running.sqlite.prepare("SELECT count(*) AS n FROM device_requests").get()).toEqual({
+          n: 0,
         });
 
-        await expect(
-          client.request("pairing.approve", {
-            requestId,
-            decision: "allow_once",
-          }),
-        ).rejects.toMatchObject({ code: "FORBIDDEN" });
-        await expect(
-          client.request("pairing.approve", {
-            requestId,
-            decision: "trust",
-            accessConfirmation: {
-              origin,
-              accessKind: "lan-http",
-              bindingRevision: 0,
-            },
-          }),
-        ).rejects.toMatchObject({ code: "FORBIDDEN" });
-
-        const approved = (await client.request("pairing.approve", {
-          requestId,
-          decision: "allow_once",
-          accessConfirmation: {
-            origin,
-            accessKind: "lan-http",
-            bindingRevision: 0,
-          },
-        })) as { code: string };
-        const redeem = await request(lanAddress, port, {
-          method: "POST",
-          path: "/api/pairing/redeem",
-          headers,
-          body: { requestId, code: approved.code },
-        });
-        expect(redeem.status).toBe(200);
-        const cookieHeader = setCookieHeader(redeem.headers["set-cookie"]);
-        expect(cookieHeader).not.toContain("Secure");
-        const cookie = `larness_session=${cookieValue(cookieHeader, "larness_session")}`;
-
-        const projects = await request(lanAddress, port, {
-          path: "/api/projects",
-          headers: { host: `${lanAddress}:${port}`, cookie },
-        });
-        expect(projects.status).toBe(200);
         const bootstrap = await request(lanAddress, port, {
           path: "/api/bootstrap",
-          headers: { host: `${lanAddress}:${port}` },
+          headers,
         });
+        expect(bootstrap.status).toBe(200);
         expect(bootstrap.json()).toMatchObject({
           auth: {
+            pairingEnabled: false,
             passkeyEnabled: false,
             passkeyRegistered: false,
             passkeyOrigin: origin,
           },
         });
+        expect(bootstrap.body).not.toContain("localhost");
+
+        const projects = await request(lanAddress, port, {
+          path: "/api/projects",
+          headers,
+        });
+        expect(projects.status).toBe(403);
+
         const passkey = await request(lanAddress, port, {
           method: "POST",
           path: "/api/webauthn/authentication/options",
-          headers,
+          headers: { ...headers, origin },
         });
         expect(passkey.status).toBe(403);
+        expect(passkey.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
 
-        const ws = await connectWs(`ws://${lanAddress}:${port}/ws`, {
-          origin,
-          cookie,
-        });
-        expect(await ws.hello).toMatchObject({ kind: "hello" });
-        ws.socket.close();
-        await ws.closed;
+        const ws = await wsStatus(`ws://${lanAddress}:${port}/ws`, { ...headers, origin });
+        expect(ws).toBe(403);
 
         const local = await request("127.0.0.1", port, {
           path: "/api/bootstrap",

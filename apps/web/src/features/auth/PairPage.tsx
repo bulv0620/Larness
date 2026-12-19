@@ -14,9 +14,9 @@ import {
   type PairingCreated,
   type PairingStatus,
   type RedeemEnrollmentResponse,
-  type RedeemSessionResponse,
 } from "@/lib/api";
-import { useSession } from "./useAuth";
+import { AccessNotice, accessNoticeFor } from "./AccessNotice";
+import { useBootstrap, useSession } from "./useAuth";
 
 interface RegistrationOptions {
   challengeId: string;
@@ -83,25 +83,25 @@ function errorMessage(error: unknown): string {
         : `配对码不正确，剩余 ${attemptsLeft} 次尝试`;
     }
     if (error.code === "PAIRING_DENIED") {
-      return "本机已拒绝本次配对申请";
+      return "本机已拒绝本次注册申请";
     }
     if (error.code === "PAIRING_EXPIRED") {
-      return "配对申请或配对码已过期，请重新申请";
+      return "注册申请或配对码已过期，请重新申请";
     }
     if (error.code === "RATE_LIMITED") {
       return "尝试过于频繁，请稍后再试";
     }
     if (error.code === "ENROLLMENT_EXPIRED") {
-      return "Passkey 注册窗口已过期，请重新配对";
+      return "Passkey 注册窗口已过期，请重新申请";
     }
     if (error.code === "HTTPS_REQUIRED") {
-      return "当前连接不是 HTTPS；公网访问必须使用 HTTPS，本机可使用 localhost 或回环地址";
+      return "当前连接不是 HTTPS；请通过已部署的 HTTPS 域名访问，本机请使用 localhost";
     }
     if (error.code === "ORIGIN_INVALID" || error.code === "WEBAUTHN_NOT_CONFIGURED") {
-      return "当前来源不能注册 Passkey，请改用 localhost 或已确认的 HTTPS 域名，或在 TUI 中选择“允许本次”";
+      return "当前来源不能注册 Passkey；回环 IP 请改用 localhost，其他设备请使用已登记的 HTTPS 域名";
     }
     if (error.code === "PASSKEY_REGISTRATION_FAILED") {
-      return "Passkey 注册失败，请重试或重新配对";
+      return "Passkey 注册失败，请重试或重新申请";
     }
     return error.message;
   }
@@ -114,12 +114,12 @@ function errorMessage(error: unknown): string {
 }
 
 export function PairPage() {
+  const bootstrap = useBootstrap();
   const session = useSession();
   const queryClient = useQueryClient();
   const started = useRef(false);
   const [stage, setStage] = useState<Stage>("creating");
   const [request, setRequest] = useState<PairingCreated | null>(null);
-  const [decision, setDecision] = useState<"allow_once" | "trust" | null>(null);
   const [code, setCode] = useState("");
   const [enrollment, setEnrollment] = useState<RedeemEnrollmentResponse | null>(null);
   const [registration, setRegistration] = useState<RegistrationOptions | null>(null);
@@ -127,6 +127,8 @@ export function PairPage() {
   const [busy, setBusy] = useState(false);
 
   const support = browserSupportsWebAuthn();
+  const notice = accessNoticeFor(bootstrap.data);
+  const usable = bootstrap.data !== undefined && notice === null;
 
   useEffect(() => {
     if (session.data) {
@@ -135,13 +137,13 @@ export function PairPage() {
   }, [session.data]);
 
   const createRequest = useCallback(async (): Promise<void> => {
+    if (!usable) return;
     clearStoredRequest();
     setStage("creating");
     setError(null);
     setRequest(null);
     setEnrollment(null);
     setRegistration(null);
-    setDecision(null);
     setCode("");
 
     try {
@@ -156,10 +158,10 @@ export function PairPage() {
       setError(errorMessage(requestError));
       setStage("error");
     }
-  }, []);
+  }, [usable]);
 
   useEffect(() => {
-    if (started.current) {
+    if (!usable || started.current) {
       return;
     }
     started.current = true;
@@ -172,7 +174,7 @@ export function PairPage() {
     }
 
     void createRequest();
-  }, [createRequest]);
+  }, [usable, createRequest]);
 
   useEffect(() => {
     if (stage !== "waiting" || request === null) {
@@ -193,24 +195,22 @@ export function PairPage() {
           }
 
           if (status.status === "approved") {
-            setDecision(status.decision);
             setStage("code");
           } else if (status.status === "enrollment_pending") {
-            setDecision("trust");
             setStage("enrollment");
           } else if (status.status === "denied") {
             clearStoredRequest();
-            setError("本机已拒绝本次配对申请");
+            setError("本机已拒绝本次注册申请");
             setStage("error");
           } else if (status.status === "expired") {
             clearStoredRequest();
-            setError("配对申请已过期，请重新申请");
+            setError("注册申请已过期，请重新申请");
             setStage("error");
           } else if (status.status === "redeemed") {
             clearStoredRequest();
             await queryClient.invalidateQueries({ queryKey: ["session"] });
             setStage("error");
-            setError("该申请已完成配对，请返回工作台");
+            setError("该申请已完成 Passkey 注册，请返回登录页");
           }
         } catch (pollError) {
           if (!cancelled) {
@@ -253,6 +253,22 @@ export function PairPage() {
     return <Navigate to="/" replace />;
   }
 
+  if (bootstrap.isError || (bootstrap.data === undefined && !bootstrap.isPending)) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-canvas px-6 py-10 text-ink">
+        <p className="text-sm text-ink-2">无法连接本机服务</p>
+      </main>
+    );
+  }
+
+  if (bootstrap.isPending) {
+    return null;
+  }
+
+  if (notice !== null) {
+    return <AccessNotice kind={notice} />;
+  }
+
   const redeem = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
 
@@ -264,23 +280,11 @@ export function PairPage() {
     setError(null);
 
     try {
-      const result = await apiFetch<RedeemSessionResponse | RedeemEnrollmentResponse>(
-        "/api/pairing/redeem",
-        {
-          method: "POST",
-          body: { requestId: request.requestId, code: code.trim() },
-        },
-      );
-
-      if (result.status === "session") {
-        clearStoredRequest();
-        await queryClient.invalidateQueries({ queryKey: ["session"] });
-        await queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
-        setStage("error");
-        setError("配对成功，正在进入工作台…");
-        await queryClient.refetchQueries({ queryKey: ["session"] });
-        return;
-      }
+      const result = await apiFetch<RedeemEnrollmentResponse>("/api/pairing/redeem", {
+        method: "POST",
+        headers: { "x-pairing-token": request.pollToken },
+        body: { requestId: request.requestId, code: code.trim() },
+      });
 
       setEnrollment(result);
       setStage("enrollment");
@@ -343,10 +347,12 @@ export function PairPage() {
           <span className="text-[15px] font-semibold tracking-tight">Larness</span>
         </div>
 
-        <h1 className="text-lg font-semibold">配对这台浏览器</h1>
-        <p className="mt-1 text-sm text-ink-2">申请需要在本机 TUI 中批准；配对码只显示一次。</p>
+        <h1 className="text-lg font-semibold">注册此浏览器的 Passkey</h1>
+        <p className="mt-1 text-sm text-ink-2">
+          申请需要在本机 TUI 中批准；批准和兑换不会直接登录，完成 Passkey 注册后才会创建工作区会话。
+        </p>
 
-        {stage === "creating" ? <p className="mt-6 text-sm text-ink-2">正在创建配对申请…</p> : null}
+        {stage === "creating" ? <p className="mt-6 text-sm text-ink-2">正在创建注册申请…</p> : null}
 
         {stage === "waiting" && request ? (
           <div className="mt-6">
@@ -355,7 +361,7 @@ export function PairPage() {
               {request.shortCode}
             </p>
             <p className="mt-3 text-sm text-ink-2">
-              等待本机 TUI 批准。批准后在此输入一次性配对码。
+              等待本机 TUI 批准注册。批准后在此输入本机显示的一次性配对码。
             </p>
             <button
               type="button"
@@ -370,8 +376,7 @@ export function PairPage() {
         {stage === "code" && request ? (
           <form className="mt-6" onSubmit={(event) => void redeem(event)}>
             <p className="text-sm text-ink-2">
-              已获批准（{decision === "trust" ? "始终允许，需要创建 Passkey" : "允许本次"}）。
-              请输入 TUI 显示的配对码。
+              本机已允许注册。请输入 TUI 显示的配对码，兑换后仍需创建 Passkey 才能进入工作台。
             </p>
             <label className="mt-4 block text-xs font-medium text-ink-2" htmlFor="pair-code">
               配对码
@@ -407,12 +412,13 @@ export function PairPage() {
               配对码已兑换。必须在窗口过期前创建 Passkey，之后才能进入工作台。
             </p>
             {enrollment === null ? (
-              <p className="mt-2 text-xs text-ink-3">已恢复同一配对申请的注册窗口。</p>
+              <p className="mt-2 text-xs text-ink-3">已恢复同一注册申请的注册窗口。</p>
             ) : null}
 
             {!support ? (
               <p className="mt-3 rounded-md bg-surface-2 p-3 text-sm text-ink-2">
-                当前浏览器不支持 WebAuthn。请重新配对，并在 TUI 中选择“允许本次”。
+                当前浏览器不支持 WebAuthn，无法创建 Passkey。请更换支持 Passkey
+                的浏览器后再申请注册。
               </p>
             ) : null}
 
@@ -432,7 +438,7 @@ export function PairPage() {
               className="mt-3 text-sm text-ink-2 hover:text-ink"
               onClick={() => void createRequest()}
             >
-              重新配对
+              重新申请
             </button>
           </div>
         ) : null}
@@ -457,7 +463,7 @@ export function PairPage() {
         {request ? (
           <p className="mt-5 text-xs text-ink-3">
             申请有效期至 {new Date(request.expiresAt).toLocaleTimeString()}
-            ；配对码在其他设备上不显示。
+            ；配对码只在本机 TUI 显示。
           </p>
         ) : null}
       </section>

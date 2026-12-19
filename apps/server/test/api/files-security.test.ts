@@ -2,7 +2,11 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { withTempDir } from "../helpers.js";
-import { startAuthorizedServer, stopAuthorizedServer } from "../support/server.js";
+import {
+  registerPasskeySession,
+  startAuthorizedServer,
+  stopAuthorizedServer,
+} from "../support/server.js";
 
 describe("file API boundaries", () => {
   it("rejects protected runtime data and known credential plaintext without leaking content into metadata", async () => {
@@ -213,37 +217,18 @@ describe("file API boundaries", () => {
         );
         expect([first.statusCode, second.statusCode].sort()).toEqual([200, 409]);
         const winner = first.statusCode === 200 ? "a" : "b";
-        const request = (
-          await started.running.app.inject({
-            method: "POST",
-            url: "/api/pairing/requests",
-            headers: { origin: started.origin },
-            payload: {},
-          })
-        ).json();
-        const approved = (await started.client.request("pairing.approve", {
-          requestId: request.requestId,
-          decision: "allow_once",
-        })) as { code: string };
-        const redeemed = await started.running.app.inject({
-          method: "POST",
-          url: "/api/pairing/redeem",
-          headers: { origin: started.origin },
-          payload: { requestId: request.requestId, code: approved.code },
-        });
-        const cookieHeader = redeemed.headers["set-cookie"];
-        const cookieText = Array.isArray(cookieHeader)
-          ? cookieHeader.join(";")
-          : String(cookieHeader);
-        const cookie = /larness_session=([^;]+)/.exec(cookieText)?.[1];
-        expect(cookie).toBeTruthy();
+        const secondSession = await registerPasskeySession(
+          started.running,
+          started.origin,
+          started.client,
+        );
         const next = await started.running.app.inject({
           method: "PUT",
           url: "/api/files",
           headers: {
             origin: started.origin,
-            cookie: `larness_session=${cookie}`,
-            "x-csrf-token": redeemed.json().csrfToken,
+            cookie: secondSession.cookie,
+            "x-csrf-token": secondSession.csrf,
             "idempotency-key": winner,
           },
           payload: {

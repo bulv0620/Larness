@@ -311,7 +311,7 @@ function seedBenchmarkClient(db: ReturnType<typeof openDatabase>["db"], now: num
     .values({
       id: "benchmark-client",
       tokenHash: `bench-${randomUUID()}`,
-      kind: "once",
+      kind: "passkey",
       createdAt: now,
       lastSeenAt: now,
       expiresAt: now + 24 * 60 * 60_000,

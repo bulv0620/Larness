@@ -92,8 +92,7 @@ export const AccessConfirmationSchema = z
 export const PairingApproveParamsSchema = z
   .object({
     requestId: z.string().min(1).max(128),
-    decision: z.enum(["allow_once", "trust"]),
-    accessConfirmation: AccessConfirmationSchema.optional(),
+    accessConfirmation: AccessConfirmationSchema,
   })
   .strict();
 

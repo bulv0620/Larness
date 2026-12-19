@@ -25,7 +25,9 @@ export type DeviceRequestStatus =
   | "redeemed";
 
 export type PairingDecision = "allow_once" | "trust";
-export type SessionKind = "once" | "passkey";
+export type SessionKind = "passkey";
+/** Legacy rows may still store the removed `once` kind and stay invalid. */
+export type StoredSessionKind = SessionKind | "once";
 export type ChallengeType = "registration" | "authentication";
 export type AuditDecision = "allow" | "deny" | "info";
 export type SessionStatus = "active" | "archived";
@@ -620,7 +622,7 @@ export const browserSessions = sqliteTable(
     id: text("id").primaryKey(),
     deviceId: text("device_id").references(() => trustedDevices.id),
     tokenHash: text("token_hash").notNull().unique(),
-    kind: text("kind").$type<SessionKind>().notNull(),
+    kind: text("kind").$type<StoredSessionKind>().notNull(),
     /** Source origin that issued this session. */
     origin: text("origin"),
     ip: text("ip"),

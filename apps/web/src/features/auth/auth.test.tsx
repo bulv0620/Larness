@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BootstrapData, SessionData } from "@/lib/api";
+import { accessNoticeFor } from "./AccessNotice";
 import { HomeRoute } from "./HomeRoute";
 import { LoginPage } from "./LoginPage";
 import { PairPage } from "./PairPage";
@@ -167,8 +168,8 @@ describe("auth routing", () => {
   it("renders the workspace when the session is authenticated", async () => {
     const session: SessionData = {
       clientSessionId: "bs_1",
-      deviceId: null,
-      kind: "once",
+      kind: "passkey",
+      deviceId: "dev_1",
       createdAt: 1,
       expiresAt: Date.now() + 60_000,
       csrfToken: "csrf",
@@ -214,6 +215,86 @@ describe("auth routing", () => {
   });
 });
 
+describe("access notices", () => {
+  it("classifies loopback IP, LAN HTTP, disabled HTTPS and uninitialized entries", () => {
+    const unavailable = bootstrap({
+      pairingEnabled: false,
+      passkeyEnabled: false,
+      passkeyRegistered: false,
+    });
+    expect(accessNoticeFor(unavailable, { protocol: "http:", hostname: "127.0.0.1" })).toBe(
+      "loopback-ip",
+    );
+    expect(accessNoticeFor(unavailable, { protocol: "http:", hostname: "[::1]" })).toBe(
+      "loopback-ip",
+    );
+    expect(accessNoticeFor(unavailable, { protocol: "http:", hostname: "192.168.1.10" })).toBe(
+      "lan-http",
+    );
+    expect(
+      accessNoticeFor(unavailable, { protocol: "https:", hostname: "agent.example.test" }),
+    ).toBe("https-disabled");
+    expect(
+      accessNoticeFor(
+        bootstrap({
+          pairingEnabled: false,
+          passkeyEnabled: false,
+          passkeyRegistered: false,
+          ...{},
+        }),
+        { protocol: "https:", hostname: "agent.example.test" },
+      ),
+    ).toBe("https-disabled");
+    expect(
+      accessNoticeFor(
+        { ...unavailable, initialized: false },
+        { protocol: "https:", hostname: "agent.example.test" },
+      ),
+    ).toBe("uninitialized");
+    expect(
+      accessNoticeFor(
+        bootstrap({ pairingEnabled: true, passkeyEnabled: false, passkeyRegistered: false }),
+        { protocol: "https:", hostname: "agent.example.test" },
+      ),
+    ).toBeNull();
+  });
+
+  it("shows only a notice on unavailable entries and never creates a pairing request", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/bootstrap")) {
+        return jsonResponse(
+          bootstrap({ pairingEnabled: false, passkeyEnabled: false, passkeyRegistered: false }),
+        );
+      }
+      if (url.endsWith("/api/auth/session")) return unauthorised();
+      throw new Error(`unexpected request: ${url} ${init?.method ?? "GET"}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/pair"]}>
+          <Routes>
+            <Route path="/pair" element={<PairPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: /需要 HTTPS 域名|请使用 localhost 访问/ }),
+    ).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) =>
+          String(url).endsWith("/api/pairing/requests") &&
+          (init as RequestInit | undefined)?.method === "POST",
+      ),
+    ).toBe(false);
+  });
+});
+
 describe("login and pair pages", () => {
   it("explains unsupported WebAuthn on /login", async () => {
     mockFetch((url) => {
@@ -251,6 +332,10 @@ describe("login and pair pages", () => {
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const url = String(input);
+
+      if (url.endsWith("/api/bootstrap")) {
+        return jsonResponse(bootstrap());
+      }
 
       if (url.endsWith("/api/auth/session")) {
         return unauthorised();
@@ -293,6 +378,9 @@ describe("login and pair pages", () => {
 
   it("shows the initialization guidance when pairing is unavailable", async () => {
     mockFetch((url) => {
+      if (url.endsWith("/api/bootstrap")) {
+        return jsonResponse(bootstrap());
+      }
       if (url.endsWith("/api/auth/session")) {
         return unauthorised();
       }

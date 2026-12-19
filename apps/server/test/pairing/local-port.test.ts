@@ -24,7 +24,7 @@ function cookieValue(header: string, name: string): string {
 }
 
 describe("localhost default port normalization", () => {
-  it("supports TUI trustAvailable, approval, registration and login on port 80 without binding it", async () => {
+  it("supports TUI approval, registration and login on port 80 without binding it", async () => {
     await withTempDir(async (dir) => {
       const opened = openDatabase(path.join(dir, "larness.db"));
       runMigrations(opened.db);
@@ -55,7 +55,7 @@ describe("localhost default port normalization", () => {
           payload: {},
         });
         expect(createdResponse.statusCode).toBe(201);
-        const created = createdResponse.json() as { requestId: string };
+        const created = createdResponse.json() as { requestId: string; pollToken: string };
 
         const listed = (await ipc(
           { id: "1", method: "pairing.list", params: { status: "pending" } },
@@ -65,20 +65,27 @@ describe("localhost default port normalization", () => {
             requestId: string;
             clientOrigin: string;
             accessKind: string;
-            trustAvailable: boolean;
+            bindingRevision: number;
           }>;
         };
         expect(listed.requests.find((item) => item.requestId === created.requestId)).toMatchObject({
           clientOrigin: origin,
           accessKind: "localhost",
-          trustAvailable: true,
+          bindingRevision: 0,
         });
 
         const approved = (await ipc(
           {
             id: "2",
             method: "pairing.approve",
-            params: { requestId: created.requestId, decision: "trust" },
+            params: {
+              requestId: created.requestId,
+              accessConfirmation: {
+                origin,
+                accessKind: "localhost",
+                bindingRevision: 0,
+              },
+            },
           },
           context,
         )) as { code: string };
@@ -86,7 +93,7 @@ describe("localhost default port normalization", () => {
         const redeemed = await app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
-          headers: { host, origin },
+          headers: { host, origin, "x-pairing-token": created.pollToken },
           payload: { requestId: created.requestId, code: approved.code },
         });
         expect(redeemed.statusCode).toBe(200);
@@ -207,16 +214,23 @@ describe("localhost default port normalization", () => {
         const listed = (await ipc(
           { id: "3", method: "pairing.list", params: { status: "pending" } },
           context,
-        )) as { requests: Array<{ requestId: string; trustAvailable: boolean }> };
-        expect(listed.requests.find((item) => item.requestId === wrong.id)?.trustAvailable).toBe(
-          false,
+        )) as { requests: Array<{ requestId: string; bindingRevision: number }> };
+        expect(listed.requests.find((item) => item.requestId === wrong.id)?.bindingRevision).toBe(
+          0,
         );
         await expect(
           ipc(
             {
               id: "4",
               method: "pairing.approve",
-              params: { requestId: wrong.id, decision: "trust" },
+              params: {
+                requestId: wrong.id,
+                accessConfirmation: {
+                  origin: "http://localhost:3210",
+                  accessKind: "localhost",
+                  bindingRevision: 0,
+                },
+              },
             },
             context,
           ),

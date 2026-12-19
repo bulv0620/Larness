@@ -5,6 +5,11 @@ import { hashToken } from "../../src/auth/tokens.js";
 import { startServer } from "../../src/bootstrap/start.js";
 import { connectIpc } from "../../src/ipc/client.js";
 import { createLogSink, getFreePort, withTempDir } from "../helpers.js";
+import {
+  authenticationResponse,
+  createSoftwareAuthenticator,
+  registrationResponse,
+} from "../webauthn/authenticator.js";
 
 interface Started {
   dir: string;
@@ -40,10 +45,15 @@ function setCookieHeader(value: string | string[] | undefined): string {
   return value ?? "";
 }
 
+function cookieValue(header: string, name: string): string {
+  return new RegExp(`${name}=([^;]+)`).exec(header)?.[1] ?? "";
+}
+
 describe("pairing REST API", () => {
-  it("completes the allow_once flow with a session cookie and no device", async () => {
+  it("registers a passkey with enrollment cookies only and no session before verification", async () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
+      const authenticator = createSoftwareAuthenticator();
 
       try {
         const createdResponse = await started.running.app.inject({
@@ -68,42 +78,124 @@ describe("pairing REST API", () => {
           headers: { "x-pairing-token": created.pollToken },
         });
         expect(poll.statusCode).toBe(200);
-        expect(poll.json()).toMatchObject({ status: "pending", decision: null });
+        expect(poll.json()).toEqual({ status: "pending", expiresAt: created.expiresAt });
 
         const approved = (await started.client.request("pairing.approve", {
           requestId: created.requestId,
-          decision: "allow_once",
+          accessConfirmation: {
+            origin: started.origin,
+            accessKind: "localhost",
+            bindingRevision: 0,
+          },
         })) as { code: string; expiresAt: number };
 
-        const redeem = await started.running.app.inject({
+        const approvedPoll = await started.running.app.inject({
+          method: "GET",
+          url: `/api/pairing/requests/${created.requestId}`,
+          headers: { "x-pairing-token": created.pollToken },
+        });
+        expect(approvedPoll.json()).toEqual({
+          status: "approved",
+          expiresAt: created.expiresAt,
+        });
+
+        const missingToken = await started.running.app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
           headers: { origin: started.origin, "user-agent": "test-agent" },
           payload: { requestId: created.requestId, code: approved.code.toLowerCase() },
         });
+        expect(missingToken.statusCode).toBe(404);
+        expect(missingToken.headers["set-cookie"]).toBeUndefined();
 
-        expect(redeem.statusCode).toBe(200);
-        expect(redeem.json()).toMatchObject({
-          status: "session",
-          kind: "once",
-          deviceId: null,
+        const redeem = await started.running.app.inject({
+          method: "POST",
+          url: "/api/pairing/redeem",
+          headers: {
+            origin: started.origin,
+            "user-agent": "test-agent",
+            "x-pairing-token": created.pollToken,
+          },
+          payload: { requestId: created.requestId, code: approved.code.toLowerCase() },
         });
 
-        const body = redeem.json() as {
-          clientSessionId: string;
-          csrfToken: string;
-          expiresAt: number;
-        };
+        expect(redeem.statusCode).toBe(200);
+        expect(redeem.json()).toEqual({
+          status: "passkey_required",
+          requestId: created.requestId,
+          enrollmentExpiresAt: expect.any(Number),
+        });
+
         const cookie = setCookieHeader(redeem.headers["set-cookie"]);
-        expect(cookie).toContain("larness_session=");
+        expect(cookie).toContain("larness_enrollment=");
         expect(cookie).toContain("HttpOnly");
         expect(cookie).toContain("SameSite=Lax");
-        expect(cookie).toContain("Path=/");
+        expect(cookie).toContain("Path=/api/webauthn/registration");
+        expect(cookie).not.toContain("larness_session=");
+
+        const enrollmentToken = cookieValue(cookie, "larness_enrollment");
+        expect(enrollmentToken).toBeTruthy();
+        const row = started.running.sqlite
+          .prepare("SELECT status, enrollment_token_hash, code_hash FROM device_requests")
+          .get() as { status: string; enrollment_token_hash: string; code_hash: string | null };
+
+        expect(row.status).toBe("enrollment_pending");
+        expect(row.enrollment_token_hash).toBe(hashToken(enrollmentToken));
+        expect(row.code_hash).toBeNull();
+        expect(
+          started.running.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get(),
+        ).toEqual({ n: 0 });
+        expect(
+          started.running.sqlite.prepare("SELECT count(*) AS n FROM trusted_devices").get(),
+        ).toEqual({ n: 0 });
+
+        const enrollmentCookie = `larness_enrollment=${enrollmentToken}`;
+        const optionsResponse = await started.running.app.inject({
+          method: "POST",
+          url: "/api/webauthn/registration/options",
+          headers: { origin: started.origin, cookie: enrollmentCookie },
+        });
+        expect(optionsResponse.statusCode).toBe(200);
+        const options = optionsResponse.json() as {
+          challengeId: string;
+          options: { challenge: string; rp: { id: string } };
+        };
+        expect(options.options.rp.id).toBe("localhost");
+
+        const verify = await started.running.app.inject({
+          method: "POST",
+          url: "/api/webauthn/registration/verify",
+          headers: { origin: started.origin, cookie: enrollmentCookie },
+          payload: {
+            challengeId: options.challengeId,
+            response: registrationResponse(authenticator, {
+              challenge: options.options.challenge,
+              origin: started.origin,
+              rpId: "localhost",
+            }),
+          },
+        });
+        expect(verify.statusCode).toBe(201);
+        const verifiedBody = verify.json() as {
+          clientSessionId: string;
+          csrfToken: string;
+          kind: string;
+          deviceId: string;
+        };
+        expect(verifiedBody).toMatchObject({ kind: "passkey", deviceId: expect.any(String) });
+
+        const sessionCookie = setCookieHeader(verify.headers["set-cookie"]);
+        expect(sessionCookie).toContain("larness_session=");
+        expect(sessionCookie).toContain("HttpOnly");
+        expect(sessionCookie).toContain("SameSite=Lax");
+        expect(sessionCookie).toContain("Path=/");
 
         const csrfKey = await readFile(csrfKeyPath(dir));
-        expect(verifyCsrfToken(body.csrfToken, body.clientSessionId, csrfKey)).toBe(true);
+        expect(verifyCsrfToken(verifiedBody.csrfToken, verifiedBody.clientSessionId, csrfKey)).toBe(
+          true,
+        );
 
-        const sessionToken = /larness_session=([^;]+)/.exec(cookie)?.[1] ?? "";
+        const sessionToken = cookieValue(sessionCookie, "larness_session");
         const sessionInfo = await started.running.app.inject({
           method: "GET",
           url: "/api/auth/session",
@@ -111,26 +203,15 @@ describe("pairing REST API", () => {
         });
         expect(sessionInfo.statusCode).toBe(200);
         expect(sessionInfo.json()).toMatchObject({
-          clientSessionId: body.clientSessionId,
-          kind: "once",
-          deviceId: null,
+          clientSessionId: verifiedBody.clientSessionId,
+          kind: "passkey",
+          deviceId: verifiedBody.deviceId,
         });
-
-        const session = started.running.sqlite
-          .prepare("SELECT kind, device_id FROM browser_sessions")
-          .get() as { kind: string; device_id: string | null };
-        expect(session).toEqual({ kind: "once", device_id: null });
-        expect(
-          started.running.sqlite.prepare("SELECT count(*) AS n FROM trusted_devices").get(),
-        ).toEqual({ n: 0 });
-        expect(
-          started.running.sqlite.prepare("SELECT count(*) AS n FROM webauthn_credentials").get(),
-        ).toEqual({ n: 0 });
 
         const reused = await started.running.app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
-          headers: { origin: started.origin },
+          headers: { origin: started.origin, "x-pairing-token": created.pollToken },
           payload: { requestId: created.requestId, code: approved.code },
         });
         expect(reused.statusCode).toBe(409);
@@ -142,6 +223,31 @@ describe("pairing REST API", () => {
         });
         expect(refresh.statusCode).toBe(401);
         expect(refresh.json()).toMatchObject({ error: { code: "UNAUTHENTICATED" } });
+
+        const loginOptions = await started.running.app.inject({
+          method: "POST",
+          url: "/api/webauthn/authentication/options",
+          headers: { origin: started.origin },
+        });
+        const authBody = loginOptions.json() as {
+          challengeId: string;
+          options: { challenge: string };
+        };
+        const loggedIn = await started.running.app.inject({
+          method: "POST",
+          url: "/api/webauthn/authentication/verify",
+          headers: { origin: started.origin },
+          payload: {
+            challengeId: authBody.challengeId,
+            response: authenticationResponse(authenticator, {
+              challenge: authBody.options.challenge,
+              origin: started.origin,
+              rpId: "localhost",
+              counter: 1,
+            }),
+          },
+        });
+        expect(loggedIn.statusCode).toBe(200);
 
         started.running.sqlite.prepare("UPDATE browser_sessions SET expires_at = ?").run(1);
         const expiredSession = await started.running.app.inject({
@@ -158,64 +264,7 @@ describe("pairing REST API", () => {
     });
   });
 
-  it("redeems trust into an enrollment cookie without a session or device", async () => {
-    await withTempDir(async (dir) => {
-      const started = await startInitialized(dir);
-
-      try {
-        const created = (
-          await started.running.app.inject({
-            method: "POST",
-            url: "/api/pairing/requests",
-            headers: { origin: started.origin },
-            payload: {},
-          })
-        ).json() as { requestId: string };
-
-        const approved = (await started.client.request("pairing.approve", {
-          requestId: created.requestId,
-          decision: "trust",
-        })) as { code: string };
-
-        const redeem = await started.running.app.inject({
-          method: "POST",
-          url: "/api/pairing/redeem",
-          headers: { origin: started.origin },
-          payload: { requestId: created.requestId, code: approved.code },
-        });
-
-        expect(redeem.statusCode).toBe(200);
-        expect(redeem.json()).toMatchObject({
-          status: "passkey_required",
-          requestId: created.requestId,
-        });
-
-        const cookie = setCookieHeader(redeem.headers["set-cookie"]);
-        expect(cookie).toContain("larness_enrollment=");
-        expect(cookie).toContain("Path=/api/webauthn/registration");
-        expect(cookie).not.toContain("larness_session=");
-
-        const token = /larness_enrollment=([^;]+)/.exec(cookie)?.[1] ?? "";
-        const row = started.running.sqlite
-          .prepare("SELECT status, enrollment_token_hash FROM device_requests")
-          .get() as { status: string; enrollment_token_hash: string };
-
-        expect(row.status).toBe("enrollment_pending");
-        expect(row.enrollment_token_hash).toBe(hashToken(token));
-        expect(
-          started.running.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get(),
-        ).toEqual({ n: 0 });
-        expect(
-          started.running.sqlite.prepare("SELECT count(*) AS n FROM trusted_devices").get(),
-        ).toEqual({ n: 0 });
-      } finally {
-        started.client.close();
-        await started.running.shutdown("test");
-      }
-    });
-  });
-
-  it("hides and rejects trust for non-canonical origins", async () => {
+  it("closes loopback IP pairing and rejects the removed decision payload", async () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
 
@@ -225,42 +274,54 @@ describe("pairing REST API", () => {
           host: `127.0.0.1:${started.port}`,
           origin: nonCanonicalOrigin,
         };
-        const created = (
+        const created = await started.running.app.inject({
+          method: "POST",
+          url: "/api/pairing/requests",
+          headers: loopbackHeaders,
+          payload: {},
+        });
+        expect(created.statusCode).toBe(403);
+        expect(created.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
+        expect(
+          started.running.sqlite
+            .prepare("SELECT count(*) AS n FROM device_requests WHERE client_origin = ?")
+            .get(nonCanonicalOrigin),
+        ).toEqual({ n: 0 });
+
+        const bootstrap = await started.running.app.inject({
+          method: "GET",
+          url: "/api/bootstrap",
+          headers: loopbackHeaders,
+        });
+        expect(bootstrap.json()).toMatchObject({
+          auth: {
+            pairingEnabled: false,
+            passkeyEnabled: false,
+            passkeyRegistered: false,
+            passkeyOrigin: nonCanonicalOrigin,
+          },
+        });
+
+        const canonical = (
           await started.running.app.inject({
             method: "POST",
             url: "/api/pairing/requests",
-            headers: loopbackHeaders,
+            headers: { origin: started.origin },
             payload: {},
           })
         ).json() as { requestId: string };
 
-        const listed = (await started.client.request("pairing.list", {
-          status: "pending",
-        })) as { requests: { requestId: string; trustAvailable: boolean }[] };
-        expect(listed.requests.find((item) => item.requestId === created.requestId)).toMatchObject({
-          trustAvailable: false,
-        });
-
         await expect(
           started.client.request("pairing.approve", {
-            requestId: created.requestId,
-            decision: "trust",
+            requestId: canonical.requestId,
+            decision: "allow_once",
+            accessConfirmation: {
+              origin: started.origin,
+              accessKind: "localhost",
+              bindingRevision: 0,
+            },
           }),
-        ).rejects.toMatchObject({ code: "FORBIDDEN" });
-
-        const approved = (await started.client.request("pairing.approve", {
-          requestId: created.requestId,
-          decision: "allow_once",
-        })) as { code: string };
-
-        const redeem = await started.running.app.inject({
-          method: "POST",
-          url: "/api/pairing/redeem",
-          headers: loopbackHeaders,
-          payload: { requestId: created.requestId, code: approved.code },
-        });
-        expect(redeem.statusCode).toBe(200);
-        expect(redeem.json()).toMatchObject({ status: "session" });
+        ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
       } finally {
         started.client.close();
         await started.running.shutdown("test");
@@ -303,17 +364,21 @@ describe("pairing REST API", () => {
             headers: { origin: started.origin },
             payload: {},
           })
-        ).json() as { requestId: string };
+        ).json() as { requestId: string; pollToken: string };
 
         await started.client.request("pairing.approve", {
           requestId: created.requestId,
-          decision: "allow_once",
+          accessConfirmation: {
+            origin: started.origin,
+            accessKind: "localhost",
+            bindingRevision: 0,
+          },
         });
 
         const response = await started.running.app.inject({
           method: "POST",
           url: "/api/pairing/redeem",
-          headers: { origin: started.origin },
+          headers: { origin: started.origin, "x-pairing-token": created.pollToken },
           payload: { requestId: created.requestId, code: "WRONG00000" },
         });
 

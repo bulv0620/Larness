@@ -42,7 +42,7 @@ CREATE TABLE device_requests (
   id                    TEXT PRIMARY KEY,      -- pair_…
   short_code            TEXT NOT NULL UNIQUE,  -- 6 位，供 TUI 核对
   status                TEXT NOT NULL,         -- pending|approved|denied|expired|enrollment_pending|redeemed
-  decision              TEXT,                  -- allow_once|trust
+  decision              TEXT,                  -- 已移除的旧批准模式字段（ACC-11 起不再写入）
   client_label          TEXT,
   user_agent            TEXT,
   ip                    TEXT,
@@ -104,9 +104,9 @@ CREATE INDEX idx_webauthn_challenges_expiry ON webauthn_challenges(expires_at);
 
 CREATE TABLE browser_sessions (
   id            TEXT PRIMARY KEY,              -- bs_…
-  device_id     TEXT REFERENCES trusted_devices(id), -- allow_once 为 NULL
+  device_id     TEXT REFERENCES trusted_devices(id), -- 旧 once 行为 NULL；新会话均为 passkey
   token_hash    TEXT NOT NULL UNIQUE,          -- SHA-256(会话 Token)
-  kind          TEXT NOT NULL,                 -- once|passkey
+  kind          TEXT NOT NULL,                 -- passkey；旧 once 行不可认证，待 0041 迁移吊销
   origin        TEXT,                          -- 签发会话的来源
   ip            TEXT,
   user_agent    TEXT,

@@ -82,12 +82,13 @@ async function enroll(harness: Harness): Promise<{ token: string; requestId: str
   });
   const approved = approvePairingRequest(harness.pairing, {
     requestId: created.request.id,
-    decision: "trust",
+    accessConfirmation: { origin: ORIGIN, accessKind: "localhost", bindingRevision: 0 },
     now: NOW,
   });
   const redeemed = redeemPairingCode(harness.pairing, {
     requestId: created.request.id,
     code: approved.code,
+    pollToken: created.pollToken,
     origin: ORIGIN,
     now: NOW,
   });

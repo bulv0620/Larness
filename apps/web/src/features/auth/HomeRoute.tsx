@@ -1,4 +1,5 @@
 import { WorkspaceHome } from "@/features/workspace/WorkspaceHome";
+import { AccessNotice, accessNoticeFor } from "./AccessNotice";
 import { AuthErrorState } from "./AuthFrame";
 import { RequireAuth } from "./RequireAuth";
 import { useBootstrap } from "./useAuth";
@@ -16,6 +17,9 @@ export function HomeRoute() {
       />
     );
   }
+
+  const notice = accessNoticeFor(bootstrap.data);
+  if (notice !== null) return <AccessNotice kind={notice} />;
 
   const auth = bootstrap.data.auth;
   const originMatches = window.location.origin === auth.passkeyOrigin;

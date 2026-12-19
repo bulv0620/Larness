@@ -15,7 +15,6 @@ export interface IssuedSession {
 }
 
 export interface IssueSessionInput {
-  kind: "once" | "passkey";
   now: number;
   ttlMinutes: number;
   deviceId?: string;
@@ -28,7 +27,7 @@ export function issueSession(db: DbExecutor, input: IssueSessionInput): IssuedSe
   const token = generateOpaqueToken();
   const session = createBrowserSession(db, {
     tokenHash: hashToken(token),
-    kind: input.kind,
+    kind: "passkey",
     createdAt: input.now,
     expiresAt: input.now + input.ttlMinutes * 60_000,
     deviceId: input.deviceId,
@@ -63,6 +62,11 @@ export function resolveActiveSession(
   }
 
   if (session.revokedAt !== null || session.expiresAt <= now) {
+    return null;
+  }
+
+  // Temporary `once` sessions were removed; legacy rows never authenticate.
+  if (session.kind !== "passkey") {
     return null;
   }
 

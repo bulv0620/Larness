@@ -8,7 +8,7 @@
 
 两种模式从同一个 dataDir 加载 config.json。访问配置只有 `server.host` 与 `server.port`（默认 127.0.0.1:3210），`LARNESS_HOST` / `LARNESS_PORT` 只覆盖运行值，不落盘；`LARNESS_PUBLIC_URL` 与旧键 `server.publicUrl`、`server.trustedProxies`、`auth`、`webauthn` 已移除，旧文件拒绝启动并给出两项配置示例。同一目录只能运行一个实例。
 
-浏览器入口由[管理面访问契约](management-access.md)和 Server 入口分类统一决定：本机 localhost / 回环 IP、私网 HTTP（仅临时配对与会话）、同机回环 HTTPS 反代及本机确认后的外部 HTTPS 域名（单一来源，版本单调）。内部 Vite 使用 OS 自动分配的 127.0.0.1 端口，不是 server.port 或配置持久化内容。无新的用户配置键/用户环境变量，无 IPC/业务 WS 版本变更；数据库前向扩展见[数据模型](data-model.md)。
+浏览器入口由[管理面访问契约](management-access.md)和 Server 入口分类统一决定：本机 localhost、同机回环 HTTPS 反代及本机确认后的外部 HTTPS 域名（单一来源，版本单调）；回环 IP 与私网 HTTP 仅显示公开提示页，不提供配对、登录或业务访问。内部 Vite 使用 OS 自动分配的 127.0.0.1 端口，不是 server.port 或配置持久化内容。无新的用户配置键/用户环境变量，无 IPC/业务 WS 版本变更；数据库前向扩展见[数据模型](data-model.md)。
 
 旧配置不存在可自定义的 HTTP 来源地址，均按监听 host / port 派生本机入口；不会自动删除/重建数据或改写文件。已确认的 HTTPS 反代来源不要求外部端口与本机监听端口相同。
 
@@ -41,7 +41,7 @@
 
 前端资源允许根是受管程序已知 realpath 集合：apps/web、packages/ui、packages/shared 与其必要前端依赖（含 pnpm 实际 store 中解析到的依赖根）；不允许整个仓库、任意 node_modules 上级、用户项目或数据目录。逻辑模块路径/编码解析必须与 Vite 解析一致，多重编码/畸形路径失败关闭；/@fs 只允许明确根内的实际资源。拒绝 .env、密钥/config/DB/日志、Server 源码和越界 symlink；由 Vite fs.strict / fs.allow / fs.deny 与入口边界联合验证。禁止 open-in-editor 等开发控制请求。缺失资源保持错误，不能由转发器任意重写成 HTML。
 
-前端请求使用与 REST/WS 相同的入口判定：Host/端口/原始 socket 对端与传输规则一致；有 Origin 时必须符合当前入口，无 Origin 的浏览器导航可用；候选 HTTPS 可加载公开页面壳但不能开通 HMR，私网 HTTP 仅按临时配对规则。不能用 Vite 的宽松 CORS 绕过入口，不能反射任意 Origin。
+前端请求使用与 REST/WS 相同的入口判定：Host/端口/原始 socket 对端与传输规则一致；有 Origin 时必须符合当前入口，无 Origin 的浏览器导航可用；候选 HTTPS 可加载公开页面壳与注册申请但不能开通 HMR，回环 IP 与私网 HTTP 只显示公开提示页。不能用 Vite 的宽松 CORS 绕过入口，不能反射任意 Origin。
 
 ## 4. 头、流和错误
 

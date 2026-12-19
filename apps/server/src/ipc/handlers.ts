@@ -17,7 +17,6 @@ import { applyInit, InitError } from "../init/service.js";
 import {
   approvePairingRequest,
   denyPairingRequest,
-  isPairingTrustAvailable,
   listPairingRequests,
   PairingError,
   type PairingErrorCode,
@@ -167,7 +166,6 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
             requestId: row.id,
             shortCode: row.shortCode,
             status: row.status,
-            decision: row.decision,
             clientLabel: row.clientLabel,
             clientOrigin: row.clientOrigin,
             accessKind: row.accessKind,
@@ -176,7 +174,6 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
             userAgent: row.userAgent,
             createdAt: row.createdAt,
             expiresAt: row.expiresAt,
-            trustAvailable: isPairingTrustAvailable(deps, row, binding),
           }),
         );
 
@@ -189,10 +186,7 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
         try {
           const result = approvePairingRequest(deps, {
             requestId: params.requestId,
-            decision: params.decision,
-            ...(params.accessConfirmation === undefined
-              ? {}
-              : { accessConfirmation: params.accessConfirmation }),
+            accessConfirmation: params.accessConfirmation,
             now: now(),
           });
           return { code: result.code, expiresAt: result.expiresAt };

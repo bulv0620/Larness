@@ -7,6 +7,7 @@ import { createLogSink, getFreePort, withTempDir } from "../helpers.js";
 
 const B = "https://agent.example.test";
 const LAN = "http://192.168.1.10:3210";
+const LOOPBACK = "http://127.0.0.1:3210";
 
 async function setup(dir: string) {
   const port = await getFreePort();
@@ -40,7 +41,7 @@ function seedRequest(
   });
 }
 
-describe("IPC pairing access confirmation", () => {
+describe("IPC pairing registration approvals", () => {
   it("lists entry metadata and requires matching confirmation, revision and expiry", async () => {
     await withTempDir(async (dir) => {
       const { running, client } = await setup(dir);
@@ -51,34 +52,39 @@ describe("IPC pairing access confirmation", () => {
       });
       try {
         const listed = (await client.request("pairing.list", { status: "pending" })) as {
-          requests: Array<{
-            requestId: string;
-            accessKind: string;
-            currentExternalOrigin: string | null;
-            bindingRevision: number;
-            trustAvailable: boolean;
-          }>;
+          requests: Array<Record<string, unknown>>;
         };
-        expect(listed.requests.find((request) => request.requestId === candidate.id)).toMatchObject(
-          {
-            accessKind: "https-candidate",
-            currentExternalOrigin: null,
-            bindingRevision: 0,
-            trustAvailable: true,
-          },
-        );
+        const item = listed.requests.find((request) => request.requestId === candidate.id);
+        expect(item).toMatchObject({
+          requestId: candidate.id,
+          accessKind: "https-candidate",
+          currentExternalOrigin: null,
+          bindingRevision: 0,
+        });
+        expect(item).not.toHaveProperty("decision");
+        expect(item).not.toHaveProperty("trustAvailable");
 
         await expect(
           client.request("pairing.approve", {
             requestId: candidate.id,
-            decision: "allow_once",
           }),
-        ).rejects.toMatchObject({ code: "FORBIDDEN" });
+        ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
 
         await expect(
           client.request("pairing.approve", {
             requestId: candidate.id,
             decision: "allow_once",
+            accessConfirmation: {
+              origin: B,
+              accessKind: "https-candidate",
+              bindingRevision: 0,
+            },
+          }),
+        ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+
+        await expect(
+          client.request("pairing.approve", {
+            requestId: candidate.id,
             accessConfirmation: {
               origin: "https://other.example.test",
               accessKind: "https-candidate",
@@ -90,7 +96,6 @@ describe("IPC pairing access confirmation", () => {
         await expect(
           client.request("pairing.approve", {
             requestId: candidate.id,
-            decision: "allow_once",
             accessConfirmation: {
               origin: B,
               accessKind: "localhost",
@@ -102,7 +107,6 @@ describe("IPC pairing access confirmation", () => {
         await expect(
           client.request("pairing.approve", {
             requestId: candidate.id,
-            decision: "allow_once",
             accessConfirmation: {
               origin: B,
               accessKind: "https-candidate",
@@ -113,7 +117,6 @@ describe("IPC pairing access confirmation", () => {
 
         const approved = (await client.request("pairing.approve", {
           requestId: candidate.id,
-          decision: "allow_once",
           accessConfirmation: {
             origin: B,
             accessKind: "https-candidate",
@@ -125,7 +128,6 @@ describe("IPC pairing access confirmation", () => {
         await expect(
           client.request("pairing.approve", {
             requestId: candidate.id,
-            decision: "allow_once",
             accessConfirmation: {
               origin: B,
               accessKind: "https-candidate",
@@ -143,7 +145,6 @@ describe("IPC pairing access confirmation", () => {
         await expect(
           client.request("pairing.approve", {
             requestId: expired.id,
-            decision: "allow_once",
             accessConfirmation: {
               origin: B,
               accessKind: "https-candidate",
@@ -154,7 +155,7 @@ describe("IPC pairing access confirmation", () => {
 
         const audit = listRecentAudit(running.db, 200);
         const denied = audit.filter((row) => row.action === "pairing.approve_denied");
-        expect(denied.length).toBeGreaterThanOrEqual(6);
+        expect(denied.length).toBeGreaterThanOrEqual(5);
         expect(denied.every((row) => row.decision === "deny")).toBe(true);
         const serialized = JSON.stringify(audit);
         expect(serialized).not.toContain(approved.code);
@@ -166,7 +167,7 @@ describe("IPC pairing access confirmation", () => {
     });
   });
 
-  it("hides trust for LAN HTTP and requires confirmation even for allow_once", async () => {
+  it("rejects registration approvals for LAN HTTP and loopback IP rows", async () => {
     await withTempDir(async (dir) => {
       const { running, client } = await setup(dir);
       const lan = seedRequest(running, {
@@ -174,26 +175,22 @@ describe("IPC pairing access confirmation", () => {
         clientOrigin: LAN,
         accessKind: "lan-http",
       });
+      const loopback = seedRequest(running, {
+        shortCode: "520002",
+        clientOrigin: LOOPBACK,
+        accessKind: "loopback-ip",
+      });
       try {
         const listed = (await client.request("pairing.list", { status: "pending" })) as {
-          requests: Array<{ requestId: string; trustAvailable: boolean; accessKind: string }>;
+          requests: Array<{ requestId: string; accessKind: string }>;
         };
         expect(listed.requests.find((request) => request.requestId === lan.id)).toMatchObject({
           accessKind: "lan-http",
-          trustAvailable: false,
         });
 
         await expect(
           client.request("pairing.approve", {
             requestId: lan.id,
-            decision: "allow_once",
-          }),
-        ).rejects.toMatchObject({ code: "FORBIDDEN" });
-
-        await expect(
-          client.request("pairing.approve", {
-            requestId: lan.id,
-            decision: "trust",
             accessConfirmation: {
               origin: LAN,
               accessKind: "lan-http",
@@ -202,16 +199,16 @@ describe("IPC pairing access confirmation", () => {
           }),
         ).rejects.toMatchObject({ code: "FORBIDDEN" });
 
-        const approved = (await client.request("pairing.approve", {
-          requestId: lan.id,
-          decision: "allow_once",
-          accessConfirmation: {
-            origin: LAN,
-            accessKind: "lan-http",
-            bindingRevision: 0,
-          },
-        })) as { code: string };
-        expect(approved.code).toHaveLength(10);
+        await expect(
+          client.request("pairing.approve", {
+            requestId: loopback.id,
+            accessConfirmation: {
+              origin: LOOPBACK,
+              accessKind: "loopback-ip",
+              bindingRevision: 0,
+            },
+          }),
+        ).rejects.toMatchObject({ code: "FORBIDDEN" });
       } finally {
         client.close();
         await running.shutdown("test");
@@ -231,7 +228,6 @@ describe("IPC pairing access confirmation", () => {
       try {
         const params = {
           requestId: candidate.id,
-          decision: "allow_once",
           accessConfirmation: {
             origin: B,
             accessKind: "https-candidate",

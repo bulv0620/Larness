@@ -2,7 +2,7 @@ import "@fastify/cookie";
 import { type AppConfig, ERROR_HTTP_STATUS, type WebAuthnRuntime } from "@larness/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { ENROLLMENT_COOKIE, SESSION_COOKIE, sessionCookieOptions } from "../auth/sessions.js";
+import { ENROLLMENT_COOKIE } from "../auth/sessions.js";
 import type { Database } from "../db/client.js";
 import { getAccessBinding } from "../db/repositories/access-binding.js";
 import { HttpError } from "../errors.js";
@@ -84,7 +84,10 @@ function resolveEntry(deps: PairingApiDeps, origin: string | null): OriginEntry 
   if (entry === null) {
     throw new HttpError("ORIGIN_INVALID", "Origin is not a valid access entry");
   }
-  if (entry.kind === "localhost" || entry.kind === "loopback-ip" || entry.kind === "lan-http") {
+  if (entry.kind !== "localhost" && entry.kind !== "https" && entry.kind !== "https-candidate") {
+    throw new HttpError("ORIGIN_INVALID", "Pairing is not available for this entry");
+  }
+  if (entry.kind === "localhost") {
     const url = new URL(entry.origin);
     const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
     if (port !== deps.config.server.port) {
@@ -92,16 +95,6 @@ function resolveEntry(deps: PairingApiDeps, origin: string | null): OriginEntry 
     }
   }
   return entry;
-}
-
-function setSessionCookie(
-  reply: FastifyReply,
-  deps: PairingApiDeps,
-  token: string,
-  expiresAt: number,
-  secure: boolean,
-): void {
-  reply.setCookie(SESSION_COOKIE, token, sessionCookieOptions(secure, expiresAt, deps.now?.()));
 }
 
 function setEnrollmentCookie(
@@ -206,25 +199,13 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
         {
           requestId: body.requestId,
           code: body.code,
+          pollToken: firstHeader(request.headers["x-pairing-token"]) ?? "",
           origin,
           ip: request.ip,
           userAgent: firstHeader(request.headers["user-agent"]) ?? undefined,
           now: deps.now?.(),
         },
       );
-
-      if (result.kind === "session") {
-        setSessionCookie(reply, deps, result.token, result.expiresAt, secure);
-
-        return {
-          status: "session",
-          clientSessionId: result.clientSessionId,
-          kind: "once",
-          deviceId: null,
-          csrfToken: result.csrfToken,
-          expiresAt: result.expiresAt,
-        };
-      }
 
       setEnrollmentCookie(reply, deps, result.token, result.expiresAt, secure);
 

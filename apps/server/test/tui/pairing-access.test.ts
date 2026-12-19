@@ -1,16 +1,10 @@
 import { PassThrough } from "node:stream";
 import type { ReadStream, WriteStream } from "node:tty";
 import { describe, expect, it, vi } from "vitest";
-import {
-  formatPairingRequests,
-  PAIRING_PLAINTEXT_WARNING,
-  type PairingItem,
-  runPairingView,
-} from "../../src/tui/pairing.js";
+import { formatPairingRequests, type PairingItem, runPairingView } from "../../src/tui/pairing.js";
 import { runResourcePage } from "../../src/tui/resource-pages.js";
 import { TerminalInterrupted, TerminalSession } from "../../src/tui/terminal.js";
 
-const LAN = "http://192.168.1.10:3210";
 const A = "https://a.example.test";
 const B = "https://b.example.test";
 
@@ -19,16 +13,14 @@ function item(overrides: Partial<PairingItem> = {}): PairingItem {
     requestId: "pair_access",
     shortCode: "123456",
     status: "pending",
-    decision: null,
     clientLabel: "Test browser",
-    clientOrigin: LAN,
-    accessKind: "lan-http",
+    clientOrigin: "http://localhost:3210",
+    accessKind: "localhost",
     currentExternalOrigin: null,
     bindingRevision: 0,
     userAgent: "fake",
     createdAt: 1,
     expiresAt: Date.now() + 600_000,
-    trustAvailable: false,
     ...overrides,
   };
 }
@@ -60,21 +52,36 @@ function fixture() {
   };
 }
 
-describe("TUI pairing access confirmations", () => {
-  it("shows plaintext warning for LAN HTTP and hides trust", async () => {
-    const lan = item();
-    const formatted = formatPairingRequests([lan]);
-    expect(formatted).toContain(PAIRING_PLAINTEXT_WARNING);
-    expect(formatted).toContain("不可用（该来源不支持始终允许）");
-    expect(formatted).not.toContain("始终允许: 可用");
+describe("TUI pairing registration views", () => {
+  it("formats pending registration requests with candidate origin impact", () => {
+    const candidate = item({
+      clientOrigin: B,
+      accessKind: "https-candidate",
+      currentExternalOrigin: A,
+      bindingRevision: 2,
+    });
+    const formatted = formatPairingRequests([candidate]);
+    expect(formatted).toContain("123456");
+    expect(formatted).toContain(`当前外部来源: ${A}`);
+    expect(formatted).toContain(`新外部来源: ${B}`);
+    expect(formatted).toContain("失效");
+    expect(formatPairingRequests([])).toContain("无");
+  });
 
+  it("approves a registration request with its confirmation payload", async () => {
+    const candidate = item({
+      clientOrigin: B,
+      accessKind: "https-candidate",
+      currentExternalOrigin: A,
+      bindingRevision: 2,
+    });
     const output: string[] = [];
     const approvals: unknown[] = [];
-    const answers = ["123456", "a", "y"];
+    const answers = ["123456", "a", "y", ""];
     await runPairingView({
       client: {
         request: async (method: string, params?: unknown) => {
-          if (method === "pairing.list") return { requests: [lan] };
+          if (method === "pairing.list") return { requests: [candidate] };
           if (method === "pairing.approve") {
             approvals.push(params);
             return { code: "abcde12345", expiresAt: 0 };
@@ -87,70 +94,7 @@ describe("TUI pairing access confirmations", () => {
     });
     expect(approvals).toEqual([
       {
-        requestId: lan.requestId,
-        decision: "allow_once",
-        accessConfirmation: {
-          origin: LAN,
-          accessKind: "lan-http",
-          bindingRevision: 0,
-        },
-      },
-    ]);
-    expect(output.join("\n")).toContain(PAIRING_PLAINTEXT_WARNING);
-
-    const refusedOutput: string[] = [];
-    let refusedApprovals = 0;
-    await runPairingView({
-      client: {
-        request: async (method: string) => {
-          if (method === "pairing.list") return { requests: [{ ...lan, trustAvailable: true }] };
-          refusedApprovals += 1;
-          return { ok: true };
-        },
-      },
-      out: (text) => refusedOutput.push(text),
-      ask: async () => ["123456", "t"].shift() ?? "",
-    });
-    expect(refusedApprovals).toBe(0);
-    expect(refusedOutput.join("\n")).toContain("不支持始终允许");
-  });
-
-  it("shows old and new origin impact and sends candidate confirmation for trust", async () => {
-    const candidate = item({
-      clientOrigin: B,
-      accessKind: "https-candidate",
-      currentExternalOrigin: A,
-      bindingRevision: 2,
-      trustAvailable: true,
-    });
-    const formatted = formatPairingRequests([candidate]);
-    expect(formatted).toContain(`当前外部来源: ${A}`);
-    expect(formatted).toContain(`新外部来源: ${B}`);
-    expect(formatted).toContain("失效");
-
-    const output: string[] = [];
-    const prompts: string[] = [];
-    const approvals: unknown[] = [];
-    const answers = ["123456", "t", "y", ""];
-    const client = {
-      request: async (method: string, params?: unknown) => {
-        if (method === "pairing.list") return { requests: [candidate] };
-        approvals.push(params);
-        return { code: "abcde12345", expiresAt: 0 };
-      },
-    };
-    await runPairingView({
-      client,
-      out: (text) => output.push(text),
-      ask: async (message) => {
-        prompts.push(message);
-        return answers.shift() ?? "";
-      },
-    });
-    expect(approvals).toEqual([
-      {
         requestId: candidate.requestId,
-        decision: "trust",
         accessConfirmation: {
           origin: B,
           accessKind: "https-candidate",
@@ -158,13 +102,54 @@ describe("TUI pairing access confirmations", () => {
         },
       },
     ]);
-    const text = output.join("\n");
-    expect(text).toContain(`当前外部来源: ${A}`);
-    expect(text).toContain(`新外部来源: ${B}`);
-    expect(prompts).toContain("确认批准该申请？(y/N): ");
+    expect(output.join("\n")).toContain(`当前外部来源: ${A}`);
+    expect(output.join("\n")).toContain(`新外部来源: ${B}`);
+    expect(output.join("\n")).toContain("ABCDE-12345");
   });
 
-  it("requires explicit confirmation on resource pages, defaults to cancel, and sends confirmation payloads", async () => {
+  it("denies a registration request only after confirmation", async () => {
+    const target = item();
+    const output: string[] = [];
+    let denied = 0;
+    const answers = ["123456", "d", "y"];
+    await runPairingView({
+      client: {
+        request: async (method: string) => {
+          if (method === "pairing.list") return { requests: [target] };
+          if (method === "pairing.deny") {
+            denied += 1;
+            return { ok: true };
+          }
+          return { ok: true };
+        },
+      },
+      out: (text) => output.push(text),
+      ask: async () => answers.shift() ?? "",
+    });
+    expect(denied).toBe(1);
+    expect(output.join("\n")).toContain("已拒绝注册申请");
+  });
+
+  it("does not submit on the removed trust choice or unknown short code", async () => {
+    const output: string[] = [];
+    const requests: string[] = [];
+    const answers = ["123456", "t", ""];
+    await runPairingView({
+      client: {
+        request: async (method: string) => {
+          requests.push(method);
+          if (method === "pairing.list") return { requests: [item()] };
+          return { code: "abcde12345", expiresAt: 0 };
+        },
+      },
+      out: (text) => output.push(text),
+      ask: async () => answers.shift() ?? "",
+    });
+    expect(requests).toEqual(["pairing.list"]);
+    expect(output.join("\n")).not.toContain("ABCDE-12345");
+  });
+
+  it("requires explicit confirmation on the resource page, defaults to cancel, and sends confirmation payloads", async () => {
     const f = fixture();
     const candidate = item({
       requestId: "pair_candidate",
@@ -172,7 +157,6 @@ describe("TUI pairing access confirmations", () => {
       accessKind: "https-candidate",
       currentExternalOrigin: A,
       bindingRevision: 2,
-      trustAvailable: true,
     });
     const approvals: unknown[] = [];
     const request = vi.fn(async (method: string, params?: unknown) => {
@@ -188,6 +172,8 @@ describe("TUI pairing access confirmations", () => {
       await vi.waitFor(() => expect(f.latest()).toContain("123456"));
       f.send("\r");
       await vi.waitFor(() => expect(f.latest()).toContain("配对操作"));
+      expect(f.latest()).toContain("› 允许注册");
+      expect(f.latest()).not.toContain("始终允许");
       expect(f.latest()).toContain(`当前外部来源: ${A}`);
       expect(f.latest()).toContain(`新外部来源: ${B}`);
       f.send("\r");
@@ -205,7 +191,6 @@ describe("TUI pairing access confirmations", () => {
       await vi.waitFor(() => expect(approvals).toHaveLength(1));
       expect(approvals[0]).toEqual({
         requestId: candidate.requestId,
-        decision: "allow_once",
         accessConfirmation: {
           origin: B,
           accessKind: "https-candidate",
@@ -225,16 +210,15 @@ describe("TUI pairing access confirmations", () => {
     }
   });
 
-  it("hides trust and shows the warning on LAN HTTP resource pages", async () => {
+  it("denies from the resource page only after a confirmed choice", async () => {
     const f = fixture();
-    const lan = item({ trustAvailable: true });
-    const approvals: unknown[] = [];
+    const target = item();
+    const calls: Array<{ method: string; params: unknown }> = [];
     const request = vi.fn(async (method: string, params?: unknown) => {
-      if (method === "pairing.list") return { requests: [lan] };
-      if (method === "pairing.approve") {
-        approvals.push(params);
-        return { code: "abcde12345", expiresAt: Date.now() + 300_000 };
-      }
+      if (method === "pairing.list")
+        return { requests: target.status === "pending" ? [target] : [] };
+      calls.push({ method, params });
+      if (method === "pairing.deny") return { ok: true };
       return { ok: true };
     });
     const run = runResourcePage("pairing", { terminal: f.terminal, client: { request } });
@@ -242,24 +226,22 @@ describe("TUI pairing access confirmations", () => {
       await vi.waitFor(() => expect(f.latest()).toContain("123456"));
       f.send("\r");
       await vi.waitFor(() => expect(f.latest()).toContain("配对操作"));
-      expect(f.latest()).toContain(PAIRING_PLAINTEXT_WARNING);
-      expect(f.latest()).not.toContain("始终允许");
-      f.send("\r");
-      await vi.waitFor(() => expect(f.latest()).toContain("批准确认"));
-      expect(f.latest()).toContain("› 取消");
-      expect(f.latest()).toContain(PAIRING_PLAINTEXT_WARNING);
       f.send("\x1b[B\r");
-      await vi.waitFor(() => expect(approvals).toHaveLength(1));
-      expect(approvals[0]).toEqual({
-        requestId: lan.requestId,
-        decision: "allow_once",
-        accessConfirmation: {
-          origin: LAN,
-          accessKind: "lan-http",
-          bindingRevision: 0,
-        },
+      await vi.waitFor(() => expect(f.latest()).toContain("拒绝确认"));
+      expect(f.latest()).toContain("› 取消");
+      f.send("\r");
+      await vi.waitFor(() => expect(f.latest()).toContain("配对操作"));
+      expect(calls).toEqual([]);
+
+      f.send("\r");
+      await vi.waitFor(() => expect(f.latest()).toContain("拒绝确认"));
+      f.send("\x1b[B\r");
+      await vi.waitFor(() => expect(calls).toHaveLength(1));
+      expect(calls[0]).toEqual({
+        method: "pairing.deny",
+        params: { requestId: target.requestId },
       });
-      await vi.waitFor(() => expect(f.latest()).toContain("ABCDE-12345"));
+      await vi.waitFor(() => expect(f.latest()).toContain("已拒绝注册申请"));
       f.send("\x1b");
       await vi.waitFor(() => expect(f.latest()).toContain("待审批配对"));
       f.send("\x1b");

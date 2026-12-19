@@ -119,7 +119,6 @@ describe("WebSocket security", () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
       const issued = issueSession(started.running.db, {
-        kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
         origin: started.origin,
@@ -145,7 +144,6 @@ describe("WebSocket security", () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
       const issued = issueSession(started.running.db, {
-        kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
         origin: started.origin,
@@ -198,7 +196,6 @@ describe("WebSocket security", () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
       const issued = issueSession(started.running.db, {
-        kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
         origin: started.origin,
@@ -255,7 +252,6 @@ describe("WebSocket security", () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
       const issued = issueSession(started.running.db, {
-        kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
         origin: started.origin,
@@ -291,7 +287,6 @@ describe("WebSocket security", () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
       const issued = issueSession(started.running.db, {
-        kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
         origin: started.origin,
@@ -325,7 +320,6 @@ describe("WebSocket security", () => {
         createdAt: Date.now(),
       });
       const issued = issueSession(started.running.db, {
-        kind: "passkey",
         now: Date.now(),
         ttlMinutes: 60,
         deviceId: device.id,
