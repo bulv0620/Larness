@@ -262,3 +262,7 @@ accepted。用户确认私网 HTTP 仅临时配对并由 TUI 明示风险，公�
 ## ADR-083 · 按域名注册和复用实例 Passkey（2026-12-19）
 
 accepted。用户确认 localhost 和多个 HTTPS 域名分别注册、同时可用，TUI 可单独停用域名。登录复用同一实例、同一 RP 的凭据，只有注册需要本机允许和手输配对码。取消临时访问。见 [ADR-083](ADR-083-domain-passkeys.md) 与 [151](../../specs/151-access-config/spec.md)。替代 ADR-021、ADR-082 的相关规则，待实施。
+
+## ADR-084 · 管理面支持跨主机 HTTPS 反代（2026-12-19）
+
+accepted。用户确认沿用 host 和 port 两项访问配置，反代可以位于另一台主机或容器。部署者隔离后端端口。沿用注册时确认域名与 Passkey 的流程，换代理地址无需再次批准。[152](../../specs/152-reverse-proxy/spec.md) 实施后由 [ADR-084](ADR-084-management-reverse-proxy.md) 替代 ADR-082、ADR-083 的同机限定。

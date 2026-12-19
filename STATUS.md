@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-当前无正在实施的任务。
+当前无正在实施的任务。[152 管理面支持跨主机 HTTPS 反代](specs/152-reverse-proxy/spec.md) 已就绪，工作 Agent 从分支 `task/152-reverse-proxy` 的 [PRX-1](specs/152-reverse-proxy/tasks.md#prx-1) 开始，完成后交由独立验收。
 
 ## 阻塞与待确认
 

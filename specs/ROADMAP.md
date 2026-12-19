@@ -1461,3 +1461,14 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ACC-20 | [重新交接并独立复验](151-access-config/tasks.md#第二轮返工) | ACC-19 | `done` |
 
 **门禁通过**　候选 `1592e0a` 的 A1～A20 已按 macOS 范围复验。文件树滚动用例首跑失败、完整复跑通过，实机限制与证据见[第三轮独立验收](151-access-config/acceptance.md#第三轮独立验收)。
+
+## 152 管理面支持跨主机 HTTPS 反代（2026-12-19）
+
+[规格](152-reverse-proxy/spec.md) 已就绪。沿用 151 的两项访问配置和按来源授权，按 [ADR-084](../docs/adr/ADR-084-management-reverse-proxy.md) 支持异机 Caddy 与容器。工作 Agent 完成后交由[独立验收](152-reverse-proxy/acceptance.md)。
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| PRX-1 | [统一跨主机来源判定与限流](152-reverse-proxy/tasks.md#prx-1) | ACC-20 | `todo` |
+| PRX-2 | [验证注册、登录、REST 与长连接](152-reverse-proxy/tasks.md#prx-2) | PRX-1 | `todo` |
+| PRX-3 | [复现异机 Caddy 与容器访问](152-reverse-proxy/tasks.md#prx-3) | PRX-2 | `todo` |
+| PRX-4 | [同步部署文档并交接验收](152-reverse-proxy/tasks.md#prx-4) | PRX-3 | `todo` |
