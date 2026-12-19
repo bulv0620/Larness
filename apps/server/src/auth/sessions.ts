@@ -45,6 +45,23 @@ export interface ResolveSessionOptions {
   origin?: string;
 }
 
+/** Shared validity rules for login-session listings and revocation checks. */
+export function isActivePasskeySession(
+  session: Pick<BrowserSessionRow, "kind" | "revokedAt" | "expiresAt" | "lastSeenAt">,
+  now: number,
+  idleTtlMinutes?: number,
+): boolean {
+  if (session.kind !== "passkey" || session.revokedAt !== null || session.expiresAt <= now) {
+    return false;
+  }
+
+  if (idleTtlMinutes !== undefined && now - session.lastSeenAt > idleTtlMinutes * 60_000) {
+    return false;
+  }
+
+  return true;
+}
+
 export function resolveActiveSession(
   db: DbExecutor,
   token: string,
@@ -61,23 +78,11 @@ export function resolveActiveSession(
     return null;
   }
 
-  if (session.revokedAt !== null || session.expiresAt <= now) {
-    return null;
-  }
-
-  // Temporary `once` sessions were removed; legacy rows never authenticate.
-  if (session.kind !== "passkey") {
+  if (!isActivePasskeySession(session, now, options.idleTtlMinutes)) {
     return null;
   }
 
   if (options.origin !== undefined && session.origin !== options.origin) {
-    return null;
-  }
-
-  if (
-    options.idleTtlMinutes !== undefined &&
-    now - session.lastSeenAt > options.idleTtlMinutes * 60_000
-  ) {
     return null;
   }
 

@@ -2,7 +2,7 @@ import { PassThrough } from "node:stream";
 import type { ReadStream, WriteStream } from "node:tty";
 import { describe, expect, it, vi } from "vitest";
 import { formatPairingRequests, type PairingItem, runPairingView } from "../../src/tui/pairing.js";
-import { runResourcePage } from "../../src/tui/resource-pages.js";
+import { runPairingPage } from "../../src/tui/resource-pages.js";
 import { TerminalInterrupted, TerminalSession } from "../../src/tui/terminal.js";
 
 const B = "https://b.example.test";
@@ -162,7 +162,7 @@ describe("TUI pairing registration views", () => {
       }
       return { ok: true };
     });
-    const run = runResourcePage("pairing", { terminal: f.terminal, client: { request } });
+    const run = runPairingPage({ terminal: f.terminal, client: { request } });
     try {
       await vi.waitFor(() => expect(f.latest()).toContain("123456"));
       f.send("\r");
@@ -216,7 +216,7 @@ describe("TUI pairing registration views", () => {
       if (method === "pairing.deny") return { ok: true };
       return { ok: true };
     });
-    const run = runResourcePage("pairing", { terminal: f.terminal, client: { request } });
+    const run = runPairingPage({ terminal: f.terminal, client: { request } });
     try {
       await vi.waitFor(() => expect(f.latest()).toContain("123456"));
       f.send("\r");

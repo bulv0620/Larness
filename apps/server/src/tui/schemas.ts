@@ -68,17 +68,34 @@ export const DevicesSchema = z.object({
       credentials: z.array(
         z.object({
           id: z.string(),
+          rpId: z.string().nullable(),
           type: z.string(),
           backupEligible: z.boolean(),
           backupState: z.boolean(),
           createdAt: z.number(),
           lastUsedAt: z.number().nullable(),
           revokedAt: z.number().nullable(),
+          activeSessionCount: z.number().int().min(0),
         }),
       ),
     }),
   ),
 });
+export const SessionItemSchema = z.object({
+  id: z.string(),
+  deviceId: z.string().nullable(),
+  kind: z.literal("passkey"),
+  origin: z.string().nullable(),
+  browser: z.string().nullable(),
+  system: z.string().nullable(),
+  credentialId: z.string().nullable(),
+  status: z.literal("active"),
+  createdAt: z.number(),
+  lastSeenAt: z.number(),
+  expiresAt: z.number(),
+  revokedAt: z.null(),
+});
+export const SessionsSchema = z.object({ sessions: z.array(SessionItemSchema) });
 export const PairCodeSchema = z.object({ code: z.string().min(1).max(64), expiresAt: z.number() });
 export const RevokeSchema = z.object({
   ok: z.literal(true),

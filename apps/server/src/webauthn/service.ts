@@ -43,9 +43,10 @@ import {
   createWebAuthnCredential,
   getActiveCredentialByDevice,
   getCredentialByCredentialId,
+  getCredentialRecordById,
   listActiveCredentialsByRpId,
   listCredentialsByDevice,
-  revokeCredentialsByDevice,
+  revokeCredential,
   updateCredentialUsage,
 } from "../db/repositories/webauthn-credentials.js";
 import type { DeviceRequestRow, TrustedDeviceRow, WebAuthnCredentialRow } from "../db/schema.js";
@@ -322,6 +323,8 @@ export async function verifyRegistration(
     challengeId: string;
     response: RegistrationResponseJSON;
     webAuthn?: WebAuthnRuntime;
+    ip?: string;
+    userAgent?: string;
   },
 ): Promise<WebAuthnSession> {
   requireInitialized(options);
@@ -448,7 +451,8 @@ export async function verifyRegistration(
         ttlMinutes: SESSION_TTL_MINUTES,
         deviceId: device.id,
         origin: webAuthn.origin,
-        userAgent: current.userAgent ?? undefined,
+        ip: input.ip ?? current.ip ?? undefined,
+        userAgent: input.userAgent ?? current.userAgent ?? undefined,
       });
 
       appendAudit(tx, {
@@ -535,6 +539,8 @@ export async function verifyAuthentication(
     challengeId: string;
     response: AuthenticationResponseJSON;
     webAuthn?: WebAuthnRuntime;
+    ip?: string;
+    userAgent?: string;
   },
 ): Promise<WebAuthnSession> {
   requireInitialized(options);
@@ -649,6 +655,8 @@ export async function verifyAuthentication(
       ttlMinutes: SESSION_TTL_MINUTES,
       deviceId: device.id,
       origin: webAuthn.origin,
+      ip: input.ip,
+      userAgent: input.userAgent,
     });
 
     appendAudit(tx, {
@@ -693,32 +701,77 @@ export function getActiveCredential(
 
 export function revokeDevice(
   options: WebAuthnServiceOptions,
-  input: { deviceId: string },
+  input: { deviceId: string; credentialId: string },
 ): { revokedCredentials: number; revokedSessions: number } {
   const now = nowOf(options);
+  let result: { revokedCredentials: number; revokedSessions: number };
 
-  const result = immediateTransaction(options.db, (tx: DbExecutor) => {
-    const device = getTrustedDevice(tx, input.deviceId);
+  try {
+    result = immediateTransaction(options.db, (tx: DbExecutor) => {
+      const device = getTrustedDevice(tx, input.deviceId);
+      const credential = getCredentialRecordById(tx, input.credentialId);
 
-    if (device === null) {
-      throw new DeviceAdminError("NOT_FOUND", "device not found");
-    }
+      if (device === null || credential === null) {
+        throw new DeviceAdminError(
+          "NOT_FOUND",
+          "registration record or credential record not found",
+        );
+      }
+      if (credential.deviceId !== device.id) {
+        throw new DeviceAdminError(
+          "CONFLICT",
+          "selected registration record and credential do not match",
+        );
+      }
+      const linked = listCredentialsByDevice(tx, device.id);
+      if (linked.length !== 1) {
+        throw new DeviceAdminError(
+          "CONFLICT",
+          "registration record has an ambiguous credential association",
+        );
+      }
+      if (device.revokedAt !== null || credential.revokedAt !== null) {
+        throw new DeviceAdminError("CONFLICT", "credential record is already revoked");
+      }
+      if (!revokeCredential(tx, credential.id, now)) {
+        throw new DeviceAdminError("CONFLICT", "credential record is already revoked");
+      }
+      const revokedSessions = revokeDeviceSessions(tx, device.id, now);
+      revokeTrustedDevice(tx, device.id, now);
 
-    const revokedCredentials = revokeCredentialsByDevice(tx, device.id, now);
-    const revokedSessions = revokeDeviceSessions(tx, device.id, now);
-    revokeTrustedDevice(tx, device.id, now);
+      appendAudit(tx, {
+        action: "device.revoked",
+        decision: "allow",
+        resourceType: "device",
+        resourceId: device.id,
+        details: {
+          credentialRecordId: credential.id,
+          rpId: credential.rpId,
+          revokedCredentials: 1,
+          revokedSessions,
+        },
+        now,
+      });
 
-    appendAudit(tx, {
-      action: "device.revoked",
-      decision: "allow",
-      resourceType: "device",
-      resourceId: device.id,
-      details: { revokedCredentials, revokedSessions },
-      now,
+      return { revokedCredentials: 1, revokedSessions };
     });
-
-    return { revokedCredentials, revokedSessions };
-  });
+  } catch (error) {
+    if (error instanceof DeviceAdminError) {
+      try {
+        appendAudit(options.db, {
+          action: "device.revoke_denied",
+          decision: "deny",
+          resourceType: "device",
+          resourceId: input.deviceId,
+          details: { reason: error.code },
+          now,
+        });
+      } catch {
+        // Preserve the original refusal even if audit storage is unavailable.
+      }
+    }
+    throw error;
+  }
 
   emitDeviceRevoked(input.deviceId, "revoked");
   return result;

@@ -196,6 +196,8 @@ export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDe
         challengeId: body.challengeId,
         response: body.response as unknown as RegistrationResponseJSON,
         webAuthn,
+        ip: request.ip,
+        userAgent: firstHeader(request.headers["user-agent"]) ?? undefined,
       });
 
       setSessionCookie(reply, deps, session, webAuthn);
@@ -231,6 +233,8 @@ export function registerWebAuthnRoutes(app: FastifyInstance, deps: WebAuthnApiDe
         challengeId: body.challengeId,
         response: body.response as unknown as AuthenticationResponseJSON,
         webAuthn,
+        ip: request.ip,
+        userAgent: firstHeader(request.headers["user-agent"]) ?? undefined,
       });
 
       setSessionCookie(reply, deps, session, webAuthn);

@@ -96,7 +96,12 @@ describe("WebAuthn REST API", () => {
         const registrationVerify = await started.running.app.inject({
           method: "POST",
           url: "/api/webauthn/registration/verify",
-          headers: { origin: started.origin, cookie },
+          headers: {
+            origin: started.origin,
+            cookie,
+            "user-agent":
+              "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36",
+          },
           payload: {
             challengeId: options.challengeId,
             response: registrationResponse(authenticator, {
@@ -109,6 +114,7 @@ describe("WebAuthn REST API", () => {
 
         expect(registrationVerify.statusCode).toBe(201);
         const registered = registrationVerify.json() as {
+          clientSessionId: string;
           kind: string;
           deviceId: string;
           passkey: { backupEligible: boolean; backupState: boolean };
@@ -166,7 +172,10 @@ describe("WebAuthn REST API", () => {
         const authVerify = await started.running.app.inject({
           method: "POST",
           url: "/api/webauthn/authentication/verify",
-          headers: { origin: started.origin },
+          headers: {
+            origin: started.origin,
+            "user-agent": "Mozilla/5.0 (X11; Linux x86_64; rv:142.0) Gecko/20100101 Firefox/142.0",
+          },
           payload: {
             challengeId: authOptions.challengeId,
             response: authenticationResponse(authenticator, {
@@ -179,7 +188,36 @@ describe("WebAuthn REST API", () => {
         });
 
         expect(authVerify.statusCode).toBe(200);
-        expect(authVerify.json()).toMatchObject({ kind: "passkey" });
+        const loginSession = authVerify.json() as { clientSessionId: string; kind: string };
+        expect(loginSession).toMatchObject({ kind: "passkey" });
+        const sessions = (await started.client.request("sessions.list")) as {
+          sessions: Array<{
+            id: string;
+            origin: string;
+            browser: string;
+            system: string;
+            status: string;
+            credentialId: string | null;
+          }>;
+        };
+        expect(
+          sessions.sessions.find((item) => item.id === registered.clientSessionId),
+        ).toMatchObject({
+          origin: started.origin,
+          browser: "Chrome 141",
+          system: "macOS",
+          status: "active",
+          credentialId: expect.any(String),
+        });
+        expect(
+          sessions.sessions.find((item) => item.id === loginSession.clientSessionId),
+        ).toMatchObject({
+          origin: started.origin,
+          browser: "Firefox 142",
+          system: "Linux",
+          status: "active",
+          credentialId: expect.any(String),
+        });
 
         const replay = await started.running.app.inject({
           method: "POST",
@@ -199,14 +237,24 @@ describe("WebAuthn REST API", () => {
         expect(replay.json()).toMatchObject({ error: { code: "CHALLENGE_EXPIRED" } });
 
         const listed = (await started.client.request("devices.list")) as {
-          devices: { id: string }[];
+          devices: {
+            id: string;
+            credentials: Array<{ id: string; rpId: string | null; activeSessionCount: number }>;
+          }[];
         };
-        expect(listed.devices.map((device) => device.id)).toContain(registered.deviceId);
+        const listedDevice = listed.devices.find((device) => device.id === registered.deviceId);
+        expect(listedDevice?.credentials[0]).toMatchObject({
+          rpId: "localhost",
+          activeSessionCount: 2,
+        });
+        const credentialRecordId = listedDevice?.credentials[0]?.id ?? "";
+        expect(credentialRecordId).not.toBe("");
 
         const revoked = (await started.client.request("devices.revoke", {
           deviceId: registered.deviceId,
+          credentialId: credentialRecordId,
         })) as { revokedCredentials: number; revokedSessions: number };
-        expect(revoked.revokedCredentials).toBe(1);
+        expect(revoked).toMatchObject({ revokedCredentials: 1, revokedSessions: 2 });
 
         const revokedSession = await started.running.app.inject({
           method: "GET",

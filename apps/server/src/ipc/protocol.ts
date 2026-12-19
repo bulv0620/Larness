@@ -98,9 +98,16 @@ export const PairingApproveParamsSchema = z
 
 export const PairingDenyParamsSchema = z.object({ requestId: z.string().min(1).max(128) }).strict();
 
-export const DeviceRevokeParamsSchema = z.object({ deviceId: z.string().min(1).max(128) }).strict();
+export const DeviceRevokeParamsSchema = z
+  .object({
+    deviceId: z.string().min(1).max(128),
+    /** Internal credential record id from devices.list, never the WebAuthn credential id. */
+    credentialId: z.string().min(1).max(128),
+  })
+  .strict();
 
-export const AccessListParamsSchema = z.object({}).strict();
+export const EmptyParamsSchema = z.object({}).strict();
+export const AccessListParamsSchema = EmptyParamsSchema;
 
 export const AccessSetEnabledParamsSchema = z
   .object({

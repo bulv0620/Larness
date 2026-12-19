@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-当前无正在实施的任务。151 返工中（分支 `task/151-access-config`）：ACC-7～ACC-9、ACC-11～ACC-15 已收口，ACC-10 已按新决策撤销；下一项为 [ACC-15a](specs/151-access-config/tasks.md#域名与注册)（拆分 TUI 的 Passkey 管理和登录会话管理），按任务表顺序继续实施，不发布、不打 tag。
+当前无正在实施的任务。151 返工中（分支 `task/151-access-config`）：ACC-7～ACC-9、ACC-11～ACC-15a 已收口，ACC-10 已按新决策撤销；下一项为 [ACC-16](specs/151-access-config/tasks.md#域名与注册)（多域名与跨浏览器联测并交接），按任务表顺序继续实施，不发布、不打 tag。
 
 ## 阻塞与待确认
 

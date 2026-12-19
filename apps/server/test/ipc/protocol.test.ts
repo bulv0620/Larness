@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   AccessConfirmationSchema,
+  DeviceRevokeParamsSchema,
   errorResponse,
   InitApplyParamsSchema,
   IpcError,
   type IpcResponse,
   PROTOCOL_VERSION,
+  SessionRevokeParamsSchema,
   ShutdownParamsSchema,
 } from "../../src/ipc/protocol.js";
 
@@ -104,6 +106,33 @@ describe("IPC protocol", () => {
     expect(ShutdownParamsSchema.safeParse({ confirm: true, source: "api" }).success).toBe(false);
     expect(ShutdownParamsSchema.safeParse({ confirm: false }).success).toBe(false);
     expect(ShutdownParamsSchema.safeParse({ confirm: true, extra: 1 }).success).toBe(false);
+  });
+
+  it("requires a target credential record on device revocation and only a session id on session revocation", () => {
+    expect(
+      DeviceRevokeParamsSchema.safeParse({ deviceId: "dev_1", credentialId: "cred_1" }).success,
+    ).toBe(true);
+    expect(DeviceRevokeParamsSchema.safeParse({ deviceId: "dev_1" }).success).toBe(false);
+    expect(DeviceRevokeParamsSchema.safeParse({ credentialId: "cred_1" }).success).toBe(false);
+    expect(
+      DeviceRevokeParamsSchema.safeParse({
+        deviceId: "dev_1",
+        credentialId: "cred_1",
+        rawCredentialId: "secret",
+      }).success,
+    ).toBe(false);
+    expect(
+      DeviceRevokeParamsSchema.safeParse({ deviceId: "", credentialId: "cred_1" }).success,
+    ).toBe(false);
+
+    expect(SessionRevokeParamsSchema.safeParse({ sessionId: "bs_1" }).success).toBe(true);
+    expect(SessionRevokeParamsSchema.safeParse({ sessionId: "" }).success).toBe(false);
+    expect(
+      SessionRevokeParamsSchema.safeParse({ sessionId: "bs_1", deviceId: "dev_1" }).success,
+    ).toBe(false);
+    expect(
+      SessionRevokeParamsSchema.safeParse({ sessionId: "bs_1", credentialId: "cred_1" }).success,
+    ).toBe(false);
   });
 
   it("maps IpcError and unexpected errors into stable responses", () => {

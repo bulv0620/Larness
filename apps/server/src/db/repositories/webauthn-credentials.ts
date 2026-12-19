@@ -54,6 +54,20 @@ export function getCredentialByCredentialId(
   );
 }
 
+/** Looks up a credential by its local internal record id, never the WebAuthn credential id. */
+export function getCredentialRecordById(
+  db: DbExecutor,
+  recordId: string,
+): WebAuthnCredentialRow | null {
+  return (
+    db.select().from(webauthnCredentials).where(eq(webauthnCredentials.id, recordId)).get() ?? null
+  );
+}
+
+export function listAllCredentials(db: DbExecutor): WebAuthnCredentialRow[] {
+  return db.select().from(webauthnCredentials).orderBy(desc(webauthnCredentials.createdAt)).all();
+}
+
 function activeCredentialQuery(db: DbExecutor) {
   return db
     .select({ credential: webauthnCredentials })
@@ -83,18 +97,6 @@ export function getActiveCredentialByDevice(
       .orderBy(desc(webauthnCredentials.createdAt))
       .get()?.credential ?? null
   );
-}
-
-export function revokeCredentialsByDevice(
-  db: DbExecutor,
-  deviceId: string,
-  now = Date.now(),
-): number {
-  return db
-    .update(webauthnCredentials)
-    .set({ revokedAt: now })
-    .where(and(eq(webauthnCredentials.deviceId, deviceId), isNull(webauthnCredentials.revokedAt)))
-    .run().changes;
 }
 
 export function updateCredentialUsage(

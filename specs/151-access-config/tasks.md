@@ -19,7 +19,7 @@
 | ACC-13 | 接通域名注册、停用和在线失效 | ACC-12 | `done` |
 | ACC-14 | 按实例和 RP 登录并标记注册名 | ACC-13 | `done` |
 | ACC-15 | 统一注册与登录界面 | ACC-14 | `done` |
-| ACC-15a | 拆分 TUI 的 Passkey 管理和登录会话管理 | ACC-15 | `todo` |
+| ACC-15a | 拆分 TUI 的 Passkey 管理和登录会话管理 | ACC-15 | `done` |
 | ACC-16 | 多域名与跨浏览器联测并交接 | ACC-15a | `todo` |
 
 ## 首轮返工
@@ -38,7 +38,7 @@
 - [x] **ACC-13（A6～A11、A16）**　接入来源集合、首次注册事务、access.list / access.setEnabled 与 TUI 域名页。校验精确来源、独立版本和凭据归属。补齐并发注册、停用与验证竞态、回滚、旧连接关闭、其他域名继续使用和重新启用测试。更新 status、doctor、IPC、TUI、REST、WS、运行入口和安全架构。
 - [x] **ACC-14（A12～A17）**　调整 webauthn/identity、service、bootstrap、凭据查询和关联撤销。按当前实例及 RP 计算注册状态，排除已撤销项。新用户名和显示名同时含域名、机器、实例短码。验证长度、回退、真实 options、旧凭据再登录、不同浏览器独立会话、跨实例和跨 RP 拒绝。更新 REST 与数据模型。
 - [x] **ACC-15（A3、A4、A12～A15）**　整合 HomeRoute、PairPage、登录和旧路由。空态主注册，已有凭据时主登录、右上角小号注册。无自动申请。覆盖刷新、无匹配凭据、取消、批准、错码、过期、重复点击、撤销后重载和原会话有效路径。测试桌面与窄屏、键盘焦点、错误可恢复和 TUI 脱敏显示。
-- [ ] **ACC-15a（A15、A18～A20）**　按[管理操作契约](../../docs/contracts/management-access.md#本机管理凭据和登录会话)先写 IPC、TUI 和失效范围的失败测试。在前台受管与附加模式拆除旧设备入口，分别实现 Passkey 管理和登录会话管理的列表、详情、确认与刷新。复核 devices.revoke 只影响选中凭据及其会话，sessions.revoke 仅影响选中浏览器会话。覆盖关联歧义、同名记录、过期、并发、超时、最后一枚提示、状态计数和审计。同步 IPC、TUI 与受影响的帮助文案，提交前跑真实 PTY 和 pnpm check。
+- [x] **ACC-15a（A15、A18～A20）**　按[管理操作契约](../../docs/contracts/management-access.md#本机管理凭据和登录会话)先写 IPC、TUI 和失效范围的失败测试。在前台受管与附加模式拆除旧设备入口，分别实现 Passkey 管理和登录会话管理的列表、详情、确认与刷新。复核 devices.revoke 只影响选中凭据及其会话，sessions.revoke 仅影响选中浏览器会话。覆盖关联歧义、同名记录、过期、并发、超时、最后一枚提示、状态计数和审计。同步 IPC、TUI 与受影响的帮助文案，提交前跑真实 PTY 和 pnpm check。
 - [ ] **ACC-16（A1～A20、门禁）**　更新 smoke-unified、auth / prod E2E、TUI PTY、CLI、README、安装和反代示例。用两个独立浏览器环境和同会话多标签页实测 TUI 单独踢出、再登录、撤销凭据及其他会话不受影响。私网直连以真实浏览器验证拒绝。终端正例转至 HTTPS，先等订阅和输入权生效，再输入并验证指定输出、业务事件、关闭和错误路径，禁止固定延时或削弱断言。完整串行复跑下方命令，特别复核 auth 命令输出与 unified 后半段。按[新验收表](acceptance.md#第二轮交接要求)提交脱敏证据和未跑项，交给独立验收者。
 
 ## 首轮逐项交付（历史）
@@ -188,3 +188,12 @@ ACC-16 跑完整命令表和[验收表](acceptance.md)的网络场景。逐项�
 - 绿：`pnpm --filter @larness/web test:file src/features/auth/auth.test.tsx` 14 项通过；`pnpm check` 退出 0（Biome 915 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 226 文件 / 1320 通过 + 15 跳过）。
 - 覆盖：`HomeRoute` 以 bootstrap + 会话驱动，`/login` 与 `/pair` 重定向 `/`、已登录任意旧路由进入工作区且不清原会话；空 RP（含候选 HTTPS）主按钮「注册 Passkey」，已有凭据主按钮「使用 Passkey 登录」+ 右上角小号 `text-xs` 注册入口；打开/刷新/恢复等待中申请/登录取消/无匹配凭据均不自动 POST 申请；请求中与挑战请求失败按钮恢复可用、错误可重试；注册 token 无匹配显示无有效凭据重试并以新挑战重新登录；手输配对码错码展示剩余次数、可重试兑换、过期/拒绝/重载覆盖恢复与 `重新申请` 显式点击、恢复等待申请恢复轮询不重复申请、enrollment 后创建 Passkey 验证一次并进入工作区、重复点击/双击只发一次 options/verify；本机撤销后 bootstrap 刷新回到注册主界面；浏览器不支持 WebAuthn 明确提示且不申请；loopback IP / LAN HTTP / 已停用 HTTPS / 未初始化仅提示不申请；桌面与窄屏宽度类、键盘 Tab 顺序与 Enter 触发登录；`docs/architecture/stack.md` 更新路由与旧路径重定向说明。
 - 未跑项：`pnpm build`、smoke、TUI PTY、auth/prod E2E（ACC-16 完整门禁与真实浏览器截图）；下一项 ACC-15a（TUI 拆分 Passkey 管理与登录会话管理）。
+
+### ACC-15a 拆分 TUI 的 Passkey 管理和登录会话管理
+
+- 提交：`feat(tui): split passkey and login session management (ACC-15a)`。
+- 红：先新增/更新 `test/ipc/protocol.test.ts`、`test/security/session-display.test.ts`、`test/ipc/management.test.ts`、`test/webauthn/service.test.ts` 及 `test/tui/{markers,passkeys,sessions}.test.ts`：协议仍接受缺 credentialId 的旧参数、service 仍按 deviceId 批量撤销、devices.list 缺 rpId / activeSessionCount、sessions.list 未过滤过期/空闲/once 且无摘要与关联凭据、markers/passkeys/sessions 模块缺失；实现后重跑并修正测试夹具（短标记最小 8 位、单凭据与冲突扩展、同步同步抛出与测试等待顺序），另补会话撤销审计失败回滚与确认期间新增会话被一并撤销用例。
+- 绿：`pnpm --filter @larness/server exec vitest run test/tui/passkeys.test.ts test/tui/sessions.test.ts test/tui/markers.test.ts test/ipc/management.test.ts test/webauthn/service.test.ts test/api/webauthn.test.ts test/ws/server.test.ts test/tui/screen-dashboard.test.ts` 通过；服务端全量 `pnpm --filter @larness/server exec vitest run` 226 通过 / 5 跳过（231 文件）、1342 通过 / 15 跳过；`pnpm check` 退出 0（Biome 923 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 231 文件 / 1342 通过 + 15 跳过）。`pnpm build` 退出 0；`pnpm test:tui:pty` 16 场景通过（新增 `management` 真实 PTY：Passkey 列表/详情/默认取消/撤销后只读与另一凭据保留/登录会话列表/详情/取消/踢出后空态；同时修正旧 pairing 兑换头与 overview 文案）。
+- 覆盖：`devices.list` credentials[] 增加 `rpId`、`activeSessionCount`（仅有效会话、唯一关联且未撤销才计数，不暴露原始 WebAuthn credential ID/公钥）；`devices.revoke` 必填 `deviceId + credentialId`（内部凭据记录 ID），事务校验存在、所属注册记录匹配、1:1 唯一关联、未撤销；缺失 `NOT_FOUND`，不匹配/多凭据歧义/已撤销 `CONFLICT`，拒绝写 `device.revoke_denied` 脱敏审计；成功只撤销选中凭据、注册记录与全部关联会话（含确认期间新增会话），响应 `{ok, revokedCredentials:1, revokedSessions}`，写 `device.revoked` 审计并提交后发事件关闭 WS（现有其他凭据与他会话保持可用），审计/约束失败只回滚不发事件；`sessions.list` 只返回当前可认证 passkey 会话（与 `system.status.sessions.online` 同一套未撤销/绝对期限/30 分钟空闲判定，排除 `once`），返回 `origin`、实际登录 UA 派生的 `browser/system` 摘要（过滤控制/格式字符，缺失未知为 null）、`status:"active"`、唯一关联凭据记录 ID（多凭据/缺失为 null 不猜测）；注册与登录请求分别记录各自请求 UA/IP（后续登录不复用注册 UA）；`sessions.revoke` 仅接受 `sessionId`（额外字段 VALIDATION_ERROR），事务复核当前有效后只撤销该行并写 `session.revoked` 审计/发事件，已撤销/过期/空闲超时/once 返回 `NOT_FOUND`（写 `session.revoke_denied`）；并发/重放不重复写，审计无令牌/Cookie/原始凭据 ID/密钥；同一会话多标签 WS 全部 1008 关闭而另一会话/凭据保持收发；TUI 新菜单顺序「注册申请 → Passkey 管理 → 登录会话管理 → 访问域名 → 日志 → 审计 → 生命周期项」，前台/附加模式快捷键 `p/d/s/m/l/a` 与停止/退出索引；Passkey 页空态、同名凭据短标记冲突扩展、详情域名/注册时间/最近使用/状态/有效会话数、确认默认取消、最后一枚提示且不阻止撤销、已撤销只读、刷新按稳定 ID 保持选择、超时结果待确认不自动重试、冲突刷新保留错误不转移动作、窄屏滚动；登录会话页空态、历史未知字段显示未知、同名会话短标记、来源/浏览器系统/关联凭据/时间/有效期详情、确认默认取消且只提交 sessionId、踢出后列表空态与其余会话保留、超时/冲突刷新核实不转移动作、窄屏滚动；旧设备页/旧 dashboard 文件移除。
+- 契约同步：`docs/contracts/{ipc,tui,data-model}.md` 与 `docs/architecture/security.md` 更新 IPC 字段/参数与错误码、TUI 菜单与页面、会话 UA 来源与脱敏、事务撤销与事件语义。
+- 未跑项/后续：`test:smoke:init`、`test:smoke:unified`、`test:e2e:auth`、`test:e2e:prod` 与真实浏览器跨设备场景留 ACC-16；`scripts/e2e-ipc.ts`、`apps/server/scripts/smoke-unified.ts`、`e2e-auth/*` 仍有旧审批/撤销参数调用，随 ACC-16 更新。

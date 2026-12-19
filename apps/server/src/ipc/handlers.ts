@@ -9,9 +9,8 @@ import { isInitialized } from "../auth/initialized.js";
 import type { Database } from "../db/client.js";
 import { AccessOriginError, getOriginBindingState } from "../db/repositories/access-origins.js";
 import { appendAudit, listRecentAudit } from "../db/repositories/audit.js";
-import { listAllSessions, revokeSession } from "../db/repositories/browser-sessions.js";
+import { listActivePasskeySessions } from "../db/repositories/browser-sessions.js";
 import { countOnlineSessions, countPendingPairings } from "../db/stats.js";
-import { immediateTransaction } from "../db/transaction.js";
 import { runDoctor } from "../doctor.js";
 import { applyInit, InitError } from "../init/service.js";
 import {
@@ -22,7 +21,11 @@ import {
   type PairingErrorCode,
 } from "../pairing/service.js";
 import { listAccessOriginsForIpc, setAccessOriginEnabled } from "../security/access-admin.js";
-import { emitSessionRevoked } from "../security/session-events.js";
+import {
+  listActiveSessionsForIpc,
+  revokeActiveSessionForIpc,
+  SessionAdminError,
+} from "../security/session-admin.js";
 import { collectStatus } from "../status.js";
 import { DeviceAdminError, listDevices, revokeDevice } from "../webauthn/service.js";
 import { readNewestLogLines } from "./logs.js";
@@ -31,6 +34,7 @@ import {
   AccessSetEnabledParamsSchema,
   AuditTailParamsSchema,
   DeviceRevokeParamsSchema,
+  EmptyParamsSchema,
   InitApplyParamsSchema,
   IpcError,
   type IpcErrorCode,
@@ -244,6 +248,13 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
       }
 
       case "devices.list": {
+        parseParams(EmptyParamsSchema, request.params);
+        const activeSessions = listActivePasskeySessions(deps.db, now(), IDLE_TTL_MINUTES);
+        const activeByDevice = new Map<string, number>();
+        for (const session of activeSessions) {
+          if (session.deviceId === null) continue;
+          activeByDevice.set(session.deviceId, (activeByDevice.get(session.deviceId) ?? 0) + 1);
+        }
         return {
           devices: listDevices(deps).map(({ device, credentials }) => ({
             id: device.id,
@@ -253,12 +264,19 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
             revokedAt: device.revokedAt,
             credentials: credentials.map((credential) => ({
               id: credential.id,
+              rpId: credential.rpId,
               type: "passkey",
               backupEligible: credential.backupEligible,
               backupState: credential.backupState,
               createdAt: credential.createdAt,
               lastUsedAt: credential.lastUsedAt,
               revokedAt: credential.revokedAt,
+              activeSessionCount:
+                credentials.length === 1 &&
+                device.revokedAt === null &&
+                credential.revokedAt === null
+                  ? (activeByDevice.get(device.id) ?? 0)
+                  : 0,
             })),
           })),
         };
@@ -268,7 +286,10 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
         const params = parseParams(DeviceRevokeParamsSchema, request.params);
 
         try {
-          const result = revokeDevice(deps, { deviceId: params.deviceId });
+          const result = revokeDevice(deps, {
+            deviceId: params.deviceId,
+            credentialId: params.credentialId,
+          });
           return { ok: true, ...result };
         } catch (error) {
           if (error instanceof DeviceAdminError) {
@@ -282,41 +303,27 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
       }
 
       case "sessions.list": {
-        return {
-          sessions: listAllSessions(deps.db).map((session) => ({
-            id: session.id,
-            deviceId: session.deviceId,
-            kind: session.kind,
-            createdAt: session.createdAt,
-            lastSeenAt: session.lastSeenAt,
-            expiresAt: session.expiresAt,
-            revokedAt: session.revokedAt,
-          })),
-        };
+        parseParams(EmptyParamsSchema, request.params);
+        return { sessions: listActiveSessionsForIpc(deps.db, now(), IDLE_TTL_MINUTES) };
       }
 
       case "sessions.revoke": {
         const params = parseParams(SessionRevokeParamsSchema, request.params);
-        const revoked = immediateTransaction(deps.db, (tx) => {
-          const changed = revokeSession(tx, params.sessionId, now());
-
-          if (!changed) {
-            throw new IpcError("NOT_FOUND", "session not found or already revoked");
-          }
-
-          appendAudit(tx, {
-            action: "session.revoked",
-            decision: "allow",
-            resourceType: "session",
-            resourceId: params.sessionId,
+        try {
+          return revokeActiveSessionForIpc(deps.db, {
+            sessionId: params.sessionId,
             now: now(),
+            idleTtlMinutes: IDLE_TTL_MINUTES,
           });
-
-          return true;
-        });
-
-        emitSessionRevoked(params.sessionId, "tui");
-        return { ok: revoked };
+        } catch (error) {
+          if (error instanceof SessionAdminError) {
+            throw new IpcError(
+              error.code === "NOT_FOUND" ? "NOT_FOUND" : "CONFLICT",
+              error.message,
+            );
+          }
+          throw error;
+        }
       }
 
       case "logs.tail": {

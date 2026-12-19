@@ -1,6 +1,6 @@
 # 安全模型
 
-> 151 正在按 [ADR-083](../adr/ADR-083-domain-passkeys.md) 和[访问契约](../contracts/management-access.md)分项实施：ACC-11 已取消临时授权与 once 会话，ACC-12/13 已接入逐来源登记、独立版本、注册验证启用与停用即时失效；ACC-14 已更新按实例与 RP 的登录名/状态计算；登录界面（ACC-15）与 TUI 管理页（ACC-15a）随后更新。
+> 151 正在按 [ADR-083](../adr/ADR-083-domain-passkeys.md) 和[访问契约](../contracts/management-access.md)分项实施：ACC-11 已取消临时授权与 once 会话，ACC-12/13 已接入逐来源登记、独立版本、注册验证启用与停用即时失效；ACC-14 已更新按实例与 RP 的登录名/状态计算；ACC-15 已统一 Web 登录/注册界面；ACC-15a 已将 TUI 拆分为 Passkey 管理与登录会话管理。
 
 > 状态：已冻结（v1.0）· 配套：[CONSTITUTION.md](../../CONSTITUTION.md)、[REST 契约](../contracts/rest-api.md)、[ADR-021](../adr/ADR-021-passkey-v1.md)、[M0 spec](../../specs/010-foundation/spec.md)
 
@@ -43,7 +43,7 @@ ACTIVE → REVOKED
 - 首次注册验证成功事务内才启用候选来源（独立版本 1）、创建设备 / credential / 会话并标记申请 redeemed；失败整体回滚。已有启用来源再次注册只新增凭据/设备，不改变来源版本。旧 `allow_once` / `trust` 决策与 `once` 会话类型已移除，旧 `once` 行在 REST、WS 与 HMR 一律无效。
 - 不签发长期设备 Token / Cookie；不存在 refresh token。
 - 每个外部 HTTPS 来源独立启用与版本（`access_origins`）。本机 TUI 的 `access.setEnabled` CAS 停用来源时，在同一事务吊销该来源全部会话、过期在途注册申请/enrollment 并消费挑战，提交后立刻关闭对应业务 WS 与 HMR；其他来源和 localhost 不受影响。重新启用递增版本、保留凭据但旧会话不复活。已停用来源在入口分类为 `https-disabled`，能力全假，仅公开壳与最小 bootstrap。
-- TUI 撤销凭据 / 浏览器会话按 ACC-15a 管理操作契约执行；现有 `devices.revoke` 事务作废选中设备关联 credential、设备与会话并断开关联 WebSocket。
+- TUI 撤销凭据 / 浏览器会话按管理操作契约执行：`devices.revoke` 必须同时提供 `deviceId` 与内部凭据记录 `credentialId`，事务校验存在、唯一 1:1 关联且未撤销（歧义或已撤销拒绝），只作废选中凭据、其注册记录与全部关联会话并在提交后断开关联 WebSocket/HMR；`sessions.revoke` 只接收浏览器会话行 ID，事务复核当前有效后仅撤销该会话行并关闭其全部标签页连接。两者均写脱敏审计（成功与拒绝区分动作，不含原始 WebAuthn credential ID、令牌、Cookie 或 UA 原文），失败回滚不发事件。
 
 ### 2.3 会话、Cookie 与 Passkey 登录
 
@@ -54,7 +54,7 @@ ACTIVE → REVOKED
 
 - 数据库只存 Token 的 SHA-256；比较使用恒定时间。
 - 会话：绝对 720 分钟、空闲 30 分钟（固定默认，不再配置）；会话绑定签发入口来源并只能在该入口通过校验；非轮询的已认证请求会节流更新 `lastSeenAt`，`/api/auth/session` / `/api/bootstrap` 轮询不计入活跃；过期后通过 Passkey assertion 重新认证，不使用 refresh token。
-- 退出登录撤销当前会话；设备撤销撤销其 credential、全部会话与 WS；外部来源换绑在事务内作废旧来源会话、未完成申请与挑战，并在提交后关闭旧在线连接，重新确认原来源不复活旧会话。
+- 退出登录撤销当前会话；设备撤销撤销其 credential 注册记录、全部关联会话与 WS；外部来源换绑在事务内作废旧来源会话、未完成申请与挑战，并在提交后关闭旧在线连接，重新确认原来源不复活旧会话。TUI 浏览器/系统摘要来自实际签发该会话的请求 UA（注册会话来自实际注册请求，后续登录各自记录，不复用注册时 UA），解析摘要前过滤控制/格式字符并限制长度；历史缺失字段显示未知，不按设备/注册 UA 猜测。
 - Passkey 私钥永不离开认证器 / 密码管理器；服务端只存公钥、credential ID、计数器与备份标志。
 
 ### 2.4 WebAuthn 安全约束

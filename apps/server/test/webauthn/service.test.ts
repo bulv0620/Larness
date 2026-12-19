@@ -24,6 +24,7 @@ import {
   type PairingServiceOptions,
   redeemPairingCode,
 } from "../../src/pairing/service.js";
+import { sessionEvents } from "../../src/security/session-events.js";
 import { instanceSuffix } from "../../src/webauthn/identity.js";
 import { deriveEntryWebAuthn } from "../../src/webauthn/rp.js";
 import {
@@ -41,6 +42,15 @@ import {
   createSoftwareAuthenticator,
   registrationResponse,
 } from "./authenticator.js";
+
+function thrownBy(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
 
 const ORIGIN = "http://localhost:3210";
 const NOW = 1_000;
@@ -789,7 +799,14 @@ describe("WebAuthn authentication and revocation", () => {
         expect(listDevices(harness.options)).toHaveLength(1);
         expect(listDevices(harness.options)[0]?.credentials[0]?.backupEligible).toBe(true);
 
-        const result = revokeDevice(harness.options, { deviceId: session.deviceId });
+        const credentialRecord = listDevices(harness.options).find(
+          (item) => item.device.id === session.deviceId,
+        )?.credentials[0];
+        expect(credentialRecord).toBeDefined();
+        const result = revokeDevice(harness.options, {
+          deviceId: session.deviceId,
+          credentialId: credentialRecord?.id ?? "",
+        });
         expect(result).toEqual({ revokedCredentials: 1, revokedSessions: 1 });
         expect(resolveActiveSession(harness.opened.db, session.token, { now: NOW })).toBeNull();
 
@@ -810,6 +827,282 @@ describe("WebAuthn authentication and revocation", () => {
 
         const actions = listRecentAudit(harness.opened.db, 50).map((row) => row.action);
         expect(actions).toContain("device.revoked");
+
+        expect(
+          thrownBy(() =>
+            revokeDevice(harness.options, {
+              deviceId: session.deviceId,
+              credentialId: credentialRecord?.id ?? "",
+            }),
+          ),
+        ).toMatchObject({ code: "CONFLICT" });
+        expect(
+          listRecentAudit(harness.opened.db, 50).filter(
+            (row) => row.action === "device.revoke_denied",
+          ),
+        ).toHaveLength(1);
+      } finally {
+        harness.opened.close();
+      }
+    });
+  });
+
+  it("revokes only the selected passkey and its sessions and rejects missing or ambiguous associations", async () => {
+    await withTempDir(async (dir) => {
+      const harness = await setup(dir);
+      try {
+        const first = await register(harness);
+        const second = await register(harness);
+        const listed = listDevices(harness.options);
+        const firstRecord = listed.find((item) => item.device.id === first.session.deviceId)
+          ?.credentials[0];
+        const secondRecord = listed.find((item) => item.device.id === second.session.deviceId)
+          ?.credentials[0];
+        expect(firstRecord).toBeDefined();
+        expect(secondRecord).toBeDefined();
+
+        // A second browser session for the selected credential is revoked too.
+        const loginOptions = await authenticationOptions(harness.options, { origin: ORIGIN });
+        const secondBrowser = await verifyAuthentication(harness.options, {
+          origin: ORIGIN,
+          challengeId: loginOptions.challengeId,
+          response: authenticationResponse(first.authenticator, {
+            challenge: loginOptions.options.challenge,
+            origin: ORIGIN,
+            rpId: "localhost",
+            counter: 1,
+          }) as never,
+        });
+
+        const events: string[] = [];
+        const onDevice = (event: { deviceId: string; reason: string }) =>
+          events.push(`${event.deviceId}:${event.reason}`);
+        sessionEvents.on("device.revoked", onDevice);
+        try {
+          // Mismatched device/credential pair is rejected without side effects.
+          expect(
+            thrownBy(() =>
+              revokeDevice(harness.options, {
+                deviceId: first.session.deviceId,
+                credentialId: secondRecord?.id ?? "",
+              }),
+            ),
+          ).toMatchObject({ code: "CONFLICT" });
+          expect(events).toEqual([]);
+          expect(
+            resolveActiveSession(harness.opened.db, first.session.token, { now: NOW }),
+          ).not.toBeNull();
+          expect(
+            resolveActiveSession(harness.opened.db, second.session.token, { now: NOW }),
+          ).not.toBeNull();
+
+          // Missing credential record is rejected.
+          expect(
+            thrownBy(() =>
+              revokeDevice(harness.options, {
+                deviceId: first.session.deviceId,
+                credentialId: "cred_missing",
+              }),
+            ),
+          ).toMatchObject({ code: "NOT_FOUND" });
+
+          // A registration record with more than one credential is ambiguous.
+          const ambiguous = createWebAuthnCredential(harness.opened.db, {
+            deviceId: first.session.deviceId,
+            credentialId: "raw-ambiguous-credential",
+            publicKey: "key",
+            rpId: "localhost",
+            createdAt: NOW,
+          });
+          expect(
+            thrownBy(() =>
+              revokeDevice(harness.options, {
+                deviceId: first.session.deviceId,
+                credentialId: firstRecord?.id ?? "",
+              }),
+            ),
+          ).toMatchObject({ code: "CONFLICT" });
+          expect(
+            harness.opened.sqlite
+              .prepare("SELECT revoked_at FROM webauthn_credentials WHERE id = ?")
+              .get(firstRecord?.id),
+          ).toEqual({ revoked_at: null });
+          expect(
+            harness.opened.sqlite
+              .prepare("SELECT revoked_at FROM trusted_devices WHERE id = ?")
+              .get(first.session.deviceId),
+          ).toEqual({ revoked_at: null });
+          expect(
+            resolveActiveSession(harness.opened.db, first.session.token, { now: NOW }),
+          ).not.toBeNull();
+          // Remove the intentionally corrupt second credential before the valid revoke.
+          harness.opened.sqlite
+            .prepare("DELETE FROM webauthn_credentials WHERE id = ?")
+            .run(ambiguous.id);
+
+          const result = revokeDevice(harness.options, {
+            deviceId: first.session.deviceId,
+            credentialId: firstRecord?.id ?? "",
+          });
+          expect(result).toEqual({ revokedCredentials: 1, revokedSessions: 2 });
+          expect(events).toEqual([`${first.session.deviceId}:revoked`]);
+          expect(
+            resolveActiveSession(harness.opened.db, first.session.token, { now: NOW }),
+          ).toBeNull();
+          expect(
+            resolveActiveSession(harness.opened.db, secondBrowser.token, { now: NOW }),
+          ).toBeNull();
+          expect(
+            resolveActiveSession(harness.opened.db, second.session.token, { now: NOW }),
+          ).not.toBeNull();
+
+          // The other credential can still authenticate normally.
+          const otherOptions = await authenticationOptions(harness.options, { origin: ORIGIN });
+          const otherLogin = await verifyAuthentication(harness.options, {
+            origin: ORIGIN,
+            challengeId: otherOptions.challengeId,
+            response: authenticationResponse(second.authenticator, {
+              challenge: otherOptions.options.challenge,
+              origin: ORIGIN,
+              rpId: "localhost",
+              counter: 1,
+            }) as never,
+          });
+          expect(otherLogin.kind).toBe("passkey");
+
+          const audit = listRecentAudit(harness.opened.db, 100);
+          const revoked = audit.filter((row) => row.action === "device.revoked");
+          expect(revoked).toHaveLength(1);
+          expect(revoked[0]).toMatchObject({ decision: "allow" });
+          expect(audit.filter((row) => row.action === "device.revoke_denied")).toHaveLength(3);
+          const serialized = JSON.stringify(audit);
+          expect(serialized).not.toContain(
+            isoBase64URL.fromBuffer(Uint8Array.from(first.authenticator.credentialId)),
+          );
+          expect(serialized).not.toContain(
+            isoBase64URL.fromBuffer(Uint8Array.from(second.authenticator.credentialId)),
+          );
+          expect(serialized).not.toContain(first.session.token);
+          expect(serialized).not.toContain(secondBrowser.token);
+        } finally {
+          sessionEvents.off("device.revoked", onDevice);
+        }
+      } finally {
+        harness.opened.close();
+      }
+    });
+  });
+
+  it("rolls back credentials, device and sessions when revocation audit fails, then succeeds", async () => {
+    await withTempDir(async (dir) => {
+      const harness = await setup(dir);
+      try {
+        const { session } = await register(harness);
+        const record = listDevices(harness.options).find(
+          (item) => item.device.id === session.deviceId,
+        )?.credentials[0];
+        expect(record).toBeDefined();
+
+        harness.opened.sqlite.exec(
+          "CREATE TRIGGER fail_device_revoke_audit BEFORE INSERT ON audit_logs WHEN NEW.action = 'device.revoked' AND NEW.decision = 'allow' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END;",
+        );
+        let emitted = 0;
+        const listener = () => {
+          emitted += 1;
+        };
+        sessionEvents.on("device.revoked", listener);
+        try {
+          expect(() =>
+            revokeDevice(harness.options, {
+              deviceId: session.deviceId,
+              credentialId: record?.id ?? "",
+            }),
+          ).toThrow();
+          expect(emitted).toBe(0);
+          expect(
+            resolveActiveSession(harness.opened.db, session.token, { now: NOW }),
+          ).not.toBeNull();
+          expect(
+            harness.opened.sqlite
+              .prepare("SELECT revoked_at FROM webauthn_credentials WHERE id = ?")
+              .get(record?.id),
+          ).toEqual({ revoked_at: null });
+          expect(
+            harness.opened.sqlite
+              .prepare("SELECT revoked_at FROM trusted_devices WHERE id = ?")
+              .get(session.deviceId),
+          ).toEqual({ revoked_at: null });
+        } finally {
+          sessionEvents.off("device.revoked", listener);
+          harness.opened.sqlite.exec("DROP TRIGGER IF EXISTS fail_device_revoke_audit");
+        }
+
+        const result = revokeDevice(harness.options, {
+          deviceId: session.deviceId,
+          credentialId: record?.id ?? "",
+        });
+        expect(result).toEqual({ revokedCredentials: 1, revokedSessions: 1 });
+        expect(resolveActiveSession(harness.opened.db, session.token, { now: NOW })).toBeNull();
+      } finally {
+        harness.opened.close();
+      }
+    });
+  });
+
+  it("records the browser and address of the actual login that issued each session", async () => {
+    await withTempDir(async (dir) => {
+      const harness = await setup(dir);
+      try {
+        const authenticator = createSoftwareAuthenticator();
+        const enrollment = await enroll(harness);
+        const options = await registrationOptions(harness.options, {
+          origin: ORIGIN,
+          enrollmentToken: enrollment.token,
+        });
+        const registered = await verifyRegistration(harness.options, {
+          origin: ORIGIN,
+          enrollmentToken: enrollment.token,
+          challengeId: options.challengeId,
+          response: registrationResponse(authenticator, {
+            challenge: options.options.challenge,
+            origin: ORIGIN,
+            rpId: "localhost",
+          }) as never,
+          ip: "198.51.100.1",
+          userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Registration/1",
+        });
+        expect(
+          harness.opened.sqlite
+            .prepare("SELECT ip, user_agent FROM browser_sessions WHERE id = ?")
+            .get(registered.sessionId),
+        ).toEqual({
+          ip: "198.51.100.1",
+          user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Registration/1",
+        });
+
+        const authOptions = await authenticationOptions(harness.options, { origin: ORIGIN });
+        const login = await verifyAuthentication(harness.options, {
+          origin: ORIGIN,
+          challengeId: authOptions.challengeId,
+          response: authenticationResponse(authenticator, {
+            challenge: authOptions.options.challenge,
+            origin: ORIGIN,
+            rpId: "localhost",
+            counter: 1,
+          }) as never,
+          ip: "203.0.113.9",
+          userAgent:
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36",
+        });
+        expect(
+          harness.opened.sqlite
+            .prepare("SELECT ip, user_agent FROM browser_sessions WHERE id = ?")
+            .get(login.sessionId),
+        ).toEqual({
+          ip: "203.0.113.9",
+          user_agent:
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36",
+        });
       } finally {
         harness.opened.close();
       }

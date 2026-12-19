@@ -143,6 +143,7 @@ Passkey 的 RP ID / Origin 来自配置，不入库；`webauthn_challenges` 由�
 - 迁移旧 `app_meta.access_external_origin` / `access_binding_revision`：仅在来源为规范 HTTPS 来源且版本为正整数时继承为启用来源并保留原版本；来源缺失但版本非负合法时丢弃旧键不虚构来源；来源存在但缺版本、版本为 0 / 非法或来源非法时由迁移前置校验拒绝整次升级（事务未开始，不改库）。迁移完成后删除两条旧键。
 - 历史来源恢复：仅当旧 `webauthn_credentials.rp_id` 非空、非 IP 且 `trusted_devices.created_by_request_id → device_requests.client_origin` 是可核实的规范 HTTPS 来源（主机与 `rp_id` 精确相等、端口非默认或合法显式端口）时，插入 `enabled=0, revision=1` 的待本机启用来源；只知道 RP、来源不明或不一致时不推断，保留凭据记录。已有启用来源不被覆盖。
 - 运行期来源启用：首次注册验证成功事务内插入 `enabled=1, revision=1`；本机 TUI 停用/重新启用使用 CAS 递增该来源版本。停用同一事务吊销该来源会话、过期在途申请/enrollment、消费挑战；重新启用不恢复旧会话。来源损坏（非规范来源、启用值非 0/1、版本非正整数）时仓库与只读诊断失败关闭且不修补。
+- 管理列表不新增表或迁移：TUI Passkey 管理由 `trusted_devices` + `webauthn_credentials` 组合，`rp_id` 与内部记录 `id` 区分不同凭据，撤销按唯一 1:1 关联事务更新；登录会话管理读取 `browser_sessions` 中满足 passkey、未撤销、未绝对过期且 30 分钟空闲期内的当前有效行，按 `id` 单独撤销。`browser_sessions.user_agent` / `ip` 记录实际签发该会话的登录请求（注册会话使用注册验证请求），`origin` 来自该入口；历史空字段不推断。`activeSessionCount` 与 `credentialId` 由查询实时计算，不落冗余计数。
 - 升级保留项目、会话历史、设备与凭据；旧未完成申请（`pending` / `approved` / `enrollment_pending`）置为 `expired` 并清除配对码 / enrollment 材料，全部旧浏览器会话吊销，未消费挑战标记已消费；不导入旧配置来源或代理列表。`device_requests.decision` 为不再写入的旧列，行保留。
 
 ## 3. M1 表（工作区与 Agent）

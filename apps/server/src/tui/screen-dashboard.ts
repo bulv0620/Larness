@@ -4,9 +4,11 @@ export { displayError } from "./page-error.js";
 
 import type { IpcClient } from "../ipc/client.js";
 import { runDomainsPage } from "./domains.js";
+import { runPasskeysPage } from "./passkeys.js";
 import { runReadingPage } from "./reading-page.js";
-import { runResourcePage } from "./resource-pages.js";
+import { runPairingPage } from "./resource-pages.js";
 import { type ScreenStatus, StatusSchema } from "./schemas.js";
+import { runSessionsPage } from "./sessions.js";
 import { NavigationCancelled, TerminalInterrupted, type TerminalSession } from "./terminal.js";
 
 export async function runScreenDashboard(deps: {
@@ -20,9 +22,19 @@ export async function runScreenDashboard(deps: {
   const { terminal, client } = deps;
   const attached = deps.attached === true;
   const menu = attached
-    ? ["配对", "设备", "访问域名", "日志", "审计", "停止服务", "退出面板"]
-    : ["配对", "设备", "访问域名", "日志", "审计", "退出并停止服务"];
+    ? [
+        "注册申请",
+        "Passkey 管理",
+        "登录会话管理",
+        "访问域名",
+        "日志",
+        "审计",
+        "停止服务",
+        "退出面板",
+      ]
+    : ["注册申请", "Passkey 管理", "登录会话管理", "访问域名", "日志", "审计", "退出并停止服务"];
   const exitIndex = menu.length - 1;
+  const stopIndex = attached ? menu.length - 2 : -1;
   let selected = 0;
   let page: "overview" | "exit" | "stop" | "child" = "overview";
   let status: ScreenStatus | null = null;
@@ -92,7 +104,7 @@ export async function runScreenDashboard(deps: {
                   .join("；")
         }`,
         status
-          ? `待配对 ${status.sessions.pendingPairings} · 活跃会话 ${status.sessions.online}`
+          ? `待审批注册 ${status.sessions.pendingPairings} · 活跃会话 ${status.sessions.online}`
           : "",
         ...(attached ? ["附加模式：退出面板后服务继续运行"] : []),
         ...(status?.warnings.map((warning) => `! ${warning}`) ?? []),
@@ -103,8 +115,8 @@ export async function runScreenDashboard(deps: {
         loading ? "正在刷新…" : error,
       ],
       footer: attached
-        ? "↑↓ 选择 · Enter 打开 · p/d/m/l/a · r 刷新 · q 退出面板"
-        : "↑↓ 选择 · Enter 打开 · p/d/m/l/a · r 刷新 · q 退出",
+        ? "↑↓ 选择 · Enter 打开 · p/d/s/m/l/a · r 刷新 · q 退出面板"
+        : "↑↓ 选择 · Enter 打开 · p/d/s/m/l/a · r 刷新 · q 退出",
     });
   };
   const refresh = () => {
@@ -197,9 +209,10 @@ export async function runScreenDashboard(deps: {
       const shortcuts: Record<string, number> = {
         p: 0,
         d: 1,
-        m: 2,
-        l: 3,
-        a: 4,
+        s: 2,
+        m: 3,
+        l: 4,
+        a: 5,
         q: exitIndex,
       };
       const shortcut = shortcuts[key.name];
@@ -211,7 +224,7 @@ export async function runScreenDashboard(deps: {
         render();
         continue;
       }
-      if (attached && selected === 5) {
+      if (selected === stopIndex) {
         page = "stop";
         confirmStop = false;
         render();
@@ -231,10 +244,11 @@ export async function runScreenDashboard(deps: {
       const ask = async (message: string) => terminal.ask(message);
       terminal.render({ title, body: ["正在读取…"], footer: childFooter });
       try {
-        if (selected === 0 || selected === 1)
-          await runResourcePage(selected === 0 ? "pairing" : "devices", { client, terminal });
-        else if (selected === 2) await runDomainsPage({ client, terminal });
-        else await runReadingPage(selected === 3 ? "logs" : "audit", deps);
+        if (selected === 0) await runPairingPage({ client, terminal });
+        else if (selected === 1) await runPasskeysPage({ client, terminal });
+        else if (selected === 2) await runSessionsPage({ client, terminal });
+        else if (selected === 3) await runDomainsPage({ client, terminal });
+        else await runReadingPage(selected === 4 ? "logs" : "audit", deps);
       } catch (cause) {
         if (disconnected(cause) || cause instanceof TerminalInterrupted) throw cause;
         if (!(cause instanceof NavigationCancelled)) {

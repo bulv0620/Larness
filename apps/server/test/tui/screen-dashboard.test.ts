@@ -166,7 +166,7 @@ describe("screen dashboard", () => {
     const run = runScreenDashboard({ terminal: f.terminal, client: { request }, attached: true });
     try {
       await vi.waitFor(() => expect(f.latest()).toContain("附加模式"));
-      for (let index = 0; index < 5; index += 1) f.stdin.write("\x1b[B");
+      for (let index = 0; index < 6; index += 1) f.stdin.write("\x1b[B");
       f.stdin.write("\r");
       await vi.waitFor(() => expect(f.latest()).toContain("停止服务确认"));
       f.stdin.write("\x1b[B");
@@ -177,6 +177,94 @@ describe("screen dashboard", () => {
         { confirm: true, source: "tui" },
         5_000,
       );
+    } finally {
+      f.terminal.close();
+    }
+  });
+
+  it("orders the new pages in both modes and routes keyboard shortcuts", async () => {
+    const f = fixture();
+    const methods: string[] = [];
+    const request = vi.fn(async (method: string) => {
+      methods.push(method);
+      if (method === "system.status") return status;
+      if (method === "pairing.list") return { requests: [] };
+      if (method === "devices.list") return { devices: [] };
+      if (method === "sessions.list") return { sessions: [] };
+      if (method === "access.list") return { origins: [] };
+      if (method === "logs.tail") return { lines: [] };
+      if (method === "audit.tail") return { items: [] };
+      throw new Error(`unexpected ${method}`);
+    });
+    const run = runScreenDashboard({ terminal: f.terminal, client: { request }, attached: true });
+    try {
+      await vi.waitFor(() => expect(f.latest()).toContain("注册申请"));
+      const labels = [
+        "注册申请",
+        "Passkey 管理",
+        "登录会话管理",
+        "访问域名",
+        "日志",
+        "审计",
+        "停止服务",
+        "退出面板",
+      ];
+      let position = -1;
+      for (const label of labels) {
+        const next = f.latest().indexOf(label, position + 1);
+        expect(next).toBeGreaterThan(position);
+        position = next;
+      }
+      expect(f.latest()).not.toContain("设备");
+      expect(f.latest()).toContain("p/d/s/m/l/a");
+
+      const routes: Array<[string, string, string]> = [
+        ["p", "Larness · 待审批配对", "pairing.list"],
+        ["d", "Larness · Passkey 管理", "devices.list"],
+        ["s", "Larness · 登录会话管理", "sessions.list"],
+        ["m", "Larness · 访问域名", "access.list"],
+      ];
+      for (const [key, title, method] of routes) {
+        f.stdin.write(key);
+        await vi.waitFor(() => expect(f.latest()).toContain(title));
+        await vi.waitFor(() => expect(methods).toContain(method));
+        f.stdin.write("\x1b");
+        await vi.waitFor(() => expect(f.latest()).toContain("Larness · 控制面板"));
+      }
+      f.stdin.write("q");
+      await vi.waitFor(() => expect(f.latest()).toContain("退出确认"));
+      expect(f.latest()).toContain("退出面板");
+      f.stdin.write("\x1b[B");
+      f.stdin.write("\r");
+      await run;
+    } finally {
+      f.terminal.close();
+    }
+  });
+
+  it("shows the foreground exit-and-stop entry without attached-only entries", async () => {
+    const f = fixture();
+    const request = vi.fn(async (method: string) => {
+      if (method === "system.status") return status;
+      throw new Error(`unexpected ${method}`);
+    });
+    const run = runScreenDashboard({ terminal: f.terminal, client: { request } });
+    try {
+      await vi.waitFor(() => expect(f.latest()).toContain("注册申请"));
+      expect(f.latest()).toContain("Passkey 管理");
+      expect(f.latest()).toContain("登录会话管理");
+      expect(f.latest()).toContain("退出并停止服务");
+      expect(f.latest()).not.toContain("退出面板");
+      expect(f.latest()).not.toContain("停止服务\n");
+      f.stdin.write("q");
+      await vi.waitFor(() => expect(f.latest()).toContain("退出确认"));
+      f.stdin.write("\x1b");
+      await vi.waitFor(() => expect(f.latest()).toContain("Larness · 控制面板"));
+      f.stdin.write("q");
+      await vi.waitFor(() => expect(f.latest()).toContain("退出确认"));
+      f.stdin.write("\x1b[B");
+      f.stdin.write("\r");
+      await run;
     } finally {
       f.terminal.close();
     }

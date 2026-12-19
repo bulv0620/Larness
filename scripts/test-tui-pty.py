@@ -10,6 +10,7 @@ import urllib.request
 import select
 import signal
 import socket
+import sqlite3
 import struct
 import subprocess
 import tempfile
@@ -163,7 +164,7 @@ def main():
         finally:
             session.close()
 
-        for mode in ["normal", "dev-normal", "dev-web-failure", "dev-web-killed", "dev-sigterm", "pairing", "reading", "server-exit", "ctrl-c", "sigterm", "sighup", "startup-sigterm", "startup-failure"]:
+        for mode in ["normal", "dev-normal", "dev-web-failure", "dev-web-killed", "dev-sigterm", "pairing", "reading", "management", "server-exit", "ctrl-c", "sigterm", "sighup", "startup-sigterm", "startup-failure"]:
             directory = root / mode
             directory.mkdir()
             port = free_port()
@@ -192,8 +193,11 @@ def main():
                 else:
                     session.initialize()
                     if mode == "pairing":
-                        def post(route, value):
-                            request = urllib.request.Request(f"http://localhost:{port}{route}", data=json.dumps(value).encode(), headers={"Content-Type": "application/json", "Origin": f"http://localhost:{port}"})
+                        def post(route, value, extra_headers=None):
+                            headers = {"Content-Type": "application/json", "Origin": f"http://localhost:{port}"}
+                            if extra_headers:
+                                headers.update(extra_headers)
+                            request = urllib.request.Request(f"http://localhost:{port}{route}", data=json.dumps(value).encode(), headers=headers)
                             with urllib.request.urlopen(request, timeout=5) as response:
                                 return json.load(response)
                         application = post("/api/pairing/requests", {"clientLabel": "PTY test browser"})
@@ -213,7 +217,11 @@ def main():
                         assert match is not None, "Pairing code was not in the dedicated page"
                         test_code = match.group(1)
                         # Temporary isolated instance only; never print the test code/token.
-                        post("/api/pairing/redeem", {"requestId": application["requestId"], "code": test_code})
+                        post(
+                            "/api/pairing/redeem",
+                            {"requestId": application["requestId"], "code": test_code},
+                            {"x-pairing-token": application["pollToken"]},
+                        )
                         start = session.send(b"\x1b")
                         output = session.wait("待审批配对", start)
                         assert test_code not in output[start:], "Code leaked onto the list page"
@@ -223,7 +231,7 @@ def main():
                         session.wait("退出确认", start)
                         session.send(b"\x1b[B\r")
                     elif mode == "reading":
-                        overview = session.wait("反代：未确认", 0)
+                        overview = session.wait("访问域名：未登记", 0)
                         assert "监听：" in overview and "浏览器：" in overview, "Overview address lines missing"
                         session.record("overview-100x30")
                         log = directory / "logs/larness.log"
@@ -269,6 +277,107 @@ def main():
                         session.wait("PTY-new-after-snapshot", start)
                         session.record("logs-80x24")
                         session.send(b"\x03")
+                    elif mode == "management":
+                        now_ms = int(time.time() * 1000)
+                        conn = sqlite3.connect(directory / "larness.db", timeout=5)
+                        conn.execute("PRAGMA busy_timeout = 5000")
+                        conn.execute(
+                            "INSERT INTO browser_sessions (id, device_id, token_hash, kind, origin, ip, user_agent, created_at, last_seen_at, expires_at, revoked_at) VALUES (?, ?, ?, 'passkey', ?, ?, ?, ?, ?, ?, NULL)",
+                            ("bs_aaaa1111-1111-1111-1111-111111111111", "dev_aaaa1111-1111-1111-1111-111111111111", "hash-pty-a", "https://a.example.test", "198.51.100.1", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36", now_ms, now_ms, now_ms + 3600000),
+                        )
+                        conn.execute(
+                            "INSERT INTO trusted_devices (id, label, created_at, last_seen_at, revoked_at) VALUES (?, ?, ?, NULL, NULL)",
+                            ("dev_aaaa1111-1111-1111-1111-111111111111", "MacBook", now_ms - 1000),
+                        )
+                        conn.execute(
+                            "INSERT INTO webauthn_credentials (id, device_id, credential_id, public_key, rp_id, counter, transports_json, backup_eligible, backup_state, created_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, 0, '[]', 1, 0, ?, NULL, NULL)",
+                            ("cred_aaaa1111-1111-1111-1111-111111111111", "dev_aaaa1111-1111-1111-1111-111111111111", "raw-pty-a", "key-a", "a.example.test", now_ms - 1000),
+                        )
+                        conn.execute(
+                            "INSERT INTO trusted_devices (id, label, created_at, last_seen_at, revoked_at) VALUES (?, ?, ?, NULL, NULL)",
+                            ("dev_bbbb2222-2222-2222-2222-222222222222", "MacBook", now_ms - 2000),
+                        )
+                        conn.execute(
+                            "INSERT INTO webauthn_credentials (id, device_id, credential_id, public_key, rp_id, counter, transports_json, backup_eligible, backup_state, created_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, 0, '[]', 1, 1, ?, NULL, NULL)",
+                            ("cred_aaaa2222-2222-2222-2222-222222222222", "dev_bbbb2222-2222-2222-2222-222222222222", "raw-pty-b", "key-b", "a.example.test", now_ms - 2000),
+                        )
+                        conn.execute(
+                            "INSERT INTO browser_sessions (id, device_id, token_hash, kind, origin, ip, user_agent, created_at, last_seen_at, expires_at, revoked_at) VALUES (?, ?, ?, 'passkey', ?, ?, ?, ?, ?, ?, NULL)",
+                            ("bs_bbbb2222-2222-2222-2222-222222222222", "dev_bbbb2222-2222-2222-2222-222222222222", "hash-pty-b", "https://a.example.test", "198.51.100.2", "Mozilla/5.0 (X11; Linux x86_64; rv:142.0) Gecko/20100101 Firefox/142.0", now_ms, now_ms, now_ms + 3600000),
+                        )
+                        conn.commit()
+                        conn.close()
+                        start = len(session.read())
+                        session.send(b"d")
+                        session.wait("Larness · Passkey 管理", start)
+                        session.wait("cred_aaaa1", start)
+                        session.wait("cred_aaaa2", start)
+                        start = len(session.read())
+                        session.send(b"\r")
+                        session.wait("Passkey 详情", start)
+                        session.wait("有效登录会话数：1", start)
+                        session.record("passkeys-detail-100x30")
+                        start = len(session.read())
+                        session.send(b"\r")
+                        session.wait("撤销 Passkey 确认", start)
+                        session.wait("受影响有效会话：1", start)
+                        session.wait("› 取消", start)
+                        session.record("passkeys-confirm-100x30")
+                        start = len(session.read())
+                        session.send(b"\r")
+                        session.wait("Passkey 详情", start)
+                        start = len(session.read())
+                        session.send(b"\r")
+                        session.wait("撤销 Passkey 确认", start)
+                        start = len(session.read())
+                        session.send(b"\x1b[B\r")
+                        session.wait("已撤销 Passkey cred_aaaa1", start)
+                        session.wait("状态：已撤销", start)
+                        session.record("passkeys-revoked-100x30")
+                        start = len(session.read())
+                        session.send(b"\x1b")
+                        session.wait("Larness · Passkey 管理", start)
+                        session.wait("cred_aaaa2", start)
+                        output = session.read()
+                        assert "cred_aaaa2" in output, "other passkey disappeared after revoking one credential"
+                        start = len(session.read())
+                        session.send(b"\x1b")
+                        session.wait("Larness · 控制面板", start)
+                        start = len(session.read())
+                        session.send(b"s")
+                        session.wait("Larness · 登录会话管理", start)
+                        session.wait("bs_bbbb2", start)
+                        session.wait("cred_aaa", start)
+                        session.wait("Firefox 142 / Linux", start)
+                        session.record("sessions-list-100x30")
+                        start = len(session.read())
+                        session.send(b"\r")
+                        session.wait("登录会话详情", start)
+                        session.wait("仅踢出所选浏览器会话", start)
+                        session.record("sessions-detail-100x30")
+                        start = len(session.read())
+                        session.send(b"\r")
+                        session.wait("踢出会话确认", start)
+                        session.wait("› 取消", start)
+                        session.record("sessions-confirm-100x30")
+                        start = len(session.read())
+                        session.send(b"\r")
+                        session.wait("登录会话详情", start)
+                        start = len(session.read())
+                        session.send(b"\r")
+                        session.wait("踢出会话确认", start)
+                        start = len(session.read())
+                        session.send(b"\x1b[B\r")
+                        session.wait("已踢出会话 bs_bbbb2", start)
+                        session.wait("暂无有效登录会话", start)
+                        session.record("sessions-empty-100x30")
+                        start = len(session.read())
+                        session.send(b"\x1b")
+                        session.wait("Larness · 控制面板", start)
+                        start = len(session.read())
+                        session.send(b"q")
+                        session.wait("退出确认", start)
+                        session.send(b"\x1b[B\r")
                     elif mode == "server-exit":
                         # The managed TUI owns the server. An external SIGTERM
                         # must drain cleanly and release the instance lock

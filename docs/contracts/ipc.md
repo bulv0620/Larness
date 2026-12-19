@@ -1,6 +1,6 @@
 # 本机 IPC 契约（TUI ↔ Server）
 
-> 151 正在按[新访问契约](management-access.md)分项实施：ACC-11 已移除批准模式与临时会话；ACC-13 已接入逐来源域名列表与启停；Passkey/登录会话管理（ACC-15a）随后更新下文。
+> 151 正在按[新访问契约](management-access.md)分项实施：ACC-11 已移除批准模式与临时会话；ACC-13 已接入逐来源域名列表与启停；ACC-15a 已拆分 Passkey 管理与登录会话管理。
 
 > 状态：M0 基线。本机受 OS 权限保护的通道，不监听 TCP、不经公网、不经过 Fastify。
 > 客户端：`node app.js tui`、`node app.js status`、测试用 IPC 客户端。
@@ -74,10 +74,10 @@
 | `pairing.deny` | `requestId` | `ok` | 拒绝 |
 | `access.list` | `{}` | `origins: [{origin, enabled, bindingRevision}]` | 列出本机登记的外部 HTTPS 来源及独立版本；不包含 localhost；损坏状态失败关闭 |
 | `access.setEnabled` | `origin, enabled, bindingRevision` | `{origin, enabled, bindingRevision}` | CAS 更新单个来源启停并递增版本；停用事务内吊销该来源会话、过期在途注册申请 / enrollment 并消费挑战，提交后关闭对应 WS/HMR；冲突返回 CONFLICT |
-| `devices.list` | — | `devices[]` | 含 credential、backup 标志、最后使用、状态 |
-| `devices.revoke` | `deviceId` | `ok` | 事务作废 credential + 设备 + 会话 + WS |
-| `sessions.list` | — | `sessions[]` | 浏览器会话（仅 passkey；旧 once 行不可认证；ACC-15a 扩展来源/浏览器摘要与关联凭据记录） |
-| `sessions.revoke` | `sessionId` | `ok` | 撤销单个会话 |
+| `devices.list` | — | `devices[]` | Passkey 管理数据：每项含注册记录 `id / label / createdAt / lastSeenAt / revokedAt / credentials[]`；每条 credential 含内部记录 `id`、`rpId`、backup 标志、注册 / 最近使用 / 撤销时间与 `activeSessionCount`（有效登录会话数）；不返回原始 WebAuthn credential ID 或公钥 |
+| `devices.revoke` | `deviceId, credentialId` | `{ ok: true, revokedCredentials, revokedSessions }` | `credentialId` 为 `devices.list` credentials[].id（内部记录 ID，非 WebAuthn credential ID）。事务校验记录存在、唯一 1:1 关联且未撤销；缺失 `NOT_FOUND`，不匹配 / 多凭据歧义 / 已撤销 `CONFLICT`。只撤销选中凭据、其注册记录与全部关联会话；提交后发 `device.revoked` 关闭对应 WS/HMR；成功审计 `device.revoked`，拒绝审计 `device.revoke_denied`（均脱敏） |
+| `sessions.list` | — | `sessions[]` | 只返回当前有效 passkey 会话（与概览一致：`kind=passkey`、未撤销、未绝对过期、30 分钟空闲期内；旧 `once` / 过期 / 撤销行不返回）。每项含 `id, deviceId, kind, origin, browser, system, credentialId, status:"active", createdAt, lastSeenAt, expiresAt, revokedAt:null`。`browser / system` 是实际签发会话登录请求 UA 的解析摘要（过滤控制字符，未知为 null），`credentialId` 仅在注册记录唯一关联一枚凭据时给出（内部记录 ID，否则 null，不猜测）；历史缺失 `origin` 等字段为 null |
+| `sessions.revoke` | `sessionId` | `{ ok: true }` | 仅接受浏览器会话行 ID（附 deviceId / credentialId 等其他参数返回 `VALIDATION_ERROR`）。事务复核目标当前有效（未撤销、未过期、未超空闲期且非 `once`），只撤销该会话行并写 `session.revoked` 审计；已撤销 / 过期 / 空闲超时 / 不存在返回 `NOT_FOUND`；提交后 1 秒内关闭该会话的全部 WS/HMR 连接 |
 | `logs.tail` | `lines ≤ 500` | `lines[]` | 脱敏后的最近日志 |
 | `audit.tail` | `limit ≤ 200` | `items[]` | 最近审计 |
 | `server.shutdown` | `confirm: true` | `ok` | 优雅关闭 |
@@ -148,9 +148,8 @@
 - `system.status` 实际返回 `running`、`db {ok, schemaVersion, initialized}`、`ipc {ok, clients}`、`sessions {online, pendingPairings}` 与 `warnings[]`；`system.doctor` 返回 `{version, dataDir, checks[]}`。
 - `pairing.list` 返回 `{ requests[] }`，每项含 `requestId / shortCode / status / clientLabel / clientOrigin / accessKind / currentExternalOrigin / bindingRevision / userAgent / createdAt / expiresAt`；不返回 decision 或 trustAvailable。
 - `pairing.approve` 返回 `{ code, expiresAt }`（`code` 为未格式化的一次性码，仅此一次返回）；`pairing.deny` 返回 `{ ok: true }`。
-- **ACC-13 已实施**　`access.list` / `access.setEnabled` 按来源独立版本管理外部 HTTPS 来源；`pairing.list` 移除 `currentExternalOrigin`、`decision`、`trustAvailable`；`system.status` 增加 `accessOrigins` 列表。**ACC-15a 待实施**　按[管理操作契约](management-access.md#本机管理凭据和登录会话)区分 Passkey 与浏览器会话：devices.list 的 credentials[] 增加 rpId 和有效会话数，以内部记录 id 关联；若沿用 devices.revoke，除 deviceId 外同时提供目标凭据记录 ID，唯一归属校验失败返回 NOT_FOUND 或 CONFLICT；sessions.list 增加规范 origin、浏览器与系统摘要、有效状态及关联凭据记录 ID（历史字段缺失显示未知，不猜测关联）；sessions.revoke 仍只接收浏览器 sessionId。IPC 请求与响应均用 Zod 校验。
-- `devices.list` 返回 `{ devices[] }`，每项含 `id / label / createdAt / lastSeenAt / revokedAt / credentials[]`；`devices.revoke` 返回 `{ ok, revokedCredentials, revokedSessions }`。
-- `sessions.list` 返回 `{ sessions[] }`；`sessions.revoke` 返回 `{ ok }` 并在 1 秒内关闭对应 WebSocket。
+- **ACC-13 已实施**　`access.list` / `access.setEnabled` 按来源独立版本管理外部 HTTPS 来源；`pairing.list` 移除 `currentExternalOrigin`、`decision`、`trustAvailable`；`system.status` 增加 `accessOrigins` 列表。
+- **ACC-15a 已实施**　按[管理操作契约](management-access.md#本机管理凭据和登录会话)区分 Passkey 与浏览器会话：`devices.list` 的 credentials[] 增加 `rpId` 与 `activeSessionCount` 并以内部记录 `id` 关联；`devices.revoke` 同时要求 `deviceId` 与目标凭据记录 `credentialId`，事务内校验唯一归属（缺失 `NOT_FOUND`，不匹配/歧义/已撤销 `CONFLICT`），只撤销选中凭据、其注册记录及全部关联会话；`sessions.list` 只列当前有效会话并增加规范 `origin`、实际登录 UA 的 `browser / system` 摘要、`status` 及唯一关联凭据记录 ID（历史缺失为 null，不猜测）；`sessions.revoke` 仍只接收 `sessionId`。请求参数使用 Zod strict 校验，TUI 侧响应亦用 Zod 校验；成功与拒绝写脱敏审计，成功提交后关闭对应 WS/HMR，回滚不误发事件。
 - `server.shutdown` 需 `confirm: true`；可选 `source: "cli" | "tui"`（缺省按旧客户端视为 `tui`），服务端写 `server.shutdown` 审计并以 `ipc:<source>` 触发关闭；响应返回后延迟触发关闭，以便客户端收到确认。管理面在资源、锁与日志 flush 完成后以退出码 0 结束进程。
 - M0 尚未通过 IPC 推送 `pairing.*` / `device.*` 事件，TUI 通过轮询 `pairing.list` / `devices.list` 获取状态；会话与设备撤销会通过 `session.revoked` / `device.revoked` 内部事件关闭 WebSocket。
 - M0-9 / ADR-023：TUI 是受管前台入口；由 supervisor 启动 Server（开发时另起 Vite），TUI 仍通过本契约连接。该条的前台单入口与退出停全部语义已由 [ADR-077](../adr/ADR-077-service-lifecycle-commands.md) 替代：`larness tui` 只附加，退出面板不再发送 `server.shutdown`；显式停止由 `larness stop` 或面板“停止服务”发起。

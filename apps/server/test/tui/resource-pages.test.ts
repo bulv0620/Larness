@@ -2,7 +2,7 @@ import { PassThrough } from "node:stream";
 import type { ReadStream, WriteStream } from "node:tty";
 import { describe, expect, it, vi } from "vitest";
 import { IpcClientError } from "../../src/ipc/client.js";
-import { runResourcePage } from "../../src/tui/resource-pages.js";
+import { runPairingPage } from "../../src/tui/resource-pages.js";
 import { TerminalInterrupted, TerminalSession } from "../../src/tui/terminal.js";
 
 function fixture() {
@@ -43,24 +43,6 @@ const pair = {
   createdAt: 1,
   expiresAt: Date.now() + 600_000,
 };
-const device = {
-  id: "dev_test",
-  label: "Test device",
-  createdAt: 1,
-  lastSeenAt: null,
-  revokedAt: null,
-  credentials: [
-    {
-      id: "cred_test",
-      type: "passkey",
-      backupEligible: true,
-      backupState: false,
-      createdAt: 1,
-      lastUsedAt: null,
-      revokedAt: null,
-    },
-  ],
-};
 
 describe("resource pages", () => {
   it("keeps actions reachable with a long origin and permits reading the context", async () => {
@@ -68,7 +50,7 @@ describe("resource pages", () => {
     const request = vi.fn(async () => ({
       requests: [{ ...pair, clientOrigin: `https://example.test/${"long".repeat(500)}` }],
     }));
-    const run = runResourcePage("pairing", { terminal: f.terminal, client: { request } });
+    const run = runPairingPage({ terminal: f.terminal, client: { request } });
     try {
       await vi.waitFor(() => expect(f.latest()).toContain("123456"));
       f.send("\r");
@@ -99,7 +81,7 @@ describe("resource pages", () => {
         complete = resolve;
       });
     });
-    const run = runResourcePage("pairing", { terminal: f.terminal, client: { request } });
+    const run = runPairingPage({ terminal: f.terminal, client: { request } });
     try {
       await vi.waitFor(() => expect(f.latest()).toContain("123456"));
       f.send("\r");
@@ -146,7 +128,7 @@ describe("resource pages", () => {
       if (method === "pairing.list") return { requests: [pair] };
       throw new IpcClientError("TIMEOUT", "secret exception detail");
     });
-    const run = runResourcePage("pairing", { terminal: f.terminal, client: { request } });
+    const run = runPairingPage({ terminal: f.terminal, client: { request } });
     try {
       await vi.waitFor(() => expect(f.latest()).toContain("123456"));
       f.send("\r");
@@ -174,7 +156,7 @@ describe("resource pages", () => {
   it("allows leaving a pending read and ignores its late response", async () => {
     const f = fixture();
     let resolve: (value: unknown) => void = () => undefined;
-    const run = runResourcePage("pairing", {
+    const run = runPairingPage({
       terminal: f.terminal,
       client: {
         request: () =>
@@ -191,63 +173,5 @@ describe("resource pages", () => {
     expect(f.latest()).toContain("控制面板");
     expect(f.latest()).not.toContain("123456");
     f.terminal.close();
-  });
-
-  it("keeps revocation results in device detail and disables a repeated revocation", async () => {
-    const f = fixture();
-    let revoked = false;
-    const request = vi.fn(async (method: string) => {
-      if (method === "devices.list")
-        return { devices: [{ ...device, revokedAt: revoked ? 2 : null }] };
-      revoked = true;
-      return { ok: true, revokedCredentials: 1, revokedSessions: 2 };
-    });
-    const run = runResourcePage("devices", { terminal: f.terminal, client: { request } });
-    try {
-      await vi.waitFor(() => expect(f.latest()).toContain("Test device"));
-      f.send("\r");
-      await vi.waitFor(() => expect(f.latest()).toContain("设备详情"));
-      f.send("\r");
-      await vi.waitFor(() => expect(f.latest()).toContain("撤销确认"));
-      f.send("\r");
-      await vi.waitFor(() => expect(f.latest()).toContain("设备详情"));
-      expect(request.mock.calls.filter(([m]) => m === "devices.revoke")).toHaveLength(0);
-      f.send("\r");
-      await vi.waitFor(() => expect(f.latest()).toContain("撤销确认"));
-      f.send("\x1b[B\r");
-      await vi.waitFor(() => expect(f.latest()).toContain("已撤销设备"));
-      expect(f.latest()).toContain("设备详情");
-      f.send("\r\r");
-      await new Promise((done) => setImmediate(done));
-      expect(request.mock.calls.filter(([m]) => m === "devices.revoke")).toHaveLength(1);
-      f.send("\x1b");
-      await vi.waitFor(() => expect(f.latest()).toContain("可信设备"));
-      f.send("\x1b");
-      await run;
-    } finally {
-      f.terminal.close();
-      await run.catch((error: unknown) => {
-        if (!(error instanceof TerminalInterrupted)) throw error;
-      });
-    }
-  });
-
-  it("rejects invalid data without displaying input details", async () => {
-    const f = fixture();
-    const run = runResourcePage("devices", {
-      terminal: f.terminal,
-      client: { request: async () => ({ devices: [{ secret: "private-input" }] }) },
-    });
-    try {
-      await vi.waitFor(() => expect(f.latest()).toContain("无法读取或校验"));
-      expect(f.latest()).not.toContain("private-input");
-      f.send("\x1b");
-      await run;
-    } finally {
-      f.terminal.close();
-      await run.catch((error: unknown) => {
-        if (!(error instanceof TerminalInterrupted)) throw error;
-      });
-    }
   });
 });
