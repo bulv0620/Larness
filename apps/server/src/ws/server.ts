@@ -42,6 +42,7 @@ import { targetById } from "../modules/service-ops/repository.js";
 import { getSessionById } from "../modules/sessions/repository.js";
 import type { TerminalManager } from "../modules/terminals/manager.js";
 import type { EntryDecision } from "../security/access.js";
+import { auditAccessDenied, entryRejectionCode } from "../security/access-audit.js";
 import { classifyHttpRequest, currentAccessContext } from "../security/entry.js";
 import { sessionEvents } from "../security/session-events.js";
 import { type AgentStreamEvent, agentEventBus } from "./publisher.js";
@@ -104,11 +105,12 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
 
   const classifyUpgrade = (
     request: Parameters<typeof classifyHttpRequest>[0],
+    options: { requireOrigin?: boolean } = {},
   ): EntryDecision | null => {
     if (request.accessEntry !== null) return request.accessEntry;
     try {
       return classifyHttpRequest(request, currentAccessContext(deps.db, deps.config), {
-        requireOrigin: true,
+        requireOrigin: options.requireOrigin ?? true,
       });
     } catch {
       return null;
@@ -121,54 +123,91 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
       {
         websocket: true,
         preValidation: async (request, reply) => {
-          const entry = classifyUpgrade(request);
-          if (entry === null || !entry.allowed || entry.origin === null) {
-            return reply.code(403).send({
-              error: {
-                code: entry?.reason === "https_required" ? "HTTPS_REQUIRED" : "ORIGIN_INVALID",
-                message: "Origin is not allowed",
-                requestId: request.id,
-              },
+          // @fastify/websocket sets request.ws only for a real Node upgrade
+          // routed to this dedicated endpoint; plain HTTP GET stays 404.
+          if (!request.ws) return undefined;
+          const now = deps.now?.() ?? Date.now();
+          const reject = (
+            code: "HTTPS_REQUIRED" | "ORIGIN_INVALID" | "UNAUTHENTICATED" | "INTERNAL",
+            message: string,
+            reason: string,
+            status: number,
+          ) => {
+            auditAccessDenied(deps.db, {
+              requestId: request.id,
+              method: request.method,
+              code,
+              reason,
+              now,
             });
+            return reply.code(status).send({
+              error: { code, message, requestId: request.id },
+            });
+          };
+          let entry: EntryDecision | null;
+          try {
+            entry = classifyUpgrade(request);
+          } catch {
+            entry = null;
+          }
+          if (entry === null) {
+            let corrupted = false;
+            try {
+              currentAccessContext(deps.db, deps.config);
+            } catch {
+              corrupted = true;
+            }
+            if (corrupted) {
+              return reject(
+                "INTERNAL",
+                "Access configuration unavailable",
+                "access_binding_unavailable",
+                500,
+              );
+            }
+            return reject(
+              "ORIGIN_INVALID",
+              "Origin is not allowed",
+              "access_binding_unavailable",
+              403,
+            );
+          }
+          if (!entry.allowed || entry.origin === null) {
+            const code = entryRejectionCode(entry);
+            return reject(
+              code,
+              code === "HTTPS_REQUIRED" ? "HTTPS is required" : "Origin is not allowed",
+              entry.reason ?? "invalid_entry",
+              403,
+            );
           }
           if (!entry.capabilities.workspace) {
-            return reply.code(403).send({
-              error: {
-                code: "ORIGIN_INVALID",
-                message: "Access is limited to pairing before confirmation",
-                requestId: request.id,
-              },
-            });
+            return reject(
+              "ORIGIN_INVALID",
+              "Access is limited to pairing before confirmation",
+              "workspace_unavailable",
+              403,
+            );
           }
           if (request.headers.origin !== entry.origin) {
-            return reply.code(403).send({
-              error: {
-                code: "ORIGIN_INVALID",
-                message: "Origin is not allowed",
-                requestId: request.id,
-              },
-            });
+            return reject("ORIGIN_INVALID", "Origin is not allowed", "origin_mismatch", 403);
           }
 
           request.accessEntry = entry;
-          const session = resolveActiveSession(
-            deps.db,
-            readCookie(request.headers.cookie, SESSION_COOKIE),
-            {
-              now: deps.now?.(),
-              idleTtlMinutes: IDLE_TTL_MINUTES,
-              origin: entry.origin,
-            },
-          );
+          const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+          const session = resolveActiveSession(deps.db, token, {
+            now: deps.now?.(),
+            idleTtlMinutes: IDLE_TTL_MINUTES,
+            origin: entry.origin,
+          });
 
           if (session === null) {
-            return reply.code(401).send({
-              error: {
-                code: "UNAUTHENTICATED",
-                message: "Authentication required",
-                requestId: request.id,
-              },
-            });
+            return reject(
+              "UNAUTHENTICATED",
+              "Authentication required",
+              token.length === 0 ? "session_missing" : "session_invalid",
+              401,
+            );
           }
 
           request.clientSession = session;
@@ -189,6 +228,13 @@ export function registerWsRoutes(app: FastifyInstance, deps: WsRouteDeps): void 
               }));
 
         if (session === null || origin === null) {
+          auditAccessDenied(deps.db, {
+            requestId: request.id,
+            method: request.method,
+            code: "UNAUTHENTICATED",
+            reason: "session_invalid",
+            now: deps.now?.() ?? Date.now(),
+          });
           socket.close(1008, "unauthenticated");
           return;
         }

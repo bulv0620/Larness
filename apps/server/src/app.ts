@@ -54,6 +54,7 @@ import { createHostMetricsService } from "./modules/system/metrics.js";
 import { TerminalManager } from "./modules/terminals/manager.js";
 import type { WebSearchService } from "./modules/web-search/service.js";
 import { resolveRequestId } from "./request-id.js";
+import { auditAccessDenied } from "./security/access-audit.js";
 import { installSecurityGuard } from "./security/guard.js";
 import { RateLimiter } from "./security/rate-limit.js";
 import type { SecretStore } from "./security/secretStore.js";
@@ -162,6 +163,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
     installSecurityGuard(app, {
       ...options.services,
       limiter: options.rateLimiter ?? new RateLimiter(),
+      devWeb: options.devWeb !== undefined,
     });
     registerBootstrapRoutes(app, options.services);
     registerSystemRoutes(app, {
@@ -294,16 +296,30 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
           idleTtlMinutes: IDLE_TTL_MINUTES,
           origin,
         }),
-      auditReject: (code) => {
+      auditReject: (info) => {
+        if (info.handshake) {
+          auditAccessDenied(services.db, {
+            requestId: info.requestId,
+            method: info.method,
+            code: info.code,
+            reason: info.reason,
+          });
+          return;
+        }
         const now = Date.now();
-        // Dev-web polling can produce thousands of identical unauthenticated
-        // rejections; keep the security signal without flooding the audit table.
+        // Page/asset polling can produce repeated rejections; keep the first
+        // per minute, while handshake rejections stay individually correlated.
         if (now - lastDevWebAuditAt < 60_000) return;
         lastDevWebAuditAt = now;
         appendAudit(services.db, {
           action: "dev-web.rejected",
           decision: "deny",
-          details: { code, aggregated: true },
+          details: {
+            code: info.code,
+            reason: info.reason,
+            requestId: info.requestId,
+            aggregated: true,
+          },
           now,
         });
       },

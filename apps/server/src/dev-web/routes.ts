@@ -8,10 +8,20 @@ import { WebSocket } from "ws";
 import { z } from "zod";
 import { APP_CSP } from "../api/static.js";
 import { HttpError } from "../errors.js";
+import type { EntryDecision } from "../security/access.js";
+import { entryRejectionCode } from "../security/access-audit.js";
 import { classifyHttpRequest } from "../security/entry.js";
 import { sessionEvents } from "../security/session-events.js";
 import { type DevWebTarget, DevWebTargetSchema, HMR_PATH, NONCE_MARKER } from "./control.js";
 import { permittedPath } from "./paths.js";
+
+export interface DevWebRejectInfo {
+  code: "ORIGIN_INVALID" | "HTTPS_REQUIRED" | "UNAUTHENTICATED";
+  reason: string;
+  requestId: string;
+  method: string;
+  handshake: boolean;
+}
 
 export interface DevWebOptions {
   target: DevWebTarget;
@@ -23,7 +33,7 @@ export interface DevWebOptions {
     request: FastifyRequest,
     origin: string,
   ): { id: string; deviceId: string | null } | null;
-  auditReject?(code: string): void;
+  auditReject?(info: DevWebRejectInfo): void;
 }
 const MAX_RESPONSE = 32 * 1024 * 1024;
 const MAX_BUFFERED = 8 * 1024 * 1024;
@@ -115,42 +125,63 @@ export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): vo
   const entryOrigins = new WeakMap<FastifyRequest, string>();
   const active = new Set<() => void>();
   const connections = new Map<WebSocket, { id: string; deviceId: string | null; stop(): void }>();
-  const reject = (code: "ORIGIN_INVALID" | "HTTPS_REQUIRED" | "UNAUTHENTICATED") => {
-    options.auditReject?.(code);
-    throw new HttpError(code, "开发连接不可用");
+  const rejection = (
+    request: FastifyRequest,
+    code: DevWebRejectInfo["code"],
+    reason: string,
+    handshake: boolean,
+  ): HttpError => {
+    options.auditReject?.({
+      code,
+      reason,
+      requestId: request.id,
+      method: request.method,
+      handshake,
+    });
+    return new HttpError(code, "开发连接不可用");
   };
-  const verify = (request: FastifyRequest, hmr = false) => {
-    if (!RequestBoundary.safeParse(request).success) reject("ORIGIN_INVALID");
+  const verify = (request: FastifyRequest, hmr = false): EntryDecision => {
+    if (!RequestBoundary.safeParse(request).success) {
+      throw rejection(request, "ORIGIN_INVALID", "request_boundary_invalid", hmr);
+    }
     let confirmedExternalOrigin: string | null = null;
     try {
       confirmedExternalOrigin = options.confirmedExternalOrigin?.() ?? null;
     } catch {
-      reject("ORIGIN_INVALID");
+      throw rejection(request, "ORIGIN_INVALID", "access_binding_unavailable", hmr);
     }
-    const decision =
-      request.accessEntry ??
-      classifyHttpRequest(
-        request,
-        {
-          listenHost: options.config.server.host,
-          listenPort: options.config.server.port,
-          confirmedExternalOrigin,
-        },
-        { requireOrigin: hmr },
-      );
+    let decision: EntryDecision;
+    try {
+      decision =
+        request.accessEntry ??
+        classifyHttpRequest(
+          request,
+          {
+            listenHost: options.config.server.host,
+            listenPort: options.config.server.port,
+            confirmedExternalOrigin,
+          },
+          { requireOrigin: hmr },
+        );
+    } catch {
+      throw rejection(request, "ORIGIN_INVALID", "access_binding_unavailable", hmr);
+    }
     if (!decision.allowed || decision.origin === null) {
-      reject(
-        decision.reason === "https_required" || decision.reason === "proxy_untrusted"
-          ? "HTTPS_REQUIRED"
-          : "ORIGIN_INVALID",
+      throw rejection(
+        request,
+        entryRejectionCode(decision),
+        decision.reason ?? "invalid_entry",
+        hmr,
       );
     }
     if (request.headers.origin !== undefined && request.headers.origin !== decision.origin) {
-      reject("ORIGIN_INVALID");
+      throw rejection(request, "ORIGIN_INVALID", "origin_mismatch", hmr);
     }
-    if (hmr && !decision.capabilities.workspace) reject("ORIGIN_INVALID");
+    if (hmr && !decision.capabilities.workspace) {
+      throw rejection(request, "ORIGIN_INVALID", "workspace_unavailable", hmr);
+    }
     request.accessEntry = decision;
-    if (decision.origin !== null) entryOrigins.set(request, decision.origin);
+    entryOrigins.set(request, decision.origin);
     return decision;
   };
   app.addHook("onSend", async (request, reply, payload) => {
@@ -274,11 +305,13 @@ export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): vo
         throw new HttpError("NOT_FOUND", "Not found");
       },
       preValidation: async (request) => {
-        if (request.headers.upgrade?.toLowerCase() !== "websocket") return;
+        // Only a real Node upgrade reaches HMR handshake validation; plain or
+        // fake Upgrade-header HTTP requests fall through to the 404 handler.
+        if (!request.ws) return;
         const entry = verify(request, true);
         const origin = entry.origin ?? "";
         if (origin.length === 0 || !options.resolveSession(request, origin)) {
-          reject("UNAUTHENTICATED");
+          throw rejection(request, "UNAUTHENTICATED", "session_invalid", true);
         }
         if (!HmrQuery.safeParse(request.query).success)
           throw new HttpError("NOT_FOUND", "Not found");
@@ -288,11 +321,25 @@ export function registerDevWeb(app: FastifyInstance, options: DevWebOptions): vo
       wsHandler: (browser, request) => {
         const origin = entryOrigins.get(request) ?? "";
         if (origin.length === 0) {
+          options.auditReject?.({
+            code: "ORIGIN_INVALID",
+            reason: "invalid_entry",
+            requestId: request.id,
+            method: request.method,
+            handshake: true,
+          });
           browser.close(1008);
           return;
         }
         const session = options.resolveSession(request, origin);
         if (!session) {
+          options.auditReject?.({
+            code: "UNAUTHENTICATED",
+            reason: "session_invalid",
+            requestId: request.id,
+            method: request.method,
+            handshake: true,
+          });
           browser.close(1008);
           return;
         }

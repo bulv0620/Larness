@@ -13,8 +13,10 @@ import { hashToken } from "../auth/tokens.js";
 import type { Database } from "../db/client.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import { touchSession } from "../db/repositories/browser-sessions.js";
+import { HMR_PATH } from "../dev-web/control.js";
 import { HttpError } from "../errors.js";
 import type { EntryDecision } from "./access.js";
+import { auditAccessDenied, entryRejectionCode } from "./access-audit.js";
 import { classifyHttpRequest, currentAccessContext } from "./entry.js";
 import { RateLimiter } from "./rate-limit.js";
 
@@ -25,6 +27,8 @@ export interface SecurityGuardDeps {
   csrfKey: Buffer;
   limiter?: RateLimiter;
   now?: () => number;
+  /** Enables the dedicated dev HMR upgrade route exemption. */
+  devWeb?: boolean;
 }
 
 const RATE_WINDOW_MS = 60_000;
@@ -58,30 +62,33 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
-function rejectionCode(decision: EntryDecision): "HTTPS_REQUIRED" | "ORIGIN_INVALID" {
-  return decision.reason === "https_required" || decision.reason === "proxy_untrusted"
-    ? "HTTPS_REQUIRED"
-    : "ORIGIN_INVALID";
+function headerText(value: string | string[] | undefined): string | null {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.join(", ");
+  return null;
 }
 
-function auditAccessDenied(
-  db: Database,
-  request: FastifyRequest,
-  code: string,
-  reason: string,
-  now: number,
-): void {
-  try {
-    appendAudit(db, {
-      action: "security.access_denied",
-      decision: "deny",
-      resourceType: "request",
-      details: { code, reason, method: request.method, requestId: request.id },
-      now,
-    });
-  } catch {
-    // Denial still applies if audit storage is unavailable.
-  }
+/**
+ * True only for a Node HTTP upgrade handshake (GET + Upgrade: websocket plus a
+ * Connection token). A bare Upgrade header is an ordinary HTTP request and
+ * must still pass every guard check.
+ */
+export function isWebSocketUpgrade(request: Pick<FastifyRequest, "method" | "headers">): boolean {
+  if (request.method.toUpperCase() !== "GET") return false;
+  const upgrade = headerText(request.headers.upgrade);
+  if (upgrade === null || upgrade.trim().toLowerCase() !== "websocket") return false;
+  const connection = headerText(request.headers.connection);
+  if (connection === null) return false;
+  return connection.split(",").some((token) => token.trim().toLowerCase() === "upgrade");
+}
+
+export function isDedicatedUpgradeRequest(
+  request: Pick<FastifyRequest, "method" | "headers">,
+  pathname: string,
+  devWeb = false,
+): boolean {
+  if (!isWebSocketUpgrade(request)) return false;
+  return pathname === "/ws" || (devWeb && pathname === HMR_PATH);
 }
 
 function clientKey(request: FastifyRequest, decision: EntryDecision): string {
@@ -128,14 +135,22 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
   app.decorateRequest("clientSession", null);
   app.decorateRequest("accessEntry", null);
 
-  app.addHook("onRequest", async (request) => {
+  app.addHook("onRequest", async (request, reply) => {
     const pathname = request.url.split("?")[0] ?? request.url;
     const timestamp = now();
 
-    if (request.headers.upgrade?.toLowerCase() === "websocket") {
-      // /ws and dev HMR validate the complete entry and session in their own
-      // upgrade preValidation so rejections stay HTTP handshake responses.
+    const upgrade = isWebSocketUpgrade(request);
+    if (isDedicatedUpgradeRequest(request, pathname, deps.devWeb === true)) {
+      // Exact /ws and dev HMR handshakes validate entry, Origin and session in
+      // their own preValidation so rejections stay HTTP handshake responses.
       return;
+    }
+    if (upgrade) {
+      // A non-dedicated Node upgrade bypasses Fastify's websocket onResponse
+      // cleanup when rejected here; close the raw socket after the error reply.
+      reply.raw.once("finish", () => {
+        if (!request.raw.socket.destroyed) request.raw.socket.destroy();
+      });
     }
     if (pathname === "/api/init" || pathname.startsWith("/api/init/")) {
       return;
@@ -144,13 +159,16 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
     let decision: EntryDecision;
     try {
       decision = classifyHttpRequest(request, currentAccessContext(deps.db, deps.config), {
-        requireOrigin:
-          request.headers.upgrade?.toLowerCase() === "websocket" ||
-          pathname === "/ws" ||
-          pathname.startsWith("/ws/"),
+        requireOrigin: upgrade,
       });
     } catch {
-      auditAccessDenied(deps.db, request, "INTERNAL", "access_binding_unavailable", timestamp);
+      auditAccessDenied(deps.db, {
+        requestId: request.id,
+        method: request.method,
+        code: "INTERNAL",
+        reason: "access_binding_unavailable",
+        now: timestamp,
+      });
       throw new HttpError("INTERNAL", "Access configuration unavailable", { status: 500 });
     }
     request.accessEntry = decision;
@@ -161,8 +179,14 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
       decision.origin === null ||
       decision.hostname === null
     ) {
-      const code = rejectionCode(decision);
-      auditAccessDenied(deps.db, request, code, decision.reason ?? "invalid", timestamp);
+      const code = entryRejectionCode(decision);
+      auditAccessDenied(deps.db, {
+        requestId: request.id,
+        method: request.method,
+        code,
+        reason: decision.reason ?? "invalid",
+        now: timestamp,
+      });
       throw new HttpError(
         code,
         code === "HTTPS_REQUIRED" ? "HTTPS is required" : "Origin is not allowed",
@@ -177,7 +201,13 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
         request.method !== "GET" &&
         request.method !== "HEAD"
       ) {
-        auditAccessDenied(deps.db, request, "ORIGIN_INVALID", "candidate_shell_only", timestamp);
+        auditAccessDenied(deps.db, {
+          requestId: request.id,
+          method: request.method,
+          code: "ORIGIN_INVALID",
+          reason: "candidate_shell_only",
+          now: timestamp,
+        });
         throw new HttpError("ORIGIN_INVALID", "Access is limited to pairing before confirmation");
       }
       return;
@@ -192,21 +222,33 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
         !(pathname === "/api/bootstrap" || pathname.startsWith("/api/pairing/"))
       ) {
         if (pathname === "/api/auth/session" && request.method === "GET") {
-          auditAccessDenied(
-            deps.db,
-            request,
-            "UNAUTHENTICATED",
-            "candidate_pairing_only",
-            timestamp,
-          );
+          auditAccessDenied(deps.db, {
+            requestId: request.id,
+            method: request.method,
+            code: "UNAUTHENTICATED",
+            reason: "candidate_pairing_only",
+            now: timestamp,
+          });
           throw new HttpError("UNAUTHENTICATED", "Authentication required");
         }
-        auditAccessDenied(deps.db, request, "ORIGIN_INVALID", "candidate_pairing_only", timestamp);
+        auditAccessDenied(deps.db, {
+          requestId: request.id,
+          method: request.method,
+          code: "ORIGIN_INVALID",
+          reason: "candidate_pairing_only",
+          now: timestamp,
+        });
         throw new HttpError("ORIGIN_INVALID", "Access is limited to pairing before confirmation");
       }
 
       if (pathname.startsWith("/api/webauthn/") && !decision.capabilities.usePasskey) {
-        auditAccessDenied(deps.db, request, "ORIGIN_INVALID", "passkey_unavailable", timestamp);
+        auditAccessDenied(deps.db, {
+          requestId: request.id,
+          method: request.method,
+          code: "ORIGIN_INVALID",
+          reason: "passkey_unavailable",
+          now: timestamp,
+        });
         throw new HttpError("ORIGIN_INVALID", "Passkey is not available for this entry");
       }
 
@@ -223,7 +265,7 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
             appendAudit(deps.db, {
               action: "security.rate_limited",
               decision: "deny",
-              details: { scope: scope.scope },
+              details: { scope: scope.scope, method: request.method, requestId: request.id },
               now: timestamp,
             });
           } catch {
@@ -242,11 +284,24 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
     }
 
     if (!isInitialized(deps.db)) {
+      auditAccessDenied(deps.db, {
+        requestId: request.id,
+        method: request.method,
+        code: "NOT_INITIALIZED",
+        reason: "workspace_not_initialized",
+        now: timestamp,
+      });
       throw new HttpError("NOT_INITIALIZED", "Workspace is not initialized");
     }
 
     if (!decision.capabilities.workspace) {
-      auditAccessDenied(deps.db, request, "ORIGIN_INVALID", "workspace_unavailable", timestamp);
+      auditAccessDenied(deps.db, {
+        requestId: request.id,
+        method: request.method,
+        code: "ORIGIN_INVALID",
+        reason: "workspace_unavailable",
+        now: timestamp,
+      });
       throw new HttpError("ORIGIN_INVALID", "Workspace access is not available for this entry");
     }
 
@@ -259,6 +314,13 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
     });
 
     if (session === null) {
+      auditAccessDenied(deps.db, {
+        requestId: request.id,
+        method: request.method,
+        code: "UNAUTHENTICATED",
+        reason: token.length === 0 ? "session_missing" : "session_invalid",
+        now: timestamp,
+      });
       throw new HttpError("UNAUTHENTICATED", "Authentication required");
     }
 
@@ -269,6 +331,14 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
       const csrfToken = Array.isArray(csrf) ? csrf[0] : csrf;
 
       if (csrfToken === undefined || !verifyCsrfToken(csrfToken, session.id, deps.csrfKey)) {
+        auditAccessDenied(deps.db, {
+          requestId: request.id,
+          method: request.method,
+          code: "CSRF_INVALID",
+          reason: csrfToken === undefined ? "csrf_missing" : "csrf_invalid",
+          clientSessionId: session.id,
+          now: timestamp,
+        });
         throw new HttpError("CSRF_INVALID", "CSRF token is invalid");
       }
     }
@@ -293,7 +363,7 @@ export function installSecurityGuard(app: FastifyInstance, deps: SecurityGuardDe
         appendAudit(deps.db, {
           action: "security.rate_limited",
           decision: "deny",
-          details: { scope: "session" },
+          details: { scope: "session", method: request.method, requestId: request.id },
           now: timestamp,
         });
       } catch {
