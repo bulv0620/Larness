@@ -44,13 +44,13 @@ try {
   } else if (command === "devices") {
     console.log(JSON.stringify(await client.request("devices.list")));
   } else if (command === "revoke") {
-    const [deviceId] = args;
+    const [deviceId, credentialId] = args;
 
-    if (deviceId === undefined) {
-      throw new Error("usage: revoke <deviceId>");
+    if (deviceId === undefined || credentialId === undefined || args.length > 2) {
+      throw new Error("usage: revoke <deviceId> <credentialId>");
     }
 
-    console.log(JSON.stringify(await client.request("devices.revoke", { deviceId })));
+    console.log(JSON.stringify(await client.request("devices.revoke", { deviceId, credentialId })));
   } else if (command === "sessions") {
     console.log(JSON.stringify(await client.request("sessions.list")));
   } else {

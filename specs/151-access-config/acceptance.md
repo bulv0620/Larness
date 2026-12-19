@@ -4,7 +4,7 @@
 
 ## 第二轮交接要求
 
-**待实现，未验收。** 2026-12-19 用户确认 [ADR-083](../../docs/adr/ADR-083-domain-passkeys.md)。以[修订后的 A1～A20](spec.md#验收场景)为准。保留下方首轮原文及失败证据，旧编号含义只适用于首轮。旧私网成功场景被 A4 拒绝和 A5 HTTPS 终端场景共同取代。工作 Agent 完成 ACC-16 后在此填写候选提交、环境、证据路径、结果与未跑项，最终结论由独立验收者填写。
+**待独立验收。** 2026-12-19 用户确认 [ADR-083](../../docs/adr/ADR-083-domain-passkeys.md)。以[修订后的 A1～A20](spec.md#验收场景)为准。保留下方首轮原文及失败证据，旧编号含义只适用于首轮。旧私网成功场景被 A4 拒绝和 A5 HTTPS 终端场景共同取代。工作 Agent 已完成 ACC-16 并在此填写候选提交、环境、证据路径、结果与未跑项；最终结论由独立验收者填写。
 
 | 场景 | 必交证据 | 独立复验 |
 |---|---|---|
@@ -19,6 +19,22 @@
 | A19 | 两枚同域同名凭据，一枚多会话。实测撤销一枚的影响范围、最后一枚的警告与取消、歧义关联拒绝及审计 | 待验 |
 | A20 | 前台和附加两种模式的真实 PTY 记录，两页的列表、详情、空态、默认取消与窄屏。补 IPC 重复请求、过期、并发失效、超时及失败回滚测试 | 待验 |
 | 门禁 | [完整命令表](tasks.md#验证命令与记录)串行结果，包含 auth 命令输出与 unified 后半段，记录首轮各问题的处理结果 | 待验 |
+
+
+### 第二轮工作 Agent 交接（ACC-16）
+
+- 候选分支、提交及基线：分支 `task/151-access-config`；起点 `d37d65e`（ACC-10 后）→ ACC-11 `9252fb2` → ACC-12 `a5ca3c3` → ACC-13 `43f4c59` → ACC-14 `3aa2dcc` → ACC-15 `894ad23` → ACC-15a `669d0f9` → ACC-16 `feat(access): complete multi-domain browser verification and docs (ACC-16)`（候选提交为本记录与证据所在提交，独立验收者以 `git rev-parse HEAD` 固定）。未发布、未打 tag，切片未标 done。
+- 环境：macOS arm64；Node v24.22.2；pnpm 10.34.9；Python 3.13.5；OpenSSL 3.0.16。Chromium 由 Playwright 1.65.0 驱动，`e2e-auth`/`smoke-unified` 使用一次性虚拟认证器（ctap2 internal resident key + UV）和系统临时目录；`smoke-unified` HTTPS 使用一次性自签证书（SAN `agent.example.test` / `other.example.test`）与仅监听 `127.0.0.1` 的同机 TLS 反代；LAN 场景使用本机 RFC 1918 IPv4 接口直连真实 Chromium；未使用真实域名、证书或用户数据目录。
+- 最终串行命令结果：
+  - `pnpm check` 退出 0：Biome 923 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 231 文件（226 通过 + 5 跳过）/ 1342 通过 + 15 跳过。
+  - `pnpm build` 退出 0。
+  - `pnpm test:smoke:init` 退出 0（2 行 PASS）。
+  - `LARNESS_UNIFIED_RECORD_DIR=specs/151-access-config/evidence pnpm test:smoke:unified` 退出 0，9 行 PASS：HTTP same-directory dev→built→dev；browser management（两个独立上下文共用同一 Passkey，A 两标签共享会话，B 独立会话，IPC 踢出 A 后 A 两标签 WS/HMR 关闭且 REST 401、B 持续有效、A 原 Passkey 重登无需申请且凭据/设备数不变，撤销 Passkey 后全部会话结束并回到主注册）；LAN HTTP real browser 仅 HTTPS 提示、配对/Passkey/会话/业务 API/WS 全拒绝；HTTPS same-directory dev→built（含等待终端输入权后输入、断言指定输出并关闭，以及业务 WS、HMR、Monaco/CSP、秘密解密与撤销）；legacy 全旧键拒绝不修改文件与两项最小配置双模式；unified entry acceptance。
+  - `LARNESS_TUI_RECORD_DIR=specs/151-access-config/evidence pnpm test:tui:pty` 退出 0，17 场景 PASS（含前台 `management` 的 Passkey/登录会话列表、详情、默认取消、撤销后只读与另一凭据保留、踢出后空态；新增 `attached` 后台服务附加模式两页与退出面板不停止服务）。
+  - `pnpm test:e2e:auth` 最终全量 23 passed（4.4m）。首个全量运行 22/23：`terminals.spec.ts` M2-9 第 7 个 tab 15 秒内未出现；该单测单独复跑通过，随后全量再次通过。`pnpm test:e2e:prod` 23 passed（2.8m）。
+- 证据：[HTTP dev](evidence/http-1-dev.png)、[HTTP built](evidence/http-2-built.png)、[HTTP 回 dev](evidence/http-3-dev.png)、[HTTPS dev](evidence/https-1-dev.png)、[HTTPS built](evidence/https-2-built.png)、[LAN 私网拒绝](evidence/lan-reject.png)；首轮 `lan-1-ui.png` 仅保留作历史，不再代表当前行为。TUI 脱敏转录：[概览 100×30](evidence/overview-100x30.txt)、[概览 80×24](evidence/overview-80x24.txt)、[日志 100×30](evidence/logs-100x30.txt)、[日志 80×24](evidence/logs-80x24.txt)、[审计 100×30](evidence/audit-100x30.txt)、[审计 80×24](evidence/audit-80x24.txt)、[空间不足 60×16](evidence/small-60x16.txt)、[Passkey 详情](evidence/passkeys-detail-100x30.txt)、[Passkey 确认](evidence/passkeys-confirm-100x30.txt)、[撤销后只读](evidence/passkeys-revoked-100x30.txt)、[会话列表](evidence/sessions-list-100x30.txt)、[会话详情](evidence/sessions-detail-100x30.txt)、[会话确认](evidence/sessions-confirm-100x30.txt)、[会话空态](evidence/sessions-empty-100x30.txt)、[附加概览](evidence/attached-overview-100x30.txt)、[附加 Passkey 页](evidence/attached-passkeys-100x30.txt)、[附加 Passkey 详情](evidence/attached-passkey-detail-100x30.txt)、[附加会话页](evidence/attached-sessions-100x30.txt)、[附加退出确认](evidence/attached-exit-100x30.txt)。全部为临时 fixture 输出；不含配对码、Cookie、令牌、密钥或原始 WebAuthn credential ID。
+- 对应覆盖与偏差：A1～A3/A7/A10～A12 的配置、来源规范化、注册事务与 UI 由 smoke/PTY/E2E 及服务端测试覆盖；A4 LAN 真实浏览器拒绝与 A5 HTTPS 终端/业务事件由 `smoke-unified` 覆盖，A6/旧协议/临时会话拒绝由安全回归测试覆盖；A13～A15/A18～A20 的双上下文、同会话双标签、会话踢出、撤销凭据、最后一枚提示与审计由 `test:smoke:unified`、`test:tui:pty`、`test/ipc/management.test.ts`、`test/webauthn/service.test.ts`、`test/ws/server.test.ts` 覆盖；A8/A9/A16/A17 的多来源并发/停用启用/跨 RP/身份名称由 `test/security/origin-registration.test.ts`、`test/security/request-chain.test.ts`、`test/security/no-temporary-sessions.test.ts`、`test/webauthn/{identity,service}.test.ts` 覆盖。E2E 过程中顺带修复退出登录后同址页面未刷新到登录态的问题（`useLogout` 退出成功后整页回到 `/`）。
+- 未跑项与限制：未在 Windows / Ubuntu 复跑全套；未用真实 iPhone/系统密码管理器或第二台物理设备（LAN 为本机 RFC 1918 接口真实 Chromium；A17 真机显示、跨设备同步与 A8 两个真实 TLS 域名的浏览器并发未实机演示，由自签 TLS fixture 单域往返与集成测试覆盖）；未使用真实公网域名/证书；未发布、未打 tag。最终验收结论由独立验收者填写。
 
 ## 工作 Agent 交接
 

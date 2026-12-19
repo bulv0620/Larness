@@ -34,10 +34,10 @@ describe("status formatting", () => {
     expect(text).toContain("running · pid 4242 · up 1h 2m");
     expect(text).toContain("Listen   127.0.0.1:3210");
     expect(text).toContain("Browser  http://localhost:3210");
-    expect(text).toContain("Proxy    none (not confirmed)");
+    expect(text).toContain("Origins  none (unregistered)");
     expect(text).toContain("Data     /tmp/larness");
     expect(text).toContain("Mode     background (packaged)");
-    expect(text).toContain("Sessions 3 online · 1 pending pairing(s)");
+    expect(text).toContain("Sessions 3 online · 1 pending registration request(s)");
     expect(text).toContain("/tmp/larness/logs/daemon.log");
     expect(text).toContain("PM2 services run separately");
     expect(text).toContain("! server is not running");
@@ -48,7 +48,7 @@ describe("status formatting", () => {
       ...base,
       accessOrigins: [{ origin: "https://agent.example.test", enabled: true, bindingRevision: 2 }],
     });
-    expect(text).toContain("Proxy    https://agent.example.test enabled (binding revision 2)");
+    expect(text).toContain("Origins  https://agent.example.test enabled (revision 2)");
   });
 
   it("marks stopped instances", () => {

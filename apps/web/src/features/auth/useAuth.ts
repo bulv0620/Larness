@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { useNavigate } from "react-router";
 import { ApiError, apiFetch, type BootstrapData, type SessionData, setCsrfToken } from "@/lib/api";
 
 export function useBootstrap() {
@@ -51,7 +50,6 @@ export function useUnauthorizedRedirect(): void {
 
 export function useLogout() {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
   return async (): Promise<void> => {
     try {
@@ -59,7 +57,7 @@ export function useLogout() {
     } finally {
       setCsrfToken(null);
       queryClient.clear();
-      navigate("/", { replace: true });
+      window.location.replace("/");
     }
   };
 }

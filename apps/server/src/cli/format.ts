@@ -42,13 +42,13 @@ export function formatStatus(report: StatusReport): string {
   lines.push(`Listen   ${report.listen.host}:${report.listen.port}`);
   lines.push(`Browser  ${report.browserUrl}`);
   lines.push(
-    `Proxy    ${
+    `Origins  ${
       report.accessOrigins.length === 0
-        ? "none (not confirmed)"
+        ? "none (unregistered)"
         : report.accessOrigins
             .map(
               (item) =>
-                `${item.origin} ${item.enabled ? "enabled" : "disabled"} (binding revision ${item.bindingRevision})`,
+                `${item.origin} ${item.enabled ? "enabled" : "disabled"} (revision ${item.bindingRevision})`,
             )
             .join("; ")
     }`,
@@ -73,7 +73,7 @@ export function formatStatus(report: StatusReport): string {
   }
 
   lines.push(
-    `Sessions ${report.sessions.online} online · ${report.sessions.pendingPairings} pending pairing(s)`,
+    `Sessions ${report.sessions.online} online · ${report.sessions.pendingPairings} pending registration request(s)`,
   );
   lines.push(`Logs     ${report.logPath ?? "none"}`);
 

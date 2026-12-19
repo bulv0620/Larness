@@ -131,16 +131,16 @@ async function requestShutdown(dataDir: string): Promise<boolean> {
 
 function writeOriginLines(io: LifecycleIo, access: ReturnType<typeof inspectAccessOrigins>): void {
   if (access === null || !access.ok) {
-    io.stdout("[larness] proxy unavailable\n");
+    io.stdout("[larness] access origins unavailable\n");
     return;
   }
   if (access.origins.length === 0) {
-    io.stdout("[larness] proxy none (not confirmed)\n");
+    io.stdout("[larness] origins none (unregistered)\n");
     return;
   }
   for (const item of access.origins) {
     io.stdout(
-      `[larness] origin ${item.origin} ${item.enabled ? "enabled" : "disabled"} (binding revision ${item.bindingRevision})\n`,
+      `[larness] origin ${item.origin} ${item.enabled ? "enabled" : "disabled"} (revision ${item.bindingRevision})\n`,
     );
   }
 }

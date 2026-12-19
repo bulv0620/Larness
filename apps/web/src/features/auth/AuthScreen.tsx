@@ -429,6 +429,8 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
       <section
         className="w-full max-w-[420px] rounded-[18px] border border-line bg-surface p-5 shadow-card sm:p-7"
         data-auth-stage={stage}
+        data-stage={stage}
+        data-request-id={request?.requestId}
       >
         <div className="mb-5 flex min-h-8 items-center gap-2">
           <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-accent text-[13px] font-semibold text-accent-ink">

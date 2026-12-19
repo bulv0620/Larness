@@ -39,8 +39,11 @@ test("shows the wave before scripts and through the initial authentication check
     await expect(wordmark).toBeVisible();
 
     session.resolve();
-    await expect(page).toHaveURL(/\/(pair|login)(\?|$)/);
+    await expect(page).toHaveURL(/\/$/);
     await expect(wordmark).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: /注册 Passkey|使用 Passkey 登录/ }).first(),
+    ).toBeVisible();
   } finally {
     scripts.resolve();
     bootstrap.resolve();
@@ -79,8 +82,11 @@ test("honors dark theme and reduced motion, then exposes bootstrap retry", async
     await expect(page.getByRole("heading", { name: "无法连接本机服务" })).toBeVisible();
     await expect(wordmark).toBeHidden();
     await page.getByRole("button", { name: "重试", exact: true }).click();
-    await expect(page).toHaveURL(/\/(pair|login)(\?|$)/);
+    await expect(page).toHaveURL(/\/$/);
     await expect(wordmark).toBeHidden();
+    await expect(
+      page.getByRole("button", { name: /注册 Passkey|使用 Passkey 登录/ }).first(),
+    ).toBeVisible();
   } finally {
     failBootstrap.resolve();
   }
@@ -94,6 +100,6 @@ test("offers a reload when the main application module fails to load", async ({ 
   await expect(page.getByRole("alert")).toHaveText("页面加载失败，请重新加载。");
   await page.unroute(mainModule);
   await page.getByRole("link", { name: "重新加载" }).click();
-  await expect(page).toHaveURL(/\/(pair|login)(\?|$)/);
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText("LARNESS", { exact: true })).toBeHidden();
 });

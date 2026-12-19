@@ -1,6 +1,6 @@
 # 151 管理面访问契约
 
-[151](../../specs/151-access-config/spec.md) 的待实施目标。配置按 [ADR-082](../adr/ADR-082-management-access.md)，认证与域名按 [ADR-083](../adr/ADR-083-domain-passkeys.md)。首轮候选及旧版分项契约中的临时访问、单外部来源、兑换即绑定均由本页替代。工作 Agent 随实现更新各分项契约，不保留旧客户端路径。
+[151](../../specs/151-access-config/spec.md) 的实现契约（ACC-1～ACC-16 已落地）。配置按 [ADR-082](../adr/ADR-082-management-access.md)，认证与域名按 [ADR-083](../adr/ADR-083-domain-passkeys.md)。首轮候选及旧版分项契约中的临时访问、单外部来源、兑换即绑定均由本页替代。工作 Agent 随实现更新各分项契约，不保留旧客户端路径。
 
 ## 配置输入与展示
 

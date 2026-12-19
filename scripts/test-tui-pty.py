@@ -8,6 +8,7 @@ import pty
 import re
 import urllib.request
 import select
+import shutil
 import signal
 import socket
 import sqlite3
@@ -36,7 +37,7 @@ def config(directory, port):
 
 
 class Session:
-    def __init__(self, directory, port, size=(30, 100), term="xterm-256color", dev=False):
+    def __init__(self, directory, port, size=(30, 100), term="xterm-256color", dev=False, command=None):
         self.directory, self.port = directory, port
         self.master, self.slave = pty.openpty()
         self.original = termios.tcgetattr(self.slave)
@@ -47,10 +48,13 @@ class Session:
         self.cache_root = Path(self.cache_directory.name) if self.cache_directory else directory / "temporary"
         if dev:
             env["TMPDIR"] = str(self.cache_root)
-        command = list(BUILT_TUI)
-        if dev:
+        if command is not None:
+            command = list(command)
+        elif dev:
             loader = subprocess.check_output([NODE, "--input-type=module", "-e", "import {createRequire} from 'node:module';console.log(createRequire(process.cwd()+'/apps/server/package.json').resolve('tsx/esm'))"], cwd=ROOT, text=True).strip()
             command = [NODE, "--import", loader, str(ROOT / "apps/server/src/tui/main.ts"), "--managed", "--dev"]
+        else:
+            command = list(BUILT_TUI)
         self.proc = subprocess.Popen(command, cwd=ROOT, env=env,
                                      stdin=self.slave, stdout=self.slave, stderr=self.slave,
                                      start_new_session=True)
@@ -415,6 +419,123 @@ def main():
                     blocker.close()
                 session.close()
 
+
+        # Attached TUI mode against an independent background server.
+        attached_dir = root / "attached"
+        attached_dir.mkdir()
+        shutil.copy2(root / "normal" / "larness.db", attached_dir / "larness.db")
+        port = free_port()
+        config(attached_dir, port)
+        now_ms = int(time.time() * 1000)
+        conn = sqlite3.connect(attached_dir / "larness.db", timeout=5)
+        conn.execute(
+            "INSERT INTO trusted_devices (id, label, created_at, last_seen_at, revoked_at) VALUES (?, ?, ?, NULL, NULL)",
+            ("dev_attach1", "Attached MacBook", now_ms - 1000),
+        )
+        conn.execute(
+            "INSERT INTO webauthn_credentials (id, device_id, credential_id, public_key, rp_id, counter, transports_json, backup_eligible, backup_state, created_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, 0, '[]', 1, 0, ?, NULL, NULL)",
+            ("cred_attach1", "dev_attach1", "raw-attach", "key-attach", "attached.example.test", now_ms - 1000),
+        )
+        conn.execute(
+            "INSERT INTO browser_sessions (id, device_id, token_hash, kind, origin, ip, user_agent, created_at, last_seen_at, expires_at, revoked_at) VALUES (?, ?, ?, 'passkey', ?, ?, ?, ?, ?, ?, NULL)",
+            ("bs_attach1", "dev_attach1", "hash-attach", "https://attached.example.test", "198.51.100.9", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36", now_ms, now_ms, now_ms + 3600000),
+        )
+        conn.commit()
+        conn.close()
+        server_env = {k: v for k, v in os.environ.items() if not k.startswith("LARNESS_")}
+        server_env.update(LARNESS_DATA_DIR=str(attached_dir), LARNESS_PM2_AUTO_INSTALL="0", LARNESS_LOG_LEVEL="warn")
+        server = subprocess.Popen(
+            [NODE, str(ROOT / "apps/server/dist/index.js")],
+            cwd=ROOT,
+            env=server_env,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        session = None
+        try:
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline:
+                if server.poll() is not None:
+                    raise AssertionError("background server exited during attached mode setup")
+                try:
+                    with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=1) as response:
+                        if response.status == 200:
+                            break
+                except Exception:
+                    time.sleep(0.1)
+            else:
+                raise AssertionError("background server did not become healthy")
+            session = Session(
+                attached_dir,
+                port,
+                command=[NODE, str(ROOT / "apps/server/dist/tui.js"), "--attach"],
+            )
+            session.wait("Larness · 控制面板")
+            overview = session.read()
+            for label in ("注册申请", "Passkey 管理", "登录会话管理", "访问域名", "停止服务", "退出面板"):
+                assert label in overview, f"attached overview missing {label}"
+            assert "p/d/s/m/l/a" in overview, "attached overview shortcuts missing"
+            session.record("attached-overview-100x30")
+            start = len(session.read())
+            session.send(b"d")
+            session.wait("Larness · Passkey 管理", start)
+            session.wait("cred_att", start)
+            session.record("attached-passkeys-100x30")
+            start = len(session.read())
+            session.send(b"\r")
+            session.wait("Passkey 详情", start)
+            session.record("attached-passkey-detail-100x30")
+            session.wait("attached.example.test", start)
+            start = len(session.read())
+            session.send(b"\x1b")
+            session.wait("Larness · Passkey 管理", start)
+            start = len(session.read())
+            session.send(b"\x1b")
+            session.wait("Larness · 控制面板", start)
+            start = len(session.read())
+            session.send(b"s")
+            session.wait("Larness · 登录会话管理", start)
+            session.wait("bs_attac", start)
+            session.wait("Chrome 141 / macOS", start)
+            session.record("attached-sessions-100x30")
+            start = len(session.read())
+            session.send(b"\x1b")
+            session.wait("Larness · 控制面板", start)
+            start = len(session.read())
+            session.send(b"q")
+            session.wait("退出确认", start)
+            session.wait("退出面板不会停止服务", start)
+            session.record("attached-exit-100x30")
+            start = len(session.read())
+            session.send(b"\x1b[B\r")
+            end = time.monotonic() + 10
+            while session.proc.poll() is None and time.monotonic() < end:
+                session.read()
+            assert session.proc.poll() == 0, f"attached TUI exited {session.proc.poll()}"
+            output = session.read()
+            assert "\x1b[?1049h" in output and "\x1b[?1049l" in output
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=2) as response:
+                assert response.status == 200, "exiting attached panel stopped the server"
+            assert (attached_dir / "larness.lock").exists(), "exit panel stopped the server lock"
+            os.killpg(server.pid, signal.SIGTERM)
+            server.wait(timeout=20)
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline and (attached_dir / "larness.lock").exists():
+                time.sleep(0.1)
+            assert not (attached_dir / "larness.lock").exists(), "attached server lock was not released"
+            assert not (attached_dir / "ipc/token").exists(), "attached server ipc token remained"
+            print("PASS attached: real TUI attaches to background server, pages and exit-panel semantics verified")
+        finally:
+            if session is not None:
+                session.close()
+            if server.poll() is None:
+                os.killpg(server.pid, signal.SIGTERM)
+                try:
+                    server.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(server.pid, signal.SIGKILL)
+                    server.wait()
 
 if __name__ == "__main__":
     main()

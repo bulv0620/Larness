@@ -64,15 +64,19 @@ try {
             initialized: z.boolean(),
             listen: z.object({ port: z.number() }),
             browserUrl: z.string(),
-            externalOrigin: z.string().nullable(),
-            bindingRevision: z.number(),
+            accessOrigins: z.array(
+              z.object({
+                origin: z.string(),
+                enabled: z.boolean(),
+                bindingRevision: z.number(),
+              }),
+            ),
           })
           .parse(await client.request("system.status"));
         assert.equal(status.initialized, true);
         assert.equal(status.listen.port, nextPort);
         assert.equal(status.browserUrl, `http://localhost:${nextPort}`);
-        assert.equal(status.externalOrigin, null);
-        assert.equal(status.bindingRevision, 0);
+        assert.deepEqual(status.accessOrigins, []);
         return "done";
       } finally {
         client.close();

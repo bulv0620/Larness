@@ -82,7 +82,7 @@ describe("start command", () => {
         expect(io.stdout()).toContain("server started");
         expect(io.stdout()).toContain(`listen 127.0.0.1:${port}`);
         expect(io.stdout()).toContain(`browser http://localhost:${port}`);
-        expect(io.stdout()).toContain("proxy unavailable");
+        expect(io.stdout()).toContain("access origins unavailable");
         expect(io.stdout()).toContain("daemon.log");
 
         const lock = await inspectInstanceLock(env.LARNESS_DATA_DIR);
@@ -95,7 +95,7 @@ describe("start command", () => {
         expect(secondIo.stdout()).toContain("already running");
         expect(secondIo.stdout()).toContain(`listen 127.0.0.1:${port}`);
         expect(secondIo.stdout()).toContain(`browser http://localhost:${port}`);
-        expect(secondIo.stdout()).toContain("proxy unavailable");
+        expect(secondIo.stdout()).toContain("access origins unavailable");
       } finally {
         // Stop the daemon before the temp dir is removed: Windows cannot delete a live
         // process working directory, so the cleanup would block until the test times out.

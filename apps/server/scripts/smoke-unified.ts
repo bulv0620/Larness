@@ -22,7 +22,10 @@ import { startUnifiedTlsFixture } from "./unified-tls-fixture.js";
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 const root = await mkdtemp(path.join(tmpdir(), "larness-unified-smoke-"));
 const workspace = path.join(root, "source");
-const recordDirectory = process.env.LARNESS_UNIFIED_RECORD_DIR;
+const recordDirectory =
+  process.env.LARNESS_UNIFIED_RECORD_DIR === undefined
+    ? undefined
+    : path.resolve(repo, process.env.LARNESS_UNIFIED_RECORD_DIR);
 let stage = "fixture preparation";
 class VerificationError extends Error {}
 const fakeKey = "sk-unified-test-only-never-real";
@@ -82,7 +85,7 @@ async function copyWorkspace() {
 async function virtualAuthenticator(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
-  await cdp.send("WebAuthn.addVirtualAuthenticator", {
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
     options: {
       protocol: "ctap2",
       transport: "internal",
@@ -92,6 +95,7 @@ async function virtualAuthenticator(page: Page) {
       automaticPresenceSimulation: true,
     },
   });
+  return { cdp, authenticatorId };
 }
 async function pageFetch(
   page: Page,
@@ -122,9 +126,6 @@ async function pageFetch(
   );
 }
 async function pair(page: Page, client: IpcClient, origin: string, candidate: boolean) {
-  await page.waitForSelector('[data-request-id][data-stage="waiting"]', { timeout: 20_000 });
-  const requestId = await page.locator("[data-request-id]").getAttribute("data-request-id");
-  check(requestId, "pair request missing");
   if (candidate) {
     const session = await pageFetch(page, "/api/auth/session");
     check(session.status === 401, "candidate entry authenticated before confirmation");
@@ -144,6 +145,10 @@ async function pair(page: Page, client: IpcClient, origin: string, candidate: bo
       "candidate bootstrap exposed passkey state",
     );
   }
+  await page.getByRole("button", { name: "注册 Passkey", exact: true }).click();
+  await page.waitForSelector('[data-request-id][data-stage="waiting"]', { timeout: 20_000 });
+  const requestId = await page.locator("[data-request-id]").getAttribute("data-request-id");
+  check(requestId, "pair request missing");
   const list = parse(
     z.object({
       requests: z.array(
@@ -160,42 +165,39 @@ async function pair(page: Page, client: IpcClient, origin: string, candidate: bo
   );
   const item = list.requests.find((entry) => entry.requestId === requestId);
   check(item, "pairing request missing from IPC list");
-  const needsConfirmation = item.accessKind === "lan-http" || item.accessKind === "https-candidate";
-  if (needsConfirmation) check(item.clientOrigin === origin, "pairing origin mismatch");
+  check(item.clientOrigin === origin, "pairing origin mismatch");
   const approved = parse(
     z.object({ code: z.string() }),
     await client.request("pairing.approve", {
       requestId,
-      decision: "trust",
-      ...(needsConfirmation
-        ? {
-            accessConfirmation: {
-              origin: item.clientOrigin,
-              accessKind: item.accessKind,
-              bindingRevision: item.bindingRevision,
-            },
-          }
-        : {}),
+      accessConfirmation: {
+        origin: item.clientOrigin,
+        accessKind: item.accessKind,
+        bindingRevision: item.bindingRevision,
+      },
     }),
     "approval response",
   );
   hiddenValues.add(approved.code);
-  await page.getByLabel("配对码").fill(approved.code);
+  const codeInput = page.getByLabel("配对码");
+  await codeInput.waitFor({ state: "visible", timeout: 20_000 });
+  await codeInput.fill(approved.code);
   await page.getByRole("button", { name: "兑换配对码" }).click();
-  await page.getByRole("button", { name: "创建 Passkey" }).click();
-  await page.waitForURL((url) => url.pathname === "/", { timeout: 20_000 });
+  const create = page.getByRole("button", { name: "创建 Passkey", exact: true });
+  await create.waitFor({ state: "visible", timeout: 20_000 });
+  await create.click();
+  await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
   return approved.code;
 }
 async function ensureWorkspace(page: Page, origin: string) {
   await page.goto(origin);
+  const login = page.getByRole("button", { name: "使用 Passkey 登录", exact: true });
   await waitFor(
-    async () =>
-      /\/(?:login|pair)$/.test(new URL(page.url()).pathname) ||
-      (await page.getByTestId("workspace-home").count()) > 0,
-    "auth route did not settle",
+    async () => (await page.getByTestId("workspace-home").count()) > 0 || (await login.count()) > 0,
+    "auth screen did not settle",
   );
-  if (new URL(page.url()).pathname === "/login") {
-    await page.getByRole("button", { name: "使用 Passkey 登录" }).click();
+  if ((await login.count()) > 0) {
+    await login.click();
   }
   await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
 }
@@ -226,6 +228,45 @@ async function businessSocket(page: Page, sessionId: string) {
   );
   check(result, "business websocket did not subscribe");
 }
+async function verifyTerminal(page: Page) {
+  stage = "HTTPS terminal";
+  await page.getByRole("button", { name: "打开终端窗口" }).click();
+  await page
+    .getByRole("dialog", { name: "终端", exact: true })
+    .getByRole("button", { name: "新建终端", exact: true })
+    .click();
+  await page.getByRole("button", { name: "确认创建" }).click();
+  const terminal = page.getByTestId("live-terminal");
+  await terminal.waitFor({ state: "visible", timeout: 15_000 });
+  let terminalId = "";
+  await waitFor(async () => {
+    terminalId = (await terminal.getAttribute("data-terminal-id")) ?? "";
+    return /^term_/.test(terminalId);
+  }, "HTTPS terminal id missing");
+  await waitFor(
+    async () => (await terminal.getAttribute("data-input-state")) === "active",
+    "HTTPS terminal input was not ready",
+  );
+  const textarea = terminal.locator(".xterm-helper-textarea");
+  await textarea.click();
+  await textarea.pressSequentially("printf 'HTTPS_PTY_%s\\n' ok", { delay: 10 });
+  await textarea.press("Enter");
+  await waitFor(
+    async () => ((await terminal.getByRole("log").textContent()) ?? "").includes("HTTPS_PTY_ok"),
+    "HTTPS terminal output missing",
+  );
+  const closeButton = page.getByRole("button", {
+    name: `关闭 Shell ${terminalId.slice(-6)}`,
+    exact: true,
+  });
+  await closeButton.waitFor({ state: "visible", timeout: 10_000 });
+  await closeButton.click();
+  await waitFor(
+    async () => (await page.getByTestId("live-terminal").count()) === 0,
+    "HTTPS terminal was not closed",
+  );
+}
+
 async function verifyMonaco(page: Page) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -289,6 +330,307 @@ function privateIpv4(): string | null {
   return null;
 }
 
+async function runManagementSequence(
+  browser: Browser,
+  load: typeof import("../src/tui/supervisor.js"),
+) {
+  stage = "browser session management preparation";
+  const directory = path.join(root, "management-data");
+  await mkdir(directory);
+  const port = await getFreePort();
+  await writeFile(
+    path.join(directory, "config.json"),
+    `${JSON.stringify({ server: { host: "127.0.0.1", port } }, null, 2)}\n`,
+    { mode: 0o600 },
+  );
+  process.env.LARNESS_DATA_DIR = directory;
+  const runtime = await load.startManagedRuntime({ dev: true, out: () => undefined });
+  const origin = `http://localhost:${port}`;
+  const contextA = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const contextB = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const pageA1 = await contextA.newPage();
+  let client: IpcClient | undefined;
+  interface Tracked {
+    hmr: BrowserSocket[];
+    business: BrowserSocket[];
+    hmrConnected: number;
+  }
+  const track = (page: Page): Tracked => {
+    const state: Tracked = { hmr: [], business: [], hmrConnected: 0 };
+    page.on("websocket", (socket) => {
+      const pathname = new URL(socket.url()).pathname;
+      if (pathname === "/_larness/dev/hmr") {
+        state.hmr.push(socket);
+        socket.on("framereceived", (event) => {
+          try {
+            if (
+              z
+                .object({ type: z.literal("connected") })
+                .safeParse(JSON.parse(String(event.payload))).success
+            )
+              state.hmrConnected += 1;
+          } catch {}
+        });
+      } else if (pathname === "/ws") {
+        state.business.push(socket);
+      }
+    });
+    return state;
+  };
+  try {
+    check(runtime.webUrl === origin, "management browser address changed");
+    client = await connectIpc({ dataDir: directory, client: "management-smoke" });
+    await client.request("init.apply", {});
+    const trackedA1 = track(pageA1);
+    const authenticatorA = await virtualAuthenticator(pageA1);
+    stage = "browser A registration";
+    await pageA1.goto(origin);
+    const pairCode = await pair(pageA1, client, origin, false);
+    hiddenValues.add(pairCode);
+    await waitFor(() => trackedA1.hmrConnected > 0, "browser A HMR missing");
+
+    const exportedCredentials = (
+      await authenticatorA.cdp.send("WebAuthn.getCredentials", {
+        authenticatorId: authenticatorA.authenticatorId,
+      })
+    ).credentials;
+    check(exportedCredentials.length === 1, "browser A credential missing");
+
+    const pageA2 = await contextA.newPage();
+    const trackedA2 = track(pageA2);
+    stage = "same-session second tab";
+    await pageA2.goto(origin);
+    await pageA2.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await waitFor(() => trackedA2.hmrConnected > 0, "browser A second tab HMR missing");
+
+    stage = "browser B login with the same passkey";
+    const pageB = await contextB.newPage();
+    const trackedB = track(pageB);
+    const cdpB = await contextB.newCDPSession(pageB);
+    await cdpB.send("WebAuthn.enable");
+    const { authenticatorId: authenticatorB } = await cdpB.send(
+      "WebAuthn.addVirtualAuthenticator",
+      {
+        options: {
+          protocol: "ctap2",
+          transport: "internal",
+          hasResidentKey: true,
+          hasUserVerification: true,
+          isUserVerified: true,
+          automaticPresenceSimulation: true,
+        },
+      },
+    );
+    for (const credential of exportedCredentials) {
+      await cdpB.send("WebAuthn.addCredential", { authenticatorId: authenticatorB, credential });
+    }
+    await pageB.goto(origin);
+    const loginB = pageB.getByRole("button", { name: "使用 Passkey 登录", exact: true });
+    await loginB.waitFor({ state: "visible", timeout: 20_000 });
+    const requestsBeforeLogin = (
+      (await client.request("pairing.list", { status: "pending" })) as {
+        requests: unknown[];
+      }
+    ).requests.length;
+    await loginB.click();
+    await pageB.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await waitFor(() => trackedB.hmrConnected > 0, "browser B HMR missing");
+    check(
+      (
+        (await client.request("pairing.list", { status: "pending" })) as {
+          requests: unknown[];
+        }
+      ).requests.length === requestsBeforeLogin,
+      "browser B login created a registration request",
+    );
+
+    const workspaceSession = parse(
+      z.object({ id: z.string() }),
+      await api(pageB, origin, "/api/sessions", { title: "Browser session management" }),
+      "management workspace session",
+    );
+    await businessSocket(pageA1, workspaceSession.id);
+    await businessSocket(pageA2, workspaceSession.id);
+    await businessSocket(pageB, workspaceSession.id);
+
+    const sessionA = parse(
+      z.object({ clientSessionId: z.string() }),
+      await api(pageA1, origin, "/api/auth/session"),
+      "browser A session",
+    );
+    const sessionB = parse(
+      z.object({ clientSessionId: z.string() }),
+      await api(pageB, origin, "/api/auth/session"),
+      "browser B session",
+    );
+    check(sessionA.clientSessionId !== sessionB.clientSessionId, "browsers shared a session");
+
+    const listState = async () => {
+      check(client, "management IPC client missing");
+      return parse(
+        z.object({
+          sessions: z.array(
+            z.object({
+              id: z.string(),
+              origin: z.string().nullable(),
+              browser: z.string().nullable(),
+              system: z.string().nullable(),
+              credentialId: z.string().nullable(),
+              status: z.string(),
+            }),
+          ),
+        }),
+        await client.request("sessions.list"),
+        "sessions list",
+      );
+    };
+    const deviceState = async () => {
+      check(client, "management IPC client missing");
+      return parse(
+        z.object({
+          devices: z.array(
+            z.object({
+              id: z.string(),
+              credentials: z.array(
+                z.object({
+                  id: z.string(),
+                  rpId: z.string().nullable(),
+                  activeSessionCount: z.number(),
+                  revokedAt: z.number().nullable(),
+                }),
+              ),
+            }),
+          ),
+        }),
+        await client.request("devices.list"),
+        "devices list",
+      );
+    };
+    const initialDevices = await deviceState();
+    check(initialDevices.devices.length === 1, "expected one registration record");
+    const device = initialDevices.devices[0];
+    const credential = device?.credentials[0];
+    const initialSessions = await listState();
+    check(initialSessions.sessions.length === 2, "expected two active browser sessions");
+    check(
+      initialSessions.sessions.every(
+        (item) =>
+          item.origin === origin &&
+          /^Chrome \d+$/.test(item.browser ?? "") &&
+          item.system === "macOS" &&
+          item.credentialId === credential?.id &&
+          item.status === "active",
+      ),
+      "session listing did not report origin/browser/credential",
+    );
+    check(
+      device !== undefined &&
+        credential !== undefined &&
+        credential.rpId === "localhost" &&
+        credential.activeSessionCount === 2,
+      "device listing session count mismatch",
+    );
+
+    stage = "TUI session kick for browser A";
+    await client.request("sessions.revoke", { sessionId: sessionA.clientSessionId });
+    await waitFor(
+      async () =>
+        (await pageFetch(pageA1, "/api/auth/session")).status === 401 &&
+        (await pageFetch(pageA2, "/api/auth/session")).status === 401,
+      "kicked browser A still authenticates",
+    );
+    await waitFor(
+      async () =>
+        (await pageA1.evaluate<boolean>(
+          "!window.unifiedBusiness || window.unifiedBusiness.readyState===WebSocket.CLOSED",
+        )) &&
+        (await pageA2.evaluate<boolean>(
+          "!window.unifiedBusiness || window.unifiedBusiness.readyState===WebSocket.CLOSED",
+        )),
+      "kicked browser A WS did not close",
+    );
+    await waitFor(
+      () =>
+        trackedA1.hmr.length > 0 &&
+        trackedA1.hmr.every((socket) => socket.isClosed()) &&
+        trackedA2.hmr.length > 0 &&
+        trackedA2.hmr.every((socket) => socket.isClosed()),
+      "kicked browser A HMR did not close",
+    );
+    check(
+      (await pageFetch(pageB, "/api/auth/session")).ok &&
+        (await pageB.evaluate<boolean>(
+          "window.unifiedBusiness && window.unifiedBusiness.readyState===WebSocket.OPEN",
+        )) &&
+        trackedB.hmr.some((socket) => !socket.isClosed()),
+      "kicking browser A affected browser B",
+    );
+    const afterKick = await listState();
+    check(
+      afterKick.sessions.length === 1 && afterKick.sessions[0]?.id === sessionB.clientSessionId,
+      "kicked session remained in list or browser B disappeared",
+    );
+    check(
+      (await deviceState()).devices[0]?.credentials[0]?.activeSessionCount === 1,
+      "device active session count did not update after kick",
+    );
+
+    stage = "browser A re-login with the existing passkey";
+    await pageA1.goto(origin);
+    const relogin = pageA1.getByRole("button", { name: "使用 Passkey 登录", exact: true });
+    await relogin.waitFor({ state: "visible", timeout: 20_000 });
+    await relogin.click();
+    await pageA1.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    const reloggedSession = parse(
+      z.object({ clientSessionId: z.string() }),
+      await api(pageA1, origin, "/api/auth/session"),
+      "relogged browser A session",
+    );
+    check(
+      reloggedSession.clientSessionId !== sessionA.clientSessionId,
+      "browser A re-login reused the revoked session",
+    );
+    const afterRelogin = await listState();
+    check(afterRelogin.sessions.length === 2, "expected two active sessions after re-login");
+    check((await deviceState()).devices[0]?.credentials.length === 1, "re-login added a key");
+
+    stage = "TUI passkey revoke for both browsers";
+    await client.request("devices.revoke", {
+      deviceId: device.id,
+      credentialId: credential.id,
+    });
+    await waitFor(
+      async () =>
+        (await pageFetch(pageA1, "/api/auth/session")).status === 401 &&
+        (await pageFetch(pageB, "/api/auth/session")).status === 401,
+      "revoked passkey sessions still authenticate",
+    );
+    check((await listState()).sessions.length === 0, "revoked passkey left active sessions");
+    const revokedDevices = await deviceState();
+    check(
+      revokedDevices.devices[0]?.credentials[0]?.revokedAt !== null &&
+        revokedDevices.devices[0]?.credentials[0]?.activeSessionCount === 0,
+      "revoked passkey state mismatch",
+    );
+    await pageB.goto(origin);
+    await pageB
+      .getByRole("button", { name: "注册 Passkey", exact: true })
+      .waitFor({ state: "visible", timeout: 20_000 });
+    await pageA1.goto(origin);
+    await pageA1
+      .getByRole("button", { name: "注册 Passkey", exact: true })
+      .waitFor({ state: "visible", timeout: 20_000 });
+    console.log(
+      "PASS browser management: two contexts share one passkey, TUI kick closes only A tabs, re-login keeps key count, revoke passkey ends all",
+    );
+  } finally {
+    client?.close();
+    await contextA.close();
+    await contextB.close();
+    await runtime.stop();
+  }
+}
+
 async function runLanSequence(browser: Browser, load: typeof import("../src/tui/supervisor.js")) {
   stage = "LAN browser preparation";
   const lanAddress = privateIpv4();
@@ -298,8 +640,6 @@ async function runLanSequence(browser: Browser, load: typeof import("../src/tui/
   }
   const directory = path.join(root, "lan-data");
   await mkdir(directory);
-  const projectDir = path.join(root, "lan-project");
-  await mkdir(projectDir);
   const port = await getFreePort();
   await writeFile(
     path.join(directory, "config.json"),
@@ -312,113 +652,36 @@ async function runLanSequence(browser: Browser, load: typeof import("../src/tui/
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   const errors: string[] = [];
-  const socketOrigins: string[] = [];
-  let socketFrames = 0;
   let client: IpcClient | undefined;
   page.on("pageerror", (error) => errors.push(error.message));
-  page.on("websocket", (socket) => {
-    const url = new URL(socket.url());
-    if (url.pathname !== "/ws") return;
-    socketOrigins.push(url.origin);
-    socket.on("framereceived", () => {
-      socketFrames += 1;
-    });
-  });
   try {
     check(runtime.webUrl === `http://localhost:${port}`, "LAN browser address changed");
     client = await connectIpc({ dataDir: directory, client: "lan-smoke" });
     await client.request("init.apply", {});
-    stage = "LAN non-secure pairing";
+    stage = "LAN notice only";
     await page.goto(origin);
-    await page.waitForSelector('[data-request-id][data-stage="waiting"]', { timeout: 20_000 });
+    await page.getByRole("heading", { name: "需要 HTTPS 域名" }).waitFor({
+      state: "visible",
+      timeout: 20_000,
+    });
     check(
       (await page.evaluate<boolean>("window.isSecureContext")) === false,
       "LAN private IP unexpectedly counted as a secure context",
     );
     check(
-      (await page.evaluate<boolean>('typeof crypto.randomUUID === "function"')) === false,
-      "insecure LAN context unexpectedly exposes crypto.randomUUID",
+      (await page.getByText(/局域网明文 HTTP 连接/).count()) > 0,
+      "LAN HTTPS notice text missing",
     );
+    check((await page.locator("[data-request-id]").count()) === 0, "LAN notice created a request");
     check(
-      (await page.evaluate<boolean>('typeof navigator.clipboard?.writeText === "function"')) ===
-        false,
-      "insecure LAN context unexpectedly exposes the Clipboard API",
-    );
-    const requestId = await page.locator("[data-request-id]").getAttribute("data-request-id");
-    check(requestId, "LAN pair request missing");
-    const list = parse(
-      z.object({
-        requests: z.array(
-          z.object({
-            requestId: z.string(),
-            clientOrigin: z.string(),
-            accessKind: z.string(),
-            bindingRevision: z.number(),
-            currentExternalOrigin: z.string().nullable(),
-            trustAvailable: z.boolean(),
-          }),
-        ),
-      }),
-      await client.request("pairing.list", { status: "pending" }),
-      "LAN pairing list",
-    );
-    const item = list.requests.find((entry) => entry.requestId === requestId);
-    check(item, "LAN pairing request missing from IPC list");
-    check(
-      item.clientOrigin === origin &&
-        item.accessKind === "lan-http" &&
-        item.trustAvailable === false &&
-        item.currentExternalOrigin === null,
-      "LAN pairing metadata mismatch",
-    );
-    let missingConfirmationRejected = false;
-    try {
-      await client.request("pairing.approve", { requestId, decision: "allow_once" });
-    } catch (error) {
-      missingConfirmationRejected = (error as { code?: string }).code === "FORBIDDEN";
-    }
-    check(missingConfirmationRejected, "LAN approval without confirmation was accepted");
-    let trustRejected = false;
-    try {
-      await client.request("pairing.approve", {
-        requestId,
-        decision: "trust",
-        accessConfirmation: {
-          origin,
-          accessKind: "lan-http",
-          bindingRevision: item.bindingRevision,
-        },
-      });
-    } catch (error) {
-      trustRejected = (error as { code?: string }).code === "FORBIDDEN";
-    }
-    check(trustRejected, "LAN persistent trust was accepted");
-    const approved = parse(
-      z.object({ code: z.string() }),
-      await client.request("pairing.approve", {
-        requestId,
-        decision: "allow_once",
-        accessConfirmation: {
-          origin,
-          accessKind: "lan-http",
-          bindingRevision: item.bindingRevision,
-        },
-      }),
-      "LAN approval response",
-    );
-    hiddenValues.add(approved.code);
-    await page.getByLabel("配对码").fill(approved.code);
-    await page.getByRole("button", { name: "兑换配对码" }).click();
-    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
-    const cookies = await context.cookies(origin);
-    const sessionCookie = cookies.find((cookie) => cookie.name === "larness_session");
-    check(
-      sessionCookie !== undefined && sessionCookie.secure === false,
-      "LAN HTTP session cookie must not be Secure",
+      (await page.getByRole("button", { name: /注册 Passkey|使用 Passkey 登录/ }).count()) === 0,
+      "LAN notice exposed registration or login actions",
     );
     const bootstrap = parse(
       z.object({
         auth: z.object({
+          authenticated: z.boolean(),
+          pairingEnabled: z.boolean(),
           passkeyEnabled: z.boolean(),
           passkeyRegistered: z.boolean(),
           passkeyOrigin: z.string(),
@@ -428,116 +691,80 @@ async function runLanSequence(browser: Browser, load: typeof import("../src/tui/
       "LAN bootstrap response",
     );
     check(
-      bootstrap.auth.passkeyEnabled === false &&
+      bootstrap.auth.authenticated === false &&
+        bootstrap.auth.pairingEnabled === false &&
+        bootstrap.auth.passkeyEnabled === false &&
         bootstrap.auth.passkeyRegistered === false &&
         bootstrap.auth.passkeyOrigin === origin,
-      "LAN bootstrap exposed Passkey capability",
+      "LAN bootstrap exposed capabilities or a different origin",
     );
+    const pairingAttempt = await pageFetch(page, "/api/pairing/requests", {
+      method: "POST",
+      origin,
+      body: { clientLabel: "LAN reject" },
+    });
+    check(pairingAttempt.status === 403, "LAN pairing request was not rejected");
     const passkeyAttempt = await pageFetch(page, "/api/webauthn/authentication/options", {
       method: "POST",
       origin,
     });
     check(passkeyAttempt.status === 403, "LAN Passkey request was not rejected");
+    const workspaceAttempt = await pageFetch(page, "/api/projects");
+    check(workspaceAttempt.status === 403, "LAN workspace API was not rejected");
+    const sessionAttempt = await pageFetch(page, "/api/auth/session");
+    check(
+      sessionAttempt.status === 401 || sessionAttempt.status === 403,
+      "LAN session endpoint unexpectedly succeeded",
+    );
+    const wsRejected = await page.evaluate<boolean, string>(
+      (url) =>
+        new Promise((resolve) => {
+          const socket = new WebSocket(url);
+          socket.onopen = () => {
+            socket.close();
+            resolve(false);
+          };
+          socket.onerror = () => resolve(true);
+          setTimeout(() => resolve(false), 5_000);
+        }),
+      `ws://${lanAddress}:${port}/ws`,
+    );
+    check(wsRejected, "LAN WebSocket upgrade was not rejected");
+    const listed = parse(
+      z.object({ requests: z.array(z.object({ requestId: z.string() })) }),
+      await client.request("pairing.list", { status: "pending" }),
+      "LAN pairing list",
+    );
+    check(listed.requests.length === 0, "LAN created a pairing request");
+    const sessions = parse(
+      z.object({ sessions: z.array(z.object({ id: z.string() })) }),
+      await client.request("sessions.list"),
+      "LAN session list",
+    );
+    check(sessions.sessions.length === 0, "LAN created a browser session");
     const status = parse(
-      z.object({ externalOrigin: z.string().nullable(), bindingRevision: z.number() }),
+      z.object({
+        accessOrigins: z.array(
+          z.object({ origin: z.string(), enabled: z.boolean(), bindingRevision: z.number() }),
+        ),
+        sessions: z.object({ online: z.number(), pendingPairings: z.number() }),
+      }),
       await client.request("system.status"),
       "LAN status response",
     );
     check(
-      status.externalOrigin === null && status.bindingRevision === 0,
-      "LAN pairing changed the external binding",
-    );
-
-    stage = "LAN workspace and realtime";
-    await page.getByRole("button", { name: "添加项目", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "添加项目" });
-    await dialog.getByLabel("项目目录").fill(projectDir);
-    await dialog.getByRole("button", { name: "添加项目", exact: true }).click();
-    await dialog.waitFor({ state: "hidden", timeout: 15_000 });
-    const projectName = path.basename(projectDir);
-    const sessionButton = page.getByRole("button", { name: `在 ${projectName} 中新建会话` });
-    await sessionButton.waitFor({ state: "visible", timeout: 15_000 });
-    await sessionButton.click();
-    await page.getByLabel("对话输入").waitFor({ state: "visible", timeout: 15_000 });
-    const projects = parse(
-      z.object({
-        projects: z.array(z.object({ id: z.string(), name: z.string() })),
-      }),
-      await api(page, origin, "/api/projects"),
-      "LAN projects response",
-    );
-    const project =
-      projects.projects.find((entry) => entry.name === projectName) ?? projects.projects[0];
-    check(project, "LAN project missing after UI creation");
-    const session = parse(
-      z.object({ id: z.string() }),
-      await api(page, origin, "/api/sessions", { projectId: project.id, title: "LAN realtime" }),
-      "LAN session response",
-    );
-    const subscribed = await page.evaluate<boolean>(
-      `new Promise((resolve) => { const socket = new WebSocket(location.origin.replace(/^http/,"ws")+"/ws"); window.lanSocket = socket; window.lanEvents = []; socket.onmessage = event => { const message = JSON.parse(event.data); window.lanEvents.push(message); if (message.kind === "hello") socket.send(JSON.stringify({ type: "subscribe", subscriptions: [{ topic: "agent", resourceId: ${JSON.stringify(session.id)} }] })); if (message.kind === "subscribed") resolve(true); }; socket.onerror = () => resolve(false); setTimeout(() => resolve(false), 10000); })`,
-    );
-    check(subscribed, "LAN business WebSocket did not subscribe");
-    const framesBeforeTurn = socketFrames;
-    const eventsBeforeTurn = await page.evaluate<number>("window.lanEvents.length");
-    const turn = await api(page, origin, `/api/sessions/${session.id}/turns`, {
-      input: "LAN realtime check",
-    });
-    check(
-      typeof turn === "object" && turn !== null && "turnId" in turn,
-      "LAN turn response missing turnId",
-    );
-    await waitFor(
-      async () =>
-        socketFrames > framesBeforeTurn ||
-        (await page.evaluate<number>("window.lanEvents.length")) > eventsBeforeTurn,
-      "LAN realtime event missing after sending message",
-    );
-    if (recordDirectory) {
-      await mkdir(recordDirectory, { recursive: true });
-      await page.screenshot({ path: path.join(recordDirectory, "lan-1-ui.png") });
-    }
-
-    stage = "LAN terminal";
-    await page.getByRole("button", { name: "打开终端窗口" }).click();
-    await page
-      .getByRole("dialog", { name: "终端", exact: true })
-      .getByRole("button", { name: "新建终端", exact: true })
-      .click();
-    await page.getByRole("button", { name: "确认创建" }).click();
-    const terminal = page.getByTestId("live-terminal");
-    await terminal.waitFor({ state: "visible", timeout: 15_000 });
-    let terminalId = "";
-    await waitFor(async () => {
-      terminalId = (await terminal.getAttribute("data-terminal-id")) ?? "";
-      return /^term_/.test(terminalId);
-    }, "LAN terminal id missing");
-    await terminal
-      .locator(".xterm-helper-textarea")
-      .pressSequentially("printf 'LAN_PTY_%s\\n' ok", { delay: 10 });
-    await terminal.locator(".xterm-helper-textarea").press("Enter");
-    await waitFor(
-      async () => ((await terminal.getByRole("log").textContent()) ?? "").includes("LAN_PTY_ok"),
-      "LAN terminal output missing",
-    );
-    const closeButton = page.getByRole("button", {
-      name: `关闭 Shell ${terminalId.slice(-6)}`,
-      exact: true,
-    });
-    await closeButton.waitFor({ state: "visible", timeout: 10_000 });
-    await closeButton.click();
-    await waitFor(
-      async () => (await page.getByTestId("live-terminal").count()) === 0,
-      "LAN terminal was not closed",
-    );
-    check(
-      socketOrigins.length > 0 &&
-        socketOrigins.every((value) => value === origin.replace(/^http/, "ws")),
-      "LAN browser connected to an unexpected WebSocket origin",
+      status.accessOrigins.length === 0 &&
+        status.sessions.online === 0 &&
+        status.sessions.pendingPairings === 0,
+      "LAN registration changed persisted access state",
     );
     check(errors.length === 0, "LAN browser reported page errors");
+    if (recordDirectory) {
+      await mkdir(recordDirectory, { recursive: true });
+      await page.screenshot({ path: path.join(recordDirectory, "lan-reject.png") });
+    }
     console.log(
-      "PASS LAN HTTP real browser: non-secure pairing, allow_once REST/WS/turn/terminal, trust and Passkey rejected",
+      "PASS LAN HTTP real browser: notice only, pairing/Passkey/session/workspace/WS rejected",
     );
   } finally {
     client?.close();
@@ -729,8 +956,9 @@ async function runSequence(
       check(auth.deviceId === deviceId, "trusted device changed");
       if (index > 0) {
         await page.getByTestId("logout-button").click();
-        await page.waitForURL((url) => url.pathname === "/login");
-        await page.getByRole("button", { name: "使用 Passkey 登录" }).click();
+        const login = page.getByRole("button", { name: "使用 Passkey 登录", exact: true });
+        await login.waitFor({ state: "visible", timeout: 20_000 });
+        await login.click();
         await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
       }
       const projects = parse(
@@ -780,6 +1008,7 @@ async function runSequence(
         );
       }
       await businessSocket(page, sessionId);
+      if (tls && index === 0) await verifyTerminal(page);
       if (dev) {
         await waitFor(() => hmrConnected, "HMR connection missing");
         stage = "Monaco worker";
@@ -831,7 +1060,22 @@ async function runSequence(
         stage = "real revocation";
         const activeHmr = lastHmr;
         check(activeHmr, "active HMR missing");
-        await client.request("devices.revoke", { deviceId });
+        const devices = parse(
+          z.object({
+            devices: z.array(
+              z.object({
+                id: z.string(),
+                credentials: z.array(z.object({ id: z.string() })),
+              }),
+            ),
+          }),
+          await client.request("devices.list"),
+          "devices list",
+        );
+        const credentialRecordId = devices.devices.find((entry) => entry.id === deviceId)
+          ?.credentials[0]?.id;
+        check(credentialRecordId, "device credential record missing");
+        await client.request("devices.revoke", { deviceId, credentialId: credentialRecordId });
         await waitFor(() => activeHmr.isClosed(), "revocation did not close HMR");
         await waitFor(
           async () =>
@@ -926,6 +1170,7 @@ register("data:text/javascript,"+encodeURIComponent('export async function resol
     ],
   });
   await runSequence(browser, supervisor, dataDir, `http://localhost:${port}`);
+  await runManagementSequence(browser, supervisor);
   await runLanSequence(browser, supervisor);
   stage = "HTTPS fixture";
   const tlsServerPort = await getFreePort();
