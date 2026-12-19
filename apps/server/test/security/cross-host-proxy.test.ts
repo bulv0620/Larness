@@ -289,6 +289,99 @@ describe("cross-host management proxy request chains", () => {
     });
   });
 
+  it("rejects explicit conflicting Origin on HTTPS proxy GET, HEAD and navigation while keeping optional-Origin reads", async () => {
+    await withTempDir(async (dir) => {
+      const ctx = await startCrossHost(dir);
+      if (ctx === null) return;
+      const { address, port, running, client } = ctx;
+      try {
+        const registered = await registerOrigin({ address, port, origin: A, client });
+        const cookie = authCookie(registered.sessionCookie);
+        const targets = [
+          { name: "cross-host", host: address },
+          { name: "same-host", host: "127.0.0.1" },
+        ] as const;
+
+        for (const { name, host } of targets) {
+          const headers = proxyHeaders(A, { cookie });
+          const withoutOrigin = Object.fromEntries(
+            Object.entries(headers).filter(([key]) => key !== "origin"),
+          );
+
+          const noOrigin = await httpCall(host, port, {
+            path: "/api/projects",
+            headers: withoutOrigin,
+          });
+          expect(noOrigin.statusCode, `${name} GET no Origin`).toBe(200);
+          expect(noOrigin.json()).toMatchObject({ projects: expect.any(Array) });
+
+          const matching = await httpCall(host, port, {
+            path: "/api/projects",
+            headers,
+          });
+          expect(matching.statusCode, `${name} GET matching Origin`).toBe(200);
+          expect(matching.json()).toMatchObject({ projects: expect.any(Array) });
+
+          const noOriginHead = await httpCall(host, port, {
+            method: "HEAD",
+            path: "/api/projects",
+            headers: withoutOrigin,
+          });
+          expect(noOriginHead.statusCode, `${name} HEAD no Origin`).toBe(200);
+          const matchingHead = await httpCall(host, port, {
+            method: "HEAD",
+            path: "/api/projects",
+            headers,
+          });
+          expect(matchingHead.statusCode, `${name} HEAD matching Origin`).toBe(200);
+
+          for (const method of ["GET", "HEAD"] as const) {
+            const requestId = `a9-${name}-${method.toLowerCase()}-conflict`;
+            const conflict = await httpCall(host, port, {
+              method,
+              path: "/api/projects",
+              headers: { ...headers, origin: B, "x-request-id": requestId },
+            });
+            expect(conflict.statusCode, `${name} ${method} conflicting Origin`).toBe(403);
+            expect(conflict.headers["x-request-id"]).toBe(requestId);
+            if (method === "GET") {
+              expect(conflict.json()).toMatchObject({
+                error: { code: "ORIGIN_INVALID", requestId },
+              });
+            } else {
+              expect(conflict.body).toBe("");
+            }
+            const audit = listRecentAudit(running.db, 200).find(
+              (row) =>
+                row.action === "security.access_denied" &&
+                row.detailsJson.includes(`"requestId":"${requestId}"`),
+            );
+            expect(audit?.detailsJson).toContain('"code":"ORIGIN_INVALID"');
+            expect(audit?.detailsJson).toContain('"reason":"origin_invalid"');
+            expect(audit?.detailsJson).toContain(`"method":"${method}"`);
+          }
+
+          const navConflictId = `a9-${name}-navigation-conflict`;
+          const navConflict = await httpCall(host, port, {
+            path: "/",
+            headers: { ...headers, origin: B, "x-request-id": navConflictId },
+          });
+          expect(navConflict.statusCode, `${name} navigation conflicting Origin`).toBe(403);
+          expect(navConflict.json()).toMatchObject({
+            error: { code: "ORIGIN_INVALID", requestId: navConflictId },
+          });
+        }
+
+        const serializedAudit = JSON.stringify(listRecentAudit(running.db, 300));
+        expect(serializedAudit).not.toContain(registered.sessionCookie);
+        expect(serializedAudit).not.toContain(B);
+      } finally {
+        client.close();
+        await running.shutdown("test");
+      }
+    });
+  });
+
   it("enforces session, CSRF, Origin, loopback-only and WebSocket boundaries and clears cookies on logout", async () => {
     await withTempDir(async (dir) => {
       const ctx = await startCrossHost(dir);

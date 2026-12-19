@@ -307,6 +307,7 @@ function checkOrigin(
   rawOrigin: string | string[] | null | undefined,
   expectedOrigin: string,
   requireOrigin: boolean,
+  exactWhenPresent = false,
 ): OriginCheck {
   if (rawOrigin === undefined || rawOrigin === null) {
     return { ok: !requireOrigin, matches: null, requestOrigin: null };
@@ -329,7 +330,7 @@ function checkOrigin(
   }
   const matches = normalized === expectedOrigin;
   return {
-    ok: matches || !requireOrigin,
+    ok: matches || (!requireOrigin && !exactWhenPresent),
     matches,
     requestOrigin: rawOrigin,
   };
@@ -620,7 +621,7 @@ export function classifyAccess(input: AccessInput): EntryDecision {
       : isDisabled
         ? "https-disabled"
         : "https-candidate";
-    const originCheck = checkOrigin(originRaw, expectedOrigin, requireOrigin);
+    const originCheck = checkOrigin(originRaw, expectedOrigin, requireOrigin, true);
     if (!originCheck.ok) {
       return withPeer(
         deny("origin_invalid", {

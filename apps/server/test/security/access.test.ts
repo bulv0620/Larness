@@ -760,17 +760,55 @@ describe("HTTPS reverse proxy entries", () => {
     ).toMatchObject({ allowed: false, kind: null, reason: "host_not_allowed" });
   });
 
-  it("requires exact Origin on writes and allows GET navigation without Origin", () => {
-    const getNoOrigin = classifyAccess({
-      ...CROSS_HOST,
-      method: "GET",
-      originHeader: undefined,
-    });
-    expect(getNoOrigin).toMatchObject({
-      allowed: true,
-      kind: "https-candidate",
-      originMatches: null,
-    });
+  it("requires exact Origin when present and allows GET/HEAD navigation without Origin", () => {
+    for (const method of ["GET", "HEAD"]) {
+      for (const entry of [CROSS_HOST, PROXY]) {
+        expect(
+          classifyAccess({
+            ...entry,
+            method,
+            originHeader: undefined,
+            headers: { "x-forwarded-proto": "https", "x-forwarded-for": "203.0.113.50" },
+          }),
+        ).toMatchObject({ allowed: true, reason: null, originMatches: null });
+        expect(
+          classifyAccess({
+            ...entry,
+            method,
+            originHeader: "https://agent.example.test",
+            headers: { "x-forwarded-proto": "https", "x-forwarded-for": "203.0.113.50" },
+          }),
+        ).toMatchObject({ allowed: true, reason: null, originMatches: true });
+        expect(
+          classifyAccess({
+            ...entry,
+            method,
+            originHeader: "https://other.example.test",
+            headers: { "x-forwarded-proto": "https", "x-forwarded-for": "203.0.113.50" },
+          }),
+        ).toMatchObject({
+          allowed: false,
+          reason: "origin_invalid",
+          originMatches: false,
+          requestOrigin: "https://other.example.test",
+        });
+        expect(
+          classifyAccess({
+            ...entry,
+            method,
+            originHeader: "https://other.example.test",
+            confirmedExternalOrigins: ["https://agent.example.test"],
+            headers: { "x-forwarded-proto": "https", "x-forwarded-for": "203.0.113.50" },
+          }),
+        ).toMatchObject({
+          allowed: false,
+          kind: "https",
+          reason: "origin_invalid",
+          originMatches: false,
+        });
+      }
+    }
+
     expect(
       classifyAccess({
         ...CROSS_HOST,
@@ -779,20 +817,6 @@ describe("HTTPS reverse proxy entries", () => {
         requireOrigin: true,
       }),
     ).toMatchObject({ allowed: false, reason: "origin_invalid" });
-    expect(
-      classifyAccess({
-        ...CROSS_HOST,
-        method: "GET",
-        originHeader: "https://agent.example.test",
-      }),
-    ).toMatchObject({ allowed: true, originMatches: true });
-    expect(
-      classifyAccess({
-        ...CROSS_HOST,
-        method: "GET",
-        originHeader: "https://other.example.test",
-      }),
-    ).toMatchObject({ allowed: true, originMatches: false });
 
     expect(
       classifyAccess({ ...CROSS_HOST, method: "POST", originHeader: undefined }),

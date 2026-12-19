@@ -8,7 +8,7 @@
 | PRX-2 | 验证注册、登录、REST 与长连接 | PRX-1 | `done` |
 | PRX-3 | 复现异机 Caddy 与容器访问 | PRX-2 | `done` |
 | PRX-4 | 同步部署文档并交接验收 | PRX-3 | `done` |
-| PRX-5 | 拒绝 HTTPS 反代入口显式冲突的 Origin 并重新交接 | PRX-4 | `todo` |
+| PRX-5 | 拒绝 HTTPS 反代入口显式冲突的 Origin 并重新交接 | PRX-4 | `done` |
 
 ## PRX-1
 
@@ -45,9 +45,16 @@
 
 预计 0.5 天，修复[首轮独立验收](acceptance.md#首轮独立验收)发现的 A9 偏差。保持原[反代入口契约](../../docs/contracts/reverse-proxy.md)和[REST 契约](../../docs/contracts/rest-api.md)。
 
-- [ ] 先为外部 HTTPS 入口补回归测试。在同一有效会话下，GET /api/projects 未带 Origin 或携带匹配值均应成功，显式携带其他来源须返回 403 ORIGIN_INVALID 并有可关联的脱敏审计。修正 apps/server/test/security/access.test.ts 里把反代 GET 来源冲突判为允许的断言，覆盖导航和 HEAD。
-- [ ] 在统一入口处理显式冲突。同机和异机反代一致。保留无 Origin 导航、合法读取、写操作及 WS/HMR 强制验证的规则。不要改动 151 的 localhost 直连下载场景或增加配置。
-- [ ] 复跑定向测试及下方门禁，记录实际结果，交回新候选独立复验。若宿主无私网 IPv4，明确列出跳过的非回环测试，不把提前返回计作实测。
+- [x] 先为外部 HTTPS 入口补回归测试。在同一有效会话下，GET /api/projects 未带 Origin 或携带匹配值均应成功，显式携带其他来源须返回 403 ORIGIN_INVALID 并有可关联的脱敏审计。修正 apps/server/test/security/access.test.ts 里把反代 GET 来源冲突判为允许的断言，覆盖导航和 HEAD。
+- [x] 在统一入口处理显式冲突。同机和异机反代一致。保留无 Origin 导航、合法读取、写操作及 WS/HMR 强制验证的规则。不要改动 151 的 localhost 直连下载场景或增加配置。
+- [x] 复跑定向测试及下方门禁，记录实际结果，交回新候选独立复验。若宿主无私网 IPv4，明确列出跳过的非回环测试，不把提前返回计作实测。
+
+### PRX-5 拒绝 HTTPS 反代入口显式冲突的 Origin
+
+- 红：`pnpm --filter @larness/server exec vitest run test/security/access.test.ts test/security/cross-host-proxy.test.ts` 2 项失败 / 70 通过（共 72），失败原因均为反代入口放行显式冲突的 Origin：`access.test.ts` 中 GET / HEAD 携带其他来源被 `classifyAccess` 判为 `allowed: true, reason: null`；真实非回环会话下交叉 / 同机反代 `GET /api/projects` 冲突来源返回 200 而非 403 `ORIGIN_INVALID`。
+- 修复：`apps/server/src/security/access.ts` 的 `checkOrigin` 增加「有 Origin 时必须精确匹配」模式，仅在转发 HTTPS 反代路径（同机与异机共用）启用；无 Origin 的 GET / HEAD 导航与合法读取仍沿用原授权，写操作与 WS/HMR 的 `requireOrigin` 规则不变；151 的 localhost 直连下载场景未改动，无配置、监听、接口或数据库变更。`access.test.ts` 移除允许冲突的旧断言，补同机 / 异机反代 GET、HEAD、导航、匹配与无 Origin 正例及写操作反例；`cross-host-proxy.test.ts` 新增真实非回环 / 同机反代会话回归：GET / HEAD 无 Origin 与匹配来源 200、冲突来源 403 `ORIGIN_INVALID`、GET / HEAD / 导航均拒绝并写按 `requestId` 可关联的脱敏 `security.access_denied`（`code/reason/method/requestId`，审计不含 Cookie 或冲突 Origin）。
+- 绿：定向 72/72；三组 Server 专项 21 文件 / 143、25 文件 / 219、8 文件 / 23 全部通过；`pnpm check` 退出码 0（biome 927 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 234 文件（229 通过 + 5 跳过）/ 1383 通过 + 15 跳过，较 PRX-4 新增 1 项集成用例）；`pnpm build` 退出码 0；`test:smoke:init` 2 行 PASS；`test:smoke:unified` 11 行 PASS（含非回环跨主机 `peer=non-loopback-ipv4 local=non-loopback-ipv4`）；`test:tui:pty` 19 场景 PASS；`test:e2e:auth` 23 passed（4.3m，首跑通过）；`test:e2e:prod` 23 passed（2.8m，首跑通过）；`test:caddy` 首次因 Docker 守护进程未运行退出 1，启动本机 Docker Desktop 28.5.1 后原命令复跑 3 行 PASS + `CLEANUP cross-host caddy resources removed`（真实 Caddy 容器 / Linux 非回环后端流程）。
+- 环境与未测：macOS arm64，Node v24.22.2，pnpm 10.34.9；宿主存在私网 IPv4，跨主机 / 非回环测试实际执行未跳过（`cross-host-proxy.test.ts`、`smoke-unified` 与 `test:caddy` 均有非回环连接证据）。未用两台物理机、公网域名 / 证书、0.8.0 旧二进制、Windows / Ubuntu / nginx 执行。PRX-1 偏差说明中「合法 GET 带不匹配 Origin 仍放行」的口径由本任务纠正，仅保留 151 localhost 直连行为。
 
 ## 串行验收命令
 
@@ -76,7 +83,7 @@ pnpm test:caddy
 - 红：新增 / 改写 `test/security/access.test.ts` 与 `guard.test.ts` 后 `vitest run test/security/access.test.ts test/security/guard.test.ts` 共 36 项失败：合法异机 / 容器 / IPv6 请求返回 `proxy_untrusted` 而非候选条目；缺少本机 socket 地址被归为 `proxy_untrusted`；转发路径对 IP Host 仍返回无能力的 `https-candidate`；`peerAddress` 与 `rateLimitAddress` 缺失；伪造本机转发头的拒绝码仍为 `HTTPS_REQUIRED`；真实非回环 HTTP 连接下 bootstrap 被拒为 403。
 - 绿：`access.test.ts + guard.test.ts` 75/75；PRX-1 前两组定向命令 `test/config.test.ts test/init test/tui test/ipc` 21 文件 / 143 项通过，`test/security test/db test/auth test/pairing test/webauthn` 24 文件 / 212 项通过；`pnpm check` 退出码 0（biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件 / 1375 通过 + 15 跳过）。全量首轮曾遇既有 `test/resources/m2-poc.test.ts` native watcher 超时，单文件 4/4 通过后复跑整仓通过。
 - 实现：`classifyAccess` 在验证真实 `remoteAddress` / `localAddress` 与外部非 IP 域名 Host 后统一解释 `X-Forwarded-Proto: https` 与可选 `X-Forwarded-Host/Port/For`、`X-Real-IP`、`Forwarded`；拒绝 localhost / 裸 IP Host、缺失或非法 socket、缺失 / 矛盾 / 重复 / 链式转发头；保留同机回环正例、私网 / 公网回环规则、端口隔离与默认 443 规范化。`EntryDecision` 增加 `peerAddress`，`rateLimitAddress` 仅在同机回环转发时使用可信客户端地址，异机转发固定按实际 socket 对端限流（切换 `X-Forwarded-For` 不刷新额度）。移除 `proxy_untrusted` 原因，`entryRejectionCode` 仅把 `https_required` 映射为 `HTTPS_REQUIRED`，其余拒绝为 `ORIGIN_INVALID`；审计仍只写 `code/reason/method/requestId`。`app.ts` 未改，保持 `trustProxy: false`。
-- 偏差与保留：对照现有 `test/api/files.test.ts` 与 151 契约，合法 GET 带不匹配 `Origin` 仍按 SameSite 会话保护读取，不改成拒绝；写操作、专用握手与 `requireOrigin` 强制精确 Origin，无 Origin 导航 / GET 保持原授权。旧断言中仅替换被 152 取代的异机 `proxy_untrusted`、IP 转发候选与拒绝码分类；同机正例和其他拒绝场景保留。无配置、默认监听、数据库或依赖变更。
+- 偏差与保留：对照现有 `test/api/files.test.ts` 与 151 契约，合法 GET 带不匹配 `Origin` 仍按 SameSite 会话保护读取，不改成拒绝（PRX-5 已纠正：反代入口显式冲突 `Origin` 须拒绝，仅 151 的 localhost 直连下载场景保持原行为）；写操作、专用握手与 `requireOrigin` 强制精确 Origin，无 Origin 导航 / GET 保持原授权。旧断言中仅替换被 152 取代的异机 `proxy_untrusted`、IP 转发候选与拒绝码分类；同机正例和其他拒绝场景保留。无配置、默认监听、数据库或依赖变更。
 
 ### PRX-2 验证注册、登录、REST 与长连接
 

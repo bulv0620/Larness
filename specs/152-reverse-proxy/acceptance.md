@@ -1,8 +1,29 @@
 # 152 验收记录
 
-**首轮退回，暂不发布。** 候选 `407286e` 实测支持跨主机 Caddy，A9 的反代读取请求仍接受显式冲突的 Origin。按 [PRX-5](tasks.md#prx-5) 修复并重新交接。判定依据见[验收场景](spec.md#验收场景)、[入口契约](../../docs/contracts/reverse-proxy.md)和[门禁命令](tasks.md#串行验收命令)。
+**PRX-5 返工完成，等待独立复验，不发布。** 首轮独立验收在候选 `407286e` 因 A9 退回；当前候选已按 [PRX-5](tasks.md#prx-5) 修复反代入口显式冲突的 `Origin` 并重跑全部串行门禁，见[PRX-5 返工交接](#prx-5-返工交接2026-12-19)。原工作 Agent 交接、首轮独立验收与判定依据保留如下。
+
+## PRX-5 返工交接（2026-12-19）
+
+- 分支与候选：`task/152-reverse-proxy`，在 PRX-4 交接提交之后仅增加 PRX-5 的测试与 `apps/server/src/security/access.ts` 修复及任务 / 验收 / 状态文档；独立验收者仍以 `git rev-parse HEAD` 固定当前候选提交。未打 tag、未发布，规格基线仍为 `035cc2f`。
+- 修复内容：统一入口判定 `classifyAccess` 的转发 HTTPS 反代分支（同机回环代理与异机 / 容器代理一致）下，请求只要显式携带 `Origin` 就必须与外部来源精确匹配；不匹配时在授权前返回 403 `ORIGIN_INVALID`，并写 `security.access_denied` 审计（仅 `code` / `reason` / `method` / `requestId`，不含 Cookie 或冲突来源）。无 `Origin` 的 GET / HEAD 导航与合法读取、匹配来源读取、写操作与 WS/HMR 的 `requireOrigin` 强制校验、以及 151 的 localhost 直连下载场景保持原行为；无配置、监听、接口结构或数据库变更。
+- 回归测试：`apps/server/test/security/access.test.ts` 将原允许反代 GET 冲突来源的旧断言改为拒绝，并覆盖同机 / 异机反代 GET、HEAD、导航、匹配 / 无 Origin 正例及写操作反例；`apps/server/test/security/cross-host-proxy.test.ts` 新增真实非回环与同机反代会话用例：同一有效会话 GET / HEAD `/api/projects` 无 Origin 或匹配来源返回 200，显式携带其他来源返回 403 `ORIGIN_INVALID`，GET / HEAD 导航均写按 `requestId` 可关联的脱敏审计，且审计 / 拒绝响应不包含 Cookie 或冲突来源。
+- 门禁（本次工作 Agent 在 macOS arm64 / Node v24.22.2 / pnpm 10.34.9 于仓库根目录串行复跑；宿主有私网 IPv4，非回环用例实际执行未跳过）：
+  - 红：`vitest run test/security/access.test.ts test/security/cross-host-proxy.test.ts` 2 failed / 70 passed（旧分类放行冲突；真实会话跨主机 GET 冲突来源返回 200）
+  - 定向绿：同命令 72/72 passed（`access.test.ts` 65 项、`cross-host-proxy.test.ts` 7 项）
+  - Server 三组专项：21 文件 / 143 项、25 文件 / 219 项、8 文件 / 23 项全部通过
+  - `pnpm check`：退出码 0（biome 927 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 234 文件（229 通过 + 5 跳过）/ 1383 通过 + 15 跳过）
+  - `pnpm build`：退出码 0
+  - `pnpm test:smoke:init`：2 行 PASS
+  - `pnpm test:smoke:unified`：11 行 PASS（含 cross-host 非回环 `peer=non-loopback-ipv4 local=non-loopback-ipv4`、同机 HTTPS、双域名与 legacy 两项配置）
+  - `pnpm test:tui:pty`：19 场景 PASS
+  - `pnpm test:e2e:auth`：23 passed（4.3m，首跑通过）
+  - `pnpm test:e2e:prod`：23 passed（2.8m，首跑通过）
+  - `pnpm test:caddy`：首次因 Docker 守护进程未运行退出 1（`Docker daemon is unavailable`）；启动本机 Docker Desktop 28.5.1 后原命令复跑 3 行 PASS + `CLEANUP cross-host caddy resources removed`（真实 Caddy 容器 + Linux 后端非回环流程）
+- 未测与边界：未用两台物理机、公网域名 / 证书、0.8.0 旧二进制、Windows / Ubuntu、nginx 执行；其余范围与[首轮交接](#工作-agent-交接)相同。本次 `pnpm check` 未使用额外 `NODE_OPTIONS`，未修改断言或放宽门禁。等待独立复验，不发布。
 
 ## 工作 Agent 交接
+
+> 以下为 PRX-4 候选 `407286e` 的首轮交接记录；PRX-5 返工后的修复与门禁证据见上方[PRX-5 返工交接](#prx-5-返工交接2026-12-19)。
 
 ### 候选、环境与拓扑
 
@@ -52,7 +73,7 @@
 | A6 | 从 0.8.0 保留数据升级、停用与重新启用 | `test/security/cross-host-proxy.test.ts`「keeps 0.8.0 schema data, projects, credentials and disabled origins across a restart without reset」（相同 schema 41 临时数据重启，无需迁移 / 重置），并发首次注册与停用 / 重启用用例；`smoke-unified` 双域名阶段停用后旧会话不复活、重新启用后原 Passkey 登录；文档说明升级保留与回退步骤。未运行 0.8.0 旧二进制 | 通过，旧标签源码启动后升级 |
 | A7 | 代理与第三方到同一后端端口的连通性对照 | `pnpm test:caddy`：代理容器访问后端 `/api/health`；第三容器仅边缘网络，解析结果不包含后端容器地址且直连后端容器私网 IP:3210 失败，经 Caddy 访问 200；后端无宿主端口；Linux `/proc/net/tcp` 为 `peer=non-loopback-ipv4 local=non-loopback-ipv4`；脚本自动清理 | 通过，三容器隔离对照 |
 | A8 | 本机、裸 IP、明文和本机专用能力的边界 | `test/security/access.test.ts` 回环 IP / 私网 HTTP 仅提示、公网 HTTP 拒绝、转发 Host 为裸 IP 或 localhost 拒绝、自报地址不授予回环身份；`test/security/guard.test.ts` 远程明文拒绝；`test/security/cross-host-proxy.test.ts`「enforces session, CSRF, Origin, loopback-only and WebSocket boundaries…」；PRX-2 修复 `/api/fs/directories` 仅按 `accessEntry.kind === "localhost"` 许可，同机 / 跨主机外部转发均 403；`smoke-unified` LAN HTTP 浏览器拒绝行 | 通过，含本机目录权限 |
-| A9 | 矛盾头、端口和 Origin 的正反例 | `test/security/access.test.ts`（缺失 / 重复 / 链式 / 矛盾转发头、非默认外部端口、默认 443 规范化、Host 与 Origin 精确匹配、仅真正缺 HTTPS 映射 `HTTPS_REQUIRED`）；`test/security/guard.test.ts`；`test/security/cross-host-proxy.test.ts`「rejects contradictory or fake forwarded headers and keeps private LAN HTTP notice-only」（403 `ORIGIN_INVALID` / `HTTPS_REQUIRED`、requestId 与脱敏 `security.access_denied` 审计）；`test:caddy` 非默认端口及真实浏览器 Origin | **未通过**，冲突 Origin 的 GET 返回 200 |
+| A9 | 矛盾头、端口和 Origin 的正反例 | `test/security/access.test.ts`（缺失 / 重复 / 链式 / 矛盾转发头、非默认外部端口、默认 443 规范化、Host 与 Origin 精确匹配、仅真正缺 HTTPS 映射 `HTTPS_REQUIRED`；PRX-5 补同机 / 异机反代 GET、HEAD、导航显式冲突来源拒绝）；`test/security/guard.test.ts`；`test/security/cross-host-proxy.test.ts`「rejects contradictory or fake forwarded headers and keeps private LAN HTTP notice-only」「rejects explicit conflicting Origin on HTTPS proxy GET, HEAD and navigation…」（403 `ORIGIN_INVALID`、`requestId` 与脱敏 `security.access_denied` 审计）；`test:caddy` 非默认端口及真实浏览器 Origin | PRX-5 已修复：同机 / 异机反代显式冲突 GET / HEAD / 导航返回 403 `ORIGIN_INVALID`，无 Origin 导航与匹配读取保持成功，见[PRX-5 返工交接](#prx-5-返工交接2026-12-19) | 首轮未通过（冲突 Origin 的 GET 返回 200）；等待对 PRX-5 候选复验 |
 | A10 | 授权、CSRF、限流与握手拒绝 | `test/security/guard.test.ts`「accepts cross-host forwarded requests and shares per-address rate limits across claimed addresses」；`test/security/cross-host-proxy.test.ts` 缺会话 / 无效 CSRF / 跨来源写与升级 / 伪 Upgrade / 纯 GET WS / 缺失 Origin / 自报 127.0.0.1 拒绝；`test/dev-web/cross-host.test.ts` HMR 会话与 Origin 检查；`test/security/access.test.ts` 异机按 socket 对端限流固定且 `X-Forwarded-For` 切换不刷新额度 | 通过，限流及权限专项 |
 | A11 | 并发停用、撤销、会话失效与多域名隔离 | `test/security/cross-host-proxy.test.ts` 停用即时关闭 WS（1008）、重新启用旧会话不复活、会话踢出与凭据撤销范围、双域名与 localhost 隔离、并发首次注册仅一次成功；`test/webauthn/login-concurrency.test.ts` 覆盖登录提交前停用 / 撤销并发；`test/dev-web/cross-host.test.ts` 停用关闭 HMR；`smoke-unified` 双域名 A/B + localhost 与真实 TUI 踢出 / 撤销行；`smoke-unified` browser management 行验证只踢目标会话、撤销凭据结束其全部会话 | 通过，并发、撤销与双域名隔离 |
 | A12 | 同机、异机、容器实测及诊断说明 | 同机：`smoke-unified` 同机 HTTPS 阶段；异机：`smoke-unified` cross-host 真实私网非回环阶段；容器：`pnpm test:caddy` Linux 后端 + 独立 Caddy；`test/status.test.ts` 与构建产物按文档最小配置实测 `status` / `doctor`（列出 `accessOrigins`，不虚构域名，不误报 `0.0.0.0`，明确未验证网络隔离）；`test/security/cross-host-proxy.test.ts` 与 `guard.test.ts` 验证错误响应 `requestId` 与脱敏审计可按 ID 追踪；`docs/guides/reverse-proxy.md` 同步排错章节 | 通过，含诊断与配置校验 |
