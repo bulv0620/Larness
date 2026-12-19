@@ -6,7 +6,9 @@
 
 ## 当前进行中
 
-当前无正在实施的任务。151 第二轮独立验收已退回，工作 Agent 下一项为 [ACC-17](specs/151-access-config/tasks.md#第二轮返工)。
+- **ACC-18**（151 第二轮返工，分支 `task/151-access-config`，开始 2026-12-19）：修复 Passkey / 登录会话 / 访问域名三个 TUI 长列表的选择跟随与缩放后选中项可见性，补充 80×24、100×30 单测与真实 PTY 回归。计划改动 `apps/server/src/tui/{passkeys,sessions,domains,terminal}.ts` 与 `scripts/test-tui-pty.py`。
+
+151 返工进度：ACC-17 已收口；按任务表继续 ACC-18～20，不发布、不打 tag。
 
 ## 阻塞与待确认
 

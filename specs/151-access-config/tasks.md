@@ -21,8 +21,8 @@
 | ACC-15 | 统一注册与登录界面 | ACC-14 | `done` |
 | ACC-15a | 拆分 TUI 的 Passkey 管理和登录会话管理 | ACC-15 | `done` |
 | ACC-16 | 多域名与跨浏览器联测并交接 | ACC-15a | `done` |
-| ACC-17 | 登录提交时复核来源与凭据状态 | ACC-16 | `todo` |
-| ACC-18 | 修复三个 TUI 长列表的选择跟随 | ACC-17 | `todo` |
+| ACC-17 | 登录提交时复核来源与凭据状态 | ACC-16 | `done` |
+| ACC-18 | 修复三个 TUI 长列表的选择跟随 | ACC-17 | `in_progress` |
 | ACC-19 | 统一跨页凭据标识和有效会话计数 | ACC-18 | `todo` |
 | ACC-20 | 重新交接并独立复验 | ACC-19 | `todo` |
 
@@ -220,3 +220,11 @@ ACC-20 重新跑完整命令表和[验收表](acceptance.md)的网络场景。�
 - 覆盖：`smoke-unified` 新增真实双浏览器上下文共用同一 Passkey（CDP 导出/导入虚拟凭据）、A 双标签共享会话、B 独立会话；TUI 会话踢出只关闭 A 两标签 WS/HMR、REST 401、B 保持收发、A 用原凭据重登不新增申请/凭据/设备、撤销 Passkey 结束所有会话并使来源回到主注册；LAN 真实浏览器私网 HTTP 仅 HTTPS 提示且无双按钮/无申请/无会话/无业务 API/WS；HTTPS 真域名自签反代完成 dev→built，等待终端 `data-input-state=active` 与业务 WS 订阅后输入指定文本验证输出并关闭，保留 WS、HMR、Monaco/CSP、秘密解密与撤销断言；`e2e-auth` 所有场景改走真实 Passkey 注册（空 RP 首屏不自动申请、刷新不申请、退出回主登录、撤销最后一枚回主注册/无会话残留）与真实虚拟认证器；`smoke-init` 状态断言改为 `accessOrigins=[]`；CLI status 文案更新为 `Origins/access origins` 与待注册申请计数；README、安装指南、反代指南同步多域名注册、逐来源启停、TUI Passkey/登录会话与域名管理、私网 HTTP 仅提示。
 - 证据：`specs/151-access-config/evidence/{http-1-dev,http-2-built,http-3-dev,https-1-dev,https-2-built,lan-reject}.png`、`{overview-100x30,overview-80x24,logs-100x30,logs-80x24,audit-100x30,audit-80x24,small-60x16}.txt`、`{passkeys-detail,passkeys-confirm,passkeys-revoked,sessions-list,sessions-detail,sessions-confirm,sessions-empty,attached-overview,attached-passkeys,attached-passkey-detail,attached-sessions,attached-exit}-100x30.txt`；旧 `lan-1-ui.png` 保留作首轮历史证据。所有转录未含配对码、Cookie、令牌、密钥或原始 WebAuthn credential ID。
 - 未跑/限制：Windows / Ubuntu 未复跑；真实 iPhone/密码管理器显示与跨设备流程未测（由身份单测和虚拟认证器覆盖）；未使用真实公网域名/证书，仅临时测试域名与一次性自签证书；未用第二台物理设备，LAN 拒绝为本机 RFC 1918 接口上的真实 Chromium；未在 smoke 中同时用两个真实 TLS 域名跑双浏览器（双来源启用/停用/迁移与跨 RP 由服务端/数据库/IPC 集成测试覆盖）；未发布、未打 tag，切片最终结论留给独立验收。
+
+### ACC-17 登录提交时复核来源与凭据状态
+
+- 提交：`fix(webauthn): recheck source and credential at login commit (ACC-17)`。
+- 红：新增 `test/webauthn/login-concurrency.test.ts`（在 `@simplewebauthn/server` 验证返回后暂停的确定性门控）后 4 项失败：来源停用、停用后重启用、凭据撤销先完成、注册记录撤销先完成时登录仍签发会话并写登录成功审计。
+- 绿：`pnpm --filter @larness/server exec vitest run test/webauthn/login-concurrency.test.ts test/webauthn/service.test.ts test/api/webauthn.test.ts test/security/origin-registration.test.ts` 4 文件 33 项通过；`pnpm check` 退出 0（Biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件（227 通过 + 5 跳过）/ 1347 通过 + 15 跳过）。
+- 覆盖：`verifyAuthentication` 在异步验证前捕获来源版本（HTTPS 来源为绑定版本，localhost 为 0），提交事务内重新执行来源可用性校验并要求版本一致；事务内以有效凭据查询（同时排除已撤销凭据及已撤销注册记录）与注册记录复核归属，失败写 `auth.passkey.login_failed` 拒绝审计，不更新凭据计数器 / 最近使用 / 注册记录最近使用、不签发会话、不写 `auth.passkey.login` 成功审计；覆盖来源停用、停用后重新启用、凭据撤销先完成、注册记录撤销先完成、登录先完成后撤销（新签发会话被撤销）以及其他 HTTPS 域名在 A 暂停期间正常登录且保持有效；旧会话停用后失效且重新启用不复活。
+- 说明：这是针对独立复核静态发现并发风险的确定性测试，不代表真实浏览器复现过错误签发；未跑完整门禁外的 E2E / smoke / PTY（留 ACC-20 完整命令表）；下一项 ACC-18。

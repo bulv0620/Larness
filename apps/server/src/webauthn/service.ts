@@ -41,6 +41,7 @@ import {
 } from "../db/repositories/webauthn-challenges.js";
 import {
   createWebAuthnCredential,
+  getActiveCredentialByCredentialIdAndRpId,
   getActiveCredentialByDevice,
   getCredentialByCredentialId,
   getCredentialRecordById,
@@ -183,7 +184,7 @@ function assertEnrollmentActive(
   }
 }
 
-function assertEnabledAuthenticationOrigin(db: DbExecutor, webAuthn: WebAuthnRuntime): void {
+function assertEnabledAuthenticationOrigin(db: DbExecutor, webAuthn: WebAuthnRuntime): number {
   if (webAuthn.origin.startsWith("https://")) {
     if (webAuthn.rpId !== new URL(webAuthn.origin).hostname.toLowerCase()) {
       throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the RP ID");
@@ -197,11 +198,12 @@ function assertEnabledAuthenticationOrigin(db: DbExecutor, webAuthn: WebAuthnRun
     if (!state.enabled) {
       throw new WebAuthnError("ORIGIN_INVALID", "Origin is not enabled");
     }
-    return;
+    return state.revision;
   }
   if (!/^http:\/\/localhost(?::\d+)?$/.test(webAuthn.origin) || webAuthn.rpId !== "localhost") {
     throw new WebAuthnError("ORIGIN_INVALID", "Origin is not available");
   }
+  return 0;
 }
 
 function readReportedCounter(response: AuthenticationResponseJSON): number | null {
@@ -547,7 +549,7 @@ export async function verifyAuthentication(
   const webAuthn = input.webAuthn ?? options.webAuthn;
   assertWebAuthnConfigured(webAuthn);
   assertCanonicalOrigin(webAuthn, input.origin);
-  assertEnabledAuthenticationOrigin(options.db, webAuthn);
+  const originRevision = assertEnabledAuthenticationOrigin(options.db, webAuthn);
 
   const now = nowOf(options);
   const challenge = getChallenge(options.db, input.challengeId);
@@ -641,35 +643,66 @@ export async function verifyAuthentication(
     verification.authenticationInfo.credentialDeviceType === "multiDevice";
   const backupState = verification.authenticationInfo.credentialBackedUp;
 
-  const created = immediateTransaction(options.db, (tx) => {
-    updateCredentialUsage(tx, credential.id, {
-      counter: verification.authenticationInfo.newCounter,
-      lastUsedAt: now,
-      backupEligible,
-      backupState,
-    });
-    updateTrustedDeviceLastSeen(tx, device.id, now);
+  let created: ReturnType<typeof issueSession>;
+  try {
+    created = immediateTransaction(options.db, (tx) => {
+      // Verification awaits an async signature check; re-check authorization inside
+      // the commit transaction so a concurrent disable/re-enable or revocation wins.
+      const currentOriginRevision = assertEnabledAuthenticationOrigin(tx, webAuthn);
+      if (currentOriginRevision !== originRevision) {
+        throw new WebAuthnError("ORIGIN_INVALID", "Origin state changed during authentication");
+      }
+      const activeCredential = getActiveCredentialByCredentialIdAndRpId(
+        tx,
+        credential.credentialId,
+        webAuthn.rpId,
+      );
+      const currentDevice = getTrustedDevice(tx, device.id);
+      if (
+        activeCredential === null ||
+        activeCredential.id !== credential.id ||
+        activeCredential.deviceId !== device.id ||
+        currentDevice === null ||
+        currentDevice.revokedAt !== null
+      ) {
+        throw new WebAuthnError("PASSKEY_AUTH_FAILED", "passkey authentication failed");
+      }
 
-    const issued = issueSession(tx, {
-      now,
-      ttlMinutes: SESSION_TTL_MINUTES,
-      deviceId: device.id,
-      origin: webAuthn.origin,
-      ip: input.ip,
-      userAgent: input.userAgent,
-    });
+      updateCredentialUsage(tx, credential.id, {
+        counter: verification.authenticationInfo.newCounter,
+        lastUsedAt: now,
+        backupEligible,
+        backupState,
+      });
+      updateTrustedDeviceLastSeen(tx, device.id, now);
 
-    appendAudit(tx, {
-      action: "auth.passkey.login",
-      decision: "allow",
-      resourceType: "device",
-      resourceId: device.id,
-      details: { credentialDeviceType: verification.authenticationInfo.credentialDeviceType },
-      now,
-    });
+      const issued = issueSession(tx, {
+        now,
+        ttlMinutes: SESSION_TTL_MINUTES,
+        deviceId: device.id,
+        origin: webAuthn.origin,
+        ip: input.ip,
+        userAgent: input.userAgent,
+      });
 
-    return issued;
-  });
+      appendAudit(tx, {
+        action: "auth.passkey.login",
+        decision: "allow",
+        resourceType: "device",
+        resourceId: device.id,
+        details: { credentialDeviceType: verification.authenticationInfo.credentialDeviceType },
+        now,
+      });
+
+      return issued;
+    });
+  } catch (error) {
+    auditFailure(options, "auth.passkey.login_failed", now);
+    if (error instanceof WebAuthnError) {
+      throw error;
+    }
+    throw new WebAuthnError("PASSKEY_AUTH_FAILED", "passkey authentication failed");
+  }
 
   return {
     sessionId: created.session.id,
