@@ -6,9 +6,9 @@
 
 ## 当前进行中
 
-- **ACC-18**（151 第二轮返工，分支 `task/151-access-config`，开始 2026-12-19）：修复 Passkey / 登录会话 / 访问域名三个 TUI 长列表的选择跟随与缩放后选中项可见性，补充 80×24、100×30 单测与真实 PTY 回归。计划改动 `apps/server/src/tui/{passkeys,sessions,domains,terminal}.ts` 与 `scripts/test-tui-pty.py`。
+- **ACC-19**（151 第二轮返工，分支 `task/151-access-config`，开始 2026-12-19）：统一 Passkey 与登录会话两页的凭据短标记（跨页唯一对应同前缀凭据），撤销 Passkey 结果按事务提交时实际结束的有效会话统计，保留历史行撤销；同步 IPC/TUI 契约并补测过期、已撤销及确认期间新增会话。计划改动 `apps/server/src/ipc/handlers.ts`、`security/session-admin.ts`、`tui/{passkeys,sessions,markers}.ts`、`webauthn/service.ts` 与相关测试/契约。
 
-151 返工进度：ACC-17 已收口；按任务表继续 ACC-18～20，不发布、不打 tag。
+151 返工进度：ACC-17～18 已收口；按任务表继续 ACC-19～20，不发布、不打 tag。
 
 ## 阻塞与待确认
 

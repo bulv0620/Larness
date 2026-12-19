@@ -253,10 +253,9 @@ class DomainsPage {
 
   private render(revealAction = true): void {
     const frame = this.content();
+    const lines = bodyLines(frame.body, this.terminal.columns);
     if (revealAction && (this.view === "list" || this.view === "confirm")) {
-      const selectedLine = frame.body.findIndex(
-        (line) => line.startsWith("› ") || line.startsWith("  "),
-      );
+      const selectedLine = lines.findIndex((line) => line.startsWith("› "));
       if (selectedLine >= 0 && this.terminal.bodyHeight > 0) {
         if (selectedLine < this.offset) this.offset = selectedLine;
         else if (selectedLine >= this.offset + this.terminal.bodyHeight) {
@@ -264,10 +263,9 @@ class DomainsPage {
         }
       }
     }
-    const length = bodyLines(frame.body, this.terminal.columns).length;
     this.offset = Math.max(
       0,
-      Math.min(this.offset, Math.max(0, length - this.terminal.bodyHeight)),
+      Math.min(this.offset, Math.max(0, lines.length - this.terminal.bodyHeight)),
     );
     this.terminal.render({ ...frame, offset: this.offset });
   }
@@ -277,7 +275,11 @@ class DomainsPage {
     try {
       for (;;) {
         const key = await this.terminal.nextKey();
-        if (key.name === "update" || this.busy) continue;
+        if (key.name === "update") {
+          if (!this.busy) this.render();
+          continue;
+        }
+        if (this.busy) continue;
         if (key.name === "escape") {
           if (this.view === "list") return;
           ++this.generation;

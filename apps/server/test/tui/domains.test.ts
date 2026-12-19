@@ -1,11 +1,12 @@
 import { PassThrough } from "node:stream";
 import type { ReadStream, WriteStream } from "node:tty";
+import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { IpcClientError } from "../../src/ipc/client.js";
 import { formatDomains, runDomainsPage } from "../../src/tui/domains.js";
 import { TerminalInterrupted, TerminalSession } from "../../src/tui/terminal.js";
 
-function fixture() {
+function fixture(columns = 100, rows = 30) {
   const stdin = Object.assign(new PassThrough(), {
     isTTY: true,
     isRaw: false,
@@ -14,7 +15,7 @@ function fixture() {
       return this;
     },
   });
-  const stdout = Object.assign(new PassThrough(), { isTTY: true, columns: 100, rows: 30 });
+  const stdout = Object.assign(new PassThrough(), { isTTY: true, columns, rows });
   let output = "";
   stdout.on("data", (chunk) => {
     output += String(chunk);
@@ -28,12 +29,46 @@ function fixture() {
   return {
     terminal,
     send: (key: string) => stdin.write(key),
+    resize(nextColumns: number, nextRows: number) {
+      stdout.columns = nextColumns;
+      stdout.rows = nextRows;
+      stdout.emit("resize");
+    },
     latest: () => output.split("\x1b[2J").at(-1) ?? "",
   };
 }
 
+function screenLines(latest: string): string[] {
+  return stripVTControlCharacters(latest)
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd());
+}
+
+function selectedLines(latest: string): string[] {
+  return screenLines(latest).filter((line) => line.startsWith("› "));
+}
+
+function selectedLineIndex(latest: string): number {
+  return screenLines(latest).findIndex((line) => line.startsWith("› "));
+}
+
 const A = "https://a.example.test";
 const B = "https://b.example.test";
+
+function longOriginsResponse(reverse = false) {
+  const numbers = Array.from({ length: 25 }, (_, index) => index + 1);
+  if (reverse) numbers.reverse();
+  return {
+    origins: numbers.map((number) => {
+      const code = String(number).padStart(3, "0");
+      return {
+        origin: `https://w${code}.example.test`,
+        enabled: true,
+        bindingRevision: 1,
+      };
+    }),
+  };
+}
 
 describe("TUI access domain management", () => {
   it("formats empty, enabled and disabled domains with revisions", () => {
@@ -114,6 +149,115 @@ describe("TUI access domain management", () => {
       await run.catch((error: unknown) => {
         if (!(error instanceof TerminalInterrupted)) throw error;
       });
+    }
+  });
+
+  it("keeps the selected domain visible in long lists at 80x24 and 100x30", async () => {
+    for (const [columns, rows, steps] of [
+      [80, 24, 20],
+      [100, 30, 24],
+    ] as const) {
+      const f = fixture(columns, rows);
+      let calls = 0;
+      const releases: Array<() => void> = [];
+      const request = vi.fn(() => {
+        calls += 1;
+        const response = longOriginsResponse(calls === 2);
+        if (calls === 2 || calls === 3) {
+          return new Promise((resolve) => {
+            releases.push(() => resolve(response));
+          });
+        }
+        return Promise.resolve(response);
+      });
+      const run = runDomainsPage({ terminal: f.terminal, client: { request } });
+      try {
+        await vi.waitFor(() => expect(f.latest()).toContain("25 项"));
+        expect(selectedLines(f.latest())).toEqual([
+          "› https://w001.example.test · 已启用 · 版本 1",
+        ]);
+
+        for (let index = 2; index <= steps + 1; index += 1) {
+          f.send("\x1b[B");
+          const code = String(index).padStart(3, "0");
+          await vi.waitFor(() => expect(f.latest()).toContain(`› https://w${code}.example.test`));
+          expect(selectedLines(f.latest())).toHaveLength(1);
+        }
+        const target = String(steps + 1).padStart(3, "0");
+        expect(f.latest()).toContain(`› https://w${target}.example.test · 已启用`);
+
+        for (let index = steps + 2; index <= 25; index += 1) {
+          f.send("\x1b[B");
+          const code = String(index).padStart(3, "0");
+          await vi.waitFor(() => expect(f.latest()).toContain(`› https://w${code}.example.test`));
+        }
+        f.send("\x1b[B");
+        await vi.waitFor(() =>
+          expect(selectedLines(f.latest())).toEqual([
+            expect.stringContaining("› https://w025.example.test ·"),
+          ]),
+        );
+        f.send("\r");
+        await vi.waitFor(() => expect(f.latest()).toContain("域名详情"));
+        expect(f.latest()).toContain("域名：https://w025.example.test");
+        expect(selectedLines(f.latest())).toHaveLength(0);
+        f.send("\x1b");
+        await vi.waitFor(() => expect(calls).toBe(2));
+        await vi.waitFor(() => expect(releases).toHaveLength(1));
+        releases.shift()?.();
+        await vi.waitFor(() => expect(selectedLineIndex(f.latest())).toBeLessThanOrEqual(4));
+        expect(selectedLines(f.latest())).toEqual([
+          expect.stringContaining("› https://w025.example.test ·"),
+        ]);
+        expect(screenLines(f.latest())[(selectedLineIndex(f.latest()) ?? 0) + 1]).toContain(
+          "https://w024.example.test · 已启用",
+        );
+
+        f.send("r");
+        await vi.waitFor(() => expect(calls).toBe(3));
+        await vi.waitFor(() => expect(releases).toHaveLength(1));
+        releases.shift()?.();
+        await vi.waitFor(() =>
+          expect(selectedLineIndex(f.latest())).toBeGreaterThanOrEqual(rows - 4),
+        );
+        expect(selectedLines(f.latest())).toEqual([
+          expect.stringContaining("› https://w025.example.test ·"),
+        ]);
+        expect(screenLines(f.latest())[(selectedLineIndex(f.latest()) ?? 0) - 1]).toContain(
+          "https://w024.example.test · 已启用",
+        );
+
+        f.send("\r");
+        await vi.waitFor(() => expect(f.latest()).toContain("域名详情"));
+        f.send("\r");
+        await vi.waitFor(() => expect(f.latest()).toContain("停用域名确认"));
+        expect(selectedLines(f.latest())).toEqual(["› 取消"]);
+        f.send("\r");
+        await vi.waitFor(() => expect(f.latest()).toContain("域名详情"));
+        f.send("\x1b");
+        await vi.waitFor(() => expect(f.latest()).toContain("Larness · 访问域名"));
+
+        f.resize(columns === 80 ? 100 : 80, columns === 80 ? 30 : 24);
+        await vi.waitFor(() =>
+          expect(selectedLines(f.latest())).toEqual([
+            expect.stringContaining("› https://w025.example.test ·"),
+          ]),
+        );
+        f.resize(columns, rows);
+        await vi.waitFor(() =>
+          expect(selectedLines(f.latest())).toEqual([
+            expect.stringContaining("› https://w025.example.test ·"),
+          ]),
+        );
+
+        f.send("\x1b");
+        await run;
+      } finally {
+        f.terminal.close();
+        await run.catch((error: unknown) => {
+          if (!(error instanceof TerminalInterrupted)) throw error;
+        });
+      }
     }
   });
 

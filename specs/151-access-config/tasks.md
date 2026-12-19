@@ -22,8 +22,8 @@
 | ACC-15a | 拆分 TUI 的 Passkey 管理和登录会话管理 | ACC-15 | `done` |
 | ACC-16 | 多域名与跨浏览器联测并交接 | ACC-15a | `done` |
 | ACC-17 | 登录提交时复核来源与凭据状态 | ACC-16 | `done` |
-| ACC-18 | 修复三个 TUI 长列表的选择跟随 | ACC-17 | `in_progress` |
-| ACC-19 | 统一跨页凭据标识和有效会话计数 | ACC-18 | `todo` |
+| ACC-18 | 修复三个 TUI 长列表的选择跟随 | ACC-17 | `done` |
+| ACC-19 | 统一跨页凭据标识和有效会话计数 | ACC-18 | `in_progress` |
 | ACC-20 | 重新交接并独立复验 | ACC-19 | `todo` |
 
 ## 第二轮返工
@@ -228,3 +228,11 @@ ACC-20 重新跑完整命令表和[验收表](acceptance.md)的网络场景。�
 - 绿：`pnpm --filter @larness/server exec vitest run test/webauthn/login-concurrency.test.ts test/webauthn/service.test.ts test/api/webauthn.test.ts test/security/origin-registration.test.ts` 4 文件 33 项通过；`pnpm check` 退出 0（Biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件（227 通过 + 5 跳过）/ 1347 通过 + 15 跳过）。
 - 覆盖：`verifyAuthentication` 在异步验证前捕获来源版本（HTTPS 来源为绑定版本，localhost 为 0），提交事务内重新执行来源可用性校验并要求版本一致；事务内以有效凭据查询（同时排除已撤销凭据及已撤销注册记录）与注册记录复核归属，失败写 `auth.passkey.login_failed` 拒绝审计，不更新凭据计数器 / 最近使用 / 注册记录最近使用、不签发会话、不写 `auth.passkey.login` 成功审计；覆盖来源停用、停用后重新启用、凭据撤销先完成、注册记录撤销先完成、登录先完成后撤销（新签发会话被撤销）以及其他 HTTPS 域名在 A 暂停期间正常登录且保持有效；旧会话停用后失效且重新启用不复活。
 - 说明：这是针对独立复核静态发现并发风险的确定性测试，不代表真实浏览器复现过错误签发；未跑完整门禁外的 E2E / smoke / PTY（留 ACC-20 完整命令表）；下一项 ACC-18。
+
+### ACC-18 修复三个 TUI 长列表的选择跟随
+
+- 提交：`fix(tui): keep selected row visible in long lists (ACC-18)`。
+- 红：在 `test/tui/{passkeys,sessions,domains}.test.ts` 为三页各加 25 项 80×24 / 100×30 列表测试（下移、到首尾、刷新重排、缩放、详情返回、确认默认取消）后 3 项失败：80×24 向下至第 19 条起选中符号消失，视口停在首行（复现独立复核描述）；缩放后也不会重新定位选中项。
+- 绿：`pnpm --filter @larness/server exec vitest run test/tui/passkeys.test.ts test/tui/sessions.test.ts test/tui/domains.test.ts test/tui/terminal.test.ts` 4 文件 26 项通过；新增真实 PTY `long-lists` 场景（30 项 Passkey / 登录会话 / 访问域名，100×30 与 80×24 切换、滚动到第 21 与第 30 条、详情打开同一条、确认默认取消）通过；`pnpm --filter @larness/server build` 通过；`pnpm test:tui:pty` 18 场景全部 PASS；`pnpm check` 退出 0（Biome 924 文件；Web 71 文件 / 527 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 232 文件 227 通过 + 5 跳过 / 1350 通过 + 15 跳过）。复跑过程记录：首次全量 `m2-poc` watcher 超时 1 项，单文件复跑 4/4 后整仓复跑通过；另一次全量 Web 并行运行既有 `FileTreePanel.test.tsx` happy-dom worker SIGABRT，复跑通过（与独立验收记录的已知环境抖动一致）。
+- 覆盖：三个页面渲染时改用实际换行后的 `bodyLines` 查找唯一 `› ` 选中行并据此滚动（不再把未选中行的两个前导空格当作定位行，长地址换行也能定位）；`TerminalSession` 非小尺寸 resize 后通知页面重绘（保留小尺寸输入暂停语义），页面收到更新后重新计算列表偏移；首尾钳制、刷新按稳定 ID 保持选择、从详情返回与 80×24↔100×30 缩放后选中项唯一可见，确认页仍默认取消。真实 PTY 新增 `long-lists` 回归（原 17 场景 + 1）。
+- 未跑项：auth / prod E2E、smoke、Windows / Ubuntu（ACC-20 串行复跑完整门禁）；下一项 ACC-19。

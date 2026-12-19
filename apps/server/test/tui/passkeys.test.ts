@@ -1,5 +1,6 @@
 import { PassThrough } from "node:stream";
 import type { ReadStream, WriteStream } from "node:tty";
+import { stripVTControlCharacters } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { IpcClientError } from "../../src/ipc/client.js";
 import { runPasskeysPage } from "../../src/tui/passkeys.js";
@@ -28,7 +29,52 @@ function fixture(columns = 100, rows = 30) {
   return {
     terminal,
     send: (key: string) => stdin.write(key),
+    resize(columns: number, rows: number) {
+      stdout.columns = columns;
+      stdout.rows = rows;
+      stdout.emit("resize");
+    },
     latest: () => output.split("\x1b[2J").at(-1) ?? "",
+  };
+}
+
+function screenLines(latest: string): string[] {
+  return stripVTControlCharacters(latest)
+    .split(/\r?\n/)
+    .map((line) => line.trimEnd());
+}
+
+function selectedLines(latest: string): string[] {
+  return screenLines(latest).filter((line) => line.startsWith("› "));
+}
+
+function selectedLineIndex(latest: string): number {
+  return screenLines(latest).findIndex((line) => line.startsWith("› "));
+}
+
+function longDevicesResponse(reverse = false) {
+  const numbers = Array.from({ length: 25 }, (_, index) => index + 1);
+  if (reverse) numbers.reverse();
+  return {
+    devices: numbers.map((number) => {
+      const code = String(number).padStart(3, "0");
+      return {
+        id: `dev_${code}`,
+        label: "MacBook",
+        createdAt: 1,
+        lastSeenAt: null,
+        revokedAt: null,
+        credentials: [
+          credential({
+            id: `cred_${code}_00000000-0000-0000-0000-000000000000`,
+            rpId: `work${code}.example.test`,
+            createdAt: 1,
+            lastUsedAt: null,
+            activeSessionCount: 0,
+          }),
+        ],
+      };
+    }),
   };
 }
 
@@ -386,6 +432,110 @@ describe("TUI Passkey management", () => {
       await run;
     } finally {
       f.terminal.close();
+    }
+  });
+
+  it("keeps the selected passkey visible in long lists at 80x24 and 100x30", async () => {
+    for (const [columns, rows, steps] of [
+      [80, 24, 20],
+      [100, 30, 24],
+    ] as const) {
+      const f = fixture(columns, rows);
+      let calls = 0;
+      const releases: Array<() => void> = [];
+      const request = vi.fn(() => {
+        calls += 1;
+        const response = longDevicesResponse(calls === 2);
+        if (calls === 2 || calls === 3) {
+          return new Promise((resolve) => {
+            releases.push(() => resolve(response));
+          });
+        }
+        return Promise.resolve(response);
+      });
+      const run = runPasskeysPage({ terminal: f.terminal, client: { request } });
+      try {
+        await vi.waitFor(() => expect(f.latest()).toContain("25 项"));
+        expect(selectedLines(f.latest())).toEqual([
+          "› cred_001 · work001.example.test · 有效 · 会话 0",
+        ]);
+
+        for (let index = 2; index <= steps + 1; index += 1) {
+          f.send("\x1b[B");
+          const code = String(index).padStart(3, "0");
+          await vi.waitFor(() => expect(f.latest()).toContain(`› cred_${code} ·`));
+          expect(selectedLines(f.latest())).toHaveLength(1);
+        }
+        const target = String(steps + 1).padStart(3, "0");
+        expect(f.latest()).toContain(`› cred_${target} · work${target}.example.test`);
+
+        // Reach the end and return to the first item.
+        for (let index = steps + 2; index <= 25; index += 1) {
+          f.send("\x1b[B");
+          const code = String(index).padStart(3, "0");
+          await vi.waitFor(() => expect(f.latest()).toContain(`› cred_${code} ·`));
+        }
+        f.send("\x1b[B");
+        await vi.waitFor(() =>
+          expect(selectedLines(f.latest())).toEqual([expect.stringContaining("› cred_025 ·")]),
+        );
+        f.send("\r");
+        await vi.waitFor(() => expect(f.latest()).toContain("Passkey 详情"));
+        expect(f.latest()).toContain("凭据标识：cred_025");
+        expect(f.latest()).toContain("域名：work025.example.test");
+        expect(selectedLines(f.latest())).toHaveLength(0);
+        f.send("\x1b");
+        await vi.waitFor(() => expect(calls).toBe(2));
+        await vi.waitFor(() => expect(releases).toHaveLength(1));
+        releases.shift()?.();
+        await vi.waitFor(() => expect(selectedLineIndex(f.latest())).toBeLessThanOrEqual(4));
+        expect(selectedLines(f.latest())).toEqual([expect.stringContaining("› cred_025 ·")]);
+        expect(screenLines(f.latest())[(selectedLineIndex(f.latest()) ?? 0) + 1]).toContain(
+          "cred_024 · work024.example.test",
+        );
+
+        // Refresh restores the original order; selection follows the same credential and stays visible.
+        f.send("r");
+        await vi.waitFor(() => expect(calls).toBe(3));
+        await vi.waitFor(() => expect(releases).toHaveLength(1));
+        releases.shift()?.();
+        await vi.waitFor(() =>
+          expect(selectedLineIndex(f.latest())).toBeGreaterThanOrEqual(rows - 4),
+        );
+        expect(selectedLines(f.latest())).toEqual([expect.stringContaining("› cred_025 ·")]);
+        expect(screenLines(f.latest())[(selectedLineIndex(f.latest()) ?? 0) - 1]).toContain(
+          "cred_024 · work024.example.test",
+        );
+
+        // Confirmation still defaults to cancel.
+        f.send("\r");
+        await vi.waitFor(() => expect(f.latest()).toContain("Passkey 详情"));
+        f.send("\r");
+        await vi.waitFor(() => expect(f.latest()).toContain("撤销 Passkey 确认"));
+        expect(selectedLines(f.latest())).toEqual(["› 取消"]);
+        f.send("\r");
+        await vi.waitFor(() => expect(f.latest()).toContain("Passkey 详情"));
+        f.send("\x1b");
+        await vi.waitFor(() => expect(f.latest()).toContain("Larness · Passkey 管理"));
+
+        // Resizing keeps the selected row visible.
+        f.resize(columns === 80 ? 100 : 80, columns === 80 ? 30 : 24);
+        await vi.waitFor(() =>
+          expect(selectedLines(f.latest())).toEqual([expect.stringContaining("› cred_025 ·")]),
+        );
+        f.resize(columns, rows);
+        await vi.waitFor(() =>
+          expect(selectedLines(f.latest())).toEqual([expect.stringContaining("› cred_025 ·")]),
+        );
+
+        f.send("\x1b");
+        await run;
+      } finally {
+        f.terminal.close();
+        await run.catch((error: unknown) => {
+          if (!(error instanceof TerminalInterrupted)) throw error;
+        });
+      }
     }
   });
 

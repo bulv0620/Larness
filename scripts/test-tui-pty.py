@@ -25,6 +25,42 @@ NODE = os.environ.get("LARNESS_TEST_NODE", "node")
 BUILT_TUI = [NODE, str(ROOT / "apps" / "server" / "dist" / "tui.js"), "--managed"]
 
 
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+
+def latest_frame(session):
+    return ANSI_ESCAPE.sub("", session.read().split("\x1b[2J")[-1]).replace("\r", "")
+
+
+def selected_rows(session):
+    return [line.rstrip() for line in latest_frame(session).splitlines() if line.startswith("› ")]
+
+
+def wait_selected(session, expected_prefix, timeout=20):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        session.read()
+        rows = selected_rows(session)
+        if len(rows) == 1 and rows[0].startswith(f"› {expected_prefix}"):
+            return
+        if session.proc.poll() is not None:
+            raise AssertionError(f"TUI exited {session.proc.returncode} while waiting for selection {expected_prefix!r}")
+        time.sleep(0.02)
+    raise AssertionError(f"Timed out waiting for selection {expected_prefix!r}; last rows={selected_rows(session)}")
+
+
+def move_selection(session, key, steps_prefixes):
+    for count, prefix in steps_prefixes:
+        session.send(key * count)
+        wait_selected(session, prefix)
+
+
+def tap(session, key, expected, timeout=20):
+    start = len(session.read())
+    session.send(key)
+    return session.wait(expected, start, timeout)
+
+
 def free_port():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -168,7 +204,7 @@ def main():
         finally:
             session.close()
 
-        for mode in ["normal", "dev-normal", "dev-web-failure", "dev-web-killed", "dev-sigterm", "pairing", "reading", "management", "server-exit", "ctrl-c", "sigterm", "sighup", "startup-sigterm", "startup-failure"]:
+        for mode in ["normal", "dev-normal", "dev-web-failure", "dev-web-killed", "dev-sigterm", "pairing", "reading", "management", "long-lists", "server-exit", "ctrl-c", "sigterm", "sighup", "startup-sigterm", "startup-failure"]:
             directory = root / mode
             directory.mkdir()
             port = free_port()
@@ -381,6 +417,108 @@ def main():
                         start = len(session.read())
                         session.send(b"q")
                         session.wait("退出确认", start)
+                        session.send(b"\x1b[B\r")
+                    elif mode == "long-lists":
+                        now_ms = int(time.time() * 1000)
+                        conn = sqlite3.connect(directory / "larness.db", timeout=5)
+                        conn.execute("PRAGMA busy_timeout = 5000")
+                        for number in range(1, 31):
+                            code = f"{number:02d}"
+                            device = f"dev_p{code}"
+                            credential = f"cred_p{code}"
+                            session_id = f"bs_p{code}"
+                            domain = f"w{code}.example.test"
+                            conn.execute(
+                                "INSERT INTO trusted_devices (id, label, created_at, last_seen_at, revoked_at) VALUES (?, ?, ?, NULL, NULL)",
+                                (device, "Scroll", now_ms - 1000),
+                            )
+                            conn.execute(
+                                "INSERT INTO webauthn_credentials (id, device_id, credential_id, public_key, rp_id, counter, transports_json, backup_eligible, backup_state, created_at, last_used_at, revoked_at) VALUES (?, ?, ?, ?, ?, 0, '[]', 1, 0, ?, NULL, NULL)",
+                                (credential, device, f"raw-scroll-{code}", f"key-{code}", domain, now_ms - 1000),
+                            )
+                            conn.execute(
+                                "INSERT INTO browser_sessions (id, device_id, token_hash, kind, origin, ip, user_agent, created_at, last_seen_at, expires_at, revoked_at) VALUES (?, ?, ?, 'passkey', ?, ?, ?, ?, ?, ?, NULL)",
+                                (session_id, device, f"hash-scroll-{code}", f"https://{domain}", "198.51.100.10", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/141.0.0.0 Safari/537.36", now_ms, now_ms, now_ms + 3600000),
+                            )
+                            conn.execute(
+                                "INSERT INTO access_origins (origin, enabled, revision, created_at, updated_at) VALUES (?, 1, 1, ?, ?)",
+                                (f"https://{domain}", now_ms, now_ms),
+                            )
+                        conn.commit()
+                        conn.close()
+
+                        start = len(session.read())
+                        session.send(b"d")
+                        session.wait("Larness · Passkey 管理", start)
+                        wait_selected(session, "cred_p01")
+                        move_selection(
+                            session,
+                            b"\x1b[B",
+                            [(10, "cred_p11"), (10, "cred_p21"), (9, "cred_p30")],
+                        )
+                        tap(session, b"\r", "Passkey 详情")
+                        session.wait("凭据标识：cred_p30")
+                        session.wait("域名：w30.example.test")
+                        tap(session, b"\x1b", "Larness · Passkey 管理")
+                        wait_selected(session, "cred_p30")
+                        start = len(session.read())
+                        session.resize(24, 80)
+                        session.wait("Larness · Passkey 管理", start)
+                        wait_selected(session, "cred_p30")
+                        move_selection(
+                            session,
+                            b"\x1b[A",
+                            [(10, "cred_p20"), (10, "cred_p10"), (9, "cred_p01")],
+                        )
+                        move_selection(session, b"\x1b[B", [(10, "cred_p11"), (10, "cred_p21")])
+                        tap(session, b"\r", "Passkey 详情")
+                        session.wait("凭据标识：cred_p21")
+                        session.wait("域名：w21.example.test")
+                        tap(session, b"\r", "撤销 Passkey 确认")
+                        wait_selected(session, "取消")
+                        assert "› 确认撤销" not in latest_frame(session)
+                        tap(session, b"\x1b", "Passkey 详情")
+                        tap(session, b"\x1b", "Larness · Passkey 管理")
+                        tap(session, b"\x1b", "Larness · 控制面板")
+
+                        tap(session, b"s", "Larness · 登录会话管理")
+                        wait_selected(session, "bs_p01")
+                        move_selection(session, b"\x1b[B", [(10, "bs_p11"), (10, "bs_p21")])
+                        tap(session, b"\r", "登录会话详情")
+                        session.wait("会话标识：bs_p21")
+                        session.wait("访问来源：https://w21.example.test")
+                        tap(session, b"\x1b", "Larness · 登录会话管理")
+                        wait_selected(session, "bs_p21")
+                        start = len(session.read())
+                        session.resize(30, 100)
+                        session.wait("Larness · 登录会话管理", start)
+                        wait_selected(session, "bs_p21")
+                        move_selection(session, b"\x1b[B", [(9, "bs_p30")])
+                        tap(session, b"\r", "登录会话详情")
+                        session.wait("会话标识：bs_p30")
+                        tap(session, b"\x1b", "Larness · 登录会话管理")
+                        tap(session, b"\x1b", "Larness · 控制面板")
+
+                        tap(session, b"m", "Larness · 访问域名")
+                        wait_selected(session, "https://w01.example.test")
+                        move_selection(
+                            session,
+                            b"\x1b[B",
+                            [(10, "https://w11.example.test"), (10, "https://w21.example.test")],
+                        )
+                        start = len(session.read())
+                        session.resize(24, 80)
+                        session.wait("Larness · 访问域名", start)
+                        wait_selected(session, "https://w21.example.test")
+                        move_selection(session, b"\x1b[B", [(9, "https://w30.example.test")])
+                        tap(session, b"\r", "域名详情")
+                        session.wait("域名：https://w30.example.test")
+                        tap(session, b"\r", "停用域名确认")
+                        wait_selected(session, "取消")
+                        tap(session, b"\x1b", "域名详情")
+                        tap(session, b"\x1b", "Larness · 访问域名")
+                        tap(session, b"\x1b", "Larness · 控制面板")
+                        tap(session, b"q", "退出确认")
                         session.send(b"\x1b[B\r")
                     elif mode == "server-exit":
                         # The managed TUI owns the server. An external SIGTERM
