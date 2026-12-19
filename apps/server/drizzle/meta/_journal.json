@@ -274,6 +274,20 @@
       "when": 1796035039087,
       "tag": "0039_user_input_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797614726787,
+      "tag": "0040_management_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "6",
+      "when": 1797655646074,
+      "tag": "0041_access_origins",
+      "breakpoints": true
     }
   ]
 }

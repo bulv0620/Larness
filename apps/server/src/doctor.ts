@@ -2,11 +2,12 @@ import { constants } from "node:fs";
 import { access, stat } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
+import { localBrowserUrl } from "@larness/shared";
 import BetterSqlite3 from "better-sqlite3";
 import { satisfies } from "semver";
 import { type LoadedConfig, loadConfig } from "./bootstrap/config.js";
 import { inspectInstanceLock } from "./bootstrap/lock.js";
-import { inspectDatabase } from "./db/inspect.js";
+import { inspectAccessOrigins, inspectDatabase } from "./db/inspect.js";
 import { expectedMigrationCount } from "./db/migrate.js";
 import { DATA_SUBDIRS, resolveDataDir } from "./platform/paths.js";
 import { SERVER_VERSION, SUPPORTED_NODE_RANGE } from "./version.js";
@@ -191,31 +192,44 @@ export async function runDoctor(options: RunDoctorOptions = {}): Promise<DoctorR
   }
 
   if (loaded === null) {
-    add("https", "HTTPS / publicUrl", "skip", "config invalid");
-    add("webauthn", "WebAuthn canonical origin", "skip", "config invalid");
+    add("browser", "浏览器地址", "skip", "config invalid");
+    add("proxy", "已确认反代域名", "skip", "config invalid");
+    add("https", "HTTPS / 访问入口", "skip", "config invalid");
+    add("webauthn", "本机 Passkey 入口", "skip", "config invalid");
     add("port", "监听端口", "skip", "config invalid");
   } else {
-    const { publicUrl } = loaded.config.server;
-    const httpsRequired = loaded.config.auth.requireHttpsForRemote;
-
-    if (publicUrl === null) {
-      add("https", "HTTPS / publicUrl", "warn", "no publicUrl; local-only http://localhost origin");
+    const listen = `${loaded.config.server.host}:${loaded.config.server.port}`;
+    const browserUrl = localBrowserUrl(loaded.config.server.host, loaded.config.server.port);
+    add("browser", "浏览器地址", "ok", browserUrl);
+    const access = inspectAccessOrigins(path.join(dataDir, "larness.db"));
+    if (access === null) {
+      add("proxy", "访问域名", "skip", "database not initialized");
+    } else if (!access.ok) {
+      add("proxy", "访问域名", "fail", access.detail);
     } else {
-      const url = new URL(publicUrl);
-      const remoteHttp = url.protocol === "http:" && url.hostname !== "localhost";
       add(
-        "https",
-        "HTTPS / publicUrl",
-        remoteHttp && httpsRequired ? "fail" : "ok",
-        remoteHttp
-          ? `${publicUrl} is plain http; remote access must use https`
-          : `${publicUrl} (${url.protocol.slice(0, -1)})`,
+        "proxy",
+        "访问域名",
+        "ok",
+        access.origins.length === 0
+          ? "none (not confirmed)"
+          : access.origins
+              .map(
+                (item) =>
+                  `${item.origin} ${item.enabled ? "enabled" : "disabled"} (binding revision ${item.bindingRevision})`,
+              )
+              .join("; "),
       );
     }
-
+    add(
+      "https",
+      "HTTPS / 访问入口",
+      "warn",
+      `listening on ${listen}; plain HTTP is limited to localhost/loopback and temporary LAN pairing; public access requires a same-host HTTPS reverse proxy`,
+    );
     add(
       "webauthn",
-      "WebAuthn canonical origin",
+      "本机 Passkey 入口",
       loaded.webAuthn.enabled ? "ok" : "warn",
       loaded.webAuthn.enabled
         ? `origin ${loaded.webAuthn.origin}, rpId ${loaded.webAuthn.rpId}`

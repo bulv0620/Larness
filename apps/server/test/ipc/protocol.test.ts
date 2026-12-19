@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  AccessConfirmationSchema,
+  DeviceRevokeParamsSchema,
   errorResponse,
   InitApplyParamsSchema,
   IpcError,
   type IpcResponse,
   PROTOCOL_VERSION,
+  SessionRevokeParamsSchema,
   ShutdownParamsSchema,
 } from "../../src/ipc/protocol.js";
 
@@ -25,7 +28,6 @@ describe("IPC protocol", () => {
       InitApplyParamsSchema.safeParse({
         host: "127.0.0.1",
         port: 3210,
-        publicUrl: "https://larness.example.com",
         channel: "stable",
       }).success,
     ).toBe(true);
@@ -39,15 +41,62 @@ describe("IPC protocol", () => {
     ).toBe(false);
   });
 
-  it("accepts default initialization without a password and rejects legacy password parameters", () => {
+  it("accepts default initialization without a password and rejects removed publicUrl and password parameters", () => {
     expect(InitApplyParamsSchema.safeParse({}).success).toBe(true);
     expect(
       InitApplyParamsSchema.safeParse({ adminPassword: "correct horse battery" }).success,
     ).toBe(false);
     expect(InitApplyParamsSchema.safeParse({ port: 70000 }).success).toBe(false);
-    expect(InitApplyParamsSchema.safeParse({ publicUrl: "https://example.com/path" }).success).toBe(
-      false,
-    );
+    expect(
+      InitApplyParamsSchema.safeParse({ publicUrl: "https://larness.example.com" }).success,
+    ).toBe(false);
+    expect(InitApplyParamsSchema.safeParse({ publicUrl: null }).success).toBe(false);
+  });
+
+  it("validates access confirmation objects on pairing approval", () => {
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "https-candidate",
+        bindingRevision: 0,
+      }).success,
+    ).toBe(true);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "https-candidate",
+        bindingRevision: 1,
+      }).success,
+    ).toBe(true);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "lan-http",
+        bindingRevision: -1,
+      }).success,
+    ).toBe(false);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test/path",
+        accessKind: "https-candidate",
+        bindingRevision: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "unknown",
+        bindingRevision: 0,
+      }).success,
+    ).toBe(false);
+    expect(
+      AccessConfirmationSchema.safeParse({
+        origin: "https://agent.example.test",
+        accessKind: "https-candidate",
+        bindingRevision: 0,
+        extra: true,
+      }).success,
+    ).toBe(false);
   });
 
   it("accepts an optional shutdown source", () => {
@@ -57,6 +106,33 @@ describe("IPC protocol", () => {
     expect(ShutdownParamsSchema.safeParse({ confirm: true, source: "api" }).success).toBe(false);
     expect(ShutdownParamsSchema.safeParse({ confirm: false }).success).toBe(false);
     expect(ShutdownParamsSchema.safeParse({ confirm: true, extra: 1 }).success).toBe(false);
+  });
+
+  it("requires a target credential record on device revocation and only a session id on session revocation", () => {
+    expect(
+      DeviceRevokeParamsSchema.safeParse({ deviceId: "dev_1", credentialId: "cred_1" }).success,
+    ).toBe(true);
+    expect(DeviceRevokeParamsSchema.safeParse({ deviceId: "dev_1" }).success).toBe(false);
+    expect(DeviceRevokeParamsSchema.safeParse({ credentialId: "cred_1" }).success).toBe(false);
+    expect(
+      DeviceRevokeParamsSchema.safeParse({
+        deviceId: "dev_1",
+        credentialId: "cred_1",
+        rawCredentialId: "secret",
+      }).success,
+    ).toBe(false);
+    expect(
+      DeviceRevokeParamsSchema.safeParse({ deviceId: "", credentialId: "cred_1" }).success,
+    ).toBe(false);
+
+    expect(SessionRevokeParamsSchema.safeParse({ sessionId: "bs_1" }).success).toBe(true);
+    expect(SessionRevokeParamsSchema.safeParse({ sessionId: "" }).success).toBe(false);
+    expect(
+      SessionRevokeParamsSchema.safeParse({ sessionId: "bs_1", deviceId: "dev_1" }).success,
+    ).toBe(false);
+    expect(
+      SessionRevokeParamsSchema.safeParse({ sessionId: "bs_1", credentialId: "cred_1" }).success,
+    ).toBe(false);
   });
 
   it("maps IpcError and unexpected errors into stable responses", () => {

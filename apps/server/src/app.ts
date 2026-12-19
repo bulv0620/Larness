@@ -1,5 +1,10 @@
 import cookie from "@fastify/cookie";
-import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import {
+  type AppConfig,
+  IDLE_TTL_MINUTES,
+  localBrowserUrl,
+  type WebAuthnRuntime,
+} from "@larness/shared";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance } from "fastify";
 import { registerApprovalRoutes } from "./api/approvals.js";
 import { registerAuthRoutes } from "./api/auth.js";
@@ -29,6 +34,7 @@ import { registerWebAuthnRoutes } from "./api/webauthn.js";
 import { registerWebSearchRoutes } from "./api/webSearch.js";
 import { resolveActiveSession } from "./auth/sessions.js";
 import type { Database } from "./db/client.js";
+import { listAccessOrigins } from "./db/repositories/access-origins.js";
 import { appendAudit } from "./db/repositories/audit.js";
 import { type DevWebOptions, registerDevWeb } from "./dev-web/routes.js";
 import { registerErrorHandler } from "./errors.js";
@@ -53,6 +59,7 @@ import { createHostMetricsService } from "./modules/system/metrics.js";
 import { TerminalManager } from "./modules/terminals/manager.js";
 import type { WebSearchService } from "./modules/web-search/service.js";
 import { resolveRequestId } from "./request-id.js";
+import { auditAccessDenied } from "./security/access-audit.js";
 import { installSecurityGuard } from "./security/guard.js";
 import { RateLimiter } from "./security/rate-limit.js";
 import type { SecretStore } from "./security/secretStore.js";
@@ -97,14 +104,40 @@ export interface CreateAppOptions {
 
 export function createApp(options: CreateAppOptions = {}): FastifyInstance {
   const startedAt = options.startedAt ?? Date.now();
-  const trustedProxies = options.services?.config.server.trustedProxies ?? [];
 
   const app = Fastify({
     ...(options.logger ? { loggerInstance: options.logger } : { logger: false }),
     requestIdHeader: false,
-    trustProxy: trustedProxies.length > 0 ? trustedProxies : false,
+    // Entry classification must use the raw socket peer/local addresses. Never
+    // let Fastify rewrite request.ip from client-controlled forwarding headers.
+    trustProxy: false,
     genReqId: (request) => resolveRequestId(request.headers["x-request-id"]),
   });
+
+  if (options.services) {
+    const { host, port } = options.services.config.server;
+    const injectHost = new URL(localBrowserUrl(host, port)).host;
+    const originalInject = app.inject.bind(app);
+    const wrappedInject = ((opts: unknown, callback?: unknown): unknown => {
+      let next = opts;
+      if (typeof opts === "string") {
+        next = { url: opts, headers: { host: injectHost } };
+      } else if (typeof opts === "object" && opts !== null) {
+        const headers = {
+          ...((opts as { headers?: Record<string, string | string[] | undefined> }).headers ?? {}),
+        };
+        if (headers.host === undefined && headers.Host === undefined) {
+          headers.host = injectHost;
+        }
+        next = { ...(opts as Record<string, unknown>), headers };
+      }
+      if (callback === undefined) {
+        return (originalInject as (input: unknown) => unknown)(next);
+      }
+      return (originalInject as (input: unknown, cb: unknown) => unknown)(next, callback);
+    }) as typeof app.inject;
+    app.inject = wrappedInject;
+  }
 
   app.addHook("onSend", async (request, reply, payload) => {
     reply.header("x-request-id", request.id);
@@ -125,6 +158,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
     installSecurityGuard(app, {
       ...options.services,
       limiter: options.rateLimiter ?? new RateLimiter(),
+      devWeb: options.devWeb !== undefined,
     });
     registerBootstrapRoutes(app, options.services);
     registerSystemRoutes(app, {
@@ -145,7 +179,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
         dataDir: options.services.dataDir,
         events: resourceEvents,
         secretStore: options.services.secretStore,
-        idleTtlMinutes: options.services.config.auth.idleTtlMinutes,
+        idleTtlMinutes: IDLE_TTL_MINUTES,
       });
     const git = options.services.git ?? new GitManager({ db: options.services.db });
     const serviceManager =
@@ -161,7 +195,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
         dataDir: options.services.dataDir,
         events: resourceEvents,
         secretStore: options.services.secretStore,
-        idleTtlMinutes: options.services.config.auth.idleTtlMinutes,
+        idleTtlMinutes: IDLE_TTL_MINUTES,
       });
     const fileWatches = new FileWatchManager({
       db: options.services.db,
@@ -209,7 +243,7 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
     ) {
       registerServiceOpsRoutes(app, {
         db: options.services.db,
-        idleTtlMinutes: options.services.config.auth.idleTtlMinutes,
+        idleTtlMinutes: IDLE_TTL_MINUTES,
         deployments,
         authorizations: options.services.deploymentAuthorizations,
         serviceOps: options.services.serviceOps,
@@ -251,21 +285,42 @@ export function createApp(options: CreateAppOptions = {}): FastifyInstance {
     registerDevWeb(app, {
       ...options.devWeb,
       config: services.config,
-      origin: services.webAuthn.origin,
-      resolveSession: (request) =>
+      accessOrigins: () => {
+        const origins = listAccessOrigins(services.db);
+        return {
+          enabled: origins.filter((row) => row.enabled).map((row) => row.origin),
+          disabled: origins.filter((row) => !row.enabled).map((row) => row.origin),
+        };
+      },
+      resolveSession: (request, origin) =>
         resolveActiveSession(services.db, request.cookies.larness_session ?? "", {
-          idleTtlMinutes: services.config.auth.idleTtlMinutes,
+          idleTtlMinutes: IDLE_TTL_MINUTES,
+          origin,
         }),
-      auditReject: (code) => {
+      auditReject: (info) => {
+        if (info.handshake) {
+          auditAccessDenied(services.db, {
+            requestId: info.requestId,
+            method: info.method,
+            code: info.code,
+            reason: info.reason,
+          });
+          return;
+        }
         const now = Date.now();
-        // Dev-web polling can produce thousands of identical unauthenticated
-        // rejections; keep the security signal without flooding the audit table.
+        // Page/asset polling can produce repeated rejections; keep the first
+        // per minute, while handshake rejections stay individually correlated.
         if (now - lastDevWebAuditAt < 60_000) return;
         lastDevWebAuditAt = now;
         appendAudit(services.db, {
           action: "dev-web.rejected",
           decision: "deny",
-          details: { code, aggregated: true },
+          details: {
+            code: info.code,
+            reason: info.reason,
+            requestId: info.requestId,
+            aggregated: true,
+          },
           now,
         });
       },

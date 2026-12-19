@@ -1,3 +1,4 @@
+export * from "./access-origins.js";
 export * from "./audit.js";
 export * from "./auth-settings.js";
 export * from "./browser-sessions.js";

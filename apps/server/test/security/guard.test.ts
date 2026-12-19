@@ -3,6 +3,7 @@ import { startServer } from "../../src/bootstrap/start.js";
 import { listAllSessions, touchSession } from "../../src/db/repositories/browser-sessions.js";
 import { connectIpc } from "../../src/ipc/client.js";
 import { createLogSink, getFreePort, testConfig, withTempDir, writeConfig } from "../helpers.js";
+import { createSoftwareAuthenticator, registrationResponse } from "../webauthn/authenticator.js";
 
 function setCookieHeader(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value.join("; ") : (value ?? "");
@@ -24,14 +25,13 @@ async function startInitialized(dir: string) {
   await client.request("init.apply", {
     host: "127.0.0.1",
     port,
-    publicUrl: null,
     channel: "stable",
   });
 
   return { running, client, origin, port };
 }
 
-async function startAllowOnceSession(started: Awaited<ReturnType<typeof startInitialized>>) {
+async function startRegisteredSession(started: Awaited<ReturnType<typeof startInitialized>>) {
   const created = (
     await started.running.app.inject({
       method: "POST",
@@ -39,22 +39,52 @@ async function startAllowOnceSession(started: Awaited<ReturnType<typeof startIni
       headers: { origin: started.origin },
       payload: {},
     })
-  ).json() as { requestId: string };
+  ).json() as { requestId: string; pollToken: string };
 
   const approved = (await started.client.request("pairing.approve", {
     requestId: created.requestId,
-    decision: "allow_once",
+    accessConfirmation: {
+      origin: started.origin,
+      accessKind: "localhost",
+      bindingRevision: 0,
+    },
   })) as { code: string };
 
   const redeem = await started.running.app.inject({
     method: "POST",
     url: "/api/pairing/redeem",
-    headers: { origin: started.origin },
+    headers: { origin: started.origin, "x-pairing-token": created.pollToken },
     payload: { requestId: created.requestId, code: approved.code },
   });
-
-  const cookie = setCookieHeader(redeem.headers["set-cookie"]);
-  const body = redeem.json() as { csrfToken: string; clientSessionId: string };
+  const enrollment = `larness_enrollment=${cookieValue(
+    setCookieHeader(redeem.headers["set-cookie"]),
+    "larness_enrollment",
+  )}`;
+  const optionsResponse = await started.running.app.inject({
+    method: "POST",
+    url: "/api/webauthn/registration/options",
+    headers: { origin: started.origin, cookie: enrollment },
+  });
+  const options = optionsResponse.json() as {
+    challengeId: string;
+    options: { challenge: string };
+  };
+  const authenticator = createSoftwareAuthenticator();
+  const verify = await started.running.app.inject({
+    method: "POST",
+    url: "/api/webauthn/registration/verify",
+    headers: { origin: started.origin, cookie: enrollment },
+    payload: {
+      challengeId: options.challengeId,
+      response: registrationResponse(authenticator, {
+        challenge: options.options.challenge,
+        origin: started.origin,
+        rpId: "localhost",
+      }),
+    },
+  });
+  const cookie = setCookieHeader(verify.headers["set-cookie"]);
+  const body = verify.json() as { csrfToken: string; clientSessionId: string };
 
   return {
     cookie: `larness_session=${cookieValue(cookie, "larness_session")}`,
@@ -147,43 +177,67 @@ describe("security guard", () => {
     });
   });
 
-  it("uses trusted proxy headers only when the proxy address is trusted", async () => {
+  it("does not trust forwarded headers to turn a remote plaintext request into loopback or HTTPS", async () => {
     await withTempDir(async (dir) => {
       const port = await getFreePort();
-      await writeConfig(
-        dir,
-        testConfig({
-          server: { port, trustedProxies: ["127.0.0.1"] },
-        }),
-      );
+      await writeConfig(dir, testConfig({ server: { port } }));
       const running = await startServer({
         env: { LARNESS_DATA_DIR: dir, LARNESS_PORT: String(port) },
         logDestination: createLogSink().stream,
       });
 
       try {
-        const plaintext = await running.app.inject({
+        const forged = await running.app.inject({
           method: "GET",
           url: "/api/bootstrap",
-          remoteAddress: "127.0.0.1",
+          remoteAddress: "203.0.113.10",
           headers: {
-            "x-forwarded-for": "203.0.113.10",
-            "x-forwarded-proto": "http",
-          },
-        });
-        expect(plaintext.statusCode).toBe(403);
-        expect(plaintext.json()).toMatchObject({ error: { code: "HTTPS_REQUIRED" } });
-
-        const https = await running.app.inject({
-          method: "GET",
-          url: "/api/bootstrap",
-          remoteAddress: "127.0.0.1",
-          headers: {
-            "x-forwarded-for": "203.0.113.10",
+            "x-forwarded-for": "127.0.0.1",
             "x-forwarded-proto": "https",
+            "x-forwarded-host": `localhost:${port}`,
           },
         });
-        expect(https.statusCode).toBe(200);
+        expect(forged.statusCode).toBe(403);
+        expect(forged.json()).toMatchObject({ error: { code: "HTTPS_REQUIRED" } });
+      } finally {
+        await running.shutdown("test");
+      }
+    });
+  });
+
+  it("fails closed when private LAN or proxy entries lack raw socket source details", async () => {
+    await withTempDir(async (dir) => {
+      const port = await getFreePort();
+      const running = await startServer({
+        env: { LARNESS_DATA_DIR: dir, LARNESS_PORT: String(port), LARNESS_HOST: "0.0.0.0" },
+        logDestination: createLogSink().stream,
+      });
+
+      try {
+        const lan = await running.app.inject({
+          method: "POST",
+          url: "/api/pairing/requests",
+          remoteAddress: "192.168.1.50",
+          headers: {
+            host: `192.168.1.10:${port}`,
+            origin: `http://192.168.1.10:${port}`,
+          },
+          payload: {},
+        });
+        expect(lan.statusCode).toBe(403);
+        expect(lan.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
+
+        const candidate = await running.app.inject({
+          method: "GET",
+          url: "/api/bootstrap",
+          headers: {
+            host: "agent.example.test",
+            "x-forwarded-proto": "https",
+            "x-forwarded-for": "203.0.113.50",
+          },
+        });
+        expect(candidate.statusCode).toBe(403);
+        expect(candidate.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
       } finally {
         await running.shutdown("test");
       }
@@ -195,7 +249,7 @@ describe("security guard", () => {
       const started = await startInitialized(dir);
 
       try {
-        const session = await startAllowOnceSession(started);
+        const session = await startRegisteredSession(started);
         const stale = Date.now() - 29 * 60_000;
         touchSession(started.running.db, session.sessionId, stale);
 
@@ -241,7 +295,7 @@ describe("security guard", () => {
         expect(unauthenticated.statusCode).toBe(401);
         expect(unauthenticated.json()).toMatchObject({ error: { code: "UNAUTHENTICATED" } });
 
-        const session = await startAllowOnceSession(started);
+        const session = await startRegisteredSession(started);
         const authenticated = await started.running.app.inject({
           method: "GET",
           url: "/api/projects",
@@ -278,7 +332,7 @@ describe("security guard", () => {
       const started = await startInitialized(dir);
 
       try {
-        const session = await startAllowOnceSession(started);
+        const session = await startRegisteredSession(started);
 
         const noOrigin = await started.running.app.inject({
           method: "POST",

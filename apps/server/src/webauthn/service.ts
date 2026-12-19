@@ -1,4 +1,9 @@
-import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import {
+  type AppConfig,
+  IDLE_TTL_MINUTES,
+  SESSION_TTL_MINUTES,
+  type WebAuthnRuntime,
+} from "@larness/shared";
 import {
   type AuthenticationResponseJSON,
   generateAuthenticationOptions,
@@ -10,12 +15,18 @@ import {
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { csrfTokenFor } from "../auth/csrf.js";
 import { isInitialized } from "../auth/initialized.js";
-import { issueSession } from "../auth/sessions.js";
+import { isActivePasskeySession, issueSession } from "../auth/sessions.js";
 import { generateOpaqueToken, hashToken } from "../auth/tokens.js";
 import type { Database, DbExecutor } from "../db/client.js";
-import { appendAudit } from "../db/repositories/audit.js";
-import { revokeDeviceSessions } from "../db/repositories/browser-sessions.js";
 import {
+  AccessOriginError,
+  createAccessOrigin,
+  getOriginBindingState,
+} from "../db/repositories/access-origins.js";
+import { appendAudit } from "../db/repositories/audit.js";
+import { listSessionsByDevice, revokeDeviceSessions } from "../db/repositories/browser-sessions.js";
+import {
+  expireIncompleteRequestsByOrigin,
   getDeviceRequestByEnrollmentTokenHash,
   getDeviceRequestById,
   updateDeviceRequest,
@@ -35,11 +46,13 @@ import {
 } from "../db/repositories/webauthn-challenges.js";
 import {
   createWebAuthnCredential,
+  getActiveCredentialByCredentialIdAndRpId,
   getActiveCredentialByDevice,
   getCredentialByCredentialId,
-  listActiveCredentials,
+  getCredentialRecordById,
+  listActiveCredentialsByRpId,
   listCredentialsByDevice,
-  revokeCredentialsByDevice,
+  revokeCredential,
   updateCredentialUsage,
 } from "../db/repositories/webauthn-credentials.js";
 import type { DeviceRequestRow, TrustedDeviceRow, WebAuthnCredentialRow } from "../db/schema.js";
@@ -132,6 +145,72 @@ function requireEnrollment(
   return enrollment;
 }
 
+function assertEnrollmentOrigin(enrollment: DeviceRequestRow, origin: string | null): void {
+  if (origin === null || enrollment.clientOrigin !== origin) {
+    throw new WebAuthnError("ORIGIN_INVALID", "enrollment does not belong to this origin");
+  }
+}
+
+function assertEnrollmentActive(
+  db: DbExecutor,
+  enrollment: DeviceRequestRow,
+  webAuthn: WebAuthnRuntime,
+): void {
+  const origin = enrollment.clientOrigin;
+  if (origin === null || origin !== webAuthn.origin) {
+    throw new WebAuthnError("ORIGIN_INVALID", "enrollment does not belong to this origin");
+  }
+  if (enrollment.accessKind === "localhost") {
+    if (webAuthn.rpId !== "localhost" || enrollment.bindingRevision !== 0) {
+      throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+    }
+    return;
+  }
+  if (enrollment.accessKind !== "https" && enrollment.accessKind !== "https-candidate") {
+    throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+  }
+  let state: ReturnType<typeof getOriginBindingState>;
+  try {
+    state = getOriginBindingState(db, origin);
+  } catch {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin is not available");
+  }
+  if (enrollment.bindingRevision === null || state.revision !== enrollment.bindingRevision) {
+    throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+  }
+  if (enrollment.accessKind === "https" && !state.enabled) {
+    throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+  }
+  if (enrollment.accessKind === "https-candidate" && state.registered) {
+    throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
+  }
+  if (webAuthn.rpId !== new URL(origin).hostname.toLowerCase()) {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the RP ID");
+  }
+}
+
+function assertEnabledAuthenticationOrigin(db: DbExecutor, webAuthn: WebAuthnRuntime): number {
+  if (webAuthn.origin.startsWith("https://")) {
+    if (webAuthn.rpId !== new URL(webAuthn.origin).hostname.toLowerCase()) {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin does not match the RP ID");
+    }
+    let state: ReturnType<typeof getOriginBindingState>;
+    try {
+      state = getOriginBindingState(db, webAuthn.origin);
+    } catch {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin is not available");
+    }
+    if (!state.enabled) {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin is not enabled");
+    }
+    return state.revision;
+  }
+  if (!/^http:\/\/localhost(?::\d+)?$/.test(webAuthn.origin) || webAuthn.rpId !== "localhost") {
+    throw new WebAuthnError("ORIGIN_INVALID", "Origin is not available");
+  }
+  return 0;
+}
+
 function readReportedCounter(response: AuthenticationResponseJSON): number | null {
   const encoded = response.response.authenticatorData;
 
@@ -190,25 +269,29 @@ function auditFailure(
 
 export async function registrationOptions(
   options: WebAuthnServiceOptions,
-  input: { origin: string | null; enrollmentToken: string },
+  input: { origin: string | null; enrollmentToken: string; webAuthn?: WebAuthnRuntime },
 ): Promise<RegistrationOptionsResult> {
   requireInitialized(options);
-  assertWebAuthnConfigured(options.webAuthn);
-  assertCanonicalOrigin(options.webAuthn, input.origin);
+  const webAuthn = input.webAuthn ?? options.webAuthn;
+  assertWebAuthnConfigured(webAuthn);
+  assertCanonicalOrigin(webAuthn, input.origin);
 
   const now = nowOf(options);
   const enrollment = requireEnrollment(options, input.enrollmentToken, now);
+  assertEnrollmentOrigin(enrollment, input.origin);
+  assertEnrollmentActive(options.db, enrollment, webAuthn);
   const instanceId = getMeta(options.db, "instance_id") ?? "larness-instance";
   const identity = passkeyUserIdentity({
     instanceId,
     hostname: serverHostInfo(options.hostname === undefined ? {} : { hostname: options.hostname })
       .hostname,
+    domain: webAuthn.rpId,
   });
 
   const challenge = generateOpaqueToken();
   const optionsJSON = await generateRegistrationOptions({
-    rpName: options.webAuthn.rpName,
-    rpID: options.webAuthn.rpId,
+    rpName: webAuthn.rpName,
+    rpID: webAuthn.rpId,
     userID: identity.userId,
     userName: identity.userName,
     userDisplayName: identity.userDisplayName,
@@ -217,10 +300,12 @@ export async function registrationOptions(
       residentKey: "required",
       userVerification: "required",
     },
-    excludeCredentials: listActiveCredentials(options.db).map((credential) => ({
-      id: credential.credentialId,
-      transports: parseTransports(credential.transportsJson),
-    })),
+    excludeCredentials: listActiveCredentialsByRpId(options.db, webAuthn.rpId).map(
+      (credential) => ({
+        id: credential.credentialId,
+        transports: parseTransports(credential.transportsJson),
+      }),
+    ),
     timeout: 60_000,
     challenge,
   });
@@ -229,6 +314,7 @@ export async function registrationOptions(
     type: "registration",
     challenge: optionsJSON.challenge,
     requestId: enrollment.id,
+    origin: webAuthn.origin,
     createdAt: now,
     expiresAt: now + CHALLENGE_TTL_MS,
   });
@@ -243,17 +329,28 @@ export async function verifyRegistration(
     enrollmentToken: string;
     challengeId: string;
     response: RegistrationResponseJSON;
+    webAuthn?: WebAuthnRuntime;
+    ip?: string;
+    userAgent?: string;
   },
 ): Promise<WebAuthnSession> {
   requireInitialized(options);
-  assertWebAuthnConfigured(options.webAuthn);
-  assertCanonicalOrigin(options.webAuthn, input.origin);
+  const webAuthn = input.webAuthn ?? options.webAuthn;
+  assertWebAuthnConfigured(webAuthn);
+  assertCanonicalOrigin(webAuthn, input.origin);
 
   const now = nowOf(options);
   const enrollment = requireEnrollment(options, input.enrollmentToken, now);
+  assertEnrollmentOrigin(enrollment, input.origin);
+  assertEnrollmentActive(options.db, enrollment, webAuthn);
   const challenge = getChallenge(options.db, input.challengeId);
 
-  if (challenge === null || challenge.type !== "registration" || challenge.expiresAt <= now) {
+  if (
+    challenge === null ||
+    challenge.type !== "registration" ||
+    challenge.origin !== webAuthn.origin ||
+    challenge.expiresAt <= now
+  ) {
     throw new WebAuthnError("CHALLENGE_EXPIRED", "registration challenge expired");
   }
 
@@ -271,8 +368,8 @@ export async function verifyRegistration(
     verification = await verifyRegistrationResponse({
       response: input.response,
       expectedChallenge: challenge.challenge,
-      expectedOrigin: options.webAuthn.origin,
-      expectedRPID: options.webAuthn.rpId,
+      expectedOrigin: webAuthn.origin,
+      expectedRPID: webAuthn.rpId,
       requireUserVerification: true,
     });
   } catch {
@@ -294,15 +391,19 @@ export async function verifyRegistration(
       if (
         current === null ||
         current.status !== "enrollment_pending" ||
+        current.enrollmentExpiresAt === null ||
+        current.enrollmentExpiresAt <= now ||
         current.enrollmentTokenHash !== hashToken(input.enrollmentToken)
       ) {
-        throw new WebAuthnError("PASSKEY_REGISTRATION_FAILED", "registration failed");
+        throw new WebAuthnError("ENROLLMENT_EXPIRED", "Passkey enrollment has expired");
       }
+      assertEnrollmentOrigin(current, input.origin);
+      assertEnrollmentActive(tx, current, webAuthn);
 
       const device = createTrustedDevice(tx, {
-        label: enrollment.clientLabel ?? "Passkey device",
-        createdByRequestId: enrollment.id,
-        userAgent: enrollment.userAgent ?? undefined,
+        label: current.clientLabel ?? "Passkey device",
+        createdByRequestId: current.id,
+        userAgent: current.userAgent ?? undefined,
         createdAt: now,
       });
 
@@ -310,6 +411,7 @@ export async function verifyRegistration(
         deviceId: device.id,
         credentialId: info.credential.id,
         publicKey: isoBase64URL.fromBuffer(info.credential.publicKey),
+        rpId: webAuthn.rpId,
         counter: info.credential.counter,
         transportsJson: JSON.stringify(info.credential.transports ?? []),
         aaguid: info.aaguid,
@@ -318,18 +420,46 @@ export async function verifyRegistration(
         createdAt: now,
       });
 
-      updateDeviceRequest(tx, enrollment.id, {
+      updateDeviceRequest(tx, current.id, {
         status: "redeemed",
         redeemedAt: now,
         enrollmentTokenHash: null,
+        enrollmentExpiresAt: null,
       });
 
+      let originRevision =
+        current.accessKind === "https" ? getOriginBindingState(tx, webAuthn.origin).revision : 0;
+      if (current.accessKind === "https-candidate") {
+        const origin = createAccessOrigin(tx, {
+          origin: webAuthn.origin,
+          enabled: true,
+          now,
+        });
+        originRevision = origin.revision;
+        updateDeviceRequest(tx, current.id, { bindingRevision: originRevision });
+        expireIncompleteRequestsByOrigin(tx, webAuthn.origin, now);
+        appendAudit(tx, {
+          action: "access.origin.enabled",
+          decision: "allow",
+          resourceType: "access_origin",
+          resourceId: webAuthn.origin,
+          details: {
+            origin: webAuthn.origin,
+            bindingRevision: originRevision,
+            firstRegistration: true,
+            requestId: current.id,
+          },
+          now,
+        });
+      }
+
       const issued = issueSession(tx, {
-        kind: "passkey",
         now,
-        ttlMinutes: options.config.auth.sessionTtlMinutes,
+        ttlMinutes: SESSION_TTL_MINUTES,
         deviceId: device.id,
-        userAgent: enrollment.userAgent ?? undefined,
+        origin: webAuthn.origin,
+        ip: input.ip ?? current.ip ?? undefined,
+        userAgent: input.userAgent ?? current.userAgent ?? undefined,
       });
 
       appendAudit(tx, {
@@ -341,7 +471,10 @@ export async function verifyRegistration(
           aaguid: info.aaguid,
           credentialDeviceType: info.credentialDeviceType,
           backedUp: info.credentialBackedUp,
-          requestId: enrollment.id,
+          requestId: current.id,
+          origin: webAuthn.origin,
+          rpId: webAuthn.rpId,
+          bindingRevision: originRevision,
         },
         now,
       });
@@ -367,6 +500,9 @@ export async function verifyRegistration(
     if (error instanceof WebAuthnError) {
       throw error;
     }
+    if (error instanceof AccessOriginError && error.code === "CORRUPT") {
+      throw new WebAuthnError("ORIGIN_INVALID", "Origin is not available");
+    }
 
     throw new WebAuthnError("PASSKEY_REGISTRATION_FAILED", "registration failed");
   }
@@ -374,16 +510,18 @@ export async function verifyRegistration(
 
 export async function authenticationOptions(
   options: WebAuthnServiceOptions,
-  input: { origin: string | null },
+  input: { origin: string | null; webAuthn?: WebAuthnRuntime },
 ): Promise<AuthenticationOptionsResult> {
   requireInitialized(options);
-  assertWebAuthnConfigured(options.webAuthn);
-  assertCanonicalOrigin(options.webAuthn, input.origin);
+  const webAuthn = input.webAuthn ?? options.webAuthn;
+  assertWebAuthnConfigured(webAuthn);
+  assertCanonicalOrigin(webAuthn, input.origin);
+  assertEnabledAuthenticationOrigin(options.db, webAuthn);
 
   const now = nowOf(options);
   const challenge = generateOpaqueToken();
   const optionsJSON = await generateAuthenticationOptions({
-    rpID: options.webAuthn.rpId,
+    rpID: webAuthn.rpId,
     allowCredentials: [],
     userVerification: "required",
     timeout: 60_000,
@@ -393,6 +531,7 @@ export async function authenticationOptions(
   const row = createChallenge(options.db, {
     type: "authentication",
     challenge: optionsJSON.challenge,
+    origin: webAuthn.origin,
     createdAt: now,
     expiresAt: now + CHALLENGE_TTL_MS,
   });
@@ -402,16 +541,30 @@ export async function authenticationOptions(
 
 export async function verifyAuthentication(
   options: WebAuthnServiceOptions,
-  input: { origin: string | null; challengeId: string; response: AuthenticationResponseJSON },
+  input: {
+    origin: string | null;
+    challengeId: string;
+    response: AuthenticationResponseJSON;
+    webAuthn?: WebAuthnRuntime;
+    ip?: string;
+    userAgent?: string;
+  },
 ): Promise<WebAuthnSession> {
   requireInitialized(options);
-  assertWebAuthnConfigured(options.webAuthn);
-  assertCanonicalOrigin(options.webAuthn, input.origin);
+  const webAuthn = input.webAuthn ?? options.webAuthn;
+  assertWebAuthnConfigured(webAuthn);
+  assertCanonicalOrigin(webAuthn, input.origin);
+  const originRevision = assertEnabledAuthenticationOrigin(options.db, webAuthn);
 
   const now = nowOf(options);
   const challenge = getChallenge(options.db, input.challengeId);
 
-  if (challenge === null || challenge.type !== "authentication" || challenge.expiresAt <= now) {
+  if (
+    challenge === null ||
+    challenge.type !== "authentication" ||
+    challenge.origin !== webAuthn.origin ||
+    challenge.expiresAt <= now
+  ) {
     throw new WebAuthnError("CHALLENGE_EXPIRED", "authentication challenge expired");
   }
 
@@ -428,6 +581,7 @@ export async function verifyAuthentication(
   if (
     credential === null ||
     credential.revokedAt !== null ||
+    credential.rpId !== webAuthn.rpId ||
     device === null ||
     device.revokedAt !== null
   ) {
@@ -451,8 +605,8 @@ export async function verifyAuthentication(
     verification = await verifyAuthenticationResponse({
       response: input.response,
       expectedChallenge: challenge.challenge,
-      expectedOrigin: options.webAuthn.origin,
-      expectedRPID: options.webAuthn.rpId,
+      expectedOrigin: webAuthn.origin,
+      expectedRPID: webAuthn.rpId,
       credential: {
         id: credential.credentialId,
         publicKey: isoBase64URL.toBuffer(credential.publicKey),
@@ -494,33 +648,66 @@ export async function verifyAuthentication(
     verification.authenticationInfo.credentialDeviceType === "multiDevice";
   const backupState = verification.authenticationInfo.credentialBackedUp;
 
-  const created = immediateTransaction(options.db, (tx) => {
-    updateCredentialUsage(tx, credential.id, {
-      counter: verification.authenticationInfo.newCounter,
-      lastUsedAt: now,
-      backupEligible,
-      backupState,
-    });
-    updateTrustedDeviceLastSeen(tx, device.id, now);
+  let created: ReturnType<typeof issueSession>;
+  try {
+    created = immediateTransaction(options.db, (tx) => {
+      // Verification awaits an async signature check; re-check authorization inside
+      // the commit transaction so a concurrent disable/re-enable or revocation wins.
+      const currentOriginRevision = assertEnabledAuthenticationOrigin(tx, webAuthn);
+      if (currentOriginRevision !== originRevision) {
+        throw new WebAuthnError("ORIGIN_INVALID", "Origin state changed during authentication");
+      }
+      const activeCredential = getActiveCredentialByCredentialIdAndRpId(
+        tx,
+        credential.credentialId,
+        webAuthn.rpId,
+      );
+      const currentDevice = getTrustedDevice(tx, device.id);
+      if (
+        activeCredential === null ||
+        activeCredential.id !== credential.id ||
+        activeCredential.deviceId !== device.id ||
+        currentDevice === null ||
+        currentDevice.revokedAt !== null
+      ) {
+        throw new WebAuthnError("PASSKEY_AUTH_FAILED", "passkey authentication failed");
+      }
 
-    const issued = issueSession(tx, {
-      kind: "passkey",
-      now,
-      ttlMinutes: options.config.auth.sessionTtlMinutes,
-      deviceId: device.id,
-    });
+      updateCredentialUsage(tx, credential.id, {
+        counter: verification.authenticationInfo.newCounter,
+        lastUsedAt: now,
+        backupEligible,
+        backupState,
+      });
+      updateTrustedDeviceLastSeen(tx, device.id, now);
 
-    appendAudit(tx, {
-      action: "auth.passkey.login",
-      decision: "allow",
-      resourceType: "device",
-      resourceId: device.id,
-      details: { credentialDeviceType: verification.authenticationInfo.credentialDeviceType },
-      now,
-    });
+      const issued = issueSession(tx, {
+        now,
+        ttlMinutes: SESSION_TTL_MINUTES,
+        deviceId: device.id,
+        origin: webAuthn.origin,
+        ip: input.ip,
+        userAgent: input.userAgent,
+      });
 
-    return issued;
-  });
+      appendAudit(tx, {
+        action: "auth.passkey.login",
+        decision: "allow",
+        resourceType: "device",
+        resourceId: device.id,
+        details: { credentialDeviceType: verification.authenticationInfo.credentialDeviceType },
+        now,
+      });
+
+      return issued;
+    });
+  } catch (error) {
+    auditFailure(options, "auth.passkey.login_failed", now);
+    if (error instanceof WebAuthnError) {
+      throw error;
+    }
+    throw new WebAuthnError("PASSKEY_AUTH_FAILED", "passkey authentication failed");
+  }
 
   return {
     sessionId: created.session.id,
@@ -552,32 +739,82 @@ export function getActiveCredential(
 
 export function revokeDevice(
   options: WebAuthnServiceOptions,
-  input: { deviceId: string },
+  input: { deviceId: string; credentialId: string },
 ): { revokedCredentials: number; revokedSessions: number } {
   const now = nowOf(options);
+  let result: { revokedCredentials: number; revokedSessions: number };
 
-  const result = immediateTransaction(options.db, (tx: DbExecutor) => {
-    const device = getTrustedDevice(tx, input.deviceId);
+  try {
+    result = immediateTransaction(options.db, (tx: DbExecutor) => {
+      const device = getTrustedDevice(tx, input.deviceId);
+      const credential = getCredentialRecordById(tx, input.credentialId);
 
-    if (device === null) {
-      throw new DeviceAdminError("NOT_FOUND", "device not found");
-    }
+      if (device === null || credential === null) {
+        throw new DeviceAdminError(
+          "NOT_FOUND",
+          "registration record or credential record not found",
+        );
+      }
+      if (credential.deviceId !== device.id) {
+        throw new DeviceAdminError(
+          "CONFLICT",
+          "selected registration record and credential do not match",
+        );
+      }
+      const linked = listCredentialsByDevice(tx, device.id);
+      if (linked.length !== 1) {
+        throw new DeviceAdminError(
+          "CONFLICT",
+          "registration record has an ambiguous credential association",
+        );
+      }
+      if (device.revokedAt !== null || credential.revokedAt !== null) {
+        throw new DeviceAdminError("CONFLICT", "credential record is already revoked");
+      }
+      if (!revokeCredential(tx, credential.id, now)) {
+        throw new DeviceAdminError("CONFLICT", "credential record is already revoked");
+      }
+      // Count only sessions that are still valid at commit time while still revoking
+      // every historical unrevoked row associated with this registration record.
+      const revokedSessions = listSessionsByDevice(tx, device.id).filter((session) =>
+        isActivePasskeySession(session, now, IDLE_TTL_MINUTES),
+      ).length;
+      revokeDeviceSessions(tx, device.id, now);
+      revokeTrustedDevice(tx, device.id, now);
 
-    const revokedCredentials = revokeCredentialsByDevice(tx, device.id, now);
-    const revokedSessions = revokeDeviceSessions(tx, device.id, now);
-    revokeTrustedDevice(tx, device.id, now);
+      appendAudit(tx, {
+        action: "device.revoked",
+        decision: "allow",
+        resourceType: "device",
+        resourceId: device.id,
+        details: {
+          credentialRecordId: credential.id,
+          rpId: credential.rpId,
+          revokedCredentials: 1,
+          revokedSessions,
+        },
+        now,
+      });
 
-    appendAudit(tx, {
-      action: "device.revoked",
-      decision: "allow",
-      resourceType: "device",
-      resourceId: device.id,
-      details: { revokedCredentials, revokedSessions },
-      now,
+      return { revokedCredentials: 1, revokedSessions };
     });
-
-    return { revokedCredentials, revokedSessions };
-  });
+  } catch (error) {
+    if (error instanceof DeviceAdminError) {
+      try {
+        appendAudit(options.db, {
+          action: "device.revoke_denied",
+          decision: "deny",
+          resourceType: "device",
+          resourceId: input.deviceId,
+          details: { reason: error.code },
+          now,
+        });
+      } catch {
+        // Preserve the original refusal even if audit storage is unavailable.
+      }
+    }
+    throw error;
+  }
 
   emitDeviceRevoked(input.deviceId, "revoked");
   return result;

@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "./support";
+import { registerPasskey } from "./support";
 
 test("M2-15 real plan updates, replay, compact composer, reading position and responsive layout", async ({
   page,
@@ -10,29 +10,7 @@ test("M2-15 real plan updates, replay, compact composer, reading position and re
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/pair");
-  const pending = page.locator("[data-request-id]");
-  await expect(pending).toHaveAttribute("data-stage", "waiting");
-  const approved = JSON.parse(
-    execFileSync(
-      "pnpm",
-      [
-        "--silent",
-        "--filter",
-        "@larness/server",
-        "exec",
-        "tsx",
-        "../../scripts/e2e-ipc.ts",
-        "approve",
-        (await pending.getAttribute("data-request-id")) ?? "",
-        "allow_once",
-      ],
-      { encoding: "utf8" },
-    ),
-  );
-  await page.getByLabel("配对码").fill(approved.code);
-  await page.getByRole("button", { name: "兑换配对码" }).click();
-  await expect(page.getByTestId("workspace-home")).toBeVisible();
+  await registerPasskey(page);
   await page.getByRole("button", { name: "在 默认工作区 中新建会话" }).click();
   // ADR-075 removed the per-session profile switch: one general mode keeps
   // `update_plan` resident, so the plan flow no longer needs a selection.

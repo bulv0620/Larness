@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AdminDialogShell, AdminEmptyState } from "@/components/common/AdminDialogShell";
+import { randomUuid } from "@/lib/browser";
 import { relativeTime } from "@/lib/format";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -104,7 +105,7 @@ export function ServiceOpsDialog({
   const requestControl = (action: Control["action"]) => {
     if (!selected || control.isPending) return;
     setControlError(false);
-    const request = { service: selected, action, requestKey: crypto.randomUUID() };
+    const request = { service: selected, action, requestKey: randomUuid() };
     if (action === "start") control.mutate(request);
     else setConfirmation(request);
   };

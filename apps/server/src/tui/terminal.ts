@@ -106,6 +106,7 @@ export class TerminalSession {
   private onResize = (): void => {
     if (this.small) this.keys = [];
     if (!this.promptInput || this.small) this.paint();
+    if (!this.promptInput && !this.small) this.notify();
   };
   private onKey = (text: unknown, raw: unknown): void => {
     const parsed = KeySchema.safeParse(raw);

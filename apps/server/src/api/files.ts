@@ -8,6 +8,7 @@ import {
   FileScopeSchema,
   FileSearchQuerySchema,
   FileVersionSchema,
+  IDLE_TTL_MINUTES,
   MAX_UPLOAD_FILE_BYTES,
 } from "@larness/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -28,6 +29,7 @@ import {
   uploadFile,
 } from "../modules/files/service.js";
 import type { ResourceEventBus } from "../modules/resources/events.js";
+import { requestEntryOrigin } from "../security/entry.js";
 
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
@@ -57,7 +59,8 @@ export function registerFileRoutes(
     publish: (row) => events?.publish(row),
     assertClient: () => {
       const session = resolveActiveSession(deps.db, request.cookies.larness_session ?? "", {
-        idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+        idleTtlMinutes: IDLE_TTL_MINUTES,
+        origin: requestEntryOrigin(request),
       });
       if (!session || session.id !== request.clientSession?.id)
         throw new FileManagerError("UNAUTHENTICATED", "Client session expired");

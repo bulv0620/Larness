@@ -1,5 +1,7 @@
 # 安全模型
 
+> 151 正在按 [ADR-083](../adr/ADR-083-domain-passkeys.md) 和[访问契约](../contracts/management-access.md)分项实施：ACC-11 已取消临时授权与 once 会话，ACC-12/13 已接入逐来源登记、独立版本、注册验证启用与停用即时失效；ACC-14 已更新按实例与 RP 的登录名/状态计算；ACC-15 已统一 Web 登录/注册界面；ACC-15a 已将 TUI 拆分为 Passkey 管理与登录会话管理。
+
 > 状态：已冻结（v1.0）· 配套：[CONSTITUTION.md](../../CONSTITUTION.md)、[REST 契约](../contracts/rest-api.md)、[ADR-021](../adr/ADR-021-passkey-v1.md)、[M0 spec](../../specs/010-foundation/spec.md)
 
 ## 1. 身份与信任边界
@@ -19,31 +21,29 @@
 ### 2.1 初始化
 
 - 首次启动只创建数据目录、SQLite 与最小公开接口；业务 API 全部返回 `NOT_INITIALIZED`。
-- 初始化与网络设置只能经本机 IPC / TUI 确认；更新通道沿用配置，不在首次向导单独询问。
+- 初始化与访问设置只能经本机 IPC / TUI 确认；访问配置只有 `server.host` 与 `server.port`（默认 127.0.0.1:3210），更新通道沿用配置，不在首次向导单独询问域名、代理、会话期限或 Passkey 参数。旧访问键与 `LARNESS_PUBLIC_URL` 拒绝/忽略，不提供兼容解析。
 - ADR-025：不设置管理员密码，不提供密码认证/恢复；OS 文件权限与 IPC Token 是本机信任边界。历史 admin_hash 原样保留，新实例旧列为空字符串兼容标记，不可用于认证。
 - Web 端不存在“首次访问创建管理员”的路径。
-- ADR-024：初始化事务同时提交待发布配置和初始化/审计记录；文件发布完成前业务失败关闭，重启在监听前恢复发布，记录非法或恢复失败拒绝启动。
+- ADR-024：初始化事务同时提交待发布配置和初始化/审计记录；文件发布完成前业务失败关闭，重启在监听前恢复发布，记录非法或恢复失败拒绝启动。`init_pending` 仅接受当前版本，旧版本恢复记录交还原版本完成。
 
 ### 2.2 设备配对与 Passkey 注册
 
 ```text
-REQUESTED → (TUI) APPROVED_ONCE | APPROVED_TRUST
-  allow_once → CODE_ISSUED → REDEEMED → SESSION_ONLY
-  trust      → CODE_ISSUED → REDEEMED → ENROLLMENT_PENDING
-             → PASSKEY_REGISTERED → ACTIVE
+REQUESTED → (TUI) APPROVED → CODE_ISSUED → REDEEMED → ENROLLMENT_PENDING
+          → PASSKEY_REGISTERED → ACTIVE
   └── DENIED / EXPIRED
 ACTIVE → REVOKED
 ```
 
-落库时 `CODE_ISSUED` 表示为 `status=approved` 且 `code_hash` 非空；`ENROLLMENT_PENDING` 表示为 `status=enrollment_pending`。浏览器轮询看到 `approved` 后输入配对码。
+落库时 `CODE_ISSUED` 表示为 `status=approved` 且 `code_hash` 非空；`ENROLLMENT_PENDING` 表示为 `status=enrollment_pending`；`redeemed` 表示 Passkey 注册完成。浏览器轮询看到 `approved` 后输入配对码。
 
-- 申请：`requestId`（服务端随机）、6 位短编号、`pollToken`（仅浏览器持有）；TTL 10 分钟。
-- 审批：只在本机 TUI 进行；TUI 显示短编号、时间、Origin、User-Agent；IP / UA 只用于辨认，不是身份。非 canonical Origin 的申请不能选择“始终允许”。
-- 配对码：批准后生成 ≥ 50 bit 随机码，仅 TUI 展示；TTL 5 分钟；最多 5 次尝试；原子消费。
-- `允许本次`：兑换后只签发短期会话，不注册 Passkey，不产生设备记录。
-- `始终允许`：仅在 WebAuthn 配置有效时提供；兑换后不签发会话，只返回 5 分钟 enrollment Cookie；完成 Passkey 注册验证后才创建设备 / credential / 会话。
+- 申请：`requestId`（服务端随机）、6 位短编号、`pollToken`（仅浏览器持有，兑换时必须回传）；TTL 10 分钟。只有 localhost、已启用 HTTPS 与非 IP 候选 HTTPS 可申请；回环 IP、私网 HTTP、IP 来源与已停用来源拒绝且不创建申请。
+- 审批：只在本机 TUI 进行；TUI 显示短编号、时间、Origin、User-Agent 与完整来源影响；IP / UA 只用于辨认，不是身份。批准必须携带匹配申请记录与来源当前独立版本的 `accessConfirmation`，只决定允许注册，不签发会话。
+- 配对码：批准后生成 ≥ 50 bit 随机码，仅 TUI 展示；TTL 5 分钟；最多 5 次尝试；原子消费；仅返回 5 分钟 enrollment Cookie（不签发会话）。候选来源仅可在 `/api/webauthn/registration/*` 内使用 enrollment 完成注册。
+- 首次注册验证成功事务内才启用候选来源（独立版本 1）、创建设备 / credential / 会话并标记申请 redeemed；失败整体回滚。已有启用来源再次注册只新增凭据/设备，不改变来源版本。旧 `allow_once` / `trust` 决策与 `once` 会话类型已移除，旧 `once` 行在 REST、WS 与 HMR 一律无效。
 - 不签发长期设备 Token / Cookie；不存在 refresh token。
-- TUI 撤销设备时，事务性作废 credential、设备与会话，并断开关联 WebSocket。
+- 每个外部 HTTPS 来源独立启用与版本（`access_origins`）。本机 TUI 的 `access.setEnabled` CAS 停用来源时，在同一事务吊销该来源全部会话、过期在途注册申请/enrollment 并消费挑战，提交后立刻关闭对应业务 WS 与 HMR；其他来源和 localhost 不受影响。重新启用递增版本、保留凭据但旧会话不复活。已停用来源在入口分类为 `https-disabled`，能力全假，仅公开壳与最小 bootstrap。
+- TUI 撤销凭据 / 浏览器会话按管理操作契约执行：`devices.revoke` 必须同时提供 `deviceId` 与内部凭据记录 `credentialId`，事务校验存在、唯一 1:1 关联且未撤销（歧义或已撤销拒绝），只作废选中凭据、其注册记录与全部关联会话并在提交后断开关联 WebSocket/HMR；`sessions.revoke` 只接收浏览器会话行 ID，事务复核当前有效后仅撤销该会话行并关闭其全部标签页连接。两者均写脱敏审计（成功与拒绝区分动作，不含原始 WebAuthn credential ID、令牌、Cookie 或 UA 原文），失败回滚不发事件。撤销 Passkey 仍使全部未撤销历史会话行失效，但 `revokedSessions` 只统计事务提交时仍有效的 passkey 会话；两页凭据短标记由 IPC 按全部内部凭据记录（含已撤销）统一扩展并返回，禁止按当前有效会话子集重算。
 
 ### 2.3 会话、Cookie 与 Passkey 登录
 
@@ -53,13 +53,13 @@ ACTIVE → REVOKED
 | `larness_enrollment` | 32 字节随机 Token | `/api/webauthn/registration` | HttpOnly、SameSite=Lax、Secure（HTTPS 时）、Path=/api/webauthn/registration、Max-Age 5min |
 
 - 数据库只存 Token 的 SHA-256；比较使用恒定时间。
-- 会话：绝对 12 小时、空闲 30 分钟（可配置）；非轮询的已认证请求会节流更新 `lastSeenAt`，`/api/auth/session` / `/api/bootstrap` 轮询不计入活跃；过期后通过 Passkey assertion 重新认证，不使用 refresh token。
-- 退出登录撤销当前会话；设备撤销撤销其 credential、全部会话与 WS。
+- 会话：绝对 720 分钟、空闲 30 分钟（固定默认，不再配置）；会话绑定签发入口来源并只能在该入口通过校验；非轮询的已认证请求会节流更新 `lastSeenAt`，`/api/auth/session` / `/api/bootstrap` 轮询不计入活跃；过期后通过 Passkey assertion 重新认证，不使用 refresh token。
+- 退出登录撤销当前会话；设备撤销撤销其 credential 注册记录、全部关联会话与 WS；外部来源换绑在事务内作废旧来源会话、未完成申请与挑战，并在提交后关闭旧在线连接，重新确认原来源不复活旧会话。TUI 浏览器/系统摘要来自实际签发该会话的请求 UA（注册会话来自实际注册请求，后续登录各自记录，不复用注册时 UA），解析摘要前过滤控制/格式字符并限制长度；历史缺失字段显示未知，不按设备/注册 UA 猜测。
 - Passkey 私钥永不离开认证器 / 密码管理器；服务端只存公钥、credential ID、计数器与备份标志。
 
 ### 2.4 WebAuthn 安全约束
 
-- **RP ID / Origin canonical**：一个工作空间只支持一个来源；开发 `http://localhost:<port>`，生产 HTTPS 域名。RP ID 必须等于 origin hostname；IP 地址不能作为 RP ID，通过 `127.0.0.1` / 局域网 IP 访问时 Passkey 不可用，`allow_once` 仍可用。
+- **按入口确定 RP**：本机 `localhost` 使用 RP ID `localhost`；`127.0.0.1` / `[::1]`、私网 HTTP 与 IP 地址不提供 Passkey、配对或业务访问，仅显示公开提示；同机回环 HTTPS 反代可达多个独立批准的外部 HTTPS 域名，RP ID 为完整规范 hostname（不提升父域），同名不同端口共享 RP 范围但新端口须单独本机批准。候选域名需本机批准、手输配对码并完成注册验证后才启用；注册、认证、challenge 与凭据按来源和 RP 隔离；原域名凭据按注册申请来源回填 RP，无法确认的旧记录保留不迁移。注册名含当前 RP 域名、机器名与实例短码（各字段 ≤64 UTF-8 字节，超长机器名按完整字符缩短、超长域名中间省略带稳定摘要标记，旧名不回写）。认证按 `credentialId + rpId` 精确查找并排除已撤销凭据及其设备；`passkeyRegistered` 只统计当前实例与当前 RP 的有效凭据及未撤销关联记录，跨实例、跨 RP 与无 RP 的旧凭据均拒绝。
 - 注册：`residentKey: required`、`userVerification: required`、`attestation: none`；验证 origin、RP ID、UV、challenge；`excludeCredentials` 防止重复注册。
 - 认证：`allowCredentials` 为空（discoverable credential），`userVerification: required`；服务端按返回的 credential ID 查找，验证签名、challenge、origin、RP ID、计数器。
 - Challenge：32 字节随机，TTL 5 分钟，一次性消费，绑定 ceremony 类型与 pairing request / device。
@@ -70,12 +70,12 @@ ACTIVE → REVOKED
 
 ### 2.5 CSRF 与 Origin
 
-- 所有非 GET / HEAD 请求必须携带 `Origin`（或 `Referer` 回退），并与 canonical origin 精确匹配（协议 + 主机 + 端口）。
+- 所有非 GET / HEAD 请求必须携带与当前入口精确一致的 `Origin`，并与入口的协议 + 主机 + 端口匹配；合法 GET 无 `Origin` 按目标、会话与路由权限处理，禁止通配 CORS 或反射来源。
 - 已认证的变更请求还必须携带 `x-csrf-token`，值来自 `GET /api/auth/session`；服务端与会话绑定校验。
-- Passkey 注册 / 认证端点无会话（或仅 enrollment Cookie），不要求 CSRF Token，但必须校验 Origin；enrollment Cookie 为 SameSite=Lax。
-- 允许来源：canonical `origin`；非 WebAuthn API 额外允许 loopback 来源 `http://localhost:<port>`、`http://127.0.0.1:<port>`、`http://[::1]:<port>`；WebAuthn options / verify 仍只接受 canonical。不信任 `X-Forwarded-*`，除非来源 IP 在 `trustedProxies`（已接入 Fastify `trustProxy`）。
-- 传输：`requireHttpsForRemote` 为 true 时，非 loopback 请求必须使用 HTTPS；HTTP / WS 升级返回 `HTTPS_REQUIRED`。
-- WebSocket：握手校验 session；心跳与每条消息重新校验绝对 / 空闲期限，过期以 1008 关闭。
+- Passkey 注册 / 认证端点无会话（或仅 enrollment Cookie），不要求 CSRF Token，但必须校验入口 Origin 与 enrollment 来源；enrollment Cookie 为 SameSite=Lax，HTTPS 时 `Secure`。
+- 入口统一由服务端 security 层基于原始 socket 对端/本机目标、Host、协议、端口、Origin 与转发头判定，Fastify 始终 `trustProxy: false`：本机 localhost 直连（Host localhost 且端口匹配）；回环 IP 与非回环监听的 RFC 1918 私网 HTTP（对端与本机目标均为 RFC 1918 IPv4，Host 为目标 IP，无转发头）仅显示公开提示页且无配对/登录/业务能力；仅同机回环代理的 HTTPS 反代（保留外部 Host，覆盖单一 `X-Forwarded-Proto: https` 与客户端地址，矛盾/链式/来源不明拒绝）；已启用外部 HTTPS 来源拥有完整入口能力；未登记候选域名仅开放公开壳、bootstrap、注册申请与持有效 enrollment 的注册接口；已停用来源仅公开壳与三项全 false 的 bootstrap。远程请求提供的转发头不构成代理信任；候选、停用来源与私网业务在确认/授权前关闭。
+- 传输：公网 HTTP 一律拒绝；HTTPS Cookie 带 `Secure` 并按入口设置/清除。WebAuthn 仅 localhost 和已确认非 IP 外部 HTTPS 域名可用。
+- WebSocket/HMR：握手校验入口、精确 Origin 与绑定来源的 session；心跳与每条消息重新校验绝对 / 空闲期限与撤销状态，换绑/撤销后以 1008 关闭。
 - TUI IPC：TUI 每 5 分钟发送 `system.ping` 保活；IPC 意外断开时最多重连 2 次，避免空闲 30 分钟后误停 Server。
 - 配对申请 / 兑换、Passkey options / verify 都是公开接口，但仍限流并校验 Origin。
 
@@ -155,7 +155,7 @@ ACTIVE → REVOKED
 082 K-11（2026-11-18）：
 - **锁域**：实际业务锁只有 ProjectLease（项目根写串行化）与 ServiceLease（单服务运维）；Files/Git/Commands/ServiceOps/Deployments 统一经 `LeaseManager`，不再直接调用 `resource_locks`。ProjectLease 保留 TTL、fencing、过期接管、丢失检测与重叠根规则；ServiceLease 只覆盖同一目标；人类终端仅保留连接所有权。
 - **审计分级**：`AuditSink.required` 用于认证、配对、审批、拒绝、权限/凭据、部署、服务启停与秘密相关事件，写入失败即失败关闭；`resource` 用于文件/命令/Git/进程/服务生命周期，调用方在同一事务写入；`debug` 只进 `agent_events`/日志。`tool.requested`、`tool.completed`、`terminal.input`、`terminal.resize` 不再写审计；`tool.denied` 仍为 required。
-- **噪声控制**：`dev-web.rejected` 按分钟聚合；`git.denied` 不再记录 `VALIDATION_ERROR`。安全拒绝仍保留，不因降噪删除证据。
+- **噪声控制**：开发页面/资源的 `dev-web.rejected` 仍按分钟聚合；业务 WS 与开发 HMR 握手拒绝逐条记录 `security.access_denied`（含 `requestId`、`code`、`reason`，不含 Cookie、令牌、配对码、挑战或转发头原文；151 ACC-7）；`git.denied` 不再记录 `VALIDATION_ERROR`。安全拒绝仍保留，不因降噪删除证据。
 
 083（2026-11-18）：项目后台任务预览必须校验任务属于当前项目、进程仍存活且端口可连接，校验失败关闭；PM2 服务运维仍以 Larness 独立 `PM2_HOME` 为隔离边界，名称/namespace 偏差只影响归属展示，不扩大控制范围。`command.run` 的 `STOP_UNCONFIRMED` 只有在进程组确认退出后才释放项目锁。
 
@@ -170,7 +170,7 @@ ACTIVE → REVOKED
 | 配对码错误 / 过期 / 超次 | 拒绝，记录尝试 | `CODE_INVALID` / `PAIRING_EXPIRED` / `RATE_LIMITED` |
 | enrollment Cookie 缺失 / 过期 | 拒绝，要求重新配对 | `ENROLLMENT_EXPIRED` / `UNAUTHENTICATED` |
 | WebAuthn challenge 过期 / 重放 / 不匹配 | 拒绝并作废 challenge | `CHALLENGE_EXPIRED` / `PASSKEY_AUTH_FAILED` |
-| 浏览器不支持 WebAuthn | Web 端提示，不发起注册；trust 不可用，allow_once 可用 | 客户端 `PASSKEY_UNSUPPORTED` |
+| 浏览器不支持 WebAuthn | Web 端提示，不发起注册 | 客户端 `PASSKEY_UNSUPPORTED` |
 | Passkey 验证失败（签名 / UV / RP ID / Origin） | 拒绝，统一错误，不泄漏原因 | `PASSKEY_AUTH_FAILED` / `PASSKEY_REGISTRATION_FAILED` / `ORIGIN_INVALID` |
 | WebAuthn 配置无效（RP ID 为 IP 等） | 拒绝注册 / 认证 | `WEBAUTHN_NOT_CONFIGURED` |
 | 路径越界 / 符号链接逃逸 | 拒绝 | `PATH_OUTSIDE_PROJECT` |

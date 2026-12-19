@@ -48,7 +48,7 @@
 | ADR-018 | 事件序号按 Session 递增，而非按 Turn | UI 重放与排序更简单；`turnId` 仍记录在事件上；与源文档的差异在此登记 |
 | ADR-019 | ID / 时间 / 错误码统一约定 | `<prefix>_<uuid>`、Unix ms、稳定错误码；见 `docs/contracts/rest-api.md` |
 | ADR-020 | 文档与 UI 中文优先，代码标识符英文 | 降低沟通成本；字符串集中管理，后续可国际化 |
-| ADR-021 | V1 使用 Passkey / WebAuthn 作为可信凭据，不签发长期设备 Token | 见 [ADR-021](ADR-021-passkey-v1.md)；`allow_once` 仍保留为临时访问 |
+| ADR-021 | V1 使用 Passkey / WebAuthn 作为可信凭据，不签发长期设备 Token | 见 [ADR-021](ADR-021-passkey-v1.md)，临时访问由 [ADR-083](ADR-083-domain-passkeys.md) 取消 |
 | ADR-022 | 产品名与内部命名空间统一为 Larness | 见 [ADR-022](ADR-022-product-name-larness.md)；M0 前完成，无兼容别名 |
 | ADR-023 | TUI 作为受管前台入口，关闭即停止全部，不提供 headless | 见 [ADR-023](ADR-023-tui-as-managed-entry.md)；替代 R-23 的常驻语义 |
 
@@ -254,3 +254,11 @@ accepted，2026-12-01 用户要求「启动或者重启清空锁」：把所有�
 ## ADR-081 · 停止后残余进程强制结束（2026-12-06）
 
 accepted，2026-12-06 用户报告 0.6.2 Windows 实例执行 `larness stop` 后锁已释放但进程仍存活，随后 `npm install -g larness` 因 `apps/server` 被进程 CWD 占用持续 `EBUSY`；macOS 测试正常。对 ADR-077 决策 3 补充：IPC 确认 `server.shutdown` 且实例锁释放后，等待记录 PID 最多 2 秒；仍未退出则对该精确 PID 强制结束（Windows 映射为 TerminateProcess），最多再等 3 秒确认，成功仍退出 0 并在 stderr 记录强制收尾；强制失败退出 1。IPC 不可达、锁仍存活或未确认关闭时继续不发送信号、不删锁；不新增 `--force`。见 [ADR-081](ADR-081-stop-residual-process.md) 与 [147 规格](../../specs/147-stop-residual-process/spec.md)。
+
+## ADR-082 · 管理面只配置 host 和 port（2026-12-19）
+
+accepted。用户确认私网 HTTP 仅临时配对并由 TUI 明示风险，公网要求 HTTPS，反代域名复用本机配对确认，保留旧域名及 Passkey，换域名需本机确认。允许移除旧访问配置和客户端兼容层。调整 ADR-021 第 5 项与 ADR-028 的单来源约定，原文保留。见 [ADR-082](ADR-082-management-access.md) 和 [151 规格](../../specs/151-access-config/spec.md)。临时配对与单域名规则已由 ADR-083 替代。
+
+## ADR-083 · 按域名注册和复用实例 Passkey（2026-12-19）
+
+accepted。用户确认 localhost 和多个 HTTPS 域名分别注册、同时可用，TUI 可单独停用域名。登录复用同一实例、同一 RP 的凭据，只有注册需要本机允许和手输配对码。取消临时访问。见 [ADR-083](ADR-083-domain-passkeys.md) 与 [151](../../specs/151-access-config/spec.md)。替代 ADR-021、ADR-082 的相关规则，待实施。

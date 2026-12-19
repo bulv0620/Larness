@@ -2,8 +2,9 @@ import "@fastify/cookie";
 import { type AppConfig, ERROR_HTTP_STATUS, type WebAuthnRuntime } from "@larness/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { ENROLLMENT_COOKIE, SESSION_COOKIE, sessionCookieOptions } from "../auth/sessions.js";
+import { ENROLLMENT_COOKIE } from "../auth/sessions.js";
 import type { Database } from "../db/client.js";
+import { listAccessOrigins } from "../db/repositories/access-origins.js";
 import { HttpError } from "../errors.js";
 import {
   createPairingRequest,
@@ -11,6 +12,7 @@ import {
   PairingError,
   redeemPairingCode,
 } from "../pairing/service.js";
+import { classifyOriginEntry, type OriginEntry } from "../security/access.js";
 
 const CreatePairingRequestSchema = z
   .object({ clientLabel: z.string().max(100).optional() })
@@ -65,24 +67,38 @@ function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
   return parsed.data;
 }
 
-function secureCookie(config: AppConfig): boolean {
-  return (
-    config.webauthn.origin.startsWith("https://") ||
-    config.server.publicUrl?.startsWith("https://") === true
-  );
+function isHttpsOrigin(origin: string): boolean {
+  try {
+    return new URL(origin).protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
-function setSessionCookie(
-  reply: FastifyReply,
-  deps: PairingApiDeps,
-  token: string,
-  expiresAt: number,
-): void {
-  reply.setCookie(
-    SESSION_COOKIE,
-    token,
-    sessionCookieOptions(deps.config, expiresAt, deps.now?.()),
+function resolveEntry(deps: PairingApiDeps, origin: string | null): OriginEntry {
+  if (origin === null || origin.length === 0) {
+    throw new HttpError("ORIGIN_INVALID", "Origin is required");
+  }
+  const origins = listAccessOrigins(deps.db);
+  const entry = classifyOriginEntry(
+    origin,
+    origins.filter((row) => row.enabled).map((row) => row.origin),
+    origins.filter((row) => !row.enabled).map((row) => row.origin),
   );
+  if (entry === null) {
+    throw new HttpError("ORIGIN_INVALID", "Origin is not a valid access entry");
+  }
+  if (entry.kind !== "localhost" && entry.kind !== "https" && entry.kind !== "https-candidate") {
+    throw new HttpError("ORIGIN_INVALID", "Pairing is not available for this entry");
+  }
+  if (entry.kind === "localhost") {
+    const url = new URL(entry.origin);
+    const port = Number(url.port || (url.protocol === "https:" ? 443 : 80));
+    if (port !== deps.config.server.port) {
+      throw new HttpError("ORIGIN_INVALID", "Origin does not match the listening port");
+    }
+  }
+  return entry;
 }
 
 function setEnrollmentCookie(
@@ -90,11 +106,12 @@ function setEnrollmentCookie(
   deps: PairingApiDeps,
   token: string,
   expiresAt: number,
+  secure: boolean,
 ): void {
   reply.setCookie(ENROLLMENT_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: secureCookie(deps.config),
+    secure,
     path: "/api/webauthn/registration",
     maxAge: Math.max(1, Math.floor((expiresAt - (deps.now?.() ?? Date.now())) / 1_000)),
   });
@@ -105,6 +122,8 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
     const body = parseBody(CreatePairingRequestSchema, request.body);
 
     try {
+      const origin = firstHeader(request.headers.origin);
+      const entry = resolveEntry(deps, origin);
       const created = createPairingRequest(
         {
           db: deps.db,
@@ -114,7 +133,8 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
         },
         {
           clientLabel: body.clientLabel,
-          clientOrigin: firstHeader(request.headers.origin),
+          clientOrigin: entry.origin,
+          accessKind: entry.kind,
           userAgent: firstHeader(request.headers["user-agent"]) ?? undefined,
           ip: request.ip,
           now: deps.now?.(),
@@ -143,6 +163,7 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
       }
 
       try {
+        const origin = firstHeader(request.headers.origin) ?? request.accessEntry?.origin ?? null;
         return getPairingStatus(
           {
             db: deps.db,
@@ -150,7 +171,12 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
             webAuthn: deps.webAuthn,
             csrfKey: deps.csrfKey,
           },
-          { requestId: request.params.requestId, pollToken, now: deps.now?.() },
+          {
+            requestId: request.params.requestId,
+            pollToken,
+            origin,
+            now: deps.now?.(),
+          },
         );
       } catch (error) {
         throwHttp(error);
@@ -162,6 +188,11 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
     const body = parseBody(RedeemPairingSchema, request.body);
 
     try {
+      const origin = firstHeader(request.headers.origin);
+      if (origin === null) {
+        throw new HttpError("ORIGIN_INVALID", "Origin is required");
+      }
+      const secure = isHttpsOrigin(origin);
       const result = redeemPairingCode(
         {
           db: deps.db,
@@ -172,27 +203,15 @@ export function registerPairingRoutes(app: FastifyInstance, deps: PairingApiDeps
         {
           requestId: body.requestId,
           code: body.code,
-          origin: firstHeader(request.headers.origin) ?? undefined,
+          pollToken: firstHeader(request.headers["x-pairing-token"]) ?? "",
+          origin,
           ip: request.ip,
           userAgent: firstHeader(request.headers["user-agent"]) ?? undefined,
           now: deps.now?.(),
         },
       );
 
-      if (result.kind === "session") {
-        setSessionCookie(reply, deps, result.token, result.expiresAt);
-
-        return {
-          status: "session",
-          clientSessionId: result.clientSessionId,
-          kind: "once",
-          deviceId: null,
-          csrfToken: result.csrfToken,
-          expiresAt: result.expiresAt,
-        };
-      }
-
-      setEnrollmentCookie(reply, deps, result.token, result.expiresAt);
+      setEnrollmentCookie(reply, deps, result.token, result.expiresAt, secure);
 
       return {
         status: "passkey_required",

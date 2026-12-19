@@ -10,23 +10,47 @@ const client = await connectIpc({ dataDir, client: "e2e" });
 
 try {
   if (command === "approve") {
-    const [requestId, decision] = args;
+    const [requestId] = args;
 
-    if (requestId === undefined || (decision !== "allow_once" && decision !== "trust")) {
-      throw new Error("usage: approve <requestId> <allow_once|trust>");
+    if (requestId === undefined || args.length > 1) {
+      throw new Error("usage: approve <requestId>");
     }
 
-    console.log(JSON.stringify(await client.request("pairing.approve", { requestId, decision })));
+    const listed = (await client.request("pairing.list", { status: "pending" })) as {
+      requests: Array<{
+        requestId: string;
+        clientOrigin: string | null;
+        accessKind: string;
+        bindingRevision: number;
+      }>;
+    };
+    const item = listed.requests.find((entry) => entry.requestId === requestId);
+    if (item === undefined || item.clientOrigin === null) {
+      throw new Error("pairing request not found");
+    }
+
+    console.log(
+      JSON.stringify(
+        await client.request("pairing.approve", {
+          requestId,
+          accessConfirmation: {
+            origin: item.clientOrigin,
+            accessKind: item.accessKind,
+            bindingRevision: item.bindingRevision,
+          },
+        }),
+      ),
+    );
   } else if (command === "devices") {
     console.log(JSON.stringify(await client.request("devices.list")));
   } else if (command === "revoke") {
-    const [deviceId] = args;
+    const [deviceId, credentialId] = args;
 
-    if (deviceId === undefined) {
-      throw new Error("usage: revoke <deviceId>");
+    if (deviceId === undefined || credentialId === undefined || args.length > 2) {
+      throw new Error("usage: revoke <deviceId> <credentialId>");
     }
 
-    console.log(JSON.stringify(await client.request("devices.revoke", { deviceId })));
+    console.log(JSON.stringify(await client.request("devices.revoke", { deviceId, credentialId })));
   } else if (command === "sessions") {
     console.log(JSON.stringify(await client.request("sessions.list")));
   } else {

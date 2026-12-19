@@ -52,8 +52,7 @@ it("loads a real Vite React page under nonce CSP and hot-updates over the authen
       target: { generation: randomUUID(), host: "127.0.0.1", port: vite.port },
       webRoot: root,
       roots: vite.roots,
-      config: testConfig(),
-      origin,
+      config: testConfig({ server: { port } }),
       resolveSession: (request) =>
         authorized && request.headers.cookie?.includes("larness_session=test")
           ? { id: "test", deviceId: null }

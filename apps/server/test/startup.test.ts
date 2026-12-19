@@ -36,7 +36,7 @@ describe("startServer", () => {
         const response = await running.app.inject({ method: "GET", url: "/api/health" });
         expect(response.statusCode).toBe(200);
         expect(running.webAuthn.origin).toBe(`http://localhost:${port}`);
-        expect(running.schemaVersion).toBe(39);
+        expect(running.schemaVersion).toBe(41);
         expect(existsSync(running.dbPath)).toBe(true);
         expect(existsSync(running.ipc.address.path)).toBe(true);
 
@@ -83,6 +83,8 @@ describe("startServer", () => {
   it("exits cleanly when the port is already in use", async () => {
     await withTempDir(async (dir) => {
       const port = await getFreePort();
+      const previewPort = await getFreePort();
+      await writeConfig(dir, testConfig({ preview: { port: previewPort } }));
       const blocker = createServer();
       await new Promise<void>((resolve) => blocker.listen(port, "127.0.0.1", resolve));
 
@@ -99,6 +101,13 @@ describe("startServer", () => {
       expect(await inspectInstanceLock(dir)).toBeNull();
       expect(existsSync(ipcTokenPath(dir))).toBe(false);
       expect(existsSync(resolveIpcAddress(dir).path)).toBe(false);
+      const previewProbe = createServer();
+      await new Promise<void>((resolve, reject) => {
+        previewProbe.once("error", reject);
+        previewProbe.listen(previewPort, "127.0.0.1", () => {
+          previewProbe.close((error) => (error ? reject(error) : resolve()));
+        });
+      });
     });
   });
 
@@ -153,7 +162,7 @@ describe("startServer", () => {
       setMeta(
         opened.db,
         "init_pending",
-        JSON.stringify({ version: 1, config: testConfig({ server: { port } }) }),
+        JSON.stringify({ version: 2, config: testConfig({ server: { port } }) }),
       );
       opened.close();
       await writeFile(path.join(dir, "config.json"), "interrupted invalid config");

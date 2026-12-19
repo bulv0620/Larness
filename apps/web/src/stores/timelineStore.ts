@@ -9,6 +9,7 @@ import type {
 } from "@larness/shared";
 import { create } from "zustand";
 import { applyAgentTerminalClosedEvent, applyAgentTerminalEvent } from "@/features/terminals/api";
+import { randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
 import {
   applyAssistantDelta,
@@ -748,7 +749,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
         await createTurn(
           real.id,
           { input: trimmed, ...selection, ...(attachmentIds ? { attachmentIds } : {}) },
-          crypto.randomUUID(),
+          randomUuid(),
         );
         turnCreated = true;
         onAccepted?.();
@@ -788,7 +789,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       const created = await createTurn(
         sessionId,
         { input: trimmed, ...selection, ...(attachmentIds ? { attachmentIds } : {}) },
-        crypto.randomUUID(),
+        randomUuid(),
       );
       onAccepted?.();
       void queryClient.invalidateQueries({ queryKey: sessionDetailKey(sessionId) });

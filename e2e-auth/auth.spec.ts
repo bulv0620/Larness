@@ -1,36 +1,18 @@
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "./support";
+import { addVirtualAuthenticator, e2eIpc } from "./support";
 
-test.setTimeout(60_000);
+test.setTimeout(90_000);
 
-interface IpcResult {
-  code?: string;
-  devices?: Array<{ id: string; label: string }>;
-  ok?: boolean;
+interface DeviceList {
+  devices: Array<{
+    id: string;
+    label: string;
+    credentials: Array<{ id: string; rpId: string | null; activeSessionCount: number }>;
+  }>;
 }
 
-function ipc(command: string, ...args: string[]): IpcResult {
-  const output = execFileSync(
-    "pnpm",
-    [
-      "--silent",
-      "--filter",
-      "@larness/server",
-      "exec",
-      "tsx",
-      "../../scripts/e2e-ipc.ts",
-      command,
-      ...args,
-    ],
-    { cwd: process.cwd(), encoding: "utf8" },
-  );
-
-  return JSON.parse(output.trim()) as IpcResult;
-}
-
-test("pair, register a passkey, log in, and get logged out after revocation", async ({
+test("shows explicit registration on an empty RP, logs in, and revokes the last passkey", async ({
   page,
-  context,
   request,
 }) => {
   await expect
@@ -47,59 +29,65 @@ test("pair, register a passkey, log in, and get logged out after revocation", as
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  const cdp = await context.newCDPSession(page);
-  await cdp.send("WebAuthn.enable");
-  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
-    options: {
-      protocol: "ctap2",
-      transport: "internal",
-      hasResidentKey: true,
-      hasUserVerification: true,
-      isUserVerified: true,
-      automaticPresenceSimulation: true,
-    },
-  });
+  const authenticatorId = await addVirtualAuthenticator(page);
 
   await page.goto("/");
-  await expect(page).toHaveURL(/\/pair$/);
+  await expect(page).toHaveURL(/\/$/);
+  const registerMain = page.getByRole("button", { name: "注册 Passkey", exact: true });
+  await expect(registerMain).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator("[data-request-id]")).toHaveCount(0);
 
-  const pairPanel = page.locator("[data-request-id]");
-  await expect(pairPanel).toHaveAttribute("data-stage", "waiting", { timeout: 10_000 });
+  // Refresh before interacting must not create a pairing request.
+  await page.reload();
+  await expect(registerMain).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator("[data-request-id]")).toHaveCount(0);
 
-  const requestId = await pairPanel.getAttribute("data-request-id");
+  await registerMain.click();
+  const waiting = page.locator("[data-request-id][data-stage='waiting']");
+  await expect(waiting).toBeVisible({ timeout: 10_000 });
+  const requestId = await waiting.getAttribute("data-request-id");
   expect(requestId).toBeTruthy();
-
-  const approved = ipc("approve", requestId ?? "", "trust");
+  const approved = e2eIpc<{ code: string }>("approve", requestId ?? "");
   expect(approved.code).toBeTruthy();
 
-  const codeInput = page.getByLabel("配对码");
-  await expect(codeInput).toBeVisible({ timeout: 10_000 });
-  await codeInput.fill(approved.code ?? "");
+  await page.getByLabel("配对码").fill(approved.code);
   await page.getByRole("button", { name: "兑换配对码" }).click();
-
-  const createPasskey = page.getByRole("button", { name: "创建 Passkey" });
+  const createPasskey = page.getByRole("button", { name: "创建 Passkey", exact: true });
   await expect(createPasskey).toBeEnabled({ timeout: 10_000 });
+  await expect(page.getByTestId("workspace-home")).toHaveCount(0);
   await createPasskey.click();
 
-  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
-  await expect(page.getByTestId("workspace-home")).toBeVisible();
+  await expect(page.getByTestId("workspace-home")).toBeVisible({ timeout: 15_000 });
 
   await page.getByTestId("logout-button").click();
-  await expect(page).toHaveURL(/\/login(\?|$)/, { timeout: 10_000 });
+  const loginButton = page.getByRole("button", { name: "使用 Passkey 登录", exact: true });
+  await expect(loginButton).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator("[data-request-id]")).toHaveCount(0);
 
-  const loginButton = page.getByRole("button", { name: "使用 Passkey 登录" });
-  await expect(loginButton).toBeEnabled({ timeout: 10_000 });
   await loginButton.click();
+  await expect(page.getByTestId("workspace-home")).toBeVisible({ timeout: 15_000 });
 
-  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
-  await expect(page.getByTestId("workspace-home")).toBeVisible();
+  const session = await page.request.get("/api/auth/session");
+  expect(session.ok()).toBe(true);
+  const { deviceId } = (await session.json()) as { deviceId: string };
+  const listed = e2eIpc<DeviceList>("devices");
+  const device = listed.devices.find((item) => item.id === deviceId);
+  expect(device).toBeTruthy();
+  expect(device?.credentials).toHaveLength(1);
+  expect(device?.credentials[0]?.rpId).toBe("localhost");
+  const credentialId = device?.credentials[0]?.id;
+  expect(credentialId).toBeTruthy();
 
-  const devices = ipc("devices");
-  const deviceId = devices.devices?.[0]?.id;
-  expect(deviceId).toBeTruthy();
-  ipc("revoke", deviceId ?? "");
+  const revoked = e2eIpc<{ ok: boolean; revokedCredentials: number }>(
+    "revoke",
+    deviceId,
+    credentialId ?? "",
+  );
+  expect(revoked).toMatchObject({ ok: true, revokedCredentials: 1 });
 
-  await expect(page).toHaveURL(/\/login(\?|$)/, { timeout: 10_000 });
+  await expect(page.getByTestId("workspace-home")).toHaveCount(0, { timeout: 10_000 });
+  await expect(registerMain).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator("[data-request-id]")).toHaveCount(0);
 
   const storageKeys = await page.evaluate(() => Object.keys(localStorage));
   expect(storageKeys.join(",")).not.toContain("larness_session");

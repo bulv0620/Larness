@@ -4,6 +4,7 @@ import { issueSession } from "../../src/auth/sessions.js";
 import { startServer } from "../../src/bootstrap/start.js";
 import { touchSession } from "../../src/db/repositories/browser-sessions.js";
 import { createTrustedDevice } from "../../src/db/repositories/trusted-devices.js";
+import { createWebAuthnCredential } from "../../src/db/repositories/webauthn-credentials.js";
 import { connectIpc } from "../../src/ipc/client.js";
 import { createSession } from "../../src/modules/sessions/service.js";
 import { publishAgentEvent } from "../../src/ws/publisher.js";
@@ -21,7 +22,6 @@ async function startInitialized(dir: string) {
   await client.request("init.apply", {
     host: "127.0.0.1",
     port,
-    publicUrl: null,
     channel: "stable",
   });
 
@@ -38,7 +38,7 @@ function connect(
   port: number,
   options: { cookie?: string; origin?: string } = {},
 ): Promise<Connected> {
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+  const socket = new WebSocket(`ws://localhost:${port}/ws`, {
     headers: {
       ...(options.origin === undefined ? {} : { origin: options.origin }),
       ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
@@ -95,7 +95,7 @@ function upgradeStatus(
   options: { cookie?: string; origin?: string } = {},
 ): Promise<number> {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+    const socket = new WebSocket(`ws://localhost:${port}/ws`, {
       headers: {
         ...(options.origin === undefined ? {} : { origin: options.origin }),
         ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
@@ -120,9 +120,9 @@ describe("WebSocket security", () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
       const issued = issueSession(started.running.db, {
-        kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
       });
 
       try {
@@ -145,9 +145,9 @@ describe("WebSocket security", () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
       const issued = issueSession(started.running.db, {
-        kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
       });
 
       try {
@@ -197,9 +197,9 @@ describe("WebSocket security", () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
       const issued = issueSession(started.running.db, {
-        kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
       });
       const session = await createSession({ db: started.running.db, dataDir: dir }, {});
       const connected = await connect(started.port, {
@@ -253,9 +253,9 @@ describe("WebSocket security", () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
       const issued = issueSession(started.running.db, {
-        kind: "once",
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
       });
 
       try {
@@ -284,61 +284,151 @@ describe("WebSocket security", () => {
     });
   });
 
-  it("closes the socket within 1 second when its session is revoked", async () => {
+  it("closes every socket sharing a revoked session and leaves other sessions usable", async () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
-      const issued = issueSession(started.running.db, {
-        kind: "once",
+      const target = issueSession(started.running.db, {
         now: Date.now(),
         ttlMinutes: 60,
+        origin: started.origin,
+      });
+      const other = issueSession(started.running.db, {
+        now: Date.now(),
+        ttlMinutes: 60,
+        origin: started.origin,
+      });
+      const targetA = await connect(started.port, {
+        cookie: `larness_session=${target.token}`,
+        origin: started.origin,
+      });
+      const targetB = await connect(started.port, {
+        cookie: `larness_session=${target.token}`,
+        origin: started.origin,
+      });
+      const survivor = await connect(started.port, {
+        cookie: `larness_session=${other.token}`,
+        origin: started.origin,
       });
 
       try {
-        const connected = await connect(started.port, {
-          cookie: `larness_session=${issued.token}`,
-          origin: started.origin,
-        });
-        await connected.nextMessage();
+        await targetA.nextMessage();
+        await targetB.nextMessage();
+        await survivor.nextMessage();
 
         const startedAt = Date.now();
-        await started.client.request("sessions.revoke", { sessionId: issued.session.id });
-        const closed = await connected.closed;
-
-        expect(closed.code).toBe(1008);
+        await started.client.request("sessions.revoke", { sessionId: target.session.id });
+        const [closedA, closedB] = await Promise.all([targetA.closed, targetB.closed]);
+        expect(closedA.code).toBe(1008);
+        expect(closedB.code).toBe(1008);
         expect(Date.now() - startedAt).toBeLessThan(1_000);
+
+        survivor.socket.send(
+          JSON.stringify({
+            type: "subscribe",
+            subscriptions: [{ topic: "system", resourceId: "system" }],
+          }),
+        );
+        expect(await survivor.nextMessage()).toMatchObject({ kind: "subscribed" });
+        const survivorSession = await started.running.app.inject({
+          method: "GET",
+          url: "/api/auth/session",
+          headers: { cookie: `larness_session=${other.token}` },
+        });
+        expect(survivorSession.statusCode).toBe(200);
+        const revokedSession = await started.running.app.inject({
+          method: "GET",
+          url: "/api/auth/session",
+          headers: { cookie: `larness_session=${target.token}` },
+        });
+        expect(revokedSession.statusCode).toBe(401);
       } finally {
+        survivor.socket.close();
         started.client.close();
         await started.running.shutdown("test");
       }
     });
   });
 
-  it("closes sockets whose device is revoked", async () => {
+  it("closes sockets for the revoked credential only and keeps other credentials connected", async () => {
     await withTempDir(async (dir) => {
       const started = await startInitialized(dir);
-      const device = createTrustedDevice(started.running.db, {
-        label: "Test device",
-        createdAt: Date.now(),
+      const now = Date.now();
+      const deviceA = createTrustedDevice(started.running.db, { label: "A", createdAt: now });
+      const credentialA = createWebAuthnCredential(started.running.db, {
+        deviceId: deviceA.id,
+        credentialId: "raw-ws-credential-a",
+        publicKey: "key-a",
+        rpId: "localhost",
+        createdAt: now,
       });
-      const issued = issueSession(started.running.db, {
-        kind: "passkey",
-        now: Date.now(),
+      const deviceB = createTrustedDevice(started.running.db, { label: "B", createdAt: now });
+      const credentialB = createWebAuthnCredential(started.running.db, {
+        deviceId: deviceB.id,
+        credentialId: "raw-ws-credential-b",
+        publicKey: "key-b",
+        rpId: "localhost",
+        createdAt: now,
+      });
+      const issuedA = issueSession(started.running.db, {
+        now,
         ttlMinutes: 60,
-        deviceId: device.id,
+        deviceId: deviceA.id,
+        origin: started.origin,
+      });
+      const issuedB = issueSession(started.running.db, {
+        now,
+        ttlMinutes: 60,
+        deviceId: deviceB.id,
+        origin: started.origin,
+      });
+      const connectionA = await connect(started.port, {
+        cookie: `larness_session=${issuedA.token}`,
+        origin: started.origin,
+      });
+      const connectionB = await connect(started.port, {
+        cookie: `larness_session=${issuedB.token}`,
+        origin: started.origin,
       });
 
       try {
-        const connected = await connect(started.port, {
-          cookie: `larness_session=${issued.token}`,
-          origin: started.origin,
+        await connectionA.nextMessage();
+        await connectionB.nextMessage();
+
+        await expect(
+          started.client.request("devices.revoke", {
+            deviceId: deviceA.id,
+            credentialId: credentialB.id,
+          }),
+        ).rejects.toMatchObject({ code: "CONFLICT" });
+        connectionA.socket.send(
+          JSON.stringify({
+            type: "subscribe",
+            subscriptions: [{ topic: "system", resourceId: "system" }],
+          }),
+        );
+        expect(await connectionA.nextMessage()).toMatchObject({ kind: "subscribed" });
+
+        await started.client.request("devices.revoke", {
+          deviceId: deviceA.id,
+          credentialId: credentialA.id,
         });
-        await connected.nextMessage();
-
-        await started.client.request("devices.revoke", { deviceId: device.id });
-        const closed = await connected.closed;
-
+        const closed = await connectionA.closed;
         expect(closed.code).toBe(1008);
+
+        connectionB.socket.send(
+          JSON.stringify({
+            type: "subscribe",
+            subscriptions: [{ topic: "system", resourceId: "system" }],
+          }),
+        );
+        expect(await connectionB.nextMessage()).toMatchObject({ kind: "subscribed" });
+        expect(
+          started.running.sqlite
+            .prepare("SELECT revoked_at FROM webauthn_credentials WHERE id = ?")
+            .get(credentialB.id),
+        ).toEqual({ revoked_at: null });
       } finally {
+        connectionB.socket.close();
         started.client.close();
         await started.running.shutdown("test");
       }

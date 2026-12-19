@@ -40,7 +40,7 @@ describe("process manager shutdown", () => {
         const now = Date.now();
         const client = createBrowserSession(opened.db, {
           tokenHash: "test-token",
-          kind: "once",
+          kind: "passkey",
           createdAt: now,
           expiresAt: now + 60_000,
         });

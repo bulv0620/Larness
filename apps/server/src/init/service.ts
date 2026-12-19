@@ -4,7 +4,7 @@ import {
   AppConfigSchema,
   DEFAULT_APP_CONFIG,
   deriveWebAuthn,
-  OriginUrlSchema,
+  WEBAUTHN_RP_NAME,
   type WebAuthnRuntime,
 } from "@larness/shared";
 import { loadConfig } from "../bootstrap/config.js";
@@ -14,7 +14,7 @@ import { createAuthSettings, getAuthSettings } from "../db/repositories/auth-set
 import { getMeta, setMeta } from "../db/repositories/meta.js";
 import { immediateTransaction } from "../db/transaction.js";
 import type { InitApplyParams } from "../ipc/protocol.js";
-import { recoverInitialization } from "./recovery.js";
+import { recoverInitialization, serializeInitPending } from "./recovery.js";
 
 export type InitErrorCode = "VALIDATION_ERROR" | "ALREADY_INITIALIZED" | "INTERNAL";
 
@@ -59,26 +59,6 @@ export function buildInitConfig(
   config.server.port = input.port ?? config.server.port;
   config.updates.channel = input.channel ?? config.updates.channel;
 
-  if (input.publicUrl !== undefined && input.publicUrl !== null && input.publicUrl.trim() !== "") {
-    const candidate = input.publicUrl.trim();
-    const parsed = OriginUrlSchema.safeParse(candidate);
-
-    if (!parsed.success) {
-      throw new InitError("VALIDATION_ERROR", "publicUrl must be an http(s) origin");
-    }
-
-    config.server.publicUrl = new URL(parsed.data).origin;
-  } else if (input.publicUrl !== undefined) {
-    config.server.publicUrl = null;
-  }
-
-  const webAuthn = deriveWebAuthn(config.server, config.webauthn.rpName);
-  config.webauthn = {
-    rpId: webAuthn.rpId,
-    rpName: webAuthn.rpName,
-    origin: webAuthn.origin,
-  };
-
   const validated = AppConfigSchema.safeParse(config);
 
   if (!validated.success) {
@@ -88,7 +68,10 @@ export function buildInitConfig(
     throw new InitError("VALIDATION_ERROR", message);
   }
 
-  return { config: validated.data, webAuthn };
+  return {
+    config: validated.data,
+    webAuthn: deriveWebAuthn(validated.data.server, WEBAUTHN_RP_NAME),
+  };
 }
 
 function restartRequired(next: AppConfig, current: AppConfig | undefined): boolean {
@@ -130,7 +113,7 @@ export async function applyInit(options: ApplyInitOptions): Promise<InitResult> 
         now,
       });
 
-      setMeta(tx, "init_pending", JSON.stringify({ version: 1, config: plan.config }), now);
+      setMeta(tx, "init_pending", serializeInitPending(plan.config), now);
     });
     recoverInitialization(options.db, options.dataDir);
   } catch (error) {

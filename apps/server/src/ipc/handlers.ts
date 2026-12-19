@@ -1,11 +1,17 @@
-import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import {
+  type AppConfig,
+  IDLE_TTL_MINUTES,
+  localBrowserUrl,
+  type WebAuthnRuntime,
+} from "@larness/shared";
 import type { z } from "zod";
 import { isInitialized } from "../auth/initialized.js";
 import type { Database } from "../db/client.js";
+import { AccessOriginError, getOriginBindingState } from "../db/repositories/access-origins.js";
 import { appendAudit, listRecentAudit } from "../db/repositories/audit.js";
-import { listAllSessions, revokeSession } from "../db/repositories/browser-sessions.js";
+import { listActivePasskeySessions } from "../db/repositories/browser-sessions.js";
+import { listAllCredentials } from "../db/repositories/webauthn-credentials.js";
 import { countOnlineSessions, countPendingPairings } from "../db/stats.js";
-import { immediateTransaction } from "../db/transaction.js";
 import { runDoctor } from "../doctor.js";
 import { applyInit, InitError } from "../init/service.js";
 import {
@@ -15,13 +21,22 @@ import {
   PairingError,
   type PairingErrorCode,
 } from "../pairing/service.js";
-import { emitSessionRevoked } from "../security/session-events.js";
+import { listAccessOriginsForIpc, setAccessOriginEnabled } from "../security/access-admin.js";
+import { shortMarkers } from "../security/record-markers.js";
+import {
+  listActiveSessionsForIpc,
+  revokeActiveSessionForIpc,
+  SessionAdminError,
+} from "../security/session-admin.js";
 import { collectStatus } from "../status.js";
 import { DeviceAdminError, listDevices, revokeDevice } from "../webauthn/service.js";
 import { readNewestLogLines } from "./logs.js";
 import {
+  AccessListParamsSchema,
+  AccessSetEnabledParamsSchema,
   AuditTailParamsSchema,
   DeviceRevokeParamsSchema,
+  EmptyParamsSchema,
   InitApplyParamsSchema,
   IpcError,
   type IpcErrorCode,
@@ -106,7 +121,7 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
             host: deps.config.server.host,
             port: deps.config.server.port,
           },
-          publicUrl: deps.config.server.publicUrl,
+          browserUrl: localBrowserUrl(deps.config.server.host, deps.config.server.port),
           webauthn: {
             enabled: deps.webAuthn.enabled,
             rpId: deps.webAuthn.rpId,
@@ -115,7 +130,7 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
           },
           ipc: { ok: true, clients: context.ipcClients },
           sessions: {
-            online: countOnlineSessions(deps.db, now(), deps.config.auth.idleTtlMinutes),
+            online: countOnlineSessions(deps.db, now(), IDLE_TTL_MINUTES),
             pendingPairings: countPendingPairings(deps.db),
           },
         };
@@ -155,21 +170,25 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
       case "pairing.list": {
         const params = parseParams(PairingListParamsSchema, request.params);
         const requests = listPairingRequests(deps, { status: params.status, now: now() }).map(
-          (row) => ({
-            requestId: row.id,
-            shortCode: row.shortCode,
-            status: row.status,
-            decision: row.decision,
-            clientLabel: row.clientLabel,
-            clientOrigin: row.clientOrigin,
-            userAgent: row.userAgent,
-            createdAt: row.createdAt,
-            expiresAt: row.expiresAt,
-            trustAvailable:
-              row.status === "pending" &&
-              deps.webAuthn.enabled &&
-              row.clientOrigin === deps.webAuthn.origin,
-          }),
+          (row) => {
+            const bindingRevision =
+              row.clientOrigin !== null &&
+              (row.accessKind === "https" || row.accessKind === "https-candidate")
+                ? getOriginBindingState(deps.db, row.clientOrigin).revision
+                : 0;
+            return {
+              requestId: row.id,
+              shortCode: row.shortCode,
+              status: row.status,
+              clientLabel: row.clientLabel,
+              clientOrigin: row.clientOrigin,
+              accessKind: row.accessKind,
+              bindingRevision,
+              userAgent: row.userAgent,
+              createdAt: row.createdAt,
+              expiresAt: row.expiresAt,
+            };
+          },
         );
 
         return { requests };
@@ -181,7 +200,7 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
         try {
           const result = approvePairingRequest(deps, {
             requestId: params.requestId,
-            decision: params.decision,
+            accessConfirmation: params.accessConfirmation,
             now: now(),
           });
           return { code: result.code, expiresAt: result.expiresAt };
@@ -201,7 +220,46 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
         }
       }
 
+      case "access.list": {
+        parseParams(AccessListParamsSchema, request.params);
+        return { origins: listAccessOriginsForIpc(deps.db) };
+      }
+
+      case "access.setEnabled": {
+        const params = parseParams(AccessSetEnabledParamsSchema, request.params);
+        try {
+          return setAccessOriginEnabled(deps.db, {
+            origin: params.origin,
+            enabled: params.enabled,
+            expectedRevision: params.bindingRevision,
+            now: now(),
+          });
+        } catch (error) {
+          if (error instanceof AccessOriginError) {
+            throw new IpcError(
+              error.code === "VALIDATION_ERROR"
+                ? "VALIDATION_ERROR"
+                : error.code === "CONFLICT"
+                  ? "CONFLICT"
+                  : "INTERNAL",
+              error.message,
+            );
+          }
+          throw error;
+        }
+      }
+
       case "devices.list": {
+        parseParams(EmptyParamsSchema, request.params);
+        const activeSessions = listActivePasskeySessions(deps.db, now(), IDLE_TTL_MINUTES);
+        const markers = shortMarkers(
+          listAllCredentials(deps.db).map((credential) => credential.id),
+        );
+        const activeByDevice = new Map<string, number>();
+        for (const session of activeSessions) {
+          if (session.deviceId === null) continue;
+          activeByDevice.set(session.deviceId, (activeByDevice.get(session.deviceId) ?? 0) + 1);
+        }
         return {
           devices: listDevices(deps).map(({ device, credentials }) => ({
             id: device.id,
@@ -211,12 +269,20 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
             revokedAt: device.revokedAt,
             credentials: credentials.map((credential) => ({
               id: credential.id,
+              marker: markers.get(credential.id) ?? credential.id.slice(0, 8),
+              rpId: credential.rpId,
               type: "passkey",
               backupEligible: credential.backupEligible,
               backupState: credential.backupState,
               createdAt: credential.createdAt,
               lastUsedAt: credential.lastUsedAt,
               revokedAt: credential.revokedAt,
+              activeSessionCount:
+                credentials.length === 1 &&
+                device.revokedAt === null &&
+                credential.revokedAt === null
+                  ? (activeByDevice.get(device.id) ?? 0)
+                  : 0,
             })),
           })),
         };
@@ -226,7 +292,10 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
         const params = parseParams(DeviceRevokeParamsSchema, request.params);
 
         try {
-          const result = revokeDevice(deps, { deviceId: params.deviceId });
+          const result = revokeDevice(deps, {
+            deviceId: params.deviceId,
+            credentialId: params.credentialId,
+          });
           return { ok: true, ...result };
         } catch (error) {
           if (error instanceof DeviceAdminError) {
@@ -240,41 +309,27 @@ export function createIpcHandler(deps: IpcHandlerDeps): IpcHandler {
       }
 
       case "sessions.list": {
-        return {
-          sessions: listAllSessions(deps.db).map((session) => ({
-            id: session.id,
-            deviceId: session.deviceId,
-            kind: session.kind,
-            createdAt: session.createdAt,
-            lastSeenAt: session.lastSeenAt,
-            expiresAt: session.expiresAt,
-            revokedAt: session.revokedAt,
-          })),
-        };
+        parseParams(EmptyParamsSchema, request.params);
+        return { sessions: listActiveSessionsForIpc(deps.db, now(), IDLE_TTL_MINUTES) };
       }
 
       case "sessions.revoke": {
         const params = parseParams(SessionRevokeParamsSchema, request.params);
-        const revoked = immediateTransaction(deps.db, (tx) => {
-          const changed = revokeSession(tx, params.sessionId, now());
-
-          if (!changed) {
-            throw new IpcError("NOT_FOUND", "session not found or already revoked");
-          }
-
-          appendAudit(tx, {
-            action: "session.revoked",
-            decision: "allow",
-            resourceType: "session",
-            resourceId: params.sessionId,
+        try {
+          return revokeActiveSessionForIpc(deps.db, {
+            sessionId: params.sessionId,
             now: now(),
+            idleTtlMinutes: IDLE_TTL_MINUTES,
           });
-
-          return true;
-        });
-
-        emitSessionRevoked(params.sessionId, "tui");
-        return { ok: revoked };
+        } catch (error) {
+          if (error instanceof SessionAdminError) {
+            throw new IpcError(
+              error.code === "NOT_FOUND" ? "NOT_FOUND" : "CONFLICT",
+              error.message,
+            );
+          }
+          throw error;
+        }
       }
 
       case "logs.tail": {

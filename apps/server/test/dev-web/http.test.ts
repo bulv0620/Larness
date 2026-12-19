@@ -33,7 +33,6 @@ it("forwards only frontend reads, removes credentials and assigns a fresh CSP no
       webRoot: root,
       roots: [root],
       config: testConfig(),
-      origin: "http://localhost:3210",
       resolveSession: () => null,
     });
     try {
@@ -44,14 +43,12 @@ it("forwards only frontend reads, removes credentials and assigns a fresh CSP no
           cookie: "private",
           authorization: "private",
           "x-csrf-token": "private",
-          "x-forwarded-host": "evil",
         },
       });
       expect(response.statusCode).toBe(200);
       expect(headers.cookie).toBeUndefined();
       expect(headers.authorization).toBeUndefined();
       expect(headers["x-csrf-token"]).toBeUndefined();
-      expect(headers["x-forwarded-host"]).toBeUndefined();
       expect(response.headers["set-cookie"]).toBeUndefined();
       const nonce = /nonce="([^"]+)"/.exec(response.body)?.[1];
       expect(nonce).toBeTruthy();
@@ -74,6 +71,14 @@ it("forwards only frontend reads, removes credentials and assigns a fresh CSP no
           .statusCode,
       ).toBe(404);
       expect((await app.inject({ url: "/", headers: { host: "evil.test" } })).statusCode).toBe(403);
+      expect(
+        (
+          await app.inject({
+            url: "/",
+            headers: { host: "localhost:3210", "x-forwarded-host": "evil" },
+          })
+        ).statusCode,
+      ).toBe(403);
       expect(
         (
           await app.inject({
@@ -133,7 +138,6 @@ it("fails closed on redirects, oversized responses and a broken upstream without
       webRoot: root,
       roots: [root],
       config: testConfig(),
-      origin: "http://localhost:3210",
       resolveSession: () => null,
     });
     try {

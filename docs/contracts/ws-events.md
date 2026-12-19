@@ -1,13 +1,16 @@
 # WebSocket 与事件契约
 
+> 151 按[新访问契约](management-access.md)实施：握手不接受临时授权；已停用来源与候选未确认入口不能开通连接；停用来源在事务提交后以 1008（`origin_disabled`）关闭该来源全部会话的业务 WS 与开发 HMR，其他来源和 localhost 连接不受影响。
+
 > 状态：M0 已冻结（握手 / 订阅 / 序号）；M1 起补充主题事件。  
 > 权威状态在 SQLite；WebSocket 只负责通知与增量推送。
 
 ## 1. 连接与握手
 
 - 端点：`GET /ws`（HTTP Upgrade）。
-- 必须携带有效 `larness_session` Cookie；否则 `401` 并关闭。
-- 必须校验 `Origin` 在允许列表；缺失或不匹配返回 `403`。
+- 与 REST 复用同一管理面入口判定：校验原始 socket 对端/本机目标、Host、端口、传输与转发的可信边界；候选 HTTPS 域名、已停用来源、未确认来源、公网明文与伪造转发头在授权前拒绝（`403 ORIGIN_INVALID` / `HTTPS_REQUIRED`）。
+- 必须携带与该入口精确一致的 `Origin`（缺失或不匹配 `403 ORIGIN_INVALID`）及绑定该入口来源的有效 `larness_session` Cookie（缺失或过期 `401 UNAUTHENTICATED`）。
+- 登出、过期、设备撤销或来源停用会作废对应会话并在事务提交后通过 `1008` 关闭关联连接；停用来源同时使该来源会话、在途申请、enrollment 与挑战失效，其他已启用来源不受影响。确认前候选域名不能开通 WS。
 - 不接受 URL 查询参数中的 Token。
 - 握手成功后服务端发送 `hello`：
 

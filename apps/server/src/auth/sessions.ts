@@ -1,4 +1,3 @@
-import type { AppConfig } from "@larness/shared";
 import type { DbExecutor } from "../db/client.js";
 import {
   createBrowserSession,
@@ -16,10 +15,10 @@ export interface IssuedSession {
 }
 
 export interface IssueSessionInput {
-  kind: "once" | "passkey";
   now: number;
   ttlMinutes: number;
   deviceId?: string;
+  origin?: string;
   ip?: string;
   userAgent?: string;
 }
@@ -28,10 +27,11 @@ export function issueSession(db: DbExecutor, input: IssueSessionInput): IssuedSe
   const token = generateOpaqueToken();
   const session = createBrowserSession(db, {
     tokenHash: hashToken(token),
-    kind: input.kind,
+    kind: "passkey",
     createdAt: input.now,
     expiresAt: input.now + input.ttlMinutes * 60_000,
     deviceId: input.deviceId,
+    origin: input.origin,
     ip: input.ip,
     userAgent: input.userAgent,
   });
@@ -42,6 +42,24 @@ export function issueSession(db: DbExecutor, input: IssueSessionInput): IssuedSe
 export interface ResolveSessionOptions {
   now?: number;
   idleTtlMinutes?: number;
+  origin?: string;
+}
+
+/** Shared validity rules for login-session listings and revocation checks. */
+export function isActivePasskeySession(
+  session: Pick<BrowserSessionRow, "kind" | "revokedAt" | "expiresAt" | "lastSeenAt">,
+  now: number,
+  idleTtlMinutes?: number,
+): boolean {
+  if (session.kind !== "passkey" || session.revokedAt !== null || session.expiresAt <= now) {
+    return false;
+  }
+
+  if (idleTtlMinutes !== undefined && now - session.lastSeenAt > idleTtlMinutes * 60_000) {
+    return false;
+  }
+
+  return true;
 }
 
 export function resolveActiveSession(
@@ -60,14 +78,11 @@ export function resolveActiveSession(
     return null;
   }
 
-  if (session.revokedAt !== null || session.expiresAt <= now) {
+  if (!isActivePasskeySession(session, now, options.idleTtlMinutes)) {
     return null;
   }
 
-  if (
-    options.idleTtlMinutes !== undefined &&
-    now - session.lastSeenAt > options.idleTtlMinutes * 60_000
-  ) {
+  if (options.origin !== undefined && session.origin !== options.origin) {
     return null;
   }
 
@@ -75,7 +90,7 @@ export function resolveActiveSession(
 }
 
 export function sessionCookieOptions(
-  config: AppConfig,
+  secure: boolean,
   expiresAt: number,
   now = Date.now(),
 ): {
@@ -85,10 +100,6 @@ export function sessionCookieOptions(
   path: string;
   maxAge: number;
 } {
-  const secure =
-    config.webauthn.origin.startsWith("https://") ||
-    config.server.publicUrl?.startsWith("https://") === true;
-
   return {
     httpOnly: true,
     sameSite: "lax",

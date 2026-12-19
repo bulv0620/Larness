@@ -2,9 +2,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { deriveWebAuthn, type WebAuthnRuntime } from "@larness/shared";
 import { describe, expect, it } from "vitest";
-import { csrfTokenFor, verifyCsrfToken } from "../../src/auth/csrf.js";
 import { resolveActiveSession } from "../../src/auth/sessions.js";
-import { hashToken } from "../../src/auth/tokens.js";
 import { type OpenedDatabase, openDatabase } from "../../src/db/client.js";
 import { runMigrations } from "../../src/db/migrate.js";
 import { listRecentAudit } from "../../src/db/repositories/audit.js";
@@ -22,6 +20,11 @@ import {
 } from "../../src/pairing/service.js";
 import { testConfig, withTempDir } from "../helpers.js";
 
+const ORIGIN = "http://localhost:3210";
+const LAN = "http://192.168.1.10:3210";
+const LOOPBACK = "http://127.0.0.1:3210";
+const B = "https://b.example.test";
+
 interface Harness {
   opened: OpenedDatabase;
   options: PairingServiceOptions;
@@ -29,13 +32,13 @@ interface Harness {
 
 async function setup(
   dir: string,
-  overrides: { initialized?: boolean; webAuthn?: WebAuthnRuntime; origin?: string } = {},
+  overrides: { initialized?: boolean; webAuthn?: WebAuthnRuntime } = {},
 ): Promise<Harness> {
   const opened = openDatabase(path.join(dir, "larness.db"));
   runMigrations(opened.db);
 
   const config = testConfig({ server: { port: 3210 } });
-  const webAuthn = overrides.webAuthn ?? deriveWebAuthn({ port: 3210, publicUrl: null }, "Larness");
+  const webAuthn = overrides.webAuthn ?? deriveWebAuthn({ port: 3210 });
   const csrfKey = randomBytes(32);
 
   if (overrides.initialized !== false) {
@@ -48,8 +51,6 @@ async function setup(
   };
 }
 
-const ORIGIN = "http://localhost:3210";
-
 function createRequest(harness: Harness, now = 1_000, origin = ORIGIN) {
   return createPairingRequest(harness.options, {
     clientOrigin: origin,
@@ -60,17 +61,24 @@ function createRequest(harness: Harness, now = 1_000, origin = ORIGIN) {
   });
 }
 
-function approve(
-  harness: Harness,
-  requestId: string,
-  decision: "allow_once" | "trust",
-  now = 2_000,
+function confirm(
+  origin: string,
+  accessKind: "localhost" | "https" | "https-candidate",
+  revision = 0,
 ) {
-  return approvePairingRequest(harness.options, { requestId, decision, now });
+  return { origin, accessKind, bindingRevision: revision };
+}
+
+function approve(harness: Harness, requestId: string, confirmation: unknown, now = 2_000) {
+  return approvePairingRequest(harness.options, {
+    requestId,
+    accessConfirmation: confirmation as never,
+    now,
+  });
 }
 
 describe("pairing service", () => {
-  it("creates requests with a short code, hashed poll token and audit", async () => {
+  it("creates registration requests with a short code, hashed poll token and audit", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
 
@@ -92,7 +100,7 @@ describe("pairing service", () => {
             pollToken: created.pollToken,
             now: 1_100,
           }),
-        ).toMatchObject({ status: "pending", decision: null });
+        ).toEqual({ status: "pending", expiresAt: created.expiresAt });
       } finally {
         harness.opened.close();
       }
@@ -113,7 +121,48 @@ describe("pairing service", () => {
     });
   });
 
-  it("requires the correct poll token", async () => {
+  it("rejects loopback IP, private LAN HTTP and IP external origins", async () => {
+    await withTempDir(async (dir) => {
+      const harness = await setup(dir);
+
+      try {
+        for (const origin of [LOOPBACK, LAN]) {
+          expect(() => createRequest(harness, 1_000, origin)).toThrow(
+            expect.objectContaining({ code: "ORIGIN_INVALID" }),
+          );
+        }
+        expect(() => createRequest(harness, 1_000, "https://203.0.113.10")).toThrow(
+          expect.objectContaining({ code: "ORIGIN_INVALID" }),
+        );
+      } finally {
+        harness.opened.close();
+      }
+    });
+  });
+
+  it("requires matching WebAuthn availability before accepting registration requests", async () => {
+    await withTempDir(async (dir) => {
+      const disabled = await setup(dir, {
+        webAuthn: {
+          enabled: false,
+          origin: ORIGIN,
+          rpId: "localhost",
+          rpName: "Larness",
+          reason: "remote_http",
+        },
+      });
+
+      try {
+        expect(() => createRequest(disabled)).toThrow(
+          expect.objectContaining({ code: "WEBAUTHN_NOT_CONFIGURED" }),
+        );
+      } finally {
+        disabled.opened.close();
+      }
+    });
+  });
+
+  it("requires the correct poll token and origin", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
 
@@ -127,132 +176,110 @@ describe("pairing service", () => {
             now: 1_100,
           }),
         ).toThrow(PairingError);
+        expect(() =>
+          getPairingStatus(harness.options, {
+            requestId: created.request.id,
+            pollToken: created.pollToken,
+            origin: B,
+            now: 1_100,
+          }),
+        ).toThrow(PairingError);
       } finally {
         harness.opened.close();
       }
     });
   });
 
-  it("approves allow_once and rejects a second approval", async () => {
+  it("approves registration once after validating access confirmation revision", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
 
       try {
         const created = createRequest(harness);
-        const approved = approve(harness, created.request.id, "allow_once");
+
+        expect(() => approve(harness, created.request.id, confirm(ORIGIN, "https", 0))).toThrow(
+          expect.objectContaining({ code: "ORIGIN_INVALID" }),
+        );
+        expect(() => approve(harness, created.request.id, confirm(B, "localhost", 0))).toThrow(
+          expect.objectContaining({ code: "ORIGIN_INVALID" }),
+        );
+        expect(() => approve(harness, created.request.id, confirm(ORIGIN, "localhost", 1))).toThrow(
+          expect.objectContaining({ code: "CONFLICT" }),
+        );
+
+        const approved = approve(harness, created.request.id, confirm(ORIGIN, "localhost", 0));
 
         expect(approved.code).toHaveLength(10);
         expect(approved.expiresAt).toBe(2_000 + 5 * 60_000);
 
         const row = getDeviceRequestById(harness.opened.db, created.request.id);
-        expect(row).toMatchObject({ status: "approved", decision: "allow_once" });
-        expect(row?.codeHash).toBe(hashToken(approved.code));
+        expect(row).toMatchObject({ status: "approved" });
+        expect(row?.codeHash).toBeTruthy();
 
-        expect(() => approve(harness, created.request.id, "allow_once")).toThrow(
-          expect.objectContaining({ code: "CONFLICT" }),
-        );
+        expect(() =>
+          approve(harness, created.request.id, confirm(ORIGIN, "localhost", 0), 2_100),
+        ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
       } finally {
         harness.opened.close();
       }
     });
   });
 
-  it("only allows trust for canonical origins and enabled WebAuthn", async () => {
-    await withTempDir(async (dir) => {
-      const disabled = await setup(dir, {
-        webAuthn: {
-          enabled: false,
-          origin: ORIGIN,
-          rpId: "localhost",
-          rpName: "Larness",
-          reason: "remote_http",
-        },
-      });
-
-      try {
-        const created = createRequest(disabled);
-        expect(() => approve(disabled, created.request.id, "trust")).toThrow(
-          expect.objectContaining({ code: "WEBAUTHN_NOT_CONFIGURED" }),
-        );
-      } finally {
-        disabled.opened.close();
-      }
-    });
-
-    await withTempDir(async (dir) => {
-      const harness = await setup(dir);
-
-      try {
-        const created = createRequest(harness, 1_000, "http://127.0.0.1:3210");
-        expect(() => approve(harness, created.request.id, "trust")).toThrow(
-          expect.objectContaining({ code: "ORIGIN_INVALID" }),
-        );
-      } finally {
-        harness.opened.close();
-      }
-    });
-  });
-
-  it("redeems allow_once into a session with no device", async () => {
+  it("redeems into a five-minute enrollment with no session or device and requires the poll token", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
 
       try {
         const created = createRequest(harness);
-        const approved = approve(harness, created.request.id, "allow_once");
+        const approved = approve(harness, created.request.id, confirm(ORIGIN, "localhost", 0));
+
+        expect(() =>
+          redeemPairingCode(harness.options, {
+            requestId: created.request.id,
+            code: approved.code,
+            pollToken: "wrong",
+            origin: ORIGIN,
+            now: 3_000,
+          }),
+        ).toThrow(expect.objectContaining({ code: "NOT_FOUND" }));
 
         const redeemed = redeemPairingCode(harness.options, {
           requestId: created.request.id,
           code: approved.code.toLowerCase(),
+          pollToken: created.pollToken,
           origin: ORIGIN,
           ip: "127.0.0.1",
           userAgent: "test-agent",
           now: 3_000,
         });
 
-        expect(redeemed.kind).toBe("session");
+        expect(redeemed.kind).toBe("enrollment");
+        expect(redeemed.expiresAt).toBe(3_000 + 5 * 60_000);
 
-        if (redeemed.kind !== "session") {
-          throw new Error("expected session");
-        }
+        const row = getDeviceRequestById(harness.opened.db, created.request.id);
+        expect(row?.status).toBe("enrollment_pending");
+        expect(row?.codeHash).toBeNull();
+        expect(row?.enrollmentTokenHash).toBeTruthy();
+        expect(row?.enrollmentExpiresAt).toBe(redeemed.expiresAt);
 
-        expect(redeemed.csrfToken).toBe(
-          csrfTokenFor(redeemed.clientSessionId, harness.options.csrfKey),
-        );
         expect(
-          verifyCsrfToken(redeemed.csrfToken, redeemed.clientSessionId, harness.options.csrfKey),
-        ).toBe(true);
-
-        const session = harness.opened.sqlite
-          .prepare("SELECT kind, device_id, token_hash FROM browser_sessions")
-          .get() as { kind: string; device_id: string | null; token_hash: string };
-
-        expect(session.kind).toBe("once");
-        expect(session.device_id).toBeNull();
-        expect(session.token_hash).toBe(hashToken(redeemed.token));
+          harness.opened.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get(),
+        ).toEqual({ n: 0 });
         expect(listTrustedDevices(harness.opened.db, true)).toHaveLength(0);
 
-        expect(getDeviceRequestById(harness.opened.db, created.request.id)?.status).toBe(
-          "redeemed",
-        );
+        expect(() =>
+          resolveActiveSession(harness.opened.db, "anything", { now: 3_100 }),
+        ).not.toThrow();
 
         expect(() =>
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
-            now: 4_000,
+            pollToken: created.pollToken,
+            origin: ORIGIN,
+            now: 3_100,
           }),
         ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
-
-        const resolved = resolveActiveSession(harness.opened.db, redeemed.token, {
-          now: 3_100,
-        });
-        expect(resolved?.id).toBe(redeemed.clientSessionId);
-
-        const expired = resolveActiveSession(harness.opened.db, redeemed.token, {
-          now: redeemed.expiresAt + 1,
-        });
-        expect(expired).toBeNull();
       } finally {
         harness.opened.close();
       }
@@ -265,13 +292,15 @@ describe("pairing service", () => {
 
       try {
         const created = createRequest(harness);
-        const approved = approve(harness, created.request.id, "allow_once");
+        const approved = approve(harness, created.request.id, confirm(ORIGIN, "localhost", 0));
 
         for (let attempt = 1; attempt <= 5; attempt += 1) {
           expect(() =>
             redeemPairingCode(harness.options, {
               requestId: created.request.id,
               code: "WRONG00000",
+              pollToken: created.pollToken,
+              origin: ORIGIN,
               now: 3_000 + attempt,
             }),
           ).toThrow(
@@ -288,6 +317,8 @@ describe("pairing service", () => {
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
+            pollToken: created.pollToken,
+            origin: ORIGIN,
             now: 4_000,
           }),
         ).toThrow(expect.objectContaining({ code: "RATE_LIMITED" }));
@@ -313,12 +344,19 @@ describe("pairing service", () => {
 
       try {
         const created = createRequest(harness, 1_000);
-        const approved = approve(harness, created.request.id, "allow_once", 1_100);
+        const approved = approve(
+          harness,
+          created.request.id,
+          confirm(ORIGIN, "localhost", 0),
+          1_100,
+        );
 
         expect(() =>
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
+            pollToken: created.pollToken,
+            origin: ORIGIN,
             now: approved.expiresAt + 1,
           }),
         ).toThrow(expect.objectContaining({ code: "PAIRING_EXPIRED" }));
@@ -333,7 +371,12 @@ describe("pairing service", () => {
       try {
         const created = createRequest(harness, 1_000);
         expect(() =>
-          approve(harness, created.request.id, "allow_once", 1_000 + 10 * 60_000 + 1),
+          approve(
+            harness,
+            created.request.id,
+            confirm(ORIGIN, "localhost", 0),
+            1_000 + 10 * 60_000 + 1,
+          ),
         ).toThrow(expect.objectContaining({ code: "PAIRING_EXPIRED" }));
       } finally {
         harness.opened.close();
@@ -347,12 +390,14 @@ describe("pairing service", () => {
 
       try {
         const created = createRequest(harness);
-        const approved = approve(harness, created.request.id, "allow_once");
+        const approved = approve(harness, created.request.id, confirm(ORIGIN, "localhost", 0));
 
         const attempt = async () =>
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
+            pollToken: created.pollToken,
+            origin: ORIGIN,
             now: 3_000,
           });
 
@@ -365,74 +410,27 @@ describe("pairing service", () => {
         const count = harness.opened.sqlite
           .prepare("SELECT count(*) AS count FROM browser_sessions")
           .get() as { count: number };
-        expect(count.count).toBe(1);
+        expect(count.count).toBe(0);
       } finally {
         harness.opened.close();
       }
     });
   });
 
-  it("redeems trust into an enrollment without a session or device", async () => {
+  it("rejects a redemption from a different origin", async () => {
     await withTempDir(async (dir) => {
       const harness = await setup(dir);
 
       try {
         const created = createRequest(harness);
-        const approved = approve(harness, created.request.id, "trust", 2_000);
-
-        const redeemed = redeemPairingCode(harness.options, {
-          requestId: created.request.id,
-          code: approved.code,
-          origin: ORIGIN,
-          now: 3_000,
-        });
-
-        expect(redeemed.kind).toBe("enrollment");
-
-        if (redeemed.kind !== "enrollment") {
-          throw new Error("expected enrollment");
-        }
-
-        expect(redeemed.expiresAt).toBe(3_000 + 5 * 60_000);
-
-        const row = getDeviceRequestById(harness.opened.db, created.request.id);
-        expect(row?.status).toBe("enrollment_pending");
-        expect(row?.enrollmentTokenHash).toBe(hashToken(redeemed.token));
-        expect(row?.enrollmentExpiresAt).toBe(redeemed.expiresAt);
-
-        expect(
-          harness.opened.sqlite.prepare("SELECT count(*) AS n FROM browser_sessions").get(),
-        ).toEqual({
-          n: 0,
-        });
-        expect(listTrustedDevices(harness.opened.db, true)).toHaveLength(0);
+        const approved = approve(harness, created.request.id, confirm(ORIGIN, "localhost", 0));
 
         expect(() =>
           redeemPairingCode(harness.options, {
             requestId: created.request.id,
             code: approved.code,
-            now: 3_100,
-          }),
-        ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
-      } finally {
-        harness.opened.close();
-      }
-    });
-  });
-
-  it("rejects a trust redemption from a non-canonical redeem origin", async () => {
-    await withTempDir(async (dir) => {
-      const harness = await setup(dir);
-
-      try {
-        const created = createRequest(harness);
-        const approved = approve(harness, created.request.id, "trust");
-
-        expect(() =>
-          redeemPairingCode(harness.options, {
-            requestId: created.request.id,
-            code: approved.code,
-            origin: "http://127.0.0.1:3210",
+            pollToken: created.pollToken,
+            origin: LOOPBACK,
             now: 3_000,
           }),
         ).toThrow(expect.objectContaining({ code: "ORIGIN_INVALID" }));
@@ -460,9 +458,9 @@ describe("pairing service", () => {
         denyPairingRequest(harness.options, { requestId: created.request.id, now: 5_100 });
 
         expect(getDeviceRequestById(harness.opened.db, created.request.id)?.status).toBe("denied");
-        expect(() => approve(harness, created.request.id, "allow_once", 5_200)).toThrow(
-          expect.objectContaining({ code: "CONFLICT" }),
-        );
+        expect(() =>
+          approve(harness, created.request.id, confirm(ORIGIN, "localhost", 0), 5_200),
+        ).toThrow(expect.objectContaining({ code: "CONFLICT" }));
       } finally {
         harness.opened.close();
       }

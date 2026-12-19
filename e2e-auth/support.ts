@@ -1,5 +1,6 @@
 import { execFileSync as nodeExecFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
+import type { Page } from "@playwright/test";
 
 type Options = Parameters<typeof nodeExecFileSync>[2];
 
@@ -29,4 +30,60 @@ export function execFileSync<T extends Buffer | string = string>(
     ...options,
     windowsVerbatimArguments: true,
   }) as T;
+}
+
+export function e2eIpc<T = unknown>(command: string, ...args: string[]): T {
+  const output = execFileSync(
+    "pnpm",
+    [
+      "--silent",
+      "--filter",
+      "@larness/server",
+      "exec",
+      "tsx",
+      "../../scripts/e2e-ipc.ts",
+      command,
+      ...args,
+    ],
+    { cwd: process.cwd(), encoding: "utf8" },
+  );
+  return JSON.parse(output.trim()) as T;
+}
+
+export async function addVirtualAuthenticator(page: Page): Promise<string> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("WebAuthn.enable");
+  const { authenticatorId } = await cdp.send("WebAuthn.addVirtualAuthenticator", {
+    options: {
+      protocol: "ctap2",
+      transport: "internal",
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+  return authenticatorId;
+}
+
+/** Register a fresh Passkey against the real Server using the shared isolated E2E data dir. */
+export async function registerPasskey(page: Page): Promise<void> {
+  await addVirtualAuthenticator(page);
+  await page.goto("/");
+  const register = page.getByRole("button", { name: "注册 Passkey", exact: true });
+  await register.waitFor({ state: "visible", timeout: 20_000 });
+  await register.click();
+  const panel = page.locator("[data-request-id][data-stage='waiting']");
+  await panel.waitFor({ state: "visible", timeout: 20_000 });
+  const requestId = await panel.getAttribute("data-request-id");
+  if (!requestId) throw new Error("registration request id missing");
+  const approved = e2eIpc<{ code: string }>("approve", requestId);
+  const code = page.getByLabel("配对码");
+  await code.waitFor({ state: "visible", timeout: 20_000 });
+  await code.fill(approved.code);
+  await page.getByRole("button", { name: "兑换配对码" }).click();
+  const create = page.getByRole("button", { name: "创建 Passkey", exact: true });
+  await create.waitFor({ state: "visible", timeout: 20_000 });
+  await create.click();
+  await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
 }

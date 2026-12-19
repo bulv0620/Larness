@@ -1,0 +1,49 @@
+Larness · Passkey 管理
+───────────────────────────────────────────────────────────────────────────────
+  cred_002 · work02.example.test · 有效 · 会话 1
+  cred_003 · work03.example.test · 有效 · 会话 1
+  cred_004 · work04.example.test · 有效 · 会话 1
+  cred_005 · work05.example.test · 有效 · 会话 1
+  cred_006 · work06.example.test · 有效 · 会话 1
+  cred_007 · work07.example.test · 有效 · 会话 1
+  cred_008 · work08.example.test · 有效 · 会话 1
+  cred_009 · work09.example.test · 有效 · 会话 1
+  cred_010 · work10.example.test · 有效 · 会话 1
+  cred_011 · work11.example.test · 有效 · 会话 1
+  cred_012 · work12.example.test · 有效 · 会话 1
+  cred_013 · work13.example.test · 有效 · 会话 1
+  cred_014 · work14.example.test · 有效 · 会话 1
+  cred_015 · work15.example.test · 有效 · 会话 1
+  cred_016 · work16.example.test · 有效 · 会话 1
+  cred_017 · work17.example.test · 有效 · 会话 1
+  cred_018 · work18.example.test · 有效 · 会话 1
+  cred_019 · work19.example.test · 有效 · 会话 1
+  cred_020 · work20.example.test · 有效 · 会话 1
+› cred_021 · work21.example.test · 有效 · 会话 1
+───────────────────────────────────────────────────────────────────────────────
+↑↓ 选择 · Enter 打开 · r 刷新 · Esc 返回控制面板
+
+Larness · Passkey 详情
+───────────────────────────────────────────────────────────────────────────────
+凭据标识：cred_021
+域名：work21.example.test
+来源标签：Notebook
+状态：有效
+注册时间：12/19/2026, 4:30:25 PM (Asia/Shanghai)
+最近使用：从未
+有效登录会话数：1
+
+撤销后无法再使用这枚 Passkey 登录，将结束其全部关联会话。
+其他凭据与域名状态不变；不会从系统密码管理器删除条目。
+这是当前域名最后一枚有效 Passkey；撤销后该域名下次需重新申请注册并经本机批准。
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────
+Enter 撤销 Passkey · r 刷新 · Esc 返回列表

@@ -1,19 +1,22 @@
 import "@fastify/cookie";
-import type { AppConfig } from "@larness/shared";
+import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import { IDLE_TTL_MINUTES } from "@larness/shared";
 import type { FastifyInstance } from "fastify";
 import { csrfTokenFor } from "../auth/csrf.js";
 import { resolveActiveSession, SESSION_COOKIE } from "../auth/sessions.js";
 import type { Database } from "../db/client.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import { revokeSession } from "../db/repositories/browser-sessions.js";
-import { getActiveCredentialByDevice } from "../db/repositories/webauthn-credentials.js";
+import { getActiveCredentialByDeviceAndRpId } from "../db/repositories/webauthn-credentials.js";
 import { immediateTransaction } from "../db/transaction.js";
 import { HttpError } from "../errors.js";
+import { requestEntryOrigin, webAuthnForRequest } from "../security/entry.js";
 import { emitSessionRevoked } from "../security/session-events.js";
 
 export interface AuthApiDeps {
   db: Database;
   config: AppConfig;
+  webAuthn: WebAuthnRuntime;
   csrfKey: Buffer;
   now?: () => number;
 }
@@ -23,15 +26,19 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthApiDeps): voi
     const token = request.cookies[SESSION_COOKIE] ?? "";
     const session = resolveActiveSession(deps.db, token, {
       now: deps.now?.(),
-      idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
+      origin: requestEntryOrigin(request),
     });
 
     if (session === null) {
       throw new HttpError("UNAUTHENTICATED", "Authentication required");
     }
 
+    const runtime = webAuthnForRequest(request, deps.webAuthn);
     const credential =
-      session.deviceId === null ? null : getActiveCredentialByDevice(deps.db, session.deviceId);
+      session.deviceId === null || runtime === null
+        ? null
+        : getActiveCredentialByDeviceAndRpId(deps.db, session.deviceId, runtime.rpId);
 
     return {
       clientSessionId: session.id,
@@ -72,7 +79,10 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthApiDeps): voi
     });
 
     emitSessionRevoked(session.id, "logout");
-    reply.clearCookie(SESSION_COOKIE, { path: "/" });
+    reply.clearCookie(SESSION_COOKIE, {
+      path: "/",
+      secure: request.accessEntry?.origin?.startsWith("https://") === true,
+    });
     return reply.code(204).send();
   });
 }

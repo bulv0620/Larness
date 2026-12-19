@@ -8,7 +8,6 @@ export interface InitPrompts {
   advanced(): Promise<boolean>;
   host(): Promise<string>;
   port(): Promise<string>;
-  publicUrl(): Promise<string>;
   confirm(summary: string): Promise<boolean>;
   notify?(message: string): void;
 }
@@ -39,9 +38,8 @@ export async function runInitWizard(
     const answers = {
       host: defaults.host,
       port: String(defaults.port),
-      publicUrl: defaults.publicUrl ?? "",
     };
-    const fields = ["host", "port", "publicUrl"] as const;
+    const fields = ["host", "port"] as const;
     let step = 0;
     while (advanced && step < fields.length) {
       const field = fields[step];
@@ -62,7 +60,6 @@ export async function runInitWizard(
       for (const [key, variable] of [
         ["host", "LARNESS_HOST"],
         ["port", "LARNESS_PORT"],
-        ["publicUrl", "LARNESS_PUBLIC_URL"],
       ] as const) {
         if (request.params[key] !== defaults[key]) {
           if (options.env?.[variable] !== undefined)
@@ -77,10 +74,7 @@ export async function runInitWizard(
     }
     const summary = [
       `监听: ${request.params.host}:${request.params.port}`,
-      `浏览器访问地址: ${request.origin}`,
-      `RP ID: ${request.rpId}`,
-      `Passkey: ${request.passkeyEnabled ? "可用" : "不可用（将仅支持 allow_once）"}`,
-      ...(request.warning === null ? [] : [request.warning]),
+      `本机浏览器地址: ${request.origin}`,
     ].join("\n");
     if (!(await prompts.confirm(summary))) throw new InitCancelled();
     return apply(params);

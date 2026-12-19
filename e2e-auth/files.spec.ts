@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, type Route, test } from "@playwright/test";
-import { execFileSync } from "./support";
+import { registerPasskey } from "./support";
 
 test.setTimeout(120_000);
 async function replaceEditor(page: Page, text: string) {
@@ -39,30 +39,7 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
   page.on("pageerror", (error) => errors.push(error.message));
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/pair");
-    const panel = page.locator("[data-request-id]");
-    await expect(panel).toHaveAttribute("data-stage", "waiting");
-    const id = await panel.getAttribute("data-request-id");
-    const approved = JSON.parse(
-      execFileSync(
-        "pnpm",
-        [
-          "--silent",
-          "--filter",
-          "@larness/server",
-          "exec",
-          "tsx",
-          "../../scripts/e2e-ipc.ts",
-          "approve",
-          id ?? "",
-          "allow_once",
-        ],
-        { encoding: "utf8" },
-      ),
-    );
-    await page.getByLabel("配对码").fill(approved.code);
-    await page.getByRole("button", { name: "兑换配对码" }).click();
-    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await registerPasskey(page);
     await page.getByRole("button", { name: "添加项目" }).click();
     await page.getByLabel("项目目录").fill(root);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
@@ -384,30 +361,7 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     const observerContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     try {
       const observer = await observerContext.newPage();
-      await observer.goto(new URL("/pair", page.url()).toString());
-      const observerPanel = observer.locator("[data-request-id]");
-      await expect(observerPanel).toHaveAttribute("data-stage", "waiting");
-      const observerId = await observerPanel.getAttribute("data-request-id");
-      const observerApproval = JSON.parse(
-        execFileSync(
-          "pnpm",
-          [
-            "--silent",
-            "--filter",
-            "@larness/server",
-            "exec",
-            "tsx",
-            "../../scripts/e2e-ipc.ts",
-            "approve",
-            observerId ?? "",
-            "allow_once",
-          ],
-          { encoding: "utf8" },
-        ),
-      );
-      await observer.getByLabel("配对码").fill(observerApproval.code);
-      await observer.getByRole("button", { name: "兑换配对码" }).click();
-      await expect(observer.getByTestId("workspace-home")).toBeVisible();
+      await registerPasskey(observer);
       await observer.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
       await expect(observer.getByRole("button", { name: "目录 sub" })).toBeVisible();
       await resources.getByRole("button", { name: "目录 sub" }).focus();
@@ -547,30 +501,7 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
   page.on("pageerror", (error) => errors.push(error.message));
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/pair");
-    const panel = page.locator("[data-request-id]");
-    await expect(panel).toHaveAttribute("data-stage", "waiting");
-    const id = await panel.getAttribute("data-request-id");
-    const approved = JSON.parse(
-      execFileSync(
-        "pnpm",
-        [
-          "--silent",
-          "--filter",
-          "@larness/server",
-          "exec",
-          "tsx",
-          "../../scripts/e2e-ipc.ts",
-          "approve",
-          id ?? "",
-          "allow_once",
-        ],
-        { encoding: "utf8" },
-      ),
-    );
-    await page.getByLabel("配对码").fill(approved.code);
-    await page.getByRole("button", { name: "兑换配对码" }).click();
-    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await registerPasskey(page);
     await page.getByRole("button", { name: "添加项目" }).click();
     await page.getByLabel("项目目录").fill(root);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();

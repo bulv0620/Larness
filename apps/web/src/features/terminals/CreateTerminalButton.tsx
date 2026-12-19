@@ -1,6 +1,7 @@
 import type { FileScope } from "@larness/shared";
 import { ConfirmDialog } from "@larness/ui";
 import { type ReactNode, useState } from "react";
+import { randomUuid } from "@/lib/browser";
 import { queryClient } from "@/lib/queries";
 import { createTerminal, openTerminal } from "./api";
 
@@ -27,7 +28,7 @@ export function CreateTerminalButton({
         className={className}
         onClick={() => {
           setError("");
-          setRequest({ key: crypto.randomUUID(), scope });
+          setRequest({ key: randomUuid(), scope });
         }}
       >
         {children ?? "新建终端"}

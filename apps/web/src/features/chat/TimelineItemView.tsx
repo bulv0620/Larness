@@ -21,6 +21,7 @@ import { type ReactNode, useState } from "react";
 import { FileResultCard } from "@/features/files/FileResultCard";
 import { PreviewResultCard } from "@/features/services/PreviewResultCard";
 import { TerminalResultCard } from "@/features/terminals/TerminalResultCard";
+import { copyText } from "@/lib/browser";
 import { screenshotUrl } from "@/lib/workspaceApi";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore } from "@/stores/windowStore";
@@ -169,8 +170,7 @@ export function MessageBubble({
             aria-label={copied ? "已复制答复" : "复制答复"}
             className="rounded p-1 text-ink-3 hover:bg-surface-2"
             onClick={() => {
-              void navigator.clipboard
-                .writeText(item.text)
+              void copyText(item.text)
                 .then(() => setCopied(true))
                 .catch(() => setCopied(false));
             }}

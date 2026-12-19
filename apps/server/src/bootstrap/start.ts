@@ -9,7 +9,7 @@ import {
   createGlmProvider,
   ProviderError,
 } from "@larness/agent";
-import type { AppConfig, WebAuthnRuntime } from "@larness/shared";
+import { type AppConfig, IDLE_TTL_MINUTES, type WebAuthnRuntime } from "@larness/shared";
 import type { FastifyInstance } from "fastify";
 import type { DestinationStream, Logger } from "pino";
 import { createApp } from "../app.js";
@@ -306,6 +306,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
   let terminalManager: TerminalManager | null = null;
   let processManager: ProcessManager | null = null;
   let deploymentManager: DeploymentManager | null = null;
+  let previews: PreviewRegistry | null = null;
   let requestShutdown: ((reason: string) => void) | null = null;
   let preUpgradeBackupPath: string | null = null;
 
@@ -391,7 +392,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
       dataDir,
       events: resourceEvents,
       secretStore,
-      idleTtlMinutes: loaded.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
       environment: () => pm2CommandEnvironment(pm2Global, dataDir),
     });
     commandManager = commands;
@@ -420,12 +421,11 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
       db: opened.db,
       dataDir,
       secretStore,
-      idleTtlMinutes: loaded.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
       onEvent: publishLifecycleEvent,
     });
     processManager = processes;
 
-    let previews: PreviewRegistry | null = null;
     if (loaded.config.preview.enabled) {
       try {
         previews = new PreviewRegistry({
@@ -433,7 +433,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
           services,
           processes,
           events: resourceEvents,
-          idleTtlMinutes: loaded.config.auth.idleTtlMinutes,
+          idleTtlMinutes: IDLE_TTL_MINUTES,
           port: loaded.config.preview.port,
         });
         await previews.start();
@@ -447,7 +447,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
       dataDir,
       events: resourceEvents,
       secretStore,
-      idleTtlMinutes: loaded.config.auth.idleTtlMinutes,
+      idleTtlMinutes: IDLE_TTL_MINUTES,
     });
     terminalManager = terminals;
     await terminals.recover();
@@ -896,6 +896,7 @@ export async function startServer(options: StartServerOptions = {}): Promise<Run
     await terminalManager?.close();
     await commandManager?.close();
     await deploymentManager?.close();
+    await previews?.stop().catch(() => undefined);
     if (app !== null) {
       await app.close().catch(() => undefined);
     }

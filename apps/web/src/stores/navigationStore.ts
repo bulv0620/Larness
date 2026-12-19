@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
 import type { ModelSelection } from "@/lib/workspaceApi";
 
@@ -166,7 +167,7 @@ export const useNavigationStore = create<NavigationState>()(
             };
           }
 
-          const id = `draft_${crypto.randomUUID()}`;
+          const id = `draft_${randomUuid()}`;
           return {
             draftSession: { id, projectId },
             sessionId: id,

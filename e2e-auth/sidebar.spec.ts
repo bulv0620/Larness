@@ -1,31 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "./support";
+import { registerPasskey } from "./support";
 
 test("项目会话独立显示后台任务，并按需展开历史", async ({ page }) => {
-  await page.goto("/pair");
-  const pairPanel = page.locator("[data-request-id]");
-  await expect(pairPanel).toHaveAttribute("data-stage", "waiting");
-  const requestId = await pairPanel.getAttribute("data-request-id");
-  expect(requestId).toBeTruthy();
-  const approval = execFileSync(
-    "pnpm",
-    [
-      "--silent",
-      "--filter",
-      "@larness/server",
-      "exec",
-      "tsx",
-      "../../scripts/e2e-ipc.ts",
-      "approve",
-      requestId ?? "",
-      "allow_once",
-    ],
-    { encoding: "utf8" },
-  );
-  const { code } = JSON.parse(approval) as { code: string };
-  await page.getByLabel("配对码").fill(code);
-  await page.getByRole("button", { name: "兑换配对码" }).click();
-  await expect(page.getByTestId("workspace-home")).toBeVisible();
+  await registerPasskey(page);
 
   const session = await page.request.get("/api/auth/session");
   expect(session.ok()).toBe(true);

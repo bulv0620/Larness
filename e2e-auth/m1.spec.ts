@@ -2,46 +2,12 @@ import { mkdtempSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSy
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "./support";
+import { registerPasskey } from "./support";
 
 test.setTimeout(120_000);
 
-interface IpcResult {
-  code?: string;
-  ok?: boolean;
-}
-
-function ipc(command: string, ...args: string[]): IpcResult {
-  const output = execFileSync(
-    "pnpm",
-    [
-      "--silent",
-      "--filter",
-      "@larness/server",
-      "exec",
-      "tsx",
-      "../../scripts/e2e-ipc.ts",
-      command,
-      ...args,
-    ],
-    { cwd: process.cwd(), encoding: "utf8" },
-  );
-
-  return JSON.parse(output.trim()) as IpcResult;
-}
-
 test("adds a browsed project directly from the directory picker", async ({ page }) => {
-  await page.goto("/pair");
-  const pairPanel = page.locator("[data-request-id]");
-  await expect(pairPanel).toHaveAttribute("data-stage", "waiting");
-  const approved = ipc(
-    "approve",
-    (await pairPanel.getAttribute("data-request-id")) ?? "",
-    "allow_once",
-  );
-  await page.getByLabel("配对码").fill(approved.code ?? "");
-  await page.getByRole("button", { name: "兑换配对码" }).click();
-  await expect(page.getByTestId("workspace-home")).toBeVisible();
+  await registerPasskey(page);
 
   const home = realpathSync(homedir());
   const projectDir = mkdtempSync(path.join(home, "larness-picker-"));
@@ -94,14 +60,7 @@ test("adds a browsed project directly from the directory picker", async ({ page 
 });
 
 test("shows the running version in the workspace header", async ({ page }) => {
-  await page.goto("/pair");
-  const pairPanel = page.locator("[data-request-id]");
-  await expect(pairPanel).toHaveAttribute("data-stage", "waiting", { timeout: 10_000 });
-  const requestId = await pairPanel.getAttribute("data-request-id");
-  const approved = ipc("approve", requestId ?? "", "allow_once");
-  expect(approved.code).toBeTruthy();
-  await page.getByLabel("配对码").fill(approved.code ?? "");
-  await page.getByRole("button", { name: "兑换配对码" }).click();
+  await registerPasskey(page);
 
   const header = page.getByRole("banner");
   const metadata = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -117,15 +76,7 @@ test("shows the running version in the workspace header", async ({ page }) => {
 });
 
 test("synchronizes models after a Key is added", async ({ page }) => {
-  await page.goto("/pair");
-  const pairPanel = page.locator("[data-request-id]");
-  await expect(pairPanel).toHaveAttribute("data-stage", "waiting", { timeout: 10_000 });
-  const requestId = await pairPanel.getAttribute("data-request-id");
-  const approved = ipc("approve", requestId ?? "", "allow_once");
-  expect(approved.code).toBeTruthy();
-  await page.getByLabel("配对码").fill(approved.code ?? "");
-  await page.getByRole("button", { name: "兑换配对码" }).click();
-  await expect(page.getByTestId("workspace-home")).toBeVisible({ timeout: 15_000 });
+  await registerPasskey(page);
 
   await page.getByRole("button", { name: "模型与凭据" }).click();
   const dialog = page.getByRole("dialog", { name: "模型与凭据" });
@@ -178,17 +129,7 @@ test("keeps a screenshot draft across model switches and replays the sent image"
 }) => {
   await page.addInitScript(() => localStorage.setItem("larness.theme", "dark"));
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/pair");
-  const pairPanel = page.locator("[data-request-id]");
-  await expect(pairPanel).toHaveAttribute("data-stage", "waiting");
-  const approved = ipc(
-    "approve",
-    (await pairPanel.getAttribute("data-request-id")) ?? "",
-    "allow_once",
-  );
-  await page.getByLabel("配对码").fill(approved.code ?? "");
-  await page.getByRole("button", { name: "兑换配对码" }).click();
-  await expect(page.getByTestId("workspace-home")).toBeVisible();
+  await registerPasskey(page);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.getByRole("button", { name: "在 默认工作区 中新建会话" }).click({ timeout: 10_000 });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -272,18 +213,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
   try {
-    await page.goto("/pair");
-    const pairPanel = page.locator("[data-request-id]");
-    await expect(pairPanel).toHaveAttribute("data-stage", "waiting", { timeout: 10_000 });
-    const requestId = await pairPanel.getAttribute("data-request-id");
-    expect(requestId).toBeTruthy();
-
-    const approved = ipc("approve", requestId ?? "", "allow_once");
-    expect(approved.code).toBeTruthy();
-
-    await page.getByLabel("配对码").fill(approved.code ?? "");
-    await page.getByRole("button", { name: "兑换配对码" }).click();
-    await expect(page.getByTestId("workspace-home")).toBeVisible({ timeout: 15_000 });
+    await registerPasskey(page);
 
     const resources = page.getByRole("complementary", { name: "项目资源" });
     await expect(resources).toBeVisible();

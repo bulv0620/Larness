@@ -58,7 +58,7 @@ export interface BootstrapData {
 export interface SessionData {
   clientSessionId: string;
   deviceId: string | null;
-  kind: "once" | "passkey";
+  kind: "passkey";
   createdAt: number;
   expiresAt: number;
   csrfToken: string;
@@ -75,16 +75,6 @@ export interface PairingCreated {
 
 export interface PairingStatus {
   status: "pending" | "approved" | "enrollment_pending" | "denied" | "expired" | "redeemed";
-  decision: "allow_once" | "trust" | null;
-  expiresAt: number;
-}
-
-export interface RedeemSessionResponse {
-  status: "session";
-  clientSessionId: string;
-  kind: "once";
-  deviceId: null;
-  csrfToken: string;
   expiresAt: number;
 }
 

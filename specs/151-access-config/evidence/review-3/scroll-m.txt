@@ -1,0 +1,49 @@
+Larness · 访问域名
+───────────────────────────────────────────────────────────────────────────────
+  https://work02.example.test · 已启用 · 版本 1
+  https://work03.example.test · 已启用 · 版本 1
+  https://work04.example.test · 已启用 · 版本 1
+  https://work05.example.test · 已启用 · 版本 1
+  https://work06.example.test · 已启用 · 版本 1
+  https://work07.example.test · 已启用 · 版本 1
+  https://work08.example.test · 已启用 · 版本 1
+  https://work09.example.test · 已启用 · 版本 1
+  https://work10.example.test · 已启用 · 版本 1
+  https://work11.example.test · 已启用 · 版本 1
+  https://work12.example.test · 已启用 · 版本 1
+  https://work13.example.test · 已启用 · 版本 1
+  https://work14.example.test · 已启用 · 版本 1
+  https://work15.example.test · 已启用 · 版本 1
+  https://work16.example.test · 已启用 · 版本 1
+  https://work17.example.test · 已启用 · 版本 1
+  https://work18.example.test · 已启用 · 版本 1
+  https://work19.example.test · 已启用 · 版本 1
+  https://work20.example.test · 已启用 · 版本 1
+› https://work21.example.test · 已启用 · 版本 1
+───────────────────────────────────────────────────────────────────────────────
+↑↓ 选择 · Enter 打开 · r 刷新 · Esc 返回控制面板
+
+Larness · 域名详情
+───────────────────────────────────────────────────────────────────────────────
+域名：https://work21.example.test
+状态：已启用
+版本：1
+
+停用后该域名的新访问、注册申请、登录与业务请求将被拒绝，
+现有会话与连接立即失效；Passkey 凭据保留，重新启用后需重新登录。
+其他已登记域名与本机 localhost 不受影响。
+
+最后读取：12/19/2026, 4:30:29 PM（本机时间 12/19/2026, 4:30:29 PM (Asia/Shangha
+i)）
+
+
+
+
+
+
+
+
+
+
+───────────────────────────────────────────────────────────────────────────────
+Enter 停用 · r 刷新 · Esc 返回列表

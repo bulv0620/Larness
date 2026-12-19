@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "./support";
+import { registerPasskey } from "./support";
 
 test("M2-10 default workspace shares files, sessions and terminal views across project switching and refresh", async ({
   page,
@@ -15,29 +15,7 @@ test("M2-10 default workspace shares files, sessions and terminal views across p
   page.on("pageerror", (error) => errors.push(error.message));
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/pair");
-    const pending = page.locator("[data-request-id]");
-    await expect(pending).toHaveAttribute("data-stage", "waiting");
-    const approved = JSON.parse(
-      execFileSync(
-        "pnpm",
-        [
-          "--silent",
-          "--filter",
-          "@larness/server",
-          "exec",
-          "tsx",
-          "../../scripts/e2e-ipc.ts",
-          "approve",
-          (await pending.getAttribute("data-request-id")) ?? "",
-          "allow_once",
-        ],
-        { encoding: "utf8" },
-      ),
-    );
-    await page.getByLabel("配对码").fill(approved.code);
-    await page.getByRole("button", { name: "兑换配对码" }).click();
-    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await registerPasskey(page);
     const defaultProject = page.locator('[data-project-id="prj_default"]');
     await expect(defaultProject).toBeVisible();
     await page.screenshot({ path: path.join(tmpdir(), "larness-m2-13-default-project.png") });

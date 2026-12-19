@@ -1,14 +1,16 @@
 # 运行入口与开发前端转发契约
 
+> 151 按[新访问契约](management-access.md)实施：IP 仅作提示，localhost 与多个独立批准、可单独停用的 HTTPS 来源并存；每个来源独立版本，停用来源仅公开提示页。
+
 > 状态：accepted（2026-11-02 人类指令开始实现）；配套 [ADR-028](../adr/ADR-028-unified-dev-entry.md) / [017 spec](../../specs/017-unified-entry/spec.md)。U0-1～U0-3 已完成，同目录模式切换见 [验收记录](../../specs/017-unified-entry/acceptance.md)。
 
 ## 1. 地址和配置
 
-两种模式从同一个 dataDir 加载 config.json，沿用现有环境覆盖。server.host/server.port 控制 Server 监听；publicUrl 或现有 deriveWebAuthn 控制浏览器 canonical origin。publicUrl=null 时默认 http://localhost:<server.port>。同一目录只能运行一个实例。
+两种模式从同一个 dataDir 加载 config.json。访问配置只有 `server.host` 与 `server.port`（默认 127.0.0.1:3210），`LARNESS_HOST` / `LARNESS_PORT` 只覆盖运行值，不落盘；`LARNESS_PUBLIC_URL` 与旧键 `server.publicUrl`、`server.trustedProxies`、`auth`、`webauthn` 已移除，旧文件拒绝启动并给出两项配置示例。同一目录只能运行一个实例。
 
-内部 Vite 使用 OS 自动分配的 127.0.0.1 端口，不是 publicUrl、server.port 或配置持久化内容。无新的用户配置键/用户环境变量，无配置版本、IPC/业务 WS 版本或数据库变更。
+浏览器入口由[管理面访问契约](management-access.md)和 Server 入口分类统一决定：本机 localhost、同机回环 HTTPS 反代及本机确认后的多个外部 HTTPS 域名（逐来源独立版本，可单独停用/重新启用）；回环 IP、私网 HTTP 与已停用来源仅显示公开提示页，不提供注册申请、登录或业务访问。内部 Vite 使用 OS 自动分配的 127.0.0.1 端口，不是 server.port 或配置持久化内容。无新的用户配置键/用户环境变量，无 IPC/业务 WS 版本变更；数据库前向扩展见[数据模型](data-model.md)。
 
-旧 loopback HTTP 来源端口不一致时保持启动拒绝，提供一次性修改指引；推荐保留原 publicUrl/RP ID，将 server.port 对齐其端口。不会自动删除/重建数据或改写文件。HTTPS 反代来源（含本机 TLS fixture）不要求端口与本机监听端口相同；该旧 HTTP 直连配置检查不适用于它。
+旧配置不存在可自定义的 HTTP 来源地址，均按监听 host / port 派生本机入口；不会自动删除/重建数据或改写文件。已确认的 HTTPS 反代来源不要求外部端口与本机监听端口相同。
 
 ## 2. 内部控制消息
 
@@ -32,14 +34,14 @@
 | /ws 及其保留子路径 | 业务 WS 或拒绝，不进入前端回退 | 同左 |
 | /_larness/dev/hmr | 仅有效 WS upgrade；普通 HTTP 404 | 404，无升级处理器 |
 | 其他 /_larness/* | 404 | 404 |
-| GET/HEAD 页面、前端模块、资源 | 通过安全检查后转发固定 Vite | 原有静态/SPA 规则；开发专属路径例外见下 |
+| GET/HEAD 页面、前端模块、资源 | 通过统一入口判定后转发固定 Vite（候选 HTTPS 仅公开页面壳） | 原有静态/SPA 规则；同一入口判定（候选 HTTPS 仅公开页面壳）；开发专属路径例外见下 |
 | 前端路径的其他 HTTP 方法 | 拒绝，不转发；使用既有 NOT_FOUND/404 | 原有路由规则 |
 
 打包运行的 /@vite/*、/@react-refresh、/@fs/*、/@id/*、/src/*、/node_modules/*、/__vite*、/__open-in-editor 以及 /_larness/* 明确 404，不能被通配 SPA 返回 index.html。现有业务 REST/WS 路径不改变。
 
 前端资源允许根是受管程序已知 realpath 集合：apps/web、packages/ui、packages/shared 与其必要前端依赖（含 pnpm 实际 store 中解析到的依赖根）；不允许整个仓库、任意 node_modules 上级、用户项目或数据目录。逻辑模块路径/编码解析必须与 Vite 解析一致，多重编码/畸形路径失败关闭；/@fs 只允许明确根内的实际资源。拒绝 .env、密钥/config/DB/日志、Server 源码和越界 symlink；由 Vite fs.strict / fs.allow / fs.deny 与入口边界联合验证。禁止 open-in-editor 等开发控制请求。缺失资源保持错误，不能由转发器任意重写成 HTML。
 
-前端请求要求合法 Host；有 Origin 时必须符合当前管理来源规则，无 Origin 的浏览器导航可用。远程传输仍要求 HTTPS/trustedProxies；不能用 Vite 的宽松 CORS 绕过入口，不能反射任意 Origin。
+前端请求使用与 REST/WS 相同的入口判定：Host/端口/原始 socket 对端与传输规则一致；有 Origin 时必须符合当前入口，无 Origin 的浏览器导航可用；候选 HTTPS 可加载公开页面壳与注册申请但不能开通 HMR；已停用来源、回环 IP 与私网 HTTP 只显示公开提示页。不能用 Vite 的宽松 CORS 绕过入口，不能反射任意 Origin。
 
 ## 4. 头、流和错误
 
@@ -51,8 +53,8 @@
 
 ## 5. HMR 与安全头
 
-- 专用路径 /_larness/dev/hmr，与 /ws 分开；仅 dev 且当前目标已附加时处理。浏览器连接地址使用当前 canonical origin 对应的 ws/wss，设置 clientPort/path，不暴露或回退内部端口。
-- 握手先按现有 resolveActiveSession 校验有效会话（含绝对/空闲期限）、canonical Origin 和 transportAllowed，错误复用 UNAUTHENTICATED / ORIGIN_INVALID / HTTPS_REQUIRED；无会话不能以 localhost 豁免。登录/配对页可加载公开壳资源，HMR 在登录成功后重试；登出断开后也经相同鉴权通道重连，不使用匿名 vite-ping 探活，不回退内部端口。旧设备撤销/会话撤销事件需关闭对应 HMR，期限至少按现有业务 WS 的心跳频率复核，不将 HMR 心跳视为用户活动延长空闲期限。
+- 专用路径 /_larness/dev/hmr，与 /ws 分开；仅 dev 且当前目标已附加时处理。浏览器连接地址使用当前入口对应的 ws/wss，设置 clientPort/path，不暴露或回退内部端口。
+- 握手先按统一入口判定与当前会话来源校验（含绝对/空闲期限与 origin 绑定），错误复用 UNAUTHENTICATED / ORIGIN_INVALID / HTTPS_REQUIRED；候选 HTTPS、已停用来源、未确认来源和无会话不能以 localhost 豁免。登录/配对页可加载公开壳资源，HMR 在登录成功后重试；来源停用、登出、撤销后关闭对应 HMR 通道，不使用匿名 vite-ping 探活，不回退内部端口。期限至少按现有业务 WS 的心跳频率复核，不将 HMR 心跳视为用户活动延长空闲期限。
 - 仅允许 Vite HMR 的受控握手/子协议；保留 Vite 自身 token 验证，不实现通用 WS 隧道。握手查询串/子协议中的临时材料不得进入日志/审计/错误/截图。审计拒绝时仅记录脱敏路径、稳定原因和关联 ID。
 - 帧上限 1 MiB，待发送缓冲上限 8 MiB，超限关闭连接，不能无界积压；停止/上游断开/授权失效都关闭双向连接。未知 upgrade 直接拒绝，不抢占业务 WS。
 - dev HTML 逐响应生成不可预测 nonce，并给 Vite/React refresh 注入的合法内联脚本附加对应 nonce；主题初始化使用同源模块；script-src 使用 self + nonce，保持其余当前 CSP 限制。样式策略沿用当前允许内联样式；不新增 unsafe-eval 或 script unsafe-inline，不去掉 frame-ancestors。不能直接透传任意 Vite 错误 HTML 绕过 nonce 流程。

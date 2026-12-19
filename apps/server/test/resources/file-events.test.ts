@@ -6,7 +6,7 @@ import { withTempDir } from "../helpers.js";
 import { startAuthorizedServer, stopAuthorizedServer } from "../support/server.js";
 
 function connect(port: number, cookie: string, origin: string) {
-  const socket = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { cookie, origin } });
+  const socket = new WebSocket(`ws://localhost:${port}/ws`, { headers: { cookie, origin } });
   const messages: Record<string, unknown>[] = [];
   socket.on("message", (bytes) => messages.push(JSON.parse(bytes.toString())));
   const ready = new Promise<void>((resolve, reject) => {

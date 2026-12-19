@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
+import { isIpHostname, isOriginUrl } from "@larness/shared";
 import BetterSqlite3 from "better-sqlite3";
-import { InitPendingSchema } from "../init/recovery.js";
+import { parseInitPending } from "../init/recovery.js";
 import { appliedMigrationCount, quickCheck } from "./migrate.js";
 
 export interface DatabaseInspection {
@@ -68,12 +69,228 @@ export function inspectPendingInitialization(file: string) {
       | { value: string }
       | undefined;
     if (!row) return null;
-    try {
-      return InitPendingSchema.parse(JSON.parse(row.value)).config;
-    } catch {
-      throw new Error("invalid initialization recovery record; restore the database backup");
-    }
+    return parseInitPending(row.value).config;
   } finally {
     sqlite.close();
+  }
+}
+
+export interface AccessOriginInspectionItem {
+  origin: string;
+  enabled: boolean;
+  bindingRevision: number;
+}
+
+export interface AccessOriginsInspection {
+  ok: boolean;
+  origins: AccessOriginInspectionItem[];
+  detail: string;
+}
+
+export interface AccessBindingInspection {
+  ok: boolean;
+  externalOrigin: string | null;
+  revision: number;
+  detail: string;
+}
+
+export function inspectAccessOrigins(file: string): AccessOriginsInspection | null {
+  if (!existsSync(file)) return null;
+  let sqlite: BetterSqlite3.Database | null = null;
+  try {
+    sqlite = new BetterSqlite3(file, { readonly: true, fileMustExist: true });
+    const hasMeta = sqlite
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'")
+      .get();
+    const hasOrigins = sqlite
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'access_origins'")
+      .get();
+    if (!hasMeta && !hasOrigins) {
+      return { ok: true, origins: [], detail: "not initialized" };
+    }
+    if (hasOrigins) {
+      const rows = sqlite
+        .prepare("SELECT origin, enabled, revision FROM access_origins ORDER BY origin")
+        .all() as { origin: unknown; enabled: unknown; revision: unknown }[];
+      const origins: AccessOriginInspectionItem[] = [];
+      for (const row of rows) {
+        if (
+          !validStoredOrigin(row.origin) ||
+          (row.enabled !== 0 && row.enabled !== 1) ||
+          typeof row.revision !== "number" ||
+          !Number.isSafeInteger(row.revision) ||
+          row.revision <= 0
+        ) {
+          return { ok: false, origins: [], detail: "access origin metadata is corrupt" };
+        }
+        origins.push({
+          origin: row.origin,
+          enabled: row.enabled === 1,
+          bindingRevision: row.revision,
+        });
+      }
+      return { ok: true, origins, detail: "ok" };
+    }
+    const legacy = inspectAccessBinding(file);
+    if (legacy === null) return null;
+    if (!legacy.ok) return { ok: false, origins: [], detail: legacy.detail };
+    return {
+      ok: true,
+      origins:
+        legacy.externalOrigin === null
+          ? []
+          : [
+              {
+                origin: legacy.externalOrigin,
+                enabled: true,
+                bindingRevision: legacy.revision,
+              },
+            ],
+      detail: legacy.detail,
+    };
+  } catch {
+    return { ok: false, origins: [], detail: "access origin metadata is unreadable" };
+  } finally {
+    sqlite?.close();
+  }
+}
+
+function validStoredOrigin(value: unknown): value is string {
+  if (typeof value !== "string" || !isOriginUrl(value)) return false;
+  try {
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      url.origin === value &&
+      url.hostname !== "localhost" &&
+      !isIpHostname(url.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function inspectAccessBinding(file: string): AccessBindingInspection | null {
+  if (!existsSync(file)) return null;
+  let sqlite: BetterSqlite3.Database | null = null;
+  try {
+    sqlite = new BetterSqlite3(file, { readonly: true, fileMustExist: true });
+    if (
+      !sqlite
+        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'app_meta'")
+        .get()
+    ) {
+      return { ok: true, externalOrigin: null, revision: 0, detail: "not initialized" };
+    }
+    if (
+      sqlite
+        .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'access_origins'")
+        .get()
+    ) {
+      const rows = sqlite
+        .prepare("SELECT origin, enabled, revision FROM access_origins ORDER BY origin")
+        .all() as { origin: unknown; enabled: unknown; revision: unknown }[];
+      let enabled: { origin: string; revision: number } | null = null;
+      let enabledCount = 0;
+      for (const row of rows) {
+        if (
+          !validStoredOrigin(row.origin) ||
+          (row.enabled !== 0 && row.enabled !== 1) ||
+          typeof row.revision !== "number" ||
+          !Number.isSafeInteger(row.revision) ||
+          row.revision <= 0
+        ) {
+          return {
+            ok: false,
+            externalOrigin: null,
+            revision: 0,
+            detail: "access origin metadata is corrupt",
+          };
+        }
+        if (row.enabled === 1) {
+          enabledCount += 1;
+          if (enabled === null) enabled = { origin: row.origin, revision: row.revision };
+        }
+      }
+      if (enabledCount === 1 && enabled !== null) {
+        return {
+          ok: true,
+          externalOrigin: enabled.origin,
+          revision: enabled.revision,
+          detail: "ok",
+        };
+      }
+      return {
+        ok: true,
+        externalOrigin: null,
+        revision: 0,
+        detail:
+          enabledCount > 1
+            ? "multiple enabled access origins"
+            : rows.length > 0
+              ? `${rows.length} pending access origin(s)`
+              : "ok",
+      };
+    }
+    const rows = sqlite
+      .prepare("SELECT key, value FROM app_meta WHERE key IN (?, ?)")
+      .all("access_external_origin", "access_binding_revision") as {
+      key: string;
+      value: string;
+    }[];
+    const values = new Map(rows.map((row) => [row.key, row.value]));
+    const rawRevision = values.get("access_binding_revision");
+    let revision = 0;
+    if (rawRevision !== undefined) {
+      if (!/^(0|[1-9][0-9]*)$/.test(rawRevision) || !Number.isSafeInteger(Number(rawRevision))) {
+        return {
+          ok: false,
+          externalOrigin: null,
+          revision: 0,
+          detail: "access binding revision metadata is corrupt",
+        };
+      }
+      revision = Number(rawRevision);
+    }
+    const rawOrigin = values.get("access_external_origin");
+    let externalOrigin: string | null = null;
+    if (rawOrigin !== undefined) {
+      if (!isOriginUrl(rawOrigin)) {
+        return {
+          ok: false,
+          externalOrigin: null,
+          revision,
+          detail: "access binding origin metadata is corrupt",
+        };
+      }
+      const url = new URL(rawOrigin);
+      if (url.protocol !== "https:" || url.origin !== rawOrigin) {
+        return {
+          ok: false,
+          externalOrigin: null,
+          revision,
+          detail: "access binding origin metadata is corrupt",
+        };
+      }
+      externalOrigin = url.origin;
+      if (revision === 0) {
+        return {
+          ok: false,
+          externalOrigin: null,
+          revision: 0,
+          detail: "access binding revision metadata is corrupt",
+        };
+      }
+    }
+    return { ok: true, externalOrigin, revision, detail: "ok" };
+  } catch {
+    return {
+      ok: false,
+      externalOrigin: null,
+      revision: 0,
+      detail: "access binding metadata is unreadable",
+    };
+  } finally {
+    sqlite?.close();
   }
 }

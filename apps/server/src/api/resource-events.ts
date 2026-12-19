@@ -1,5 +1,5 @@
 import { FileManagerError } from "@larness/resources";
-import { ResourceEventsQuerySchema } from "@larness/shared";
+import { IDLE_TTL_MINUTES, ResourceEventsQuerySchema } from "@larness/shared";
 import type { FastifyInstance } from "fastify";
 import type { AppServices } from "../app.js";
 import { resolveActiveSession } from "../auth/sessions.js";
@@ -7,6 +7,7 @@ import { appendAudit } from "../db/repositories/audit.js";
 import { HttpError } from "../errors.js";
 import { knownCredentialGuard } from "../modules/files/credentials.js";
 import { listResourceEvents } from "../modules/resources/events.js";
+import { requestEntryOrigin } from "../security/entry.js";
 
 export function registerResourceEventRoutes(
   app: FastifyInstance,
@@ -30,7 +31,8 @@ export function registerResourceEventRoutes(
       }
       if (
         !resolveActiveSession(deps.db, request.cookies.larness_session ?? "", {
-          idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+          idleTtlMinutes: IDLE_TTL_MINUTES,
+          origin: requestEntryOrigin(request),
         })
       )
         throw new HttpError("UNAUTHENTICATED", "Client session expired");

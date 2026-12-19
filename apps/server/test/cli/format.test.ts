@@ -12,7 +12,8 @@ const base: StatusReport = {
   db: { ok: true, schemaVersion: 12, detail: "ok" },
   ipc: { ok: true, clients: 2, detail: "ok" },
   sessions: { online: 3, pendingPairings: 1 },
-  publicUrl: null,
+  browserUrl: "http://localhost:3210",
+  accessOrigins: [],
   webauthn: { enabled: true, rpId: "localhost", origin: "http://localhost:3210", reason: null },
   warnings: ["server is not running"],
   dataDir: "/tmp/larness",
@@ -31,13 +32,23 @@ describe("status formatting", () => {
     const text = formatStatus(base);
     expect(text).toContain("Larness 1.2.3");
     expect(text).toContain("running · pid 4242 · up 1h 2m");
-    expect(text).toContain("Web      http://127.0.0.1:3210");
+    expect(text).toContain("Listen   127.0.0.1:3210");
+    expect(text).toContain("Browser  http://localhost:3210");
+    expect(text).toContain("Origins  none (unregistered)");
     expect(text).toContain("Data     /tmp/larness");
     expect(text).toContain("Mode     background (packaged)");
-    expect(text).toContain("Sessions 3 online · 1 pending pairing(s)");
+    expect(text).toContain("Sessions 3 online · 1 pending registration request(s)");
     expect(text).toContain("/tmp/larness/logs/daemon.log");
     expect(text).toContain("PM2 services run separately");
     expect(text).toContain("! server is not running");
+  });
+
+  it("shows a confirmed reverse proxy origin when present", () => {
+    const text = formatStatus({
+      ...base,
+      accessOrigins: [{ origin: "https://agent.example.test", enabled: true, bindingRevision: 2 }],
+    });
+    expect(text).toContain("Origins  https://agent.example.test enabled (revision 2)");
   });
 
   it("marks stopped instances", () => {

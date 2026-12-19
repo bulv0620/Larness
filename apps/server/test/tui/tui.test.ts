@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StatusReport } from "../../src/status.js";
-import { runDashboard } from "../../src/tui/dashboard.js";
-import { type DeviceItem, formatDevices, runDevicesView } from "../../src/tui/devices.js";
 import { formatAudit, formatStatus } from "../../src/tui/format.js";
 import type { InitPrompts } from "../../src/tui/init-flow.js";
 import { runInitWizard } from "../../src/tui/init-flow.js";
@@ -18,7 +16,8 @@ const status: StatusReport = {
   db: { ok: true, schemaVersion: 2, detail: "quick_check ok" },
   ipc: { ok: true, clients: 1, detail: "local" },
   sessions: { online: 0, pendingPairings: 0 },
-  publicUrl: null,
+  browserUrl: "http://localhost:3210",
+  accessOrigins: [],
   webauthn: {
     enabled: true,
     rpId: "localhost",
@@ -42,44 +41,29 @@ function prompts(overrides: Partial<InitPrompts> = {}): InitPrompts {
     advanced: async () => true,
     host: async () => "127.0.0.1",
     port: async () => "3210",
-    publicUrl: async () => "",
     confirm: async () => true,
     ...overrides,
   };
 }
 
 describe("TUI init wizard", () => {
-  it("builds an init request with a canonical origin preview", () => {
+  it("builds an init request with only host and port", () => {
     const request = buildInitRequest({
-      host: "127.0.0.1",
+      host: "0.0.0.0",
       port: "3210",
-      publicUrl: "https://larness.example.com",
     });
 
-    expect(request.params).toMatchObject({
-      host: "127.0.0.1",
-      port: 3210,
-      publicUrl: "https://larness.example.com",
-    });
-    expect(request.origin).toBe("https://larness.example.com");
-    expect(request.rpId).toBe("larness.example.com");
+    expect(request.params).toEqual({ host: "0.0.0.0", port: 3210 });
+    expect(request.params).not.toHaveProperty("publicUrl");
+    expect(request.origin).toBe("http://localhost:3210");
+    expect(request.rpId).toBe("localhost");
     expect(request.passkeyEnabled).toBe(true);
     expect(request.warning).toBeNull();
-
-    const remote = buildInitRequest({
-      host: "127.0.0.1",
-      port: "3210",
-      publicUrl: "http://192.168.1.10:3210",
-    });
-    expect(remote.passkeyEnabled).toBe(false);
-    expect(remote.warning).toContain("Passkey 不可用");
   });
 
   it("rejects invalid hosts and ports", () => {
-    expect(() => buildInitRequest({ host: "", port: "3210", publicUrl: "" })).toThrow(TuiError);
-    expect(() => buildInitRequest({ host: "127.0.0.1", port: "70000", publicUrl: "" })).toThrow(
-      /端口/,
-    );
+    expect(() => buildInitRequest({ host: "", port: "3210" })).toThrow(TuiError);
+    expect(() => buildInitRequest({ host: "127.0.0.1", port: "70000" })).toThrow(/端口/);
   });
 
   it("applies the collected answers through the IPC callback", async () => {
@@ -133,36 +117,34 @@ describe("TUI pairing view", () => {
     requestId: "pair_1",
     shortCode: "123456",
     status: "pending",
-    decision: null,
     clientLabel: "Chrome",
     clientOrigin: "http://localhost:3210",
+    accessKind: "localhost",
+    bindingRevision: 0,
     userAgent: "test-agent",
     createdAt: 0,
     expiresAt: 600_000,
-    trustAvailable: true,
   };
 
-  it("formats pending requests with origin and trust availability", () => {
-    const text = formatPairingRequests([item, { ...item, trustAvailable: false }]);
+  it("formats pending registration requests with origin", () => {
+    const text = formatPairingRequests([item]);
     expect(text).toContain("123456");
     expect(text).toContain("http://localhost:3210");
-    expect(text).toContain("可用");
-    expect(text).toContain("不可用");
     expect(formatPairingRequests([])).toContain("无");
   });
 
-  it("approves a request and shows the one-time code", async () => {
+  it("approves a registration request with confirmation and shows the one-time code", async () => {
     const output: string[] = [];
     const answers = ["123456", "a", "y"];
-    let approvals = 0;
+    const approvals: unknown[] = [];
 
     const client = {
-      request: async (method: string) => {
+      request: async (method: string, params?: unknown) => {
         if (method === "pairing.list") {
           return { requests: [item] };
         }
         if (method === "pairing.approve") {
-          approvals += 1;
+          approvals.push(params);
           return { code: "abcde12345", expiresAt: 0 };
         }
         return { ok: true };
@@ -175,13 +157,22 @@ describe("TUI pairing view", () => {
       ask: async () => answers.shift() ?? "",
     });
 
-    expect(approvals).toBe(1);
+    expect(approvals).toEqual([
+      {
+        requestId: item.requestId,
+        accessConfirmation: {
+          origin: item.clientOrigin,
+          accessKind: item.accessKind,
+          bindingRevision: item.bindingRevision,
+        },
+      },
+    ]);
     expect(output.join("\n")).toContain("ABCDE-12345");
   });
 
-  it.each(["a", "t"])("keeps the code visible until Enter after approval %s", async (choice) => {
+  it("keeps the code visible until Enter after approval", async () => {
     const output: string[] = [];
-    const answers = ["123456", choice, "y"];
+    const answers = ["123456", "a", "y"];
     let resume: (value: string) => void = () => {
       throw new Error("pause prompt not shown");
     };
@@ -252,7 +243,7 @@ describe("TUI pairing view", () => {
     expect(output.join("\n")).not.toContain("审批失败");
   });
 
-  it("refuses trust for non-canonical requests", async () => {
+  it("ignores the removed trust choice", async () => {
     const output: string[] = [];
     const answers = ["123456", "t"];
     let approvals = 0;
@@ -260,7 +251,7 @@ describe("TUI pairing view", () => {
     const client = {
       request: async (method: string) => {
         if (method === "pairing.list") {
-          return { requests: [{ ...item, trustAvailable: false }] };
+          return { requests: [item] };
         }
         approvals += 1;
         return { ok: true };
@@ -274,7 +265,6 @@ describe("TUI pairing view", () => {
     });
 
     expect(approvals).toBe(0);
-    expect(output.join("\n")).toContain("不支持始终允许");
   });
 
   it("denies a request after confirmation", async () => {
@@ -305,71 +295,15 @@ describe("TUI pairing view", () => {
   });
 });
 
-describe("TUI device view", () => {
-  const device: DeviceItem = {
-    id: "dev_1",
-    label: "MacBook",
-    createdAt: 0,
-    lastSeenAt: 100,
-    revokedAt: null,
-    credentials: [
-      {
-        id: "cred_1",
-        type: "passkey",
-        backupEligible: true,
-        backupState: true,
-        createdAt: 0,
-        lastUsedAt: 100,
-        revokedAt: null,
-      },
-    ],
-  };
-
-  it("formats devices with backup flags and status", () => {
-    const text = formatDevices([device, { ...device, id: "dev_2", revokedAt: 5 }]);
-    expect(text).toContain("MacBook");
-    expect(text).toContain("backup eligible=true");
-    expect(text).toContain("active");
-    expect(text).toContain("revoked");
-    expect(formatDevices([])).toContain("无");
-  });
-
-  it("revokes a device after confirmation", async () => {
-    const output: string[] = [];
-    const answers = ["1", "y"];
-    let revoked = 0;
-
-    const client = {
-      request: async (method: string) => {
-        if (method === "devices.list") {
-          return { devices: [device] };
-        }
-        if (method === "devices.revoke") {
-          revoked += 1;
-          return { revokedCredentials: 1, revokedSessions: 2 };
-        }
-        return {};
-      },
-    };
-
-    await runDevicesView({
-      client,
-      out: (text) => output.push(text),
-      ask: async () => answers.shift() ?? "",
-    });
-
-    expect(revoked).toBe(1);
-    expect(output.join("\n")).toContain("credential 1 个");
-  });
-});
-
-describe("TUI formatting and dashboard", () => {
+describe("TUI formatting", () => {
   it("renders status and audit summaries", () => {
     const text = formatStatus(status);
     expect(text).toContain("Larness");
     expect(text).toContain("数据库");
     expect(text).toContain("schema 2");
     expect(text).toContain("localhost:3210");
+    expect(text).toContain("浏览器: http://localhost:3210");
+    expect(text).toContain("访问域名: 未登记");
     expect(formatAudit([])).toContain("无");
     expect(
       formatAudit([
@@ -384,36 +318,5 @@ describe("TUI formatting and dashboard", () => {
         },
       ]),
     ).toContain("auth.init");
-  });
-
-  it("refreshes the dashboard, shows logs, and exits on q", async () => {
-    const output: string[] = [];
-    const answers = ["l", "q"];
-    const client = {
-      request: async (method: string) => {
-        if (method === "system.status") {
-          return status;
-        }
-        if (method === "logs.tail") {
-          return { lines: ["log-line-1"] };
-        }
-        return { items: [] };
-      },
-    };
-
-    await runDashboard({
-      client,
-      out: (text) => output.push(text),
-      ask: async () => answers.shift() ?? "q",
-      header: "Server http://localhost:3210 · Web http://localhost:5173",
-      localLogs: () => ["[web] web-line-1"],
-      managed: true,
-    });
-
-    expect(output.join("\n")).toContain("Larness");
-    expect(output.join("\n")).toContain("Server http://localhost:3210");
-    expect(output.join("\n")).toContain("最近审计");
-    expect(output.join("\n")).toContain("log-line-1");
-    expect(output.join("\n")).toContain("web-line-1");
   });
 });

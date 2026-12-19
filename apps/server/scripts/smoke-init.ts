@@ -31,15 +31,16 @@ async function freePort(): Promise<number> {
 }
 
 const root = await mkdtemp(path.join(tmpdir(), "larness-init-smoke-"));
-for (const name of ["LARNESS_HOST", "LARNESS_PORT", "LARNESS_PUBLIC_URL", "LARNESS_LOG_LEVEL"])
-  delete process.env[name];
+for (const name of ["LARNESS_HOST", "LARNESS_PORT", "LARNESS_LOG_LEVEL"]) delete process.env[name];
 try {
   const originalPort = await freePort();
   let nextPort = await freePort();
   while (nextPort === originalPort) nextPort = await freePort();
-  const initial = structuredClone(DEFAULT_APP_CONFIG);
-  initial.server.port = originalPort;
-  await writeFile(path.join(root, "config.json"), JSON.stringify(initial), { mode: 0o600 });
+  await writeFile(
+    path.join(root, "config.json"),
+    `${JSON.stringify({ server: { host: "127.0.0.1", port: originalPort } }, null, 2)}\n`,
+    { mode: 0o600 },
+  );
   process.env.LARNESS_DATA_DIR = root;
   let attachments = 0;
   await runManagedSessions({
@@ -59,10 +60,23 @@ try {
         }
         assert.equal(runtime.config.config.server.port, nextPort);
         const status = z
-          .object({ initialized: z.boolean(), listen: z.object({ port: z.number() }) })
+          .object({
+            initialized: z.boolean(),
+            listen: z.object({ port: z.number() }),
+            browserUrl: z.string(),
+            accessOrigins: z.array(
+              z.object({
+                origin: z.string(),
+                enabled: z.boolean(),
+                bindingRevision: z.number(),
+              }),
+            ),
+          })
           .parse(await client.request("system.status"));
         assert.equal(status.initialized, true);
         assert.equal(status.listen.port, nextPort);
+        assert.equal(status.browserUrl, `http://localhost:${nextPort}`);
+        assert.deepEqual(status.accessOrigins, []);
         return "done";
       } finally {
         client.close();
@@ -87,7 +101,7 @@ try {
   const committed = structuredClone(DEFAULT_APP_CONFIG);
   committed.server.port = await freePort();
   createAuthSettings(recovery.db, { adminHash: "historical-hash", initializedAt: 1, now: 1 });
-  setMeta(recovery.db, "init_pending", JSON.stringify({ version: 1, config: committed }));
+  setMeta(recovery.db, "init_pending", JSON.stringify({ version: 2, config: committed }));
   recovery.close();
   await writeFile(path.join(recoveryDir, "config.json"), "interrupted file", { mode: 0o600 });
   process.env.LARNESS_DATA_DIR = recoveryDir;

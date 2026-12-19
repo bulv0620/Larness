@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { execFileSync } from "./support";
+import { registerPasskey } from "./support";
 
 test("M2 answer file links open the existing files window instead of a browser tab", async ({
   page,
@@ -14,29 +14,7 @@ test("M2 answer file links open the existing files window instead of a browser t
   page.on("pageerror", (error) => errors.push(error.message));
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/pair");
-    const panel = page.locator("[data-request-id]");
-    await expect(panel).toHaveAttribute("data-stage", "waiting");
-    const approved = JSON.parse(
-      execFileSync(
-        "pnpm",
-        [
-          "--silent",
-          "--filter",
-          "@larness/server",
-          "exec",
-          "tsx",
-          "../../scripts/e2e-ipc.ts",
-          "approve",
-          (await panel.getAttribute("data-request-id")) ?? "",
-          "allow_once",
-        ],
-        { encoding: "utf8" },
-      ),
-    );
-    await page.getByLabel("配对码").fill(approved.code);
-    await page.getByRole("button", { name: "兑换配对码" }).click();
-    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await registerPasskey(page);
 
     await page.getByRole("button", { name: "添加项目" }).click();
     await page.getByLabel("项目目录").fill(root);

@@ -1,4 +1,4 @@
-import { OriginUrlSchema } from "@larness/shared";
+import { ACCESS_KINDS, OriginUrlSchema } from "@larness/shared";
 import { z } from "zod";
 
 export const PROTOCOL_VERSION = 1;
@@ -52,7 +52,6 @@ export const InitApplyParamsSchema = z
   .object({
     host: z.string().min(1).max(255).optional(),
     port: z.int().min(1).max(65535).optional(),
-    publicUrl: OriginUrlSchema.nullable().optional(),
     channel: z.enum(["stable", "beta"]).optional(),
   })
   .strict();
@@ -82,16 +81,41 @@ export const PairingListParamsSchema = z
   })
   .strict();
 
+export const AccessConfirmationSchema = z
+  .object({
+    origin: OriginUrlSchema,
+    accessKind: z.enum(ACCESS_KINDS),
+    bindingRevision: z.int().min(0),
+  })
+  .strict();
+
 export const PairingApproveParamsSchema = z
   .object({
     requestId: z.string().min(1).max(128),
-    decision: z.enum(["allow_once", "trust"]),
+    accessConfirmation: AccessConfirmationSchema,
   })
   .strict();
 
 export const PairingDenyParamsSchema = z.object({ requestId: z.string().min(1).max(128) }).strict();
 
-export const DeviceRevokeParamsSchema = z.object({ deviceId: z.string().min(1).max(128) }).strict();
+export const DeviceRevokeParamsSchema = z
+  .object({
+    deviceId: z.string().min(1).max(128),
+    /** Internal credential record id from devices.list, never the WebAuthn credential id. */
+    credentialId: z.string().min(1).max(128),
+  })
+  .strict();
+
+export const EmptyParamsSchema = z.object({}).strict();
+export const AccessListParamsSchema = EmptyParamsSchema;
+
+export const AccessSetEnabledParamsSchema = z
+  .object({
+    origin: OriginUrlSchema,
+    enabled: z.boolean(),
+    bindingRevision: z.int().min(0),
+  })
+  .strict();
 
 export const SessionRevokeParamsSchema = z
   .object({ sessionId: z.string().min(1).max(128) })

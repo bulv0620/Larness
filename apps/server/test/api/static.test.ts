@@ -34,7 +34,7 @@ async function createStaticApp(dir: string) {
   createAuthSettings(opened.db, { adminHash: "hash", initializedAt: 1, now: 1 });
 
   const config = testConfig({ server: { host: "127.0.0.1", port: 3210 } });
-  const webAuthn = deriveWebAuthn({ port: 3210, publicUrl: null }, "Larness");
+  const webAuthn = deriveWebAuthn({ port: 3210 });
   const app = createApp({
     services: {
       db: opened.db,

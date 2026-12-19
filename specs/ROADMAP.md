@@ -1431,3 +1431,33 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | PCLI-1 | [本机 PM2 列表、停止、重启、日志、监控](150-pm2-cli/tasks.md) | 083、112 | `done` |
 
 **门禁**：CLI 与锁测试 113 项、整仓检查、构建和 macOS 双 PM2 实例验证通过。见[验收记录](150-pm2-cli/tasks.md#验收记录)。
+
+### 2026-12-19 管理面只配 host 和 port，按域名使用 Passkey（151）
+
+[规格](151-access-config/spec.md) 已于 2026-12-19 通过 macOS 范围独立验收。按 [ADR-083](../docs/adr/ADR-083-domain-passkeys.md) 取消临时访问，注册须手输配对码，多个 HTTPS 域名可独立启停。TUI 分开管理 Passkey 和登录会话。见[契约](../docs/contracts/management-access.md)。
+
+| ID | 交付 | 依赖 | 状态 |
+|---|---|---|---|
+| ACC-1 | [两项配置、移除旧键、初始化与恢复](151-access-config/tasks.md) | 017、112、146 | `done` |
+| ACC-2 | [入口分类及传输策略测试](151-access-config/tasks.md) | ACC-1 | `done` |
+| ACC-3 | [来源持久化、会话与凭据归属](151-access-config/tasks.md) | ACC-2 | `done` |
+| ACC-4 | [本机确认、配对与来源绑定](151-access-config/tasks.md) | ACC-3 | `done` |
+| ACC-5 | [管理面各入口统一授权和在线失效](151-access-config/tasks.md) | ACC-4 | `done` |
+| ACC-6 | [浏览器、部署文档、端到端验证与交接](151-access-config/tasks.md) | ACC-5 | `done` |
+| ACC-7 | [收窄鉴权例外并补齐拒绝审计](151-access-config/tasks.md#首轮返工) | ACC-6 | `done` |
+| ACC-8 | [拒绝缺少有效版本的外部来源绑定](151-access-config/tasks.md#首轮返工) | ACC-7 | `done` |
+| ACC-9 | [统一 localhost 默认端口的来源格式](151-access-config/tasks.md#首轮返工) | ACC-8 | `done` |
+| ACC-10 | [核实私网终端回显并重新交接](151-access-config/tasks.md#首轮返工) | ACC-9 | `dropped` |
+| ACC-11 | [取消临时授权并关闭 IP 登录](151-access-config/tasks.md#域名与注册) | ACC-9 | `done` |
+| ACC-12 | [迁移到按来源登记和独立版本](151-access-config/tasks.md#域名与注册) | ACC-11 | `done` |
+| ACC-13 | [接通域名注册、停用和在线失效](151-access-config/tasks.md#域名与注册) | ACC-12 | `done` |
+| ACC-14 | [按实例和 RP 登录并标记注册名](151-access-config/tasks.md#域名与注册) | ACC-13 | `done` |
+| ACC-15 | [统一注册与登录界面](151-access-config/tasks.md#域名与注册) | ACC-14 | `done` |
+| ACC-15a | [拆分 TUI 的 Passkey 管理和登录会话管理](151-access-config/tasks.md#域名与注册) | ACC-15 | `done` |
+| ACC-16 | [多域名与跨浏览器联测并交接](151-access-config/tasks.md#域名与注册) | ACC-15a | `done` |
+| ACC-17 | [登录提交时复核来源与凭据状态](151-access-config/tasks.md#第二轮返工) | ACC-16 | `done` |
+| ACC-18 | [修复三个 TUI 长列表的选择跟随](151-access-config/tasks.md#第二轮返工) | ACC-17 | `done` |
+| ACC-19 | [统一跨页凭据标识和有效会话计数](151-access-config/tasks.md#第二轮返工) | ACC-18 | `done` |
+| ACC-20 | [重新交接并独立复验](151-access-config/tasks.md#第二轮返工) | ACC-19 | `done` |
+
+**门禁通过**　候选 `1592e0a` 的 A1～A20 已按 macOS 范围复验。文件树滚动用例首跑失败、完整复跑通过，实机限制与证据见[第三轮独立验收](151-access-config/acceptance.md#第三轮独立验收)。

@@ -1,8 +1,12 @@
 import path from "node:path";
-import type { WebAuthnRuntime } from "@larness/shared";
+import { localBrowserUrl, type WebAuthnRuntime } from "@larness/shared";
 import { loadConfig } from "./bootstrap/config.js";
 import { inspectInstanceLock } from "./bootstrap/lock.js";
-import { inspectDatabase } from "./db/inspect.js";
+import {
+  type AccessOriginInspectionItem,
+  inspectAccessOrigins,
+  inspectDatabase,
+} from "./db/inspect.js";
 import { findMainLogFile } from "./log-files.js";
 import type { BarrierReason } from "./modules/locks/barriers.js";
 import { resolveDataDir } from "./platform/paths.js";
@@ -18,7 +22,8 @@ export interface StatusReport {
   db: { ok: boolean; schemaVersion: number; detail: string } | null;
   ipc: { ok: boolean; clients: number; detail: string } | null;
   sessions: { online: number; pendingPairings: number };
-  publicUrl: string | null;
+  browserUrl: string;
+  accessOrigins: AccessOriginInspectionItem[];
   webauthn: {
     enabled: boolean;
     rpId: string;
@@ -78,6 +83,11 @@ export async function collectStatus(options: CollectStatusOptions = {}): Promise
     warnings.push("config.json is missing; the workspace is not initialized");
   }
 
+  const access = inspectAccessOrigins(path.join(dataDir, "larness.db"));
+  if (access !== null && !access.ok) {
+    warnings.push(access.detail);
+  }
+
   if (lock !== null && !running) {
     warnings.push(
       record
@@ -109,7 +119,8 @@ export async function collectStatus(options: CollectStatusOptions = {}): Promise
     db: database,
     ipc: null,
     sessions: { online: 0, pendingPairings: 0 },
-    publicUrl: loaded.config.server.publicUrl,
+    browserUrl: localBrowserUrl(loaded.config.server.host, loaded.config.server.port),
+    accessOrigins: access?.ok === true ? access.origins : [],
     webauthn: {
       enabled: loaded.webAuthn.enabled,
       rpId: loaded.webAuthn.rpId,

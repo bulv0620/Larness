@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { execFileSync } from "./support";
+import { execFileSync, registerPasskey } from "./support";
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync("git", args, {
@@ -13,29 +13,7 @@ function git(cwd: string, ...args: string[]) {
 }
 
 async function pair(page: Page) {
-  await page.goto("/pair");
-  const panel = page.locator("[data-request-id]");
-  await expect(panel).toHaveAttribute("data-stage", "waiting");
-  const approved = JSON.parse(
-    execFileSync(
-      "pnpm",
-      [
-        "--silent",
-        "--filter",
-        "@larness/server",
-        "exec",
-        "tsx",
-        "../../scripts/e2e-ipc.ts",
-        "approve",
-        (await panel.getAttribute("data-request-id")) ?? "",
-        "allow_once",
-      ],
-      { encoding: "utf8" },
-    ),
-  );
-  await page.getByLabel("配对码").fill(approved.code);
-  await page.getByRole("button", { name: "兑换配对码" }).click();
-  await expect(page.getByTestId("workspace-home")).toBeVisible();
+  await registerPasskey(page);
 }
 
 test("real Git panel batches a collapsed folder, commits, pushes and pulls without approval", async ({

@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { confirm } from "@inquirer/prompts";
+import { confirm, select } from "@inquirer/prompts";
 import { inspectInstanceLock } from "../bootstrap/lock.js";
 import { DevWebUnavailable } from "../dev-web/control.js";
 import type { IpcClient } from "../ipc/client.js";
@@ -28,18 +28,36 @@ async function runSession(
     const current = runtime?.config.config.server;
     terminal.render({
       title: "初始化",
-      body: ["确认当前设置后初始化本机工作空间。", `Web：${runtime?.webUrl ?? "本机"}`],
+      body: ["确认当前设置后初始化本机工作空间。", `浏览器：${runtime?.webUrl ?? "本机"}`],
       footer: `Enter 选择 · Esc 取消 · ${interruptLabel}`,
     });
     const result = await runInitWizard(
       {
         advanced: () =>
           terminal.prompt((context) =>
-            confirm({ message: "修改高级网络设置？", default: false }, context),
+            confirm({ message: "修改监听地址或端口？", default: false }, context),
           ),
-        host: () => terminal.ask("监听地址", current?.host ?? "127.0.0.1"),
+        host: () => {
+          const currentHost = current?.host ?? "127.0.0.1";
+          const choices = [
+            { name: "仅本机 (127.0.0.1)", value: "127.0.0.1" },
+            { name: "允许其他设备连接 (0.0.0.0)", value: "0.0.0.0" },
+          ];
+          if (!choices.some((choice) => choice.value === currentHost)) {
+            choices.push({ name: `当前配置 (${currentHost})`, value: currentHost });
+          }
+          return terminal.prompt((context) =>
+            select(
+              {
+                message: "监听地址",
+                choices,
+                default: currentHost,
+              },
+              context,
+            ),
+          );
+        },
         port: () => terminal.ask("端口", String(current?.port ?? 3210)),
-        publicUrl: () => terminal.ask("浏览器访问地址（可留空）", current?.publicUrl ?? ""),
         confirm: (summary) => {
           terminal.render({
             title: "初始化确认",

@@ -1,5 +1,10 @@
 import { FileManagerError } from "@larness/resources";
-import { CommandCancelSchema, CommandIdSchema, CommandOutputQuerySchema } from "@larness/shared";
+import {
+  CommandCancelSchema,
+  CommandIdSchema,
+  CommandOutputQuerySchema,
+  IDLE_TTL_MINUTES,
+} from "@larness/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppServices } from "../app.js";
@@ -7,6 +12,7 @@ import { resolveActiveSession, SESSION_COOKIE } from "../auth/sessions.js";
 import { appendAudit } from "../db/repositories/audit.js";
 import { HttpError } from "../errors.js";
 import type { CommandManager } from "../modules/commands/manager.js";
+import { requestEntryOrigin } from "../security/entry.js";
 
 const Id = z.object({ id: CommandIdSchema });
 export function registerCommandRoutes(
@@ -21,7 +27,8 @@ export function registerCommandRoutes(
       const result = await action(parsed.data.id);
       if (
         !resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
-          idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+          idleTtlMinutes: IDLE_TTL_MINUTES,
+          origin: requestEntryOrigin(request),
         })
       )
         throw new HttpError("UNAUTHENTICATED", "Client session expired");
@@ -64,7 +71,8 @@ export function registerCommandRoutes(
       return commands.cancel(id, request.clientSession?.id, () => {
         if (
           !resolveActiveSession(deps.db, request.cookies[SESSION_COOKIE] ?? "", {
-            idleTtlMinutes: deps.config.auth.idleTtlMinutes,
+            idleTtlMinutes: IDLE_TTL_MINUTES,
+            origin: requestEntryOrigin(request),
           })
         )
           throw new HttpError("UNAUTHENTICATED", "Client session expired");

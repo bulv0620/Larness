@@ -9,6 +9,7 @@ import {
   FileUploadResultSchema,
 } from "@larness/shared";
 import { ApiError, apiDownload, apiFetch, apiUpload, type TransferProgress } from "@/lib/api";
+import { randomUuid } from "@/lib/browser";
 export function scopeId(scope: FileScope) {
   return "projectId" in scope
     ? `project:${scope.projectId}`
@@ -34,7 +35,7 @@ export async function writeFile(
     await apiFetch("/api/files", {
       method: "PUT",
       csrf: true,
-      headers: { "Idempotency-Key": crypto.randomUUID() },
+      headers: { "Idempotency-Key": randomUuid() },
       body: { scope, path, content, expectedVersion },
     }),
   );
