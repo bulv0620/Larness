@@ -13,7 +13,7 @@
 | DS-1 | 审计复核、旧页面/原型参考基线与视觉脚本骨架 | 153 done；spec ready | `done` | ≤2 天 | — |
 | DS-2 | 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区 | DS-1 | `done` | 1–2 天 | Review 1 后 |
 | DS-3a | 按钮、输入、字段、字段错误、加载等基础控件 | DS-2 | `done` | 1–2 天 | Review 2 覆盖 |
-| DS-3b | 选择、切换、单选、下拉及浮层触发控件 | DS-2、DS-3a | `todo` | 1.5–2 天 | Review 2 覆盖 |
+| DS-3b | 选择、切换、单选、下拉及浮层触发控件 | DS-2、DS-3a | `done` | 1.5–2 天 | Review 2 覆盖 |
 | DS-4 | Dialog、ConfirmDialog、BottomSheet、Toast 及统一反馈视觉 | DS-2、DS-3a | `todo` | 1.5–2 天 | Review 2 覆盖 |
 | DS-5a | 页面标题、紧凑导航、分组及列表结构组件 | DS-2、DS-3a | `todo` | 1–2 天 | Review 2 覆盖 |
 | DS-5b | 图标容器、状态指示、空状态、错误状态组件 | DS-2、DS-3a（核实无 DS-5a 技术依赖；若共用组件实施时调整避免循环） | `todo` | 1–2 天 | Review 2 后 |
@@ -127,7 +127,7 @@
 
 ### DS-3b 选择、切换与浮层触发控件
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-20）
 - **预计实施粒度**：1.5–2 天（Switch/Checkbox/Radio/FormSelect/DropdownMenu/Hint/Tabs + 测试；若实际超出 2 天提前拆分并请确认）
 - **依赖**：DS-2、DS-3a（Review 1 自检通过；Review 2 后续覆盖）
 - **目标**：实现/扩展 Switch、Checkbox(v321)、Radio/RadioGroup、FormSelect（唯一 Select，v321 appearance）、DropdownMenu 家族(v321 context)、Tooltip/Hint(v321)、Tabs(v321) 的组件能力、对比度与键盘/触控测试；保留旧默认与旧交互；核实 FormSelect 语义能力差异。
@@ -154,6 +154,8 @@
 - **回滚方式**：单提交回退新增/修改组件/测试，恢复旧默认；无数据/协议影响。
 - **提交边界**：单一提交 `feat(ui): add V3.2.1 selection and toggle controls (DS-3b)`；不夹带 DS-4/5/6/7。
 - **完成条件**：组件测试/键盘/触控/深色/对比度/旧基线通过；FormSelect 能力核实记录；`pnpm check` 通过；隔离展示证据齐备，待 Review 2 统一评审。
+
+**DS-3b 执行记录（2026-12-20）**：新增 `Switch`（role=switch/aria-checked、46×44 命中、46×28 轨道、未选中使用 Q14 交互边界 token、独立点击不冒泡、Space/Enter/disabled）；`RadioGroup`/`Radio`（radiogroup、受控选择、原生 radio、label/description、44 行、disabled、Q14 边界）；`Checkbox` v321（18px、44px label 行、indeterminate、Q14 边界、disabled）；`FormSelect` v321（唯一 Select；46px trigger、交互边界/invalid/aria-describedby/id、Chevron、v321 菜单项 44 触控、z-[350] 容量与触发器宽度约束保留）；`DropdownMenu` v321 Context（Content/Label/Item/RadioItem/Separator token 化、danger/leading、Check 指示、disabled/hover/selected、z-[200] 与 Portal 保留，legacy class 不变）；`Hint` v321（`--ds-action-primary` 反转气泡、240px 换行、Esc/ARIA 由 Radix 提供）；`Tabs` v321（Tabs Context、secondary 列表/selected thumb、trigger 32/移动 44、无 ResizeObserver 回退保留）；`index.ts` 导出新组件/类型。**FormSelect 语义核实（Q3）**：仍基于 Radix DropdownMenu（role=menu / menuitemradio，非 native select/ARIA listbox），提供 Arrow/Home/End/Enter/Esc/typeahead 菜单键盘模型与焦点归还；不新增平行 Select 或 `@radix-ui/react-select` 依赖，差异记录供阶段 2 需要时再评估。新增 `apps/web/src/components/ui/` 7 个测试文件 13 项（共组件测试 32 项）；验证：`pnpm check` 通过（Web 96 文件 / 658 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm --filter @larness/web typecheck` 通过、`--compare-baseline` 58 项旧页面/旧组件 0 像素差异、production 构建通过；无旧默认/旧页面/旧测试/依赖/冻结原型改动。隔离视觉展示纳入 DS-5b / Review 2。
 
 ### DS-4 弹窗、底部面板与统一反馈
 

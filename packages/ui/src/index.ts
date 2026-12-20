@@ -36,7 +36,9 @@ export {
 } from "./field";
 export {
   Checkbox,
+  type CheckboxProps,
   FormSelect,
+  type FormSelectProps,
   Input,
   type InputProps,
   Textarea,
@@ -50,6 +52,8 @@ export {
   type LoadingIndicatorSize,
   type LoadingIndicatorTone,
 } from "./loading-indicator";
-export { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
+export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./radio";
+export { Switch, type SwitchProps } from "./switch";
+export { Tabs, TabsContent, TabsList, type TabsProps, TabsTrigger } from "./tabs";
 export { Toast, ToastHost, type ToastProps, type ToastTone } from "./toast";
-export { Hint, Tooltip, TooltipProvider } from "./tooltip";
+export { Hint, type HintProps, Tooltip, TooltipProvider } from "./tooltip";
