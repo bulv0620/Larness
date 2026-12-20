@@ -1,4 +1,4 @@
-import { Input, Toast, type ToastTone } from "@larness/ui";
+import { Button, Input, Toast, type ToastTone } from "@larness/ui";
 import {
   browserSupportsWebAuthn,
   type PublicKeyCredentialCreationOptionsJSON,
@@ -8,7 +8,7 @@ import {
   startRegistration,
 } from "@simplewebauthn/browser";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import {
   ApiError,
   apiFetch,
@@ -18,6 +18,14 @@ import {
   type PairingStatus,
   type RedeemEnrollmentResponse,
 } from "@/lib/api";
+import { AuthShell } from "./AuthShell";
+import {
+  AuthPanel,
+  AuthParagraph,
+  LOGIN_HELP_TEXT,
+  LoginActions,
+  UnsupportedPasskeyDescription,
+} from "./AuthViews";
 
 interface AuthenticationOptions {
   challengeId: string;
@@ -150,6 +158,8 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
   const [busy, setBusy] = useState(false);
   const actionLock = useRef(false);
   const optionsInFlight = useRef(false);
+  const loginButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreLoginFocus = useRef(false);
 
   const support = browserSupportsWebAuthn();
   const originMatches = window.location.origin === bootstrap.auth.passkeyOrigin;
@@ -157,6 +167,13 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
     bootstrap.auth.passkeyEnabled && originMatches && bootstrap.auth.passkeyRegistered;
   const candidate = bootstrap.auth.pairingEnabled && !bootstrap.auth.passkeyEnabled;
   const pairingEnabled = bootstrap.auth.pairingEnabled;
+
+  useEffect(() => {
+    if (busy || !restoreLoginFocus.current) return;
+    restoreLoginFocus.current = false;
+    const button = loginButtonRef.current;
+    if (button && !button.disabled) button.focus({ preventScroll: true });
+  }, [busy]);
 
   const refreshSession = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ["session"] });
@@ -395,6 +412,7 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
 
   const login = async (): Promise<void> => {
     if (actionLock.current) return;
+    restoreLoginFocus.current = document.activeElement === loginButtonRef.current;
     actionLock.current = true;
     setBusy(true);
     setNotice(null);
@@ -421,189 +439,220 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
     }
   };
 
-  const showRegisterEntry = hasCredentials && stage === "idle" && support;
   const showReturnLogin = hasCredentials && stage !== "idle";
+  const helpAvailable =
+    support && stage === "idle" && hasCredentials
+      ? true
+      : support && stage === "idle" && pairingEnabled;
+  const help = helpAvailable ? <p>{LOGIN_HELP_TEXT}</p> : undefined;
+
+  let title: ReactNode = null;
+  let subtitle: ReactNode;
+  let actions: ReactNode;
+  let content: ReactNode;
+
+  const returnLoginButton = showReturnLogin ? (
+    <Button
+      appearance="v321"
+      variant="text"
+      size="auth-secondary"
+      disabled={busy}
+      onClick={returnToLogin}
+    >
+      返回登录
+    </Button>
+  ) : null;
+
+  if (stage === "idle") {
+    if (!support) {
+      title = "无法使用 Passkey";
+      subtitle = <UnsupportedPasskeyDescription />;
+    } else if (hasCredentials) {
+      title = "使用 Passkey 登录";
+      subtitle = "通过 Face ID、指纹或设备 PIN 验证身份。";
+      actions = (
+        <LoginActions
+          busy={busy}
+          onLogin={() => void login()}
+          onRegister={() => void requestRegistration()}
+          primaryRef={loginButtonRef}
+        />
+      );
+    } else if (pairingEnabled) {
+      title = "注册 Passkey";
+      subtitle = candidate
+        ? "该域名尚未在本机确认。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。"
+        : "当前域名尚未登记 Passkey。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。";
+      actions = (
+        <Button
+          appearance="v321"
+          variant="primary"
+          size="auth-primary"
+          loading={busy}
+          loadingLabel="正在创建申请…"
+          onClick={() => void requestRegistration()}
+        >
+          注册 Passkey
+        </Button>
+      );
+    } else {
+      title = "当前来源不可用";
+      subtitle = "请在本机 TUI 中核对访问来源。";
+    }
+  } else if (stage === "creating") {
+    title = "注册 Passkey";
+    subtitle = "正在创建注册申请…";
+    actions = (
+      <>
+        <Button
+          appearance="v321"
+          variant="primary"
+          size="auth-primary"
+          loading
+          loadingLabel="正在创建申请…"
+        >
+          注册 Passkey
+        </Button>
+        {returnLoginButton}
+      </>
+    );
+  } else if (stage === "waiting" && request !== null) {
+    title = "等待本机批准注册";
+    subtitle = "等待本机 TUI 批准注册。批准后在此输入本机显示的一次性配对码。";
+    content = (
+      <div className="mt-8 flex flex-col items-center">
+        <p className="font-ds text-[13px] leading-[18px] font-medium text-ds-ink-2">短编号</p>
+        <p className="mt-2 font-ds-mono text-[32px] leading-[40px] font-semibold tracking-[0.18em] text-ds-ink">
+          {request.shortCode}
+        </p>
+        <p className="mt-3 font-ds text-[13px] leading-[19px] text-ds-ink-2">
+          有效期至 {new Date(request.expiresAt).toLocaleTimeString()}
+        </p>
+      </div>
+    );
+    actions = returnLoginButton;
+  } else if (stage === "code" && request !== null) {
+    title = "输入配对码";
+    subtitle = "本机已允许注册。请输入 TUI 显示的配对码，兑换后仍需创建 Passkey 才能进入工作台。";
+    content = (
+      <form className="mt-8 w-full text-left" onSubmit={(event) => void redeem(event)}>
+        <label
+          className="block font-ds ds-type-caption font-medium text-ds-ink-2"
+          htmlFor="pair-code"
+        >
+          配对码
+        </label>
+        <Input
+          appearance="v321"
+          id="pair-code"
+          className="mt-1.5 min-h-[52px] rounded-ds-button px-3.5 py-3 font-ds-mono text-[20px] leading-[28px] tracking-[0.12em]"
+          value={code}
+          onChange={(event) => setCode(event.target.value.toUpperCase())}
+          placeholder="XXXXX-XXXXX"
+          autoComplete="one-time-code"
+        />
+        <Button
+          appearance="v321"
+          variant="primary"
+          size="auth-primary"
+          className="mt-4"
+          type="submit"
+          loading={busy}
+          loadingLabel="正在兑换…"
+          disabled={busy || code.trim().length === 0}
+        >
+          兑换配对码
+        </Button>
+        {showReturnLogin ? (
+          <Button
+            appearance="v321"
+            variant="text"
+            size="auth-secondary"
+            className="mt-2"
+            disabled={busy}
+            onClick={returnToLogin}
+          >
+            返回登录
+          </Button>
+        ) : null}
+      </form>
+    );
+  } else if (stage === "enrollment") {
+    title = "创建 Passkey";
+    subtitle = "配对码已兑换。必须在窗口过期前创建 Passkey，之后才能进入工作台。";
+    content =
+      enrollment === null ? (
+        <p className="mt-3 font-ds text-[13px] leading-[19px] text-ds-ink-2">
+          已恢复同一注册申请的注册窗口。
+        </p>
+      ) : undefined;
+    actions = (
+      <>
+        <Button
+          appearance="v321"
+          variant="primary"
+          size="auth-primary"
+          loading={busy}
+          loadingLabel="正在创建…"
+          disabled={busy || registration === null}
+          onClick={() => void createPasskey()}
+        >
+          {registration === null ? "正在准备…" : "创建 Passkey"}
+        </Button>
+        {returnLoginButton}
+      </>
+    );
+  } else if (stage === "error") {
+    title = "注册未完成";
+    content = (
+      <AuthPanel tone="danger" className="mt-8">
+        <p
+          role="status"
+          className="font-ds text-[13.5px] leading-[21px] text-ds-ink-2 ds-wrap-pretty"
+        >
+          {errorText ?? "请重新申请。"}
+        </p>
+      </AuthPanel>
+    );
+    actions = (
+      <>
+        <Button
+          appearance="v321"
+          variant="primary"
+          size="auth-primary"
+          disabled={busy}
+          onClick={() => void requestRegistration()}
+        >
+          重新申请
+        </Button>
+        {returnLoginButton}
+      </>
+    );
+  } else {
+    title = "注册 Passkey";
+    content = <AuthParagraph className="mt-6">正在处理注册状态…</AuthParagraph>;
+  }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-4 py-8 text-ink sm:px-6 sm:py-10">
-      <section
-        className="w-full max-w-[420px] rounded-[18px] border border-line bg-surface p-5 shadow-card sm:p-7"
-        data-auth-stage={stage}
-        data-stage={stage}
-        data-request-id={request?.requestId}
+    <>
+      <AuthShell
+        title={title}
+        subtitle={subtitle}
+        actions={actions}
+        help={help}
+        helpDisabled={busy}
+        stage={stage}
+        requestId={request?.requestId}
       >
-        <div className="mb-5 flex min-h-8 items-center gap-2">
-          <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-md bg-accent text-[13px] font-semibold text-accent-ink">
-            L
-          </span>
-          <span className="text-[15px] font-semibold tracking-tight">Larness</span>
-          <span className="ml-auto flex items-center gap-1">
-            {showRegisterEntry ? (
-              <button
-                type="button"
-                className="h-8 rounded-md px-2 text-xs font-medium text-accent transition hover:bg-accent/10 disabled:opacity-50"
-                disabled={busy}
-                onClick={() => void requestRegistration()}
-              >
-                注册 Passkey
-              </button>
-            ) : null}
-            {showReturnLogin ? (
-              <button
-                type="button"
-                className="h-8 rounded-md px-2 text-xs font-medium text-ink-2 transition hover:bg-surface-2 disabled:opacity-50"
-                disabled={busy}
-                onClick={returnToLogin}
-              >
-                返回登录
-              </button>
-            ) : null}
-          </span>
-        </div>
-
-        {stage === "idle" ? (
-          !support ? (
-            <div>
-              <h1 className="text-lg font-semibold">无法使用 Passkey</h1>
-              <p className="mt-2 text-sm text-ink-2">
-                当前浏览器不支持 WebAuthn / Passkey，无法登录或注册。
-              </p>
-              <p className="mt-2 text-sm text-ink-2">
-                请更换支持 Passkey 的浏览器或系统密码管理器后再访问本机工作空间。
-              </p>
-            </div>
-          ) : hasCredentials ? (
-            <div>
-              <h1 className="text-lg font-semibold">使用 Passkey 登录</h1>
-              <p className="mt-1 text-sm text-ink-2">
-                使用 Face ID、指纹或系统 PIN 解锁当前工作空间。
-              </p>
-              <p className="mt-2 text-xs text-ink-3">
-                换浏览器时可在密码管理器中选择已有凭据；系统支持时也可选择「使用其他设备」。找不到凭据时可重试或主动注册。
-              </p>
-              <button
-                type="button"
-                className="mt-5 flex h-11 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-accent-ink transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={busy}
-                onClick={() => void login()}
-              >
-                {busy ? "正在验证…" : "使用 Passkey 登录"}
-              </button>
-            </div>
-          ) : pairingEnabled ? (
-            <div>
-              <h1 className="text-lg font-semibold">注册 Passkey</h1>
-              <p className="mt-1 text-sm text-ink-2">
-                {candidate
-                  ? "该域名尚未在本机确认。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。"
-                  : "当前域名尚未登记 Passkey。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。"}
-              </p>
-              <button
-                type="button"
-                className="mt-5 flex h-11 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-accent-ink transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                disabled={busy}
-                onClick={() => void requestRegistration()}
-              >
-                {busy ? "正在创建申请…" : "注册 Passkey"}
-              </button>
-            </div>
-          ) : (
-            <div>
-              <h1 className="text-lg font-semibold">当前来源不可用</h1>
-              <p className="mt-2 text-sm text-ink-2">请在本机 TUI 中核对访问来源。</p>
-            </div>
-          )
-        ) : null}
-
-        {stage === "creating" ? <p className="text-sm text-ink-2">正在创建注册申请…</p> : null}
-
-        {stage === "waiting" && request !== null ? (
-          <div>
-            <h1 className="text-lg font-semibold">等待本机批准注册</h1>
-            <p className="mt-4 text-xs uppercase tracking-wide text-ink-3">短编号</p>
-            <p className="mt-1 font-mono text-3xl font-semibold tracking-[0.18em] text-ink">
-              {request.shortCode}
-            </p>
-            <p className="mt-3 text-sm text-ink-2">
-              等待本机 TUI 批准注册。批准后在此输入本机显示的一次性配对码。
-            </p>
-            <p className="mt-4 text-xs text-ink-3">
-              申请有效期至 {new Date(request.expiresAt).toLocaleTimeString()}
-            </p>
-          </div>
-        ) : null}
-
-        {stage === "code" && request !== null ? (
-          <form onSubmit={(event) => void redeem(event)}>
-            <h1 className="text-lg font-semibold">输入配对码</h1>
-            <p className="mt-1 text-sm text-ink-2">
-              本机已允许注册。请输入 TUI 显示的配对码，兑换后仍需创建 Passkey 才能进入工作台。
-            </p>
-            <label className="mt-4 block text-xs font-medium text-ink-2" htmlFor="pair-code">
-              配对码
-            </label>
-            <Input
-              id="pair-code"
-              className="mt-1 h-11 px-3 font-mono text-lg tracking-[0.14em]"
-              value={code}
-              onChange={(event) => setCode(event.target.value.toUpperCase())}
-              placeholder="XXXXX-XXXXX"
-              autoComplete="one-time-code"
-            />
-            <button
-              type="submit"
-              className="mt-4 flex h-11 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-accent-ink transition hover:opacity-90 disabled:opacity-50"
-              disabled={busy || code.trim().length === 0}
-            >
-              {busy ? "正在兑换…" : "兑换配对码"}
-            </button>
-          </form>
-        ) : null}
-
-        {stage === "enrollment" ? (
-          <div>
-            <h1 className="text-lg font-semibold">创建 Passkey</h1>
-            <p className="mt-1 text-sm text-ink-2">
-              配对码已兑换。必须在窗口过期前创建 Passkey，之后才能进入工作台。
-            </p>
-            {enrollment === null ? (
-              <p className="mt-2 text-xs text-ink-3">已恢复同一注册申请的注册窗口。</p>
-            ) : null}
-            <button
-              type="button"
-              className="mt-4 flex h-11 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-accent-ink transition hover:opacity-90 disabled:opacity-50"
-              disabled={busy || registration === null}
-              onClick={() => void createPasskey()}
-            >
-              {busy ? "正在创建…" : registration === null ? "正在准备…" : "创建 Passkey"}
-            </button>
-          </div>
-        ) : null}
-
-        {stage === "error" ? (
-          <div>
-            <h1 className="text-lg font-semibold">注册未完成</h1>
-            <p role="status" className="mt-2 text-sm text-ink-2">
-              {errorText ?? "请重新申请。"}
-            </p>
-            <button
-              type="button"
-              className="mt-4 flex h-11 w-full items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-accent-ink transition hover:opacity-90 disabled:opacity-50"
-              disabled={busy}
-              onClick={() => void requestRegistration()}
-            >
-              重新申请
-            </button>
-          </div>
-        ) : null}
-
-        <Toast
-          message={notice?.message ?? null}
-          tone={notice?.tone ?? "error"}
-          retry={notice?.retry}
-          onDismiss={() => setNotice(null)}
-        />
-      </section>
-    </main>
+        {content}
+      </AuthShell>
+      <Toast
+        appearance="v321"
+        message={notice?.message ?? null}
+        tone={notice?.tone ?? "error"}
+        retry={notice?.retry}
+        onDismiss={() => setNotice(null)}
+      />
+    </>
   );
 }

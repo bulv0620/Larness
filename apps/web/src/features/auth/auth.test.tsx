@@ -257,7 +257,7 @@ describe("unified Passkey login and registration", () => {
     expect(pairingRequestCalls()).toHaveLength(1);
   });
 
-  it("shows login as the main action when credentials exist, keeps a small register entry, and does not register on cancel", async () => {
+  it("shows login as the main action when credentials exist, keeps an explicit register action, and does not register on cancel", async () => {
     vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
     vi.mocked(startAuthentication).mockRejectedValue(
       new DOMException("cancelled", "NotAllowedError"),
@@ -291,7 +291,8 @@ describe("unified Passkey login and registration", () => {
 
     const loginButton = await screen.findByRole("button", { name: "使用 Passkey 登录" });
     const registerLink = screen.getByRole("button", { name: "注册 Passkey" });
-    expect(registerLink.className).toContain("text-xs");
+    expect(registerLink.className).toContain("min-h-[46px]");
+    expect(registerLink.className).toContain("rounded-ds-auth-secondary");
     expect(pairingRequestCalls()).toHaveLength(0);
     expect(calls.some((call) => call.path === "/api/webauthn/authentication/options")).toBe(false);
 
@@ -552,7 +553,7 @@ describe("unified Passkey login and registration", () => {
     renderApp("/");
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "注册 Passkey" }));
-    // Explicitly open registration from login main via the top-right register entry.
+    // Explicitly open registration from the V3.2.1 login secondary action.
     // (This test starts with credentials then abandons the flow.)
     const codeInput = await screen.findByLabelText("配对码");
     await user.type(codeInput, "AAAAA-BBBBB");
@@ -620,7 +621,7 @@ describe("unified Passkey login and registration", () => {
     expect(pairingRequestCalls()).toHaveLength(0);
   });
 
-  it("keeps desktop and narrow layouts keyboard usable with visible register/login focus order", async () => {
+  it("keeps desktop and narrow layouts keyboard usable with visible login/register/help focus order", async () => {
     vi.mocked(browserSupportsWebAuthn).mockReturnValue(true);
     vi.mocked(startAuthentication).mockResolvedValue(authenticationResponse());
     currentHandler = (path) => {
@@ -635,20 +636,28 @@ describe("unified Passkey login and registration", () => {
       return apiError("PASSKEY_AUTH_FAILED", 401);
     };
     renderApp("/");
-    const register = await screen.findByRole("button", { name: "注册 Passkey" });
-    const login = screen.getByRole("button", { name: "使用 Passkey 登录" });
+    const login = await screen.findByRole("button", { name: "使用 Passkey 登录" });
+    const register = screen.getByRole("button", { name: "注册 Passkey" });
+    const help = screen.getByRole("button", { name: "无法登录？" });
     const main = screen.getByRole("main");
-    const card = main.querySelector("section");
-    expect(main.className).toContain("px-4");
-    expect(main.className).toContain("sm:px-6");
-    expect(card?.className).toContain("w-full");
-    expect(card?.className).toContain("max-w-[420px]");
-    expect(register.className).toContain("text-xs");
+    const block = main.querySelector("[data-auth-block]");
+    expect(main.className).toContain("min-h-dvh");
+    expect(main.className).toContain("bg-ds-page");
+    expect(block?.className).toContain("w-full");
+    expect(block?.className).toContain("max-w-[360px]");
+    expect(login.className).toContain("min-h-[52px]");
+    expect(register.className).toContain("min-h-[46px]");
 
     const user = userEvent.setup();
     await user.tab();
+    expect(login).toHaveFocus();
+    await user.tab();
     expect(register).toHaveFocus();
     await user.tab();
+    expect(help).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(register).toHaveFocus();
+    await user.tab({ shift: true });
     expect(login).toHaveFocus();
     await user.keyboard("{Enter}");
     await waitFor(() =>

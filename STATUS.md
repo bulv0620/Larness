@@ -1,6 +1,6 @@
 # STATUS
 
-> 最后更新：2026-12-20
+> 最后更新：2026-12-21
 > 规格入口见 [规格与工程入口](specs/README.md)。待决事项和未验证范围见 [遗留问题](docs/open-questions.md)。
 > **本文件只记录当前状态**（进行中、阻塞、当前有效基线）。已收口任务的明细不进这里，见 [历史状态日志](docs/log/2026-12.md) 与各切片的 `tasks.md` / `acceptance.md`。
 
@@ -12,7 +12,7 @@
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
-[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-20 由项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`（DS-5 拆分为 DS-5a/DS-5b，采用完整公共组件方案与 Q14/Q15 推荐修正）。DS-5b 已收口，下一项 DS-6；Review 1–3 自检通过后连续推进，DS-8 工程验证结束后集中提交人工签核。
+[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-20 由项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`（DS-5 拆分为 DS-5a/DS-5b，采用完整公共组件方案与 Q14/Q15 推荐修正）。DS-6 已收口（Review 3 自检通过），下一项 DS-7；Review 1–3 自检通过后连续推进，DS-8 工程验证结束后集中提交人工签核。
 
 ## 阻塞与待确认
 
@@ -23,6 +23,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-21 | 154 DS-6 正式登录页面、认证壳及服务异常状态 | [154](specs/154-web-design-system-auth/tasks.md) |
 | 2026-12-20 | 154 DS-5b 图标容器、状态指示、空状态与错误状态组件 | [154](specs/154-web-design-system-auth/tasks.md) |
 | 2026-12-20 | 154 DS-5a 页面标题、紧凑导航、分组与列表结构组件 | [154](specs/154-web-design-system-auth/tasks.md) |
 | 2026-12-20 | 154 DS-4 弹窗、底部面板与统一反馈视觉 | [154](specs/154-web-design-system-auth/tasks.md) |
@@ -32,7 +33,6 @@
 | 2026-12-20 | 154 DS-1 审计复核、旧页面/原型基线与视觉脚本骨架 | 业务视觉源码与 `0f6c0d2` 一致（采集 HEAD `6f71609`）；production build 采集 106 张稳定基线（旧页面 42、旧认证/提示 12、旧组件 16、原型 L1/R9 九视口×浅深 36），两次哈希一致；58 项旧页面/组件复拍像素 0 差异；`scripts/visual-auth.mjs` 路径/方法拦截与 `--self-test` 通过；秘密扫描通过 | [154](specs/154-web-design-system-auth/tasks.md#ds-1-审计复核旧页面原型参考基线与视觉脚本骨架) |
 | 2026-12-20 | 153 WC-11b 第三轮完整验收 | `pnpm check`（Web 82 文件 / 619 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build`、Mock E2E 28/28、Auth E2E 27/27、Prod E2E 27/27 通过；新增真实 Server 延迟发送/切换 E2E 2 项；视觉 3 宽度×明暗主题逐像素 0 差异；回退 WC-11a 精确回到 `95a74d3`；第三轮记录已追加并保留前两轮原文；`createSession` 无服务端幂等键边界登记 Q-120 | [153](specs/153-web-shell-continuity/acceptance.md#8-第三轮独立审查纠错验收wc-11) |
 | 2026-12-20 | 153 WC-11a 异步发送与草稿生命周期一致性 | 新增按草稿/会话桶的发送状态与原子操作；修复首次发送编辑丢失、切换会话已发送内容重现、重挂载重复发送；28 项发送生命周期回归通过，`pnpm check`（Web 82 文件 / 619 项、Agent 80+1 跳过、Server 1383+15 跳过）通过 | [153](specs/153-web-shell-continuity/tasks.md) |
-| 2026-12-20 | 153 WC-10 第二轮完整验收 | `pnpm check`（Web 81 文件 / 591 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build`、Mock E2E 28/28、Auth E2E 25/25、Prod E2E 25/25 通过；视觉 3 宽度×明暗主题逐像素 0 差异；回退 WC-7～WC-9 精确回到第一轮 `5090c6f`；第二轮记录已追加并保留第一轮原文 | [153](specs/153-web-shell-continuity/acceptance.md#7-第二轮独立审查纠错验收wc-7wc-10) |
 > 更早的收口记录（含 152、151、150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
 
 ## 环境与验证基线

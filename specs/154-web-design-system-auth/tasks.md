@@ -17,7 +17,7 @@
 | DS-4 | Dialog、ConfirmDialog、BottomSheet、Toast 及统一反馈视觉 | DS-2、DS-3a | `done` | 1.5–2 天 | Review 2 覆盖 |
 | DS-5a | 页面标题、紧凑导航、分组及列表结构组件 | DS-2、DS-3a | `done` | 1–2 天 | Review 2 覆盖 |
 | DS-5b | 图标容器、状态指示、空状态、错误状态组件 | DS-2、DS-3a（核实无 DS-5a 技术依赖；若共用组件实施时调整避免循环） | `done` | 1–2 天 | Review 2 后 |
-| DS-6 | 正式登录页面、认证壳及约定范围的服务异常状态 | DS-3a、DS-4、DS-5a、DS-5b | `todo` | 1.5–2 天 | Review 3 后 |
+| DS-6 | 正式登录页面、认证壳及约定范围的服务异常状态 | DS-3a、DS-4、DS-5a、DS-5b | `done` | 1.5–2 天 | Review 3 后 |
 | DS-7 | 正式注册、配对、恢复、访问提示与认证异常状态 | DS-6 | `todo` | 1.5–2 天 | — |
 | DS-8 | 全部视觉、交互、认证、安全、兼容性及回归验收 | DS-3b、DS-4、DS-5a、DS-5b、DS-6、DS-7 | `todo` | 约 2 天（见备注进一步拆分建议） | Review 4 后 |
 
@@ -252,7 +252,7 @@
 
 ### DS-6 登录页面、认证壳及约定范围的服务异常状态
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21）
 - **预计实施粒度**：1.5–2 天（Auth 壳/发布前登录视图/AccessNotice/AuthErrorState/连续性错误分支与测试；若超出 2 天提前拆分并请确认）
 - **依赖**：DS-3a、DS-4、DS-5a、DS-5b；Review 2 自检通过；人类确认 Q1–Q12、Q14/Q15（特别是 Q4–Q9、Q12 文案/主次/来源域名/错误/旧测试断言规则）
 - **目标**：以 V3.2.1 登录原型重构真实认证入口的页面壳与约定范围状态：Larness Logo、居中开放块、标题/域名、主次按钮、帮助折叠、L1 登录默认、L2 登录中、L3 取消失败、L4 WebAuthn 不支持、S1 首次服务不可用/首次 session 查询失败、AccessNotice 四类异常壳；按 Q7 明确初始/后台错误边界，保留认证逻辑与阶段 0 连续性。
@@ -284,6 +284,8 @@
 - **回滚方式**：单提交回退 AuthShell/AuthViews/AuthScreen/AuthFrame/HomeRoute/AccessNotice/Logo/测试恢复旧认证界面与旧查询渲染；认证协议/存储未改，无数据迁移；回退后旧界面读取实时认证状态，不强制刷新清草稿；若 Q7 引入查询错误分支一并回退不丢阶段 0 功能。
 - **提交边界**：单一提交 `feat(web): rebuild login page with V3.2.1 design system (DS-6)`；不夹带 DS-7 注册/配对状态最终重构（临时保留旧状须备注并在 DS-7 替换，不顺手扩展）。
 - **完成条件**：本任务视图/连续性/错误/可访问性/对比度/旧基线测试通过；真实 E2E 保持；`pnpm check`/相关 E2E 通过；Review 3 视觉与连续性自检通过；未验证项/待确认项记录。
+
+**DS-6 执行记录（2026-12-21）**：新增 `components/common/LarnessLogo.tsx`（折叠页 SVG React 重写、唯一 mask id、aria-hidden）；新增 `features/auth/AuthShell.tsx`（V3.2.1 居中开放块 `min-h-dvh`/页面底/安全区 `calc(safe + pad)`/3vh 居中偏移/Logo 64/19/标题 28-36-600 mt22/域名 15-22 mt6 `window.location.host` 含端口 IPv6 安全换行/actions 36 gap8/帮助 toggle 44+面板 padding 14-16-15 圆角16 soft shadow + grid 展开 + `aria-expanded`/`aria-controls="login-help"`/收起 `inert`+`aria-hidden`/reduced-motion）；新增 `AuthViews.tsx`（`LoginActions` L1/L2 主登录 52/次注册 46、`UnsupportedPasskeyDescription` L4、`LOGIN_HELP_TEXT` 适配 TUI+配对码、`AuthPanel`/`AuthParagraph` 供 DS-7 复用）；`AuthFrame.tsx` 的 `AuthErrorState` 改为 AuthShell + 稳定文案“无法连接本机服务 / 请确认 Larness 正在运行后重试。”+ 52px 重试/retrying 状态，移除 `bootstrap.error.message` 原文与旧 `AuthCard`；`AccessNotice.tsx` 保留 `accessNoticeFor` 分类与四类文案语义，改为共享异常壳（A1 内联 mono `pnpm run tui`、A2 同端口 localhost 链接品牌色下划线+焦点环）；`AuthScreen.tsx` 保留全部 `Stage`/handlers/API/storage/防重/错误映射/`data-stage`/`data-auth-stage`/`data-request-id`/`#pair-code`/可访问名称，仅拆出展示接线到 AuthShell/AuthViews、Toast `appearance="v321"`、帮助本地状态、主次层级按 Q5（移除旧右上注册入口，非 idle 有凭据显示次“返回登录”），并加登录失败后恢复焦点；R1–R8/S-28 暂用共享壳+基础 v321 按钮/输入/面板（DS-7 完成全部注册/配对/enrollment/error 新视觉与 `CODE_INVALID` 就地 FieldError）。`HomeRoute.tsx` 按 Q7/Q8/Q15：首次 bootstrap/session 查询失败（无可用数据）显示安全错误页+重试、不查询 session/不挂载工作区/不创建 WS；首次失败重试中保持错误页 loading；已登录后台 session/bootstrap 临时失败不卸载 WorkspaceHome，连续两次失败复用单条 v321 Toast 去重提示（稳定文案，不展示异常原文），恢复清除；监听 `online` 以 `cancelRefetch:false` 合并重验 bootstrap/session，无新轮询；明确 `UNAUTHENTICATED`/401 仍走既有清理（`useAuth`/`useSessionMonitor` 协议与 30s session 轮询/缓存键不变）。`global.css` 仅修正新 `.ds-focus-ring:focus-visible` transition-property 排除 outline-color，避免聚焦时焦点环颜色从 currentColor 过渡。**Q12 旧布局断言替换记录**：`auth.test.tsx` ①“小注册入口”测试名改为显式注册操作，原 `registerLink.className` 含 `text-xs` 替换为 `min-h-[46px]` + `rounded-ds-auth-secondary`（原因：Q5 移除右上小入口改 46px 品牌次按钮；新等效验收：可访问名称“注册 Passkey”+auth-secondary 46/13 几何；安全/调用次数/无自动注册/storage 断言全部保留）；②键盘测试原断言 `main px-4/sm:px-6`、`section max-w-[420px]`、`register text-xs` 与 Tab 顺序 register→login 替换为 `main min-h-dvh/bg-ds-page`、`[data-auth-block] w-full/max-w-[360px]`、login 52/register 46 几何与 Tab 顺序 login→register→help→Shift+Tab 返回 login 后 Enter 触发 options（原因：Q5/Q12 与 AuthShell 几何；新等效验收：几何类断言+真实键盘路径；其余断言未删除/未放宽/无 skip）。**验证**：`pnpm check` 通过（Web 112 文件 / 699 项、Agent 80+1 跳过、Server 1383+15 跳过；期间一次全量运行出现既有 Server previews 到期用例偶发失败，重跑全量通过）；`pnpm test:e2e:auth` 27/27 通过（4.8m，含真实 Server+虚拟认证器 `auth.spec.ts`、`startup.spec.ts`）；`node scripts/visual-auth.mjs --review-auth` 72 项生产构建认证视觉/几何状态全部两次哈希稳定、0 几何失败（L1 七视口浅深 + 390/1440 系统浅深、R9、L2–L4、S1、A1–A4 320/390/1440 浅深），辅助浏览器检查键盘焦点顺序/2px 品牌焦点环/收起 inert/模拟安全区公式通过；`review-3.md` 记录自检与并排图（`evidence/review-3/side-by-side/`）；`--compare-baseline` 58 项旧页面/旧组件 0 像素差异（旧认证转历史基线不参与比较）；production 构建通过；未修改冻结原型/旧 token/旧默认/依赖/服务端/认证协议。**Review 3 自检通过**（执行者自检，非人工签核）；未验证项按 Q13 记录：真实设备/读屏/跨浏览器/真实软键盘待发布前补验，Review 4 留待 DS-8 后人工签核。
 
 ### DS-7 注册、配对、恢复、访问提示与认证异常状态重构
 

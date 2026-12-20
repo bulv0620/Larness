@@ -1,4 +1,6 @@
 import type { BootstrapData } from "@/lib/api";
+import { AuthShell } from "./AuthShell";
+import { AuthParagraph } from "./AuthViews";
 
 export type AccessNoticeKind = "uninitialized" | "loopback-ip" | "lan-http" | "https-disabled";
 
@@ -46,31 +48,33 @@ export function AccessNotice({ kind }: { kind: AccessNoticeKind }) {
               "该域名尚未启用或未完成本机确认。",
               "请在本机 Larness TUI 中核对来源状态后再试。",
             ]
-          : ["工作空间尚未初始化", "请先在本机运行 pnpm run tui 完成初始化。"];
+          : ["工作空间尚未初始化"];
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-6 py-10 text-ink">
-      <section className="w-full max-w-[420px] rounded-[18px] border border-line bg-surface p-7 shadow-card">
-        <div className="mb-6 flex items-center gap-2">
-          <span className="inline-flex size-7 items-center justify-center rounded-md bg-accent text-[13px] font-semibold text-accent-ink">
-            L
-          </span>
-          <span className="text-[15px] font-semibold tracking-tight">Larness</span>
-        </div>
-        <h1 className="text-lg font-semibold">{title}</h1>
-        {lines.map((line) => (
-          <p key={line} className="mt-2 text-sm text-ink-2">
-            {line}
-          </p>
-        ))}
+    <AuthShell title={title}>
+      <div className="mt-8 w-full space-y-2">
+        {kind === "uninitialized" ? (
+          <AuthParagraph>
+            请先在本机运行{" "}
+            <code className="rounded bg-ds-secondary px-1.5 py-0.5 font-ds-mono text-[12.5px] text-ds-ink ds-wrap-anywhere">
+              pnpm run tui
+            </code>{" "}
+            完成初始化。
+          </AuthParagraph>
+        ) : (
+          lines.map((line) => <AuthParagraph key={line}>{line}</AuthParagraph>)
+        )}
         {localhostUrl !== null ? (
-          <p className="mt-4 text-sm">
-            <a className="text-accent hover:underline" href={localhostUrl}>
+          <p className="pt-2">
+            <a
+              className="inline-block rounded-sm font-ds text-[13.5px] leading-[21px] text-ds-brand underline underline-offset-2 ds-focus-ring ds-wrap-anywhere"
+              href={localhostUrl}
+            >
               {localhostUrl}
             </a>
           </p>
         ) : null}
-      </section>
-    </main>
+      </div>
+    </AuthShell>
   );
 }

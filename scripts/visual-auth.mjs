@@ -23,6 +23,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
+import { createServer as createHttpsServer } from "node:https";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -84,6 +85,7 @@ function parseArgs(argv) {
     else if (arg === "--self-test") options.mode = "self-test";
     else if (arg === "--review-tokens") options.mode = "review-tokens";
     else if (arg === "--capture-showcase") options.mode = "capture-showcase";
+    else if (arg === "--review-auth") options.mode = "review-auth";
     else if (arg === "--round") options.round = argv[++index] ?? null;
     else if (arg === "--sections") options.sections = argv[++index] ?? null;
     else if (arg === "--skip-build") options.skipBuild = true;
@@ -103,6 +105,7 @@ Commands:
   --self-test          Validate baseline manifest and route-guard abort/fail behavior
   --review-tokens      Verify computed --ds-* tokens, Portal/Toast inheritance and safe-area math
   --capture-showcase   Capture isolated public-component showcase (C1) screenshots
+  --review-auth        Capture Review 3 real production auth states/geometry matrix
     --round <name>       Evidence round directory (default: c1)
     --sections <a,b>     Comma-separated showcase sections (default: structure)
 
@@ -190,9 +193,9 @@ const MIME_TYPES = {
   ".map": "application/json",
 };
 
-function startStaticServer(directory, { spa = false } = {}) {
+function startStaticServer(directory, { spa = false, tls = null } = {}) {
   const base = path.resolve(directory);
-  const server = createServer((req, res) => {
+  const handler = (req, res) => {
     try {
       const requestUrl = new URL(req.url ?? "/", "http://127.0.0.1");
       let pathname = decodeURIComponent(requestUrl.pathname);
@@ -216,13 +219,14 @@ function startStaticServer(directory, { spa = false } = {}) {
     } catch (error) {
       res.writeHead(500).end(String(error));
     }
-  });
+  };
+  const server = tls ? createHttpsServer(tls, handler) : createServer(handler);
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
       const address = server.address();
       resolve({
-        url: `http://127.0.0.1:${address.port}`,
+        url: `${tls ? "https" : "http"}://127.0.0.1:${address.port}`,
         port: address.port,
         close: () => new Promise((done) => server.close(() => done())),
       });
@@ -1269,6 +1273,635 @@ async function captureShowcase({ round, sections }) {
   }
 }
 
+
+function reviewTheme(theme) {
+  const setting = theme.startsWith("system") ? "system" : theme;
+  const colorScheme = theme === "dark" || theme === "system-dark" ? "dark" : "light";
+  return { setting, colorScheme, resolved: colorScheme };
+}
+
+function buildAuthReviewStates() {
+  const states = [];
+  const add = (kind, label, viewportNames, themes) => {
+    for (const viewportName of viewportNames) {
+      for (const theme of themes) {
+        states.push({
+          id: `auth-${kind}-${viewportName}-${theme}`,
+          kind,
+          label,
+          viewportName,
+          theme,
+          viewport: VIEWPORTS[viewportName],
+        });
+      }
+    }
+  };
+  const seven = [
+    "320x568",
+    "390x844",
+    "768x1024",
+    "1024x768",
+    "1280x800",
+    "1440x900",
+    "1920x1080",
+  ];
+  const three = ["320x568", "390x844", "1440x900"];
+  add("l1", "L1 登录默认", seven, ["light", "dark"]);
+  add("l1", "L1 登录默认（跟随系统）", ["390x844", "1440x900"], [
+    "system-light",
+    "system-dark",
+  ]);
+  add("r9", "R9 帮助展开", three, ["light", "dark"]);
+  add("l2", "L2 登录中", three, ["light", "dark"]);
+  add("l3", "L3 登录取消/失败", three, ["light", "dark"]);
+  add("l4", "L4 浏览器不支持 WebAuthn", three, ["light", "dark"]);
+  add("s1", "S1 首次服务不可用", three, ["light", "dark"]);
+  add("a1", "A1 工作空间尚未初始化", three, ["light", "dark"]);
+  add("a2", "A2 回环 IP 访问提示", three, ["light", "dark"]);
+  add("a3", "A3 需要 HTTPS 域名", three, ["light", "dark"]);
+  add("a4", "A4 当前域名不可用", three, ["light", "dark"]);
+  return states;
+}
+
+function makeSelfSignedCert(directory) {
+  ensureDir(directory);
+  const keyPath = path.join(directory, "review-key.pem");
+  const certPath = path.join(directory, "review-cert.pem");
+  runCommand("openssl", [
+    "req",
+    "-x509",
+    "-newkey",
+    "rsa:2048",
+    "-nodes",
+    "-keyout",
+    keyPath,
+    "-out",
+    certPath,
+    "-days",
+    "2",
+    "-subj",
+    "/CN=127.0.0.1",
+    "-addext",
+    "subjectAltName=IP:127.0.0.1",
+  ]);
+  return { key: readFileSync(keyPath), cert: readFileSync(certPath) };
+}
+
+async function captureAuthReviewState(browser, servers, state) {
+  const { setting, colorScheme, resolved } = reviewTheme(state.theme);
+  const context = await browser.newContext({
+    ...themeContextOptions(colorScheme, state.viewport),
+    ignoreHTTPSErrors: state.kind === "a4",
+  });
+  await addDeterministicInitScript(
+    context,
+    initScriptPayload({
+      fixedTime: FIXED_TIME,
+      theme: setting,
+      navState: null,
+      windowState: null,
+    }),
+  );
+  if (state.kind === "l4") {
+    await context.addInitScript(() => {
+      Object.defineProperty(window, "PublicKeyCredential", {
+        value: undefined,
+        configurable: true,
+      });
+    });
+  }
+  let origin = servers.app.url;
+  let baseUrl = servers.app.url;
+  if (state.kind === "a3") {
+    origin = `http://localhost:${servers.app.port}`;
+    baseUrl = origin;
+  } else if (state.kind === "a4") {
+    origin = servers.https.url;
+    baseUrl = origin;
+  }
+  const page = await context.newPage();
+  const table = createMockRuleTable();
+  if (state.kind === "s1") {
+    table.add("GET", "/api/bootstrap", ({ route }) => route.abort("failed"));
+  } else {
+    table.add("GET", "/api/bootstrap", ({ route }) => {
+      const authOff = {
+        pairingEnabled: false,
+        passkeyEnabled: false,
+        passkeyRegistered: false,
+      };
+      let payload;
+      if (state.kind === "a1") {
+        payload = { ...bootstrapFixture(origin, authOff), initialized: false };
+      } else if (state.kind === "a2" || state.kind === "a3" || state.kind === "a4") {
+        payload = bootstrapFixture(origin, authOff);
+      } else {
+        payload = bootstrapFixture(origin);
+      }
+      return jsonFulfill(route, payload);
+    });
+    if (["l1", "r9", "l2", "l3", "l4"].includes(state.kind)) {
+      table.add("GET", "/api/auth/session", ({ route }) =>
+        apiError(route, "UNAUTHENTICATED", 401),
+      );
+    }
+  }
+  let releaseGate = null;
+  if (state.kind === "l2") {
+    const gate = Promise.withResolvers();
+    releaseGate = () => gate.resolve();
+    table.add("POST", "/api/webauthn/authentication/options", async ({ route }) => {
+      await gate.promise;
+      await apiError(route, "INTERNAL", 500);
+    });
+  } else if (state.kind === "l3") {
+    table.add("POST", "/api/webauthn/authentication/options", ({ route }) =>
+      apiError(route, "INTERNAL", 500),
+    );
+  }
+  const { websockets } = await installGuards(context, page, { origin, table });
+  try {
+    await page.goto(`${baseUrl}/`, { waitUntil: "load" });
+    if (state.kind === "l1" || state.kind === "r9") {
+      await page.getByRole("button", { name: "使用 Passkey 登录" }).waitFor({ state: "visible" });
+      if (state.kind === "r9") {
+        const toggle = page.getByRole("button", { name: "无法登录？" });
+        await toggle.click();
+        await page.waitForFunction(
+          () => document.getElementById("login-help")?.getBoundingClientRect().height > 40,
+        );
+      }
+    } else if (state.kind === "l2") {
+      await page.getByRole("button", { name: "使用 Passkey 登录" }).click();
+      await page.getByRole("button", { name: "正在验证…" }).waitFor({ state: "visible" });
+    } else if (state.kind === "l3") {
+      await page.getByRole("button", { name: "使用 Passkey 登录" }).click();
+      await page.getByRole("alert").waitFor({ state: "visible" });
+    } else if (state.kind === "l4") {
+      await page.getByRole("heading", { name: "无法使用 Passkey" }).waitFor({ state: "visible" });
+    } else if (state.kind === "s1") {
+      await page.getByRole("heading", { name: "无法连接本机服务" }).waitFor({ state: "visible" });
+    } else if (state.kind === "a1") {
+      await page.getByRole("heading", { name: "工作空间尚未初始化" }).waitFor({ state: "visible" });
+    } else if (state.kind === "a2") {
+      await page.getByRole("heading", { name: "请使用 localhost 访问" }).waitFor({ state: "visible" });
+    } else if (state.kind === "a3") {
+      await page.getByRole("heading", { name: "需要 HTTPS 域名" }).waitFor({ state: "visible" });
+    } else if (state.kind === "a4") {
+      await page.getByRole("heading", { name: "当前域名不可用" }).waitFor({ state: "visible" });
+    }
+
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(
+      () =>
+        new Promise((resolveFn) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolveFn(undefined))),
+        ),
+    );
+    const geometry = await page.evaluate(() => {
+      const rect = (el) => {
+        if (!el) return null;
+        const box = el.getBoundingClientRect();
+        return {
+          x: box.x,
+          y: box.y,
+          width: box.width,
+          height: box.height,
+          right: box.right,
+          bottom: box.bottom,
+        };
+      };
+      const styles = (el, props) => {
+        if (!el) return null;
+        const computed = getComputedStyle(el);
+        return Object.fromEntries(props.map((prop) => [prop, computed[prop]]));
+      };
+      const block = document.querySelector("[data-auth-block]");
+      const title = block?.querySelector("h1") ?? null;
+      const domain = title?.nextElementSibling ?? null;
+      const logo = document.querySelector("[data-auth-logo]");
+      const actions = document.querySelector("[data-auth-actions]");
+      const buttons = Array.from(block?.querySelectorAll("button") ?? []).map((button) => ({
+        text: button.textContent?.trim() ?? "",
+        disabled: button.disabled,
+        ariaBusy: button.getAttribute("aria-busy"),
+        className: button.className,
+        rect: rect(button),
+        style: styles(button, [
+          "height",
+          "borderRadius",
+          "backgroundColor",
+          "color",
+          "fontSize",
+          "lineHeight",
+          "fontWeight",
+        ]),
+      }));
+      const helpButton = block?.querySelector('button[aria-controls="login-help"]') ?? null;
+      const helpWrapper = helpButton?.parentElement ?? null;
+      const helpPanel = document.querySelector("[data-auth-help-panel]");
+      const alert = document.querySelector('[role="alert"]');
+      return {
+        document: {
+          scrollWidth: document.documentElement.scrollWidth,
+          clientWidth: document.documentElement.clientWidth,
+          theme: document.documentElement.dataset.theme,
+        },
+        main: styles(document.querySelector("main"), ["backgroundColor", "minHeight"]),
+        block: {
+          rect: rect(block),
+          style: styles(block, ["maxWidth", "transform"]),
+        },
+        logo: {
+          rect: rect(logo),
+          style: styles(logo, ["borderRadius", "backgroundColor", "boxShadow"]),
+        },
+        title: {
+          text: title?.textContent ?? null,
+          rect: rect(title),
+          style: styles(title, [
+            "fontSize",
+            "lineHeight",
+            "fontWeight",
+            "marginTop",
+            "color",
+            "letterSpacing",
+          ]),
+        },
+        domain: {
+          text: domain?.textContent ?? null,
+          rect: rect(domain),
+          style: styles(domain, ["fontSize", "lineHeight", "marginTop", "color"]),
+        },
+        actions: {
+          rect: rect(actions),
+          style: styles(actions, ["marginTop", "rowGap"]),
+        },
+        buttons,
+        help: {
+          buttonRect: rect(helpButton),
+          wrapperMarginTop: helpWrapper ? getComputedStyle(helpWrapper).marginTop : null,
+          expanded: helpButton?.getAttribute("aria-expanded") ?? null,
+          panelRect: rect(helpPanel),
+          panelStyle: styles(helpPanel, [
+            "paddingTop",
+            "paddingRight",
+            "paddingBottom",
+            "paddingLeft",
+            "borderRadius",
+            "backgroundColor",
+            "boxShadow",
+          ]),
+        },
+        alert: {
+          rect: rect(alert),
+          style: styles(alert, ["borderRadius", "backgroundColor", "color"]),
+        },
+      };
+    });
+    const buffer = await page.screenshot({ fullPage: false, animations: "disabled" });
+    if (table.unexpected.length > 0) {
+      throw new Error(`unexpected requests in ${state.id}: ${JSON.stringify(table.unexpected)}`);
+    }
+    if (websockets.length > 0) {
+      throw new Error(`unexpected websocket in ${state.id}: ${JSON.stringify(websockets)}`);
+    }
+    return { buffer, geometry, resolved, requests: table.calls };
+  } finally {
+    if (releaseGate) releaseGate();
+    await context.close();
+  }
+}
+
+function validateAuthReviewGeometry(state, result) {
+  const { geometry } = result;
+  const expectedBg =
+    result.resolved === "dark" ? "rgb(16, 17, 20)" : "rgb(245, 246, 248)";
+  const issues = [];
+  const close = (value, expected, name) => {
+    if (value !== expected) issues.push(`${name}: expected ${expected}, got ${value}`);
+  };
+  const near = (value, expected, tolerance, name) => {
+    if (value === null || Math.abs(value - expected) > tolerance) {
+      issues.push(`${name}: expected ${expected}±${tolerance}, got ${value}`);
+    }
+  };
+  close(geometry.main.backgroundColor, expectedBg, "main background");
+  close(geometry.document.theme, result.resolved, "resolved theme");
+  if (geometry.document.scrollWidth > geometry.document.clientWidth + 1) {
+    issues.push(
+      `horizontal overflow: ${geometry.document.scrollWidth} > ${geometry.document.clientWidth}`,
+    );
+  }
+  const expectedWidth = Math.min(state.viewport.width - 48, 360);
+  near(geometry.block.rect.width, expectedWidth, 1, "block width");
+  const blockCenter = geometry.block.rect.x + geometry.block.rect.width / 2;
+  near(blockCenter, state.viewport.width / 2, 1, "block horizontal center");
+  near(geometry.logo.rect.width, 64, 0.5, "logo width");
+  near(geometry.logo.rect.height, 64, 0.5, "logo height");
+  close(geometry.logo.style.borderRadius, "19px", "logo radius");
+  if (geometry.logo.style.boxShadow === "none") issues.push("logo shadow missing");
+  close(geometry.title.style.fontSize, "28px", "title font-size");
+  close(geometry.title.style.lineHeight, "36px", "title line-height");
+  close(geometry.title.style.fontWeight, "600", "title weight");
+  close(geometry.title.style.marginTop, "22px", "title margin-top");
+  close(geometry.domain.style.fontSize, "15px", "domain font-size");
+  close(geometry.domain.style.lineHeight, "22px", "domain line-height");
+  close(geometry.domain.style.marginTop, "6px", "domain margin-top");
+  if (geometry.actions.style) {
+    close(geometry.actions.style.marginTop, "36px", "actions margin-top");
+    close(geometry.actions.style.rowGap, "8px", "actions row-gap");
+  }
+  for (const button of geometry.buttons) {
+    if (button.className.includes("min-h-[52px]")) {
+      near(button.rect.height, 52, 0.5, `primary button height (${button.text})`);
+      close(button.style.borderRadius, "15px", `primary button radius (${button.text})`);
+    }
+    if (button.className.includes("min-h-[46px]")) {
+      near(button.rect.height, 46, 0.5, `secondary button height (${button.text})`);
+      close(button.style.borderRadius, "13px", `secondary button radius (${button.text})`);
+    }
+  }
+  if (state.kind === "l1" || state.kind === "r9") {
+    near(geometry.buttons[0]?.rect.height, 52, 0.5, "login primary height");
+    close(geometry.buttons[0]?.style.fontSize, "16px", "login primary font-size");
+    close(geometry.buttons[0]?.style.lineHeight, "22px", "login primary line-height");
+    close(geometry.buttons[1]?.style.fontSize, "15.5px", "register secondary font-size");
+    near(geometry.help.buttonRect.height, 44, 0.5, "help toggle height");
+    close(geometry.help.wrapperMarginTop, "10px", "help wrapper margin-top");
+  }
+  if (state.kind === "r9") {
+    close(geometry.help.expanded, "true", "help expanded");
+    close(geometry.help.panelStyle.paddingTop, "14px", "help panel padding-top");
+    close(geometry.help.panelStyle.paddingRight, "16px", "help panel padding-right");
+    close(geometry.help.panelStyle.paddingBottom, "15px", "help panel padding-bottom");
+    close(geometry.help.panelStyle.paddingLeft, "16px", "help panel padding-left");
+    close(geometry.help.panelStyle.borderRadius, "16px", "help panel radius");
+    if (geometry.help.panelRect.height <= 0) issues.push("help panel has no height");
+  }
+  if (state.kind === "l2") {
+    const busy = geometry.buttons.find((button) => button.text === "正在验证…");
+    if (!busy) issues.push("loading button not found");
+    else {
+      if (!busy.disabled) issues.push("loading button not disabled");
+      close(busy.ariaBusy, "true", "loading aria-busy");
+      near(busy.rect.height, 52, 0.5, "loading button height");
+    }
+  }
+  if (state.kind === "l3") {
+    if (!geometry.alert.rect) issues.push("error Toast missing");
+    else if (geometry.alert.rect.right > state.viewport.width + 0.5) {
+      issues.push("error Toast overflows viewport");
+    }
+  }
+  if (state.kind === "s1") {
+    if (geometry.buttons.length !== 1) {
+      issues.push(`S1 should expose one retry action, got ${geometry.buttons.length}`);
+    }
+  }
+  if (state.kind.startsWith("a")) {
+    if (geometry.buttons.length !== 0) {
+      issues.push(`${state.kind} should expose no buttons`);
+    }
+  }
+  return issues;
+}
+
+
+async function runAuthReviewAuxiliaryChecks(browser, servers) {
+  const context = await browser.newContext({
+    ...themeContextOptions("light", VIEWPORTS["390x844"]),
+  });
+  await addDeterministicInitScript(
+    context,
+    initScriptPayload({
+      fixedTime: FIXED_TIME,
+      theme: "light",
+      navState: null,
+      windowState: null,
+    }),
+  );
+  const page = await context.newPage();
+  const table = createMockRuleTable();
+  table.add("GET", "/api/bootstrap", ({ route }) =>
+    jsonFulfill(route, bootstrapFixture(servers.app.url)),
+  );
+  table.add("GET", "/api/auth/session", ({ route }) =>
+    apiError(route, "UNAUTHENTICATED", 401),
+  );
+  const { websockets } = await installGuards(context, page, {
+    origin: servers.app.url,
+    table,
+  });
+  const checks = { focusOrder: [], focusRing: [], safeArea: null, helpInert: null };
+  const errors = [];
+  try {
+    await page.goto(`${servers.app.url}/`, { waitUntil: "load" });
+    await page.getByRole("button", { name: "使用 Passkey 登录" }).waitFor({ state: "visible" });
+    await page.evaluate(() => document.fonts.ready);
+    const ringOfActive = () =>
+      page.evaluate(() => {
+        const el = document.activeElement;
+        if (!(el instanceof HTMLElement)) return null;
+        const style = getComputedStyle(el);
+        return {
+          text: el.textContent?.trim() ?? "",
+          role: el.tagName.toLowerCase(),
+          outlineStyle: style.outlineStyle,
+          outlineWidth: style.outlineWidth,
+          outlineColor: style.outlineColor,
+          outlineOffset: style.outlineOffset,
+        };
+      });
+    for (const expected of ["使用 Passkey 登录", "注册 Passkey", "无法登录？"]) {
+      await page.keyboard.press("Tab");
+      const active = await ringOfActive();
+      checks.focusOrder.push(active?.text ?? null);
+      if (active?.text !== expected) {
+        errors.push(`focus order: expected ${expected}, got ${active?.text}`);
+      }
+      checks.focusRing.push(active);
+      if (
+        active?.outlineStyle !== "solid" ||
+        active?.outlineWidth !== "2px" ||
+        active?.outlineOffset !== "2px" ||
+        active?.outlineColor !== "rgb(71, 105, 178)"
+      ) {
+        errors.push(`focus ring invalid for ${expected}: ${JSON.stringify(active)}`);
+      }
+    }
+    checks.helpInert = await page.evaluate(() => {
+      const panel = document.querySelector("[data-auth-help-content]");
+      const toggle = document.querySelector('button[aria-controls="login-help"]');
+      return {
+        expanded: toggle?.getAttribute("aria-expanded") ?? null,
+        hasInert: panel?.hasAttribute("inert") ?? false,
+        ariaHidden: panel?.getAttribute("aria-hidden") ?? null,
+      };
+    });
+    if (
+      checks.helpInert.expanded !== "false" ||
+      checks.helpInert.hasInert !== true ||
+      checks.helpInert.ariaHidden !== "true"
+    ) {
+      errors.push(`closed help state invalid: ${JSON.stringify(checks.helpInert)}`);
+    }
+
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      root.style.setProperty("--ds-safe-top", "47px");
+      root.style.setProperty("--ds-safe-bottom", "34px");
+      root.style.setProperty("--ds-safe-left", "12px");
+      root.style.setProperty("--ds-safe-right", "14px");
+    });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))),
+        ),
+    );
+    checks.safeArea = await page.evaluate(() => {
+      const main = document.querySelector("main");
+      const safeWrap = main?.firstElementChild;
+      const padWrap = safeWrap?.firstElementChild;
+      const block = document.querySelector("[data-auth-block]");
+      const safeStyle = safeWrap ? getComputedStyle(safeWrap) : null;
+      const padStyle = padWrap ? getComputedStyle(padWrap) : null;
+      const box = block?.getBoundingClientRect() ?? null;
+      return {
+        paddingLeft: safeStyle?.paddingLeft ?? null,
+        paddingRight: safeStyle?.paddingRight ?? null,
+        paddingTop: padStyle?.paddingTop ?? null,
+        paddingBottom: padStyle?.paddingBottom ?? null,
+        blockRect: box
+          ? {
+              x: box.x,
+              y: box.y,
+              width: box.width,
+              height: box.height,
+              right: box.right,
+              bottom: box.bottom,
+            }
+          : null,
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      };
+    });
+    if (
+      checks.safeArea.paddingLeft !== "12px" ||
+      checks.safeArea.paddingRight !== "14px" ||
+      Math.abs(Number.parseFloat(checks.safeArea.paddingTop) - (47 + 28 + 844 * 0.03)) > 0.6 ||
+      Math.abs(Number.parseFloat(checks.safeArea.paddingBottom) - (34 + 16 + 844 * 0.03)) > 0.6
+    ) {
+      errors.push(`safe area formula mismatch: ${JSON.stringify(checks.safeArea)}`);
+    }
+    if (checks.safeArea.scrollWidth > checks.safeArea.clientWidth + 1) {
+      errors.push("safe-area simulation caused horizontal overflow");
+    }
+    if (table.unexpected.length > 0) {
+      errors.push(`auxiliary unexpected requests: ${JSON.stringify(table.unexpected)}`);
+    }
+    if (websockets.length > 0) errors.push(`auxiliary websockets: ${JSON.stringify(websockets)}`);
+    return { checks, errors };
+  } finally {
+    await context.close();
+  }
+}
+
+async function captureAuthReview() {
+  if (!existsSync(path.join(root, "apps/web/dist/index.html"))) {
+    throw new Error("production build missing; run without --skip-build first");
+  }
+  ensureDir(scratchRoot);
+  const cert = makeSelfSignedCert(path.join(scratchRoot, "review-cert"));
+  const servers = {
+    app: await startStaticServer(path.join(root, "apps/web/dist"), { spa: true }),
+    https: await startStaticServer(path.join(root, "apps/web/dist"), { spa: true, tls: cert }),
+  };
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-gpu", "--disable-partial-raster", "--force-color-profile=srgb"],
+  });
+  const round = "review-3";
+  const outDir = path.join(evidenceRoot, round);
+  ensureDir(outDir);
+  const states = buildAuthReviewStates();
+  const entries = [];
+  const failures = [];
+  try {
+    for (const state of states) {
+      process.stdout.write(`[visual] ${state.id}\n`);
+      try {
+        const first = await captureAuthReviewState(browser, servers, state);
+        const second = await captureAuthReviewState(browser, servers, state);
+        const firstHash = sha256(first.buffer);
+        const secondHash = sha256(second.buffer);
+        if (firstHash !== secondHash) {
+          failures.push({
+            id: state.id,
+            reason: "hash mismatch",
+            firstHash,
+            secondHash,
+          });
+          continue;
+        }
+        const issues = validateAuthReviewGeometry(state, first);
+        if (issues.length > 0) {
+          failures.push({ id: state.id, reason: "geometry", issues });
+          continue;
+        }
+        const relative = path.posix.join(round, `${state.id}.png`);
+        writeFileSync(path.join(evidenceRoot, relative), first.buffer);
+        entries.push({
+          id: state.id,
+          label: state.label,
+          kind: state.kind,
+          viewportName: state.viewportName,
+          viewport: state.viewport,
+          theme: state.theme,
+          resolvedTheme: first.resolved,
+          path: relative,
+          sha256: firstHash,
+          passHashes: [firstHash, secondHash],
+          stable: true,
+          bytes: first.buffer.length,
+          fixture: "local production build + deterministic route mock",
+          geometry: first.geometry,
+          requestCounts: first.requests,
+        });
+      } catch (error) {
+        failures.push({ id: state.id, reason: String(error?.stack ?? error) });
+      }
+    }
+    const auxiliary = await runAuthReviewAuxiliaryChecks(browser, servers);
+    if (auxiliary.errors.length > 0) {
+      failures.push({ id: "auxiliary-browser-checks", reason: "auxiliary", issues: auxiliary.errors });
+    }
+    const manifest = {
+      schema: 1,
+      round,
+      kind: "auth-review-3",
+      generatedAt: new Date().toISOString(),
+      scriptVersion: SCRIPT_VERSION,
+      branch: gitOutput(["branch", "--show-current"]),
+      commit: gitOutput(["rev-parse", "HEAD"]),
+      environment: environmentInfo(browser),
+      states: entries,
+      auxiliaryChecks: auxiliary.checks,
+      failures,
+      conclusion: failures.length === 0 ? "stable" : "failed",
+    };
+    writeFileSync(path.join(outDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    if (failures.length > 0) {
+      throw new Error(`auth review failed: ${JSON.stringify(failures.slice(0, 5))}`);
+    }
+    console.log(`[visual] captured ${entries.length} stable auth review states into ${path.relative(root, outDir)}`);
+  } finally {
+    await browser.close();
+    await Promise.all(Object.values(servers).map((server) => server.close()));
+  }
+}
+
 const TOKEN_EXPECTATIONS = {
   light: {
     "--ds-bg-page": "#f5f6f8",
@@ -1658,6 +2291,12 @@ async function main() {
       round: options.round ?? "c1",
       sections: (options.sections ?? "structure").split(",").filter(Boolean),
     });
+    return;
+  }
+  if (options.mode === "review-auth") {
+    if (!options.skipBuild) buildTargets();
+    ensureDir(scratchRoot);
+    await captureAuthReview();
     return;
   }
   if (options.mode === "list") {

@@ -548,6 +548,8 @@
   .ds-focus-ring:focus-visible {
     outline: var(--ds-focus-ring-width) solid var(--ds-focus-ring);
     outline-offset: var(--ds-focus-ring-offset);
+    /* Avoid outline-color animating from currentColor when a transition-colors control gains focus. */
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
   }
 
   .ds-focus-ring-inset:focus-visible {
