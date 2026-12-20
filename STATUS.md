@@ -12,7 +12,7 @@
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
-[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已建立 `draft` 规格、技术方案、任务卡、[组件审计](specs/154-web-design-system-auth/component-inventory.md)、[变量映射](specs/154-web-design-system-auth/token-mapping.md) 与[视觉验收方案](specs/154-web-design-system-auth/visual-acceptance.md)，仅文档、未修改业务代码；等待独立审查确认后转 `ready`，尚未开始实施。
+[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 规格、技术方案、任务卡（DS-1～DS-8，含 DS-5a/5b 拆分建议）、[组件审计](specs/154-web-design-system-auth/component-inventory.md)、[变量映射](specs/154-web-design-system-auth/token-mapping.md) 与[视觉验收方案](specs/154-web-design-system-auth/visual-acceptance.md) 已按独立审查意见完成文档修订（P1-01 会话连续性边界、P1-02 对比度冲突、P1-03 双来源验证、P1-04 凭据撤销状态、P2-01 基线口径、P2-02 请求拦截、P2-03 组件拆分），等待下一轮独立复审与人类确认。**规格仍为 `draft`，Q1–Q13 及新增 Q14/Q15 均待人类确认，全部 DS 任务保持 `todo`，DS-1 尚未启动**；本轮仅修订文档，未修改业务代码/测试/依赖/冻结原型，未采集正式基线或编写视觉脚本。
 
 ## 阻塞与待确认
 
