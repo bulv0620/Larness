@@ -1,7 +1,25 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 
-export function Kbd({ children, className }: { children: ReactNode; className?: string }) {
+export interface KbdProps {
+  children: ReactNode;
+  className?: string;
+  appearance?: "legacy" | "v321";
+}
+
+export function Kbd({ children, className, appearance = "legacy" }: KbdProps) {
+  if (appearance === "v321") {
+    return (
+      <kbd
+        className={cn(
+          "inline-flex h-5 min-w-5 items-center justify-center rounded-md border border-ds-control bg-ds-secondary px-1.5 font-ds text-[11px] leading-4 font-medium text-ds-ink-2",
+          className,
+        )}
+      >
+        {children}
+      </kbd>
+    );
+  }
   return (
     <kbd
       className={cn(

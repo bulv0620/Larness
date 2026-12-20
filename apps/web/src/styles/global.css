@@ -88,51 +88,6 @@
   --shadow-ds-card: var(--ds-shadow-card);
   --shadow-ds-auth-logo: var(--ds-shadow-auth-logo);
   --shadow-ds-auth-primary: var(--ds-shadow-auth-primary);
-
-  --text-ds-auth-title: var(--ds-type-auth-title-size);
-  --text-ds-auth-title--line-height: var(--ds-type-auth-title-leading);
-  --text-ds-auth-domain: var(--ds-type-auth-domain-size);
-  --text-ds-auth-domain--line-height: var(--ds-type-auth-domain-leading);
-  --text-ds-auth-action: var(--ds-type-auth-action-size);
-  --text-ds-auth-action--line-height: var(--ds-type-auth-action-leading);
-  --text-ds-auth-secondary: var(--ds-type-auth-secondary-size);
-  --text-ds-auth-secondary--line-height: var(--ds-type-auth-secondary-leading);
-  --text-ds-help: var(--ds-type-help-size);
-  --text-ds-help--line-height: var(--ds-type-help-leading);
-  --text-ds-help-body: var(--ds-type-help-body-size);
-  --text-ds-help-body--line-height: var(--ds-type-help-body-leading);
-  --text-ds-page-title-mobile: var(--ds-type-page-title-mobile-size);
-  --text-ds-page-title-mobile--line-height: var(--ds-type-page-title-mobile-leading);
-  --text-ds-page-title-desktop: var(--ds-type-page-title-desktop-size);
-  --text-ds-page-title-desktop--line-height: var(--ds-type-page-title-desktop-leading);
-  --text-ds-detail-desktop: var(--ds-type-detail-desktop-size);
-  --text-ds-detail-desktop--line-height: var(--ds-type-detail-desktop-leading);
-  --text-ds-detail: var(--ds-type-detail-size);
-  --text-ds-detail--line-height: var(--ds-type-detail-leading);
-  --text-ds-nav-title-mobile: var(--ds-type-nav-title-mobile-size);
-  --text-ds-nav-title-mobile--line-height: var(--ds-type-nav-title-mobile-leading);
-  --text-ds-list: var(--ds-type-list-size);
-  --text-ds-list--line-height: var(--ds-type-list-leading);
-  --text-ds-body: var(--ds-type-body-size);
-  --text-ds-body--line-height: var(--ds-type-body-leading);
-  --text-ds-input: var(--ds-type-input-size);
-  --text-ds-input--line-height: var(--ds-type-input-leading);
-  --text-ds-caption: var(--ds-type-caption-size);
-  --text-ds-caption--line-height: var(--ds-type-caption-leading);
-  --text-ds-group-label: var(--ds-type-group-label-size);
-  --text-ds-group-label--line-height: var(--ds-type-group-label-leading);
-  --text-ds-toolbar: var(--ds-type-toolbar-size);
-  --text-ds-toolbar--line-height: var(--ds-type-toolbar-leading);
-  --text-ds-code: var(--ds-type-code-size);
-  --text-ds-code--line-height: var(--ds-type-code-leading);
-  --text-ds-code-emphasis: var(--ds-type-code-emphasis-size);
-
-  --tracking-ds-auth-title: var(--ds-tracking-auth-title);
-  --tracking-ds-auth-domain: var(--ds-tracking-auth-domain);
-  --tracking-ds-auth-action: var(--ds-tracking-auth-action);
-  --tracking-ds-nav-title: var(--ds-tracking-nav-title);
-  --tracking-ds-page-title: var(--ds-tracking-page-title);
-  --tracking-ds-detail: var(--ds-tracking-detail);
 }
 
 @layer base {
@@ -470,6 +425,126 @@
 
 /* V3.2.1 utilities (new namespace only; legacy utilities stay untouched). */
 @layer utilities {
+  .ds-type-auth-title {
+    font-size: var(--ds-type-auth-title-size);
+    line-height: var(--ds-type-auth-title-leading);
+    font-weight: var(--ds-weight-semibold);
+    letter-spacing: var(--ds-tracking-auth-title);
+  }
+
+  .ds-type-auth-domain {
+    font-size: var(--ds-type-auth-domain-size);
+    line-height: var(--ds-type-auth-domain-leading);
+    font-weight: var(--ds-weight-regular);
+    letter-spacing: var(--ds-tracking-auth-domain);
+  }
+
+  .ds-type-auth-action {
+    font-size: var(--ds-type-auth-action-size);
+    line-height: var(--ds-type-auth-action-leading);
+    font-weight: var(--ds-weight-medium);
+    letter-spacing: var(--ds-tracking-auth-action);
+  }
+
+  .ds-type-auth-secondary {
+    font-size: var(--ds-type-auth-secondary-size);
+    line-height: var(--ds-type-auth-secondary-leading);
+    font-weight: var(--ds-weight-medium);
+  }
+
+  .ds-type-help {
+    font-size: var(--ds-type-help-size);
+    line-height: var(--ds-type-help-leading);
+    font-weight: var(--ds-weight-medium);
+  }
+
+  .ds-type-help-body {
+    font-size: var(--ds-type-help-body-size);
+    line-height: var(--ds-type-help-body-leading);
+    font-weight: var(--ds-weight-regular);
+  }
+
+  .ds-type-page-title-mobile {
+    font-size: var(--ds-type-page-title-mobile-size);
+    line-height: var(--ds-type-page-title-mobile-leading);
+    font-weight: var(--ds-weight-semibold);
+  }
+
+  .ds-type-page-title-desktop {
+    font-size: var(--ds-type-page-title-desktop-size);
+    line-height: var(--ds-type-page-title-desktop-leading);
+    font-weight: var(--ds-weight-semibold);
+    letter-spacing: var(--ds-tracking-page-title);
+  }
+
+  .ds-type-detail-desktop {
+    font-size: var(--ds-type-detail-desktop-size);
+    line-height: var(--ds-type-detail-desktop-leading);
+    font-weight: var(--ds-weight-semibold);
+    letter-spacing: var(--ds-tracking-detail);
+  }
+
+  .ds-type-detail {
+    font-size: var(--ds-type-detail-size);
+    line-height: var(--ds-type-detail-leading);
+    font-weight: var(--ds-weight-semibold);
+    letter-spacing: var(--ds-tracking-detail);
+  }
+
+  .ds-type-nav-title-mobile {
+    font-size: var(--ds-type-nav-title-mobile-size);
+    line-height: var(--ds-type-nav-title-mobile-leading);
+    font-weight: var(--ds-weight-semibold);
+    letter-spacing: var(--ds-tracking-nav-title);
+  }
+
+  .ds-type-list {
+    font-size: var(--ds-type-list-size);
+    line-height: var(--ds-type-list-leading);
+    font-weight: var(--ds-weight-list);
+  }
+
+  .ds-type-body {
+    font-size: var(--ds-type-body-size);
+    line-height: var(--ds-type-body-leading);
+    font-weight: var(--ds-weight-regular);
+  }
+
+  .ds-type-input {
+    font-size: var(--ds-type-input-size);
+    line-height: var(--ds-type-input-leading);
+    font-weight: var(--ds-weight-regular);
+  }
+
+  .ds-type-caption {
+    font-size: var(--ds-type-caption-size);
+    line-height: var(--ds-type-caption-leading);
+    font-weight: var(--ds-weight-regular);
+  }
+
+  .ds-type-group-label {
+    font-size: var(--ds-type-group-label-size);
+    line-height: var(--ds-type-group-label-leading);
+    font-weight: var(--ds-weight-group, var(--ds-weight-medium));
+  }
+
+  .ds-type-toolbar {
+    font-size: var(--ds-type-toolbar-size);
+    line-height: var(--ds-type-toolbar-leading);
+    font-weight: var(--ds-weight-regular);
+  }
+
+  .ds-type-code {
+    font-size: var(--ds-type-code-size);
+    line-height: var(--ds-type-code-leading);
+    font-weight: var(--ds-weight-regular);
+  }
+
+  .ds-type-code-emphasis {
+    font-size: var(--ds-type-code-emphasis-size);
+    line-height: var(--ds-type-code-leading);
+    font-weight: var(--ds-weight-medium);
+  }
   .ds-focus-ring:focus-visible {
     outline: var(--ds-focus-ring-width) solid var(--ds-focus-ring);
     outline-offset: var(--ds-focus-ring-offset);

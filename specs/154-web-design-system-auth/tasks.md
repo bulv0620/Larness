@@ -12,7 +12,7 @@
 |---|---|---|---|---:|---|
 | DS-1 | 审计复核、旧页面/原型参考基线与视觉脚本骨架 | 153 done；spec ready | `done` | ≤2 天 | — |
 | DS-2 | 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区 | DS-1 | `done` | 1–2 天 | Review 1 后 |
-| DS-3a | 按钮、输入、字段、字段错误、加载等基础控件 | DS-2 | `todo` | 1–2 天 | Review 2 覆盖 |
+| DS-3a | 按钮、输入、字段、字段错误、加载等基础控件 | DS-2 | `done` | 1–2 天 | Review 2 覆盖 |
 | DS-3b | 选择、切换、单选、下拉及浮层触发控件 | DS-2、DS-3a | `todo` | 1.5–2 天 | Review 2 覆盖 |
 | DS-4 | Dialog、ConfirmDialog、BottomSheet、Toast 及统一反馈视觉 | DS-2、DS-3a | `todo` | 1.5–2 天 | Review 2 覆盖 |
 | DS-5a | 页面标题、紧凑导航、分组及列表结构组件 | DS-2、DS-3a | `todo` | 1–2 天 | Review 2 覆盖 |
@@ -96,7 +96,7 @@
 
 ### DS-3a 基础动作与输入控件
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-20）
 - **预计实施粒度**：1–2 天（Button/IconButton/Input/Textarea/Field/FieldError/LoadingIndicator/Kbd + 测试/旧基线复核）
 - **依赖**：DS-2 完成且 Review 1 自检通过。
 - **目标**：在 `@larness/ui` 实现/扩展 Button、IconButton、Input、Textarea、Field/FieldError、LoadingIndicator、Kbd 的 V3.2.1 能力与显式 `appearance="v321"` 外观；旧默认保持视觉逐字节不变；补齐独立组件测试与对比度验收。
@@ -122,6 +122,8 @@
 - **回滚方式**：单提交回退新增/修改组件/测试，恢复旧默认；无数据/协议影响。
 - **提交边界**：单一提交 `feat(ui): add V3.2.1 core action and input controls (DS-3a)`；不夹带 DS-3b/4/5/6/7。
 - **完成条件**：所有新组件测试与对比度分类断言通过；旧默认/旧基线 0 差异；类型检查/`pnpm check` 通过；Review 2 后续通过前不进入 DS-6（按确认规则）。
+
+**DS-3a 执行记录（2026-12-20）**：在 `@larness/ui` 扩展/新增 V3.2.1 基础动作与输入控件：`Button` 增加 `appearance="v321"`、primary/secondary/ghost/soft/text/danger、sm/md/auth-primary/auth-secondary（52/46 几何）、`loading`/`loadingLabel`/`aria-busy` 与禁用可读 token（legacy 5 variants/2 sizes 输出不变）；`IconButton` 增加 v321 外观、sm/md/lg 与 `ds-tap-44` 命中/active/danger/focus；`Input`/`Textarea` 增加 v321 外观、46/92 几何、交互边界 token、invalid/aria-invalid、focus ring+halo、disabled/readOnly 与 16px 输入字号；新增 `Field`/`FieldError`（render-prop 或 clone 关联 id/description/error、`aria-invalid`/`aria-describedby`、`aria-required`、无抢焦点）与 `LoadingIndicator`（12/16/20、role=status/aria-live、decorative aria-hidden、reduced-motion）；`Kbd` 增加 v321 外观；`index.ts` 导出新组件与类型。新增 `apps/web/src/components/ui/*.test.tsx` 19 项（variants/sizes/loading 防重/键盘/焦点/44 命中/ARIA/invalid/深色 token/长错误）；旧调用方默认未改。验证：定向组件+token 测试 24/24；`pnpm check` 通过（Web 89 文件 / 645 项、Agent 80+1 跳过、Server 1383+15 跳过）；`--compare-baseline` 58 项旧页面/组件 `changed_pixels=0`/`max_channel_diff=0`；`pnpm build` 随 compare 的 production 构建通过；无旧业务页面/旧测试/依赖/冻结原型改动。隔离视觉展示纳入 DS-5b / Review 2 统一截图评审。
 
 ### DS-3b 选择、切换与浮层触发控件
 
