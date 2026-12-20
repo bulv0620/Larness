@@ -1,6 +1,7 @@
 import { isSourceViewMime } from "@larness/shared";
 import { Loader2, X } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { isInteractionScopeActive } from "@/lib/interactionScope";
 import { attachmentUrl, fetchAttachmentArtifact, fetchAttachmentSource } from "@/lib/workspaceApi";
 import { MarkdownText } from "./MarkdownText";
 
@@ -44,6 +45,7 @@ export function AttachmentPreview({
     truncated: boolean;
   } | null>(null);
   const [sourceError, setSourceError] = useState<string | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (target.kind !== "document" || view !== "text") return;
@@ -90,7 +92,10 @@ export function AttachmentPreview({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (!isInteractionScopeActive(overlayRef.current)) return;
+      event.preventDefault();
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -98,6 +103,7 @@ export function AttachmentPreview({
 
   return (
     <div
+      ref={overlayRef}
       role="dialog"
       aria-modal="true"
       aria-label={`附件预览：${target.filename}`}

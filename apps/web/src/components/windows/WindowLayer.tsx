@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { WindowFrame } from "@/components/windows/WindowFrame";
+import { hasOpenModalDialog, isInteractionScopeActive } from "@/lib/interactionScope";
 import { useSnapshot } from "@/lib/queries";
 import type { ManagedWindow } from "@/lib/windowTypes";
 import { activeWindowScope } from "@/lib/workspaceScope";
@@ -52,14 +53,9 @@ export function WindowLayer() {
       if (event.button !== 0 || !(event.target instanceof Element)) return;
       // A hidden workspace presentation must not react to clicks meant for
       // whichever page replaced it.
-      if (rootRef.current?.closest('[hidden], [inert], [aria-hidden="true"]')) return;
+      if (!isInteractionScopeActive(rootRef.current)) return;
       // A modal handles its own backdrop and may be waiting for a pending operation.
-      if (
-        document.querySelector(
-          '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
-        )
-      )
-        return;
+      if (hasOpenModalDialog()) return;
       // Menus and confirmation dialogs can be portalled outside their window frame.
       if (
         event.target.closest(

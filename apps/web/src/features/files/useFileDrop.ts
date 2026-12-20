@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { directoryFromRow } from "@/features/transfers/targets";
+import { canHandleInteractionTarget, isInteractionScopeActive } from "@/lib/interactionScope";
 
 function panelOf(tree: RefObject<HTMLElement | null>): HTMLElement | null {
   return tree.current?.closest<HTMLElement>("[data-file-tree-scroll]") ?? null;
@@ -22,6 +23,7 @@ export function useFileDrop(
     const panel = panelOf(tree);
     if (!panel) return;
     const onDragOver = (event: DragEvent) => {
+      if (!isInteractionScopeActive(panel)) return;
       if (!event.dataTransfer?.types.includes("Files")) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "copy";
@@ -33,6 +35,7 @@ export function useFileDrop(
       setHovered(null);
     };
     const onDrop = (event: DragEvent) => {
+      if (!isInteractionScopeActive(panel)) return;
       const files = [...(event.dataTransfer?.files ?? [])];
       if (!files.length) return;
       event.preventDefault();
@@ -75,9 +78,13 @@ export function useFilePaste(
     if (!panel) return;
     let pressedInside = false;
     const onPointerDown = (event: Event) => {
-      pressedInside = event.target instanceof Node && panel.contains(event.target);
+      pressedInside =
+        isInteractionScopeActive(panel) &&
+        event.target instanceof Node &&
+        panel.contains(event.target);
     };
     const onPaste = (event: ClipboardEvent) => {
+      if (!canHandleInteractionTarget(panel, event)) return;
       const files = [...(event.clipboardData?.files ?? [])];
       if (!files.length) return;
       const active = document.activeElement;

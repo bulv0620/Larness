@@ -40,6 +40,7 @@ import { WebSearchSettingsDialog } from "@/features/webSearch/WebSearchSettingsD
 import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { relativeTime } from "@/lib/format";
+import { isInteractionScopeActive } from "@/lib/interactionScope";
 import { applyProjectOrder, moveProjectId } from "@/lib/projectOrder";
 import { useSnapshot } from "@/lib/queries";
 import { formatServerHost } from "@/lib/serverHost";
@@ -153,6 +154,7 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
   const [dialog, setDialog] = useState<SidebarDialog>(null);
   const [dragState, setDragState] = useState<ProjectDragState | null>(null);
   const [reorderError, setReorderError] = useState<string | null>(null);
+  const rootRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const previousUserSelectRef = useRef("");
   const suppressProjectClickRef = useRef(false);
@@ -161,8 +163,11 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
   useEffect(() => {
     if (context === null) return;
 
-    const close = () => setContext(null);
+    const close = () => {
+      if (isInteractionScopeActive(rootRef.current)) setContext(null);
+    };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !isInteractionScopeActive(rootRef.current)) return;
       if (event.key === "Escape") setContext(null);
     };
 
@@ -397,6 +402,7 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
 
   return (
     <aside
+      ref={rootRef}
       className={cn(
         "shrink-0 flex-col bg-surface/45",
         mobile ? "flex h-full bg-surface" : "hidden md:flex",

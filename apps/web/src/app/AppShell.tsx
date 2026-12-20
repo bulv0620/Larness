@@ -14,6 +14,7 @@ import { FileLinkProvider } from "@/features/files/FileLinkProvider";
 import { fileLinkError } from "@/features/files/fileLinks";
 import { QuickOpenFiles } from "@/features/files/QuickOpenFiles";
 import { USE_MOCKS } from "@/lib/env";
+import { canHandleInteractionTarget } from "@/lib/interactionScope";
 import { queryClient, useSnapshot } from "@/lib/queries";
 import { useNewSession } from "@/lib/useNewSession";
 import { activeWindowScope, activeWorkspaceScope } from "@/lib/workspaceScope";
@@ -103,9 +104,9 @@ function WorkspacePresentation({ version }: { version?: string }) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      // Hidden workspace presentation must not consume business shortcuts.
-      if (rootRef.current?.closest('[hidden], [inert], [aria-hidden="true"]')) return;
+      // Hidden workspace presentation, consumed events and modal dialogs must
+      // not let background workspace shortcuts fire.
+      if (!canHandleInteractionTarget(rootRef.current, event)) return;
       const modifier = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
 

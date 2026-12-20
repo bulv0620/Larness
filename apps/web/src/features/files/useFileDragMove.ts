@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { isInteractionScopeActive } from "@/lib/interactionScope";
 import { checkDrop, type DragEntry, type DropCheck, dropPath } from "./dragTargets";
 
 /** Pointer travel before a press becomes a drag instead of a click. */
@@ -398,6 +399,7 @@ export function useFileDragMove(
     const down = (event: PointerEvent) => {
       if (drag || performance.now() < clickGuardUntil) return;
       if (event.button !== 0 || event.pointerType === "touch") return;
+      if (!isInteractionScopeActive(fieldset)) return;
       if (!live.current.enabled()) return;
       const row = rowOf(event.target);
       const path = row?.dataset.filePath;

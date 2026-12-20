@@ -1,10 +1,11 @@
 import { ErrorMessage } from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { saveDraft } from "@/features/files/actions";
 import { fileError, fileKey, readFile, scopeId } from "@/features/files/api";
 import { useFileDraftStore } from "@/features/files/drafts";
 import { USE_MOCKS } from "@/lib/env";
+import { canHandleInteractionTarget } from "@/lib/interactionScope";
 import type { WindowTab } from "@/lib/windowTypes";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore } from "@/stores/windowStore";
@@ -32,6 +33,13 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
   const saving = useFileDraftStore((state) => state.saving[tab.resourceId] ?? false);
   const [error, setError] = useState<string | null>(null);
   const [diff, setDiff] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const tabActive = useWindowStore((state) => {
+    const owner = state.windows.find((win) => win.tabs.some((item) => item.id === tab.id));
+    if (!owner) return true;
+    if (owner.minimized) return false;
+    return state.focusedId === null || state.focusedId === owner.id;
+  });
   const doc = query.data;
   const conflict = !!draft && !!doc && draft.baseVersion !== doc.version;
   const text = draft?.text ?? doc?.content;
@@ -50,19 +58,20 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
   };
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === "s") {
-        event.preventDefault();
-        if (!saving && !query.isError && !conflict) {
-          setError(null);
-          void saveDraft(tab).catch((error: unknown) => setError(fileError(error)));
-        }
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "s") return;
+      if (!tabActive) return;
+      if (!canHandleInteractionTarget(rootRef.current, event)) return;
+      event.preventDefault();
+      if (!saving && !query.isError && !conflict) {
+        setError(null);
+        void saveDraft(tab).catch((error: unknown) => setError(fileError(error)));
       }
     };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
-  }, [saving, query.isError, conflict, tab]);
+  }, [saving, query.isError, conflict, tab, tabActive]);
   return (
-    <div className="flex h-full flex-col text-[11px] text-ink-2">
+    <div ref={rootRef} className="flex h-full flex-col text-[11px] text-ink-2">
       <div className="flex shrink-0 items-center gap-3 border-b border-line p-2">
         <span className="min-w-0 flex-1 truncate font-mono" title={target.path}>
           {target.path}
