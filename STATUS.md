@@ -10,7 +10,7 @@
 
 ## 已就绪
 
-[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 已就绪。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认。下一项为 [WC-1 认证、订阅、资源与视觉基线](specs/153-web-shell-continuity/tasks.md)，保持现有界面不变。
+[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0 已完成并等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
 ## 阻塞与待确认
 
@@ -21,6 +21,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-20 | 153 WC-6 连续性验收与回退演练 | A1–A8 关联测试/真实 E2E 通过；`pnpm check`、`pnpm build`、Mock 28/28、Auth 23/23、Prod 23/23；明暗主题 3 宽度逐像素 0 差异；临时 worktree 回退到基线 `e7418f0` 完全一致。真机与跨平台未测已列明 | [153](specs/153-web-shell-continuity/acceptance.md) |
 | 2026-12-20 | 153 WC-5 终端缓存与快捷键归属 | `TerminalScreenProvider` 提升到 `WorkspaceRuntime`，隐藏/展示切换/恢复保留屏幕，显式关闭只终止目标一次；快捷键与指针监听在隐藏呈现不消费；新增用例与 TerminalClose/Entry 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-4 文件监听与视窗分离 | `FileLifecycle` 提升到 `WorkspaceRuntime` 只挂一次，展示子树替换保持监听；保存失败/取消关闭/同作用域名独立监听/保存冲突用例通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-3 输入上下文保护 | 附件托盘、转录归属与草稿审批策略提升到会话内存边界；空会话按项目分桶、迟到完成校验归属、双击发送锁；6 项新增连续性用例与 Composer/ConversationDrop 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
@@ -30,9 +31,7 @@
 | 2026-12-19 | 151 管理面两项配置与按域名使用 Passkey | macOS 独立验收通过。支持多域名独立启停，TUI 分开管理凭据与登录会话。生产 E2E 完整复跑通过，真实 iPhone 与跨设备同步未测 | [151](specs/151-access-config/acceptance.md#第三轮独立验收) |
 | 2026-12-17 | 150 本机 PM2 管理命令（PCLI-1） | 管理面关闭后可查看、停止、重启、跟踪日志和监控当前实例应用。整仓检查、构建与 macOS 双实例验证通过 | [150](specs/150-pm2-cli/tasks.md) |
 | 2026-12-13 | 149 成果文件卡使用 Material 类型图标（AF-1） | 用户直接要求「对话产物的文件图标也用material图标」。088 已把附件标签接到 `FileTypeIcon`（Material Icon Theme），但「本次成果」与工具卡的文件入口仍用 lucide `FileText`，同一个文件在两处图标不一致。`ResultCard` 的 `icon` 从 `LucideIcon` 改为 `ReactNode` 图标槽并统一包 `text-accent`，`FileResultCard` 传 13px `FileTypeIcon`；预览 / 终端卡改传既有 lucide 图标元素，chip 形状、打开文件与错误提示不变。纯 Web，无 REST / WS / IPC / 数据库 / 配置 / 依赖变更。红：新增 2 项失败（找不到 `--file-icon`，仍渲染 `lucide-file-text`）；绿：`FileResultCard.test.tsx` 4/4、`AttachmentStrip.test.tsx` 9/9、web typecheck、定向 biome 6 文件；`pnpm check` 退出码 0（biome 890 文件；web 70 文件 / 522 项；agent 8 文件 / 80 通过 + 1 跳过；server 206 文件 / 1179 通过 + 15 跳过）、`pnpm build` 通过。未跑 E2E、auth / prod E2E、Windows / Ubuntu；浅 / 深主题下彩色图标与 chip 的实际观感待实机确认 | [149](specs/149-artifact-file-icons/tasks.md) |
-| 2026-12-06 | 148 会话文件拖入遮罩（FD-1～FD-3） | 用户直接要求「文件拖进会话的时候，有一个 drop 遮罩」。会话面板 `main` 新增文件拖放处理与纯展示遮罩：`dragenter` / `dragover` 显示 `pointer-events-none` 的「松开以添加附件」，`dragleave`（`relatedTarget` 仍在面板内不消失，60ms 合并子元素切换）、窗口 `drop` / `dragend` / `blur` 清理；松手文件经内存队列 `useAttachmentDropStore` 交给 Composer，复用既有 `addFiles` 校验 / 上传 / 转写，`Textarea` 自有拖放移除避免重复。无会话与执行中只阻止浏览器打开文件，不显示遮罩、不产生批次；文本拖动不拦截。纯 Web，无 REST / WS / IPC / 数据库 / 配置 / 依赖变更。红：新增 `ConversationDrop.test.tsx` 在实现前无法解析遮罩模块（0 项执行）；绿：6/6；E2E `new-chat.spec.ts` 4/4；`pnpm check` 退出码 0（biome 889 文件；web 70 文件 / 519 项；agent 8 文件 / 80 通过 + 1 跳过；server 206 文件 / 1179 通过 + 15 跳过）、`pnpm build` 通过。未跑真实 OS 拖放与上传、auth / prod E2E、Windows / Ubuntu；观感待实机确认。2026-12-13 视觉返工：用户反馈「不是很现代感，参考 Apple 的设计」，虚线卡片改为磨砂幕布 + 内缩 accent 细框 + 居中半透明材质卡片（`blur(30px) saturate(180%)`、26px 圆角、顶部高光与柔和投影、深色主题单独配色），58px 圆形底回形针图标、两级文案与 `prefers-reduced-motion` 弹性入场；交互、文案与接口不变，新增 `conversation-drop.css`。红：结构用例在旧类名上失败；绿：`ConversationDrop.test.tsx` 7/7、E2E 4/4（新增实算 `solid` 边框、26px 圆角、`blur()` 与动画名断言）；`pnpm check` 退出码 0（biome 890 文件；web 70 文件 / 520 项；server 1179 通过 + 15 跳过）、`pnpm build` 通过。未跑真实 OS 拖放、auth / prod E2E 与实机观感。2026-12-13 视觉返工（二）：用户反馈「太浮夸了，可以精简一点」，删除磨砂幕布、内缩 accent 落点框、58px 渐变图标底与多层高光投影，改为 `color-mix(canvas 62%)` 淡蒙版 + 一张普通卡片（`--r-lg` 14px 圆角、1px `--line` 边框、`--shadow-pop`、16px `ink-3` 回形针、左对齐两级文案），入场缩为 140ms 淡入；交互、文案、`pointer-events-none` 与队列不变。绿：`ConversationDrop.test.tsx` 7/7、E2E 4/4（改为断言 14px 圆角、`backdrop-filter: none` 与 `conversation-drop-in`）；`pnpm check` 退出码 0、`pnpm build` 通过；淡蒙版透明度与留白待实机确认 | [148](specs/148-conversation-file-drop/tasks.md) |
-| 2026-12-06 | M5-F3 平台文档与支持矩阵收口 | 按 M5-F2 实机结果把 Ubuntu 24.04 x64 标为支持，并同步安装指南、支持矩阵、测试、安全复核、发布清单、架构概览、遗留问题与 066 spec。无代码 / 接口 / 数据库变更 | [M5-F3](specs/066-cross-platform/tasks.md#发布后跟踪-m5-f3平台文档与整体验收不计入-m5-完成) |
-> 更早的收口记录（含 147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
+> 更早的收口记录（含 148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
 
 ## 环境与验证基线
 

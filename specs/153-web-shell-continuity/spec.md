@@ -2,7 +2,7 @@
 id: 153-web-shell-continuity
 title: Web 页面切换时保持会话与资源连续
 milestone: 发布后 Web 重构
-status: ready
+status: done
 depends_on: [152-reverse-proxy]
 owners: [human]
 created: 2026-12-20
