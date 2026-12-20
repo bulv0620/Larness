@@ -1,12 +1,16 @@
 # STATUS
 
-> 最后更新：2026-12-19
+> 最后更新：2026-12-20
 > 规格入口见 [规格与工程入口](specs/README.md)。待决事项和未验证范围见 [遗留问题](docs/open-questions.md)。
 > **本文件只记录当前状态**（进行中、阻塞、当前有效基线）。已收口任务的明细不进这里，见 [历史状态日志](docs/log/2026-12.md) 与各切片的 `tasks.md` / `acceptance.md`。
 
 ## 当前进行中
 
 当前无正在实施的任务。
+
+## 已就绪
+
+[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 已就绪。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认。下一项为 [WC-1 认证、订阅、资源与视觉基线](specs/153-web-shell-continuity/tasks.md)，保持现有界面不变。
 
 ## 阻塞与待确认
 

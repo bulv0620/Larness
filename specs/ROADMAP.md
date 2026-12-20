@@ -1473,3 +1473,16 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | PRX-3 | [复现异机 Caddy 与容器访问](152-reverse-proxy/tasks.md#prx-3) | PRX-2 | `done` |
 | PRX-4 | [同步部署文档并交接验收](152-reverse-proxy/tasks.md#prx-4) | PRX-3 | `done` |
 | PRX-5 | [拒绝 HTTPS 反代入口显式冲突的 Origin 并重新交接](152-reverse-proxy/tasks.md#prx-5) | PRX-4 | `done` |
+
+## 153 Web 重构第一批 · 会话与资源连续性（ready）
+
+[总方案](../docs/architecture/web-ui-migration.md) · [规格](153-web-shell-continuity/spec.md) · [计划](153-web-shell-continuity/plan.md) · [任务卡](153-web-shell-continuity/tasks.md)。本批保持正式界面不变，先执行 WC-1。
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| WC-1 | 认证、订阅、资源与视觉基线 | PRX-5 | `todo` |
+| WC-2 | 会话订阅边界 | WC-1 | `todo` |
+| WC-3 | 输入上下文保护 | WC-2 | `todo` |
+| WC-4 | 文件监听与视窗分离 | WC-3 | `todo` |
+| WC-5 | 终端缓存与快捷键归属 | WC-4 | `todo` |
+| WC-6 | 连续性验收与回退演练 | WC-5 | `todo` |

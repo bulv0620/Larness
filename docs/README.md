@@ -6,6 +6,7 @@
 |---|---|---|
 | [architecture/overview.md](architecture/overview.md) | 系统拓扑、进程边界、模块职责、关键数据流 | 每次开始新里程碑 |
 | [architecture/stack.md](architecture/stack.md) | 冻结技术栈、workspace 结构、依赖升级规则 | 选型、加依赖、搭脚手架 |
+| [architecture/web-ui-migration.md](architecture/web-ui-migration.md) | V3.2.1 正式 Web 重构方案（方向已确认） | 功能映射、迁移阶段、验收与回退 |
 | [architecture/security.md](architecture/security.md) | 信任模型、审批分级、认证、秘密、预览隔离、失败关闭矩阵 | 涉及认证 / 工具 / 代理 / 审批 |
 | [architecture/ui-feedback.md](architecture/ui-feedback.md) | 统一消息反馈：Toast 的用法、位置、例外与检查清单 | 新增任何成功 / 失败 / 状态提示 |
 | [contracts/rest-api.md](contracts/rest-api.md) | REST 约定、错误码、M0–M5 与发布后切片接口契约 | 写 API 或前端请求 |

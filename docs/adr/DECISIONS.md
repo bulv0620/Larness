@@ -266,3 +266,7 @@ accepted。用户确认 localhost 和多个 HTTPS 域名分别注册、同时可
 ## ADR-084 · 管理面支持跨主机 HTTPS 反代（2026-12-19）
 
 accepted。用户确认沿用 host 和 port 两项访问配置，反代可以位于另一台主机或容器。部署者隔离后端端口。沿用注册时确认域名与 Passkey 的流程，换代理地址无需再次批准。[152](../../specs/152-reverse-proxy/spec.md) 实施后由 [ADR-084](ADR-084-management-reverse-proxy.md) 替代 ADR-082、ADR-083 的同机限定。
+
+## ADR-085 · Web 工作空间与管理空间呈现（2026-12-20）
+
+accepted。用户确认 [ADR-085](ADR-085-web-presentation.md) 的 D1–D4，采用中性色主题、桌面分栏与移动全屏、统一管理空间和顶栏功能分流。仅替代 ADR-036、031、039、049 中对应呈现条款。[153](../../specs/153-web-shell-continuity/spec.md) 先保护会话与资源连续性，保持当前呈现。
