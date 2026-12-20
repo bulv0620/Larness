@@ -6,11 +6,11 @@
 
 ## 当前进行中
 
-当前无正在实施的任务。
+- **153 WC-11b（分支 `refactor/web-ui`，2026-12-20 开始）**：第三轮完整回归与验收。计划改动：真实 Server 延迟发送/切换 E2E、完整门禁、视觉与回退核对、追加第三轮验收记录与边界登记（`createSession` 无服务端幂等键）。
 
 ## 已就绪
 
-[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0 及第二轮 WC-7～WC-10 定向纠错已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
+[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 及第三轮 WC-11a 已完成，等待独立审查与 WC-11b 完整验收，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
 ## 阻塞与待确认
 
@@ -21,6 +21,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-20 | 153 WC-11a 异步发送与草稿生命周期一致性 | 新增按草稿/会话桶的发送状态与原子操作；修复首次发送编辑丢失、切换会话已发送内容重现、重挂载重复发送；28 项发送生命周期回归通过，`pnpm check`（Web 82 文件 / 619 项、Agent 80+1 跳过、Server 1383+15 跳过）通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-10 第二轮完整验收 | `pnpm check`（Web 81 文件 / 591 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build`、Mock E2E 28/28、Auth E2E 25/25、Prod E2E 25/25 通过；视觉 3 宽度×明暗主题逐像素 0 差异；回退 WC-7～WC-9 精确回到第一轮 `5090c6f`；第二轮记录已追加并保留第一轮原文 | [153](specs/153-web-shell-continuity/acceptance.md#7-第二轮独立审查纠错验收wc-7wc-10) |
 | 2026-12-20 | 153 WC-9 隐藏页面快捷键作用域统一 | 新增 `interactionScope` 统一判断隐藏/inert/aria-hidden/模态/已消费事件；文件保存、文件粘贴/拖放、附件预览与侧栏菜单监听按作用域收敛；16 项新增交互用例通过，`pnpm check` 通过（web 591 项） | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-8 跨项目新会话草稿恢复 | 以内存索引按项目/默认工作区保存草稿上下文；真实 `startDraft`/`selectSession`/`commitDraft`/`discardDraft` 路径恢复文字、附件、模型、策略；成功清理、失败重试、迟到异步与项目移除已覆盖；`pnpm check` 通过（web 575 项）与真实 Server E2E 通过 | [153](specs/153-web-shell-continuity/tasks.md) |

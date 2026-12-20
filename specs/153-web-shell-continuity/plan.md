@@ -32,3 +32,14 @@
 | `FileWindow` 保存快捷键与文件树粘贴监听不检查隐藏页面/非活动窗口，存在后台误触发 | 新增 `lib/interactionScope` 统一判断隐藏/inert/aria-hidden/模态/已消费事件；文件窗口增加窗口活动判定；文件粘贴/拖放、拖拽移动、附件预览、侧栏菜单与 AppShell/WindowLayer 监听统一守卫 | `FileWindow.interaction.test.tsx` 覆盖可见/隐藏/inert/aria-hidden/最小化/非活动/弹窗/defaultPrevented/多编辑器/恢复/重复挂载；`filePasteScope.test.tsx` 覆盖文件树隐藏/恢复；`AttachmentPreview`/现有 E2E 回归；后台 WS/文件监听/终端流不改 |
 
 第二轮验证保持第一轮命令与口径：每个任务独立测试先行、单独提交；最后重新执行整仓检查、构建、三套 E2E、同视口同主题视觉对照，并在 `acceptance.md` 追加第二轮记录（保留第一轮原文）。
+
+## 第三轮纠错补充（WC-11 异步发送生命周期）
+
+| 问题 | 最小修正 | 测试与保护 |
+|---|---|---|
+| 首次草稿发送期间的新输入在 `commitDraft` 触发 `releaseBucket` 时随旧草稿桶一起丢失 | `composerStore` 为每个桶维护文本/附件版本与 `pendingSubmissions`、`failedSubmissions`；`beginSubmission` 记录不可变快照；`acceptSubmission` 只消费版本匹配的文本与快照附件键，临时草稿先迁移剩余文字/未消费附件到新 `sessionId` 再释放旧桶 | 可控 Promise 延迟下覆盖草稿输入下一条/清空/同文重输/切项目/迁移；真实 `startDraft`、`commitDraft`、`timelineStore.load()` 与 Composer 挂载路径；附件按 key 清理 |
+| `accepted` 回调依赖当前导航 `sessionId`，离开 A 后已发送文本无法清理 | 成功清理改为桶级 `acceptSubmission`，只核对 `submissionId` 与来源桶，不读取当前页面；不同会话状态隔离 | A 发送→切 B→B 输入→A 成功→返回 A；A/B 并发；A 失败时 B 编辑；过期回调忽略 |
+| 防重依赖组件 `sendingRef`，重挂载或 `timelineStore.load()` 重置 turn 后可重复 `createSession` | 发送状态放入按桶的 store；实际 `timelineStore.send()` 入口调用 `beginSubmission` 做最终防重；`releaseSubmission` 按 `submissionId` 校验；保留服务端 `createTurn` 幂等键并在重试同快照时复用 | 双击/双击 Enter/点击+Enter、卸载重挂载、切项目返回、发送中 `load()`；断言 `createSession` / `updateSession` / `createTurn` / `uploadAttachments` 实际次数与目标/正文/设置/附件身份 |
+| 发送期间冲突/失败处理与附件引用清理 | 失败时保留未改内容、不覆盖新输入/不复活删除项；版本变化时保留失败快照并提供“恢复上一条 / 重试上一条 / 忽略”，重试不覆盖新输入；移除/释放/成功后清理失败快照中的附件键 | 失败恢复与重试、移除附件不复活、迟到上传/转录不串桶、释放桶后无残留状态；真实 Server 延迟切换 E2E 在 WC-11b 补齐 |
+
+第三轮验证：先写可控延迟复现用例确认三问题失败原因，再实现并扩展 WC-11a 组件回归；WC-11b 追加真实 Server 延迟发送/切换 E2E、完整 `pnpm check`、`pnpm build`、三套 E2E、视觉/回退与第三轮验收记录（保留前两轮原文）。`createSession` 无服务端幂等键的网络不确定边界只记录到 `docs/open-questions.md`，不扩展后端。

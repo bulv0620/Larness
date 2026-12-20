@@ -9,7 +9,6 @@ import type {
 } from "@larness/shared";
 import { create } from "zustand";
 import { applyAgentTerminalClosedEvent, applyAgentTerminalEvent } from "@/features/terminals/api";
-import { randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
 import {
   applyAssistantDelta,
@@ -44,6 +43,7 @@ import {
   uploadAttachments,
 } from "@/lib/workspaceApi";
 import { gateway } from "@/mocks/gateway";
+import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 
 let mockController: AbortController | null = null;
@@ -246,6 +246,7 @@ interface TimelineState {
     screenshots?: File[],
     onAccepted?: () => void,
     acceptsImages?: boolean,
+    options?: { idempotencyKey?: string; retryOfSubmissionId?: string },
   ) => Promise<void>;
   stop: () => void;
   resolveApproval: (approvalId: string, decision: "approve" | "reject") => Promise<void>;
@@ -671,6 +672,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     screenshots = [],
     onAccepted,
     acceptsImages = false,
+    options,
   ) => {
     const trimmed = text.trim();
     if ((!trimmed && screenshots.length === 0) || get().turn.phase !== "idle") return;
@@ -729,71 +731,131 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     if (queryClient.isMutating({ mutationKey: saveSessionSettingsKey(sessionId) })) return;
 
     const draft = navigation.draftSession;
-
-    if (draft !== null && draft.id === sessionId) {
-      set({ turn: turnState("pending", null, Date.now()) });
-
-      let real: Awaited<ReturnType<typeof createSession>> | null = null;
-      let turnCreated = false;
-      try {
-        real = await createSession({
-          ...(draft.projectId === null ? {} : { projectId: draft.projectId }),
-          ...(draftProfile === undefined ? {} : { agentProfile: draftProfile }),
-        });
-        await updateSession(real.id, {
-          ...selection,
-          approvalPolicyId: draftPolicy,
-          ...(draftWebSearch === undefined ? {} : { webSearchEnabled: draftWebSearch }),
-        });
-        if (draftPolicy !== undefined) {
-          void queryClient.invalidateQueries({ queryKey: projectApprovalPolicyKeyPrefix });
-        }
-        const attachmentIds = await prepareAttachments(real.id, screenshots, acceptsImages);
-        await createTurn(
-          real.id,
-          { input: trimmed, ...selection, ...(attachmentIds ? { attachmentIds } : {}) },
-          randomUuid(),
-        );
-        turnCreated = true;
-        onAccepted?.();
-        await queryClient.invalidateQueries({ queryKey: ["workspace"] });
-        useNavigationStore.getState().commitDraft(draft.id, real.id, real.projectId);
-      } catch (error) {
-        // A scaffold session created only for uploads must not linger hidden
-        // behind the still-open draft; archive it so the operator can retry.
-        if (real !== null && !turnCreated) {
-          await archiveSession(real.id).catch(() => undefined);
-        }
-        if (get().sessionId !== sessionId) return;
-        const message = error instanceof Error ? error.message : "发送失败";
-        set((state) => ({
-          turn: IDLE_TURN,
-          items: [...state.items, errorItem(`发送失败：${message}`)],
-        }));
-      }
-
-      return;
-    }
-
-    const optimistic: TimelineItem = {
-      id: `optimistic_user_${Date.now()}`,
-      kind: "message",
-      role: "user",
+    const isDraft = draft !== null && draft.id === sessionId;
+    const composer = useComposerStore.getState();
+    const pending = composer.beginSubmission({
+      bucketId: sessionId,
+      draftId: isDraft && draft !== null ? draft.id : null,
+      projectId: isDraft && draft !== null ? draft.projectId : navigation.projectId,
       text: trimmed,
-      createdAt: Date.now(),
-    };
-    set((state) => ({
-      items: [...state.items, optimistic],
-      turn: turnState("pending", null, Date.now()),
-    }));
+      selection,
+      draftPolicy,
+      draftProfile,
+      draftWebSearch,
+      acceptsImages,
+      screenshots,
+      captureText: options?.retryOfSubmissionId === undefined,
+      idempotencyKey: options?.idempotencyKey,
+      retryOfSubmissionId: options?.retryOfSubmissionId,
+    });
+    if (pending === null) return;
+    const submissionId = pending.submissionId;
 
     try {
-      const attachmentIds = await prepareAttachments(sessionId, screenshots, acceptsImages);
-      const created = await createTurn(
-        sessionId,
-        { input: trimmed, ...selection, ...(attachmentIds ? { attachmentIds } : {}) },
-        randomUuid(),
-      );
+      if (isDraft && draft !== null) {
+        set({ turn: turnState("pending", null, Date.now()) });
+
+        let real: Awaited<ReturnType<typeof createSession>> | null = null;
+        let turnCreated = false;
+        try {
+          real = await createSession({
+            ...(draft.projectId === null ? {} : { projectId: draft.projectId }),
+            ...(draftProfile === undefined ? {} : { agentProfile: draftProfile }),
+          });
+          await updateSession(real.id, {
+            ...selection,
+            approvalPolicyId: draftPolicy,
+            ...(draftWebSearch === undefined ? {} : { webSearchEnabled: draftWebSearch }),
+          });
+          if (draftPolicy !== undefined) {
+            void queryClient.invalidateQueries({ queryKey: projectApprovalPolicyKeyPrefix });
+          }
+          const attachmentIds = await prepareAttachments(real.id, screenshots, acceptsImages);
+          await createTurn(
+            real.id,
+            { input: trimmed, ...selection, ...(attachmentIds ? { attachmentIds } : {}) },
+            pending.idempotencyKey,
+          );
+          turnCreated = true;
+        } catch (error) {
+          // A scaffold session created only for uploads must not linger hidden
+          // behind the still-open draft; archive it so the operator can retry.
+          if (real !== null && !turnCreated) {
+            await archiveSession(real.id).catch(() => undefined);
+          }
+          const message = error instanceof Error ? error.message : "发送失败";
+          const away =
+            useNavigationStore.getState().sessionId !== sessionId || get().sessionId !== sessionId;
+          useComposerStore.getState().failSubmission({
+            bucketId: sessionId,
+            submissionId,
+            message,
+            away,
+          });
+          if (get().sessionId !== sessionId) return;
+          set((state) => ({
+            turn: IDLE_TURN,
+            items: [...state.items, errorItem(`发送失败：${message}`)],
+          }));
+          return;
+        }
+        if (real === null) return;
+        useComposerStore.getState().acceptSubmission({
+          bucketId: sessionId,
+          submissionId,
+          targetSessionId: real.id,
+          targetProjectId: real.projectId,
+        });
+        onAccepted?.();
+        useNavigationStore.getState().commitDraft(draft.id, real.id, real.projectId);
+        void queryClient.invalidateQueries({ queryKey: ["workspace"] });
+        return;
+      }
+
+      const optimistic: TimelineItem = {
+        id: `optimistic_user_${Date.now()}`,
+        kind: "message",
+        role: "user",
+        text: trimmed,
+        createdAt: Date.now(),
+      };
+      set((state) => ({
+        items: [...state.items, optimistic],
+        turn: turnState("pending", null, Date.now()),
+      }));
+
+      let created: Awaited<ReturnType<typeof createTurn>>;
+      try {
+        const attachmentIds = await prepareAttachments(sessionId, screenshots, acceptsImages);
+        created = await createTurn(
+          sessionId,
+          { input: trimmed, ...selection, ...(attachmentIds ? { attachmentIds } : {}) },
+          pending.idempotencyKey,
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "发送失败";
+        const away =
+          useNavigationStore.getState().sessionId !== sessionId || get().sessionId !== sessionId;
+        useComposerStore.getState().failSubmission({
+          bucketId: sessionId,
+          submissionId,
+          message,
+          away,
+        });
+        if (get().sessionId !== sessionId) return;
+        set((state) => ({
+          turn: IDLE_TURN,
+          items: [
+            ...state.items.filter((item) => item.id !== optimistic.id),
+            errorItem(`发送失败：${message}`),
+          ],
+        }));
+        await get()
+          .syncEvents()
+          .catch(() => undefined);
+        return;
+      }
+      useComposerStore.getState().acceptSubmission({ bucketId: sessionId, submissionId });
       onAccepted?.();
       void queryClient.invalidateQueries({ queryKey: sessionDetailKey(sessionId) });
       if (get().sessionId !== sessionId) return;
@@ -803,17 +865,8 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       }
       await queryClient.invalidateQueries({ queryKey: ["workspace"] });
       if (get().sessionId === sessionId) await get().syncEvents();
-    } catch (error) {
-      if (get().sessionId !== sessionId) return;
-      const message = error instanceof Error ? error.message : "发送失败";
-      set((state) => ({
-        turn: IDLE_TURN,
-        items: [
-          ...state.items.filter((item) => item.id !== optimistic.id),
-          errorItem(`发送失败：${message}`),
-        ],
-      }));
-      await get().syncEvents();
+    } finally {
+      useComposerStore.getState().releaseSubmission(sessionId, submissionId);
     }
   },
 

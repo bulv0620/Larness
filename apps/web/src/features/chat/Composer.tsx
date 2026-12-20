@@ -131,7 +131,7 @@ export function Composer({
   } | null>(null);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const sendingRef = useRef(false);
+  const sendingBuckets = useRef(new Map<string, symbol>());
   const [autonomousSession, setAutonomousSession] = useState<string | null>(null);
   const [switchNotice, setSwitchNotice] = useState<{ sessionId: string; message: string } | null>(
     null,
@@ -154,6 +154,8 @@ export function Composer({
   const bucketKey = composerBucketKey(sessionId, projectId);
   const trayItems = useComposerStore((state) => state.trays[bucketKey] ?? EMPTY_TRAY);
   const selectedDraftPolicy = useComposerStore((state) => state.draftPolicies[bucketKey]);
+  const pendingSubmission = useComposerStore((state) => state.pendingSubmissions[bucketKey]);
+  const failedSubmission = useComposerStore((state) => state.failedSubmissions[bucketKey]);
   const hasSession = Boolean(sessionId);
   const draftSession = useNavigationStore((state) => state.draftSession);
   const isDraftSession = draftSession?.id === sessionId;
@@ -253,7 +255,8 @@ export function Composer({
     model !== undefined &&
     (model.agentSelectable ?? model.contextWindow !== null) &&
     !savingSettings &&
-    !isStreaming;
+    !isStreaming &&
+    pendingSubmission === undefined;
   const files = trayItems.map((item) => item.file);
   const imageAllowed = model?.capabilities?.inputModalities?.includes("image") === true;
   const attachmentBlocked =
@@ -338,7 +341,16 @@ export function Composer({
     }
   };
   const addFiles = (incoming: File[]) => {
-    if (USE_MOCKS || !hasSession || !sessionId || isStreaming || incoming.length === 0) return;
+    if (
+      USE_MOCKS ||
+      !hasSession ||
+      !sessionId ||
+      isStreaming ||
+      pendingSubmission !== undefined ||
+      useComposerStore.getState().pendingSubmissions[bucketKey] !== undefined ||
+      incoming.length === 0
+    )
+      return;
     const current = useComposerStore.getState().trays[bucketKey] ?? [];
     const room = 8 - current.length;
     if (room <= 0) {
@@ -536,21 +548,23 @@ export function Composer({
 
   const submit = () => {
     if (
-      sendingRef.current ||
+      sendingBuckets.current.has(bucketKey) ||
       !canSend ||
       !model ||
       !credentialProfileId ||
       pendingApproval ||
       attachmentBlocked ||
       trayBusy ||
-      trayFailed
+      trayFailed ||
+      useComposerStore.getState().pendingSubmissions[bucketKey] !== undefined
     )
       return;
     const value = draft.trim();
     if (!value && files.length === 0) return;
-    sendingRef.current = true;
+    const token = Symbol("send");
+    sendingBuckets.current.set(bucketKey, token);
     const release = () => {
-      sendingRef.current = false;
+      if (sendingBuckets.current.get(bucketKey) === token) sendingBuckets.current.delete(bucketKey);
     };
     onSubmit?.();
     const selection = { model: model.id, credentialProfileId, thinking };
@@ -560,14 +574,6 @@ export function Composer({
     const initialProfile = undefined;
     const initialWebSearch =
       isDraftSession && webSearchEnabled && webSearchConfigured ? true : undefined;
-    const accepted = () => {
-      useComposerStore.getState().clearTray(bucketKey);
-      if (
-        useNavigationStore.getState().sessionId === sessionId &&
-        useComposerStore.getState().draft === draft
-      )
-        setDraft("");
-    };
     if (USE_MOCKS) {
       void send(value).finally(release);
       setDraft("");
@@ -579,12 +585,61 @@ export function Composer({
         initialProfile,
         initialWebSearch,
         files,
-        accepted,
+        undefined,
         imageAllowed,
       ).finally(release);
     }
     requestAnimationFrame(() => textareaRef.current?.focus());
   };
+
+  const recoverFailed = () => {
+    if (failedSubmission === undefined) return;
+    if (
+      useComposerStore.getState().recoverFailedSubmission(bucketKey, failedSubmission.submissionId)
+    ) {
+      requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  };
+
+  const retryFailed = () => {
+    if (
+      failedSubmission === undefined ||
+      sendingBuckets.current.has(bucketKey) ||
+      useComposerStore.getState().pendingSubmissions[bucketKey] !== undefined
+    )
+      return;
+    const token = Symbol("retry");
+    sendingBuckets.current.set(bucketKey, token);
+    const release = () => {
+      if (sendingBuckets.current.get(bucketKey) === token) sendingBuckets.current.delete(bucketKey);
+    };
+    onSubmit?.();
+    void send(
+      failedSubmission.text,
+      failedSubmission.selection,
+      failedSubmission.draftPolicy,
+      failedSubmission.draftProfile,
+      failedSubmission.draftWebSearch,
+      failedSubmission.attachments.map((item) => item.file),
+      undefined,
+      failedSubmission.acceptsImages,
+      {
+        idempotencyKey: failedSubmission.idempotencyKey,
+        retryOfSubmissionId: failedSubmission.submissionId,
+      },
+    ).finally(release);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  };
+
+  const dismissFailed = () => {
+    if (failedSubmission === undefined) return;
+    useComposerStore.getState().dismissFailedSubmission(bucketKey, failedSubmission.submissionId);
+  };
+  const showFailedSubmission =
+    failedSubmission !== undefined &&
+    pendingSubmission === undefined &&
+    (failedSubmission.conflict || failedSubmission.away);
+  const currentHasDraft = draft.trim() !== "" || trayItems.length > 0;
 
   return (
     <>
@@ -607,10 +662,41 @@ export function Composer({
           message={saveError?.sessionId === sessionId ? saveError.message : null}
           onDismiss={() => setSaveError(null)}
         />
+        {showFailedSubmission && failedSubmission !== undefined ? (
+          <div
+            role="status"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-2 text-xs text-ink-3"
+          >
+            <span>上一条消息发送失败，未发送内容已保留。</span>
+            {!currentHasDraft ? (
+              <button
+                type="button"
+                onClick={recoverFailed}
+                className="text-[11px] text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+              >
+                恢复上一条
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={retryFailed}
+              className="text-[11px] text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              重试上一条
+            </button>
+            <button
+              type="button"
+              onClick={dismissFailed}
+              className="text-[11px] text-ink-3 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              忽略
+            </button>
+          </div>
+        ) : null}
         {trayItems.length > 0 ? (
           <AttachmentTray
             items={trayItems}
-            disabled={isStreaming}
+            disabled={isStreaming || pendingSubmission !== undefined}
             onRemove={removeItem}
             onRetry={retryItem}
             onPreview={(item) =>
@@ -762,7 +848,7 @@ export function Composer({
           <IconButton
             label="添加附件"
             title="添加 PDF、Office、文本或图片（最大 20 MiB）"
-            disabled={!hasSession || isStreaming}
+            disabled={!hasSession || isStreaming || pendingSubmission !== undefined}
             onClick={() => fileInputRef.current?.click()}
             className="h-7 w-7"
           >
