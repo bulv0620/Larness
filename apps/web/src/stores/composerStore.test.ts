@@ -39,6 +39,12 @@ describe("composer drafts follow sessions", () => {
     expect(useComposerStore.getState().drafts).toEqual({});
   });
 
+  it("keeps an explicit standard policy distinct from an absent draft policy", () => {
+    useComposerStore.getState().setDraftPolicy("draft_a", "standard");
+    expect(useComposerStore.getState().draftPolicies.draft_a).toBe("standard");
+    expect(useComposerStore.getState().draftPolicies.draft_b).toBeUndefined();
+  });
+
   it("does not reuse the empty session bucket across projects", () => {
     useNavigationStore.setState({ sessionId: "", projectId: "prj_a", draftSession: null });
     useComposerStore.getState().setDraft("项目 A 草稿");

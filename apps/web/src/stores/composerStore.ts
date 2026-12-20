@@ -100,10 +100,9 @@ export const useComposerStore = create<ComposerState>((set, get) => ({
     })),
   setDraftPolicy: (bucket, policy) =>
     set((state) => ({
-      draftPolicies:
-        policy === "standard"
-          ? withoutKey(state.draftPolicies, bucket)
-          : { ...state.draftPolicies, [bucket]: policy },
+      // `undefined` (no key) means inherit the project default; every explicit
+      // choice, including standard, must stay distinguishable and be sent.
+      draftPolicies: { ...state.draftPolicies, [bucket]: policy },
     })),
   beginTranscribing: (bucket, key) => {
     const current = get().transcribing[bucket] ?? [];

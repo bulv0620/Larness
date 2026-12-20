@@ -2,7 +2,7 @@ import { TooltipProvider } from "@larness/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/lib/queries";
 import type { ApiSessionDetail } from "@/lib/workspaceApi";
 import { useComposerStore } from "@/stores/composerStore";
@@ -76,7 +76,13 @@ beforeEach(() => {
   vi.resetAllMocks();
   queryClient.clear();
   sessions.clear();
-  useComposerStore.setState({ draft: "" });
+  useComposerStore.setState({
+    draft: "",
+    drafts: {},
+    trays: {},
+    draftPolicies: {},
+    transcribing: {},
+  });
   useNavigationStore.getState().selectSession("ses_a", null);
   useTimelineStore.setState({
     sessionId: "ses_a",
@@ -259,6 +265,158 @@ it("uses the draft model and approval overrides for the first turn", async () =>
   expect(api.updateSession).toHaveBeenCalledWith("ses_new", {
     ...deepseek,
     approvalPolicyId: "readonly",
+  });
+});
+
+describe("draft approval policy keeps explicit choices distinct from the inherited default", () => {
+  const policyLabels = {
+    standard: "标准审批",
+    strict: "严格审批",
+    readonly: "只读",
+    autonomous: "完全自主",
+  } as const;
+
+  function setProjectPolicy(policy: keyof typeof policyLabels) {
+    api.getProject.mockResolvedValue({
+      id: "prj_policy",
+      name: "policy",
+      rootPath: "/workspace/policy",
+      realPath: "/workspace/policy",
+      settings: {
+        defaultModelProfileId: null,
+        defaultApprovalPolicyId: policy,
+        instructions: "",
+        ignore: [],
+        memory: { enabled: true, globalEnabled: true },
+      },
+      gitDetected: false,
+      sortOrder: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    });
+  }
+
+  async function setupDraft(defaultPolicy: keyof typeof policyLabels) {
+    setProjectPolicy(defaultPolicy);
+    useNavigationStore.getState().startDraft("prj_policy");
+    const draftId = useNavigationStore.getState().sessionId;
+    useTimelineStore.setState({ sessionId: draftId, items: [], turn: turnState() });
+    api.createSession.mockResolvedValue({
+      ...session("ses_new"),
+      projectId: "prj_policy",
+      ...glm,
+      approvalPolicyId: defaultPolicy,
+    });
+    api.createTurn.mockResolvedValue({ turnId: "turn_1" });
+    return draftId;
+  }
+
+  async function choosePolicy(
+    user: ReturnType<typeof userEvent.setup>,
+    label: keyof typeof policyLabels,
+  ) {
+    await user.click(screen.getByRole("button", { name: /审批策略：/ }));
+    await user.click(screen.getByRole("menuitemradio", { name: new RegExp(policyLabels[label]) }));
+  }
+
+  async function sendDraft(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByRole("textbox", { name: "对话输入" }), "第一条消息");
+    await user.click(screen.getByRole("button", { name: "发送消息" }));
+    await waitFor(() => expect(api.createTurn).toHaveBeenCalled());
+  }
+
+  it.each([
+    ["autonomous", "standard"],
+    ["strict", "standard"],
+    ["readonly", "standard"],
+    ["standard", "strict"],
+    ["standard", "readonly"],
+  ] as const)("default %s → explicit %s is shown, stored and sent", async (defaultPolicy, next) => {
+    const user = userEvent.setup();
+    const draftId = await setupDraft(defaultPolicy);
+    renderComposer();
+    expect(
+      await screen.findByRole("button", { name: `审批策略：${policyLabels[defaultPolicy]}` }),
+    ).toBeVisible();
+    await choosePolicy(user, next);
+    expect(screen.getByRole("button", { name: `审批策略：${policyLabels[next]}` })).toBeVisible();
+    expect(useComposerStore.getState().draftPolicies[draftId]).toBe(next);
+    await sendDraft(user);
+    expect(api.updateSession).toHaveBeenCalledWith("ses_new", {
+      ...glm,
+      approvalPolicyId: next,
+    });
+    expect(api.createSession).toHaveBeenCalledWith(
+      expect.objectContaining({ projectId: "prj_policy" }),
+    );
+    expect(api.createTurn).toHaveBeenCalledWith(
+      "ses_new",
+      { input: "第一条消息", ...glm },
+      expect.any(String),
+    );
+  });
+
+  it("default standard → confirm autonomous stores and sends autonomous", async () => {
+    const user = userEvent.setup();
+    const draftId = await setupDraft("standard");
+    renderComposer();
+    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await user.click(screen.getByRole("button", { name: "审批策略：标准审批" }));
+    await user.click(screen.getByRole("menuitemradio", { name: /完全自主/ }));
+    const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
+    await user.click(within(dialog).getByRole("button", { name: "确认启用" }));
+    expect(screen.getByRole("button", { name: "审批策略：完全自主" })).toBeVisible();
+    expect(useComposerStore.getState().draftPolicies[draftId]).toBe("autonomous");
+    await sendDraft(user);
+    expect(api.updateSession).toHaveBeenCalledWith("ses_new", {
+      ...glm,
+      approvalPolicyId: "autonomous",
+    });
+  });
+
+  it("default standard → cancel autonomous keeps inherited default", async () => {
+    const user = userEvent.setup();
+    const draftId = await setupDraft("standard");
+    renderComposer();
+    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await user.click(screen.getByRole("button", { name: "审批策略：标准审批" }));
+    await user.click(screen.getByRole("menuitemradio", { name: /完全自主/ }));
+    const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
+    await user.click(within(dialog).getByRole("button", { name: "取消" }));
+    expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+    expect(useComposerStore.getState().draftPolicies[draftId]).toBeUndefined();
+    await sendDraft(user);
+    expect(api.updateSession).toHaveBeenCalledWith("ses_new", {
+      ...glm,
+      approvalPolicyId: undefined,
+    });
+  });
+
+  it("without an explicit choice inherits the project default", async () => {
+    const user = userEvent.setup();
+    const draftId = await setupDraft("readonly");
+    renderComposer();
+    expect(await screen.findByRole("button", { name: "审批策略：只读" })).toBeVisible();
+    expect(useComposerStore.getState().draftPolicies[draftId]).toBeUndefined();
+    await sendDraft(user);
+    expect(api.updateSession).toHaveBeenCalledWith("ses_new", {
+      ...glm,
+      approvalPolicyId: undefined,
+    });
+  });
+
+  it("explicit standard survives leaving and returning to the draft", async () => {
+    const user = userEvent.setup();
+    const draftId = await setupDraft("autonomous");
+    const view = renderComposer();
+    expect(await screen.findByRole("button", { name: "审批策略：完全自主" })).toBeVisible();
+    await choosePolicy(user, "standard");
+    expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+    view.unmount();
+
+    renderComposer();
+    expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+    expect(useComposerStore.getState().draftPolicies[draftId]).toBe("standard");
   });
 });
 

@@ -12,3 +12,7 @@
 | WC-4 | WC-3 | done | 在 components/windows/WindowLayer、features/files/FileLifecycle 分离文件监听和视窗 | A5–A6；FileWindow、e2e-auth/files，测试保存失败、取消关闭与跨作用域同名文件。见 [FileLifecycle 测试](../../apps/web/src/features/files/FileLifecycle.test.tsx) |
 | WC-5 | WC-4 | done | 在 features/terminals/TerminalScreens、components/windows、app 提升终端缓存并核对快捷键归属 | A5、A7；TerminalClose、e2e-auth/terminals；临时隐藏、恢复、显式关闭分别核对请求与屏幕实例。见 [TerminalScreens 测试](../../apps/web/src/features/terminals/TerminalScreens.test.tsx) |
 | WC-6 | WC-5 | done | 汇总验收与回退结果到本目录 acceptance.md；各场景关联测试、截图、平台和缺口 | A1–A8；按计划执行完整门禁，复查旧版无视觉变化及授权清理。未测不得标通过。见 [验收记录](acceptance.md) |
+| WC-7 | WC-6 | done | 修复草稿审批策略 `standard` 被当作未选择的问题；保留显式策略并贯通发送参数 | standard/默认策略矩阵、暂离与切换、真实 Server E2E；断言 UI、store、请求参数与服务端生效策略。见 [SessionModel 策略矩阵](../../apps/web/src/features/chat/SessionModel.test.tsx) 与 [真实 Server E2E](../../e2e-auth/policy-continuity.spec.ts) |
+| WC-8 | WC-7 | todo | 按项目/默认工作区保存新会话草稿上下文，真实 `startDraft`/`commitDraft` 路径恢复与清理 | 项目 A↔B、默认工作区、既有会话、附件/模型/策略恢复、成功清理、失败保留、迟到异步、项目移除 |
+| WC-9 | WC-8 | todo | 建立统一交互作用域判断，约束隐藏/惰性/非活动/弹窗下的文件保存与文件粘贴等全局监听 | 可见/隐藏/inert/aria-hidden/最小化/非活动/弹窗/defaultPrevented/多编辑器/恢复/卸载 |
+| WC-10 | WC-9 | todo | 第二轮完整验收、视觉复拍与记录追加 | `pnpm check`、`pnpm build`、三套 E2E、A1–A8 回归与第二轮验收记录 |
