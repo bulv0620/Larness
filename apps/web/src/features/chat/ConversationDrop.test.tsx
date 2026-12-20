@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { queryClient, useModelCatalog, useSessionDetail, useSessionUsage } from "@/lib/queries";
 import { uploadAttachment } from "@/lib/workspaceApi";
 import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
+import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { turnState, useTimelineStore } from "@/stores/timelineStore";
 import { Composer } from "./Composer";
@@ -123,6 +124,13 @@ const file = new File(["hello"], "notes.txt", { type: "text/plain" });
 
 beforeEach(() => {
   useAttachmentDropStore.setState({ pending: [] });
+  useComposerStore.setState({
+    draft: "",
+    drafts: {},
+    trays: {},
+    draftPolicies: {},
+    transcribing: {},
+  });
   vi.mocked(useSessionUsage).mockReturnValue(null);
   vi.mocked(useSessionDetail).mockReturnValue({
     id: "test",

@@ -107,6 +107,10 @@ beforeEach(() => {
   });
   useComposerStore.setState({
     draft: "任务",
+    drafts: {},
+    trays: {},
+    draftPolicies: {},
+    transcribing: {},
   });
   useNavigationStore.setState({ sessionId: "test" });
   useTimelineStore.setState({

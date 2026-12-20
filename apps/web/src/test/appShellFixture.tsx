@@ -342,7 +342,13 @@ export function resetStores(): void {
     zCounter: 10,
     lastFilters: {},
   });
-  useComposerStore.setState({ draft: "", drafts: {} });
+  useComposerStore.setState({
+    draft: "",
+    drafts: {},
+    trays: {},
+    draftPolicies: {},
+    transcribing: {},
+  });
   useAttachmentDropStore.setState({ pending: [] });
   useTimelineStore.setState({
     sessionId: "",

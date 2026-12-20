@@ -38,4 +38,20 @@ describe("composer drafts follow sessions", () => {
     expect(useComposerStore.getState().draft).toBe("");
     expect(useComposerStore.getState().drafts).toEqual({});
   });
+
+  it("does not reuse the empty session bucket across projects", () => {
+    useNavigationStore.setState({ sessionId: "", projectId: "prj_a", draftSession: null });
+    useComposerStore.getState().setDraft("项目 A 草稿");
+
+    useNavigationStore.setState({ projectId: "prj_b" });
+    expect(useComposerStore.getState().draft).toBe("");
+    useComposerStore.getState().setDraft("项目 B 草稿");
+
+    useNavigationStore.setState({ projectId: "prj_a" });
+    expect(useComposerStore.getState().draft).toBe("项目 A 草稿");
+    expect(useComposerStore.getState().drafts).toEqual({
+      "project:prj_a": "项目 A 草稿",
+      "project:prj_b": "项目 B 草稿",
+    });
+  });
 });

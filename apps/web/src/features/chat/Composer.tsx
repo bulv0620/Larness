@@ -40,7 +40,7 @@ import {
   uploadAttachment,
 } from "@/lib/workspaceApi";
 import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
-import { useComposerStore } from "@/stores/composerStore";
+import { composerBucketKey, useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { selectActiveTurnId, selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
 import { AttachmentPreview, type PreviewTarget } from "./AttachmentPreview";
@@ -55,6 +55,8 @@ const standardPolicy = {
   icon: ShieldCheck,
   tone: "text-accent",
 } as const;
+
+const EMPTY_TRAY: DraftAttachmentItem[] = [];
 
 const policies = [
   { id: "readonly", label: "只读", detail: "禁止修改与执行", icon: Shield, tone: "text-success" },
@@ -122,7 +124,6 @@ export function Composer({
   centered?: boolean;
   onSubmit?: () => void;
 }) {
-  const [tray, setTray] = useState<{ sessionId: string; items: DraftAttachmentItem[] }>();
   const [attachmentError, setAttachmentError] = useState("");
   const [toast, setToast] = useState<{
     message: string;
@@ -130,12 +131,8 @@ export function Composer({
   } | null>(null);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const transcribing = useRef<Set<string>>(new Set());
+  const sendingRef = useRef(false);
   const [autonomousSession, setAutonomousSession] = useState<string | null>(null);
-  const [draftPolicy, setDraftPolicy] = useState<{
-    sessionId: string;
-    value: ApiSession["approvalPolicyId"];
-  }>();
   const [switchNotice, setSwitchNotice] = useState<{ sessionId: string; message: string } | null>(
     null,
   );
@@ -153,12 +150,15 @@ export function Composer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const sessionId = useNavigationStore((state) => state.sessionId);
+  const projectId = useNavigationStore((state) => state.projectId);
+  const bucketKey = composerBucketKey(sessionId, projectId);
+  const trayItems = useComposerStore((state) => state.trays[bucketKey] ?? EMPTY_TRAY);
+  const selectedDraftPolicy = useComposerStore((state) => state.draftPolicies[bucketKey]);
   const hasSession = Boolean(sessionId);
   const draftSession = useNavigationStore((state) => state.draftSession);
   const isDraftSession = draftSession?.id === sessionId;
   const sessionDetail = useSessionDetail(hasSession && !isDraftSession ? sessionId : null);
   const sessionReady = USE_MOCKS || isDraftSession || sessionDetail?.id === sessionId;
-  const selectedDraftPolicy = draftPolicy?.sessionId === sessionId ? draftPolicy.value : undefined;
   const projectDefaultPolicy = useProjectDefaultApprovalPolicy(
     draftSession?.id === sessionId ? draftSession.projectId : undefined,
   );
@@ -254,7 +254,6 @@ export function Composer({
     (model.agentSelectable ?? model.contextWindow !== null) &&
     !savingSettings &&
     !isStreaming;
-  const trayItems = tray?.sessionId === sessionId ? tray.items : [];
   const files = trayItems.map((item) => item.file);
   const imageAllowed = model?.capabilities?.inputModalities?.includes("image") === true;
   const attachmentBlocked =
@@ -273,72 +272,48 @@ export function Composer({
   const trayFailed = trayItems.some((item) => item.status === "failed");
 
   const transcribeItem = useCallback(
-    async (key: string, attachmentId: string) => {
-      if (!sessionId) return;
-      if (transcribing.current.has(key)) return;
-      transcribing.current.add(key);
+    async (bucket: string, ownerSessionId: string, key: string, attachmentId: string) => {
+      if (!ownerSessionId) return;
+      if (!useComposerStore.getState().beginTranscribing(bucket, key)) return;
       try {
-        const updated = await transcribeAttachment(sessionId, attachmentId);
-        setTray((current) =>
-          current?.sessionId !== sessionId
-            ? current
-            : {
-                ...current,
-                items: current.items.map((item) =>
-                  item.key === key
-                    ? {
-                        ...item,
-                        status: updated.status,
-                        attachment: updated,
-                        errorCode: updated.errorCode,
-                      }
-                    : item,
-                ),
-              },
-        );
+        const updated = await transcribeAttachment(ownerSessionId, attachmentId);
+        const present = useComposerStore.getState().updateTrayItem(bucket, key, (item) => ({
+          ...item,
+          status: updated.status,
+          attachment: updated,
+          errorCode: updated.errorCode,
+        }));
+        if (!present) return;
       } catch (error) {
         const code = error instanceof ApiError ? error.code : "ATTACHMENT_VISION_UNAVAILABLE";
-        setTray((current) =>
-          current?.sessionId !== sessionId
-            ? current
-            : {
-                ...current,
-                items: current.items.map((item) =>
-                  item.key === key ? { ...item, status: "failed" as const, errorCode: code } : item,
-                ),
-              },
-        );
-        setToast({
-          message: "图片需要视觉模型或本地 OCR 才能发送。",
-          tone: "error",
-        });
+        const present = useComposerStore.getState().updateTrayItem(bucket, key, (item) => ({
+          ...item,
+          status: "failed" as const,
+          errorCode: code,
+        }));
+        if (present) {
+          setToast({
+            message: "图片需要视觉模型或本地 OCR 才能发送。",
+            tone: "error",
+          });
+        }
       } finally {
-        transcribing.current.delete(key);
+        useComposerStore.getState().endTranscribing(bucket, key);
       }
     },
-    [sessionId],
+    [],
   );
-  const uploadItem = async (key: string, file: File) => {
-    if (!sessionId || isDraftSession) return;
+  const uploadItem = async (bucket: string, ownerSessionId: string, key: string, file: File) => {
+    if (!ownerSessionId || isDraftSession) return;
     try {
-      const result = await uploadAttachment(sessionId, file);
-      setTray((current) =>
-        current?.sessionId !== sessionId
-          ? current
-          : {
-              ...current,
-              items: current.items.map((item) =>
-                item.key === key
-                  ? {
-                      ...item,
-                      status: result.attachment.status,
-                      attachment: result.attachment,
-                      errorCode: result.attachment.errorCode,
-                    }
-                  : item,
-              ),
-            },
-      );
+      const result = await uploadAttachment(ownerSessionId, file);
+      const present = useComposerStore.getState().updateTrayItem(bucket, key, (item) => ({
+        ...item,
+        status: result.attachment.status,
+        attachment: result.attachment,
+        errorCode: result.attachment.errorCode,
+      }));
+      if (!present) return;
       if (result.attachment.status === "failed") {
         setToast({ message: "附件解析失败，可重试或移除。", tone: "error" });
       }
@@ -348,19 +323,14 @@ export function Composer({
         result.attachment.method === "none" &&
         !imageAllowed
       ) {
-        void transcribeItem(key, result.attachment.id);
+        void transcribeItem(bucket, ownerSessionId, key, result.attachment.id);
       }
     } catch (error) {
-      setTray((current) =>
-        current?.sessionId !== sessionId
-          ? current
-          : {
-              ...current,
-              items: current.items.map((item) =>
-                item.key === key ? { ...item, status: "failed" as const } : item,
-              ),
-            },
-      );
+      const present = useComposerStore.getState().updateTrayItem(bucket, key, (item) => ({
+        ...item,
+        status: "failed" as const,
+      }));
+      if (!present) return;
       setToast({
         message: error instanceof Error ? error.message : "附件上传失败",
         tone: "error",
@@ -369,7 +339,7 @@ export function Composer({
   };
   const addFiles = (incoming: File[]) => {
     if (USE_MOCKS || !hasSession || !sessionId || isStreaming || incoming.length === 0) return;
-    const current = tray?.sessionId === sessionId ? tray.items : [];
+    const current = useComposerStore.getState().trays[bucketKey] ?? [];
     const room = 8 - current.length;
     if (room <= 0) {
       setToast({ message: "每轮最多添加 8 个附件。", tone: "error" });
@@ -396,10 +366,10 @@ export function Composer({
       file,
       status: isDraftSession ? "ready" : "uploading",
     }));
-    setTray({ sessionId, items: [...current, ...items] });
+    useComposerStore.getState().addTrayItems(bucketKey, items);
     setAttachmentError("");
     if (!isDraftSession) {
-      for (const item of items) void uploadItem(item.key, item.file);
+      for (const item of items) void uploadItem(bucketKey, sessionId, item.key, item.file);
     }
   };
   // The conversation surface queues files dropped anywhere in its bounds; from
@@ -416,25 +386,16 @@ export function Composer({
     if (files.length > 0) addFilesRef.current(files);
   }, [pendingDrops]);
   const removeItem = (key: string) => {
-    setTray((current) => {
-      if (current?.sessionId !== sessionId) return current;
-      return { ...current, items: current.items.filter((candidate) => candidate.key !== key) };
-    });
+    useComposerStore.getState().removeTrayItem(bucketKey, key);
   };
   const retryItem = (key: string) => {
     const item = trayItems.find((candidate) => candidate.key === key);
     if (!item) return;
-    setTray((current) =>
-      current?.sessionId !== sessionId
-        ? current
-        : {
-            ...current,
-            items: current.items.map((candidate) =>
-              candidate.key === key ? { ...candidate, status: "uploading" as const } : candidate,
-            ),
-          },
-    );
-    void uploadItem(key, item.file);
+    const present = useComposerStore.getState().updateTrayItem(bucketKey, key, (candidate) => ({
+      ...candidate,
+      status: "uploading" as const,
+    }));
+    if (present) void uploadItem(bucketKey, sessionId, key, item.file);
   };
   const currentPolicy = policies.find((item) => item.id === policy) ?? standardPolicy;
   const PolicyIcon = currentPolicy.icon;
@@ -457,7 +418,11 @@ export function Composer({
   useEffect(
     () =>
       useNavigationStore.subscribe((state, previous) => {
-        if (state.sessionId !== previous.sessionId) setAutonomousSession(null);
+        if (state.sessionId === previous.sessionId) return;
+        setAutonomousSession(null);
+        setPreview(null);
+        setToast(null);
+        setAttachmentError("");
       }),
     [],
   );
@@ -476,10 +441,10 @@ export function Composer({
         item.status === "ready" &&
         item.attachment?.method === "none"
       ) {
-        void transcribeItem(item.key, item.attachment.id);
+        void transcribeItem(bucketKey, sessionId, item.key, item.attachment.id);
       }
     }
-  }, [imageAllowed, isDraftSession, sessionId, trayItems, transcribeItem]);
+  }, [bucketKey, imageAllowed, isDraftSession, sessionId, trayItems, transcribeItem]);
 
   useEffect(() => {
     if (switchNotice === null) return;
@@ -533,7 +498,7 @@ export function Composer({
     if (settingsDisabled || value === policy) return;
     setSaveError(null);
     if (USE_MOCKS || isDraftSession) {
-      setDraftPolicy({ sessionId, value });
+      useComposerStore.getState().setDraftPolicy(bucketKey, value);
       return;
     }
 
@@ -571,6 +536,7 @@ export function Composer({
 
   const submit = () => {
     if (
+      sendingRef.current ||
       !canSend ||
       !model ||
       !credentialProfileId ||
@@ -582,6 +548,10 @@ export function Composer({
       return;
     const value = draft.trim();
     if (!value && files.length === 0) return;
+    sendingRef.current = true;
+    const release = () => {
+      sendingRef.current = false;
+    };
     onSubmit?.();
     const selection = { model: model.id, credentialProfileId, thinking };
     // Only an explicit draft selection overrides the server-side project
@@ -590,9 +560,9 @@ export function Composer({
     const initialProfile = undefined;
     const initialWebSearch =
       isDraftSession && webSearchEnabled && webSearchConfigured ? true : undefined;
-    if (USE_MOCKS) void send(value);
+    if (USE_MOCKS) void send(value).finally(release);
     else if (files.length === 0)
-      void send(value, selection, initialPolicy, initialProfile, initialWebSearch);
+      void send(value, selection, initialPolicy, initialProfile, initialWebSearch).finally(release);
     else {
       void send(
         value,
@@ -602,7 +572,7 @@ export function Composer({
         initialWebSearch,
         files,
         () => {
-          setTray((current) => (current?.sessionId === sessionId ? undefined : current));
+          useComposerStore.getState().clearTray(bucketKey);
           if (
             useNavigationStore.getState().sessionId === sessionId &&
             useComposerStore.getState().draft === draft
@@ -610,7 +580,7 @@ export function Composer({
             setDraft("");
         },
         imageAllowed,
-      );
+      ).finally(release);
     }
     if (files.length === 0) setDraft("");
     requestAnimationFrame(() => textareaRef.current?.focus());
