@@ -1,0 +1,229 @@
+/*
+ * V3.2.1 design tokens (--ds-*).
+ *
+ * Only variable declarations live here. The legacy V3 tokens in tokens.css are
+ * intentionally left untouched so unmigrated pages keep their exact values.
+ * Q14 (confirmed 2026-12-20): --ds-text-tertiary uses #656A74 / #949AA5 and
+ * --ds-border-interactive uses #838B98 / rgba(255,255,255,.34); selected
+ * surfaces use the theme accent for identifying boundaries
+ * (--ds-border-interactive-selected). --ds-divider stays a light decorative
+ * divider. Prototype originals are recorded in token-mapping.md.
+ */
+
+:root {
+  /* Surfaces and text */
+  --ds-bg-page: #f5f6f8;
+  --ds-bg-content: #ffffff;
+  --ds-bg-secondary: #f0f2f5;
+  --ds-bg-hover: #f3f4f7;
+  --ds-bg-selected: #e5ecfc;
+  --ds-text-primary: #1d1d1f;
+  --ds-text-secondary: #646972;
+  --ds-text-tertiary: #656a74;
+  --ds-text-disabled: #a0a5ae;
+
+  /* Lines and focus */
+  --ds-divider: #e9ebef;
+  --ds-border-control: #dde0e6;
+  --ds-border-interactive: #838b98;
+  --ds-border-interactive-selected: #4769b2;
+  --ds-border-strong: rgba(29, 31, 35, 0.16);
+  --ds-focus-ring: #4769b2;
+  --ds-focus-halo: rgba(71, 105, 178, 0.09);
+  --ds-focus-ring-width: 2px;
+  --ds-focus-ring-offset: 2px;
+
+  /* Actions and semantic colors */
+  --ds-action-primary: #202124;
+  --ds-action-primary-hover: #2c2f35;
+  --ds-action-primary-ink: #ffffff;
+  --ds-accent: #4769b2;
+  --ds-accent-hover: #3c5da4;
+  --ds-accent-ink: #ffffff;
+  --ds-accent-soft: #e5ecfc;
+  --ds-brand-text: #35508f;
+  --ds-success: #1e7a4b;
+  --ds-success-soft: #e4f2ea;
+  --ds-warning: #8a5a12;
+  --ds-warning-soft: #fbf0df;
+  --ds-danger: #b42328;
+  --ds-danger-ink: #ffffff;
+  --ds-danger-soft: #fbeaeb;
+  --ds-danger-surface: #fcf1f2;
+  --ds-danger-border: rgba(180, 35, 40, 0.22);
+  --ds-scrim: rgba(17, 19, 23, 0.34);
+
+  /* Typography */
+  --ds-font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue",
+    "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --ds-font-mono:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --ds-weight-regular: 400;
+  --ds-weight-list: 450;
+  --ds-weight-medium: 500;
+  --ds-weight-semibold: 600;
+  --ds-type-auth-title-size: 28px;
+  --ds-type-auth-title-leading: 36px;
+  --ds-type-auth-domain-size: 15px;
+  --ds-type-auth-domain-leading: 22px;
+  --ds-type-auth-action-size: 16px;
+  --ds-type-auth-action-leading: 22px;
+  --ds-type-auth-secondary-size: 15.5px;
+  --ds-type-auth-secondary-leading: 22px;
+  --ds-type-help-size: 14px;
+  --ds-type-help-leading: 20px;
+  --ds-type-help-body-size: 13.5px;
+  --ds-type-help-body-leading: 21px;
+  --ds-type-page-title-mobile-size: 32px;
+  --ds-type-page-title-mobile-leading: 38px;
+  --ds-type-page-title-desktop-size: 26px;
+  --ds-type-page-title-desktop-leading: 32px;
+  --ds-type-detail-desktop-size: 22px;
+  --ds-type-detail-desktop-leading: 28px;
+  --ds-type-detail-size: 20px;
+  --ds-type-detail-leading: 26px;
+  --ds-type-nav-title-mobile-size: 17px;
+  --ds-type-nav-title-mobile-leading: 22px;
+  --ds-type-list-size: 16px;
+  --ds-type-list-leading: 22px;
+  --ds-type-body-size: 15px;
+  --ds-type-body-leading: 22px;
+  --ds-type-input-size: 16px;
+  --ds-type-input-leading: 22px;
+  --ds-type-caption-size: 13px;
+  --ds-type-caption-leading: 18px;
+  --ds-type-group-label-size: 13px;
+  --ds-type-group-label-leading: 18px;
+  --ds-type-toolbar-size: 13px;
+  --ds-type-toolbar-leading: 18px;
+  --ds-type-code-size: 12px;
+  --ds-type-code-leading: 19px;
+  --ds-type-code-emphasis-size: 12.5px;
+  --ds-tracking-auth-title: -0.025em;
+  --ds-tracking-auth-domain: 0.005em;
+  --ds-tracking-auth-action: 0.005em;
+  --ds-tracking-nav-title: -0.012em;
+  --ds-tracking-page-title: -0.023em;
+  --ds-tracking-detail: -0.018em;
+
+  /* Spacing (4px base) */
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 20px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+  --ds-space-10: 40px;
+  --ds-space-12: 48px;
+  --ds-space-page-mobile: 16px;
+  --ds-space-page-desktop: 32px;
+
+  /* Radius */
+  --ds-radius-icon: 8px;
+  --ds-radius-control: 10px;
+  --ds-radius-button: 12px;
+  --ds-radius-group: 18px;
+  --ds-radius-dialog: 22px;
+  --ds-radius-composer: 24px;
+  --ds-radius-composer-mobile: 22px;
+  --ds-radius-sheet-mobile: 26px;
+  --ds-radius-auth-logo: 19px;
+  --ds-radius-auth-primary: 15px;
+  --ds-radius-auth-secondary: 13px;
+  --ds-radius-auth-panel: 16px;
+
+  /* Shadows */
+  --ds-shadow-soft: 0 1px 2px rgba(16, 24, 40, 0.03), 0 4px 12px rgba(16, 24, 40, 0.04);
+  --ds-shadow-float: 0 4px 12px rgba(16, 24, 40, 0.08), 0 16px 42px rgba(16, 24, 40, 0.13);
+  --ds-shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 10px 32px rgba(16, 24, 40, 0.07);
+  --ds-shadow-auth-logo: 0 1px 2px rgba(16, 24, 40, 0.05), 0 10px 28px rgba(16, 24, 40, 0.08);
+  --ds-shadow-auth-primary: 0 1px 2px rgba(16, 24, 40, 0.12), 0 8px 20px rgba(16, 24, 40, 0.1);
+
+  /* Motion */
+  --ds-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ds-duration-press: 110ms;
+  --ds-duration-hover: 120ms;
+  --ds-duration-control: 140ms;
+  --ds-duration-toggle: 180ms;
+  --ds-duration-overlay: 200ms;
+  --ds-duration-expander: 240ms;
+  --ds-duration-sheet: 280ms;
+  --ds-duration-enter: 560ms;
+  --ds-duration-stagger-1: 70ms;
+  --ds-duration-stagger-2: 130ms;
+
+  /* Layer bands aligned with the existing application overlay stack */
+  --ds-z-base: 0;
+  --ds-z-sticky: 10;
+  --ds-z-resizer: 30;
+  --ds-z-window: 40;
+  --ds-z-topbar: 50;
+  --ds-z-drawer: 150;
+  --ds-z-popover: 200;
+  --ds-z-dialog-overlay: 300;
+  --ds-z-dialog: 301;
+  --ds-z-dialog-nested-overlay: 310;
+  --ds-z-dialog-nested: 311;
+  --ds-z-tooltip: 320;
+  --ds-z-preview: 340;
+  --ds-z-toast: 360;
+
+  /* Safe areas and Auth shell geometry. Phase 1 does not enable viewport-fit=cover. */
+  --ds-safe-top: env(safe-area-inset-top, 0px);
+  --ds-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ds-safe-left: env(safe-area-inset-left, 0px);
+  --ds-safe-right: env(safe-area-inset-right, 0px);
+  --ds-auth-pad-inline: 24px;
+  --ds-auth-pad-top: 28px;
+  --ds-auth-pad-bottom: 16px;
+
+  /* Touch target minimum for coarse pointers and mobile layouts */
+  --ds-tap-min: 44px;
+}
+
+:root[data-theme="dark"] {
+  --ds-bg-page: #101114;
+  --ds-bg-content: #191b1f;
+  --ds-bg-secondary: #24272d;
+  --ds-bg-hover: #22252b;
+  --ds-bg-selected: #22304c;
+  --ds-text-primary: #f5f5f7;
+  --ds-text-secondary: #a3a8b2;
+  --ds-text-tertiary: #949aa5;
+  --ds-text-disabled: #626873;
+
+  --ds-divider: rgba(255, 255, 255, 0.075);
+  --ds-border-control: rgba(255, 255, 255, 0.12);
+  --ds-border-interactive: rgba(255, 255, 255, 0.34);
+  --ds-border-interactive-selected: #a8c4ff;
+  --ds-border-strong: rgba(255, 255, 255, 0.17);
+  --ds-focus-ring: #a8c4ff;
+  --ds-focus-halo: rgba(168, 196, 255, 0.11);
+
+  --ds-action-primary: #eef0f3;
+  --ds-action-primary-hover: #ffffff;
+  --ds-action-primary-ink: #17191c;
+  --ds-accent: #a8c4ff;
+  --ds-accent-hover: #b9cfff;
+  --ds-accent-ink: #101b33;
+  --ds-accent-soft: #22304c;
+  --ds-brand-text: #b6cbfb;
+  --ds-success: #6ed3a1;
+  --ds-success-soft: #173326;
+  --ds-warning: #f0ba70;
+  --ds-warning-soft: #382b17;
+  --ds-danger: #ff9292;
+  --ds-danger-ink: #2b0b0d;
+  --ds-danger-soft: #3c2225;
+  --ds-danger-surface: #2b1d1f;
+  --ds-danger-border: rgba(255, 146, 146, 0.25);
+  --ds-scrim: rgba(0, 0, 0, 0.58);
+
+  --ds-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.3);
+  --ds-shadow-float: 0 4px 12px rgba(16, 24, 40, 0.08), 0 16px 42px rgba(16, 24, 40, 0.13);
+  --ds-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 36px rgba(0, 0, 0, 0.4);
+  --ds-shadow-auth-logo: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px rgba(0, 0, 0, 0.4);
+  --ds-shadow-auth-primary: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 26px rgba(0, 0, 0, 0.35);
+}

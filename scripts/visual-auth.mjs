@@ -82,6 +82,7 @@ function parseArgs(argv) {
     else if (arg === "--compare-baseline") options.mode = "compare-baseline";
     else if (arg === "--list") options.mode = "list";
     else if (arg === "--self-test") options.mode = "self-test";
+    else if (arg === "--review-tokens") options.mode = "review-tokens";
     else if (arg === "--skip-build") options.skipBuild = true;
     else if (arg === "--against") options.compareDir = argv[++index] ?? "baseline";
     else throw new Error(`unknown argument: ${arg}`);
@@ -97,6 +98,7 @@ Commands:
   --compare-baseline   Recapture old pages/components and compare with baseline (0 diff required)
   --list               List the DS-1 baseline capture matrix
   --self-test          Validate baseline manifest and route-guard abort/fail behavior
+  --review-tokens      Verify computed --ds-* tokens, Portal/Toast inheritance and safe-area math
 
 Options:
   --skip-build         Reuse existing production/fixture builds under test-results/visual-auth
@@ -1129,6 +1131,373 @@ async function runSelfTest() {
   }
 }
 
+
+const TOKEN_EXPECTATIONS = {
+  light: {
+    "--ds-bg-page": "#f5f6f8",
+    "--ds-bg-content": "#ffffff",
+    "--ds-bg-secondary": "#f0f2f5",
+    "--ds-text-primary": "#1d1d1f",
+    "--ds-text-secondary": "#646972",
+    "--ds-text-tertiary": "#656a74",
+    "--ds-border-interactive": "#838b98",
+    "--ds-border-interactive-selected": "#4769b2",
+    "--ds-focus-ring": "#4769b2",
+    "--ds-action-primary": "#202124",
+    "--ds-action-primary-ink": "#ffffff",
+    "--ds-accent": "#4769b2",
+    "--ds-danger": "#b42328",
+    "--ds-divider": "#e9ebef",
+    "--ds-radius-button": "12px",
+    "--ds-radius-dialog": "22px",
+    "--ds-type-auth-title-size": "28px",
+    "--ds-type-auth-title-leading": "36px",
+    "--ds-duration-toggle": "180ms",
+    "--ds-z-toast": "360",
+    "--ds-auth-pad-top": "28px",
+  },
+  dark: {
+    "--ds-bg-page": "#101114",
+    "--ds-bg-content": "#191b1f",
+    "--ds-bg-secondary": "#24272d",
+    "--ds-text-primary": "#f5f5f7",
+    "--ds-text-secondary": "#a3a8b2",
+    "--ds-text-tertiary": "#949aa5",
+    "--ds-border-interactive": "rgba(255, 255, 255, 0.34)",
+    "--ds-border-interactive-selected": "#a8c4ff",
+    "--ds-focus-ring": "#a8c4ff",
+    "--ds-action-primary": "#eef0f3",
+    "--ds-action-primary-ink": "#17191c",
+    "--ds-accent": "#a8c4ff",
+    "--ds-danger": "#ff9292",
+    "--ds-divider": "rgba(255, 255, 255, 0.075)",
+    "--ds-radius-button": "12px",
+    "--ds-radius-dialog": "22px",
+    "--ds-type-auth-title-size": "28px",
+    "--ds-type-auth-title-leading": "36px",
+    "--ds-duration-toggle": "180ms",
+    "--ds-z-toast": "360",
+    "--ds-auth-pad-top": "28px",
+  },
+};
+
+const EXPECTED_RGB = {
+  light: {
+    page: "rgb(245, 246, 248)",
+    content: "rgb(255, 255, 255)",
+    secondary: "rgb(240, 242, 245)",
+    selected: "rgb(229, 236, 252)",
+    textPrimary: "rgb(29, 29, 31)",
+  },
+  dark: {
+    page: "rgb(16, 17, 20)",
+    content: "rgb(25, 27, 31)",
+    secondary: "rgb(36, 39, 45)",
+    selected: "rgb(34, 48, 76)",
+    textPrimary: "rgb(245, 245, 247)",
+  },
+};
+
+function parseCssColorForCompare(value) {
+  const text = value.trim().toLowerCase();
+  const hex = /^#([0-9a-f]{3,8})$/.exec(text);
+  if (hex) {
+    const raw = hex[1];
+    const expanded =
+      raw.length === 3 || raw.length === 4
+        ? [...raw].map((char) => `${char}${char}`).join("")
+        : raw;
+    return {
+      r: Number.parseInt(expanded.slice(0, 2), 16),
+      g: Number.parseInt(expanded.slice(2, 4), 16),
+      b: Number.parseInt(expanded.slice(4, 6), 16),
+      a: expanded.length === 8 ? Number.parseInt(expanded.slice(6, 8), 16) / 255 : 1,
+    };
+  }
+  const match = /^rgba?\(([^)]+)\)$/.exec(text);
+  if (match) {
+    const parts = match[1].split(/[,/]/).map((part) => part.trim());
+    return {
+      r: Number.parseFloat(parts[0] ?? "0"),
+      g: Number.parseFloat(parts[1] ?? "0"),
+      b: Number.parseFloat(parts[2] ?? "0"),
+      a: parts[3] === undefined ? 1 : Number.parseFloat(parts[3]),
+    };
+  }
+  return null;
+}
+
+function cssColorsMatch(actual, expected) {
+  const a = parseCssColorForCompare(actual);
+  const b = parseCssColorForCompare(expected);
+  if (!a || !b) return null;
+  return (
+    Math.abs(a.r - b.r) <= 1 &&
+    Math.abs(a.g - b.g) <= 1 &&
+    Math.abs(a.b - b.b) <= 1 &&
+    Math.abs(a.a - b.a) <= 0.005
+  );
+}
+
+function normalizeCssValue(value) {
+  const text = value.trim().replace(/\s+/g, " ").toLowerCase();
+  if (parseCssColorForCompare(text)) return text;
+  if (text.endsWith("ms")) return `${Number.parseFloat(text)}ms`;
+  if (text.endsWith("s")) return `${Number.parseFloat(text) * 1000}ms`;
+  return text;
+}
+
+async function verifyTokens() {
+  if (!existsSync(path.join(root, "test-results/visual-auth/fixture-dist/visual.html"))) {
+    throw new Error("fixture build missing; run without --skip-build first");
+  }
+  const fixtureServer = await startStaticServer(
+    path.join(root, "test-results/visual-auth/fixture-dist"),
+    { spa: false },
+  );
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-gpu", "--disable-partial-raster", "--force-color-profile=srgb"],
+  });
+  const outDir = path.join(evidenceRoot, "review-1");
+  ensureDir(outDir);
+  const cases = [
+    { token: "light", setting: "light", colorScheme: "light", resolved: "light" },
+    { token: "dark", setting: "dark", colorScheme: "dark", resolved: "dark" },
+    { token: "system-light", setting: "system", colorScheme: "light", resolved: "light" },
+    { token: "system-dark", setting: "system", colorScheme: "dark", resolved: "dark" },
+  ];
+  const results = [];
+  try {
+    for (const item of cases) {
+      const context = await browser.newContext({
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 1,
+        locale: "zh-CN",
+        timezoneId: "Asia/Shanghai",
+        colorScheme: item.colorScheme,
+        reducedMotion: "reduce",
+      });
+      await addDeterministicInitScript(
+        context,
+        initScriptPayload({
+          fixedTime: FIXED_TIME,
+          theme: item.setting,
+          navState: null,
+          windowState: null,
+        }),
+      );
+      const page = await context.newPage();
+      const table = createMockRuleTable();
+      const { websockets } = await installGuards(context, page, {
+        origin: fixtureServer.url,
+        table,
+      });
+      await page.goto(`${fixtureServer.url}/visual.html?suite=tokens`, { waitUntil: "load" });
+      await page.locator('[data-visual-fixture="tokens"]').waitFor({ state: "visible" });
+      await page.waitForFunction(
+        (resolved) => document.documentElement.dataset.theme === resolved,
+        item.resolved,
+      );
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))),
+          ),
+      );
+
+      const snapshot = await page.evaluate(() => {
+        const rootStyle = getComputedStyle(document.documentElement);
+        const readTokens = (names) =>
+          Object.fromEntries(
+            names.map((name) => [name, rootStyle.getPropertyValue(name).trim()]),
+          );
+        const tokenNames = [
+          "--ds-bg-page", "--ds-bg-content", "--ds-bg-secondary", "--ds-text-primary",
+          "--ds-text-secondary", "--ds-text-tertiary", "--ds-border-interactive",
+          "--ds-border-interactive-selected", "--ds-focus-ring", "--ds-action-primary",
+          "--ds-action-primary-ink", "--ds-accent", "--ds-danger", "--ds-divider",
+          "--ds-radius-button", "--ds-radius-dialog", "--ds-type-auth-title-size",
+          "--ds-type-auth-title-leading", "--ds-duration-toggle", "--ds-z-toast",
+          "--ds-auth-pad-top", "--ds-font-sans", "--ds-shadow-soft",
+        ];
+        const probe = document.querySelector('[data-token-probe="true"]');
+        const dialogProbe = document.querySelector('[data-dialog-token-probe="true"]');
+        const bodyPortal = document.querySelector('[data-body-portal-probe="true"]');
+        const portalProbe = document.querySelector('[data-portal-probe="true"]');
+        const toast = document.querySelector('[role="status"]');
+        const toastLayer = document.querySelector("[data-larness-toast-layer]");
+        const styles = (el) => (el ? getComputedStyle(el) : null);
+        const main = document.querySelector('[data-visual-fixture="tokens"]');
+        const before = styles(main)?.backgroundColor;
+        const dialog = styles(dialogProbe);
+        const bodyPortalStyle = styles(bodyPortal);
+        const portal = styles(portalProbe);
+        const pageRoot = document.documentElement;
+        return {
+          dataTheme: pageRoot.dataset.theme,
+          colorScheme: pageRoot.style.colorScheme,
+          tokens: readTokens(tokenNames),
+          colors: {
+            page: before,
+            content: portalProbe ? portal?.backgroundColor : undefined,
+            secondary: portal?.backgroundColor,
+            selected: bodyPortalStyle?.backgroundColor,
+            dialogBackground: dialog?.backgroundColor,
+            dialogColor: dialog?.color,
+            dialogInRoot: dialogProbe ? dialogProbe.closest("#root") !== null : null,
+            bodyPortalInRoot: bodyPortal ? bodyPortal.closest("#root") !== null : null,
+            portalBackground: portal?.backgroundColor,
+            portalProbeBackground: bodyPortalStyle?.backgroundColor,
+          },
+          toastLayerParent: toastLayer?.parentElement?.tagName ?? null,
+          toastInLayer: toast ? toastLayer?.contains(toast) ?? false : false,
+        };
+      });
+
+      // Repair the "colors" capture: each probe reads the declaration we set on it.
+      const colorFix = await page.evaluate(async () => {
+        const style = (selector) => {
+          const el = document.querySelector(selector);
+          return el ? getComputedStyle(el).backgroundColor : null;
+        };
+        const root = document.documentElement;
+        const previousSafe = root.style.getPropertyValue("--ds-safe-top");
+        root.style.setProperty("--ds-safe-top", "47px");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const safeEl = document.querySelector('[data-safe-probe="true"]');
+        const safePadding = safeEl ? getComputedStyle(safeEl).paddingTop : null;
+        if (previousSafe) root.style.setProperty("--ds-safe-top", previousSafe);
+        else root.style.removeProperty("--ds-safe-top");
+        return {
+          page: style('[data-visual-fixture="tokens"]'),
+          content: style('[data-token-probe="true"]'),
+          secondary: style('[data-portal-probe="true"]'),
+          selected: style('[data-body-portal-probe="true"]'),
+          dialogBackground: style('[data-dialog-token-probe="true"]'),
+          dialogInRoot: document.querySelector('[data-dialog-token-probe="true"]')?.closest("#root") !== null,
+          bodyPortalInRoot: document.querySelector('[data-body-portal-probe="true"]')?.closest("#root") !== null,
+          dialogInPortal: document.querySelector('[data-dialog-token-probe="true"]')?.closest("#root") === null,
+          safePadding,
+        };
+      });
+      const expectations = TOKEN_EXPECTATIONS[item.resolved];
+      const mismatches = [];
+      for (const [name, expected] of Object.entries(expectations)) {
+        const rawActual = snapshot.tokens[name] ?? "";
+        const colorMatch = cssColorsMatch(rawActual, expected);
+        if (colorMatch !== null) {
+          if (!colorMatch) mismatches.push({ name, expected, actual: rawActual });
+          continue;
+        }
+        const actual = normalizeCssValue(rawActual);
+        if (actual !== normalizeCssValue(expected)) {
+          mismatches.push({ name, expected, actual: rawActual });
+        }
+      }
+      const expectedRgb = EXPECTED_RGB[item.resolved];
+      const colorChecks = {
+        page: [colorFix.page, expectedRgb.page],
+        content: [colorFix.content, expectedRgb.content],
+        portalSecondary: [colorFix.secondary, expectedRgb.secondary],
+        bodyPortalSelected: [colorFix.selected, expectedRgb.selected],
+        dialogBackground: [colorFix.dialogBackground, expectedRgb.content],
+      };
+      for (const [name, [actual, expected]] of Object.entries(colorChecks)) {
+        if (actual !== expected) mismatches.push({ name, expected, actual });
+      }
+      if (snapshot.dataTheme !== item.resolved) {
+        mismatches.push({ name: "dataTheme", expected: item.resolved, actual: snapshot.dataTheme });
+      }
+      if (snapshot.colorScheme !== item.resolved) {
+        mismatches.push({
+          name: "colorScheme",
+          expected: item.resolved,
+          actual: snapshot.colorScheme,
+        });
+      }
+      if (snapshot.toastLayerParent !== "BODY" || !snapshot.toastInLayer) {
+        mismatches.push({
+          name: "toastPortal",
+          expected: "body-level toast layer contains role=status",
+          actual: { parent: snapshot.toastLayerParent, inLayer: snapshot.toastInLayer },
+        });
+      }
+      if (colorFix.dialogInRoot || colorFix.bodyPortalInRoot || !colorFix.dialogInPortal) {
+        mismatches.push({ name: "portalLocation", expected: "outside #root under body", actual: colorFix });
+      }
+      if (colorFix.safePadding !== "75px") {
+        mismatches.push({
+          name: "safeAreaFormula",
+          expected: "75px",
+          actual: colorFix.safePadding,
+        });
+      }
+      if (!snapshot.tokens["--ds-font-sans"]?.includes("SF Pro Text")) {
+        mismatches.push({ name: "fontSans", expected: "SF Pro Text", actual: snapshot.tokens["--ds-font-sans"] });
+      }
+      if (!snapshot.tokens["--ds-shadow-soft"]?.includes("0 1px 2px")) {
+        mismatches.push({
+          name: "shadowSoft",
+          expected: "non-empty soft shadow token",
+          actual: snapshot.tokens["--ds-shadow-soft"],
+        });
+      }
+      if (table.unexpected.length > 0 || websockets.length > 0) {
+        mismatches.push({ name: "network", expected: "none", actual: { unexpected: table.unexpected, websockets } });
+      }
+      const shotPath = `review-1/tokens-${item.token}-1440x900.png`;
+      const buffer = await page.screenshot({ fullPage: false, animations: "disabled" });
+      writeFileSync(path.join(evidenceRoot, shotPath), buffer);
+      results.push({
+        token: item.token,
+        setting: item.setting,
+        resolved: item.resolved,
+        screenshot: shotPath,
+        mismatches,
+      });
+      await context.close();
+    }
+    const report = [
+      "# Review 1 · browser token verification",
+      "",
+      `- script: ${SCRIPT_VERSION}`,
+      `- date: ${new Date().toISOString()}`,
+      `- chromium: ${browser.version()}`,
+      `- fixed time: ${new Date(FIXED_TIME).toISOString()}`,
+      "- fixture: test-only production build (`visual.html?suite=tokens`)",
+      "",
+      "| theme token | localStorage | resolved data-theme | mismatches | screenshot |",
+      "|---|---|---|---:|---|",
+      ...results.map(
+        (item) =>
+          `| ${item.token} | ${item.setting} | ${item.resolved} | ${item.mismatches.length} | ${item.screenshot} |`,
+      ),
+      "",
+      "Checks: computed --ds-* values from token-mapping (Q14 values included), page/content/secondary/selected colors, Radix Dialog portal and body-level Toast/portal inherit root theme, Toast stays in body-level layer, safe-area padding calc(47px + 28px) = 75px, fonts and shadows, no undeclared API/websocket requests.",
+      "",
+      ...results.flatMap((item) =>
+        item.mismatches.length
+          ? [`## ${item.token} mismatches`, "", "```json", JSON.stringify(item.mismatches, null, 2), "```", ""]
+          : [],
+      ),
+      "",
+    ];
+    writeFileSync(path.join(outDir, "browser-token-report.md"), report.join("\n"));
+    const failures = results.flatMap((item) =>
+      item.mismatches.map((mismatch) => ({ theme: item.token, ...mismatch })),
+    );
+    if (failures.length > 0) {
+      throw new Error(`token verification failed: ${JSON.stringify(failures.slice(0, 5))}`);
+    }
+    console.log("[visual] browser token verification passed for light/dark/system-light/system-dark");
+  } finally {
+    await browser.close();
+    await fixtureServer.close();
+  }
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help || options.mode === null) {
@@ -1137,6 +1506,12 @@ async function main() {
   }
   if (options.mode === "self-test") {
     await runSelfTest();
+    return;
+  }
+  if (options.mode === "review-tokens") {
+    if (!options.skipBuild) buildTargets();
+    ensureDir(scratchRoot);
+    await verifyTokens();
     return;
   }
   if (options.mode === "list") {

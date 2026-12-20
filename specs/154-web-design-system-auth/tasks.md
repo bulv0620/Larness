@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [组件审计](component-inventory.md) · [变量映射](token-mapping.md) · [视觉验收](visual-acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：**`ready`**（2026-12-20 项目负责人确认 Q1–Q15）。全部 DS 任务初始保持 `todo`，逐项实施、验证、提交。
+> 状态：**`active`**（2026-12-20 项目负责人确认 Q1–Q15，阶段 1 实施中）。任务按依赖逐项实施、验证、提交。
 > 路径除注明外相对 `apps/web/src` 或仓库根。一个任务一个提交；每项先写失败测试/采基线，再实现，单独回滚。**DS-5 拆分为 DS-5a/DS-5b** 已于 Q11 确认；若拆分后仍明显超过 0.5–2 天，按可验证技术边界拆分并记录原因，不改变已确认范围与验收标准。<br>
 > **连续执行规则**：规格已于 2026-12-20 转为 `ready`。逐项执行，每项单独验证、提交。Review 1–3 由执行者检查实际渲染、测试结果和回归证据，记录结论，修复并复验通过后直接继续，无需等待人工回复。Review 4 在 DS-8 工程验证结束后集中提交人工签核。 未签核时保留 DS-8 验收记录，标明待签核，不进入阶段 2。
 
@@ -11,7 +11,7 @@
 | ID | 任务 | 技术依赖 | 状态 | 预计粒度 | 检查节点 |
 |---|---|---|---|---:|---|
 | DS-1 | 审计复核、旧页面/原型参考基线与视觉脚本骨架 | 153 done；spec ready | `done` | ≤2 天 | — |
-| DS-2 | 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区 | DS-1 | `todo` | 1–2 天 | Review 1 后 |
+| DS-2 | 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区 | DS-1 | `done` | 1–2 天 | Review 1 后 |
 | DS-3a | 按钮、输入、字段、字段错误、加载等基础控件 | DS-2 | `todo` | 1–2 天 | Review 2 覆盖 |
 | DS-3b | 选择、切换、单选、下拉及浮层触发控件 | DS-2、DS-3a | `todo` | 1.5–2 天 | Review 2 覆盖 |
 | DS-4 | Dialog、ConfirmDialog、BottomSheet、Toast 及统一反馈视觉 | DS-2、DS-3a | `todo` | 1.5–2 天 | Review 2 覆盖 |
@@ -66,7 +66,7 @@
 
 ### DS-2 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-20）
 - **预计实施粒度**：1–2 天（token 定义/映射 + 测试 + 旧基线复核；不含组件实现）
 - **依赖**：DS-1；人类确认 Q1（命名空间/兼容）、Q2（共享组件 opt-in 原则）、Q10（viewport-fit/安全区策略）、Q14（对比度候选颜色处理；至少确认候选或替代达标方案）
 - **目标**：按 token-mapping 实现 `--ds-*` 语义变量、Tailwind v4 映射、浅/深/跟随系统 token、焦点 utility、字体/间距/圆角/阴影/动效/层级/安全区 token；保持旧变量/旧 base 不动，旧页面 production build 基线 0 差异；按 §2 分类阈值处理可访问性冲突，不擅自修改原型或旧 token。
@@ -91,6 +91,8 @@
 - **回滚方式**：单提交回退删除新 token/追加映射/测试；无数据迁移，旧主题键不受影响。
 - **提交边界**：单一提交 `feat(web): add V3.2.1 design tokens and theme mappings (DS-2)`；不含组件/认证实现。
 - **完成条件**：token/主题/对比度/旧基线/Portal 测试通过；Review 1 自检结论与证据；未修改旧变量/业务代码/原型；完成 Q14 确认方案的实现并记录。
+
+**DS-2 执行记录（2026-12-20）**：新增 `apps/web/src/styles/design-tokens.css`（浅/深 `--ds-*` 语义变量，含 Q14 确认的 `#656A74`/`#949AA5` 辅助文字、`#838B98`/`rgba(255,255,255,.34)` 交互边界与 `--ds-border-interactive-selected` 选中背景强调色边界；字体/字号/行高/字重/字距、4px 间距、圆角、阴影、动效、层级带、安全区与 Auth 几何常量完整）；`global.css` 仅追加 `design-tokens.css` import、`@theme inline` `ds` 映射与 `.ds-*` utility（旧 token/base/旧映射/`focus-visible`/reduced-motion 未改，无新增 `!important`）；`ThemeProvider` 逻辑未改。新增 `apps/web/src/test/contrast.ts` 与 `designTokens.test.ts`（token 值/完整性/新旧隔离/对比度分类与半透明合成/旧 `tokens.css` 不变），扩展 `ThemeProvider.test.tsx`（light/dark/system、`data-theme`/`colorScheme`、单存储键、Radix Dialog/Toast Portal 主题继承）。`node scripts/visual-auth.mjs --review-tokens` 在 Chromium 验证 light/dark/system-light/system-dark 四主题 computed token、Portal/Toast 继承、安全区公式 `47px+28px=75px`，0 mismatch，证据 `evidence/review-1/browser-token-report.md` 与 4 张截图；`--compare-baseline` 重拍 58 项旧页面/旧组件 `changed_pixels=0`/`max_channel_diff=0`。定向 Web 测试 9/9 通过；`pnpm check` Web 83 文件/626 项、Agent 80+1 跳过、Server 1382+1 失败（既有 `m2-poc.test.ts` watcher 15s 超时，单文件复跑 4/4 通过）/15 跳过；`pnpm build` 通过。Review 1 自检通过（执行者自检，非人工签核），见 `evidence/review-1.md`；无旧业务源码/旧测试/依赖/冻结原型改动。
 
 ### DS-3a 基础动作与输入控件
 

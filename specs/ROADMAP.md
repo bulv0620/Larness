@@ -1493,7 +1493,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | WC-11a | 异步发送与草稿生命周期一致性 | WC-10 | `done` |
 | WC-11b | 第三轮完整验收 | WC-11a | `done` |
 
-## 154 Web 重构阶段 1 · 设计系统、公共组件与认证页面（ready）
+## 154 Web 重构阶段 1 · 设计系统、公共组件与认证页面（active）
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](154-web-design-system-auth/spec.md) · [计划](154-web-design-system-auth/plan.md) · [任务卡](154-web-design-system-auth/tasks.md) · [组件审计](154-web-design-system-auth/component-inventory.md) · [变量映射](154-web-design-system-auth/token-mapping.md) · [视觉验收](154-web-design-system-auth/visual-acceptance.md)
 
@@ -1502,7 +1502,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ID | 任务 | 技术依赖 | 状态 | 预计粒度 |
 |---|---|---|---|---:|
 | DS-1 | 审计复核、旧页面/原型参考基线与视觉脚本骨架 | 153 done；spec ready | `done`（2026-12-20） | ≤2 天 |
-| DS-2 | 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区 | DS-1 | `todo` | 1–2 天 |
+| DS-2 | 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区 | DS-1 | `done`（2026-12-20） | 1–2 天 |
 | DS-3a | 按钮、输入、字段、字段错误、加载等基础控件 | DS-2 | `todo` | 1–2 天 |
 | DS-3b | 选择、切换、单选、下拉及浮层触发控件 | DS-2、DS-3a | `todo` | 1.5–2 天 |
 | DS-4 | Dialog、ConfirmDialog、BottomSheet、Toast 及统一反馈视觉 | DS-2、DS-3a | `todo` | 1.5–2 天 |

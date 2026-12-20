@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./tokens.css";
+@import "./design-tokens.css";
 
 @source "../../../../packages/ui/src/**/*.{ts,tsx}";
 
@@ -27,6 +28,111 @@
   --radius-lg: 14px;
   --radius-xl: 18px;
   --shadow-card: var(--shadow-card);
+}
+
+/* V3.2.1 design system additions. Legacy mappings above remain untouched. */
+@theme inline {
+  --color-ds-page: var(--ds-bg-page);
+  --color-ds-content: var(--ds-bg-content);
+  --color-ds-secondary: var(--ds-bg-secondary);
+  --color-ds-hover: var(--ds-bg-hover);
+  --color-ds-selected: var(--ds-bg-selected);
+  --color-ds-ink: var(--ds-text-primary);
+  --color-ds-ink-2: var(--ds-text-secondary);
+  --color-ds-ink-3: var(--ds-text-tertiary);
+  --color-ds-disabled: var(--ds-text-disabled);
+  --color-ds-divider: var(--ds-divider);
+  --color-ds-control: var(--ds-border-control);
+  --color-ds-interactive: var(--ds-border-interactive);
+  --color-ds-interactive-selected: var(--ds-border-interactive-selected);
+  --color-ds-strong: var(--ds-border-strong);
+  --color-ds-focus: var(--ds-focus-ring);
+  --color-ds-focus-halo: var(--ds-focus-halo);
+  --color-ds-action: var(--ds-action-primary);
+  --color-ds-action-hover: var(--ds-action-primary-hover);
+  --color-ds-action-ink: var(--ds-action-primary-ink);
+  --color-ds-accent: var(--ds-accent);
+  --color-ds-accent-hover: var(--ds-accent-hover);
+  --color-ds-accent-ink: var(--ds-accent-ink);
+  --color-ds-accent-soft: var(--ds-accent-soft);
+  --color-ds-brand: var(--ds-brand-text);
+  --color-ds-success: var(--ds-success);
+  --color-ds-success-soft: var(--ds-success-soft);
+  --color-ds-warning: var(--ds-warning);
+  --color-ds-warning-soft: var(--ds-warning-soft);
+  --color-ds-danger: var(--ds-danger);
+  --color-ds-danger-ink: var(--ds-danger-ink);
+  --color-ds-danger-soft: var(--ds-danger-soft);
+  --color-ds-danger-surface: var(--ds-danger-surface);
+  --color-ds-danger-border: var(--ds-danger-border);
+  --color-ds-scrim: var(--ds-scrim);
+
+  --radius-ds-icon: var(--ds-radius-icon);
+  --radius-ds-control: var(--ds-radius-control);
+  --radius-ds-button: var(--ds-radius-button);
+  --radius-ds-group: var(--ds-radius-group);
+  --radius-ds-dialog: var(--ds-radius-dialog);
+  --radius-ds-composer: var(--ds-radius-composer);
+  --radius-ds-composer-mobile: var(--ds-radius-composer-mobile);
+  --radius-ds-sheet-mobile: var(--ds-radius-sheet-mobile);
+  --radius-ds-auth-logo: var(--ds-radius-auth-logo);
+  --radius-ds-auth-primary: var(--ds-radius-auth-primary);
+  --radius-ds-auth-secondary: var(--ds-radius-auth-secondary);
+  --radius-ds-auth-panel: var(--ds-radius-auth-panel);
+
+  --font-ds: var(--ds-font-sans);
+  --font-ds-mono: var(--ds-font-mono);
+
+  --shadow-ds-soft: var(--ds-shadow-soft);
+  --shadow-ds-float: var(--ds-shadow-float);
+  --shadow-ds-card: var(--ds-shadow-card);
+  --shadow-ds-auth-logo: var(--ds-shadow-auth-logo);
+  --shadow-ds-auth-primary: var(--ds-shadow-auth-primary);
+
+  --text-ds-auth-title: var(--ds-type-auth-title-size);
+  --text-ds-auth-title--line-height: var(--ds-type-auth-title-leading);
+  --text-ds-auth-domain: var(--ds-type-auth-domain-size);
+  --text-ds-auth-domain--line-height: var(--ds-type-auth-domain-leading);
+  --text-ds-auth-action: var(--ds-type-auth-action-size);
+  --text-ds-auth-action--line-height: var(--ds-type-auth-action-leading);
+  --text-ds-auth-secondary: var(--ds-type-auth-secondary-size);
+  --text-ds-auth-secondary--line-height: var(--ds-type-auth-secondary-leading);
+  --text-ds-help: var(--ds-type-help-size);
+  --text-ds-help--line-height: var(--ds-type-help-leading);
+  --text-ds-help-body: var(--ds-type-help-body-size);
+  --text-ds-help-body--line-height: var(--ds-type-help-body-leading);
+  --text-ds-page-title-mobile: var(--ds-type-page-title-mobile-size);
+  --text-ds-page-title-mobile--line-height: var(--ds-type-page-title-mobile-leading);
+  --text-ds-page-title-desktop: var(--ds-type-page-title-desktop-size);
+  --text-ds-page-title-desktop--line-height: var(--ds-type-page-title-desktop-leading);
+  --text-ds-detail-desktop: var(--ds-type-detail-desktop-size);
+  --text-ds-detail-desktop--line-height: var(--ds-type-detail-desktop-leading);
+  --text-ds-detail: var(--ds-type-detail-size);
+  --text-ds-detail--line-height: var(--ds-type-detail-leading);
+  --text-ds-nav-title-mobile: var(--ds-type-nav-title-mobile-size);
+  --text-ds-nav-title-mobile--line-height: var(--ds-type-nav-title-mobile-leading);
+  --text-ds-list: var(--ds-type-list-size);
+  --text-ds-list--line-height: var(--ds-type-list-leading);
+  --text-ds-body: var(--ds-type-body-size);
+  --text-ds-body--line-height: var(--ds-type-body-leading);
+  --text-ds-input: var(--ds-type-input-size);
+  --text-ds-input--line-height: var(--ds-type-input-leading);
+  --text-ds-caption: var(--ds-type-caption-size);
+  --text-ds-caption--line-height: var(--ds-type-caption-leading);
+  --text-ds-group-label: var(--ds-type-group-label-size);
+  --text-ds-group-label--line-height: var(--ds-type-group-label-leading);
+  --text-ds-toolbar: var(--ds-type-toolbar-size);
+  --text-ds-toolbar--line-height: var(--ds-type-toolbar-leading);
+  --text-ds-code: var(--ds-type-code-size);
+  --text-ds-code--line-height: var(--ds-type-code-leading);
+  --text-ds-code-emphasis: var(--ds-type-code-emphasis-size);
+
+  --tracking-ds-auth-title: var(--ds-tracking-auth-title);
+  --tracking-ds-auth-domain: var(--ds-tracking-auth-domain);
+  --tracking-ds-auth-action: var(--ds-tracking-auth-action);
+  --tracking-ds-nav-title: var(--ds-tracking-nav-title);
+  --tracking-ds-page-title: var(--ds-tracking-page-title);
+  --tracking-ds-detail: var(--ds-tracking-detail);
 }
 
 @layer base {
@@ -360,4 +466,46 @@
   backdrop-filter: blur(8px);
   /* The bar now spans the panel, so only the bottom edge needs to fade. */
   mask-image: linear-gradient(to bottom, black 75%, transparent);
+}
+
+/* V3.2.1 utilities (new namespace only; legacy utilities stay untouched). */
+@layer utilities {
+  .ds-focus-ring:focus-visible {
+    outline: var(--ds-focus-ring-width) solid var(--ds-focus-ring);
+    outline-offset: var(--ds-focus-ring-offset);
+  }
+
+  .ds-focus-ring-inset:focus-visible {
+    outline: var(--ds-focus-ring-width) solid var(--ds-focus-ring);
+    outline-offset: -2px;
+  }
+
+  .ds-wrap-pretty {
+    text-wrap: pretty;
+    line-break: strict;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  .ds-wrap-balance {
+    text-wrap: balance;
+  }
+
+  .ds-wrap-anywhere {
+    overflow-wrap: anywhere;
+  }
+
+  .ds-tap-44 {
+    position: relative;
+  }
+
+  .ds-tap-44::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--ds-tap-min));
+    height: max(100%, var(--ds-tap-min));
+    transform: translate(-50%, -50%);
+  }
 }

@@ -10,6 +10,7 @@ import {
   Toast,
 } from "@larness/ui";
 import { StrictMode } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@/app/ThemeProvider";
 import "@/styles/global.css";
@@ -117,10 +118,75 @@ function ConfirmFixture({ danger }: { danger?: boolean }) {
   );
 }
 
+function TokenProbe() {
+  return (
+    <main className="min-h-screen bg-ds-page p-8 font-ds text-ds-ink" data-visual-fixture="tokens">
+      <div
+        data-token-probe="true"
+        className="rounded-ds-group bg-ds-content p-4 text-ds-ink shadow-ds-soft"
+      >
+        <div data-safe-probe="true" style={{ paddingTop: "calc(var(--ds-safe-top) + 28px)" }}>
+          V3.2.1 token probe
+        </div>
+        <div
+          data-portal-probe="true"
+          style={{
+            position: "fixed",
+            left: 0,
+            top: 0,
+            width: 8,
+            height: 8,
+            background: "var(--ds-bg-secondary)",
+            color: "var(--ds-text-primary)",
+          }}
+        />
+      </div>
+      <Dialog open onOpenChange={() => undefined}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>Theme inheritance probe</DialogTitle>
+          <div
+            data-dialog-token-probe="true"
+            style={{
+              background: "var(--ds-bg-content)",
+              color: "var(--ds-text-primary)",
+              borderColor: "var(--ds-border-interactive)",
+            }}
+          >
+            dialog portal
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Toast message="token probe" tone="info" durationMs={600_000} />
+      <PortalProbe />
+    </main>
+  );
+}
+
+function PortalProbe() {
+  return createPortal(
+    <div
+      data-body-portal-probe="true"
+      style={{
+        position: "fixed",
+        right: 0,
+        bottom: 0,
+        width: 8,
+        height: 8,
+        background: "var(--ds-bg-selected)",
+        color: "var(--ds-text-primary)",
+      }}
+    />,
+    document.body,
+  );
+}
+
 function App() {
   const params = new URLSearchParams(window.location.search);
   const suite = params.get("suite") ?? "legacy";
   const item = params.get("item") ?? "button";
+  if (suite === "tokens") {
+    return <TokenProbe />;
+  }
   if (suite !== "legacy") {
     return (
       <main className="min-h-screen bg-canvas p-8 text-ink" data-visual-fixture="unknown">

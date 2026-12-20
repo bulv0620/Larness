@@ -2,7 +2,7 @@
 id: 154-web-design-system-auth
 title: Web 重构阶段 1：设计系统、公共组件与认证页面
 milestone: 发布后 Web 重构
-status: ready
+status: active
 depends_on: [153-web-shell-continuity]
 owners: [human]
 created: 2026-12-20
@@ -14,7 +14,7 @@ updated: 2026-12-20
 [总方案](../../docs/architecture/web-ui-migration.md) · [技术方案](plan.md) · [任务卡](tasks.md) · [组件审计](component-inventory.md) · [变量映射](token-mapping.md) · [视觉验收](visual-acceptance.md)<br>
 视觉基准：[V3.2.1 Design Frozen](../../docs/prototypes/ui-redesign/v3.2.1/design-freeze.md) · 当前阶段基线：[153 验收](../153-web-shell-continuity/acceptance.md)（`0f6c0d2`）<br>
 冻结决策：[ADR-085 Web 呈现](../../docs/adr/ADR-085-web-presentation.md)<br>
-状态：**ready**（2026-12-20 项目负责人统一确认 Q1–Q15，Review 1–3 自检、Review 4 集中人工签核）。全部 DS 任务初始保持 `todo`。
+状态：**active**（2026-12-20 项目负责人统一确认 Q1–Q15，阶段 1 实施中；Review 1–3 自检、Review 4 集中人工签核）。
 
 ## 修订记录（2026-12-20 独立审查意见修订）
 

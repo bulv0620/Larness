@@ -12,7 +12,7 @@
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
-[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-20 由项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`（DS-5 拆分为 DS-5a/DS-5b，采用完整公共组件方案与 Q14/Q15 推荐修正）。DS-1 已收口，下一项 DS-2；Review 1–3 自检通过后连续推进，DS-8 工程验证结束后集中提交人工签核。
+[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-20 由项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`（DS-5 拆分为 DS-5a/DS-5b，采用完整公共组件方案与 Q14/Q15 推荐修正）。DS-2 已收口，下一项 DS-3a；Review 1–3 自检通过后连续推进，DS-8 工程验证结束后集中提交人工签核。
 
 ## 阻塞与待确认
 
@@ -23,6 +23,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-20 | 154 DS-2 设计变量、主题、字体、间距、圆角、阴影、动效、层级与安全区 | [154](specs/154-web-design-system-auth/tasks.md) |
 | 2026-12-20 | 154 DS-1 审计复核、旧页面/原型基线与视觉脚本骨架 | 业务视觉源码与 `0f6c0d2` 一致（采集 HEAD `6f71609`）；production build 采集 106 张稳定基线（旧页面 42、旧认证/提示 12、旧组件 16、原型 L1/R9 九视口×浅深 36），两次哈希一致；58 项旧页面/组件复拍像素 0 差异；`scripts/visual-auth.mjs` 路径/方法拦截与 `--self-test` 通过；秘密扫描通过 | [154](specs/154-web-design-system-auth/tasks.md#ds-1-审计复核旧页面原型参考基线与视觉脚本骨架) |
 | 2026-12-20 | 153 WC-11b 第三轮完整验收 | `pnpm check`（Web 82 文件 / 619 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build`、Mock E2E 28/28、Auth E2E 27/27、Prod E2E 27/27 通过；新增真实 Server 延迟发送/切换 E2E 2 项；视觉 3 宽度×明暗主题逐像素 0 差异；回退 WC-11a 精确回到 `95a74d3`；第三轮记录已追加并保留前两轮原文；`createSession` 无服务端幂等键边界登记 Q-120 | [153](specs/153-web-shell-continuity/acceptance.md#8-第三轮独立审查纠错验收wc-11) |
 | 2026-12-20 | 153 WC-11a 异步发送与草稿生命周期一致性 | 新增按草稿/会话桶的发送状态与原子操作；修复首次发送编辑丢失、切换会话已发送内容重现、重挂载重复发送；28 项发送生命周期回归通过，`pnpm check`（Web 82 文件 / 619 项、Agent 80+1 跳过、Server 1383+15 跳过）通过 | [153](specs/153-web-shell-continuity/tasks.md) |
@@ -32,7 +33,6 @@
 | 2026-12-20 | 153 WC-7 审批策略回退修复 | `setDraftPolicy("standard")` 不再被当作清除；显式标准/严格/只读/自主与未选择继承严格区分；策略矩阵、发送参数与真实 Server E2E 通过；`pnpm check` 通过（web 563 项） | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-6 连续性验收与回退演练 | A1–A8 关联测试/真实 E2E 通过；`pnpm check`、`pnpm build`、Mock 28/28、Auth 23/23、Prod 23/23；明暗主题 3 宽度逐像素 0 差异；临时 worktree 回退到基线 `e7418f0` 完全一致。真机与跨平台未测已列明 | [153](specs/153-web-shell-continuity/acceptance.md) |
 | 2026-12-20 | 153 WC-5 终端缓存与快捷键归属 | `TerminalScreenProvider` 提升到 `WorkspaceRuntime`，隐藏/展示切换/恢复保留屏幕，显式关闭只终止目标一次；快捷键与指针监听在隐藏呈现不消费；新增用例与 TerminalClose/Entry 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
-| 2026-12-20 | 153 WC-4 文件监听与视窗分离 | `FileLifecycle` 提升到 `WorkspaceRuntime` 只挂一次，展示子树替换保持监听；保存失败/取消关闭/同作用域名独立监听/保存冲突用例通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 > 更早的收口记录（含 152、151、150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
 
 ## 环境与验证基线
