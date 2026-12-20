@@ -83,6 +83,7 @@ beforeEach(() => {
     draftPolicies: {},
     transcribing: {},
   });
+  useNavigationStore.setState({ draftSession: null, draftSessions: {} });
   useNavigationStore.getState().selectSession("ses_a", null);
   useTimelineStore.setState({
     sessionId: "ses_a",

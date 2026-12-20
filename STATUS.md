@@ -21,6 +21,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-20 | 153 WC-8 跨项目新会话草稿恢复 | 以内存索引按项目/默认工作区保存草稿上下文；真实 `startDraft`/`selectSession`/`commitDraft`/`discardDraft` 路径恢复文字、附件、模型、策略；成功清理、失败重试、迟到异步与项目移除已覆盖；`pnpm check` 通过（web 575 项）与真实 Server E2E 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-7 审批策略回退修复 | `setDraftPolicy("standard")` 不再被当作清除；显式标准/严格/只读/自主与未选择继承严格区分；策略矩阵、发送参数与真实 Server E2E 通过；`pnpm check` 通过（web 563 项） | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-6 连续性验收与回退演练 | A1–A8 关联测试/真实 E2E 通过；`pnpm check`、`pnpm build`、Mock 28/28、Auth 23/23、Prod 23/23；明暗主题 3 宽度逐像素 0 差异；临时 worktree 回退到基线 `e7418f0` 完全一致。真机与跨平台未测已列明 | [153](specs/153-web-shell-continuity/acceptance.md) |
 | 2026-12-20 | 153 WC-5 终端缓存与快捷键归属 | `TerminalScreenProvider` 提升到 `WorkspaceRuntime`，隐藏/展示切换/恢复保留屏幕，显式关闭只终止目标一次；快捷键与指针监听在隐藏呈现不消费；新增用例与 TerminalClose/Entry 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
@@ -30,8 +31,7 @@
 | 2026-12-20 | 153 WC-1 认证、订阅、资源与视觉基线 | 新增 AppShell 测试夹具与 5 项基线用例，记录明暗主题 3 宽度证据；`pnpm check` 通过，界面未变 | [153](specs/153-web-shell-continuity/wc-1-baseline.md) |
 | 2026-12-19 | 152 管理面支持跨主机 HTTPS 反代 | 候选 `10694b3` 独立复验通过，含 A9 来源冲突、Linux 容器与真实 Caddy、两套 E2E。已随 `0.9.0` 发布 | [152](specs/152-reverse-proxy/acceptance.md#第二轮独立复验) |
 | 2026-12-19 | 151 管理面两项配置与按域名使用 Passkey | macOS 独立验收通过。支持多域名独立启停，TUI 分开管理凭据与登录会话。生产 E2E 完整复跑通过，真实 iPhone 与跨设备同步未测 | [151](specs/151-access-config/acceptance.md#第三轮独立验收) |
-| 2026-12-17 | 150 本机 PM2 管理命令（PCLI-1） | 管理面关闭后可查看、停止、重启、跟踪日志和监控当前实例应用。整仓检查、构建与 macOS 双实例验证通过 | [150](specs/150-pm2-cli/tasks.md) |
-> 更早的收口记录（含 149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
+> 更早的收口记录（含 150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
 
 ## 环境与验证基线
 

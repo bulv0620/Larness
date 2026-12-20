@@ -133,6 +133,7 @@ beforeEach(() => {
     sessionId: "",
     pinnedSessionId: null,
     draftSession: null,
+    draftSessions: {},
     focusComposerNonce: 0,
   });
   useComposerStore.setState({
@@ -216,17 +217,17 @@ it("keeps an unsent draft approval policy with its draft and isolates another dr
   expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
   expect(updateSession).not.toHaveBeenCalled();
 
-  act(() => useNavigationStore.getState().startDraft("prj_b"));
+  act(() => {
+    useNavigationStore.getState().startDraft("prj_b");
+    useTimelineStore.setState({ sessionId: useNavigationStore.getState().sessionId });
+  });
   expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
 
   act(() => {
-    useNavigationStore.setState({
-      projectId: "prj_a",
-      sessionId: draftA,
-      draftSession: { id: draftA, projectId: "prj_a" },
-    });
-    useTimelineStore.setState({ sessionId: draftA });
+    useNavigationStore.getState().startDraft("prj_a");
+    useTimelineStore.setState({ sessionId: useNavigationStore.getState().sessionId });
   });
+  expect(useNavigationStore.getState().sessionId).toBe(draftA);
   expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
 });
 

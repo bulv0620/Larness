@@ -560,10 +560,18 @@ export function Composer({
     const initialProfile = undefined;
     const initialWebSearch =
       isDraftSession && webSearchEnabled && webSearchConfigured ? true : undefined;
-    if (USE_MOCKS) void send(value).finally(release);
-    else if (files.length === 0)
-      void send(value, selection, initialPolicy, initialProfile, initialWebSearch).finally(release);
-    else {
+    const accepted = () => {
+      useComposerStore.getState().clearTray(bucketKey);
+      if (
+        useNavigationStore.getState().sessionId === sessionId &&
+        useComposerStore.getState().draft === draft
+      )
+        setDraft("");
+    };
+    if (USE_MOCKS) {
+      void send(value).finally(release);
+      setDraft("");
+    } else {
       void send(
         value,
         selection,
@@ -571,18 +579,10 @@ export function Composer({
         initialProfile,
         initialWebSearch,
         files,
-        () => {
-          useComposerStore.getState().clearTray(bucketKey);
-          if (
-            useNavigationStore.getState().sessionId === sessionId &&
-            useComposerStore.getState().draft === draft
-          )
-            setDraft("");
-        },
+        accepted,
         imageAllowed,
       ).finally(release);
     }
-    if (files.length === 0) setDraft("");
     requestAnimationFrame(() => textareaRef.current?.focus());
   };
 

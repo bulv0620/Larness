@@ -138,14 +138,19 @@ export const useComposerStore = create<ComposerState>((set, get) => ({
 
 // Switching sessions or the unassigned project swaps the visible draft for the
 // one saved with that scope, so unfinished prompts stay where they were typed.
+// Only a draft identity removed by commit/discard/project pruning releases its
+// memory; simply leaving a draft for another page or session preserves it.
 useNavigationStore.subscribe((state, previous) => {
-  if (
-    previous.draftSession !== null &&
-    state.draftSession === null &&
-    previous.sessionId === previous.draftSession.id &&
-    state.sessionId !== previous.sessionId
-  ) {
-    useComposerStore.getState().releaseBucket(previous.sessionId);
+  const previousIds = new Set([
+    ...Object.values(previous.draftSessions).map((draft) => draft.id),
+    ...(previous.draftSession ? [previous.draftSession.id] : []),
+  ]);
+  const nextIds = new Set([
+    ...Object.values(state.draftSessions).map((draft) => draft.id),
+    ...(state.draftSession ? [state.draftSession.id] : []),
+  ]);
+  for (const id of previousIds) {
+    if (!nextIds.has(id)) useComposerStore.getState().releaseBucket(id);
   }
   if (state.sessionId === previous.sessionId && state.projectId === previous.projectId) return;
   const key = composerBucketKey(state.sessionId, state.projectId);

@@ -872,6 +872,7 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
         onConfirm={async () => {
           if (dialog?.kind !== "remove-project") return;
           await deleteProject(dialog.id);
+          useNavigationStore.getState().discardDraft(dialog.id);
           await queryClient.invalidateQueries({ queryKey: ["workspace"] });
           if (dialog.id === projectId) selectSession("", null);
           setDialog(null);

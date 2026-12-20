@@ -7,6 +7,7 @@ beforeEach(() => {
     sessionId: "",
     pinnedSessionId: null,
     draftSession: null,
+    draftSessions: {},
   });
 });
 it("retains a selected project draft across persistence and workspace reconciliation", async () => {

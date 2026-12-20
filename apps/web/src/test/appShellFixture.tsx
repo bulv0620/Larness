@@ -323,6 +323,7 @@ export function resetStores(): void {
     sessionId: "",
     pinnedSessionId: null,
     draftSession: null,
+    draftSessions: {},
     sidebarWidth: 268,
     resourceWidth: 340,
     sidebarCollapsed: false,
