@@ -15,7 +15,7 @@
 | DS-3a | 按钮、输入、字段、字段错误、加载等基础控件 | DS-2 | `done` | 1–2 天 | Review 2 覆盖 |
 | DS-3b | 选择、切换、单选、下拉及浮层触发控件 | DS-2、DS-3a | `done` | 1.5–2 天 | Review 2 覆盖 |
 | DS-4 | Dialog、ConfirmDialog、BottomSheet、Toast 及统一反馈视觉 | DS-2、DS-3a | `done` | 1.5–2 天 | Review 2 覆盖 |
-| DS-5a | 页面标题、紧凑导航、分组及列表结构组件 | DS-2、DS-3a | `todo` | 1–2 天 | Review 2 覆盖 |
+| DS-5a | 页面标题、紧凑导航、分组及列表结构组件 | DS-2、DS-3a | `done` | 1–2 天 | Review 2 覆盖 |
 | DS-5b | 图标容器、状态指示、空状态、错误状态组件 | DS-2、DS-3a（核实无 DS-5a 技术依赖；若共用组件实施时调整避免循环） | `todo` | 1–2 天 | Review 2 后 |
 | DS-6 | 正式登录页面、认证壳及约定范围的服务异常状态 | DS-3a、DS-4、DS-5a、DS-5b | `todo` | 1.5–2 天 | Review 3 后 |
 | DS-7 | 正式注册、配对、恢复、访问提示与认证异常状态 | DS-6 | `todo` | 1.5–2 天 | — |
@@ -190,7 +190,7 @@
 
 ### DS-5a 页面结构与列表体系
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-20）
 - **预计实施粒度**：1–2 天（6 个结构组件 + 测试/隔离视觉证据）
 - **依赖**：DS-2、DS-3a（核实无 DS-3b/4 技术依赖；Review 2 后续统一评审）
 - **目标**：在 `@larness/ui` 落地 PageHeader、CompactNavigation、SectionHeader、GroupedList、ListRow、DetailRow 与测试/隔离视觉展示；服务后续管理/工作空间模块，不接入旧页面；最小 Props、不预设复杂配置框架。
@@ -217,6 +217,8 @@
 - **回滚方式**：单提交回退新增组件/导出/测试；无数据/协议影响。
 - **提交边界**：单一提交 `feat(ui): add V3.2.1 page structure and list components (DS-5a)`；不夹带 DS-5b/认证实现。
 - **完成条件**：组件测试/隔离视觉证据/对比度/旧基线通过；`pnpm check` 通过；Review 2 后续通过前不进入 DS-6（按确认规则）。
+
+**DS-5a 执行记录（2026-12-20）**：新增 `PageHeader`（primary/detail/responsive 三变体，移动 32/38、桌面 26/32、详情 22/28、900 断点、可访问返回 button/a、标题级别、actions/description、长标题 balance）、`CompactNavigation`（三列 `108px minmax(0,1fr) 108px`/52 高/44 返回/居中 17/22/操作槽）、`SectionHeader`（13/18 500 次文字/4px 缩进/与列表 8 间距/可选操作 44）、`GroupedList`（内容底/18 圆角/溢出裁切/无阴影/ul 或 div 语义、具名区域）、`ListRow`（54/68/自然增长、14 内边距、12 间距、主 16/22 450 可换行、副 13/18、leading/meta/trailing、selected 覆盖 hover、aria-current、button/a/div/li 语义、disabled、Switch 独立点击、分割线缩进 58/44 与选中隐藏规则）、`DetailRow`（dt/dd、54 高、16 边距、次文字标签/主文字 450 右对齐、长值 anywhere）；`global.css` 仅追加 `.ds-page-title-primary` 响应式与 `.ds-list-row` 分割线规则；`index.ts` 导出组件/类型。新增 `PageHeader/CompactNavigation/SectionHeader/GroupedList/ListRow/DetailRow` 测试 11 项；隔离展示扩展 `visual.html?suite=v321&section=structure`，采集浅/深色 × 1440/390/320 共 6 张稳定截图（`evidence/ds-5a/`、`manifest.json`）。验证：`pnpm check` 通过（Web 106 文件 / 678 项、Agent 80+1 跳过、Server 1383+15 跳过）；`--compare-baseline` 58 项旧页面/旧组件 0 像素差异；production 构建通过；无旧页面/旧默认/旧测试/依赖/冻结原型改动。
 
 ### DS-5b 图标、状态与反馈结构
 

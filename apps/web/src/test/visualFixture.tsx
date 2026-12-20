@@ -1,14 +1,24 @@
 import {
   Button,
+  CompactNavigation,
   ConfirmDialog,
+  DetailRow,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
   ErrorMessage,
+  GroupedList,
   Input,
+  Kbd,
+  ListRow,
+  LoadingIndicator,
+  PageHeader,
+  SectionHeader,
+  Switch,
   Toast,
 } from "@larness/ui";
+import { Bell, ChevronRight, GitBranch, Server, Sun } from "lucide-react";
 import { StrictMode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -118,6 +128,116 @@ function ConfirmFixture({ danger }: { danger?: boolean }) {
   );
 }
 
+function V321Showcase() {
+  const params = new URLSearchParams(window.location.search);
+  const section = params.get("section") ?? "structure";
+  if (section === "structure") {
+    return (
+      <main
+        data-visual-fixture="v321"
+        className="min-h-screen bg-ds-page p-6 font-ds text-ds-ink md:p-8"
+      >
+        <div className="mx-auto max-w-[800px] space-y-8">
+          <div className="rounded-ds-group bg-ds-content p-4">
+            <PageHeader
+              variant="primary"
+              title="设置"
+              description="管理当前工作区的显示与连接偏好"
+              back={{ label: "返回工作空间", onClick: () => undefined }}
+              actions={
+                <Button appearance="v321" variant="primary" size="sm">
+                  新建任务
+                </Button>
+              }
+            />
+          </div>
+          <div className="rounded-ds-group bg-ds-content p-4">
+            <PageHeader
+              variant="detail"
+              title="连接详情"
+              description="模型连接、凭据与能力范围"
+              back={{ label: "模型与凭据", href: "#models" }}
+              actions={
+                <Button appearance="v321" variant="text" size="sm">
+                  编辑
+                </Button>
+              }
+            />
+          </div>
+          <div className="rounded-ds-group bg-ds-content p-2">
+            <CompactNavigation
+              title="任务详情"
+              back={{ label: "自动化", onClick: () => undefined }}
+              actions={
+                <Button appearance="v321" variant="text" size="sm">
+                  编辑
+                </Button>
+              }
+            />
+          </div>
+          <div>
+            <SectionHeader
+              title="外观"
+              description="主题与显示方式"
+              action={
+                <Button appearance="v321" variant="text" size="sm">
+                  管理
+                </Button>
+              }
+            />
+            <GroupedList aria-label="外观设置">
+              <ListRow
+                as="button"
+                leading={<Sun size={17} aria-hidden="true" />}
+                title="外观"
+                subtitle="跟随系统，当前为浅色"
+                trailing={<ChevronRight size={16} aria-hidden="true" className="text-ds-ink-3" />}
+                current
+              />
+              <ListRow
+                leading={<Bell size={17} aria-hidden="true" />}
+                title="通知"
+                subtitle="待处理审批与回答会在会话内提醒"
+                trailing={<Switch checked aria-label="启用通知" />}
+              />
+              <ListRow
+                leading={<GitBranch size={17} aria-hidden="true" />}
+                title="这是一个较长的设置项标题，用于确认主标题可以自然换行而不是被省略号截断"
+                subtitle="较长的说明文字会自然换行，保持可读性"
+                meta="已开启"
+              />
+              <ListRow
+                leading={<Server size={17} aria-hidden="true" />}
+                title="禁用状态"
+                subtitle="不可操作"
+                disabled
+              />
+            </GroupedList>
+          </div>
+          <div>
+            <SectionHeader title="当前登录" as="h3" />
+            <GroupedList>
+              <DetailRow label="实例" value="larness-demo.local" />
+              <DetailRow label="访问来源" value="http://localhost:3210" />
+              <DetailRow label="启动命令" value="pnpm --filter @larness/web dev --host 127.0.0.1" />
+            </GroupedList>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-ds-ink-2">
+            <Kbd appearance="v321">⌘K</Kbd>
+            <LoadingIndicator label="正在加载" />
+            <span className="ds-type-caption">长文本与加载状态检查</span>
+          </div>
+        </div>
+      </main>
+    );
+  }
+  return (
+    <main data-visual-fixture="v321" className="min-h-screen bg-ds-page p-8 font-ds text-ds-ink">
+      未实现的展示分区：{section}
+    </main>
+  );
+}
+
 function TokenProbe() {
   return (
     <main className="min-h-screen bg-ds-page p-8 font-ds text-ds-ink" data-visual-fixture="tokens">
@@ -186,6 +306,9 @@ function App() {
   const item = params.get("item") ?? "button";
   if (suite === "tokens") {
     return <TokenProbe />;
+  }
+  if (suite === "v321") {
+    return <V321Showcase />;
   }
   if (suite !== "legacy") {
     return (

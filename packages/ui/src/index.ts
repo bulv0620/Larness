@@ -7,7 +7,9 @@ export {
   type ButtonVariant,
 } from "./button";
 export { cn } from "./cn";
+export { CompactNavigation, type CompactNavigationProps } from "./compact-navigation";
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
+export { DetailRow, type DetailRowProps } from "./detail-row";
 export {
   Dialog,
   DialogClose,
@@ -45,15 +47,19 @@ export {
   Textarea,
   type TextareaProps,
 } from "./form-controls";
+export { GroupedList, type GroupedListProps } from "./grouped-list";
 export { IconButton, type IconButtonProps, type IconButtonSize } from "./icon-button";
 export { Kbd, type KbdProps } from "./kbd";
+export { ListRow, type ListRowProps } from "./list-row";
 export {
   LoadingIndicator,
   type LoadingIndicatorProps,
   type LoadingIndicatorSize,
   type LoadingIndicatorTone,
 } from "./loading-indicator";
+export { PageHeader, type PageHeaderProps } from "./page-header";
 export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./radio";
+export { SectionHeader, type SectionHeaderProps } from "./section-header";
 export { Switch, type SwitchProps } from "./switch";
 export { Tabs, TabsContent, TabsList, type TabsProps, TabsTrigger } from "./tabs";
 export {

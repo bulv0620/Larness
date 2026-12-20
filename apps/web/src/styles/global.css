@@ -584,3 +584,49 @@
     transform: translate(-50%, -50%);
   }
 }
+
+/* V3.2.1 structure helpers (DS-5a). */
+@layer utilities {
+  .ds-page-title-primary {
+    font-size: var(--ds-type-page-title-mobile-size);
+    line-height: var(--ds-type-page-title-mobile-leading);
+    font-weight: var(--ds-weight-semibold);
+    letter-spacing: -0.027em;
+  }
+
+  @media (min-width: 900px) {
+    .ds-page-title-primary {
+      font-size: var(--ds-type-page-title-desktop-size);
+      line-height: var(--ds-type-page-title-desktop-leading);
+      letter-spacing: var(--ds-tracking-page-title);
+    }
+  }
+}
+
+.ds-list-row {
+  position: relative;
+}
+
+.ds-list-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 58px;
+  right: 0;
+  height: 1px;
+  background: var(--ds-divider);
+  pointer-events: none;
+}
+
+.ds-list-row[data-leading="false"]::before {
+  left: 44px;
+}
+
+.ds-list-row:first-child::before {
+  display: none;
+}
+
+.ds-list-row[data-selected="true"]::before,
+.ds-list-row[data-selected="true"] + .ds-list-row::before {
+  display: none;
+}

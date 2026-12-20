@@ -74,7 +74,7 @@ const LEGACY_COMPONENT_ITEMS = [
 ];
 
 function parseArgs(argv) {
-  const options = { mode: null, skipBuild: false, help: false, compareDir: "baseline" };
+  const options = { mode: null, skipBuild: false, help: false, compareDir: "baseline", round: null, sections: null };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--help" || arg === "-h") options.help = true;
@@ -83,6 +83,9 @@ function parseArgs(argv) {
     else if (arg === "--list") options.mode = "list";
     else if (arg === "--self-test") options.mode = "self-test";
     else if (arg === "--review-tokens") options.mode = "review-tokens";
+    else if (arg === "--capture-showcase") options.mode = "capture-showcase";
+    else if (arg === "--round") options.round = argv[++index] ?? null;
+    else if (arg === "--sections") options.sections = argv[++index] ?? null;
     else if (arg === "--skip-build") options.skipBuild = true;
     else if (arg === "--against") options.compareDir = argv[++index] ?? "baseline";
     else throw new Error(`unknown argument: ${arg}`);
@@ -99,6 +102,9 @@ Commands:
   --list               List the DS-1 baseline capture matrix
   --self-test          Validate baseline manifest and route-guard abort/fail behavior
   --review-tokens      Verify computed --ds-* tokens, Portal/Toast inheritance and safe-area math
+  --capture-showcase   Capture isolated public-component showcase (C1) screenshots
+    --round <name>       Evidence round directory (default: c1)
+    --sections <a,b>     Comma-separated showcase sections (default: structure)
 
 Options:
   --skip-build         Reuse existing production/fixture builds under test-results/visual-auth
@@ -1132,6 +1138,137 @@ async function runSelfTest() {
 }
 
 
+
+async function captureShowcase({ round, sections }) {
+  if (!existsSync(path.join(root, "test-results/visual-auth/fixture-dist/visual.html"))) {
+    throw new Error("fixture build missing; run without --skip-build first");
+  }
+  const fixtureServer = await startStaticServer(
+    path.join(root, "test-results/visual-auth/fixture-dist"),
+    { spa: false },
+  );
+  const browser = await chromium.launch({
+    headless: true,
+    args: ["--disable-gpu", "--disable-partial-raster", "--force-color-profile=srgb"],
+  });
+  const outDir = path.join(evidenceRoot, round);
+  ensureDir(outDir);
+  const viewportNames = ["1440x900", "390x844", "320x568"];
+  const themes = ["light", "dark"];
+  const entries = [];
+  const failures = [];
+  try {
+    for (const section of sections) {
+      for (const viewportName of viewportNames) {
+        const viewport = VIEWPORTS[viewportName];
+        for (const theme of themes) {
+          const captureOnce = async () => {
+            const context = await browser.newContext({
+              ...themeContextOptions(theme, viewport),
+            });
+            await addDeterministicInitScript(
+              context,
+              initScriptPayload({
+                fixedTime: FIXED_TIME,
+                theme,
+                navState: null,
+                windowState: null,
+              }),
+            );
+            const page = await context.newPage();
+            const table = createMockRuleTable();
+            const { websockets } = await installGuards(context, page, {
+              origin: fixtureServer.url,
+              table,
+            });
+            try {
+              await page.goto(
+                `${fixtureServer.url}/visual.html?suite=v321&section=${section}`,
+                { waitUntil: "load" },
+              );
+              await page.locator('[data-visual-fixture="v321"]').waitFor({ state: "visible" });
+              await page.waitForFunction(
+                (resolved) => document.documentElement.dataset.theme === resolved,
+                theme,
+              );
+              await page.evaluate(() => document.fonts.ready);
+              await page.evaluate(
+                () =>
+                  new Promise((resolve) =>
+                    requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))),
+                  ),
+              );
+              const buffer = await page.screenshot({ fullPage: true, animations: "disabled" });
+              if (table.unexpected.length > 0 || websockets.length > 0) {
+                throw new Error(
+                  `unexpected network in showcase ${section}: ${JSON.stringify(table.unexpected)}`,
+                );
+              }
+              return { buffer, requests: table.calls };
+            } finally {
+              await context.close();
+            }
+          };
+          try {
+            const first = await captureOnce();
+            const second = await captureOnce();
+            const firstHash = sha256(first.buffer);
+            const secondHash = sha256(second.buffer);
+            if (firstHash !== secondHash) {
+              failures.push({ section, viewport: viewportName, theme, reason: "hash mismatch" });
+              continue;
+            }
+            const relative = path.posix.join(round, `${section}-${viewportName}-${theme}.png`);
+            writeFileSync(path.join(evidenceRoot, relative), first.buffer);
+            entries.push({
+              id: `c1-${section}-${viewportName}-${theme}`,
+              suite: "component-showcase",
+              section,
+              viewportName,
+              viewport,
+              theme,
+              resolvedTheme: theme,
+              path: relative,
+              sha256: firstHash,
+              passHashes: [firstHash, secondHash],
+              stable: true,
+              bytes: first.buffer.length,
+              fixture: "test-only production fixture build (visual.html?suite=v321)",
+              requestCounts: first.requests,
+            });
+          } catch (error) {
+            failures.push({ section, viewport: viewportName, theme, reason: String(error) });
+          }
+        }
+      }
+    }
+    const manifest = {
+      schema: 1,
+      round,
+      kind: "component-showcase",
+      generatedAt: new Date().toISOString(),
+      scriptVersion: SCRIPT_VERSION,
+      branch: gitOutput(["branch", "--show-current"]),
+      commit: gitOutput(["rev-parse", "HEAD"]),
+      environment: environmentInfo(browser),
+      sections,
+      states: entries,
+      failures,
+      conclusion: failures.length === 0 ? "stable" : "failed",
+    };
+    writeFileSync(path.join(outDir, "manifest.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    if (failures.length > 0) {
+      throw new Error(`showcase capture failed: ${JSON.stringify(failures)}`);
+    }
+    console.log(
+      `[visual] captured ${entries.length} showcase states into ${path.relative(root, outDir)}`,
+    );
+  } finally {
+    await browser.close();
+    await fixtureServer.close();
+  }
+}
+
 const TOKEN_EXPECTATIONS = {
   light: {
     "--ds-bg-page": "#f5f6f8",
@@ -1512,6 +1649,15 @@ async function main() {
     if (!options.skipBuild) buildTargets();
     ensureDir(scratchRoot);
     await verifyTokens();
+    return;
+  }
+  if (options.mode === "capture-showcase") {
+    if (!options.skipBuild) buildTargets();
+    ensureDir(scratchRoot);
+    await captureShowcase({
+      round: options.round ?? "c1",
+      sections: (options.sections ?? "structure").split(",").filter(Boolean),
+    });
     return;
   }
   if (options.mode === "list") {
