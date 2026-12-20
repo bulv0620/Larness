@@ -21,6 +21,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-20 | 153 WC-1 认证、订阅、资源与视觉基线 | 新增 AppShell 测试夹具与 5 项基线用例，记录明暗主题 3 宽度证据；`pnpm check` 通过，界面未变 | [153](specs/153-web-shell-continuity/wc-1-baseline.md) |
 | 2026-12-19 | 152 管理面支持跨主机 HTTPS 反代 | 候选 `10694b3` 独立复验通过，含 A9 来源冲突、Linux 容器与真实 Caddy、两套 E2E。已随 `0.9.0` 发布 | [152](specs/152-reverse-proxy/acceptance.md#第二轮独立复验) |
 | 2026-12-19 | 151 管理面两项配置与按域名使用 Passkey | macOS 独立验收通过。支持多域名独立启停，TUI 分开管理凭据与登录会话。生产 E2E 完整复跑通过，真实 iPhone 与跨设备同步未测 | [151](specs/151-access-config/acceptance.md#第三轮独立验收) |
 | 2026-12-17 | 150 本机 PM2 管理命令（PCLI-1） | 管理面关闭后可查看、停止、重启、跟踪日志和监控当前实例应用。整仓检查、构建与 macOS 双实例验证通过 | [150](specs/150-pm2-cli/tasks.md) |
