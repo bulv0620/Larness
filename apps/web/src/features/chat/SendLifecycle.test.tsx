@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
   transcribeAttachment: vi.fn(),
   archiveSession: vi.fn(),
   fetchAllEvents: vi.fn(),
+  getWebSearchSettings: vi.fn(),
 }));
 
 vi.mock("@/lib/env", () => ({ USE_MOCKS: false }));
@@ -213,8 +214,15 @@ function resetStores() {
   });
 }
 
+class SilentWebSocket {
+  addEventListener(): void {}
+  close(): void {}
+  send(): void {}
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubGlobal("WebSocket", SilentWebSocket);
   queryClient.clear();
   sessions.clear();
   resetStores();
@@ -263,11 +271,19 @@ beforeEach(() => {
     method: "ocr",
   }));
   api.fetchAllEvents.mockResolvedValue([]);
+  api.getWebSearchSettings.mockResolvedValue({
+    activeConnectionId: null,
+    maxResults: 5,
+    maxSearchesPerTurn: 6,
+    maxFetchesPerTurn: 4,
+    connections: [],
+  });
 });
 
 afterEach(() => {
   useTimelineStore.getState().disconnect();
   resetStores();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 

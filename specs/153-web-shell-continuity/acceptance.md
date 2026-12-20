@@ -132,3 +132,73 @@
 - 新增 E2E 均为真实 Server + 虚拟认证器 + Chromium，不代表真机输入法或移动端手势验证。
 - 视觉对照仅覆盖默认工作区 3 宽度 × 明暗主题；未覆盖这些纠错路径中的所有临时弹窗/文件编辑器态截图。
 - 草稿上下文为内存级设计（刷新后不恢复未发送正文/附件/转录/草稿审批选择），符合本切片“不承诺刷新后恢复本地未保存附件”的边界；未引入持久化格式。
+
+
+## 8. 第三轮独立审查纠错验收（WC-11）
+
+日期：2026-12-20 · 分支：`refactor/web-ui` · 基准：`95a74d3`（WC-10）· 本轮提交：WC-11a `75ff906`、WC-11b 本次提交。以上第 1～7 节保留前两轮验收原文，本节追加第三轮三个异步发送问题的失败复现、根因、状态模型、修复、测试与剩余边界。
+
+### 8.1 三个问题的失败测试复现与根因
+
+修复前先新增 `apps/web/src/features/chat/SendLifecycle.test.tsx` 的三个可控延迟复现用例，未改旧断言，首次运行 3/3 失败：
+
+1. **P1 首次发送期间输入丢失**
+   - 复现：临时草稿输入「第一条消息」并发送，`createSession` 用未决 Promise 挂起；期间清空并输入「下一条消息」；释放响应后导航到新会话。失败：`expect(textarea).toHaveValue("下一条消息")` 收到空值。
+   - 根因：`commitDraft()` 移除草稿身份后，`composerStore` 的导航订阅对旧草稿 ID 调用 `releaseBucket(draftId)`，把发送期间写入同一桶的新内容一并删除；`accepted` 又按旧文本值判断清理/保留，临时到正式的剩余草稿没有迁移步骤。
+2. **P2 切换会话后已发送内容重现**
+   - 复现：正式会话 A 输入「已经发送的内容」并发送，`createTurn` 挂起；切换项目 B；A 请求在后台成功；返回 A。失败：输入框仍为「已经发送的内容」。
+   - 根因：`Composer` 的 `accepted` 回调只在 `useNavigationStore.sessionId === 原 sessionId` 时清理文本，离开原页面后成功回调不再结算该桶草稿；清理逻辑依赖当前视图而非提交所属桶。
+3. **P3 组件重新挂载后重复发送**
+   - 复现：临时草稿发送中挂起 `createSession`；卸载 Composer、切换项目 B、返回草稿 A 并重新挂载；再次点击发送。失败：`createSession` 被调用 2 次（预期 1 次）。
+   - 根因：防重只存在组件内 `sendingRef = useRef(false)`，卸载重挂载即丢失；同时 `timelineStore.load()` 重新加载草稿时把 `turn` 重置为 `idle`，按钮与发送入口都重新放行；没有独立于组件生命周期的提交状态。
+
+### 8.2 最终发送状态模型
+
+- `apps/web/src/stores/composerStore.ts` 增加按草稿/会话桶隔离的状态：`textRevisions` / `trayRevisions`（文本与附件编辑版本）、`pendingSubmissions`（每桶最多一个未结算提交）与 `failedSubmissions`（每桶最近失败快照）。状态均在内存，不进入持久化，不新增依赖。
+- 原子操作：`beginSubmission()` 校验桶与目标、原子拒绝同桶重复提交并记录不可变快照（`submissionId`、`bucketId`、`draftId`、`projectId`、`idempotencyKey`、`submittedText`、`submittedDraftText`、`submittedRevision`、`submittedTrayRevision`、`submittedAttachmentKeys/files`、模型/思考/策略/Agent Profile/联网搜索/图片能力设置）；`acceptSubmission()` 按 `submissionId` 与来源桶只消费匹配版本的文本和快照附件键；`failSubmission()` 结算失败并生成可恢复快照；`migrateDraft()` / `acceptSubmission()` 迁移残余内容；`releaseSubmission()` 仅按 `submissionId` 释放匹配提交；另有 `recoverFailedSubmission()` 与 `dismissFailedSubmission()` 处理显式恢复/忽略；`releaseBucket()` 一并释放版本、提交与失败引用。
+- 实际发送入口 `timelineStore.send()` 统一调用 `beginSubmission()` 作为最终防重保护；`Composer` 的本地 `sendingBuckets`（按桶 + token）仅作交互辅助并允许不同会话并发发送；按钮禁用、附件按钮与托盘禁用依据桶级 `pendingSubmission`。
+
+### 8.3 草稿迁移与清理规则
+
+- 发送成功只消费本次快照：文本仅在该桶当前文本版本与原文仍等于提交快照时清空；用户发送后继续编辑、清空、或清空后输入相同文字都会改变版本，均保留当前输入，不被旧回调覆盖或恢复。
+- 附件按快照 `submittedAttachmentKeys` 从桶中删除，不按整桶清理；已消费附件不进入残余草稿、unmount/切桶后不重复上传或转录；迟到上传/转录结果仍按发起桶的 key 校验，已移除 key 不复活。
+- 临时草稿转正式会话时，`acceptSubmission()` 先把剩余文字和未消费附件迁移到新 `sessionId` 桶，再由 `commitDraft()` 切换活动视图并触发旧桶释放；当前位于其他项目/会话时不改动当前视图，剩余内容只归属新会话桶；失败快照未被本次提交解决时随残余归属迁移。发送期间沿用“禁止新增附件”的业务限制，按钮、文件选择、粘贴与拖入队列均被拦截；即使直接并发加入新托盘项，结算也只删除已提交的 key。
+
+### 8.4 请求防重与异步结算
+
+- `pendingSubmissions` 绑定原始草稿/会话桶，独立于 Composer 挂载和 `timelineStore.load()`；同一桶未结算前 `beginSubmission()` 返回空，`timelineStore.send()` 不发请求；不同桶可并发发送且互不锁死。旧请求的 accept/fail/finally 均校验 `submissionId`，迟到的失效响应不会清理或覆盖更新请求。
+- 请求成功、明确失败或显式释放后正确结算；`stop` 仍只作用于已接受的 Turn，不新增隐式排队。提交时记录 `idempotencyKey` 并传给 `createTurn()`；同一失败快照重试与“重试上一条”沿用同一键，保留服务端幂等语义。
+- `createSession` 没有服务端幂等键的网络不确定边界记录在 [遗留问题](../../docs/open-questions.md) Q-120；未扩展服务端接口、数据库或权限契约。
+
+### 8.5 发送失败与后续输入冲突
+
+- `failSubmission()` 保留未提交当前内容与仍存在的附件，不覆盖发送期间的新输入，不恢复用户主动删除/清空的文字或附件；统一时间线失败条目沿用既有错误反馈，后台/冲突失败在返回所属桶或存在新输入时显示桶级恢复条。
+- 内容版本变化时失败快照按桶保留，提供“恢复上一条 / 重试上一条 / 忽略”：当前草稿为空时“恢复上一条”显式恢复旧内容；存在新输入时只提供“重试上一条”，直接以原快照设置/附件重发且不覆盖当前新内容；失败快照中的附件键在移除托盘项、被新发送消费、忽略或释放桶时同步清理，避免不可达 File 引用残留或已删除附件重新出现。
+- 失败后再次明确发送（未改内容）沿用失败快照的 `createTurn` 幂等键；脚手架会话在首个 Turn 失败时继续归档，草稿身份、文字与附件保留供重试。
+
+### 8.6 新增测试与真实路径
+
+- 组件/状态回归：`apps/web/src/features/chat/SendLifecycle.test.tsx` 共 28 项，全部通过可控 Promise 延迟（不使用固定 sleep）覆盖：临时草稿成功清空/下一输入/清空/同文重输/切换项目迁移/创建与首轮失败重试/脚手架归档；正式会话 A→B→A 清理、B 编辑隔离、再次编辑保留、后台失败、双会话并发、主动清空、失效回调忽略；双击/连续 Enter/点击+Enter、卸载重挂载、切换项目返回、`timelineStore.load()` 与直接发送入口防重、实际调用次数与目标/正文/模型/策略/附件身份断言；附件共同发送、成功清理、发送中限制与并发托盘项保留、失败恢复、项目切换迟到上传/转录、移除不复活、释放引用；显式恢复、失败重试与旧 `submissionId` 结算隔离。
+- 测试使用真实 `startDraft`、`selectSession`、`commitDraft`（由发送成功触发）、`timelineStore.load()`、实际 `Composer` 挂载/卸载与用户输入/点击/Enter 交互；未直接构造预期最终 Store 状态或手动恢复旧草稿 ID。
+- 真实 Server E2E：新增 `e2e-auth/send-continuity.spec.ts` 2 项，用 Playwright 路由门控真实 `POST /api/sessions` / `POST /api/sessions/:id/turns` 响应：① 草稿延迟发送期间编辑并切换项目再返回，按钮禁用、只发起一次创建，成功后下一草稿保留且服务端事件只有首条用户消息；② 正式会话延迟发送时切项目 B 编辑，A 在后台成功后返回 A 输入为空、B 草稿保留。两项均通过且随 Auth/Prod 套件运行。
+
+### 8.7 第三轮完整门禁与验收结果
+
+| 检查 | 结果 |
+|---|---|
+| `pnpm check` | 通过：biome + typecheck；Web 82 文件 / 619 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 229 文件 / 1383 通过 / 15 跳过 |
+| `pnpm build` | 通过（既有 chunk 体积提示） |
+| `pnpm test:e2e` | 28/28 通过 |
+| `pnpm test:e2e:auth` | 27/27 通过（既有 25 项 + `send-continuity` 2 项） |
+| `pnpm test:e2e:prod` | 27/27 通过 |
+| 视觉对照 | `evidence/round3-*.png` 与第一轮 `evidence/base-*.png` 在 390×844、1024×768、1440×900 × 明/暗主题 6 组 Pillow 逐像素 0 差异（`bbox=None`、`changed_pixels=0`） |
+| 回退演练 | 临时 worktree 对 WC-11a 提交 `95a74d3..75ff906` 执行 `git revert --no-edit` 退出码 0，`git diff --quiet 95a74d3` 退出码 0；无服务端/数据库/持久化变更，无需清理用户数据 |
+
+过程记录：首次完整 Auth E2E 在既有 `terminals.spec.ts` M2-9 第 7 个终端重命名可见性超时（26/27），单独复跑该用例通过，第二次完整 Auth 27/27；首次 Prod E2E 在既有 `m1.spec.ts` 首个 `list` 最终答复可见性超时（26/27），单独复跑该用例通过，第二次完整 Prod 27/27。两次均未改旧断言，按既有 E2E 时序抖动记录。新增测试未删除或放宽任何旧断言。
+
+### 8.8 第三轮边界与未验证
+
+- `createSession` 无服务端幂等键（Q-120）：网络超时/响应丢失无法确认服务端是否已创建会话，前端单桶防重与明确失败重试已覆盖，但极端不确定下仍可能产生第二个会话；按任务要求未扩展后端契约。
+- 首条 Turn 被服务端接受前的创建过程没有取消接口；“明确取消”沿用现有停止执行仅取消已接受 Turn 的边界，提交在成功、失败或释放路径结算。界面只在失败/冲突时增加桶级恢复条，默认工作区视觉对照未覆盖该异常态截图。
+- 延续前两轮未验证项：真实 iPhone Safari / Android Chrome 动态视口、安全区、软键盘、IME 候选、后台恢复；Firefox/Safari 桌面、读屏、缩放/高对比度；Windows/Linux 浏览器 E2E；真实 Provider 长任务。
+- 本轮未改动服务端、数据库、WS、配置、依赖或持久化格式；`main` 未改动、未推送远端、未进入阶段 1。

@@ -67,6 +67,7 @@
 | Q-117 | `docs/contracts/rest-api.md` 的 `GET /api/system/info` 有文档但代码里没有该路由？ | 135 新增 `/api/system/host` 时发现该漂移：契约仍描述 `version` / `node` / `platform` / `arch` / `dataDir` / `initializedAt` / `uptimeMs`，`apps/server/src` 无 `system/info` 路由 | 待定：要么删除该契约段，要么按契约补实现（会新增指纹面，需评估） | [135 tasks](../specs/135-server-host-label/tasks.md)、[rest-api](contracts/rest-api.md) |
 | Q-118 | 优雅关闭完成后仍有第三方句柄让 Node 事件循环存活，具体来源未定位（PDF / canvas / 原生 worker？） | 136 以入口显式退出兜底；147 再对锁已释放后的残余 PID 自动强制终止；后续复现时用 inspector / `process.getActiveResourcesInfo()` 定位，不阻塞当前发布 | 退出可靠性、残留进程 | [136 spec](../specs/136-shutdown-exit/spec.md#13-开放问题)、[147 spec](../specs/147-stop-residual-process/spec.md#13-开放问题) |
 | Q-119 | Passkey 注册名是否提供自定义 / 重命名入口？同一实例的多条凭据（同实例两个浏览器）如何区分？ | [151](../specs/151-access-config/spec.md) 在 146 基础上增加域名标记，同一实例同一域名的多枚凭据仍用相同派生名。不提供 TUI / Web 改名，也不限制 `authentication/options` 的 `allowCredentials`（公开端点，填入本实例凭据会暴露凭据 ID 与数量） | 可读性、凭据 ID 暴露面 | [146 spec §13](../specs/146-passkey-instance-identity/spec.md#13-开放问题) |
+| Q-120 | 153 WC-11 的创建会话（`createSession`）没有服务端幂等键：网络超时或响应丢失时，前端无法确认服务端是否已创建会话，显式重试可能再创建一个会话。 | 前端已用按桶的 `pendingSubmissions` 原子防重、失败后归档已创建的脚手架会话，并在同一失败快照重试时沿用 `createTurn` 幂等键；未扩展后端契约。若需要强保证，需为创建会话新增幂等键或客户端标记。 | 极端网络不确定下的重复会话风险 | [153 acceptance](../specs/153-web-shell-continuity/acceptance.md#8-第三轮独立审查纠错验收wc-11) |
 
 
 ## 已解决

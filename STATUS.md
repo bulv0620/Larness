@@ -6,11 +6,11 @@
 
 ## 当前进行中
 
-- **153 WC-11b（分支 `refactor/web-ui`，2026-12-20 开始）**：第三轮完整回归与验收。计划改动：真实 Server 延迟发送/切换 E2E、完整门禁、视觉与回退核对、追加第三轮验收记录与边界登记（`createSession` 无服务端幂等键）。
+当前无正在实施的任务。
 
 ## 已就绪
 
-[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 及第三轮 WC-11a 已完成，等待独立审查与 WC-11b 完整验收，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
+[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
 ## 阻塞与待确认
 
@@ -21,6 +21,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-20 | 153 WC-11b 第三轮完整验收 | `pnpm check`（Web 82 文件 / 619 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build`、Mock E2E 28/28、Auth E2E 27/27、Prod E2E 27/27 通过；新增真实 Server 延迟发送/切换 E2E 2 项；视觉 3 宽度×明暗主题逐像素 0 差异；回退 WC-11a 精确回到 `95a74d3`；第三轮记录已追加并保留前两轮原文；`createSession` 无服务端幂等键边界登记 Q-120 | [153](specs/153-web-shell-continuity/acceptance.md#8-第三轮独立审查纠错验收wc-11) |
 | 2026-12-20 | 153 WC-11a 异步发送与草稿生命周期一致性 | 新增按草稿/会话桶的发送状态与原子操作；修复首次发送编辑丢失、切换会话已发送内容重现、重挂载重复发送；28 项发送生命周期回归通过，`pnpm check`（Web 82 文件 / 619 项、Agent 80+1 跳过、Server 1383+15 跳过）通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-10 第二轮完整验收 | `pnpm check`（Web 81 文件 / 591 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build`、Mock E2E 28/28、Auth E2E 25/25、Prod E2E 25/25 通过；视觉 3 宽度×明暗主题逐像素 0 差异；回退 WC-7～WC-9 精确回到第一轮 `5090c6f`；第二轮记录已追加并保留第一轮原文 | [153](specs/153-web-shell-continuity/acceptance.md#7-第二轮独立审查纠错验收wc-7wc-10) |
 | 2026-12-20 | 153 WC-9 隐藏页面快捷键作用域统一 | 新增 `interactionScope` 统一判断隐藏/inert/aria-hidden/模态/已消费事件；文件保存、文件粘贴/拖放、附件预览与侧栏菜单监听按作用域收敛；16 项新增交互用例通过，`pnpm check` 通过（web 591 项） | [153](specs/153-web-shell-continuity/tasks.md) |
@@ -30,8 +31,6 @@
 | 2026-12-20 | 153 WC-5 终端缓存与快捷键归属 | `TerminalScreenProvider` 提升到 `WorkspaceRuntime`，隐藏/展示切换/恢复保留屏幕，显式关闭只终止目标一次；快捷键与指针监听在隐藏呈现不消费；新增用例与 TerminalClose/Entry 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-4 文件监听与视窗分离 | `FileLifecycle` 提升到 `WorkspaceRuntime` 只挂一次，展示子树替换保持监听；保存失败/取消关闭/同作用域名独立监听/保存冲突用例通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-3 输入上下文保护 | 附件托盘、转录归属与草稿审批策略提升到会话内存边界；空会话按项目分桶、迟到完成校验归属、双击发送锁；6 项新增连续性用例与 Composer/ConversationDrop 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
-| 2026-12-20 | 153 WC-2 会话订阅边界 | 提取 `WorkspaceRuntime` 稳定运行层，展示子树替换不重连；`disconnect` 作废在途 load；A1/A3/A4 与 StrictMode 6 项新增用例及 timelineSequenceGap/Approval 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
-| 2026-12-20 | 153 WC-1 认证、订阅、资源与视觉基线 | 新增 AppShell 测试夹具与 5 项基线用例，记录明暗主题 3 宽度证据；`pnpm check` 通过，界面未变 | [153](specs/153-web-shell-continuity/wc-1-baseline.md) |
 > 更早的收口记录（含 152、151、150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
 
 ## 环境与验证基线
