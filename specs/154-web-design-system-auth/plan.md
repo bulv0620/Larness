@@ -1,7 +1,7 @@
 # 154 实施计划：渐进式设计系统与认证页面
 
 > 对应规格：[spec.md](spec.md)。本文件只说明“怎么做”，不改变需求；状态映射、安全约束、组件规格与人工审批范围以 spec 为准。<br>
-> 日期：2026-12-20（独立审查意见修订）· 规格状态：**draft** · Q1–Q13 及新增待确认事项均**待人类确认**，以下推荐技术方案可在确认后实施；所有 DS 任务保持 `todo`。<br>
+> 日期：2026-12-20（项目负责人确认 Q1–Q15 后启动）· 规格状态：**ready** · Q1–Q15 已于 2026-12-20 确认，以下技术方案按确认结果实施；全部 DS 任务初始保持 `todo`。<br>
 > 视觉基准：[V3.2.1](../../docs/prototypes/ui-redesign/v3.2.1/design-freeze.md)；变量映射：[token-mapping.md](token-mapping.md)；组件审计：[component-inventory.md](component-inventory.md)；视觉验收：[visual-acceptance.md](visual-acceptance.md)。
 
 ## 1. 技术方案
@@ -11,7 +11,7 @@
 在**不改旧变量值、不改旧共享组件默认外观、不改认证协议、不破坏阶段 0 连续性**的前提下，分三层落地阶段 1：
 
 1. **Token 层（DS-2）**：在 `apps/web/src/styles/design-tokens.css` 新增 `--ds-*` 语义变量，浅色在 `:root`、深色在 `:root[data-theme="dark"]`，与 V3.2.1 实际 CSS/计算值一致；`global.css` 通过 Tailwind v4 `@theme inline` 追加 `--color-ds-*`、`--radius-ds-*`、`--font-ds*`、`--shadow-ds-*` 映射与少量 `ds-` 前缀 utility（`.ds-focus-ring` 等）。旧 `tokens.css`、旧 `@theme inline` 映射、旧 base/style 规则**一行不改**。`ThemeProvider` 逻辑不改，不增加存储键或第二套主题状态；新组件只读 `--ds-*`，因此 `html[data-theme]` 切换同时覆盖普通 DOM、Radix Portal 与 body 级 Toast。
-   - **可访问性候选值**：`--ds-text-tertiary` 的冻结原型值在浅色不达 4.5、深色 selected 4.16；`--ds-border-control` 不达交互识别 3:1。按 [token-mapping.md §2](token-mapping.md#2-对比度审计方法阈值与适用对象p1-02-修订) 保留原型原始值记录，建议正式候选 `--ds-text-tertiary`：`#656A74`/`#949AA5`（或仅非文字装饰用原值、文字改用 secondary）与独立 `--ds-border-interactive`：`#838B98`/`rgba(255,255,255,.34)`；两者均为**待人类确认 Q14 的候选值**，未确认前不在实现中冒称达标，亦不修改冻结原型或旧页面 token。分割线保持原型浅灰装饰，不强制 3:1。
+   - **可访问性候选值**：`--ds-text-tertiary` 的冻结原型值在浅色不达 4.5、深色 selected 4.16；`--ds-border-control` 不达交互识别 3:1。按 [token-mapping.md §2](token-mapping.md#2-对比度审计方法阈值与适用对象p1-02-修订) 保留原型原始值记录，建议正式候选 `--ds-text-tertiary`：`#656A74`/`#949AA5`（或仅非文字装饰用原值、文字改用 secondary）与独立 `--ds-border-interactive`：`#838B98`/`rgba(255,255,255,.34)`；两者均为**Q14 已确认采用的正式值**，未确认前不在实现中冒称达标，亦不修改冻结原型或旧页面 token。分割线保持原型浅灰装饰，不强制 3:1。
 2. **组件层（DS-3a/3b/4/5a/5b）**：保留现有导出与默认 legacy 外观；为被现有页面消费的共享组件增加显式 `appearance?: "legacy" | "v321"`（默认 `legacy`）和必要的尺寸/variant/loading/错误 props；新增 `Switch`、`Radio`、`LoadingIndicator`、`Field/FieldError`、`BottomSheet`、页面结构与分组组件。新组件直接按 `--ds-*` 与 spec §10 实现，不读业务 store、不发请求、不导入 `@/` 别名。**DS-5 拆分为 DS-5a（页面结构与列表体系）与 DS-5b（图标、状态与反馈结构）**，均保留可验证近期使用场景，不预设复杂配置框架。
 3. **认证页面（DS-6/DS-7）**：保留 `HomeRoute`/`useAuth`/`useSessionMonitor`/`AuthScreen` 全部业务状态机、API 调用、存储、防重与错误映射；把 `AuthScreen` 的 JSX 拆成 Auth 页面壳与按阶段渲染的呈现组件，使用 V3.2.1 居中开放块、Logo、主/次按钮、帮助折叠、输入/字段错误/状态面板/Toast v321。配对码错误的 `CODE_INVALID` 由全局 Toast 改为输入下方 `FieldError`（保留文案与输入内容），其余操作错误（如 `RATE_LIMITED`）继续走统一 Toast。保留所有 `data-stage`/`data-auth-stage`/`data-request-id`/`#pair-code`/可访问名称。
 
@@ -32,7 +32,7 @@
   --color-ds-ink-disabled: var(--ds-text-disabled);
   --color-ds-divider: var(--ds-divider);
   --color-ds-control: var(--ds-border-control);
-  --color-ds-interactive: var(--ds-border-interactive); /* 候选待确认 Q14 */
+  --color-ds-interactive: var(--ds-border-interactive); /* Q14 已确认（浅 #838B98 / 深 rgba(255,255,255,.34)） */
   --color-ds-focus: var(--ds-focus-ring);
   --color-ds-action: var(--ds-action-primary);
   --color-ds-action-hover: var(--ds-action-primary-hover);
@@ -90,7 +90,7 @@
 4. **已登录后的后台 bootstrap 刷新暂时性网络错误/5xx**：同 3，不得因 `bootstrap.isError` 卸载工作区；仅在没有可用 `bootstrap.data` 的首次加载失败时显示全屏服务错误页。需调整 `HomeRoute` 以区分初始/背景失败（具体实现由 DS-6/7 呈现改造按确认设计完成）。
 5. **明确 `UNAUTHENTICATED`/401、会话正式失效、凭据撤销、来源禁用/权限失效**：安全失效优先于连续性：立即清理私有工作区/监听/查询，按最新服务端结果确定认证入口（见 P1-04）；不自动重放业务写操作。
 6. **网络恢复**：重新查询真实 session/bootstrap 状态，根据正式结果决定继续工作或退出；不自动重放有副作用的业务写操作；不把私有草稿/附件/凭据持久化到 URL/日志/未经批准存储。bootstrap 无固定轮询，恢复时需有明确重验机制（如 `online`/重试/既有失效路径；具体实现保持最小，不扩展工作区）。
-7. **检查与验收**：按 spec §11.1 区分当前行为/阶段 1 拟调整/人类待确认；DS-6/7/8 写组件/E2E 测试：首次 bootstrap 失败、首次 session 失败重试、已登录后台 session/bootstrap 临时失败不卸载、草稿附件文件编辑资源生命周期符合 153、网络恢复复验、明确未授权清理、不重复请求/订阅/不自动重放写操作、现有 AppShell 连续性与权限测试不被削弱。
+7. **检查与验收**：按 spec §11.1 区分当前行为与已确认的阶段 1 调整（Q7/Q15）；DS-6/7/8 写组件/E2E 测试：首次 bootstrap 失败、首次 session 失败重试、已登录后台 session/bootstrap 临时失败不卸载、草稿附件文件编辑资源生命周期符合 153、网络恢复复验、明确未授权清理、不重复请求/订阅/不自动重放写操作、现有 AppShell 连续性与权限测试不被削弱。
 
 ### 1.5 认证页面呈现拆分
 
@@ -130,7 +130,7 @@ features/auth/
   - 采集几何/对比度/ARIA/触控/缩放/安全区模拟，按 token-mapping §2 分类阈值（含半透明合成/多状态）；输出 manifest/geometry 报告到 `specs/154-web-design-system-auth/evidence/...`；DS-1 必采清单全部项目缺一阻塞（见 visual-acceptance §7.1），与 M4 回归范围一一对应。
   - 组件隔离视觉展示仅测试/本地验收环境，不进生产构建/路由/依赖（见 visual-acceptance §6）。
 - 新增 `e2e-auth/auth-layout.spec.ts`（真实 Server + 虚拟认证器）与双来源测试（按 §1.6）；保留 `auth.spec.ts` 主流程与 `startup.spec.ts`，新增连续性断言（见 §1.4）。
-- **阶段独立审查节点（建议，待人类确认）**：Review 1（DS-2 后）、Review 2（DS-3a/3b/4/5a/5b 完成后，DS-5b 节点）、Review 3（DS-6 后）、Review 4（DS-8 后）；技术依赖与人工审查节点分开，审查通过前不进入相应后续任务（规则详情见 spec.md）。
+- **执行与验收**：启动前一次确认 Q1–Q15 并将规格转为 `ready`。启动后逐项执行，每项单独验证、提交。Review 1–3 由执行者检查实际渲染、测试结果和回归证据，记录结论，修复并复验通过后直接继续，无需等待人工回复。Review 4 在 DS-8 工程验证结束后集中提交人工签核。
 
 ## 2. 备选方案与取舍
 
@@ -138,7 +138,7 @@ features/auth/
 |---|---|---|---|
 | A. 直接全局替换旧 `tokens.css` 为 V3.2.1 颜色/尺寸并统一升级共享组件默认样式 | 代码集中、最终统一快 | 立即改变 53 个旧调用文件与未迁移页面：旧工作区/工具栏/弹窗尺寸/主题/审批 E2E 全部受影响；违反旧页面基线 | **拒绝**；不满足渐进迁移 |
 | B. 新建第二套 `packages/ui-v321` 组件库，旧库不动 | 零旧页面风险 | 长期两套完整组件库、重复可访问性/焦点/弹窗维护；违背不要长期双库 | **拒绝**；只允许组件内临时 legacy 分支，不复制库 |
-| C. `--ds-*` 独立 token 命名空间 + 旧变量原值保留 + 共享组件显式 `appearance="v321"` opt-in + 新组件直接 V3.2.1 + 阶段 6 清理 legacy | 旧页面零像素污染；Portal/单主题正确；新页面立即用统一组件；退出一致；可逐任务回退 | 过渡期共享组件内部有 legacy/v321 class 分支，需测试与阶段 6 清理纪律；新增变量名较长 | **采用（推荐，待人类确认 Q1/Q2/Q11）** |
+| C. `--ds-*` 独立 token 命名空间 + 旧变量原值保留 + 共享组件显式 `appearance="v321"` opt-in + 新组件直接 V3.2.1 + 阶段 6 清理 legacy | 旧页面零像素污染；Portal/单主题正确；新页面立即用统一组件；退出一致；可逐任务回退 | 过渡期共享组件内部有 legacy/v321 class 分支，需测试与阶段 6 清理纪律；新增变量名较长 | **采用（Q1/Q2/Q11 已于 2026-12-20 确认）** |
 | D. 仅页面 CSS 作用域覆盖旧组件，不新增 token/外观 props | 初期旧页面不动 | Portal/Dialog/Toast 逃出作用域导致主题失效；逐页覆盖/`!important` 失控；无法复用 | **拒绝** |
 | E. 把原型 `js/app.js`/`data.js`/模拟脚本适配进正式应用 | 原型视觉/交互复用快 | 引入模拟认证/假数据/固定时钟/工具参数，违反 contract/constitution | **拒绝** |
 | F. 新增 Radix Select 依赖、另建 AlertDialog 组件 | API 名字直观 | 重复 FormSelect/ConfirmDialog 行为、增加依赖与双维护；现有能力缺口可按 Q3 核实记录 | **拒绝新增平行实现**；Q3 若发现真实能力缺口另记差异/决策 |
@@ -174,7 +174,7 @@ features/auth/
   apps/web/src/features/auth/AuthFrame.tsx、AccessNotice.tsx（新壳呈现；accessNoticeFor 不改）
   apps/web/src/features/auth/auth.test.tsx（仅布局类/焦点顺序断言有记录更新 + 新增状态断言）
   apps/web/src/app/ThemeProvider.test.tsx（新增 token/主题解析断言，逻辑不改）
-  specs/README.md、specs/ROADMAP.md、STATUS.md（实施任务收口时更新实际状态；本轮同步 draft 修订状态）
+  specs/README.md、specs/ROADMAP.md、STATUS.md（实施任务收口时更新实际状态）
   （测试期辅助脚本按 DS-8 需求仅改测试脚本/夹具，不改服务端权限、生产配置、契约）
 
 删除：
@@ -194,7 +194,7 @@ features/auth/
 9. **DS-7 注册、配对与异常状态重构**：R1–R9、A1–A4（最终四类异常壳）、S-18/S-19/S-20/S-24/S-26/S-27/S-28、凭据撤销/L1-R1 分支（P1-04）等注册/配对/恢复/访问提示/异常视图与配对码 FieldError；保留全部安全/调用次数/无自动注册断言；补状态/撤销/来源边界组件测试；旧页面基线保持。
 10. **DS-8 完整视觉、交互、认证、安全、兼容性及回归验收**：完整门禁/构建/三套 E2E；真实 Server 布局/键盘断言；**L3+L4 真实双来源与撤销矩阵**；M1–M4/C1 截图/几何/对比度/旧基线 production build；人工并排评审签核（Review 4）；回退演练；写 `acceptance.md` 更新状态；登记未验证项/环境阻塞。
 
-每个任务先写失败测试/先采基线，再实现，单独提交；任务未完成不开始下一任务；人工审查节点规则待人类确认后执行。
+每项先采基线或编写失败测试，再实现、验收、独立提交。Review 1–3 自检通过后继续，Review 4 集中人工签核。
 
 ## 5. 数据与迁移
 
@@ -256,8 +256,8 @@ node scripts/visual-auth.mjs --state all --viewport all --theme all --compare-ba
 
 ## 9. 未决事项与阶段审查节点
 
-- 需人类确认 Q1–Q13 及新增 Q14（可访问性候选颜色）、Q15（临时连接异常 UI 呈现，如需要）见 [spec.md §15](spec.md#15-开放问题与需人类确认的决策)；所有推荐方案均标注**待人类确认**，最终决定/确认人/日期留空。若推荐方案被拒绝，先更新 spec/开放问题再实施，不自行替代/扩大范围。
-- 阶段独立审查节点（建议，执行规则待人类确认）：
+- Q1–Q15 已于 2026-12-20 由项目负责人统一确认（见 [spec.md §15](spec.md#15-开放问题与需人类确认的决策)）；按确认方案实施，若实施中需偏离确认范围先记录并请人类确认，不自行替代/扩大范围。
+- 阶段自检与最终人工签核：
   1. **Review 1（DS-2 完成后）**：设计变量完整性/原型映射/新旧隔离/旧页面无污染/深浅与系统一致/Portal 主题/可访问性处理（Q14）/字体间距圆角阴影层级动效安全区/旧页面基线；通过后再进入公共组件大规模建设。
   2. **Review 2（DS-5b 完成后，即 DS-3a/3b/4/5a/5b 全部完成）**：通过隔离组件视觉展示检查设计语言统一、字号字重协调、密度轻量、间距圆角阴影克制、操作层级、无冗余卡片/描边/分割线/色块/控制台装饰、Apple × Codex 冻结方向、移动触控、可支撑后续设置/自动化/运维表达、无重复组件/过度抽象/旧样式污染；以 V3.2.1 为最终视觉依据，不重新发明风格；通过后再开始 DS-6 真实登录大规模接入。
   3. **Review 3（DS-6 完成后）**：正式登录 vs 冻结原型并排、Logo/标题/域名/按钮/帮助层级比例、视觉重心、主次大小交互、320–桌面适配、深色/跟随系统、加载/取消/失败/重试、服务不可用与 session 临时失败行为（Q7）、工作区连续性回归、认证流程未被原型替换；通过后再 DS-7。

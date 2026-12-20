@@ -149,7 +149,7 @@
 - [151 管理面只配 host 和 port，按域名使用 Passkey](151-access-config/spec.md)（done）
 - [152 管理面支持跨主机 HTTPS 反代](152-reverse-proxy/spec.md)（done）
 - [153 Web 页面切换时保持会话与资源连续](153-web-shell-continuity/spec.md)（done）
-- [154 Web 重构阶段 1：设计系统、公共组件与认证页面](154-web-design-system-auth/spec.md)（draft）
+- [154 Web 重构阶段 1：设计系统、公共组件与认证页面](154-web-design-system-auth/spec.md)（ready）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 

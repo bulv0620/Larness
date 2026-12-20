@@ -3,7 +3,7 @@
 > 日期：2026-12-20（独立审查意见修订）· 分支：`refactor/web-ui` · 阶段 0 基准提交：`0f6c0d2` · 规格基准提交：`3e500b4` · 对应规格：[spec.md](spec.md)<br>
 > 审计范围：`packages/ui/src/`、`apps/web/src/styles/`、`apps/web/src/app/ThemeProvider.tsx`、`apps/web/src/components/common/`、`apps/web/src/components/layout/`、`apps/web/src/features/auth/`，以及这些组件的实际调用方、相关测试与 V3.2.1 冻结原型。<br>
 > 方法：逐文件阅读实现与调用点（非按文件名推断）；用 `rg` 统计 `@larness/ui` 非测试 `.ts/.tsx` 调用文件/组件标识符（统计口径：以 `0f6c0d2` 工作树、`apps/web/src` 下非 `*.test.*` 文件为范围，按 import 后标识符出现位置计数，手工排除组件自身与测试；规划提交不改业务源码）；阅读 Tailwind v4 `@theme inline`、现有 token、组件测试与 `e2e-auth`；用 Chromium 实时读取 V3.2.1 登录页计算样式（390×844 与 1440×900，浅色/深色）。<br>
-> 边界：V3.2.1 只作为视觉/交互基准；不搬运原型 `js/app.js`、`data.js` 或模拟逻辑；本文件不修改任何业务代码；本轮仅事实校正与审查意见同步，不改变 draft 规格意图。
+> 边界：V3.2.1 只作为视觉/交互基准；不搬运原型 `js/app.js`、`data.js` 或模拟逻辑；本文件不修改任何业务代码；仅记录事实审计与已确认的规格范围。
 
 ## 1. 审计结论摘要
 
@@ -11,11 +11,11 @@
 2. **共享组件存在大量旧页面消费者**：`Button` 17 个业务文件、`Input` 14 个、`ErrorMessage` 26 个、`ConfirmDialog` 10 个、`Dialog` 12 个；其中按钮/输入框默认尺寸仅 28–32px，供旧工具栏与弹窗使用。直接修改默认样式会改变未迁移页面布局，甚至造成工具栏溢出。
 3. **缺少阶段 1 需要的公共能力**：`@larness/ui` 当前没有 `Switch`、`Radio`、`LoadingIndicator`、`Field/FieldError`、`BottomSheet`、页面标题/分组列表/行组件、语义化 `StatusIndicator`/`ErrorState` 等；现有 `EmptyState`、`InlineCode` 在 `apps/web/src/components/common/` 中**没有业务调用方**。
 4. **主题机制可原样复用**：`ThemeProvider` 已实现 `light | dark | system`、持久化键 `larness.theme`、`document.documentElement.dataset.theme` 与 `colorScheme`；新增 token 继续由 `[data-theme="dark"]` 切换即可，不需要第二套主题状态。注意现有 Tailwind `dark:` 工具类默认走 `prefers-color-scheme`，**新组件不得依赖 `dark:` 类**，应只使用语义变量。
-5. **推荐兼容策略（独立审查推荐，待人类确认 Q1/Q2/Q11）**：新增独立命名空间语义变量（`--ds-*`）与 Tailwind 映射，**不改旧变量值**；已有共享组件通过**默认保持 legacy 的显式变体**（如 `appearance="v321"` 或经审查等效 variant/size）渐进升级；新组件直接使用 V3.2.1 规范；所有新 token 定义在 `:root`，保证 Radix Portal（Dialog/Dropdown/Tooltip/Toast）继承正确主题；阶段 6 清理旧变量/legacy 分支。详细方案见 [spec.md §10](spec.md#10-公共组件边界与规格) 与 [plan.md](plan.md)。DS-5 按独立审查 P2-03 建议拆分为 DS-5a（页面结构与列表体系）与 DS-5b（图标/状态/反馈结构），待人类确认。
+5. **兼容策略（Q1/Q2/Q11 已于 2026-12-20 确认）**：新增独立命名空间语义变量（`--ds-*`）与 Tailwind 映射，**不改旧变量值**；已有共享组件通过**默认保持 legacy 的显式变体**（如 `appearance="v321"` 或经审查等效 variant/size）渐进升级；新组件直接使用 V3.2.1 规范；所有新 token 定义在 `:root`，保证 Radix Portal（Dialog/Dropdown/Tooltip/Toast）继承正确主题；阶段 6 清理旧变量/legacy 分支。详细方案见 [spec.md §10](spec.md#10-公共组件边界与规格) 与 [plan.md](plan.md)。DS-5 已按 P2-03 拆分为 DS-5a（页面结构与列表体系）与 DS-5b（图标/状态/反馈结构），于 2026-12-20 确认。
 6. **认证页面必须保留现有状态机与协议，并明确纠正三个当前审计点（P1-01/P1-03/P1-04）**：`HomeRoute.tsx`、`AuthScreen.tsx`、`useAuth.ts`、`useSessionMonitor.ts` 已覆盖访问提示、来源/RP 判定、显式配对申请、等待本机批准、配对码兑换、enrollment、Passkey 创建/登录、失败/取消/重试等正式状态；原型登录页只是两个模拟按钮，不能替代这些状态，重构只改呈现层并保留 `data-stage`/`data-auth-stage`/`data-request-id`、关键可访问名称与全部网络/安全行为。**但当前实现存在需在阶段 1 按确认方案修正的真实边界：**
-   - `HomeRoute.tsx` 当前 `if (bootstrap.isError || !bootstrap.data)` 在已登录后台 bootstrap refetch 失败时即使有缓存 `data` 也会返回 `AuthErrorState` 卸载工作区；首次 session 查询非 401 失败（`data undefined`、`isError`）会落入 `AuthScreen` 误导为未登录；已登录后台 session 失败时 TanStack Query 保留 `data`、当前不会因此卸载但无专门反馈。阶段 1 拟按 Q7/Q15 区分首次 bootstrap/session 失败（安全错误页+重试）与已登录后台临时失败（不卸载工作区、保 153 状态、具体反馈待确认），明确 401/UNAUTHENTICATED/撤销/来源禁用立即清理；不得统一用 `session.isError` 卸载所有工作区（详见 spec §11.1）。
+   - `HomeRoute.tsx` 当前 `if (bootstrap.isError || !bootstrap.data)` 在已登录后台 bootstrap refetch 失败时即使有缓存 `data` 也会返回 `AuthErrorState` 卸载工作区；首次 session 查询非 401 失败（`data undefined`、`isError`）会落入 `AuthScreen` 误导为未登录；已登录后台 session 失败时 TanStack Query 保留 `data`、当前不会因此卸载但无专门反馈。阶段 1 按已确认 Q7/Q15 区分首次 bootstrap/session 失败（安全错误页+重试）与已登录后台临时失败（不卸载工作区、保 153 状态、具体反馈待确认），明确 401/UNAUTHENTICATED/撤销/来源禁用立即清理；不得统一用 `session.isError` 卸载所有工作区（详见 spec §11.1）。
    - `AuthScreen.tsx` 当前仅按当前入口 `passkeyEnabled/passkeyRegistered/originMatches` 判定，未涉及双来源真实验证；现有 `e2e-auth/auth.spec.ts` 只覆盖 localhost 空 RP 注册/登录/撤销最后一枚 → 注册主操作。**真实凭据撤销不等于 RP 无凭据**：服务端 `bootstrap.ts` 的 `passkeyRegistered = listActiveCredentialsByRpId(runtime.rpId).length > 0`，同 RP 其他有效凭据仍在时应回到登录主操作；仅最后一枚被撤销才回到注册主操作（P1-04）。阶段 1 需按最新 bootstrap 区分同 RP 仍有效/最后凭据/来源禁用/候选/状态未定，不推测数量/不显示其他设备或来源详情；双来源 L3+L4 矩阵为 DS-8 门禁（P1-03）。
-   - `useAuth.ts`/`useSessionMonitor.ts` 当前 30s session refetch、WS close 后 invalidate session/bootstrap 等行为是真实背景；重构保留其协议/缓存/失效逻辑，新增错误区分/恢复重验仅在人类确认 Q7/Q15 后按最小范围调整并测试。
+   - `useAuth.ts`/`useSessionMonitor.ts` 当前 30s session refetch、WS close 后 invalidate session/bootstrap 等行为是真实背景；重构保留其协议/缓存/失效逻辑，新增错误区分/恢复重验按已确认 Q7/Q15 的最小范围调整并测试。
 
 ## 2. `@larness/ui` 现有组件清单
 
@@ -102,12 +102,12 @@
 ## 6. 阶段 1 组件边界决策
 
 1. **已有共享原语不复制第二套库**：`Button`、`IconButton`、`Input`、`Textarea`、`Checkbox`、`FormSelect`、`DropdownMenu` 家族、`Tooltip/Hint`、`Tabs`、`Kbd`、`Toast/ErrorMessage`、`Dialog` 家族、`ConfirmDialog` 继续位于 `@larness/ui`，通过显式 V3.2.1 外观/变体升级；默认保持 legacy，直到各业务模块迁移完成。
-2. **`Select` 不新增平行实现（Q3 待人类确认）**：`FormSelect` 已是基于 Radix DropdownMenu 的正式选择器，阶段 1 评估并扩展它作为唯一 Select；明确其当前是菜单语义而非 native/listbox select，若真实 ARIA/键盘能力缺口无法仅扩展满足需记录差异/后续决策，不能改名宣称具备；不引入 `@radix-ui/react-select` 或其他 UI 框架。
-3. **`AlertDialog` 不新增平行实现（Q3 待人类确认）**：`ConfirmDialog` 已覆盖确认/危险/pending/error/焦点行为，当前基于 Radix Dialog（role dialog），阶段 1 为其增加 V3.2.1 外观与 `role="alertdialog"`/危险 Alert 语义并验证焦点/关闭行为；若存在真实能力缺口记录差异，避免两个确认组件分叉。
-4. **真正新增的组件（按 P2-03 拆分为 DS-5a/DS-5b，待人类确认）**：`Switch`、`Radio`、`LoadingIndicator`、`Field/FieldError`、`BottomSheet`；**DS-5a 页面结构与列表体系**：`PageHeader`/`CompactNavigation`/`SectionHeader`/`GroupedList`/`ListRow`/`DetailRow`；**DS-5b 图标、状态与反馈结构**：`IconContainer`/`StatusIndicator`/`EmptyState`/`ErrorState`。这些组件没有旧页面消费者，直接按 V3.2.1 规格实现与测试；每个新增组件实施前按 spec §10.1 十问记录原型依据/近期场景/最小 Props/非职责/视觉验证/旧页隔离/后续接入；不预设复杂配置框架、不新增第二组件库/不扩大阶段 2+ 正式迁移；组件测试通过不等于视觉验收，需隔离组件展示供 Review 2。
+2. **`Select` 不新增平行实现（Q3 已确认）**：`FormSelect` 已是基于 Radix DropdownMenu 的正式选择器，阶段 1 评估并扩展它作为唯一 Select；明确其当前是菜单语义而非 native/listbox select，若真实 ARIA/键盘能力缺口无法仅扩展满足需记录差异/后续决策，不能改名宣称具备；不引入 `@radix-ui/react-select` 或其他 UI 框架。
+3. **`AlertDialog` 不新增平行实现（Q3 已确认）**：`ConfirmDialog` 已覆盖确认/危险/pending/error/焦点行为，当前基于 Radix Dialog（role dialog），阶段 1 为其增加 V3.2.1 外观与 `role="alertdialog"`/危险 Alert 语义并验证焦点/关闭行为；若存在真实能力缺口记录差异，避免两个确认组件分叉。
+4. **真正新增的组件（按 P2-03 拆分为 DS-5a/DS-5b，2026-12-20 确认）**：`Switch`、`Radio`、`LoadingIndicator`、`Field/FieldError`、`BottomSheet`；**DS-5a 页面结构与列表体系**：`PageHeader`/`CompactNavigation`/`SectionHeader`/`GroupedList`/`ListRow`/`DetailRow`；**DS-5b 图标、状态与反馈结构**：`IconContainer`/`StatusIndicator`/`EmptyState`/`ErrorState`。这些组件没有旧页面消费者，直接按 V3.2.1 规格实现与测试；每个新增组件实施前按 spec §10.1 十问记录原型依据/近期场景/最小 Props/非职责/视觉验证/旧页隔离/后续接入；不预设复杂配置框架、不新增第二组件库/不扩大阶段 2+ 正式迁移；组件测试通过不等于视觉验收，需隔离组件展示供 Review 2。
 5. **旧 `components/common` 清理延后**：`EmptyState`、`InlineCode` 无调用也不在阶段 1 删除；`StatusDot`、`AdminDialogShell`、`AdminEmptyState` 仍由旧页面使用，不修改其默认样式；在后续模块接管后按阶段 6 退出路径删除。
-6. **可访问性与组件视觉边界（Q14/P1-02 待确认）**：`Input`/`Textarea`/`FormSelect`/`Switch`/`Checkbox`/`Radio` 等需识别控件边界不能仅用原型低对比 `--border-control`（浅 1.18–1.32/深合成约 1.43–1.46）冒充 3:1；候选 `--ds-border-interactive`（浅 `#838B98`/深 `rgba(255,255,255,.34)`，均 ≥3）待人类确认 Q14；辅助/占位文字原型 `#727782`/`#8B919C` 在浅色多背景 4.49/4.15/4.00/3.79 与深色 selected 4.16 不达 4.5，候选可读值 `#656A74`/`#949AA5` 或文字改用 `--ds-text-secondary` 待确认；`--ds-divider` 保持装饰浅灰不强制 3:1；焦点环按 offset 相邻表面测且不无间隙叠 action；不修改旧页面 token/冻结原型。每个新增组件按 spec §10.1 十问与最小 Props 设计，组件测试/存在不等于视觉验收；DS-5a/5b 提供测试/本地验收隔离展示（不新增生产路由/用户入口/Storybook/新依赖）供 Review 2。
-7. **Request/mock 与验证事实区分**：本审计只记录现有代码/测试事实，不把合成组件测试、route mock 或旧单测当成真实双来源/真机验证；DS-1 旧基线/DS-8 双来源与视觉验收均为待实施/待人类确认范畴。
+6. **可访问性与组件视觉边界（Q14 已于 2026-12-20 确认）**：`Input`/`Textarea`/`FormSelect`/`Switch`/`Checkbox`/`Radio` 等需识别控件边界不能仅用原型低对比 `--border-control`（浅 1.18–1.32/深合成约 1.43–1.46）冒充 3:1；已确认 `--ds-border-interactive`（浅 `#838B98`/深 `rgba(255,255,255,.34)`，均 ≥3）及选中背景强调色修正（Q14）；辅助/占位文字采用可读值 `#656A74`/`#949AA5`（Q14）；`--ds-divider` 保持装饰浅灰不强制 3:1；焦点环按 offset 相邻表面测且不无间隙叠 action；不修改旧页面 token/冻结原型。每个新增组件按 spec §10.1 十问与最小 Props 设计，组件测试/存在不等于视觉验收；DS-5a/5b 提供测试/本地验收隔离展示（不新增生产路由/用户入口/Storybook/新依赖）供 Review 2。
+7. **Request/mock 与验证事实区分**：本审计只记录现有代码/测试事实，不把合成组件测试、route mock 或旧单测当成真实双来源/真机验证；DS-1 旧基线/DS-8 双来源与视觉验收按已确认范围实施。
 
 ## 7. 测试与验收索引
 
