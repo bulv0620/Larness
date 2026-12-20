@@ -10,7 +10,7 @@
 
 | ID | 任务 | 技术依赖 | 状态 | 预计粒度 | 检查节点 |
 |---|---|---|---|---:|---|
-| DS-1 | 审计复核、旧页面/原型参考基线与视觉脚本骨架 | 153 done；spec ready | `todo` | ≤2 天 | — |
+| DS-1 | 审计复核、旧页面/原型参考基线与视觉脚本骨架 | 153 done；spec ready | `done` | ≤2 天 | — |
 | DS-2 | 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区 | DS-1 | `todo` | 1–2 天 | Review 1 后 |
 | DS-3a | 按钮、输入、字段、字段错误、加载等基础控件 | DS-2 | `todo` | 1–2 天 | Review 2 覆盖 |
 | DS-3b | 选择、切换、单选、下拉及浮层触发控件 | DS-2、DS-3a | `todo` | 1.5–2 天 | Review 2 覆盖 |
@@ -27,7 +27,7 @@
 
 ### DS-1 审计复核、旧页面/原型参考基线与视觉脚本骨架
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-20）
 - **预计实施粒度**：≤2 天（审计复核 + production build 旧基线采集 + 原型参考图 + 脚本骨架/接口覆盖表；不实现产品功能）
 - **依赖**：153 done；154 已于 2026-12-20 完成确认，规格 `ready`。
 - **目标**：核对审计/变量映射/认证状态描述与真实代码一致；在未修改业务界面的确定提交上用 **production build** 采集旧页面与旧共享组件必选基线；采集冻结原型 L1/R9 参考基线；建立视觉脚本骨架（含 P2-02 请求拦截覆盖/失败策略）；固化后续 M4 对照范围及 DS-1 必采缺一阻塞机制。
@@ -61,6 +61,8 @@
 - **回滚方式**：文档/脚本/证据提交可 `git revert`；无产品/数据影响；不覆盖历史证据（轮次目录/manifest 可追溯）。
 - **提交边界**：单一提交 `docs(web): solidifying phase 1 baselines and visual harness (DS-1)`（或仓库约定文档/测试脚本提交）；仅本任务审计事实基线/脚本骨架/证据，不夹带 DS-2 代码；本轮规划提交不含这些变更。
 - **完成条件**：spec ready 且相关人类决策已确认；视觉相关源码与基准一致/已记录基准 SHA；全部必采项有效采集、连续两次稳定、manifest/秘密扫描通过；原型参考 L1/R9 九视口×浅深采集；脚本骨架与 P2-02 拦截策略/失败测试 available；未修改生产代码/原型/依赖/测试。
+
+**DS-1 执行记录（2026-12-20）**：基线采集时工作树 HEAD 为 `6f71609`（`refactor/web-ui`）；`git diff --stat 0f6c0d2..HEAD -- apps packages` 为空，视觉相关业务源码与基准 `0f6c0d2` 一致。复核确认 `HomeRoute`/`useAuth`/`AuthScreen` 当前行为与规格 §11.1 一致；服务端 `bootstrap.ts` 的 `passkeyRegistered` 经 `listActiveCredentialsByRpId(runtime.rpId).length > 0` 计算（P1-04 事实）。新增测试专用 `apps/web/visual.html` + `apps/web/src/test/visualFixture.tsx` + `apps/web/vite.visual.config.ts`（不进入生产构建）与 `scripts/visual-auth.mjs`（pathname 精确/正则 + 方法拦截、未声明请求 abort+fail、固定时间/环境、连续两次截图哈希、Pillow 对照、self-test）。生产构建（普通 + `VITE_USE_MOCKS=1` mock 生产构建 + 旧组件隔离 fixture 构建）采集证据至 `specs/154-web-design-system-auth/evidence/baseline/`：`manifest.json` 记录 106 张稳定截图（旧页面 42 + 旧认证/提示 12 + 旧组件 16 + 冻结原型 L1/R9 九视口×浅深 36），全部两次哈希一致；`--compare-baseline --skip-build` 对 58 项旧页面/旧组件复拍 0 差异；`--self-test` 验证 manifest 106/106、哈希、环境字段、未声明请求 abort 与错误方法失败；manifest/路径/PNG 元数据无敏感信息（终端基线改用 cwd=`~` 的合成终端）。环境：macOS 27.0.1 arm64、Node v24.22.2、pnpm 10.34.9、Playwright Chromium 1.65（`--disable-gpu --disable-partial-raster --force-color-profile=srgb` 固定抗锯齿）、fixed time 2026-12-20T10:00:00Z。复现命令：`node scripts/visual-auth.mjs --capture-baseline` / `node scripts/visual-auth.mjs --compare-baseline --skip-build` / `node scripts/visual-auth.mjs --self-test`。未修改业务源码、旧测试、依赖、构建配置或冻结原型。
 
 ### DS-2 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区
 

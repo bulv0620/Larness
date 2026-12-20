@@ -115,3 +115,10 @@
 - 现有 E2E：`e2e-auth/auth.spec.ts`（1，真实 Server + 虚拟认证器）、`e2e-auth/startup.spec.ts`（3，含暗色/reduced-motion/bootstrap retry/模块失败）、Mock/Auth/Prod 全套（基线 0f6c0d2：Mock 28、Auth 27、Prod 27）；`e2e/conversation-theme.spec.ts`（旧主题/按钮背景断言，阶段 1 不改变旧默认，应继续通过）。
 - 阶段 1 必须新增：设计 token 浅/深/系统解析测试；每个新增/改动共享组件独立组件测试；认证所有状态组件测试与真实 Server E2E 回归；视觉验收脚本与基线对照（见 [visual-acceptance.md](visual-acceptance.md)）。
 - 基线命令（0f6c0d2 记录）：`pnpm check`（Web 82 文件 / 619 项、Agent 8 文件 / 80 通过 + 1 跳过、Server 229 文件 / 1383 通过 / 15 跳过）、`pnpm build`、`pnpm test:e2e`（28/28）、`pnpm test:e2e:auth`（27/27）、`pnpm test:e2e:prod`（27/27）。阶段 1 最终以执行时结果为准，不沿用旧数字冒充新验证。
+
+
+## 8. DS-1 审计复核结论（2026-12-20）
+
+- 代码事实复核与上文一致，无需修改组件/变量事实记录：`HomeRoute.tsx` 当前 `bootstrap.isError || !bootstrap.data` 会卸载已登录工作区、首次 `session` 非 401 失败会落入 `AuthScreen`；`useAuth.ts` 的 30s session refetch、`UNAUTHENTICATED` 归 null 清 CSRF、其他错误抛出；`AuthScreen.tsx` 的 `Stage = idle|creating|waiting|code|enrollment|error`、`sessionStorage["larness.pairing.request"]`、2s 轮询、`actionLock`/`optionsInFlight` 与错误映射保持；服务端 `apps/server/src/api/bootstrap.ts` 的 `passkeyRegistered` 依据 `listActiveCredentialsByRpId(deps.db, runtime.rpId).length > 0`，候选/停用来源能力按入口 `allowed`/capabilities 计算（P1-03/P1-04 事实成立）。
+- 基线采集提交：`6f71609`；`git diff --stat 0f6c0d2..HEAD -- apps packages` 为空，业务视觉源码与阶段 0 基准 `0f6c0d2` 一致。
+- 审计结论：DS-2～DS-8 按规格与已确认 Q1–Q15 实施；无新增事实偏差。

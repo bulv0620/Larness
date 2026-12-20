@@ -1,0 +1,3004 @@
+{
+  "schema": 1,
+  "round": "baseline",
+  "generatedAt": "2026-12-20T14:43:54.334Z",
+  "scriptVersion": "1.0.0-ds1",
+  "branch": "refactor/web-ui",
+  "baselineSourceCommit": "0f6c0d2",
+  "baselineCaptureCommit": "6f71609",
+  "visualSourceDiffVsBaseline": "(none; business source under apps/packages identical to 0f6c0d2; DS-1 adds test-only visual.html, vite.visual.config.ts, src/test/visualFixture.tsx, tsconfig.tools.json include)",
+  "freezePrototype": "docs/prototypes/ui-redesign/v3.2.1 (unmodified)",
+  "environment": {
+    "os": "darwin 27.0.0 arm64",
+    "node": "v24.22.2",
+    "pnpm": "10.34.9",
+    "chromium": "158.0.8127.18",
+    "playwright": "Version 1.65.0",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai",
+    "deviceScaleFactor": 1,
+    "reducedMotion": "reduce",
+    "fixedTime": "2026-12-20T10:00:00.000Z",
+    "themeEmulation": "light/dark via localStorage larness.theme and prefers-color-scheme",
+    "fonts": "system fonts (Playwright Chromium on macOS); document.fonts.ready awaited"
+  },
+  "collisionPolicy": "route-mock aborts undeclared /api/* and any external origin; no real auth network",
+  "states": [
+    {
+      "id": "old-default-workspace",
+      "key": "old-default-workspace-390x844-light",
+      "suite": "old-pages",
+      "label": "旧页面 · default-workspace",
+      "item": "default-workspace",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-default-workspace-390x844-light.png",
+      "sha256": "eabd9dfa0c5d25fce4da6e465646db3914d496b0d5a842fc33e390a1001b9c63",
+      "passHashes": [
+        "eabd9dfa0c5d25fce4da6e465646db3914d496b0d5a842fc33e390a1001b9c63",
+        "eabd9dfa0c5d25fce4da6e465646db3914d496b0d5a842fc33e390a1001b9c63"
+      ],
+      "stable": true,
+      "bytes": 84226,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-default-workspace",
+      "key": "old-default-workspace-390x844-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · default-workspace",
+      "item": "default-workspace",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-default-workspace-390x844-dark.png",
+      "sha256": "edf7e8be3bcb88d88d519bc5bb989ab416ab14189b96dbbf7ee3de01dc58ec36",
+      "passHashes": [
+        "edf7e8be3bcb88d88d519bc5bb989ab416ab14189b96dbbf7ee3de01dc58ec36",
+        "edf7e8be3bcb88d88d519bc5bb989ab416ab14189b96dbbf7ee3de01dc58ec36"
+      ],
+      "stable": true,
+      "bytes": 85533,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-default-workspace",
+      "key": "old-default-workspace-1024x768-light",
+      "suite": "old-pages",
+      "label": "旧页面 · default-workspace",
+      "item": "default-workspace",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-default-workspace-1024x768-light.png",
+      "sha256": "ea574a12522c4d209681b2cf98176e6561c243aa019ccc64711553ee03fabdd1",
+      "passHashes": [
+        "ea574a12522c4d209681b2cf98176e6561c243aa019ccc64711553ee03fabdd1",
+        "ea574a12522c4d209681b2cf98176e6561c243aa019ccc64711553ee03fabdd1"
+      ],
+      "stable": true,
+      "bytes": 246176,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-default-workspace",
+      "key": "old-default-workspace-1024x768-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · default-workspace",
+      "item": "default-workspace",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-default-workspace-1024x768-dark.png",
+      "sha256": "2a17f23f2e32f8631e9c56d4a6cb33a30318190d1019ddde51f4c91d3e7f8a5e",
+      "passHashes": [
+        "2a17f23f2e32f8631e9c56d4a6cb33a30318190d1019ddde51f4c91d3e7f8a5e",
+        "2a17f23f2e32f8631e9c56d4a6cb33a30318190d1019ddde51f4c91d3e7f8a5e"
+      ],
+      "stable": true,
+      "bytes": 246130,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-default-workspace",
+      "key": "old-default-workspace-1440x900-light",
+      "suite": "old-pages",
+      "label": "旧页面 · default-workspace",
+      "item": "default-workspace",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-default-workspace-1440x900-light.png",
+      "sha256": "795d3a0aeab77464c6ad26ac8e16eb299ec947f9c62508876e4b45f7996e971d",
+      "passHashes": [
+        "795d3a0aeab77464c6ad26ac8e16eb299ec947f9c62508876e4b45f7996e971d",
+        "795d3a0aeab77464c6ad26ac8e16eb299ec947f9c62508876e4b45f7996e971d"
+      ],
+      "stable": true,
+      "bytes": 274997,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-default-workspace",
+      "key": "old-default-workspace-1440x900-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · default-workspace",
+      "item": "default-workspace",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-default-workspace-1440x900-dark.png",
+      "sha256": "7434f54cfcc97024432b8e08ecee5579968c8daa33fd48e6bcacc32c767c4c23",
+      "passHashes": [
+        "7434f54cfcc97024432b8e08ecee5579968c8daa33fd48e6bcacc32c767c4c23",
+        "7434f54cfcc97024432b8e08ecee5579968c8daa33fd48e6bcacc32c767c4c23"
+      ],
+      "stable": true,
+      "bytes": 273629,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-new-session",
+      "key": "old-new-session-390x844-light",
+      "suite": "old-pages",
+      "label": "旧页面 · new-session",
+      "item": "new-session",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-new-session-390x844-light.png",
+      "sha256": "2d94b8e7a337195c687247841c7181275e548ad98309fd0157c0f3ff8b2baf71",
+      "passHashes": [
+        "2d94b8e7a337195c687247841c7181275e548ad98309fd0157c0f3ff8b2baf71",
+        "2d94b8e7a337195c687247841c7181275e548ad98309fd0157c0f3ff8b2baf71"
+      ],
+      "stable": true,
+      "bytes": 81744,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-new-session",
+      "key": "old-new-session-390x844-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · new-session",
+      "item": "new-session",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-new-session-390x844-dark.png",
+      "sha256": "2cff465eca13d96180549ae3c2d630cea49044fd84f82ad55c94e93134b0e625",
+      "passHashes": [
+        "2cff465eca13d96180549ae3c2d630cea49044fd84f82ad55c94e93134b0e625",
+        "2cff465eca13d96180549ae3c2d630cea49044fd84f82ad55c94e93134b0e625"
+      ],
+      "stable": true,
+      "bytes": 83166,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-new-session",
+      "key": "old-new-session-1024x768-light",
+      "suite": "old-pages",
+      "label": "旧页面 · new-session",
+      "item": "new-session",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-new-session-1024x768-light.png",
+      "sha256": "fbf00dd2942f1c7aaae0c7cd00f0312a2d41ba47b8295ef79671cfb77751f3c9",
+      "passHashes": [
+        "fbf00dd2942f1c7aaae0c7cd00f0312a2d41ba47b8295ef79671cfb77751f3c9",
+        "fbf00dd2942f1c7aaae0c7cd00f0312a2d41ba47b8295ef79671cfb77751f3c9"
+      ],
+      "stable": true,
+      "bytes": 247506,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-new-session",
+      "key": "old-new-session-1024x768-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · new-session",
+      "item": "new-session",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-new-session-1024x768-dark.png",
+      "sha256": "de4c26b85b0986f38a74f71b2b0e6cdb63214ee0d66e933522f44142b4c58a90",
+      "passHashes": [
+        "de4c26b85b0986f38a74f71b2b0e6cdb63214ee0d66e933522f44142b4c58a90",
+        "de4c26b85b0986f38a74f71b2b0e6cdb63214ee0d66e933522f44142b4c58a90"
+      ],
+      "stable": true,
+      "bytes": 246998,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-new-session",
+      "key": "old-new-session-1440x900-light",
+      "suite": "old-pages",
+      "label": "旧页面 · new-session",
+      "item": "new-session",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-new-session-1440x900-light.png",
+      "sha256": "1bb0e898760936d7b95f5dd9a26f2917ea0e21a00436db5414e70e691de01047",
+      "passHashes": [
+        "1bb0e898760936d7b95f5dd9a26f2917ea0e21a00436db5414e70e691de01047",
+        "1bb0e898760936d7b95f5dd9a26f2917ea0e21a00436db5414e70e691de01047"
+      ],
+      "stable": true,
+      "bytes": 302099,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-new-session",
+      "key": "old-new-session-1440x900-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · new-session",
+      "item": "new-session",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-new-session-1440x900-dark.png",
+      "sha256": "2612116a724177cdf2c26e5eb67631e0e56bac73f1196773908b5ed3a4c66aac",
+      "passHashes": [
+        "2612116a724177cdf2c26e5eb67631e0e56bac73f1196773908b5ed3a4c66aac",
+        "2612116a724177cdf2c26e5eb67631e0e56bac73f1196773908b5ed3a4c66aac"
+      ],
+      "stable": true,
+      "bytes": 300894,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-existing-session",
+      "key": "old-existing-session-390x844-light",
+      "suite": "old-pages",
+      "label": "旧页面 · existing-session",
+      "item": "existing-session",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-existing-session-390x844-light.png",
+      "sha256": "fcb26d92cbb31678bfb208281ef64c80e2674c768a829071d886f4f01ff9f5c8",
+      "passHashes": [
+        "fcb26d92cbb31678bfb208281ef64c80e2674c768a829071d886f4f01ff9f5c8",
+        "fcb26d92cbb31678bfb208281ef64c80e2674c768a829071d886f4f01ff9f5c8"
+      ],
+      "stable": true,
+      "bytes": 55649,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-existing-session",
+      "key": "old-existing-session-390x844-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · existing-session",
+      "item": "existing-session",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-existing-session-390x844-dark.png",
+      "sha256": "04bbae296e32e88fa9fffb10f5922fc049b85e0ec877be9177d0a1442ef633ce",
+      "passHashes": [
+        "04bbae296e32e88fa9fffb10f5922fc049b85e0ec877be9177d0a1442ef633ce",
+        "04bbae296e32e88fa9fffb10f5922fc049b85e0ec877be9177d0a1442ef633ce"
+      ],
+      "stable": true,
+      "bytes": 56208,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-existing-session",
+      "key": "old-existing-session-1024x768-light",
+      "suite": "old-pages",
+      "label": "旧页面 · existing-session",
+      "item": "existing-session",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-existing-session-1024x768-light.png",
+      "sha256": "9e5c96ff5681eb4f7b9b717d280ca3d02c0207c939c7ff1b1ed462c41b3df1bd",
+      "passHashes": [
+        "9e5c96ff5681eb4f7b9b717d280ca3d02c0207c939c7ff1b1ed462c41b3df1bd",
+        "9e5c96ff5681eb4f7b9b717d280ca3d02c0207c939c7ff1b1ed462c41b3df1bd"
+      ],
+      "stable": true,
+      "bytes": 112022,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-existing-session",
+      "key": "old-existing-session-1024x768-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · existing-session",
+      "item": "existing-session",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-existing-session-1024x768-dark.png",
+      "sha256": "769b814bc75cbc0a269eb1202413d60a81f4604f7f12f6b07226a6a9bfd0be93",
+      "passHashes": [
+        "769b814bc75cbc0a269eb1202413d60a81f4604f7f12f6b07226a6a9bfd0be93",
+        "769b814bc75cbc0a269eb1202413d60a81f4604f7f12f6b07226a6a9bfd0be93"
+      ],
+      "stable": true,
+      "bytes": 112691,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-existing-session",
+      "key": "old-existing-session-1440x900-light",
+      "suite": "old-pages",
+      "label": "旧页面 · existing-session",
+      "item": "existing-session",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-existing-session-1440x900-light.png",
+      "sha256": "be5741edc71427c9da78a0cf31eac0b700b4c442113cd35d0935a6d75ae4a8d0",
+      "passHashes": [
+        "be5741edc71427c9da78a0cf31eac0b700b4c442113cd35d0935a6d75ae4a8d0",
+        "be5741edc71427c9da78a0cf31eac0b700b4c442113cd35d0935a6d75ae4a8d0"
+      ],
+      "stable": true,
+      "bytes": 150113,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-existing-session",
+      "key": "old-existing-session-1440x900-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · existing-session",
+      "item": "existing-session",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-existing-session-1440x900-dark.png",
+      "sha256": "8145620ebfb9f7680bd07fe56b2b560a9ce27ba3cb8809bbd416f7ef884aa9f6",
+      "passHashes": [
+        "8145620ebfb9f7680bd07fe56b2b560a9ce27ba3cb8809bbd416f7ef884aa9f6",
+        "8145620ebfb9f7680bd07fe56b2b560a9ce27ba3cb8809bbd416f7ef884aa9f6"
+      ],
+      "stable": true,
+      "bytes": 150558,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-editor",
+      "key": "old-file-editor-390x844-light",
+      "suite": "old-pages",
+      "label": "旧页面 · file-editor",
+      "item": "file-editor",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-file-editor-390x844-light.png",
+      "sha256": "d2206bc0e6b1f4b00555b06d5c62216b3d7c8a26c56007c9cde0dfe5154568bf",
+      "passHashes": [
+        "d2206bc0e6b1f4b00555b06d5c62216b3d7c8a26c56007c9cde0dfe5154568bf",
+        "d2206bc0e6b1f4b00555b06d5c62216b3d7c8a26c56007c9cde0dfe5154568bf"
+      ],
+      "stable": true,
+      "bytes": 85641,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-editor",
+      "key": "old-file-editor-390x844-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · file-editor",
+      "item": "file-editor",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-file-editor-390x844-dark.png",
+      "sha256": "7c8a7b1a7939db7e2a78f8cc39e2286013dfec751a1d0b6c677828723f226ed9",
+      "passHashes": [
+        "7c8a7b1a7939db7e2a78f8cc39e2286013dfec751a1d0b6c677828723f226ed9",
+        "7c8a7b1a7939db7e2a78f8cc39e2286013dfec751a1d0b6c677828723f226ed9"
+      ],
+      "stable": true,
+      "bytes": 86967,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-editor",
+      "key": "old-file-editor-1024x768-light",
+      "suite": "old-pages",
+      "label": "旧页面 · file-editor",
+      "item": "file-editor",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-file-editor-1024x768-light.png",
+      "sha256": "8fbcb5757514ee964facc0e2b033c3553b24458f8bfe9832fe4d48a836781edf",
+      "passHashes": [
+        "8fbcb5757514ee964facc0e2b033c3553b24458f8bfe9832fe4d48a836781edf",
+        "8fbcb5757514ee964facc0e2b033c3553b24458f8bfe9832fe4d48a836781edf"
+      ],
+      "stable": true,
+      "bytes": 168584,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-editor",
+      "key": "old-file-editor-1024x768-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · file-editor",
+      "item": "file-editor",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-file-editor-1024x768-dark.png",
+      "sha256": "b77a91443791c2c32891dfaab5dd0bc857e97013bd78cc9812cc6734ac20dac3",
+      "passHashes": [
+        "b77a91443791c2c32891dfaab5dd0bc857e97013bd78cc9812cc6734ac20dac3",
+        "b77a91443791c2c32891dfaab5dd0bc857e97013bd78cc9812cc6734ac20dac3"
+      ],
+      "stable": true,
+      "bytes": 168453,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-editor",
+      "key": "old-file-editor-1440x900-light",
+      "suite": "old-pages",
+      "label": "旧页面 · file-editor",
+      "item": "file-editor",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-file-editor-1440x900-light.png",
+      "sha256": "5a271a15217cade13271f3dc7d064af19dd8343c137926ae4941c5465c481a3c",
+      "passHashes": [
+        "5a271a15217cade13271f3dc7d064af19dd8343c137926ae4941c5465c481a3c",
+        "5a271a15217cade13271f3dc7d064af19dd8343c137926ae4941c5465c481a3c"
+      ],
+      "stable": true,
+      "bytes": 218542,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-editor",
+      "key": "old-file-editor-1440x900-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · file-editor",
+      "item": "file-editor",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-file-editor-1440x900-dark.png",
+      "sha256": "39068dd5127b7aa8f1f985ea6db2f3f524811f5558c16b5fe087555c813c8344",
+      "passHashes": [
+        "39068dd5127b7aa8f1f985ea6db2f3f524811f5558c16b5fe087555c813c8344",
+        "39068dd5127b7aa8f1f985ea6db2f3f524811f5558c16b5fe087555c813c8344"
+      ],
+      "stable": true,
+      "bytes": 216472,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-tree",
+      "key": "old-file-tree-390x844-light",
+      "suite": "old-pages",
+      "label": "旧页面 · file-tree",
+      "item": "file-tree",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-file-tree-390x844-light.png",
+      "sha256": "fcb26d92cbb31678bfb208281ef64c80e2674c768a829071d886f4f01ff9f5c8",
+      "passHashes": [
+        "fcb26d92cbb31678bfb208281ef64c80e2674c768a829071d886f4f01ff9f5c8",
+        "fcb26d92cbb31678bfb208281ef64c80e2674c768a829071d886f4f01ff9f5c8"
+      ],
+      "stable": true,
+      "bytes": 55649,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-tree",
+      "key": "old-file-tree-390x844-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · file-tree",
+      "item": "file-tree",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-file-tree-390x844-dark.png",
+      "sha256": "04bbae296e32e88fa9fffb10f5922fc049b85e0ec877be9177d0a1442ef633ce",
+      "passHashes": [
+        "04bbae296e32e88fa9fffb10f5922fc049b85e0ec877be9177d0a1442ef633ce",
+        "04bbae296e32e88fa9fffb10f5922fc049b85e0ec877be9177d0a1442ef633ce"
+      ],
+      "stable": true,
+      "bytes": 56208,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-tree",
+      "key": "old-file-tree-1024x768-light",
+      "suite": "old-pages",
+      "label": "旧页面 · file-tree",
+      "item": "file-tree",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-file-tree-1024x768-light.png",
+      "sha256": "9e5c96ff5681eb4f7b9b717d280ca3d02c0207c939c7ff1b1ed462c41b3df1bd",
+      "passHashes": [
+        "9e5c96ff5681eb4f7b9b717d280ca3d02c0207c939c7ff1b1ed462c41b3df1bd",
+        "9e5c96ff5681eb4f7b9b717d280ca3d02c0207c939c7ff1b1ed462c41b3df1bd"
+      ],
+      "stable": true,
+      "bytes": 112022,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-tree",
+      "key": "old-file-tree-1024x768-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · file-tree",
+      "item": "file-tree",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-file-tree-1024x768-dark.png",
+      "sha256": "769b814bc75cbc0a269eb1202413d60a81f4604f7f12f6b07226a6a9bfd0be93",
+      "passHashes": [
+        "769b814bc75cbc0a269eb1202413d60a81f4604f7f12f6b07226a6a9bfd0be93",
+        "769b814bc75cbc0a269eb1202413d60a81f4604f7f12f6b07226a6a9bfd0be93"
+      ],
+      "stable": true,
+      "bytes": 112691,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-tree",
+      "key": "old-file-tree-1440x900-light",
+      "suite": "old-pages",
+      "label": "旧页面 · file-tree",
+      "item": "file-tree",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-file-tree-1440x900-light.png",
+      "sha256": "be5741edc71427c9da78a0cf31eac0b700b4c442113cd35d0935a6d75ae4a8d0",
+      "passHashes": [
+        "be5741edc71427c9da78a0cf31eac0b700b4c442113cd35d0935a6d75ae4a8d0",
+        "be5741edc71427c9da78a0cf31eac0b700b4c442113cd35d0935a6d75ae4a8d0"
+      ],
+      "stable": true,
+      "bytes": 150113,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-file-tree",
+      "key": "old-file-tree-1440x900-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · file-tree",
+      "item": "file-tree",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-file-tree-1440x900-dark.png",
+      "sha256": "8145620ebfb9f7680bd07fe56b2b560a9ce27ba3cb8809bbd416f7ef884aa9f6",
+      "passHashes": [
+        "8145620ebfb9f7680bd07fe56b2b560a9ce27ba3cb8809bbd416f7ef884aa9f6",
+        "8145620ebfb9f7680bd07fe56b2b560a9ce27ba3cb8809bbd416f7ef884aa9f6"
+      ],
+      "stable": true,
+      "bytes": 150558,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-terminal",
+      "key": "old-terminal-390x844-light",
+      "suite": "old-pages",
+      "label": "旧页面 · terminal",
+      "item": "terminal",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-terminal-390x844-light.png",
+      "sha256": "8f95578f3fb612a34d1dd1ec5e451b59999221b8a1bb63be204aaa10c107442c",
+      "passHashes": [
+        "8f95578f3fb612a34d1dd1ec5e451b59999221b8a1bb63be204aaa10c107442c",
+        "8f95578f3fb612a34d1dd1ec5e451b59999221b8a1bb63be204aaa10c107442c"
+      ],
+      "stable": true,
+      "bytes": 61746,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-terminal",
+      "key": "old-terminal-390x844-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · terminal",
+      "item": "terminal",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-terminal-390x844-dark.png",
+      "sha256": "3ea80ec2db62cc4e24d925d23c2a3684b9ea2d7d0be5ae0ddda80ac5dade0c66",
+      "passHashes": [
+        "3ea80ec2db62cc4e24d925d23c2a3684b9ea2d7d0be5ae0ddda80ac5dade0c66",
+        "3ea80ec2db62cc4e24d925d23c2a3684b9ea2d7d0be5ae0ddda80ac5dade0c66"
+      ],
+      "stable": true,
+      "bytes": 61916,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-terminal",
+      "key": "old-terminal-1024x768-light",
+      "suite": "old-pages",
+      "label": "旧页面 · terminal",
+      "item": "terminal",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-terminal-1024x768-light.png",
+      "sha256": "1678926d8f329426eb4b9fc815b3514c7367fce5a3f8c093f71442e4f388d786",
+      "passHashes": [
+        "1678926d8f329426eb4b9fc815b3514c7367fce5a3f8c093f71442e4f388d786",
+        "1678926d8f329426eb4b9fc815b3514c7367fce5a3f8c093f71442e4f388d786"
+      ],
+      "stable": true,
+      "bytes": 122825,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-terminal",
+      "key": "old-terminal-1024x768-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · terminal",
+      "item": "terminal",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-terminal-1024x768-dark.png",
+      "sha256": "8657b80d777ff9cfe6a61305653588214e66d11f6b32c5da2338e6239de7780e",
+      "passHashes": [
+        "8657b80d777ff9cfe6a61305653588214e66d11f6b32c5da2338e6239de7780e",
+        "8657b80d777ff9cfe6a61305653588214e66d11f6b32c5da2338e6239de7780e"
+      ],
+      "stable": true,
+      "bytes": 121755,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-terminal",
+      "key": "old-terminal-1440x900-light",
+      "suite": "old-pages",
+      "label": "旧页面 · terminal",
+      "item": "terminal",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-terminal-1440x900-light.png",
+      "sha256": "34dccc3baaa73b0d8a48ed904ffdd3653a115f9570b676ff6027a3f8c42afe88",
+      "passHashes": [
+        "34dccc3baaa73b0d8a48ed904ffdd3653a115f9570b676ff6027a3f8c42afe88",
+        "34dccc3baaa73b0d8a48ed904ffdd3653a115f9570b676ff6027a3f8c42afe88"
+      ],
+      "stable": true,
+      "bytes": 172012,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-terminal",
+      "key": "old-terminal-1440x900-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · terminal",
+      "item": "terminal",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-terminal-1440x900-dark.png",
+      "sha256": "815ff7aa8a509d912042c54b16aa85a59318af787e623d53e80201149d585d5b",
+      "passHashes": [
+        "815ff7aa8a509d912042c54b16aa85a59318af787e623d53e80201149d585d5b",
+        "815ff7aa8a509d912042c54b16aa85a59318af787e623d53e80201149d585d5b"
+      ],
+      "stable": true,
+      "bytes": 168993,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-preview",
+      "key": "old-preview-390x844-light",
+      "suite": "old-pages",
+      "label": "旧页面 · preview",
+      "item": "preview",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-preview-390x844-light.png",
+      "sha256": "4a842ef8b92ee45bebc973a6f96f5142ded2428bdcbe610117d894eaed628c8c",
+      "passHashes": [
+        "4a842ef8b92ee45bebc973a6f96f5142ded2428bdcbe610117d894eaed628c8c",
+        "4a842ef8b92ee45bebc973a6f96f5142ded2428bdcbe610117d894eaed628c8c"
+      ],
+      "stable": true,
+      "bytes": 75647,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-preview",
+      "key": "old-preview-390x844-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · preview",
+      "item": "preview",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-preview-390x844-dark.png",
+      "sha256": "7b87b5368e0a04c7575b074616e01e4a355c2f15af7193f71d74c6335afc8110",
+      "passHashes": [
+        "7b87b5368e0a04c7575b074616e01e4a355c2f15af7193f71d74c6335afc8110",
+        "7b87b5368e0a04c7575b074616e01e4a355c2f15af7193f71d74c6335afc8110"
+      ],
+      "stable": true,
+      "bytes": 75479,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-preview",
+      "key": "old-preview-1024x768-light",
+      "suite": "old-pages",
+      "label": "旧页面 · preview",
+      "item": "preview",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-preview-1024x768-light.png",
+      "sha256": "d482718d86a087650d873c912b40a653b18e0b172d991c8cb4c6f5e3ba8ed62a",
+      "passHashes": [
+        "d482718d86a087650d873c912b40a653b18e0b172d991c8cb4c6f5e3ba8ed62a",
+        "d482718d86a087650d873c912b40a653b18e0b172d991c8cb4c6f5e3ba8ed62a"
+      ],
+      "stable": true,
+      "bytes": 135035,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-preview",
+      "key": "old-preview-1024x768-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · preview",
+      "item": "preview",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-preview-1024x768-dark.png",
+      "sha256": "22ba6ae4095f01e2f78d6037c28bdd6df5057e35a0b6da6e67c185f79392e7d2",
+      "passHashes": [
+        "22ba6ae4095f01e2f78d6037c28bdd6df5057e35a0b6da6e67c185f79392e7d2",
+        "22ba6ae4095f01e2f78d6037c28bdd6df5057e35a0b6da6e67c185f79392e7d2"
+      ],
+      "stable": true,
+      "bytes": 134351,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-preview",
+      "key": "old-preview-1440x900-light",
+      "suite": "old-pages",
+      "label": "旧页面 · preview",
+      "item": "preview",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-pages/old-preview-1440x900-light.png",
+      "sha256": "5dec5515f00963ff58536c37721e8e39c7e88873c208ff4a4fde7004994df57f",
+      "passHashes": [
+        "5dec5515f00963ff58536c37721e8e39c7e88873c208ff4a4fde7004994df57f",
+        "5dec5515f00963ff58536c37721e8e39c7e88873c208ff4a4fde7004994df57f"
+      ],
+      "stable": true,
+      "bytes": 193272,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-preview",
+      "key": "old-preview-1440x900-dark",
+      "suite": "old-pages",
+      "label": "旧页面 · preview",
+      "item": "preview",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-pages/old-preview-1440x900-dark.png",
+      "sha256": "7fded5e9e0143390535552ddefa1b20924dd1ff7c2ae55c9dc3dc8de8db9912b",
+      "passHashes": [
+        "7fded5e9e0143390535552ddefa1b20924dd1ff7c2ae55c9dc3dc8de8db9912b",
+        "7fded5e9e0143390535552ddefa1b20924dd1ff7c2ae55c9dc3dc8de8db9912b"
+      ],
+      "stable": true,
+      "bytes": 191829,
+      "maskRules": [],
+      "fixture": "local production build with VITE_USE_MOCKS=1",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-auth-login",
+      "key": "old-auth-login-390x844-light",
+      "suite": "old-auth",
+      "label": "旧认证 · auth-login",
+      "item": "auth-login",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-auth/old-auth-login-390x844-light.png",
+      "sha256": "57c74fd65f776c6cfbe039c25ce3535f5a4dd7fda1c98904c0082690a9550a36",
+      "passHashes": [
+        "57c74fd65f776c6cfbe039c25ce3535f5a4dd7fda1c98904c0082690a9550a36",
+        "57c74fd65f776c6cfbe039c25ce3535f5a4dd7fda1c98904c0082690a9550a36"
+      ],
+      "stable": true,
+      "bytes": 28371,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        },
+        {
+          "id": "GET /api/auth/session",
+          "method": "GET",
+          "path": "/api/auth/session"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-auth-login",
+      "key": "old-auth-login-390x844-dark",
+      "suite": "old-auth",
+      "label": "旧认证 · auth-login",
+      "item": "auth-login",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-auth/old-auth-login-390x844-dark.png",
+      "sha256": "a6db1bfc6634753b57955278ee31cfa4bce7f5b655a5b63e0cf807c22419b505",
+      "passHashes": [
+        "a6db1bfc6634753b57955278ee31cfa4bce7f5b655a5b63e0cf807c22419b505",
+        "a6db1bfc6634753b57955278ee31cfa4bce7f5b655a5b63e0cf807c22419b505"
+      ],
+      "stable": true,
+      "bytes": 29519,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        },
+        {
+          "id": "GET /api/auth/session",
+          "method": "GET",
+          "path": "/api/auth/session"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-auth-login",
+      "key": "old-auth-login-1440x900-light",
+      "suite": "old-auth",
+      "label": "旧认证 · auth-login",
+      "item": "auth-login",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-auth/old-auth-login-1440x900-light.png",
+      "sha256": "23381cb059a3a2085cedcca7ae3a6fdf2e911131605cf09bc43ee47c9744f3f9",
+      "passHashes": [
+        "23381cb059a3a2085cedcca7ae3a6fdf2e911131605cf09bc43ee47c9744f3f9",
+        "23381cb059a3a2085cedcca7ae3a6fdf2e911131605cf09bc43ee47c9744f3f9"
+      ],
+      "stable": true,
+      "bytes": 35372,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        },
+        {
+          "id": "GET /api/auth/session",
+          "method": "GET",
+          "path": "/api/auth/session"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-auth-login",
+      "key": "old-auth-login-1440x900-dark",
+      "suite": "old-auth",
+      "label": "旧认证 · auth-login",
+      "item": "auth-login",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-auth/old-auth-login-1440x900-dark.png",
+      "sha256": "3b4f255c93dadee43c30dcbf6f761da68f68070018d8de7e41ba382474e798f8",
+      "passHashes": [
+        "3b4f255c93dadee43c30dcbf6f761da68f68070018d8de7e41ba382474e798f8",
+        "3b4f255c93dadee43c30dcbf6f761da68f68070018d8de7e41ba382474e798f8"
+      ],
+      "stable": true,
+      "bytes": 35994,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        },
+        {
+          "id": "GET /api/auth/session",
+          "method": "GET",
+          "path": "/api/auth/session"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-auth-register",
+      "key": "old-auth-register-390x844-light",
+      "suite": "old-auth",
+      "label": "旧认证 · auth-register",
+      "item": "auth-register",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-auth/old-auth-register-390x844-light.png",
+      "sha256": "c1291ed44c8e0cde8a77d55f3637dafa7391d027651c62307386d3b5b3cdee30",
+      "passHashes": [
+        "c1291ed44c8e0cde8a77d55f3637dafa7391d027651c62307386d3b5b3cdee30",
+        "c1291ed44c8e0cde8a77d55f3637dafa7391d027651c62307386d3b5b3cdee30"
+      ],
+      "stable": true,
+      "bytes": 21535,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        },
+        {
+          "id": "GET /api/auth/session",
+          "method": "GET",
+          "path": "/api/auth/session"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-auth-register",
+      "key": "old-auth-register-390x844-dark",
+      "suite": "old-auth",
+      "label": "旧认证 · auth-register",
+      "item": "auth-register",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-auth/old-auth-register-390x844-dark.png",
+      "sha256": "59c0a9410f39993f67b2116204fe77f10293d248ed937338bdbc57ed233881b4",
+      "passHashes": [
+        "59c0a9410f39993f67b2116204fe77f10293d248ed937338bdbc57ed233881b4",
+        "59c0a9410f39993f67b2116204fe77f10293d248ed937338bdbc57ed233881b4"
+      ],
+      "stable": true,
+      "bytes": 22221,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        },
+        {
+          "id": "GET /api/auth/session",
+          "method": "GET",
+          "path": "/api/auth/session"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-auth-register",
+      "key": "old-auth-register-1440x900-light",
+      "suite": "old-auth",
+      "label": "旧认证 · auth-register",
+      "item": "auth-register",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-auth/old-auth-register-1440x900-light.png",
+      "sha256": "7e7efc4de328d7ee555da8c1993a189ff8adb1b0a4a8fb8cc505e3747604e796",
+      "passHashes": [
+        "7e7efc4de328d7ee555da8c1993a189ff8adb1b0a4a8fb8cc505e3747604e796",
+        "7e7efc4de328d7ee555da8c1993a189ff8adb1b0a4a8fb8cc505e3747604e796"
+      ],
+      "stable": true,
+      "bytes": 27364,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        },
+        {
+          "id": "GET /api/auth/session",
+          "method": "GET",
+          "path": "/api/auth/session"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-auth-register",
+      "key": "old-auth-register-1440x900-dark",
+      "suite": "old-auth",
+      "label": "旧认证 · auth-register",
+      "item": "auth-register",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-auth/old-auth-register-1440x900-dark.png",
+      "sha256": "34a0ba28cc727b7c500188f4849e0da5b56f93c7d99c9ed44f2763cfa8ca43ef",
+      "passHashes": [
+        "34a0ba28cc727b7c500188f4849e0da5b56f93c7d99c9ed44f2763cfa8ca43ef",
+        "34a0ba28cc727b7c500188f4849e0da5b56f93c7d99c9ed44f2763cfa8ca43ef"
+      ],
+      "stable": true,
+      "bytes": 27765,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        },
+        {
+          "id": "GET /api/auth/session",
+          "method": "GET",
+          "path": "/api/auth/session"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-access-notice",
+      "key": "old-access-notice-390x844-light",
+      "suite": "old-auth",
+      "label": "旧认证 · access-notice",
+      "item": "access-notice",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-auth/old-access-notice-390x844-light.png",
+      "sha256": "8e89acc853ac7fc31340dddc1d819a04b34334714157fb9c0c2e4769ce89c09d",
+      "passHashes": [
+        "8e89acc853ac7fc31340dddc1d819a04b34334714157fb9c0c2e4769ce89c09d",
+        "8e89acc853ac7fc31340dddc1d819a04b34334714157fb9c0c2e4769ce89c09d"
+      ],
+      "stable": true,
+      "bytes": 22494,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-access-notice",
+      "key": "old-access-notice-390x844-dark",
+      "suite": "old-auth",
+      "label": "旧认证 · access-notice",
+      "item": "access-notice",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-auth/old-access-notice-390x844-dark.png",
+      "sha256": "a701a5b1c288ba91971e5eb4abf589f6ccab712218cf3ebf9f38fb9cf9dc9164",
+      "passHashes": [
+        "a701a5b1c288ba91971e5eb4abf589f6ccab712218cf3ebf9f38fb9cf9dc9164",
+        "a701a5b1c288ba91971e5eb4abf589f6ccab712218cf3ebf9f38fb9cf9dc9164"
+      ],
+      "stable": true,
+      "bytes": 23453,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-access-notice",
+      "key": "old-access-notice-1440x900-light",
+      "suite": "old-auth",
+      "label": "旧认证 · access-notice",
+      "item": "access-notice",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/old-auth/old-access-notice-1440x900-light.png",
+      "sha256": "4f37cd1a1a3885aee1f18286d6c1c8db7ce267264d750215a00e0fee6340b3ee",
+      "passHashes": [
+        "4f37cd1a1a3885aee1f18286d6c1c8db7ce267264d750215a00e0fee6340b3ee",
+        "4f37cd1a1a3885aee1f18286d6c1c8db7ce267264d750215a00e0fee6340b3ee"
+      ],
+      "stable": true,
+      "bytes": 27595,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "old-access-notice",
+      "key": "old-access-notice-1440x900-dark",
+      "suite": "old-auth",
+      "label": "旧认证 · access-notice",
+      "item": "access-notice",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/old-auth/old-access-notice-1440x900-dark.png",
+      "sha256": "641f4b26c96de4590b25c94c2b9effe300de20299d3f2d93628bd6b4e1f36021",
+      "passHashes": [
+        "641f4b26c96de4590b25c94c2b9effe300de20299d3f2d93628bd6b4e1f36021",
+        "641f4b26c96de4590b25c94c2b9effe300de20299d3f2d93628bd6b4e1f36021"
+      ],
+      "stable": true,
+      "bytes": 28431,
+      "maskRules": [],
+      "fixture": "local production build + deterministic route mock",
+      "requestCounts": [
+        {
+          "id": "GET /api/bootstrap",
+          "method": "GET",
+          "path": "/api/bootstrap"
+        }
+      ],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-button",
+      "key": "legacy-button-1440x900-light",
+      "suite": "legacy-components",
+      "label": "旧组件 · button",
+      "item": "button",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/legacy-components/legacy-button-1440x900-light.png",
+      "sha256": "9b97e88b7a7debf9164e617e7a667838c70f5b7527ed2013756308a3a230a77f",
+      "passHashes": [
+        "9b97e88b7a7debf9164e617e7a667838c70f5b7527ed2013756308a3a230a77f",
+        "9b97e88b7a7debf9164e617e7a667838c70f5b7527ed2013756308a3a230a77f"
+      ],
+      "stable": true,
+      "bytes": 31948,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-button",
+      "key": "legacy-button-1440x900-dark",
+      "suite": "legacy-components",
+      "label": "旧组件 · button",
+      "item": "button",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/legacy-components/legacy-button-1440x900-dark.png",
+      "sha256": "7b98abb4ab3914391277b4e8acd6ea971e6ab89655b41a50cca6914617101102",
+      "passHashes": [
+        "7b98abb4ab3914391277b4e8acd6ea971e6ab89655b41a50cca6914617101102",
+        "7b98abb4ab3914391277b4e8acd6ea971e6ab89655b41a50cca6914617101102"
+      ],
+      "stable": true,
+      "bytes": 31797,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-input",
+      "key": "legacy-input-1440x900-light",
+      "suite": "legacy-components",
+      "label": "旧组件 · input",
+      "item": "input",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/legacy-components/legacy-input-1440x900-light.png",
+      "sha256": "9263a11140edafa061024544dd76f6e3dfc59a3cfbd84a36ea61ad977bf5b89c",
+      "passHashes": [
+        "9263a11140edafa061024544dd76f6e3dfc59a3cfbd84a36ea61ad977bf5b89c",
+        "9263a11140edafa061024544dd76f6e3dfc59a3cfbd84a36ea61ad977bf5b89c"
+      ],
+      "stable": true,
+      "bytes": 12257,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-input",
+      "key": "legacy-input-1440x900-dark",
+      "suite": "legacy-components",
+      "label": "旧组件 · input",
+      "item": "input",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/legacy-components/legacy-input-1440x900-dark.png",
+      "sha256": "24f48a2359bfbc35900ea1ff3756c09a0722edf04b09172e76510a6c515fc943",
+      "passHashes": [
+        "24f48a2359bfbc35900ea1ff3756c09a0722edf04b09172e76510a6c515fc943",
+        "24f48a2359bfbc35900ea1ff3756c09a0722edf04b09172e76510a6c515fc943"
+      ],
+      "stable": true,
+      "bytes": 12327,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-toast",
+      "key": "legacy-toast-1440x900-light",
+      "suite": "legacy-components",
+      "label": "旧组件 · toast",
+      "item": "toast",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/legacy-components/legacy-toast-1440x900-light.png",
+      "sha256": "ed617f6c5042f77f5d36f2c4629b9d8b6d3cd1ab6a764ee41d3883557ba94774",
+      "passHashes": [
+        "ed617f6c5042f77f5d36f2c4629b9d8b6d3cd1ab6a764ee41d3883557ba94774",
+        "ed617f6c5042f77f5d36f2c4629b9d8b6d3cd1ab6a764ee41d3883557ba94774"
+      ],
+      "stable": true,
+      "bytes": 18164,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-toast",
+      "key": "legacy-toast-1440x900-dark",
+      "suite": "legacy-components",
+      "label": "旧组件 · toast",
+      "item": "toast",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/legacy-components/legacy-toast-1440x900-dark.png",
+      "sha256": "889c313f7ea46bd52a94c6f1e20e2404c598d18bb96e78b9307f0b2994711d8e",
+      "passHashes": [
+        "889c313f7ea46bd52a94c6f1e20e2404c598d18bb96e78b9307f0b2994711d8e",
+        "889c313f7ea46bd52a94c6f1e20e2404c598d18bb96e78b9307f0b2994711d8e"
+      ],
+      "stable": true,
+      "bytes": 16845,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-toast-success",
+      "key": "legacy-toast-success-1440x900-light",
+      "suite": "legacy-components",
+      "label": "旧组件 · toast-success",
+      "item": "toast-success",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/legacy-components/legacy-toast-success-1440x900-light.png",
+      "sha256": "d5f7087c0667c701a11ce2bfcedc256542a27d4e33b8c9ec8a1b57bd8d9be4d5",
+      "passHashes": [
+        "d5f7087c0667c701a11ce2bfcedc256542a27d4e33b8c9ec8a1b57bd8d9be4d5",
+        "d5f7087c0667c701a11ce2bfcedc256542a27d4e33b8c9ec8a1b57bd8d9be4d5"
+      ],
+      "stable": true,
+      "bytes": 13900,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-toast-success",
+      "key": "legacy-toast-success-1440x900-dark",
+      "suite": "legacy-components",
+      "label": "旧组件 · toast-success",
+      "item": "toast-success",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/legacy-components/legacy-toast-success-1440x900-dark.png",
+      "sha256": "ac2ace1118aa353a0cd2a69c62e2018fb09f5105781dd4aafd60993889e8991e",
+      "passHashes": [
+        "ac2ace1118aa353a0cd2a69c62e2018fb09f5105781dd4aafd60993889e8991e",
+        "ac2ace1118aa353a0cd2a69c62e2018fb09f5105781dd4aafd60993889e8991e"
+      ],
+      "stable": true,
+      "bytes": 12574,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-error-message",
+      "key": "legacy-error-message-1440x900-light",
+      "suite": "legacy-components",
+      "label": "旧组件 · error-message",
+      "item": "error-message",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/legacy-components/legacy-error-message-1440x900-light.png",
+      "sha256": "2387eefc8c54df33524792978ae1597d5d8d0d314fbc5c0e7d742296ce9c57e6",
+      "passHashes": [
+        "2387eefc8c54df33524792978ae1597d5d8d0d314fbc5c0e7d742296ce9c57e6",
+        "2387eefc8c54df33524792978ae1597d5d8d0d314fbc5c0e7d742296ce9c57e6"
+      ],
+      "stable": true,
+      "bytes": 15291,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-error-message",
+      "key": "legacy-error-message-1440x900-dark",
+      "suite": "legacy-components",
+      "label": "旧组件 · error-message",
+      "item": "error-message",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/legacy-components/legacy-error-message-1440x900-dark.png",
+      "sha256": "8858f0e5b2ef3802dccdd0605839a1acceb69526316ad8496f807694d7adcd58",
+      "passHashes": [
+        "8858f0e5b2ef3802dccdd0605839a1acceb69526316ad8496f807694d7adcd58",
+        "8858f0e5b2ef3802dccdd0605839a1acceb69526316ad8496f807694d7adcd58"
+      ],
+      "stable": true,
+      "bytes": 13979,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-dialog",
+      "key": "legacy-dialog-1440x900-light",
+      "suite": "legacy-components",
+      "label": "旧组件 · dialog",
+      "item": "dialog",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/legacy-components/legacy-dialog-1440x900-light.png",
+      "sha256": "914d6c01dca0418db2f19f1ca2aaa4ca27901e338984e4fe95b0c6faba0eb430",
+      "passHashes": [
+        "914d6c01dca0418db2f19f1ca2aaa4ca27901e338984e4fe95b0c6faba0eb430",
+        "914d6c01dca0418db2f19f1ca2aaa4ca27901e338984e4fe95b0c6faba0eb430"
+      ],
+      "stable": true,
+      "bytes": 23781,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-dialog",
+      "key": "legacy-dialog-1440x900-dark",
+      "suite": "legacy-components",
+      "label": "旧组件 · dialog",
+      "item": "dialog",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/legacy-components/legacy-dialog-1440x900-dark.png",
+      "sha256": "b08f6f2747544a9b7fcd5a834949342f6ff5d0363f70c3b30dd76ebb07f05040",
+      "passHashes": [
+        "b08f6f2747544a9b7fcd5a834949342f6ff5d0363f70c3b30dd76ebb07f05040",
+        "b08f6f2747544a9b7fcd5a834949342f6ff5d0363f70c3b30dd76ebb07f05040"
+      ],
+      "stable": true,
+      "bytes": 21661,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-confirm-dialog",
+      "key": "legacy-confirm-dialog-1440x900-light",
+      "suite": "legacy-components",
+      "label": "旧组件 · confirm-dialog",
+      "item": "confirm-dialog",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/legacy-components/legacy-confirm-dialog-1440x900-light.png",
+      "sha256": "0993ba32d6797e5fcb31bb4e0a6648b07deb57509f8830f6ce914353599f9fee",
+      "passHashes": [
+        "0993ba32d6797e5fcb31bb4e0a6648b07deb57509f8830f6ce914353599f9fee",
+        "0993ba32d6797e5fcb31bb4e0a6648b07deb57509f8830f6ce914353599f9fee"
+      ],
+      "stable": true,
+      "bytes": 23547,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-confirm-dialog",
+      "key": "legacy-confirm-dialog-1440x900-dark",
+      "suite": "legacy-components",
+      "label": "旧组件 · confirm-dialog",
+      "item": "confirm-dialog",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/legacy-components/legacy-confirm-dialog-1440x900-dark.png",
+      "sha256": "db261d5e51463c8d722f34c41f4d9059593c47fd48ec611232271753cdae9207",
+      "passHashes": [
+        "db261d5e51463c8d722f34c41f4d9059593c47fd48ec611232271753cdae9207",
+        "db261d5e51463c8d722f34c41f4d9059593c47fd48ec611232271753cdae9207"
+      ],
+      "stable": true,
+      "bytes": 21692,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-confirm-dialog-danger",
+      "key": "legacy-confirm-dialog-danger-1440x900-light",
+      "suite": "legacy-components",
+      "label": "旧组件 · confirm-dialog-danger",
+      "item": "confirm-dialog-danger",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/legacy-components/legacy-confirm-dialog-danger-1440x900-light.png",
+      "sha256": "bf773009bf856cb7890edb4ad2f2f86357bceca388a01b669d81353fbd645de3",
+      "passHashes": [
+        "bf773009bf856cb7890edb4ad2f2f86357bceca388a01b669d81353fbd645de3",
+        "bf773009bf856cb7890edb4ad2f2f86357bceca388a01b669d81353fbd645de3"
+      ],
+      "stable": true,
+      "bytes": 24453,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "legacy-confirm-dialog-danger",
+      "key": "legacy-confirm-dialog-danger-1440x900-dark",
+      "suite": "legacy-components",
+      "label": "旧组件 · confirm-dialog-danger",
+      "item": "confirm-dialog-danger",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/legacy-components/legacy-confirm-dialog-danger-1440x900-dark.png",
+      "sha256": "a33d2ad40c4525e9527e5b069990d3da6c285cd81ff961ca62df1c45a7a51661",
+      "passHashes": [
+        "a33d2ad40c4525e9527e5b069990d3da6c285cd81ff961ca62df1c45a7a51661",
+        "a33d2ad40c4525e9527e5b069990d3da6c285cd81ff961ca62df1c45a7a51661"
+      ],
+      "stable": true,
+      "bytes": 22650,
+      "maskRules": [],
+      "fixture": "test-only production fixture build",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-320x568-light",
+      "key": "proto-login-320x568-light",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 320x568 · light",
+      "item": "L1-login",
+      "viewportName": "320x568",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-login-320x568-light.png",
+      "sha256": "4cba579ec3bfcd85ab3498eefaf24ed55472fc5f9e97132c937ac293ad587436",
+      "passHashes": [
+        "4cba579ec3bfcd85ab3498eefaf24ed55472fc5f9e97132c937ac293ad587436",
+        "4cba579ec3bfcd85ab3498eefaf24ed55472fc5f9e97132c937ac293ad587436"
+      ],
+      "stable": true,
+      "bytes": 24556,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-320x568-dark",
+      "key": "proto-login-320x568-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 320x568 · dark",
+      "item": "L1-login",
+      "viewportName": "320x568",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-login-320x568-dark.png",
+      "sha256": "d2cdcb6fd3c110e6b21a50ba868a90acab281350a90216e814d5c8a45b89316e",
+      "passHashes": [
+        "d2cdcb6fd3c110e6b21a50ba868a90acab281350a90216e814d5c8a45b89316e",
+        "d2cdcb6fd3c110e6b21a50ba868a90acab281350a90216e814d5c8a45b89316e"
+      ],
+      "stable": true,
+      "bytes": 24845,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-375x812-light",
+      "key": "proto-login-375x812-light",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 375x812 · light",
+      "item": "L1-login",
+      "viewportName": "375x812",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-login-375x812-light.png",
+      "sha256": "2c54d256b0aef7b845690ddd03ce7eb3bb3ae3d18f8229af145bcb181e24dca3",
+      "passHashes": [
+        "2c54d256b0aef7b845690ddd03ce7eb3bb3ae3d18f8229af145bcb181e24dca3",
+        "2c54d256b0aef7b845690ddd03ce7eb3bb3ae3d18f8229af145bcb181e24dca3"
+      ],
+      "stable": true,
+      "bytes": 26235,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-375x812-dark",
+      "key": "proto-login-375x812-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 375x812 · dark",
+      "item": "L1-login",
+      "viewportName": "375x812",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-login-375x812-dark.png",
+      "sha256": "7ad4804e3ecc7b7e9c16c27c884fb69ef3687d60139f95fdb64667cb7b60a363",
+      "passHashes": [
+        "7ad4804e3ecc7b7e9c16c27c884fb69ef3687d60139f95fdb64667cb7b60a363",
+        "7ad4804e3ecc7b7e9c16c27c884fb69ef3687d60139f95fdb64667cb7b60a363"
+      ],
+      "stable": true,
+      "bytes": 26408,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-390x844-light",
+      "key": "proto-login-390x844-light",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 390x844 · light",
+      "item": "L1-login",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-login-390x844-light.png",
+      "sha256": "b5c0924c7e26ceab4e5237315fad26850faeae05d0ad50d9267cb982392f775b",
+      "passHashes": [
+        "b5c0924c7e26ceab4e5237315fad26850faeae05d0ad50d9267cb982392f775b",
+        "b5c0924c7e26ceab4e5237315fad26850faeae05d0ad50d9267cb982392f775b"
+      ],
+      "stable": true,
+      "bytes": 26379,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-390x844-dark",
+      "key": "proto-login-390x844-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 390x844 · dark",
+      "item": "L1-login",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-login-390x844-dark.png",
+      "sha256": "49e5aba836bf3e7c85533a2c657c72c6e911163c6a2994107e597ee01d12a4a7",
+      "passHashes": [
+        "49e5aba836bf3e7c85533a2c657c72c6e911163c6a2994107e597ee01d12a4a7",
+        "49e5aba836bf3e7c85533a2c657c72c6e911163c6a2994107e597ee01d12a4a7"
+      ],
+      "stable": true,
+      "bytes": 26545,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-430x932-light",
+      "key": "proto-login-430x932-light",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 430x932 · light",
+      "item": "L1-login",
+      "viewportName": "430x932",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-login-430x932-light.png",
+      "sha256": "61a12514106f2269a9c5a030901d452d9d4f2ef7f2c7791230c14027c60186bd",
+      "passHashes": [
+        "61a12514106f2269a9c5a030901d452d9d4f2ef7f2c7791230c14027c60186bd",
+        "61a12514106f2269a9c5a030901d452d9d4f2ef7f2c7791230c14027c60186bd"
+      ],
+      "stable": true,
+      "bytes": 26617,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-430x932-dark",
+      "key": "proto-login-430x932-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 430x932 · dark",
+      "item": "L1-login",
+      "viewportName": "430x932",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-login-430x932-dark.png",
+      "sha256": "b8c3b96c9e0835cbb640b9b941c3bce285a010c35b58c925a147e5bb0f9ba2dd",
+      "passHashes": [
+        "b8c3b96c9e0835cbb640b9b941c3bce285a010c35b58c925a147e5bb0f9ba2dd",
+        "b8c3b96c9e0835cbb640b9b941c3bce285a010c35b58c925a147e5bb0f9ba2dd"
+      ],
+      "stable": true,
+      "bytes": 26910,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-768x1024-light",
+      "key": "proto-login-768x1024-light",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 768x1024 · light",
+      "item": "L1-login",
+      "viewportName": "768x1024",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-login-768x1024-light.png",
+      "sha256": "2c8863856f277cda10edab5796b5a65daffd6e4aaae83233324128009005ad2d",
+      "passHashes": [
+        "2c8863856f277cda10edab5796b5a65daffd6e4aaae83233324128009005ad2d",
+        "2c8863856f277cda10edab5796b5a65daffd6e4aaae83233324128009005ad2d"
+      ],
+      "stable": true,
+      "bytes": 29395,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-768x1024-dark",
+      "key": "proto-login-768x1024-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 768x1024 · dark",
+      "item": "L1-login",
+      "viewportName": "768x1024",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-login-768x1024-dark.png",
+      "sha256": "b633ff394d0f83b595f3d11975b7015eb4b47c205cb09c1e78df980b54e0d16c",
+      "passHashes": [
+        "b633ff394d0f83b595f3d11975b7015eb4b47c205cb09c1e78df980b54e0d16c",
+        "b633ff394d0f83b595f3d11975b7015eb4b47c205cb09c1e78df980b54e0d16c"
+      ],
+      "stable": true,
+      "bytes": 29568,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-1024x768-light",
+      "key": "proto-login-1024x768-light",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 1024x768 · light",
+      "item": "L1-login",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-login-1024x768-light.png",
+      "sha256": "512ec0b1d3159dd65e121dac2a50074915835f86988332b0c7ed17605b6a3875",
+      "passHashes": [
+        "512ec0b1d3159dd65e121dac2a50074915835f86988332b0c7ed17605b6a3875",
+        "512ec0b1d3159dd65e121dac2a50074915835f86988332b0c7ed17605b6a3875"
+      ],
+      "stable": true,
+      "bytes": 29198,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-1024x768-dark",
+      "key": "proto-login-1024x768-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 1024x768 · dark",
+      "item": "L1-login",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-login-1024x768-dark.png",
+      "sha256": "36c88e4673e1b9c7acce7e33111d3729bd5f66dfa033fd1ba2c09d500283c3c7",
+      "passHashes": [
+        "36c88e4673e1b9c7acce7e33111d3729bd5f66dfa033fd1ba2c09d500283c3c7",
+        "36c88e4673e1b9c7acce7e33111d3729bd5f66dfa033fd1ba2c09d500283c3c7"
+      ],
+      "stable": true,
+      "bytes": 29449,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-1280x800-light",
+      "key": "proto-login-1280x800-light",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 1280x800 · light",
+      "item": "L1-login",
+      "viewportName": "1280x800",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-login-1280x800-light.png",
+      "sha256": "e10d8951e5c8f559034913e677b13a6e5b88838e3f6b0d18428bf164f47bcdd4",
+      "passHashes": [
+        "e10d8951e5c8f559034913e677b13a6e5b88838e3f6b0d18428bf164f47bcdd4",
+        "e10d8951e5c8f559034913e677b13a6e5b88838e3f6b0d18428bf164f47bcdd4"
+      ],
+      "stable": true,
+      "bytes": 29993,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-1280x800-dark",
+      "key": "proto-login-1280x800-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 1280x800 · dark",
+      "item": "L1-login",
+      "viewportName": "1280x800",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-login-1280x800-dark.png",
+      "sha256": "7b2bbd5197539afbe8d54c67f4362367e51ad540550379c87e214a5db0ed0cc0",
+      "passHashes": [
+        "7b2bbd5197539afbe8d54c67f4362367e51ad540550379c87e214a5db0ed0cc0",
+        "7b2bbd5197539afbe8d54c67f4362367e51ad540550379c87e214a5db0ed0cc0"
+      ],
+      "stable": true,
+      "bytes": 30287,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-1440x900-light",
+      "key": "proto-login-1440x900-light",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 1440x900 · light",
+      "item": "L1-login",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-login-1440x900-light.png",
+      "sha256": "2328e7738172f2d632606ff6e9842ac8eee5eeff10264229831e9458d3fce41b",
+      "passHashes": [
+        "2328e7738172f2d632606ff6e9842ac8eee5eeff10264229831e9458d3fce41b",
+        "2328e7738172f2d632606ff6e9842ac8eee5eeff10264229831e9458d3fce41b"
+      ],
+      "stable": true,
+      "bytes": 31516,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-1440x900-dark",
+      "key": "proto-login-1440x900-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 1440x900 · dark",
+      "item": "L1-login",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-login-1440x900-dark.png",
+      "sha256": "f042c0bcc2f9ff231ad67819bc61f797228adc3d1956fac1b18c8a31b503f648",
+      "passHashes": [
+        "f042c0bcc2f9ff231ad67819bc61f797228adc3d1956fac1b18c8a31b503f648",
+        "f042c0bcc2f9ff231ad67819bc61f797228adc3d1956fac1b18c8a31b503f648"
+      ],
+      "stable": true,
+      "bytes": 31752,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-1920x1080-light",
+      "key": "proto-login-1920x1080-light",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 1920x1080 · light",
+      "item": "L1-login",
+      "viewportName": "1920x1080",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-login-1920x1080-light.png",
+      "sha256": "d94785f9cc33e3a0fac40476510157762a502c62613ebd8604082aaac7d31804",
+      "passHashes": [
+        "d94785f9cc33e3a0fac40476510157762a502c62613ebd8604082aaac7d31804",
+        "d94785f9cc33e3a0fac40476510157762a502c62613ebd8604082aaac7d31804"
+      ],
+      "stable": true,
+      "bytes": 34268,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-login-1920x1080-dark",
+      "key": "proto-login-1920x1080-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · login · 1920x1080 · dark",
+      "item": "L1-login",
+      "viewportName": "1920x1080",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-login-1920x1080-dark.png",
+      "sha256": "318fa56f24e9e10fa0829d31edc32612d34c0701e5cb70ea0e5ee7e6df273776",
+      "passHashes": [
+        "318fa56f24e9e10fa0829d31edc32612d34c0701e5cb70ea0e5ee7e6df273776",
+        "318fa56f24e9e10fa0829d31edc32612d34c0701e5cb70ea0e5ee7e6df273776"
+      ],
+      "stable": true,
+      "bytes": 34306,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-320x568-light",
+      "key": "proto-help-320x568-light",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 320x568 · light",
+      "item": "R9-help",
+      "viewportName": "320x568",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-help-320x568-light.png",
+      "sha256": "34108a1fe4ab1d3aff481d872ec88f49348e638484cc2e67923642934e05d7de",
+      "passHashes": [
+        "34108a1fe4ab1d3aff481d872ec88f49348e638484cc2e67923642934e05d7de",
+        "34108a1fe4ab1d3aff481d872ec88f49348e638484cc2e67923642934e05d7de"
+      ],
+      "stable": true,
+      "bytes": 42201,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-320x568-dark",
+      "key": "proto-help-320x568-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 320x568 · dark",
+      "item": "R9-help",
+      "viewportName": "320x568",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-help-320x568-dark.png",
+      "sha256": "0bfef6343983c9d87d5106a59556ca1386b083e3a616c677933ab3543d5e0693",
+      "passHashes": [
+        "0bfef6343983c9d87d5106a59556ca1386b083e3a616c677933ab3543d5e0693",
+        "0bfef6343983c9d87d5106a59556ca1386b083e3a616c677933ab3543d5e0693"
+      ],
+      "stable": true,
+      "bytes": 43433,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-375x812-light",
+      "key": "proto-help-375x812-light",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 375x812 · light",
+      "item": "R9-help",
+      "viewportName": "375x812",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-help-375x812-light.png",
+      "sha256": "e288b7046d6cd5687e375924fb23d9ea5b1aaf5f78d25a739482a6c92531fdcf",
+      "passHashes": [
+        "e288b7046d6cd5687e375924fb23d9ea5b1aaf5f78d25a739482a6c92531fdcf",
+        "e288b7046d6cd5687e375924fb23d9ea5b1aaf5f78d25a739482a6c92531fdcf"
+      ],
+      "stable": true,
+      "bytes": 43689,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-375x812-dark",
+      "key": "proto-help-375x812-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 375x812 · dark",
+      "item": "R9-help",
+      "viewportName": "375x812",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-help-375x812-dark.png",
+      "sha256": "8e9aee8a5f9baaa24e082155a26867e9ab97fc342cc8a1d8c87e41fa81549c2d",
+      "passHashes": [
+        "8e9aee8a5f9baaa24e082155a26867e9ab97fc342cc8a1d8c87e41fa81549c2d",
+        "8e9aee8a5f9baaa24e082155a26867e9ab97fc342cc8a1d8c87e41fa81549c2d"
+      ],
+      "stable": true,
+      "bytes": 44956,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-390x844-light",
+      "key": "proto-help-390x844-light",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 390x844 · light",
+      "item": "R9-help",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-help-390x844-light.png",
+      "sha256": "c2bdb42afee4100ae20f7b6f9c0125964be63f40246150c554ad23c7afe72c2e",
+      "passHashes": [
+        "c2bdb42afee4100ae20f7b6f9c0125964be63f40246150c554ad23c7afe72c2e",
+        "c2bdb42afee4100ae20f7b6f9c0125964be63f40246150c554ad23c7afe72c2e"
+      ],
+      "stable": true,
+      "bytes": 44024,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-390x844-dark",
+      "key": "proto-help-390x844-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 390x844 · dark",
+      "item": "R9-help",
+      "viewportName": "390x844",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-help-390x844-dark.png",
+      "sha256": "baee03377fa30455decb7746a9cfc8c1b2f45c1ff723108abcac342cd5117bb4",
+      "passHashes": [
+        "baee03377fa30455decb7746a9cfc8c1b2f45c1ff723108abcac342cd5117bb4",
+        "baee03377fa30455decb7746a9cfc8c1b2f45c1ff723108abcac342cd5117bb4"
+      ],
+      "stable": true,
+      "bytes": 45149,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-430x932-light",
+      "key": "proto-help-430x932-light",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 430x932 · light",
+      "item": "R9-help",
+      "viewportName": "430x932",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-help-430x932-light.png",
+      "sha256": "06b1ea8f9a42a76208a008dd74ef945b6a67fe6d2987f00bddd010a9abc7f930",
+      "passHashes": [
+        "06b1ea8f9a42a76208a008dd74ef945b6a67fe6d2987f00bddd010a9abc7f930",
+        "06b1ea8f9a42a76208a008dd74ef945b6a67fe6d2987f00bddd010a9abc7f930"
+      ],
+      "stable": true,
+      "bytes": 44052,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-430x932-dark",
+      "key": "proto-help-430x932-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 430x932 · dark",
+      "item": "R9-help",
+      "viewportName": "430x932",
+      "viewport": {
+        "width": 430,
+        "height": 932
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-help-430x932-dark.png",
+      "sha256": "c5d44f90e5b666269edfc5bfd1fdfe57856ab890f19cbc90aa22795bd8c7b2be",
+      "passHashes": [
+        "c5d44f90e5b666269edfc5bfd1fdfe57856ab890f19cbc90aa22795bd8c7b2be",
+        "c5d44f90e5b666269edfc5bfd1fdfe57856ab890f19cbc90aa22795bd8c7b2be"
+      ],
+      "stable": true,
+      "bytes": 45395,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-768x1024-light",
+      "key": "proto-help-768x1024-light",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 768x1024 · light",
+      "item": "R9-help",
+      "viewportName": "768x1024",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-help-768x1024-light.png",
+      "sha256": "81a886199c77b9a0a055d22752483b280551f271d9c4afe74514a0e2c1fb7bd1",
+      "passHashes": [
+        "81a886199c77b9a0a055d22752483b280551f271d9c4afe74514a0e2c1fb7bd1",
+        "81a886199c77b9a0a055d22752483b280551f271d9c4afe74514a0e2c1fb7bd1"
+      ],
+      "stable": true,
+      "bytes": 48528,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-768x1024-dark",
+      "key": "proto-help-768x1024-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 768x1024 · dark",
+      "item": "R9-help",
+      "viewportName": "768x1024",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-help-768x1024-dark.png",
+      "sha256": "b2acfd066107086be6dc1c8e34c72c54c7e642d5fcef1037fa1f4efffc28a019",
+      "passHashes": [
+        "b2acfd066107086be6dc1c8e34c72c54c7e642d5fcef1037fa1f4efffc28a019",
+        "b2acfd066107086be6dc1c8e34c72c54c7e642d5fcef1037fa1f4efffc28a019"
+      ],
+      "stable": true,
+      "bytes": 49497,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-1024x768-light",
+      "key": "proto-help-1024x768-light",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 1024x768 · light",
+      "item": "R9-help",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-help-1024x768-light.png",
+      "sha256": "1357e2f9dc2ba5c04f7661feeb797cd5281edefcadfcb00ca55d4b25c44586b6",
+      "passHashes": [
+        "1357e2f9dc2ba5c04f7661feeb797cd5281edefcadfcb00ca55d4b25c44586b6",
+        "1357e2f9dc2ba5c04f7661feeb797cd5281edefcadfcb00ca55d4b25c44586b6"
+      ],
+      "stable": true,
+      "bytes": 48722,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-1024x768-dark",
+      "key": "proto-help-1024x768-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 1024x768 · dark",
+      "item": "R9-help",
+      "viewportName": "1024x768",
+      "viewport": {
+        "width": 1024,
+        "height": 768
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-help-1024x768-dark.png",
+      "sha256": "195d740034cd9caa828904de3219d07eadfe9847ad9d71ab0a522b83c7ec4e57",
+      "passHashes": [
+        "195d740034cd9caa828904de3219d07eadfe9847ad9d71ab0a522b83c7ec4e57",
+        "195d740034cd9caa828904de3219d07eadfe9847ad9d71ab0a522b83c7ec4e57"
+      ],
+      "stable": true,
+      "bytes": 49707,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-1280x800-light",
+      "key": "proto-help-1280x800-light",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 1280x800 · light",
+      "item": "R9-help",
+      "viewportName": "1280x800",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-help-1280x800-light.png",
+      "sha256": "fae1047542ac13b0349c58d874c54ae5b6e882cddf72c91272778998ad1c3219",
+      "passHashes": [
+        "fae1047542ac13b0349c58d874c54ae5b6e882cddf72c91272778998ad1c3219",
+        "fae1047542ac13b0349c58d874c54ae5b6e882cddf72c91272778998ad1c3219"
+      ],
+      "stable": true,
+      "bytes": 49834,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-1280x800-dark",
+      "key": "proto-help-1280x800-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 1280x800 · dark",
+      "item": "R9-help",
+      "viewportName": "1280x800",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-help-1280x800-dark.png",
+      "sha256": "0ebe91b4df4bd5fea9ea4ac1745b97ab9403eba8b468f84f6cc7c1cfe6037377",
+      "passHashes": [
+        "0ebe91b4df4bd5fea9ea4ac1745b97ab9403eba8b468f84f6cc7c1cfe6037377",
+        "0ebe91b4df4bd5fea9ea4ac1745b97ab9403eba8b468f84f6cc7c1cfe6037377"
+      ],
+      "stable": true,
+      "bytes": 50813,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-1440x900-light",
+      "key": "proto-help-1440x900-light",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 1440x900 · light",
+      "item": "R9-help",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-help-1440x900-light.png",
+      "sha256": "2df869391817c0c6ed1bba6db36e0a4cd1a52a294b6c18980fee4157e9e9a8d6",
+      "passHashes": [
+        "2df869391817c0c6ed1bba6db36e0a4cd1a52a294b6c18980fee4157e9e9a8d6",
+        "2df869391817c0c6ed1bba6db36e0a4cd1a52a294b6c18980fee4157e9e9a8d6"
+      ],
+      "stable": true,
+      "bytes": 52138,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-1440x900-dark",
+      "key": "proto-help-1440x900-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 1440x900 · dark",
+      "item": "R9-help",
+      "viewportName": "1440x900",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-help-1440x900-dark.png",
+      "sha256": "16a4d65adb69106048ebebaf34098ff86aa3a13809f0fec6dd5a5e48767a2826",
+      "passHashes": [
+        "16a4d65adb69106048ebebaf34098ff86aa3a13809f0fec6dd5a5e48767a2826",
+        "16a4d65adb69106048ebebaf34098ff86aa3a13809f0fec6dd5a5e48767a2826"
+      ],
+      "stable": true,
+      "bytes": 52900,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-1920x1080-light",
+      "key": "proto-help-1920x1080-light",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 1920x1080 · light",
+      "item": "R9-help",
+      "viewportName": "1920x1080",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "light",
+      "resolvedTheme": "light",
+      "path": "baseline/prototype/proto-help-1920x1080-light.png",
+      "sha256": "7d68813cbb288894cc7e58efb001774b27370de770d032e1c850b4fd00d911ee",
+      "passHashes": [
+        "7d68813cbb288894cc7e58efb001774b27370de770d032e1c850b4fd00d911ee",
+        "7d68813cbb288894cc7e58efb001774b27370de770d032e1c850b4fd00d911ee"
+      ],
+      "stable": true,
+      "bytes": 55583,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    },
+    {
+      "id": "proto-help-1920x1080-dark",
+      "key": "proto-help-1920x1080-dark",
+      "suite": "prototype",
+      "label": "冻结原型 · help · 1920x1080 · dark",
+      "item": "R9-help",
+      "viewportName": "1920x1080",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "theme": "dark",
+      "resolvedTheme": "dark",
+      "path": "baseline/prototype/proto-help-1920x1080-dark.png",
+      "sha256": "0c90f7b8ca4f4dd207fdffe11b1f38f82fd294630c3cef7d027703e9e9e0b394",
+      "passHashes": [
+        "0c90f7b8ca4f4dd207fdffe11b1f38f82fd294630c3cef7d027703e9e9e0b394",
+        "0c90f7b8ca4f4dd207fdffe11b1f38f82fd294630c3cef7d027703e9e9e0b394"
+      ],
+      "stable": true,
+      "bytes": 56149,
+      "maskRules": [],
+      "fixture": "frozen prototype served read-only",
+      "requestCounts": [],
+      "unexpectedRequests": [],
+      "websockets": []
+    }
+  ],
+  "failures": [],
+  "conclusion": "stable"
+}
