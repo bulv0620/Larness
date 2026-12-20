@@ -29,7 +29,9 @@ export {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
+export { EmptyState, type EmptyStateProps } from "./empty-state";
 export { ErrorMessage, type ErrorMessageProps } from "./error-message";
+export { ErrorState, type ErrorStateProps, type ErrorStateTone } from "./error-state";
 export {
   Field,
   type FieldControlProps,
@@ -49,6 +51,12 @@ export {
 } from "./form-controls";
 export { GroupedList, type GroupedListProps } from "./grouped-list";
 export { IconButton, type IconButtonProps, type IconButtonSize } from "./icon-button";
+export {
+  IconContainer,
+  type IconContainerProps,
+  type IconContainerSize,
+  type IconContainerTone,
+} from "./icon-container";
 export { Kbd, type KbdProps } from "./kbd";
 export { ListRow, type ListRowProps } from "./list-row";
 export {
@@ -60,6 +68,11 @@ export {
 export { PageHeader, type PageHeaderProps } from "./page-header";
 export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./radio";
 export { SectionHeader, type SectionHeaderProps } from "./section-header";
+export {
+  StatusIndicator,
+  type StatusIndicatorProps,
+  type StatusIndicatorTone,
+} from "./status-indicator";
 export { Switch, type SwitchProps } from "./switch";
 export { Tabs, TabsContent, TabsList, type TabsProps, TabsTrigger } from "./tabs";
 export {

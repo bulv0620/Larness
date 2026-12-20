@@ -16,7 +16,7 @@
 | DS-3b | 选择、切换、单选、下拉及浮层触发控件 | DS-2、DS-3a | `done` | 1.5–2 天 | Review 2 覆盖 |
 | DS-4 | Dialog、ConfirmDialog、BottomSheet、Toast 及统一反馈视觉 | DS-2、DS-3a | `done` | 1.5–2 天 | Review 2 覆盖 |
 | DS-5a | 页面标题、紧凑导航、分组及列表结构组件 | DS-2、DS-3a | `done` | 1–2 天 | Review 2 覆盖 |
-| DS-5b | 图标容器、状态指示、空状态、错误状态组件 | DS-2、DS-3a（核实无 DS-5a 技术依赖；若共用组件实施时调整避免循环） | `todo` | 1–2 天 | Review 2 后 |
+| DS-5b | 图标容器、状态指示、空状态、错误状态组件 | DS-2、DS-3a（核实无 DS-5a 技术依赖；若共用组件实施时调整避免循环） | `done` | 1–2 天 | Review 2 后 |
 | DS-6 | 正式登录页面、认证壳及约定范围的服务异常状态 | DS-3a、DS-4、DS-5a、DS-5b | `todo` | 1.5–2 天 | Review 3 后 |
 | DS-7 | 正式注册、配对、恢复、访问提示与认证异常状态 | DS-6 | `todo` | 1.5–2 天 | — |
 | DS-8 | 全部视觉、交互、认证、安全、兼容性及回归验收 | DS-3b、DS-4、DS-5a、DS-5b、DS-6、DS-7 | `todo` | 约 2 天（见备注进一步拆分建议） | Review 4 后 |
@@ -222,7 +222,7 @@
 
 ### DS-5b 图标、状态与反馈结构
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-20）
 - **预计实施粒度**：1–2 天（4 个组件 + 测试/隔离视觉证据）
 - **依赖**：DS-2、DS-3a（核实无 DS-5a 技术依赖；若 IconContainer 被 DS-5a 共用，实施时调整前置避免循环并记录）；Q11（拆分/范围）与 Q14（对比度修正）已确认
 - **目标**：落地 IconContainer、StatusIndicator、EmptyState、ErrorState 与测试/隔离视觉展示；不依赖颜色单独传递重要信息；明确区域错误与 Toast 边界；不接入旧页面。
@@ -247,6 +247,8 @@
 - **回滚方式**：单提交回退新增组件/测试；无数据/协议影响。
 - **提交边界**：单一提交 `feat(ui): add V3.2.1 icons, status and feedback states (DS-5b)`；不夹带 DS-6/7 认证实现。
 - **完成条件**：组件测试/隔离视觉/对比度/旧基线通过；`pnpm check` 通过；Review 2 统一自检通过后才进入 DS-6。
+
+**DS-5b 执行记录（2026-12-20）**：新增 `IconContainer`（30/40/52 与圆角 8/12/16，六组低饱和 tone 取自原型 CSS 并加入 `--ds-tone-*-bg/fg` 浅深 token，aria-hidden 纯展示）、`StatusIndicator`（ok/idle/warn/danger/info、文字必读、可选 6px 圆点/14px 图标，状态不只靠颜色、长文案可换行）、`EmptyState`（52 中性图标容器/17-23 标题/13-20 说明 max300/单一操作/compact；无阴影渐变）、`ErrorState`（danger/warning banner/block，14 圆角、危险 surface/警告软底、17 图标+13.5-20 600 标题+13-19 原因 anywhere 换行、不自动 role/不抢焦点、action 由调用方）；`index.ts` 导出组件/类型。新增 4 个组件测试文件 6 项。**Review 2 自检**：扩展隔离展示 `visual.html?suite=v321` 覆盖 structure/actions/inputs/selection/feedback/status/overlay-dialog/overlay-confirm/overlay-sheet 共 9 分区，production fixture build 采集 54 张稳定截图（1440/390/320 × light/dark，两次 SHA-256 一致）至 `evidence/review-2/`，实际查看各分区截图并记录 `evidence/review-2.md`（执行者自检，非人工签核）；发现项仅调整展示 selected 状态，无阻塞审美偏差。验证：`pnpm check` 通过（Web 110 文件 / 684 项、Agent 80+1 跳过、Server 1383+15 跳过）、`--compare-baseline` 58 项旧页面/旧组件 0 像素差异、production 构建通过；无旧默认/旧页面/旧测试/依赖/冻结原型改动。
 
 ### DS-6 登录页面、认证壳及约定范围的服务异常状态
 
