@@ -8,7 +8,6 @@ import { SidebarResizeHandle } from "@/components/layout/SidebarResizeHandle";
 import { TopBar } from "@/components/layout/TopBar";
 import { WindowLayer } from "@/components/windows/WindowLayer";
 import { ConversationWorkspace } from "@/features/chat/ConversationWorkspace";
-import { useSessionEvents } from "@/features/chat/useSessionEvents";
 import { openFile } from "@/features/files/actions";
 import { scopeId } from "@/features/files/api";
 import { FileLinkProvider } from "@/features/files/FileLinkProvider";
@@ -20,6 +19,7 @@ import { useNewSession } from "@/lib/useNewSession";
 import { activeWindowScope, activeWorkspaceScope } from "@/lib/workspaceScope";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore, windowScopeKey } from "@/stores/windowStore";
+import { WorkspaceRuntime } from "./WorkspaceRuntime";
 
 const useAnimatedPresence = (
   open: boolean,
@@ -43,10 +43,17 @@ const useAnimatedPresence = (
 };
 
 export function AppShell({ version }: { version?: string }) {
-  const { data, isPending, isError } = useSnapshot();
+  return (
+    <WorkspaceRuntime>
+      <WorkspacePresentation version={version} />
+    </WorkspaceRuntime>
+  );
+}
+
+function WorkspacePresentation({ version }: { version?: string }) {
+  const { data } = useSnapshot();
   const projectId = useNavigationStore((state) => state.projectId);
   const sessionId = useNavigationStore((state) => state.sessionId);
-  const reconcileWorkspace = useNavigationStore((state) => state.reconcileWorkspace);
   const sidebarCollapsed = useNavigationStore((state) => state.sidebarCollapsed);
   const sidebarWidth = useNavigationStore((state) => state.sidebarWidth);
   const resourceWidth = useNavigationStore((state) => state.resourceWidth);
@@ -83,8 +90,6 @@ export function AppShell({ version }: { version?: string }) {
   }, [fileScopeId]);
   const mobileDrawer = useAnimatedPresence(mobileSidebarOpen);
 
-  useSessionEvents(sessionId);
-
   useEffect(() => {
     const onError = (event: Event): void => {
       const detail = (event as CustomEvent<string>).detail;
@@ -94,14 +99,6 @@ export function AppShell({ version }: { version?: string }) {
     window.addEventListener("larness:workspace-error", onError);
     return () => window.removeEventListener("larness:workspace-error", onError);
   }, []);
-
-  useEffect(() => {
-    if (USE_MOCKS || isPending || isError) return;
-    reconcileWorkspace(
-      data.projects.map((project) => project.id),
-      data.sessions,
-    );
-  }, [data.projects, data.sessions, isPending, isError, reconcileWorkspace]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

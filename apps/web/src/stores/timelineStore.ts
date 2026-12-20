@@ -601,6 +601,9 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
   },
 
   disconnect: () => {
+    // Invalidate an in-flight load so a late response cannot reconnect or
+    // overwrite state after the view/session was released.
+    loadToken += 1;
     closeSocket();
   },
 
