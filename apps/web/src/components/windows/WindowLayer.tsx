@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WindowFrame } from "@/components/windows/WindowFrame";
-import { TerminalScreenProvider } from "@/features/terminals/TerminalScreens";
 import { useSnapshot } from "@/lib/queries";
 import type { ManagedWindow } from "@/lib/windowTypes";
 import { activeWindowScope } from "@/lib/workspaceScope";
@@ -23,6 +22,7 @@ export function WindowLayer() {
   const scope = activeWindowScope(projectId, sessionId, data.sessions);
   const windows = useWindowStore((state) => state.windows);
   const setBounds = useWindowStore((state) => state.setBounds);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const onResize = () => {
@@ -50,6 +50,9 @@ export function WindowLayer() {
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0 || !(event.target instanceof Element)) return;
+      // A hidden workspace presentation must not react to clicks meant for
+      // whichever page replaced it.
+      if (rootRef.current?.closest('[hidden], [inert], [aria-hidden="true"]')) return;
       // A modal handles its own backdrop and may be waiting for a pending operation.
       if (
         document.querySelector(
@@ -71,15 +74,17 @@ export function WindowLayer() {
   }, [scope]);
 
   return (
-    <TerminalScreenProvider windows={windows}>
-      <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
-        <WindowCloseDialog />
-        {windows
-          .filter((win) => windowScopeKey(win) === scope)
-          .map((win) => (
-            <WindowSlot key={win.id} window={win} />
-          ))}
-      </div>
-    </TerminalScreenProvider>
+    <div
+      ref={rootRef}
+      data-window-layer
+      className="pointer-events-none absolute inset-0 z-40 overflow-hidden"
+    >
+      <WindowCloseDialog />
+      {windows
+        .filter((win) => windowScopeKey(win) === scope)
+        .map((win) => (
+          <WindowSlot key={win.id} window={win} />
+        ))}
+    </div>
   );
 }

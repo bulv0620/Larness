@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/lib/queries";
@@ -146,6 +146,19 @@ describe("AppShell baseline authorized lifecycle", () => {
     expect(await screen.findByRole("button", { name: "注册 Passkey" })).toBeInTheDocument();
     expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument();
     expect(MockWebSocket.instances.every((socket) => socket.closedByClient)).toBe(true);
+  });
+
+  it("ignores workspace business shortcuts while the presentation is hidden", async () => {
+    authorizeWithSelectedSession();
+    renderAppShellFixture();
+    const home = await screen.findByTestId("workspace-home");
+    home.setAttribute("hidden", "");
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    expect(useNavigationStore.getState().sessionId).toBe("ses_fixture");
+
+    home.removeAttribute("hidden");
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    expect(useNavigationStore.getState().sessionId).toMatch(/^draft_/);
   });
 
   it("supports explicit logout without leaving cached private queries", async () => {

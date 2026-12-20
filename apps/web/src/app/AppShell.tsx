@@ -67,6 +67,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [quickOpenScope, setQuickOpenScope] = useState<string | null>(null);
   const quickOpenOrigin = useRef<HTMLElement | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const scope = activeWorkspaceScope(projectId, sessionId, data.sessions);
   const fileScopeId = scopeId(scope);
   const fileTreeWidth = resourceCollapsed || window.innerWidth < 1280 ? undefined : resourceWidth;
@@ -103,6 +104,8 @@ function WorkspacePresentation({ version }: { version?: string }) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
+      // Hidden workspace presentation must not consume business shortcuts.
+      if (rootRef.current?.closest('[hidden], [inert], [aria-hidden="true"]')) return;
       const modifier = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
 
@@ -151,6 +154,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
 
   return (
     <div
+      ref={rootRef}
       className="flex h-screen flex-col overflow-hidden bg-canvas text-ink"
       data-testid="workspace-home"
     >
@@ -206,7 +210,8 @@ function WorkspacePresentation({ version }: { version?: string }) {
           open={quickOpen}
           close={() => setQuickOpenScope(null)}
           restoreFocus={() => {
-            quickOpenOrigin.current?.focus({ preventScroll: true });
+            const origin = quickOpenOrigin.current;
+            if (origin?.isConnected) origin.focus({ preventScroll: true });
             quickOpenOrigin.current = null;
           }}
         />
