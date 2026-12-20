@@ -14,7 +14,7 @@
 | DS-2 | 设计变量、颜色、主题、字体、间距、圆角、阴影、动效、层级、安全区 | DS-1 | `done` | 1–2 天 | Review 1 后 |
 | DS-3a | 按钮、输入、字段、字段错误、加载等基础控件 | DS-2 | `done` | 1–2 天 | Review 2 覆盖 |
 | DS-3b | 选择、切换、单选、下拉及浮层触发控件 | DS-2、DS-3a | `done` | 1.5–2 天 | Review 2 覆盖 |
-| DS-4 | Dialog、ConfirmDialog、BottomSheet、Toast 及统一反馈视觉 | DS-2、DS-3a | `todo` | 1.5–2 天 | Review 2 覆盖 |
+| DS-4 | Dialog、ConfirmDialog、BottomSheet、Toast 及统一反馈视觉 | DS-2、DS-3a | `done` | 1.5–2 天 | Review 2 覆盖 |
 | DS-5a | 页面标题、紧凑导航、分组及列表结构组件 | DS-2、DS-3a | `todo` | 1–2 天 | Review 2 覆盖 |
 | DS-5b | 图标容器、状态指示、空状态、错误状态组件 | DS-2、DS-3a（核实无 DS-5a 技术依赖；若共用组件实施时调整避免循环） | `todo` | 1–2 天 | Review 2 后 |
 | DS-6 | 正式登录页面、认证壳及约定范围的服务异常状态 | DS-3a、DS-4、DS-5a、DS-5b | `todo` | 1.5–2 天 | Review 3 后 |
@@ -159,7 +159,7 @@
 
 ### DS-4 弹窗、底部面板与统一反馈
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-20）
 - **预计实施粒度**：1.5–2 天（Dialog/ConfirmDialog/BottomSheet/Toast v321 + 测试/旧基线复核；若实际超出 2 天提前拆分并请确认）
 - **依赖**：DS-2、DS-3a（Review 1 自检通过；Review 2 后续覆盖）
 - **目标**：实现 Dialog/ConfirmDialog v321 外观、BottomSheet、Toast v321 外观与 Alert 语义统一；保留 Radix Portal/焦点/嵌套层级/ToastHost/全局 Toast 单实例行为与旧默认像素；验证对比度与移动触控。
@@ -185,6 +185,8 @@
 - **回滚方式**：单提交回退新外观/BottomSheet/Toast v321 与测试，旧默认不变；无数据/协议影响。
 - **提交边界**：单一提交 `feat(ui): add V3.2.1 dialogs, bottom sheet and feedback (DS-4)`；不夹带认证页面/其他组件。
 - **完成条件**：组件测试/焦点/层级/主题/对比度/旧基线通过；`pnpm check` 通过；隔离展示证据齐备待 Review 2。
+
+**DS-4 执行记录（2026-12-20）**：`Dialog` 新增 `appearance="v321"`/`size`（sm/md/lg=380/440/560）与 context 传递 Title/Description（内容 bg-content、圆角 22、`--ds-shadow-float`、滚动最大高 `min(82vh,720px)`、遮罩 `--ds-scrim`、嵌套 overlay z 协议保留、ToastHost 保留）；`ConfirmDialog` v321（`role="alertdialog"`、380px Alert、圆角 22、`px/pt/pb 22/22/18`、居中标题+左对齐说明、初始焦点取消、pending 阻止 Esc/外部关闭、error 继续经 ToastHost、DOM 确认在前/取消在后 + 桌面 row-reverse/移动纵向、危险主按钮 `--ds-danger`、取消 quiet；legacy 默认完全保留）；新增 `BottomSheet`（Radix Dialog Portal/焦点陷阱/归还；移动贴底 520/86%/顶圆角 26/底部直角/padding 8 16 safe-bottom+16/grabber 36×4/标题 17/22/关闭 44；≥768 居中 440/圆角 22/无 grabber/max-height min(82vh,720px)/padding 18 20 20；支持 initialFocusRef/onOpenAutoFocus/footer/closeLabel）；`Toast`/`ErrorMessage` 新增 `appearance="v321"`（保留唯一 body 提示层 `top-14 z-[360]`/ToastHost/单条替换/error 持久/retry/关闭语义，token 卡片/阴影/图标与移动操作 44 命中；legacy class 不变）。新增 `Dialog/ConfirmDialog/BottomSheet/ToastV321` 测试 9 项；验证：`pnpm check` 通过（Web 100 文件 / 667 项、Agent 80+1 跳过、Server 1383+15 跳过）、`--compare-baseline` 58 项旧页面/旧组件 0 像素差异、production 构建通过；无旧默认/旧页面/旧测试/依赖/冻结原型改动。隔离组件展示纳入 DS-5b / Review 2。
 
 ### DS-5a 页面结构与列表体系
 

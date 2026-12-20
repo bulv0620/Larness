@@ -1,3 +1,4 @@
+export { BottomSheet, type BottomSheetProps } from "./bottom-sheet";
 export {
   Button,
   type ButtonAppearance,
@@ -6,7 +7,7 @@ export {
   type ButtonVariant,
 } from "./button";
 export { cn } from "./cn";
-export { ConfirmDialog } from "./confirm-dialog";
+export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 export {
   Dialog,
   DialogClose,
@@ -26,7 +27,7 @@ export {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "./dropdown-menu";
-export { ErrorMessage } from "./error-message";
+export { ErrorMessage, type ErrorMessageProps } from "./error-message";
 export {
   Field,
   type FieldControlProps,
@@ -55,5 +56,11 @@ export {
 export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./radio";
 export { Switch, type SwitchProps } from "./switch";
 export { Tabs, TabsContent, TabsList, type TabsProps, TabsTrigger } from "./tabs";
-export { Toast, ToastHost, type ToastProps, type ToastTone } from "./toast";
+export {
+  Toast,
+  type ToastAppearance,
+  ToastHost,
+  type ToastProps,
+  type ToastTone,
+} from "./toast";
 export { Hint, type HintProps, Tooltip, TooltipProvider } from "./tooltip";

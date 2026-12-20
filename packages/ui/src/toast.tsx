@@ -5,6 +5,7 @@ import { Button } from "./button";
 import { cn } from "./cn";
 
 export type ToastTone = "success" | "info" | "error";
+export type ToastAppearance = "legacy" | "v321";
 
 export interface ToastProps {
   /** `null` hides the toast. A changed message resets dismissal and restarts the timer. */
@@ -17,6 +18,7 @@ export interface ToastProps {
   durationMs?: number;
   retry?: { label: string; run: () => void };
   onDismiss?: () => void;
+  appearance?: ToastAppearance;
 }
 
 const ICONS = {
@@ -29,6 +31,12 @@ const ICON_TONES = {
   success: "text-success",
   info: "text-accent",
   error: "text-danger",
+} as const;
+
+const V321_ICON_TONES = {
+  success: "text-ds-success",
+  info: "text-ds-accent",
+  error: "text-ds-danger",
 } as const;
 
 /**
@@ -106,6 +114,7 @@ function ToastBody({
   durationMs,
   retry,
   onDismiss,
+  appearance = "legacy",
 }: ToastProps & { message: string }) {
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
@@ -123,26 +132,40 @@ function ToastBody({
 
   if (dismissed) return null;
 
+  const v321 = appearance === "v321";
   const Icon = ICONS[tone];
   const persistent = delay <= 0;
+  const actionButtonClass = "pointer-events-auto shrink-0";
 
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
       aria-live={tone === "error" ? "assertive" : "polite"}
-      className={cn(
-        "toast-slide-in pointer-events-none flex w-max max-w-[min(28rem,100%)]",
-        "items-center gap-2 rounded-xl border bg-surface px-3 py-2 text-[12px] leading-5 text-ink shadow-[var(--shadow-pop)]",
-        tone === "error" ? "border-danger/30" : "border-line",
-      )}
+      className={
+        v321
+          ? cn(
+              "toast-slide-in pointer-events-none flex w-max max-w-[min(28rem,100%)] items-center gap-2 rounded-ds-button border bg-ds-content px-3 py-2 font-ds text-[12.5px] leading-5 text-ds-ink shadow-ds-float",
+              tone === "error" ? "border-ds-danger-border" : "border-ds-divider",
+            )
+          : cn(
+              "toast-slide-in pointer-events-none flex w-max max-w-[min(28rem,100%)]",
+              "items-center gap-2 rounded-xl border bg-surface px-3 py-2 text-[12px] leading-5 text-ink shadow-[var(--shadow-pop)]",
+              tone === "error" ? "border-danger/30" : "border-line",
+            )
+      }
     >
-      <Icon size={13} aria-hidden="true" className={cn("shrink-0", ICON_TONES[tone])} />
+      <Icon
+        size={v321 ? 14 : 13}
+        aria-hidden="true"
+        className={cn("shrink-0", v321 ? V321_ICON_TONES[tone] : ICON_TONES[tone])}
+      />
       <span className="min-w-0 [overflow-wrap:anywhere]">{message}</span>
       {retry ? (
         <Button
+          appearance={v321 ? "v321" : "legacy"}
           size="sm"
           variant="secondary"
-          className="pointer-events-auto shrink-0"
+          className={actionButtonClass}
           onClick={retry.run}
         >
           {retry.label}
@@ -150,9 +173,10 @@ function ToastBody({
       ) : null}
       {persistent ? (
         <Button
+          appearance={v321 ? "v321" : "legacy"}
           size="sm"
           variant="ghost"
-          className="pointer-events-auto shrink-0"
+          className={actionButtonClass}
           aria-label={tone === "error" ? "关闭错误消息" : "关闭提示"}
           onClick={() => {
             setDismissed(true);
