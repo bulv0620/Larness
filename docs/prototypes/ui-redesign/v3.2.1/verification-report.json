@@ -1,0 +1,3359 @@
+{
+  "version": "3.2.1",
+  "generatedAt": "2026-12-20T10:08:58.441Z",
+  "method": "Chromium (Playwright) simulated viewports; screenshots use prefers-reduced-motion: reduce; not real-device verification.",
+  "matrix": {
+    "mobile": ["320×568", "375×812", "390×844", "430×932"],
+    "tablet": ["768×1024"],
+    "desktop": ["1024×768", "1280×800", "1440×900", "1920×1080"],
+    "themes": ["light", "dark"]
+  },
+  "sizes": {
+    "matrixCaptured": 112
+  },
+  "screenshots": [
+    "v321-m-home-mobile-390x844.png",
+    "v321-m-settings-390x844.png",
+    "v321-m-automation-390x844.png",
+    "v321-m-ops-390x844.png",
+    "v321-m-settings-models-390x844.png",
+    "v321-m-auto-detail-390x844.png",
+    "v321-m-ops-detail-390x844.png",
+    "v321-m-chat-question-390x844.png",
+    "v321-m-chat-stopped-question-390x844.png",
+    "v321-m-chat-completed-390x844.png",
+    "v321-m-workspace-files-390x844.png",
+    "v321-m-services-390x844.png",
+    "v321-d-home-1440x900.png",
+    "v321-d-collab-1024x768.png",
+    "v321-d-settings-models-1440x900.png",
+    "v321-d-settings-appearance-1440x900.png",
+    "v321-d-automation-1440x900.png",
+    "v321-d-ops-1440x900.png",
+    "v321-d-ops-1024x768.png",
+    "v321-d-settings-connection-1024x768.png",
+    "v321-m-settings-sheet-390x844.png",
+    "v321-m-automation-create-390x844.png",
+    "v321-m-automation-edit-390x844.png",
+    "v321-d-automation-edit-1440x900.png",
+    "v321-m-automation-invalid-schedule-390x844.png",
+    "v321-d-automation-invalid-schedule-1440x900-dark.png",
+    "validation/home-mobile-320x568-light.png",
+    "validation/settings-320x568-light.png",
+    "validation/automation-320x568-light.png",
+    "validation/ops-320x568-light.png",
+    "validation/chat-state-question-320x568-light.png",
+    "validation/chat-state-stopped-question-320x568-light.png",
+    "validation/workspace-tab-files-320x568-light.png",
+    "validation/workspace-tab-services-320x568-light.png",
+    "validation/home-mobile-320x568-dark.png",
+    "validation/settings-320x568-dark.png",
+    "validation/automation-320x568-dark.png",
+    "validation/ops-320x568-dark.png",
+    "validation/chat-state-question-320x568-dark.png",
+    "validation/chat-state-stopped-question-320x568-dark.png",
+    "validation/workspace-tab-files-320x568-dark.png",
+    "validation/workspace-tab-services-320x568-dark.png",
+    "validation/home-mobile-375x812-light.png",
+    "validation/settings-375x812-light.png",
+    "validation/automation-375x812-light.png",
+    "validation/ops-375x812-light.png",
+    "validation/chat-state-question-375x812-light.png",
+    "validation/chat-state-stopped-question-375x812-light.png",
+    "validation/workspace-tab-files-375x812-light.png",
+    "validation/workspace-tab-services-375x812-light.png",
+    "validation/home-mobile-375x812-dark.png",
+    "validation/settings-375x812-dark.png",
+    "validation/automation-375x812-dark.png",
+    "validation/ops-375x812-dark.png",
+    "validation/chat-state-question-375x812-dark.png",
+    "validation/chat-state-stopped-question-375x812-dark.png",
+    "validation/workspace-tab-files-375x812-dark.png",
+    "validation/workspace-tab-services-375x812-dark.png",
+    "validation/home-mobile-390x844-light.png",
+    "validation/settings-390x844-light.png",
+    "validation/automation-390x844-light.png",
+    "validation/ops-390x844-light.png",
+    "validation/chat-state-question-390x844-light.png",
+    "validation/chat-state-stopped-question-390x844-light.png",
+    "validation/workspace-tab-files-390x844-light.png",
+    "validation/workspace-tab-services-390x844-light.png",
+    "validation/home-mobile-390x844-dark.png",
+    "validation/settings-390x844-dark.png",
+    "validation/automation-390x844-dark.png",
+    "validation/ops-390x844-dark.png",
+    "validation/chat-state-question-390x844-dark.png",
+    "validation/chat-state-stopped-question-390x844-dark.png",
+    "validation/workspace-tab-files-390x844-dark.png",
+    "validation/workspace-tab-services-390x844-dark.png",
+    "validation/home-mobile-430x932-light.png",
+    "validation/settings-430x932-light.png",
+    "validation/automation-430x932-light.png",
+    "validation/ops-430x932-light.png",
+    "validation/chat-state-question-430x932-light.png",
+    "validation/chat-state-stopped-question-430x932-light.png",
+    "validation/workspace-tab-files-430x932-light.png",
+    "validation/workspace-tab-services-430x932-light.png",
+    "validation/home-mobile-430x932-dark.png",
+    "validation/settings-430x932-dark.png",
+    "validation/automation-430x932-dark.png",
+    "validation/ops-430x932-dark.png",
+    "validation/chat-state-question-430x932-dark.png",
+    "validation/chat-state-stopped-question-430x932-dark.png",
+    "validation/workspace-tab-files-430x932-dark.png",
+    "validation/workspace-tab-services-430x932-dark.png",
+    "validation/settings-state-models-768x1024-light.png",
+    "validation/automation-768x1024-light.png",
+    "validation/ops-768x1024-light.png",
+    "validation/home-desktop-768x1024-light.png",
+    "validation/settings-state-models-768x1024-dark.png",
+    "validation/automation-768x1024-dark.png",
+    "validation/ops-768x1024-dark.png",
+    "validation/home-desktop-768x1024-dark.png",
+    "validation/home-desktop-1024x768-light.png",
+    "validation/collab-1024x768-light.png",
+    "validation/settings-state-models-1024x768-light.png",
+    "validation/automation-1024x768-light.png",
+    "validation/ops-1024x768-light.png",
+    "validation/home-desktop-1024x768-dark.png",
+    "validation/collab-1024x768-dark.png",
+    "validation/settings-state-models-1024x768-dark.png",
+    "validation/automation-1024x768-dark.png",
+    "validation/ops-1024x768-dark.png",
+    "validation/home-desktop-1280x800-light.png",
+    "validation/collab-1280x800-light.png",
+    "validation/settings-state-models-1280x800-light.png",
+    "validation/automation-1280x800-light.png",
+    "validation/ops-1280x800-light.png",
+    "validation/home-desktop-1280x800-dark.png",
+    "validation/collab-1280x800-dark.png",
+    "validation/settings-state-models-1280x800-dark.png",
+    "validation/automation-1280x800-dark.png",
+    "validation/ops-1280x800-dark.png",
+    "validation/home-desktop-1440x900-light.png",
+    "validation/collab-1440x900-light.png",
+    "validation/settings-state-models-1440x900-light.png",
+    "validation/automation-1440x900-light.png",
+    "validation/ops-1440x900-light.png",
+    "validation/home-desktop-1440x900-dark.png",
+    "validation/collab-1440x900-dark.png",
+    "validation/settings-state-models-1440x900-dark.png",
+    "validation/automation-1440x900-dark.png",
+    "validation/ops-1440x900-dark.png",
+    "validation/home-desktop-1920x1080-light.png",
+    "validation/collab-1920x1080-light.png",
+    "validation/settings-state-models-1920x1080-light.png",
+    "validation/automation-1920x1080-light.png",
+    "validation/ops-1920x1080-light.png",
+    "validation/home-desktop-1920x1080-dark.png",
+    "validation/collab-1920x1080-dark.png",
+    "validation/settings-state-models-1920x1080-dark.png",
+    "validation/automation-1920x1080-dark.png",
+    "validation/ops-1920x1080-dark.png",
+    "compare/compare-desktop-manage.png",
+    "compare/compare-desktop-selected.png",
+    "compare/compare-mobile-primary.png",
+    "compare/compare-mobile-details.png",
+    "compare/compare-mobile-switch.png",
+    "compare/compare-themes.png",
+    "compare/compare-320-1024.png"
+  ],
+  "checks": [
+    {
+      "group": "shots",
+      "name": "v321-m-home-mobile-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-settings-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-automation-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-ops-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-settings-models-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-auto-detail-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-ops-detail-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-chat-question-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-chat-stopped-question-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-chat-completed-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-workspace-files-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-services-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-home-1440x900",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-collab-1024x768",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-settings-models-1440x900",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-settings-appearance-1440x900",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-automation-1440x900",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-ops-1440x900",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-ops-1024x768",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-settings-connection-1024x768",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-settings-sheet-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-automation-create-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-automation-edit-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-automation-edit-1440x900",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-m-automation-invalid-schedule-390x844",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "shots",
+      "name": "v321-d-automation-invalid-schedule-1440x900-dark",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-mobile-320x568-light.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-320x568-light.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-320x568-light.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-320x568-light.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-question-320x568-light.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-stopped-question-320x568-light.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-files-320x568-light.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-services-320x568-light.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-mobile-320x568-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-320x568-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-320x568-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-320x568-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-question-320x568-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-stopped-question-320x568-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-files-320x568-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-services-320x568-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":320,\"cw\":320,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-mobile-375x812-light.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-375x812-light.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-375x812-light.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-375x812-light.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-question-375x812-light.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-stopped-question-375x812-light.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-files-375x812-light.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-services-375x812-light.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-mobile-375x812-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-375x812-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-375x812-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-375x812-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-question-375x812-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-stopped-question-375x812-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-files-375x812-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-services-375x812-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":375,\"cw\":375,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-mobile-390x844-light.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-390x844-light.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-390x844-light.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-390x844-light.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-question-390x844-light.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-stopped-question-390x844-light.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-files-390x844-light.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-services-390x844-light.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-mobile-390x844-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-390x844-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-390x844-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-390x844-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-question-390x844-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-stopped-question-390x844-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-files-390x844-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-services-390x844-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":390,\"cw\":390,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-mobile-430x932-light.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-430x932-light.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-430x932-light.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-430x932-light.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-question-430x932-light.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-stopped-question-430x932-light.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-files-430x932-light.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-services-430x932-light.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-mobile-430x932-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-430x932-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-430x932-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-430x932-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-question-430x932-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/chat-state-stopped-question-430x932-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-files-430x932-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/workspace-tab-services-430x932-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":430,\"cw\":430,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-768x1024-light.png",
+      "pass": true,
+      "detail": "{\"sw\":768,\"cw\":768,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-768x1024-light.png",
+      "pass": true,
+      "detail": "{\"sw\":768,\"cw\":768,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-768x1024-light.png",
+      "pass": true,
+      "detail": "{\"sw\":768,\"cw\":768,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-768x1024-light.png",
+      "pass": true,
+      "detail": "{\"sw\":768,\"cw\":768,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-768x1024-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":768,\"cw\":768,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-768x1024-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":768,\"cw\":768,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-768x1024-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":768,\"cw\":768,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-768x1024-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":768,\"cw\":768,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-1024x768-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/collab-1024x768-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-1024x768-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-1024x768-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-1024x768-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-1024x768-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/collab-1024x768-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-1024x768-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-1024x768-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-1024x768-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1024,\"cw\":1024,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-1280x800-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/collab-1280x800-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-1280x800-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-1280x800-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-1280x800-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-1280x800-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/collab-1280x800-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-1280x800-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-1280x800-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-1280x800-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1280,\"cw\":1280,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-1440x900-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/collab-1440x900-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-1440x900-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-1440x900-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-1440x900-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-1440x900-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/collab-1440x900-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-1440x900-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-1440x900-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-1440x900-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1440,\"cw\":1440,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-1920x1080-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/collab-1920x1080-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-1920x1080-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-1920x1080-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-1920x1080-light.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/home-desktop-1920x1080-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/collab-1920x1080-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/settings-state-models-1920x1080-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/automation-1920x1080-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "matrix",
+      "name": "validation/ops-1920x1080-dark.png",
+      "pass": true,
+      "detail": "{\"sw\":1920,\"cw\":1920,\"hit\":[],\"errs\":[]}"
+    },
+    {
+      "group": "mobile-primary",
+      "name": "settings has no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "mobile-primary",
+      "name": "automation has no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "mobile-primary",
+      "name": "ops has no page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "mobile-primary",
+      "name": "three primary titles use 32px/600",
+      "pass": true,
+      "detail": "设置:32px/600, 自动化:32px/600, 运维:32px/600"
+    },
+    {
+      "group": "mobile-primary",
+      "name": "three primary titles share same x/y",
+      "pass": true,
+      "detail": "16,59 | 16,59 | 16,59"
+    },
+    {
+      "group": "mobile-primary",
+      "name": "back navigation uses same target size/position",
+      "pass": true,
+      "detail": "10,44 | 10,44 | 10,44"
+    },
+    {
+      "group": "mobile-primary",
+      "name": "grouped lists share 18px radius, white background and no shadow",
+      "pass": true,
+      "detail": "18px/none | 18px/none | 18px/none"
+    },
+    {
+      "group": "mobile-primary",
+      "name": "list icon container 30×30 and typography 16/13",
+      "pass": true,
+      "detail": "[[30,30,\"16px\",\"13px\"],[30,30,\"16px\",\"13px\"],[30,30,\"16px\",\"13px\"]]"
+    },
+    {
+      "group": "automation",
+      "name": "no persistent lead paragraph",
+      "pass": true,
+      "detail": "false"
+    },
+    {
+      "group": "automation",
+      "name": "failure row shows one concise warning",
+      "pass": true,
+      "detail": "夜间回归测试 工作日 23:30 上次运行失败"
+    },
+    {
+      "group": "automation",
+      "name": "mobile new-task action is a 44px circular light button",
+      "pass": true,
+      "detail": "{\"w\":44,\"h\":44,\"radius\":\"50%\",\"bg\":\"rgb(240, 242, 245)\",\"label\":\"新建任务\"}"
+    },
+    {
+      "group": "automation",
+      "name": "row body and switch have independent hit areas",
+      "pass": true,
+      "detail": "{\"hasLead\":false,\"hasDupFailure\":false,\"failedRowText\":\"夜间回归测试 工作日 23:30 上次运行失败\",\"add\":{\"w\":44,\"h\":44,\"radius\":\"50%\",\"bg\":\"rgb(240, 242, 245)\",\"label\":\"新建任务\"},\"overlap\":false,\"rowH\":68}"
+    },
+    {
+      "group": "automation",
+      "name": "clicking switch only toggles enabled state",
+      "pass": true,
+      "detail": "{\"view\":\"list\",\"checked\":\"false\",\"detailVisible\":false}"
+    },
+    {
+      "group": "automation",
+      "name": "clicking row body opens detail with compact nav",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"navTitle\":\"任务详情\",\"h1\":\"每日依赖健康检查\"}"
+    },
+    {
+      "group": "automation",
+      "name": "detail groups cover info/plan/runs/management",
+      "pass": true,
+      "detail": "自动化\n任务详情\n编辑\n每日依赖健康检查\n已暂停\n暂停期间不执行\n任务信息\n项目\nLarness\n命令\npnpm audit --prod && pnpm outdated\n执行计划\n计划\n每天 09:00\n下次运行\n暂停期间不执行\n状态\n"
+    },
+    {
+      "group": "automation",
+      "name": "mobile detail remove duplicate edit action from heading",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "ops",
+      "name": "no technical lead paragraph at list top",
+      "pass": true,
+      "detail": "false"
+    },
+    {
+      "group": "ops",
+      "name": "abnormal row shows reason once without duplicate status pill",
+      "pass": true,
+      "detail": "{\"hasLead\":false,\"rowText\":\"media-worker 桌面小工具 · 缩略图生成队列 异常退出 · 连续重启 5 次\",\"rowH\":89,\"chips\":0}"
+    },
+    {
+      "group": "ops",
+      "name": "normal app status is low-interference text + dot",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "desktop-shell",
+      "name": "sidebar stays mounted and position-stable when switching modules",
+      "pass": true,
+      "detail": "{\"initial\":{\"x\":0,\"y\":0,\"w\":232,\"h\":900},\"afterAuto\":{\"sameNode\":true,\"probe\":\"same\",\"x\":0,\"y\":0,\"w\":232,\"h\":900,\"active\":\"automation\",\"title\":\"自动化\",\"split\":\"grid\",\"hasList\":true,\"hasDetail\":true},\"afterOps\":{\"sameNode\":true,\"probe\":\"same\",\"x\":0,\"y\":0,\"w\":232,\"h\":900,\"active\":\"ops\",\"title\":\"运维\",\"hasSidebar\":true}}"
+    },
+    {
+      "group": "desktop-shell",
+      "name": "active navigation and right content switch in place",
+      "pass": true,
+      "detail": "{\"afterAuto\":{\"sameNode\":true,\"probe\":\"same\",\"x\":0,\"y\":0,\"w\":232,\"h\":900,\"active\":\"automation\",\"title\":\"自动化\",\"split\":\"grid\",\"hasList\":true,\"hasDetail\":true},\"afterOps\":{\"sameNode\":true,\"probe\":\"same\",\"x\":0,\"y\":0,\"w\":232,\"h\":900,\"active\":\"ops\",\"title\":\"运维\",\"hasSidebar\":true}}"
+    },
+    {
+      "group": "desktop-shell",
+      "name": "wide content area splits list and detail by container",
+      "pass": true,
+      "detail": "{\"sameNode\":true,\"probe\":\"same\",\"x\":0,\"y\":0,\"w\":232,\"h\":900,\"active\":\"automation\",\"title\":\"自动化\",\"split\":\"grid\",\"hasList\":true,\"hasDetail\":true}"
+    },
+    {
+      "group": "desktop-shell",
+      "name": "no page errors while switching management modules",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "desktop-shell",
+      "name": "1024px uses list → detail instead of three cramped columns",
+      "pass": true,
+      "detail": "{\"medium\":{\"display\":\"block\",\"listVisible\":true,\"detailVisible\":false},\"mediumDetail\":{\"view\":\"detail\",\"listVisible\":false,\"detailVisible\":true,\"backVisible\":true}}"
+    },
+    {
+      "group": "navigation",
+      "name": "from settings returns to settings",
+      "pass": true,
+      "detail": "{\"text\":\"设置\",\"href\":\"./prototype.html?screen=settings&embed=1\"}"
+    },
+    {
+      "group": "navigation",
+      "name": "from workspace uses workspace return label",
+      "pass": true,
+      "detail": "{\"text\":\"工作空间\",\"href\":\"./prototype.html?screen=workspace&embed=1&tab=services\"}"
+    },
+    {
+      "group": "navigation",
+      "name": "mobile settings exposes automation/ops entries and preserves from=settings",
+      "pass": true,
+      "detail": "[{\"t\":\"自动化按计划运行任务\",\"href\":\"./prototype.html?screen=automation&embed=1&from=settings\"},{\"t\":\"运维正式应用\",\"href\":\"./prototype.html?screen=ops&embed=1&from=settings\"}]"
+    },
+    {
+      "group": "timeline",
+      "name": "question: pending steps show only plan names",
+      "pass": true,
+      "detail": "{\"pendingCount\":3,\"leaked\":[],\"metas\":[\"\",\"\",\"\"],\"bodies\":0}"
+    },
+    {
+      "group": "timeline",
+      "name": "deferred: pending steps show only plan names",
+      "pass": true,
+      "detail": "{\"pendingCount\":3,\"leaked\":[],\"metas\":[\"\",\"\",\"\"],\"bodies\":0}"
+    },
+    {
+      "group": "timeline",
+      "name": "approval: pending steps show only plan names",
+      "pass": true,
+      "detail": "{\"pendingCount\":1,\"leaked\":[],\"metas\":[\"\"],\"bodies\":0}"
+    },
+    {
+      "group": "timeline",
+      "name": "stopped-question: no residual waiting/active state after stop",
+      "pass": true,
+      "detail": "{\"hasWaiting\":false,\"status\":\"Larness · 已停止\",\"hasStopped\":true,\"waitingStatuses\":0}"
+    },
+    {
+      "group": "timeline",
+      "name": "stopped-approval: no residual waiting/active state after stop",
+      "pass": true,
+      "detail": "{\"hasWaiting\":false,\"status\":\"Larness · 已停止\",\"hasStopped\":true,\"waitingStatuses\":0}"
+    },
+    {
+      "group": "timeline",
+      "name": "stopped-failed: no residual waiting/active state after stop",
+      "pass": true,
+      "detail": "{\"hasWaiting\":false,\"status\":\"Larness · 已停止\",\"hasStopped\":true,\"waitingStatuses\":0}"
+    },
+    {
+      "group": "timeline",
+      "name": "stopped running keeps finished results but hides unexecuted build",
+      "pass": true,
+      "detail": "{\"hasNote\":true,\"hasStoppedStep\":true,\"waiting\":0,\"hasFutureBuild\":false,\"hasDoneResults\":true}"
+    },
+    {
+      "group": "timeline",
+      "name": "live stop during waiting question clears waiting UI",
+      "pass": true,
+      "detail": "{\"text\":\"重构登录模块：把登录页拆成独立组件，统一通行密钥入口和错误状态，补充移动端布局测试。完成后跑相关测试，并给我一个能打开的预览。\\nlogin-refactor.md\\nMarkdown · 2.4 KB\\n\\n登录模块重构：先梳理现有登录流程与测试覆盖，再拆分组件。整个过程分为五步：\\n\\n我读完了登录与通行密钥相关代码，现状主要有三个问题：\\n\\nLoginPage.tsx 同时负责表单、通行密钥和错误状态，移动端只能靠样式覆盖；\\n失败时焦点顺序会跳回顶部，读屏软件也无法把错误提示关联回输入框；\\n登录与注册共用 login.css，修改间距时容易互相影响。\\n现有登录页把三类职责放在同一个组件里，测试只能验证文案是否存在，无法验证焦点与错误恢复。\\n\\n旧的核心结构如下：\\n\\ntsx\\n复制\\nexport function LoginPage() {\\n  const [error, setError] = useState(\\\"\\\");\\n  const [loading, setLoading] = useState(false);\\n  return (\\n    <div className=\\\"login-page\\\">\\n      <h1>欢迎使用 Larness</h1>\\n      <PasskeyButton onClick={login} disabled={loading} />\\n      {error && <p className=\\\"login-error\\\">{error}</p>}\\n    </div>\\n  );\\n}\\n\\n我会先把表单、通行密钥和错误呈现拆开，再补齐焦点顺序与移动端布局测试。\\n\\n执行计划\\n1 / 5 步\\n探索登录流程与通行密钥实现\\n读取 10 个文件\\n梳理测试并确认实例名称\\n已停止 · 未执行\\n拆分登录组件与样式\\n补充测试并首次验证\\n修复测试并运行最终检查\\n已停止当前执行\\n尚未开始修改文件，未执行测试与构建。\",\"status\":\"Larness · 已停止\",\"waiting\":0,\"stopped\":1,\"actionMode\":\"send\"}"
+    },
+    {
+      "group": "composer",
+      "name": "desktop home has natural 100–106px height (no bottom dead space)",
+      "pass": true,
+      "detail": "{\"h1440\":104,\"h1024\":104}"
+    },
+    {
+      "group": "composer",
+      "name": "desktop geometry 24px radius, 16/12/12/16 padding, 16/26 input, 12 gap, 36 toolbar",
+      "pass": true,
+      "detail": "{\"h\":104,\"w\":740,\"radius\":\"24px\",\"padTop\":\"16px\",\"padRight\":\"12px\",\"padBottom\":\"12px\",\"padLeft\":\"16px\",\"gap\":\"12px\",\"taFont\":\"16px\",\"taLine\":\"26px\",\"taMinH\":\"26px\",\"toolsH\":36,\"sendW\":36,\"sendH\":36,\"circleW\":\"34px\",\"circleH\":\"34px\",\"arrowW\":18,\"arrowH\":18,\"webDot\":\"absent\",\"webLabel\":\"模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启\",\"toolsCount\":6}"
+    },
+    {
+      "group": "composer",
+      "name": "desktop send/stop: 34px circle, 18px arrow, ≥36px hit area",
+      "pass": true,
+      "detail": "{\"h\":104,\"w\":740,\"radius\":\"24px\",\"padTop\":\"16px\",\"padRight\":\"12px\",\"padBottom\":\"12px\",\"padLeft\":\"16px\",\"gap\":\"12px\",\"taFont\":\"16px\",\"taLine\":\"26px\",\"taMinH\":\"26px\",\"toolsH\":36,\"sendW\":36,\"sendH\":36,\"circleW\":\"34px\",\"circleH\":\"34px\",\"arrowW\":18,\"arrowH\":18,\"webDot\":\"absent\",\"webLabel\":\"模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启\",\"toolsCount\":6}"
+    },
+    {
+      "group": "composer",
+      "name": "collab 1024 composer keeps same natural geometry",
+      "pass": true,
+      "detail": "{\"h\":104,\"w\":352,\"radius\":\"24px\",\"padTop\":\"16px\",\"padRight\":\"12px\",\"padBottom\":\"12px\",\"padLeft\":\"16px\",\"gap\":\"12px\",\"taFont\":\"16px\",\"taLine\":\"26px\",\"taMinH\":\"26px\",\"toolsH\":36,\"sendW\":36,\"sendH\":36,\"circleW\":\"34px\",\"circleH\":\"34px\",\"arrowW\":18,\"arrowH\":18,\"webDot\":\"absent\",\"webLabel\":\"模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启\",\"toolsCount\":5}"
+    },
+    {
+      "group": "composer",
+      "name": "mobile geometry 22px radius, 14/8 padding, 8 gap, 44 toolbar",
+      "pass": true,
+      "detail": "{\"h\":102,\"w\":358,\"radius\":\"22px\",\"padTop\":\"14px\",\"padRight\":\"12px\",\"padBottom\":\"8px\",\"padLeft\":\"14px\",\"gap\":\"8px\",\"taFont\":\"16px\",\"taLine\":\"26px\",\"taMinH\":\"26px\",\"toolsH\":44,\"sendW\":44,\"sendH\":44,\"circleW\":\"36px\",\"circleH\":\"36px\",\"arrowW\":18,\"arrowH\":18,\"webDot\":\"absent\",\"webLabel\":\"模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启\",\"toolsCount\":5}"
+    },
+    {
+      "group": "composer",
+      "name": "mobile send/stop: 36px circle, 18px arrow, 44px hit area",
+      "pass": true,
+      "detail": "{\"h\":102,\"w\":358,\"radius\":\"22px\",\"padTop\":\"14px\",\"padRight\":\"12px\",\"padBottom\":\"8px\",\"padLeft\":\"14px\",\"gap\":\"8px\",\"taFont\":\"16px\",\"taLine\":\"26px\",\"taMinH\":\"26px\",\"toolsH\":44,\"sendW\":44,\"sendH\":44,\"circleW\":\"36px\",\"circleH\":\"36px\",\"arrowW\":18,\"arrowH\":18,\"webDot\":\"absent\",\"webLabel\":\"模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启\",\"toolsCount\":5}"
+    },
+    {
+      "group": "composer",
+      "name": "web search has no duplicated blue dot but keeps accessible label",
+      "pass": true,
+      "detail": "{\"dot\":\"absent\",\"label\":\"模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启\"}"
+    },
+    {
+      "group": "composer",
+      "name": "new-chat mobile hides bottom blank and chat running keeps draft mode",
+      "pass": true,
+      "detail": "{\"mHome\":102,\"mChat\":102}"
+    },
+    {
+      "group": "composer",
+      "name": "desktop textarea grows naturally with multiline content",
+      "pass": true,
+      "detail": "{\"h1\":104,\"h2\":156}"
+    },
+    {
+      "group": "composer",
+      "name": "desktop Enter sends while Shift+Enter stays in input",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "composer",
+      "name": "attachment tray expands naturally without distorting send button",
+      "pass": true,
+      "detail": "{\"base\":102,\"withAtt\":154,\"sendStill\":{\"w\":44,\"h\":44}}"
+    },
+    {
+      "group": "workspace",
+      "name": "320px files: floating tab bar does not cover last row",
+      "pass": true,
+      "detail": "{\"barTop\":502,\"lastBottom\":414,\"clearance\":88,\"atBottom\":true}"
+    },
+    {
+      "group": "workspace",
+      "name": "320px services: floating tab bar does not cover last row",
+      "pass": true,
+      "detail": "{\"barTop\":502,\"lastBottom\":346,\"clearance\":156,\"atBottom\":true}"
+    },
+    {
+      "group": "workspace",
+      "name": "390px files: floating tab bar does not cover last row",
+      "pass": true,
+      "detail": "{\"barTop\":778,\"lastBottom\":690,\"clearance\":88,\"atBottom\":true}"
+    },
+    {
+      "group": "workspace",
+      "name": "390px services: floating tab bar does not cover last row",
+      "pass": true,
+      "detail": "{\"barTop\":778,\"lastBottom\":346,\"clearance\":432,\"atBottom\":true}"
+    },
+    {
+      "group": "workspace",
+      "name": "file rows express added/modified status once (no duplicate text + letter)",
+      "pass": true,
+      "detail": "[{\"name\":\"AuthError.tsx\",\"meta\":\"\",\"badge\":\"A\"},{\"name\":\"auth.css\",\"meta\":\"\",\"badge\":\"M\"},{\"name\":\"authState.ts\",\"meta\":\"\",\"badge\":\"M\"},{\"name\":\"LoginForm.tsx\",\"meta\":\"\",\"badge\":\"A\"},{\"name\":\"LoginForm.test.tsx\",\"meta\":\"\",\"badge\":\"A\"},{\"name\":\"LoginPage.tsx\",\"meta\":\"\",\"badge\":\"M\"},{\"name\":\"LoginPage.test.tsx\",\"meta\":\"\",\"badge\":\"M\"},{\"name\":\"LoginRoute.tsx\",\"meta\":\"\",\"badge\":\"M\"},{\"name\":\"PasskeyButton.tsx\",\"meta\":\"\",\"badge\":\"M\"},{\"name\":\"usePasskeyLogin.ts\",\"meta\":\"\",\"badge\":\"M\"}]"
+    },
+    {
+      "group": "collab-1024",
+      "name": "toolbar fits without overflow and current filename is fully visible",
+      "pass": true,
+      "detail": "{\"headOverflow\":false,\"headW\":569,\"activeName\":\"LoginPage.tsx\",\"activeClipped\":false,\"arrowClipped\":false,\"visibleTabLabels\":0,\"visibleFileTabs\":1,\"activeW\":87}"
+    },
+    {
+      "group": "collab-1024",
+      "name": "compact 1024 toolbar uses icon tabs and only active file tab",
+      "pass": true,
+      "detail": "{\"headOverflow\":false,\"headW\":569,\"activeName\":\"LoginPage.tsx\",\"activeClipped\":false,\"arrowClipped\":false,\"visibleTabLabels\":0,\"visibleFileTabs\":1,\"activeW\":87}"
+    },
+    {
+      "group": "dialogs",
+      "name": "mobile sheet stays bottom-anchored with top radius and grabber",
+      "pass": true,
+      "detail": "{\"w\":390,\"bottom\":0,\"x\":0,\"borderRadius\":\"26px 26px 0px 0px\",\"grabber\":\"block\"}"
+    },
+    {
+      "group": "dialogs",
+      "name": "desktop sheet is compact, centered, 22px radius without grabber",
+      "pass": true,
+      "detail": "{\"w\":440,\"centeredX\":true,\"centeredY\":true,\"borderRadius\":\"22px\",\"grabber\":\"none\",\"maxW\":\"440px\"}"
+    },
+    {
+      "group": "dialogs",
+      "name": "desktop danger alert is compact and centered",
+      "pass": true,
+      "detail": "{\"w\":380,\"centeredX\":true,\"centeredY\":true,\"borderRadius\":\"22px\"}"
+    },
+    {
+      "group": "touch",
+      "name": "settings: visible controls ≥ 44×44",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "touch",
+      "name": "settings state=models: visible controls ≥ 44×44",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "touch",
+      "name": "automation: visible controls ≥ 44×44",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "touch",
+      "name": "automation state=detail: visible controls ≥ 44×44",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "touch",
+      "name": "ops: visible controls ≥ 44×44",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "touch",
+      "name": "ops state=detail: visible controls ≥ 44×44",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "touch",
+      "name": "home-mobile: visible controls ≥ 44×44",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "touch",
+      "name": "chat state=running: visible controls ≥ 44×44",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "touch",
+      "name": "workspace tab=files: visible controls ≥ 44×44",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "contrast",
+      "name": "settings (light) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "settings state=models (light) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "automation (light) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "automation state=detail (light) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "ops (light) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "ops state=detail (light) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "settings (dark) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "settings state=models (dark) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "automation (dark) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "automation state=detail (dark) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "ops (dark) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "contrast",
+      "name": "ops state=detail (dark) text contrast",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "flows",
+      "name": "add-connection validates alias in place",
+      "pass": true,
+      "detail": "{\"err\":true,\"title\":\"添加模型连接\"}"
+    },
+    {
+      "group": "flows",
+      "name": "add-connection saves and shows only masked credential",
+      "pass": true,
+      "detail": "{\"title\":\"连接详情\",\"conn\":\"DeepSeek · 测试\",\"sub\":\"DeepSeek · 凭据 sk-••••••••1234\",\"leaked\":false}"
+    },
+    {
+      "group": "flows",
+      "name": "replace credential validates, saves mask and clears plaintext",
+      "pass": true,
+      "detail": "{\"replaceErr\":true,\"sub\":\"DeepSeek · 凭据 sk-••••••••9999\",\"leaked\":false}"
+    },
+    {
+      "group": "flows",
+      "name": "rename connection updates detail heading",
+      "pass": true,
+      "detail": "DeepSeek · 工作"
+    },
+    {
+      "group": "flows",
+      "name": "delete connection confirms and returns to list",
+      "pass": true,
+      "detail": "{\"beforeCount\":3,\"afterDelete\":{\"title\":\"模型与凭据\",\"count\":3}}"
+    },
+    {
+      "group": "flows",
+      "name": "settings flows complete without page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "flows",
+      "name": "desktop appearance is a primary page that switches theme",
+      "pass": true,
+      "detail": "{\"appearancePage\":{\"sheet\":false,\"title\":\"外观\",\"size\":\"26px\",\"weight\":\"600\",\"align\":\"left\",\"left\":264,\"top\":36,\"active\":\"appearance\"},\"dark\":{\"dark\":true,\"checked\":\"true\"},\"e2\":[]}"
+    },
+    {
+      "group": "flows",
+      "name": "mobile appearance keeps bottom sheet, switches theme, Esc closes and restores focus",
+      "pass": true,
+      "detail": "{\"sheetOpen\":{\"open\":true,\"title\":\"外观\"},\"mDark\":true,\"escFocus\":{\"closed\":true,\"focusKey\":\"row-appearance\"},\"e2m\":[]}"
+    },
+    {
+      "group": "flows",
+      "name": "automation create validates, saves and runs now",
+      "pass": true,
+      "detail": "{\"formErr\":true,\"created\":{\"title\":\"任务详情\",\"h1\":\"发布前检查\"},\"ran\":\"刚刚 · 成功\\n重新运行成功，全部检查通过。\\n11 秒\"}"
+    },
+    {
+      "group": "flows",
+      "name": "automation edit saves; failed run retries as new record",
+      "pass": true,
+      "detail": "{\"editedName\":\"发布前检查（已更新）\",\"retryTop\":\"刚刚 · 成功\\n重新运行成功，全部检查通过。\\n11 秒\\n昨天 23:30 · 1 项失败\\n2 个用例失败：文件树拖拽排序与终端重连。\\n48 秒\\n周二 23:30\"}"
+    },
+    {
+      "group": "flows",
+      "name": "automation flows complete without page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "flows",
+      "name": "ops stop/start/logs/follow/restart all work with confirmations",
+      "pass": true,
+      "detail": "{\"stopDialog\":\"停止正式应用？\\n\\n将停止正式应用「larness-web」（\",\"stopped\":{\"meta\":\"已停止\\nLarness · 正式管理面 Web 服务\",\"start\":true},\"started\":{\"meta\":\"运行中\\nLarness · 正式管理面 Web 服务\",\"restart\":true},\"logs\":{\"title\":\"日志\",\"full\":true},\"follow\":\"已暂停\",\"restarted\":\"运行中\\nLarness · 正式管理面 Web 服务\"}"
+    },
+    {
+      "group": "flows",
+      "name": "ops flows complete without page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "flows",
+      "name": "workspace git still renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "flows",
+      "name": "workspace terminal still renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "flows",
+      "name": "workspace preview still renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "flows",
+      "name": "workspace terminal fullscreen still renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "flows",
+      "name": "workspace diff still renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "flows",
+      "name": "workspace preview page still renders",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "v321-title",
+      "name": "desktop primary pages (8) use unified left-aligned 26px/600 title",
+      "pass": true,
+      "detail": "外观:26px/600/left, 模型与凭据:26px/600/left, 联网搜索:26px/600/left, 记忆与偏好:26px/600/left, 自动化:26px/600/left, 运维:26px/600/left, 当前登录:26px/600/left, 关于 Larness:26px/600/left"
+    },
+    {
+      "group": "v321-title",
+      "name": "desktop primary titles share x/y, content start and no redundant back button",
+      "pass": true,
+      "detail": "外观:264,36,98,264,back=false | 模型与凭据:264,36,98,264,back=false | 联网搜索:264,36,98,264,back=false | 记忆与偏好:264,36,98,264,back=false | 自动化:264,36,98,264,back=false | 运维:264,36,98,264,back=false | 当前登录:264,36,98,264,back=false | 关于 Larness:264,36,98,264,back=false"
+    },
+    {
+      "group": "v321-title",
+      "name": "desktop primary titles render without errors",
+      "pass": true,
+      "detail": " |  |  |  |  |  |  | "
+    },
+    {
+      "group": "v321-title",
+      "name": "desktop true detail (connection) keeps back button",
+      "pass": true,
+      "detail": "{\"back\":\"模型与凭据\",\"title\":\"连接详情\",\"size\":\"22px\"}"
+    },
+    {
+      "group": "v321-title",
+      "name": "mobile settings subpage keeps compact centered nav and back to settings",
+      "pass": true,
+      "detail": "{\"size\":\"17px\",\"align\":\"center\",\"backVisible\":true,\"backText\":\"设置\"}"
+    },
+    {
+      "group": "v321-title",
+      "name": "768px tablet keeps mobile navigation (no sidebar, back visible)",
+      "pass": true,
+      "detail": "{\"size\":\"17px\",\"backVisible\":true,\"sidebar\":false}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "automation: default selected row matches right detail with sidebar selected token",
+      "pass": true,
+      "detail": "{\"text\":\"夜间回归测试\",\"detail\":\"夜间回归测试\",\"bg\":\"rgb(229, 236, 252)\",\"borderLeft\":\"0px\",\"shadow\":\"none\",\"radius\":\"18px\",\"rightGap\":0,\"aria\":\"true\",\"strongColor\":\"rgb(29, 29, 31)\",\"count\":1}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "automation: clicking list item updates selection and right detail",
+      "pass": true,
+      "detail": "{\"text\":\"每日依赖健康检查\",\"detail\":\"每日依赖健康检查\",\"bg\":\"rgb(229, 236, 252)\",\"borderLeft\":\"0px\",\"shadow\":\"none\",\"radius\":\"18px\",\"rightGap\":0,\"aria\":\"true\",\"strongColor\":\"rgb(29, 29, 31)\",\"count\":1}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "automation: hover and selected states stay independent",
+      "pass": true,
+      "detail": "{\"hoverSelectedBg\":\"rgb(229, 236, 252)\",\"hoverOtherBg\":\"rgb(243, 244, 247)\",\"errs\":[]}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "automation: selecting run records syncs highlight and detail",
+      "pass": true,
+      "detail": "{\"runSel\":{\"rowRun\":\"r1\",\"detailRun\":\"r1\",\"aria\":\"true\",\"bg\":\"rgb(229, 236, 252)\"},\"runSel2\":{\"rowRun\":\"r2\",\"detailRun\":\"r2\",\"count\":1}}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "automation: refreshing task data keeps current selection",
+      "pass": true,
+      "detail": "{\"text\":\"每日依赖健康检查\",\"detail\":\"每日依赖健康检查\",\"bg\":\"rgb(229, 236, 252)\",\"borderLeft\":\"0px\",\"shadow\":\"none\",\"radius\":\"18px\",\"rightGap\":0,\"aria\":\"true\",\"strongColor\":\"rgb(29, 29, 31)\",\"count\":1}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "ops: default selected row matches right detail with sidebar selected token",
+      "pass": true,
+      "detail": "{\"text\":\"larness-web\",\"detail\":\"larness-web\",\"bg\":\"rgb(229, 236, 252)\",\"borderLeft\":\"0px\",\"shadow\":\"none\",\"radius\":\"18px\",\"rightGap\":0,\"aria\":\"true\",\"strongColor\":\"rgb(29, 29, 31)\",\"count\":1}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "ops: clicking list item updates selection and right detail",
+      "pass": true,
+      "detail": "{\"text\":\"site-docs\",\"detail\":\"site-docs\",\"bg\":\"rgb(229, 236, 252)\",\"borderLeft\":\"0px\",\"shadow\":\"none\",\"radius\":\"18px\",\"rightGap\":0,\"aria\":\"true\",\"strongColor\":\"rgb(29, 29, 31)\",\"count\":1}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "ops: hover and selected states stay independent",
+      "pass": true,
+      "detail": "{\"hoverSelectedBg\":\"rgb(229, 236, 252)\",\"hoverOtherBg\":\"rgb(243, 244, 247)\",\"errs\":[]}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "ops: refreshing detail keeps current selection",
+      "pass": true,
+      "detail": "{\"text\":\"site-docs\",\"detail\":\"site-docs\",\"bg\":\"rgb(229, 236, 252)\",\"borderLeft\":\"0px\",\"shadow\":\"none\",\"radius\":\"18px\",\"rightGap\":0,\"aria\":\"true\",\"strongColor\":\"rgb(29, 29, 31)\",\"count\":1}"
+    },
+    {
+      "group": "v321-master-detail",
+      "name": "dark theme reuses dark selected token and keeps text readable",
+      "pass": true,
+      "detail": "{\"bg\":\"rgb(34, 48, 76)\",\"text\":\"夜间回归测试\",\"detail\":\"夜间回归测试\"}"
+    },
+    {
+      "group": "v321-switch",
+      "name": "320px: switch visible right clearance 12–16px and one vertical axis",
+      "pass": true,
+      "detail": "[{\"right\":14,\"axis\":244,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":132,\"overflow\":false},{\"right\":14,\"axis\":244,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":132,\"overflow\":false},{\"right\":14,\"axis\":244,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":132,\"overflow\":false}]"
+    },
+    {
+      "group": "v321-switch",
+      "name": "320px: 44px touch height, independent hit areas, arrow gap and no overflow",
+      "pass": true,
+      "detail": "{\"info\":[{\"right\":14,\"axis\":244,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":132,\"overflow\":false},{\"right\":14,\"axis\":244,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":132,\"overflow\":false},{\"right\":14,\"axis\":244,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":132,\"overflow\":false}],\"errs\":[]}"
+    },
+    {
+      "group": "v321-switch",
+      "name": "320px: long task name and failure note wrap naturally",
+      "pass": true,
+      "detail": "{\"rowH\":209,\"textOverflow\":false,\"docOverflow\":false,\"strongH\":110,\"smallH\":72}"
+    },
+    {
+      "group": "v321-switch",
+      "name": "375px: switch visible right clearance 12–16px and one vertical axis",
+      "pass": true,
+      "detail": "[{\"right\":14,\"axis\":299,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":187,\"overflow\":false},{\"right\":14,\"axis\":299,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":187,\"overflow\":false},{\"right\":14,\"axis\":299,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":187,\"overflow\":false}]"
+    },
+    {
+      "group": "v321-switch",
+      "name": "375px: 44px touch height, independent hit areas, arrow gap and no overflow",
+      "pass": true,
+      "detail": "{\"info\":[{\"right\":14,\"axis\":299,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":187,\"overflow\":false},{\"right\":14,\"axis\":299,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":187,\"overflow\":false},{\"right\":14,\"axis\":299,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":187,\"overflow\":false}],\"errs\":[]}"
+    },
+    {
+      "group": "v321-switch",
+      "name": "390px: switch visible right clearance 12–16px and one vertical axis",
+      "pass": true,
+      "detail": "[{\"right\":14,\"axis\":314,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":202,\"overflow\":false},{\"right\":14,\"axis\":314,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":202,\"overflow\":false},{\"right\":14,\"axis\":314,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":202,\"overflow\":false}]"
+    },
+    {
+      "group": "v321-switch",
+      "name": "390px: 44px touch height, independent hit areas, arrow gap and no overflow",
+      "pass": true,
+      "detail": "{\"info\":[{\"right\":14,\"axis\":314,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":202,\"overflow\":false},{\"right\":14,\"axis\":314,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":202,\"overflow\":false},{\"right\":14,\"axis\":314,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":202,\"overflow\":false}],\"errs\":[]}"
+    },
+    {
+      "group": "v321-switch",
+      "name": "430px: switch visible right clearance 12–16px and one vertical axis",
+      "pass": true,
+      "detail": "[{\"right\":14,\"axis\":354,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":242,\"overflow\":false},{\"right\":14,\"axis\":354,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":242,\"overflow\":false},{\"right\":14,\"axis\":354,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":242,\"overflow\":false}]"
+    },
+    {
+      "group": "v321-switch",
+      "name": "430px: 44px touch height, independent hit areas, arrow gap and no overflow",
+      "pass": true,
+      "detail": "{\"info\":[{\"right\":14,\"axis\":354,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":242,\"overflow\":false},{\"right\":14,\"axis\":354,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":242,\"overflow\":false},{\"right\":14,\"axis\":354,\"hitH\":44,\"hitW\":46,\"arrowGap\":12,\"overlap\":false,\"textW\":242,\"overflow\":false}],\"errs\":[]}"
+    },
+    {
+      "group": "v321-switch",
+      "name": "other settings switches keep 12–16px right clearance",
+      "pass": true,
+      "detail": "{\"connModel\":14,\"web\":14,\"form\":14}"
+    },
+    {
+      "group": "v321-automation-detail",
+      "name": "390px: only one visible edit entry and task management keeps pause/enable",
+      "pass": true,
+      "detail": "{\"edits\":1,\"editTexts\":[\"编辑\"],\"mgmtRows\":[\"暂停任务\"],\"groups\":[\"任务信息\",\"执行计划\",\"最近运行\",\"任务管理\"]}"
+    },
+    {
+      "group": "v321-automation-detail",
+      "name": "1440px: only one visible edit entry and task management keeps pause/enable",
+      "pass": true,
+      "detail": "{\"edits\":1,\"editTexts\":[\"编辑\"],\"mgmtRows\":[\"暂停任务\"],\"groups\":[\"任务信息\",\"执行计划\",\"最近运行\",\"任务管理\"]}"
+    },
+    {
+      "group": "v321-automation-detail",
+      "name": "1024px: only one visible edit entry and task management keeps pause/enable",
+      "pass": true,
+      "detail": "{\"edits\":1,\"editTexts\":[\"编辑\"],\"mgmtRows\":[\"暂停任务\"],\"groups\":[\"任务信息\",\"执行计划\",\"最近运行\",\"任务管理\"]}"
+    },
+    {
+      "group": "v321-ops-detail",
+      "name": "ops detail removes duplicate status row and renames group to 应用信息",
+      "pass": true,
+      "detail": "{\"hasDup\":false,\"groupLabels\":[\"应用信息\",\"资源使用\",\"日志\",\"应用管理\"],\"rows\":[\"PID 4120\",\"端口 8787\",\"已运行 3 天 4 小时\",\"重启次数 0\",\"启动命令 node apps/server/dist/index.js\",\"内存 148 MB\",\"CPU 1.2%\"],\"hasMetaStatus\":true,\"logs\":true,\"actions\":true}"
+    },
+    {
+      "group": "v321-ops-detail",
+      "name": "stopped app hides misleading runtime data",
+      "pass": true,
+      "detail": "{\"meta\":\"已停止 Larness · 正式管理面 Web 服务\",\"rows\":[\"PID —\",\"端口 8787\",\"已运行 —\",\"重启次数 0\",\"启动命令 node apps/server/dist/index.js\",\"内存 —\",\"CPU —\"],\"text\":\"larness-web\\n已停止\\nLarness · 正式管理面 Web 服务\\n应用信息\\nPID\\n—\\n端口\\n8787\\n已运行\\n—\\n重启次数\\n0\\n启动命令\\nnode apps/server/dist/index.js\\n资源使用\\n内存\\n—\\nCPU\\n—\\n日志\\n查看全部\\n20:10:02  GET /api/health 200 4ms\\n20:11:14  WS connected · clientSession 8f2c\\n20:13:40  POST /api/sessions/refactor-login/turns 202\\n20:14:02  GET /api/projects 200 12ms\\n20:14:18  GET /api/health 200 3ms\\nSIGTERM received · PM2 stop · process exited with code 0\\n应用管理\\n启动应用\\n\\n正式应用由 PM2 托管；临时开发服务在工作空间「服务」中管理。\"}"
+    },
+    {
+      "group": "v321-ops-detail",
+      "name": "restarted app shows effective runtime data again",
+      "pass": true,
+      "detail": "{\"rows\":[\"PID 5950\",\"端口 8787\",\"已运行 刚刚启动\",\"重启次数 1\",\"启动命令 node apps/server/dist/index.js\",\"内存 152 MB\",\"CPU 0.8%\"],\"rowsErr\":0}"
+    },
+    {
+      "group": "v321-ops-detail",
+      "name": "errored app shows effective info and one clear reason",
+      "pass": true,
+      "detail": "{\"errored\":{\"rows\":[\"PID —\",\"端口 9100\",\"已运行 —\",\"重启次数 5\",\"启动命令 node workers/media.js\",\"内存 —\",\"CPU —\"],\"banner\":\"应用异常退出 进程连续异常退出 5 次：worker_threads 初始化失败（ERR_WORKER_INIT_FAILED）。\",\"text\":\"media-worker\\n异常\\n桌面小工具 · 缩略图生成队列\\n应用异常退出\\n进程连续异常退出 5 次：worker_threads 初始化失败（ERR_WORKER_INIT_FAILED）。\\n应用信息\\nPID\\n—\\n端口\\n9100\\n已运行\\n—\\n重启次数\\n5\\n启动命令\\nnode workers/media.js\\n资源使用\\n内存\\n—\\nCPU\\n—\\n日志\\n查看全部\\n18:22:10  Error: ERR_WORKER_INIT_FAILED\\n18:22:12  process exited with code 1\\n18:22:12  PM2 restart limit reached (5)\\n应用管理\\n启动应用\\n\\n正式应用由 PM2 托管；临时开发服务在工作空间「服务」中管理。\",\"errs\":[]},\"errs\":[]}"
+    },
+    {
+      "group": "v321-connections",
+      "name": "normal connection uses low-interference status text/dot",
+      "pass": true,
+      "detail": "{\"name\":\"DeepSeek · 个人\",\"warn\":\"\",\"warnColor\":\"\",\"iconColor\":\"\",\"dangerClass\":false,\"rightStatusDots\":1,\"anyDot\":1,\"statusText\":\"连接正常\",\"chevron\":true}"
+    },
+    {
+      "group": "v321-connections",
+      "name": "quota connection uses orange warning icon + reason without duplicate right dot",
+      "pass": true,
+      "detail": "{\"name\":\"DeepSeek · 团队\",\"warn\":\"1 个模型额度受限\",\"warnColor\":\"rgb(138, 90, 18)\",\"iconColor\":\"rgb(138, 90, 18)\",\"dangerClass\":false,\"rightStatusDots\":0,\"anyDot\":0,\"statusText\":\"\",\"chevron\":true}"
+    },
+    {
+      "group": "v321-connections",
+      "name": "failed connection uses red error icon + reason without duplicate right dot",
+      "pass": true,
+      "detail": "{\"name\":\"OpenAI · 备用\",\"warn\":\"连接失败 · 凭据无效\",\"warnColor\":\"rgb(180, 35, 40)\",\"iconColor\":\"rgb(180, 35, 40)\",\"dangerClass\":true,\"rightStatusDots\":0,\"anyDot\":0,\"statusText\":\"\",\"chevron\":true}"
+    },
+    {
+      "group": "v321-connections",
+      "name": "model list renders without errors and all rows keep chevron",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "v321-connections",
+      "name": "connection detail abnormal header does not duplicate colored status dot",
+      "pass": true,
+      "detail": "{\"dots\":0,\"status\":\"连接失败\",\"banner\":\"连接失败 凭据被提供方拒绝（401）。请更换凭据后重新测试。\"}"
+    },
+    {
+      "group": "v321-schedule",
+      "name": "editing execution time recalculates next run from schedule (not task ID)",
+      "pass": true,
+      "detail": "{\"rows\":[\"项目 Larness\",\"命令 pnpm audit --prod && pnpm outdated\",\"计划 每天 18:00\",\"下次运行 今天 18:00\",\"状态 已启用\"],\"meta\":\"成功 已启用 · 下次运行 今天 18:00\",\"schedule\":\"计划 每天 18:00\",\"next\":\"下次运行 今天 18:00\",\"stateNext\":\"今天 18:00\"}"
+    },
+    {
+      "group": "v321-schedule",
+      "name": "list shares updated schedule/state data",
+      "pass": true,
+      "detail": "每日依赖健康检查\n每天 18:00 · 上次运行成功"
+    },
+    {
+      "group": "v321-schedule",
+      "name": "complex schedule shows 待重新计算 instead of stale time",
+      "pass": true,
+      "detail": "{\"rows\":[\"项目 Larness\",\"命令 pnpm audit --prod && pnpm outdated\",\"计划 每月 1 日 09:00\",\"下次运行 待重新计算\",\"状态 已启用\"],\"meta\":\"成功 已启用 · 下次运行 待重新计算\"}"
+    },
+    {
+      "group": "v321-schedule",
+      "name": "paused task shows 已暂停, preserves plan/history and hides wrong next run",
+      "pass": true,
+      "detail": "{\"meta\":\"已暂停 暂停期间不执行\",\"rows\":[\"项目 Larness\",\"命令 pnpm audit --prod && pnpm outdated\",\"计划 每月 1 日 09:00\",\"下次运行 暂停期间不执行\",\"状态 已暂停\"],\"text\":\"自动化\\n任务详情\\n编辑\\n每日依赖健康检查\\n已暂停\\n暂停期间不执行\\n任务信息\\n项目\\nLarness\\n命令\\npnpm audit --prod && pnpm outdated\\n执行计划\\n计划\\n每月 1 日 09:00\\n下次运行\\n暂停期间不执行\\n状态\\n已暂停\\n最近运行\\n立即运行\\n今天 09:00 · 成功\\n未发现高危漏洞；3 个依赖有可用更新。\\n12 秒\\n昨天 09:00 · 成功\\n依赖状态正常。\\n11 秒\\n任务管理\\n启用任务\",\"runs\":2,\"next\":null}"
+    },
+    {
+      "group": "v321-schedule",
+      "name": "resuming regenerates a valid next run from the preserved plan",
+      "pass": true,
+      "detail": "{\"meta\":\"成功 已启用 · 下次运行 待重新计算\",\"rows\":[\"项目 Larness\",\"命令 pnpm audit --prod && pnpm outdated\",\"计划 每月 1 日 09:00\",\"下次运行 待重新计算\",\"状态 已启用\"],\"next\":\"待重新计算\"}"
+    },
+    {
+      "group": "v321-schedule",
+      "name": "list toggle pause/resume keeps shared data and regenerated next run",
+      "pass": true,
+      "detail": "{\"rowBefore\":\"夜间回归测试\\n工作日 23:30\\n上次运行失败\",\"listPaused\":{\"row\":\"夜间回归测试 工作日 23:30 · 已暂停\",\"checked\":\"false\",\"enabled\":false,\"nextRun\":null},\"listResumed\":{\"row\":\"夜间回归测试 工作日 23:30 上次运行失败\",\"checked\":\"true\",\"next\":\"今天 23:30\"}}"
+    },
+    {
+      "group": "v321-schedule",
+      "name": "automation schedule flows complete without page errors",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "group": "v321-nav",
+      "name": "new conversation -> settings returns to original new conversation with draft",
+      "pass": true,
+      "detail": "{\"inSettings\":{\"screen\":\"settings\",\"back\":\"工作空间\",\"href\":\"./prototype.html?screen=home-mobile&embed=1&state=composing\"},\"backHome\":{\"screen\":\"home-mobile\",\"draft\":\"新会话里尚未发送的草稿\",\"dom\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v321-nav",
+      "name": "chat -> settings returns to original chat with phase/draft",
+      "pass": true,
+      "detail": "{\"entered\":{\"screen\":\"settings\",\"back\":\"对话\",\"href\":\"./prototype.html?screen=chat&embed=1&state=question\",\"t\":\"settings\"},\"returned\":{\"screen\":\"chat\",\"phase\":\"question\",\"status\":\"Larness · 等待回答\",\"draft\":\"去 settings 前的草稿\",\"question\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v321-nav",
+      "name": "chat -> automation returns to original chat with phase/draft",
+      "pass": true,
+      "detail": "{\"entered\":{\"screen\":\"automation\",\"back\":\"对话\",\"href\":\"./prototype.html?screen=chat&embed=1&state=question\",\"t\":\"automation\"},\"returned\":{\"screen\":\"chat\",\"phase\":\"question\",\"status\":\"Larness · 等待回答\",\"draft\":\"去 automation 前的草稿\",\"question\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v321-nav",
+      "name": "chat -> ops returns to original chat with phase/draft",
+      "pass": true,
+      "detail": "{\"entered\":{\"screen\":\"ops\",\"back\":\"对话\",\"href\":\"./prototype.html?screen=chat&embed=1&state=question\",\"t\":\"ops\"},\"returned\":{\"screen\":\"chat\",\"phase\":\"question\",\"status\":\"Larness · 等待回答\",\"draft\":\"去 ops 前的草稿\",\"question\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v321-nav",
+      "name": "settings -> automation / ops returns to settings",
+      "pass": true,
+      "detail": "{\"autoBack\":{\"back\":\"设置\",\"href\":\"./prototype.html?screen=settings&embed=1\"},\"backSettings\":{\"title\":\"设置\",\"screen\":\"settings\"},\"opsBack\":{\"back\":\"设置\",\"href\":\"./prototype.html?screen=settings&embed=1\"},\"backSettings2\":{\"title\":\"设置\",\"screen\":\"settings\"},\"errs\":[]}"
+    },
+    {
+      "group": "v321-nav",
+      "name": "workspace services -> ops returns original service page",
+      "pass": true,
+      "detail": "{\"before\":{\"tab\":\"services\",\"sub\":\"\",\"service\":\"svc-auth\"},\"inOps\":{\"screen\":\"ops\",\"back\":\"工作空间\",\"href\":\"./prototype.html?screen=workspace&embed=1&tab=services\"},\"returned\":{\"screen\":\"workspace\",\"tab\":\"services\",\"sub\":\"\",\"service\":\"svc-auth\",\"hasServices\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v321-nav",
+      "name": "model connection list -> detail returns model connection list",
+      "pass": true,
+      "detail": "{\"title\":\"连接详情\",\"backText\":\"模型与凭据\",\"backTitle\":\"模型与凭据\",\"errs\":[]}"
+    },
+    {
+      "group": "v321-restore",
+      "name": "management list scroll position restores after returning from detail",
+      "pass": true,
+      "detail": "{\"before\":150,\"after\":{\"scroll\":150,\"title\":\"设置\"},\"errs\":[]}"
+    },
+    {
+      "group": "v321-nav",
+      "name": "multi-level chain returns detail -> automation -> settings -> original chat",
+      "pass": true,
+      "detail": "[{\"screen\":\"automation\",\"settings\":\"root\",\"automation\":\"detail\",\"chatPhase\":\"question\",\"title\":\"自动化\",\"detailTitle\":\"任务详情\",\"back\":\"自动化\"},{\"screen\":\"automation\",\"settings\":\"root\",\"automation\":\"list\",\"chatPhase\":\"question\",\"title\":\"自动化\",\"detailTitle\":\"任务详情\",\"back\":\"设置\"},{\"screen\":\"settings\",\"settings\":\"root\",\"automation\":\"list\",\"chatPhase\":\"question\",\"title\":\"设置\",\"detailTitle\":\"\",\"back\":\"对话\"},{\"screen\":\"chat\",\"chatPhase\":\"question\",\"status\":\"Larness · 等待回答\",\"draft\":\"多层导航草稿\",\"scroll\":140}]"
+    },
+    {
+      "group": "v321-chat-state",
+      "name": "question: returning from settings keeps latest simulated phase",
+      "pass": true,
+      "detail": "{\"before\":{\"phase\":\"question\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 等待回答\",\"question\":true,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"after\":{\"phase\":\"question\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 等待回答\",\"question\":true,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v321-chat-state",
+      "name": "approval: returning from settings keeps latest simulated phase",
+      "pass": true,
+      "detail": "{\"before\":{\"phase\":\"approval\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 等待批准\",\"question\":false,\"approval\":true,\"reconnect\":false,\"stopped\":false},\"after\":{\"phase\":\"approval\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 等待批准\",\"question\":false,\"approval\":true,\"reconnect\":false,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v321-chat-state",
+      "name": "running: returning from settings keeps latest simulated phase",
+      "pass": true,
+      "detail": "{\"before\":{\"phase\":\"running\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 运行中\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"after\":{\"phase\":\"running\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 运行中\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v321-chat-state",
+      "name": "stopped-question: returning from settings keeps latest simulated phase",
+      "pass": true,
+      "detail": "{\"before\":{\"phase\":\"stopped\",\"stoppedFrom\":\"question\",\"status\":\"Larness · 已停止\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":true},\"after\":{\"phase\":\"stopped\",\"stoppedFrom\":\"question\",\"status\":\"Larness · 已停止\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v321-chat-state",
+      "name": "failed: returning from settings keeps latest simulated phase",
+      "pass": true,
+      "detail": "{\"before\":{\"phase\":\"failed\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 执行失败\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"after\":{\"phase\":\"failed\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 执行失败\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v321-chat-state",
+      "name": "completed: returning from settings keeps latest simulated phase",
+      "pass": true,
+      "detail": "{\"before\":{\"phase\":\"completed\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 已完成\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"after\":{\"phase\":\"completed\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 已完成\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v321-chat-state",
+      "name": "reconnecting: returning from settings keeps latest simulated phase",
+      "pass": true,
+      "detail": "{\"before\":{\"phase\":\"reconnecting\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 正在同步\",\"question\":false,\"approval\":false,\"reconnect\":true,\"stopped\":false},\"after\":{\"phase\":\"reconnecting\",\"stoppedFrom\":\"approval\",\"status\":\"Larness · 正在同步\",\"question\":false,\"approval\":false,\"reconnect\":true,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v321-restore",
+      "name": "workspace resources, open files and search filter restore across management navigation",
+      "pass": true,
+      "detail": "{\"before\":{\"tab\":\"files\",\"sub\":\"file\",\"activeFile\":\"src/features/auth/LoginForm.tsx\",\"openFiles\":[\"src/features/auth/LoginPage.tsx\",\"src/features/auth/LoginForm.tsx\"],\"search\":\"Login\",\"dirPath\":\"src/features/auth\",\"scroll\":[]},\"afterOps\":{\"screen\":\"workspace\",\"tab\":\"services\",\"activeFile\":\"src/features/auth/LoginForm.tsx\",\"openFiles\":[\"src/features/auth/LoginPage.tsx\",\"src/features/auth/LoginForm.tsx\"],\"search\":\"Login\",\"dirPath\":\"src/features/auth\"},\"afterFiles\":{\"sub\":\"\",\"activeFile\":\"src/features/auth/LoginForm.tsx\",\"openFiles\":[\"src/features/auth/LoginPage.tsx\",\"src/features/auth/LoginForm.tsx\"],\"search\":\"Login\",\"searchInput\":\"Login\",\"dirPath\":\"src/features/auth\"},\"errs\":[]}"
+    },
+    {
+      "group": "v321-restore",
+      "name": "credentials/secrets never enter URL, history state or navigation snapshot",
+      "pass": true,
+      "detail": "{\"preSave\":{\"url\":false,\"state\":false,\"ss\":false},\"postSave\":{\"url\":false,\"state\":false,\"ss\":false,\"body\":false,\"mask\":true},\"snapshotHasSecret\":false,\"errs\":[]}"
+    },
+    {
+      "group": "v321-restore",
+      "name": "desktop management module switching and sidebar return keep draft/project/session",
+      "pass": true,
+      "detail": "{\"returned\":{\"screen\":\"home-desktop\",\"draft\":\"桌面草稿保留\",\"project\":\"larness\",\"session\":\"refactor-login\"},\"errs\":[]}"
+    },
+    {
+      "group": "v321-history",
+      "name": "browser back/forward walks multi-level stack without loops or duplicates",
+      "pass": true,
+      "detail": "{\"hist0\":2,\"hist1\":5,\"titles\":[{\"s\":\"automation\",\"set\":\"root\",\"auto\":\"detail\",\"title\":\"自动化\"},{\"s\":\"automation\",\"set\":\"root\",\"auto\":\"list\",\"title\":\"自动化\"},{\"s\":\"settings\",\"set\":\"root\",\"auto\":\"list\",\"title\":\"设置\"},{\"s\":\"chat\",\"set\":\"root\",\"auto\":\"list\",\"title\":\"\"},{\"s\":\"settings\",\"set\":\"root\",\"auto\":\"list\",\"title\":\"设置\"},{\"s\":\"automation\",\"set\":\"root\",\"auto\":\"list\",\"title\":\"自动化\"},{\"s\":\"automation\",\"set\":\"root\",\"auto\":\"detail\",\"title\":\"自动化\"}],\"fwdDetail\":{\"auto\":\"detail\",\"detail\":\"每日依赖健康检查\"},\"backToChat\":{\"screen\":\"chat\",\"phase\":\"completed\",\"draft\":\"前进后退草稿\"},\"errs\":[]}"
+    },
+    {
+      "group": "v321-history",
+      "name": "data refresh/toggle does not push duplicate history entries",
+      "pass": true,
+      "detail": "{\"hA\":3,\"hB\":3}"
+    },
+    {
+      "group": "v321-history",
+      "name": "direct page without source falls back to consistent workspace services",
+      "pass": true,
+      "detail": "{\"direct\":{\"back\":\"工作空间\",\"href\":\"./prototype.html?screen=workspace&embed=1&tab=services\"},\"directAfter\":{\"screen\":\"workspace\",\"tab\":\"services\"}}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "1 edit A -> save -> forward -> edit form rebuilds from saved A -> save again keeps data",
+      "pass": true,
+      "detail": "{\"okEntered\":true,\"okSaved\":true,\"okForward\":true,\"okSavedAgain\":true,\"forward\":{\"route\":{\"screen\":\"automation\",\"view\":\"edit\",\"task\":\"dep-health\"},\"activeId\":\"dep-health\",\"draft\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查（复核）\",\"schedule\":\"每天 09:15\",\"command\":\"pnpm audit --prod && pnpm outdated --json\",\"enabled\":true,\"dirty\":false},\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查（复核）\",\"schedule\":\"每天 09:15\",\"command\":\"pnpm audit --prod && pnpm outdated --json\",\"enabled\":\"true\"}},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "2 edit A -> cancel -> forward rebuilds saved task data (cancelled draft not restored)",
+      "pass": true,
+      "detail": "{\"cancelled\":{\"screen\":\"automation\",\"view\":\"detail\",\"activeId\":\"dep-health\",\"editError\":null,\"route\":{\"screen\":\"automation\",\"view\":\"detail\",\"task\":\"dep-health\"},\"draft\":null,\"form\":null,\"title\":\"每日依赖健康检查\",\"navTitle\":\"任务详情\",\"detailTaskId\":\"\",\"scheduleErrorVisible\":false,\"scheduleErrorText\":\"\",\"scheduleInvalid\":\"\",\"formErrorVisible\":false,\"formErrorText\":\"\",\"errorState\":false,\"errorText\":\"\",\"errorBackLabel\":\"\",\"tasks\":{\"dep-health\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"nightly-test\":{\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"nextRun\":\"今天 23:30\"},\"docs-links\":{\"name\":\"文档链接巡检\",\"schedule\":\"每周一 10:00\",\"command\":\"pnpm docs:check-links\",\"enabled\":false,\"nextRun\":null}},\"taskCount\":3,\"historyLen\":3},\"forward\":{\"screen\":\"automation\",\"view\":\"edit\",\"activeId\":\"dep-health\",\"editError\":null,\"route\":{\"screen\":\"automation\",\"view\":\"edit\",\"task\":\"dep-health\"},\"draft\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"dirty\":false},\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":\"true\"},\"title\":\"编辑任务\",\"navTitle\":\"\",\"detailTaskId\":\"dep-health\",\"scheduleErrorVisible\":false,\"scheduleErrorText\":\"\",\"scheduleInvalid\":\"\",\"formErrorVisible\":false,\"formErrorText\":\"\",\"errorState\":false,\"errorText\":\"\",\"errorBackLabel\":\"\",\"tasks\":{\"dep-health\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"nightly-test\":{\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"nextRun\":\"今天 23:30\"},\"docs-links\":{\"name\":\"文档链接巡检\",\"schedule\":\"每周一 10:00\",\"command\":\"pnpm docs:check-links\",\"enabled\":false,\"nextRun\":null}},\"taskCount\":3,\"historyLen\":3},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "3 edit A -> browser back -> forward re-enters edit with A's persisted data",
+      "pass": true,
+      "detail": "{\"back\":{\"screen\":\"automation\",\"view\":\"detail\",\"activeId\":\"dep-health\",\"editError\":null,\"route\":{\"screen\":\"automation\",\"view\":\"detail\",\"task\":\"dep-health\"},\"draft\":null,\"form\":null,\"title\":\"每日依赖健康检查\",\"navTitle\":\"任务详情\",\"detailTaskId\":\"\",\"scheduleErrorVisible\":false,\"scheduleErrorText\":\"\",\"scheduleInvalid\":\"\",\"formErrorVisible\":false,\"formErrorText\":\"\",\"errorState\":false,\"errorText\":\"\",\"errorBackLabel\":\"\",\"tasks\":{\"dep-health\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"nightly-test\":{\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"nextRun\":\"今天 23:30\"},\"docs-links\":{\"name\":\"文档链接巡检\",\"schedule\":\"每周一 10:00\",\"command\":\"pnpm docs:check-links\",\"enabled\":false,\"nextRun\":null}},\"taskCount\":3,\"historyLen\":3},\"forward\":{\"screen\":\"automation\",\"view\":\"edit\",\"activeId\":\"dep-health\",\"editError\":null,\"route\":{\"screen\":\"automation\",\"view\":\"edit\",\"task\":\"dep-health\"},\"draft\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"dirty\":false},\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":\"true\"},\"title\":\"编辑任务\",\"navTitle\":\"\",\"detailTaskId\":\"dep-health\",\"scheduleErrorVisible\":false,\"scheduleErrorText\":\"\",\"scheduleInvalid\":\"\",\"formErrorVisible\":false,\"formErrorText\":\"\",\"errorState\":false,\"errorText\":\"\",\"errorBackLabel\":\"\",\"tasks\":{\"dep-health\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"nightly-test\":{\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"nextRun\":\"今天 23:30\"},\"docs-links\":{\"name\":\"文档链接巡检\",\"schedule\":\"每周一 10:00\",\"command\":\"pnpm docs:check-links\",\"enabled\":false,\"nextRun\":null}},\"taskCount\":3,\"historyLen\":3},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "4 edit A -> back -> edit B binds draft/form strictly to B",
+      "pass": true,
+      "detail": "{\"list\":{\"screen\":\"automation\",\"view\":\"list\",\"activeId\":\"dep-health\",\"editError\":null,\"route\":{\"screen\":\"automation\",\"view\":\"list\",\"task\":\"dep-health\"},\"draft\":null,\"form\":null,\"title\":\"每日依赖健康检查\",\"navTitle\":\"任务详情\",\"detailTaskId\":\"\",\"scheduleErrorVisible\":false,\"scheduleErrorText\":\"\",\"scheduleInvalid\":\"\",\"formErrorVisible\":false,\"formErrorText\":\"\",\"errorState\":false,\"errorText\":\"\",\"errorBackLabel\":\"\",\"tasks\":{\"dep-health\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"nightly-test\":{\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"nextRun\":\"今天 23:30\"},\"docs-links\":{\"name\":\"文档链接巡检\",\"schedule\":\"每周一 10:00\",\"command\":\"pnpm docs:check-links\",\"enabled\":false,\"nextRun\":null}},\"taskCount\":3,\"historyLen\":3},\"editB\":{\"screen\":\"automation\",\"view\":\"edit\",\"activeId\":\"nightly-test\",\"editError\":null,\"route\":{\"screen\":\"automation\",\"view\":\"edit\",\"task\":\"nightly-test\"},\"draft\":{\"mode\":\"edit\",\"taskId\":\"nightly-test\",\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"dirty\":false},\"form\":{\"mode\":\"edit\",\"taskId\":\"nightly-test\",\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":\"true\"},\"title\":\"编辑任务\",\"navTitle\":\"\",\"detailTaskId\":\"nightly-test\",\"scheduleErrorVisible\":false,\"scheduleErrorText\":\"\",\"scheduleInvalid\":\"\",\"formErrorVisible\":false,\"formErrorText\":\"\",\"errorState\":false,\"errorText\":\"\",\"errorBackLabel\":\"\",\"tasks\":{\"dep-health\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"nightly-test\":{\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"nextRun\":\"今天 23:30\"},\"docs-links\":{\"name\":\"文档链接巡检\",\"schedule\":\"每周一 10:00\",\"command\":\"pnpm docs:check-links\",\"enabled\":false,\"nextRun\":null}},\"taskCount\":3,\"historyLen\":4},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "5 edit A -> save -> edit A again loads latest saved data and enabled state",
+      "pass": true,
+      "detail": "{\"saved\":{\"screen\":\"automation\",\"view\":\"detail\",\"activeId\":\"dep-health\",\"editError\":null,\"route\":{\"screen\":\"automation\",\"view\":\"detail\",\"task\":\"dep-health\"},\"draft\":null,\"form\":null,\"title\":\"每日依赖健康检查\",\"navTitle\":\"任务详情\",\"detailTaskId\":\"\",\"scheduleErrorVisible\":false,\"scheduleErrorText\":\"\",\"scheduleInvalid\":\"\",\"formErrorVisible\":false,\"formErrorText\":\"\",\"errorState\":false,\"errorText\":\"\",\"errorBackLabel\":\"\",\"tasks\":{\"dep-health\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 19:05\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":false,\"nextRun\":null},\"nightly-test\":{\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"nextRun\":\"今天 23:30\"},\"docs-links\":{\"name\":\"文档链接巡检\",\"schedule\":\"每周一 10:00\",\"command\":\"pnpm docs:check-links\",\"enabled\":false,\"nextRun\":null}},\"taskCount\":3,\"historyLen\":3},\"editAgain\":{\"screen\":\"automation\",\"view\":\"edit\",\"activeId\":\"dep-health\",\"editError\":null,\"route\":{\"screen\":\"automation\",\"view\":\"edit\",\"task\":\"dep-health\"},\"draft\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 19:05\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":false,\"dirty\":false},\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 19:05\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":\"false\"},\"title\":\"编辑任务\",\"navTitle\":\"\",\"detailTaskId\":\"dep-health\",\"scheduleErrorVisible\":false,\"scheduleErrorText\":\"\",\"scheduleInvalid\":\"\",\"formErrorVisible\":false,\"formErrorText\":\"\",\"errorState\":false,\"errorText\":\"\",\"errorBackLabel\":\"\",\"tasks\":{\"dep-health\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 19:05\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":false,\"nextRun\":null},\"nightly-test\":{\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"nextRun\":\"今天 23:30\"},\"docs-links\":{\"name\":\"文档链接巡检\",\"schedule\":\"每周一 10:00\",\"command\":\"pnpm docs:check-links\",\"enabled\":false,\"nextRun\":null}},\"taskCount\":3,\"historyLen\":3},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "6 create -> cancel -> edit existing never reuses create draft or adds a task",
+      "pass": true,
+      "detail": "{\"create\":{\"route\":{\"screen\":\"automation\",\"view\":\"create\",\"task\":\"nightly-test\"},\"draft\":{\"mode\":\"create\",\"taskId\":null,\"name\":\"\",\"schedule\":\"\",\"command\":\"\",\"enabled\":true,\"dirty\":false},\"form\":{\"mode\":\"create\",\"taskId\":\"\",\"name\":\"\",\"schedule\":\"\",\"command\":\"\",\"enabled\":\"true\"}},\"cancelled\":{\"view\":\"list\",\"taskCount\":3},\"editB\":{\"route\":{\"screen\":\"automation\",\"view\":\"edit\",\"task\":\"nightly-test\"},\"draft\":{\"mode\":\"edit\",\"taskId\":\"nightly-test\",\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"dirty\":false},\"form\":{\"mode\":\"edit\",\"taskId\":\"nightly-test\",\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":\"true\"}},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "7 edit existing -> cancel -> create starts clean and never reuses edit draft",
+      "pass": true,
+      "detail": "{\"cancelled\":{\"view\":\"detail\",\"draft\":null},\"create\":{\"route\":{\"screen\":\"automation\",\"view\":\"create\",\"task\":\"dep-health\"},\"draft\":{\"mode\":\"create\",\"taskId\":null,\"name\":\"\",\"schedule\":\"\",\"command\":\"\",\"enabled\":true,\"dirty\":false},\"form\":{\"mode\":\"create\",\"taskId\":\"\",\"name\":\"\",\"schedule\":\"\",\"command\":\"\",\"enabled\":\"true\"}},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "8 direct URL edit&task=dep-health initializes real task data (not new template)",
+      "pass": true,
+      "detail": "{\"direct\":{\"route\":{\"screen\":\"automation\",\"view\":\"edit\",\"task\":\"dep-health\"},\"activeId\":\"dep-health\",\"draft\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"dirty\":false},\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":\"true\"}},\"after\":{\"view\":\"detail\",\"draft\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "9 non-existent task id shows error state (no edit form/template) and returns to list",
+      "pass": true,
+      "detail": "{\"missing\":{\"route\":{\"screen\":\"automation\",\"view\":\"edit\",\"task\":\"missing-task-id\"},\"activeId\":\"missing-task-id\",\"errorText\":\"自动化 任务详情 找不到该自动化任务 任务 ID「missing-task-id」不存在或已被删除，无法打开编辑页面。 返回任务列表\",\"formCount\":0,\"buttons\":1},\"listed\":{\"view\":\"list\",\"route\":{\"screen\":\"automation\",\"view\":\"list\",\"task\":\"missing-task-id\"},\"taskCount\":3},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-edit-context",
+      "name": "10 draft.taskId vs route.task mismatch blocks save and mutates no task",
+      "pass": true,
+      "detail": "{\"blocked\":{\"route\":{\"screen\":\"automation\",\"view\":\"edit\",\"task\":\"dep-health\"},\"activeId\":\"dep-health\",\"draft\":{\"mode\":\"edit\",\"taskId\":\"nightly-test\",\"name\":\"不应覆盖任务\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"dirty\":true},\"formErrorText\":\"草稿所属任务与当前编辑任务不一致，已阻止保存。请返回任务列表后重新进入。\",\"tasks\":{\"dep-health\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"nightly-test\":{\"name\":\"夜间回归测试\",\"schedule\":\"工作日 23:30\",\"command\":\"pnpm test -- --run\",\"enabled\":true,\"nextRun\":\"今天 23:30\"},\"docs-links\":{\"name\":\"文档链接巡检\",\"schedule\":\"每周一 10:00\",\"command\":\"pnpm docs:check-links\",\"enabled\":false,\"nextRun\":null}}},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"每天 00:00\" saves and computes next run 明天 00:00",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"每天 00:00\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"明天 00:00\"},\"expectedNext\":\"明天 00:00\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"每天 09:00\" saves and computes next run 明天 09:00",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"每天 09:00\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"expectedNext\":\"明天 09:00\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"每天 18:30\" saves and computes next run 今天 18:30",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"每天 18:30\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"今天 18:30\"},\"expectedNext\":\"今天 18:30\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"每天 23:59\" saves and computes next run 今天 23:59",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"每天 23:59\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"今天 23:59\"},\"expectedNext\":\"今天 23:59\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"工作日 08:30\" saves and computes next run 明天 08:30",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"工作日 08:30\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"明天 08:30\"},\"expectedNext\":\"明天 08:30\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"每周一 10:00\" saves and computes next run 周一 10:00",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"每周一 10:00\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"周一 10:00\"},\"expectedNext\":\"周一 10:00\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"每周日 21:30\" saves and computes next run 周日 21:30",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"每周日 21:30\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"周日 21:30\"},\"expectedNext\":\"周日 21:30\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"每天 9:00\" saves and computes next run 明天 09:00",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"每天 9:00\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"expectedNext\":\"明天 09:00\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"每天  18:30\" saves and computes next run 今天 18:30",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"每天 18:30\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"今天 18:30\"},\"expectedNext\":\"今天 18:30\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "valid input \"每周一10:00\" saves and computes next run 周一 10:00",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法计划\",\"schedule\":\"每周一10:00\",\"command\":\"echo ok\",\"enabled\":true,\"nextRun\":\"周一 10:00\"},\"expectedNext\":\"周一 10:00\",\"taskCount\":4,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"每天 09:60\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"每天 09:60\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"每天 09:75\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"每天 09:75\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"每天 24:00\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"每天 24:00\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"每天 25:30\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"每天 25:30\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"每天 99:99\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"每天 99:99\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"每天 -1:30\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"每天 -1:30\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"每天 10:99\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"每天 10:99\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"工作日 24:00\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"工作日 24:00\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"每周一 12:70\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"每周一 12:70\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "invalid input \"(empty)\" blocks save, preserves fields, focuses schedule and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留填写内容\",\"schedule\":\"\",\"command\":\"保留执行命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null,\"fieldText\":\"\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "legal unsupported complex \"每月 1 日 09:00\" saves and shows 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"复杂计划\",\"schedule\":\"每月 1 日 09:00\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "legal unsupported complex \"每周一、周三 09:00\" saves and shows 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"复杂计划\",\"schedule\":\"每周一、周三 09:00\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "legal unsupported complex \"每 30 分钟\" saves and shows 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"复杂计划\",\"schedule\":\"每 30 分钟\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "legal unsupported complex \"0 9 * * *\" saves and shows 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"复杂计划\",\"schedule\":\"0 9 * * *\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "legal unsupported complex \"每小时\" saves and shows 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"复杂计划\",\"schedule\":\"每小时\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "malformed or unknown \"每天\" is blocked instead of treated as complex",
+      "pass": true,
+      "detail": "{\"view\":\"edit\",\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "malformed or unknown \"每周\" is blocked instead of treated as complex",
+      "pass": true,
+      "detail": "{\"view\":\"edit\",\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "malformed or unknown \"每天 9点\" is blocked instead of treated as complex",
+      "pass": true,
+      "detail": "{\"view\":\"edit\",\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "malformed or unknown \"每天 09:00 额外\" is blocked instead of treated as complex",
+      "pass": true,
+      "detail": "{\"view\":\"edit\",\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "malformed or unknown \"每天 9:5\" is blocked instead of treated as complex",
+      "pass": true,
+      "detail": "{\"view\":\"edit\",\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "malformed or unknown \"tomorrow 9am\" is blocked instead of treated as complex",
+      "pass": true,
+      "detail": "{\"view\":\"edit\",\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "malformed or unknown \"每月 32 日 09:00\" is blocked instead of treated as complex",
+      "pass": true,
+      "detail": "{\"view\":\"edit\",\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "malformed or unknown \"每月 1 日 25:00\" is blocked instead of treated as complex",
+      "pass": true,
+      "detail": "{\"view\":\"edit\",\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "create flow uses same validation, preserves inputs and adds no invalid task",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"create\",\"form\":{\"mode\":\"create\",\"taskId\":\"\",\"name\":\"新建时间校验\",\"schedule\":\"每天 24:00\",\"command\":\"echo hi\",\"enabled\":\"true\"},\"error\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"focusId\":\"auto-schedule\",\"taskCount\":3},\"created\":{\"name\":\"新建时间校验\",\"schedule\":\"每天 10:00\",\"command\":\"echo hi\",\"enabled\":true,\"nextRun\":\"明天 10:00\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "editing valid schedule syncs next run; pause hides next run; resume recomputes it",
+      "pass": true,
+      "detail": "{\"okEdit\":true,\"okPause\":true,\"okResume\":true,\"nextRows\":[\"项目 Larness\",\"命令 pnpm audit --prod && pnpm outdated\",\"计划 每天 18:30\",\"下次运行 今天 18:30\",\"状态 已启用\"],\"pausedRows\":[\"项目 Larness\",\"命令 pnpm audit --prod && pnpm outdated\",\"计划 每天 18:30\",\"下次运行 暂停期间不执行\",\"状态 已暂停\"],\"resumedTask\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 18:30\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"今天 18:30\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-schedule",
+      "name": "automation list reflects updated schedule after edit",
+      "pass": true,
+      "detail": "每日依赖健康检查\n每天 18:30 · 上次运行成功"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "chat -> settings -> back restores question phase, draft and scroll",
+      "pass": true,
+      "detail": "{\"entered\":{\"screen\":\"settings\",\"historyLen\":3},\"before\":{\"historyLen\":2},\"returned\":{\"screen\":\"chat\",\"settingsView\":\"root\",\"autoView\":\"list\",\"autoId\":null,\"chatPhase\":\"question\",\"stoppedFrom\":\"approval\",\"wsTab\":\"files\",\"wsSub\":\"\",\"wsService\":\"svc-auth\",\"draft\":\"返回settings草稿\",\"chatScroll\":120,\"status\":\"Larness · 等待回答\",\"question\":true,\"approval\":false,\"reconnect\":false,\"stopped\":false,\"historyLen\":3,\"search\":\"?screen=chat&embed=1&state=question\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "chat -> automation -> back restores question phase, draft and scroll",
+      "pass": true,
+      "detail": "{\"entered\":{\"screen\":\"automation\",\"historyLen\":3},\"before\":{\"historyLen\":2},\"returned\":{\"screen\":\"chat\",\"settingsView\":\"root\",\"autoView\":\"list\",\"autoId\":\"nightly-test\",\"chatPhase\":\"question\",\"stoppedFrom\":\"approval\",\"wsTab\":\"files\",\"wsSub\":\"\",\"wsService\":\"svc-auth\",\"draft\":\"返回automation草稿\",\"chatScroll\":120,\"status\":\"Larness · 等待回答\",\"question\":true,\"approval\":false,\"reconnect\":false,\"stopped\":false,\"historyLen\":3,\"search\":\"?screen=chat&embed=1&state=question\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "chat -> settings -> automation -> detail steps back level by level without duplicate routes",
+      "pass": true,
+      "detail": "{\"steps\":[{\"screen\":\"automation\",\"settingsView\":\"root\",\"autoView\":\"detail\",\"search\":\"?screen=automation&embed=1&state=detail&task=dep-health\"},{\"screen\":\"automation\",\"settingsView\":\"root\",\"autoView\":\"list\",\"search\":\"?screen=automation&embed=1&task=nightly-test\"},{\"screen\":\"settings\",\"settingsView\":\"root\",\"autoView\":\"list\",\"search\":\"?screen=settings&embed=1\"},{\"screen\":\"chat\",\"settingsView\":\"root\",\"autoView\":\"list\",\"search\":\"?screen=chat&embed=1&state=approval\"}],\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "workspace service detail -> ops -> back restores same service page",
+      "pass": true,
+      "detail": "{\"before\":{\"screen\":\"workspace\",\"settingsView\":\"root\",\"autoView\":\"list\",\"autoId\":null,\"chatPhase\":\"running\",\"stoppedFrom\":\"approval\",\"wsTab\":\"services\",\"wsSub\":\"\",\"wsService\":\"svc-auth\",\"draft\":null,\"chatScroll\":null,\"status\":\"\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false,\"historyLen\":2,\"search\":\"?screen=workspace&tab=services&state=detail&service=svc-auth&embed=1\"},\"entered\":{\"screen\":\"ops\"},\"returned\":{\"screen\":\"workspace\",\"settingsView\":\"root\",\"autoView\":\"list\",\"autoId\":null,\"chatPhase\":\"running\",\"stoppedFrom\":\"approval\",\"wsTab\":\"services\",\"wsSub\":\"\",\"wsService\":\"svc-auth\",\"draft\":null,\"chatScroll\":null,\"status\":\"\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false,\"historyLen\":3,\"search\":\"?screen=workspace&embed=1&tab=services\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "question: chat -> settings -> automation -> back preserves latest phase",
+      "pass": true,
+      "detail": "{\"before\":{\"screen\":\"chat\",\"phase\":\"question\",\"status\":\"Larness · 等待回答\",\"question\":true,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"after\":{\"screen\":\"chat\",\"phase\":\"question\",\"status\":\"Larness · 等待回答\",\"question\":true,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "approval: chat -> settings -> automation -> back preserves latest phase",
+      "pass": true,
+      "detail": "{\"before\":{\"screen\":\"chat\",\"phase\":\"approval\",\"status\":\"Larness · 等待批准\",\"question\":false,\"approval\":true,\"reconnect\":false,\"stopped\":false},\"after\":{\"screen\":\"chat\",\"phase\":\"approval\",\"status\":\"Larness · 等待批准\",\"question\":false,\"approval\":true,\"reconnect\":false,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "completed: chat -> settings -> automation -> back preserves latest phase",
+      "pass": true,
+      "detail": "{\"before\":{\"screen\":\"chat\",\"phase\":\"completed\",\"status\":\"Larness · 已完成\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"after\":{\"screen\":\"chat\",\"phase\":\"completed\",\"status\":\"Larness · 已完成\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "failed: chat -> settings -> automation -> back preserves latest phase",
+      "pass": true,
+      "detail": "{\"before\":{\"screen\":\"chat\",\"phase\":\"failed\",\"status\":\"Larness · 执行失败\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"after\":{\"screen\":\"chat\",\"phase\":\"failed\",\"status\":\"Larness · 执行失败\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "stopped-question: chat -> settings -> automation -> back preserves latest phase",
+      "pass": true,
+      "detail": "{\"before\":{\"screen\":\"chat\",\"phase\":\"stopped\",\"status\":\"Larness · 已停止\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":true},\"after\":{\"screen\":\"chat\",\"phase\":\"stopped\",\"status\":\"Larness · 已停止\",\"question\":false,\"approval\":false,\"reconnect\":false,\"stopped\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "reconnecting: chat -> settings -> automation -> back preserves latest phase",
+      "pass": true,
+      "detail": "{\"before\":{\"screen\":\"chat\",\"phase\":\"reconnecting\",\"status\":\"Larness · 正在同步\",\"question\":false,\"approval\":false,\"reconnect\":true,\"stopped\":false},\"after\":{\"screen\":\"chat\",\"phase\":\"reconnecting\",\"status\":\"Larness · 正在同步\",\"question\":false,\"approval\":false,\"reconnect\":true,\"stopped\":false},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-nav",
+      "name": "browser back/forward after save does not stack duplicate history entries or stale data",
+      "pass": true,
+      "detail": "{\"listHist\":2,\"histSaved\":4,\"back1\":{\"view\":\"list\",\"search\":{\"screen\":\"automation\",\"view\":\"list\",\"task\":\"nightly-test\"}},\"back2\":{\"view\":\"detail\",\"activeId\":\"dep-health\",\"search\":{\"screen\":\"automation\",\"view\":\"detail\",\"task\":\"dep-health\"}},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "320×568 light: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":256,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":288},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":280,\"errW\":256,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":288,\"inputW\":256,\"inputH\":46,\"formW\":288,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":575,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":575,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":6.54,\"errorColor\":\"rgb(180, 35, 40)\",\"viewportW\":320,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "375×812 light: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":311,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":343},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":262,\"errW\":311,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":343,\"inputW\":311,\"inputH\":46,\"formW\":343,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":557,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":557,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":6.54,\"errorColor\":\"rgb(180, 35, 40)\",\"viewportW\":375,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "390×844 light: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":326,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":358},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":262,\"errW\":326,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":358,\"inputW\":326,\"inputH\":46,\"formW\":358,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":557,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":557,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":6.54,\"errorColor\":\"rgb(180, 35, 40)\",\"viewportW\":390,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "430×932 light: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":366,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":398},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":262,\"errW\":366,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":398,\"inputW\":366,\"inputH\":46,\"formW\":398,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":542,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":542,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":6.54,\"errorColor\":\"rgb(180, 35, 40)\",\"viewportW\":430,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "768×1024 light: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":704,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":736},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":262,\"errW\":704,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":736,\"inputW\":704,\"inputH\":46,\"formW\":736,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":542,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":542,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":6.54,\"errorColor\":\"rgb(180, 35, 40)\",\"viewportW\":768,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "1024×768 light: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":696,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":728},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":268,\"errBottom\":286,\"errW\":696,\"inputBottom\":262,\"inputLeft\":280,\"inputRight\":976,\"inputW\":696,\"inputH\":46,\"formW\":728,\"btns\":[{\"w\":96,\"h\":44,\"left\":280,\"right\":376,\"bottom\":566,\"visible\":true},{\"w\":54,\"h\":44,\"left\":384,\"right\":438,\"bottom\":566,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":6.54,\"errorColor\":\"rgb(180, 35, 40)\",\"viewportW\":1024,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "1440×900 light: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":728,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":760},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":268,\"errBottom\":286,\"errW\":728,\"inputBottom\":262,\"inputLeft\":428,\"inputRight\":1156,\"inputW\":728,\"inputH\":46,\"formW\":760,\"btns\":[{\"w\":96,\"h\":44,\"left\":428,\"right\":524,\"bottom\":566,\"visible\":true},{\"w\":54,\"h\":44,\"left\":532,\"right\":586,\"bottom\":566,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":6.54,\"errorColor\":\"rgb(180, 35, 40)\",\"viewportW\":1440,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "320×568 dark: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":256,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":288},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":280,\"errW\":256,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":288,\"inputW\":256,\"inputH\":46,\"formW\":288,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":575,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":575,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":8.03,\"errorColor\":\"rgb(255, 146, 146)\",\"viewportW\":320,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "375×812 dark: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":311,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":343},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":262,\"errW\":311,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":343,\"inputW\":311,\"inputH\":46,\"formW\":343,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":557,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":557,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":8.03,\"errorColor\":\"rgb(255, 146, 146)\",\"viewportW\":375,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "390×844 dark: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":326,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":358},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":262,\"errW\":326,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":358,\"inputW\":326,\"inputH\":46,\"formW\":358,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":557,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":557,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":8.03,\"errorColor\":\"rgb(255, 146, 146)\",\"viewportW\":390,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "430×932 dark: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":366,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":398},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":262,\"errW\":366,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":398,\"inputW\":366,\"inputH\":46,\"formW\":398,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":542,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":542,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":8.03,\"errorColor\":\"rgb(255, 146, 146)\",\"viewportW\":430,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "768×1024 dark: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":704,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":736},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":244,\"errBottom\":262,\"errW\":704,\"inputBottom\":238,\"inputLeft\":32,\"inputRight\":736,\"inputW\":704,\"inputH\":46,\"formW\":736,\"btns\":[{\"w\":96,\"h\":44,\"left\":32,\"right\":128,\"bottom\":542,\"visible\":true},{\"w\":54,\"h\":44,\"left\":136,\"right\":190,\"bottom\":542,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":8.03,\"errorColor\":\"rgb(255, 146, 146)\",\"viewportW\":768,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "1024×768 dark: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":696,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":728},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":268,\"errBottom\":286,\"errW\":696,\"inputBottom\":262,\"inputLeft\":280,\"inputRight\":976,\"inputW\":696,\"inputH\":46,\"formW\":728,\"btns\":[{\"w\":96,\"h\":44,\"left\":280,\"right\":376,\"bottom\":566,\"visible\":true},{\"w\":54,\"h\":44,\"left\":384,\"right\":438,\"bottom\":566,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":8.03,\"errorColor\":\"rgb(255, 146, 146)\",\"viewportW\":1024,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-visual",
+      "name": "1440×900 dark: schedule error stays inline without layout break, overflow or low contrast",
+      "pass": true,
+      "detail": "{\"before\":{\"inputW\":728,\"inputH\":46,\"btns\":[{\"w\":96,\"h\":44},{\"w\":54,\"h\":44}],\"formW\":760},\"info\":{\"errHidden\":false,\"errText\":\"时间无效，请输入 00:00 至 23:59 之间的时间。\",\"errTop\":268,\"errBottom\":286,\"errW\":728,\"inputBottom\":262,\"inputLeft\":428,\"inputRight\":1156,\"inputW\":728,\"inputH\":46,\"formW\":760,\"btns\":[{\"w\":96,\"h\":44,\"left\":428,\"right\":524,\"bottom\":566,\"visible\":true},{\"w\":54,\"h\":44,\"left\":532,\"right\":586,\"bottom\":566,\"visible\":true}],\"docOverflowX\":false,\"errorContrast\":8.03,\"errorColor\":\"rgb(255, 146, 146)\",\"viewportW\":1440,\"inputVisible\":true,\"errorVisibleInViewport\":true,\"btnsInViewport\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "320×568 light: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"mobile\":true,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "390×844 light: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"mobile\":true,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "430×932 light: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"mobile\":true,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "1024×768 light: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"22px\",\"fontWeight\":\"600\",\"textAlign\":\"left\",\"formTop\":90,\"gap\":18,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":36},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"22px\",\"fontWeight\":\"600\",\"textAlign\":\"left\",\"formTop\":90,\"gap\":18,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":36},\"mobile\":false,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "1440×900 light: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"22px\",\"fontWeight\":\"600\",\"textAlign\":\"left\",\"formTop\":90,\"gap\":18,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":36},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"22px\",\"fontWeight\":\"600\",\"textAlign\":\"left\",\"formTop\":90,\"gap\":18,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":36},\"mobile\":false,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "320×568 dark: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"mobile\":true,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "390×844 dark: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"mobile\":true,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "430×932 dark: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"17px\",\"fontWeight\":\"600\",\"textAlign\":\"center\",\"formTop\":66,\"gap\":8,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":21},\"mobile\":true,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "1024×768 dark: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"22px\",\"fontWeight\":\"600\",\"textAlign\":\"left\",\"formTop\":90,\"gap\":18,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":36},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"22px\",\"fontWeight\":\"600\",\"textAlign\":\"left\",\"formTop\":90,\"gap\":18,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":36},\"mobile\":false,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "1440×900 dark: create/edit have one visible title, matching nav style and natural form spacing",
+      "pass": true,
+      "detail": "{\"create\":{\"headings\":[\"新建任务\"],\"count\":1,\"text\":\"新建任务\",\"occurrences\":1,\"fontSize\":\"22px\",\"fontWeight\":\"600\",\"textAlign\":\"left\",\"formTop\":90,\"gap\":18,\"backVisible\":true,\"backText\":\"自动化\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":36},\"edit\":{\"headings\":[\"编辑任务\"],\"count\":1,\"text\":\"编辑任务\",\"occurrences\":1,\"fontSize\":\"22px\",\"fontWeight\":\"600\",\"textAlign\":\"left\",\"formTop\":90,\"gap\":18,\"backVisible\":true,\"backText\":\"任务详情\",\"hasDetailHead\":false,\"docOverflow\":false,\"headTop\":36},\"mobile\":false,\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "settings state=add-model: expected title \"添加模型连接\" appears once and headings are not duplicated",
+      "pass": true,
+      "detail": "{\"headings\":[\"添加模型连接\"],\"expectedCount\":1,\"duplicateHeadingTexts\":[],\"overflow\":false}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "settings state=web: expected title \"联网搜索\" appears once and headings are not duplicated",
+      "pass": true,
+      "detail": "{\"headings\":[\"联网搜索\"],\"expectedCount\":1,\"duplicateHeadingTexts\":[],\"overflow\":false}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "settings state=models: expected title \"模型与凭据\" appears once and headings are not duplicated",
+      "pass": true,
+      "detail": "{\"headings\":[\"模型与凭据\",\"模型连接\"],\"expectedCount\":1,\"duplicateHeadingTexts\":[],\"overflow\":false}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "settings state=connection&connection=deepseek-personal: expected title \"连接详情\" appears once and headings are not duplicated",
+      "pass": true,
+      "detail": "{\"headings\":[\"连接详情\",\"DeepSeek · 个人\",\"模型\",\"连接管理\"],\"expectedCount\":1,\"duplicateHeadingTexts\":[],\"overflow\":false}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "automation state=detail&task=dep-health: expected title \"任务详情\" appears once and headings are not duplicated",
+      "pass": true,
+      "detail": "{\"headings\":[\"任务详情\",\"每日依赖健康检查\",\"任务信息\",\"执行计划\",\"最近运行\",\"任务管理\"],\"expectedCount\":1,\"duplicateHeadingTexts\":[],\"overflow\":false}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "ops state=logs&app=larness-web: expected title \"日志\" appears once and headings are not duplicated",
+      "pass": true,
+      "detail": "{\"headings\":[\"日志\"],\"expectedCount\":1,\"duplicateHeadingTexts\":[],\"overflow\":false}"
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "settings/automation/ops secondary pages checked without page errors",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "group": "v3212-patch-titles",
+      "name": "edit connection sheet has one visible title and no duplicate form heading",
+      "pass": true,
+      "detail": "{\"info\":{\"headings\":[\"编辑连接名称\"],\"titleCount\":1,\"bodyHeadings\":0,\"inputVisible\":true},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"每0分钟\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"每0分钟\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"每0小时\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"每0小时\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"每0天\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"每0天\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"每0周\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"每0周\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"每0个月\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"每0个月\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"每0.0小时\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"每0.0小时\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"每-1分钟\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"每-1分钟\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"99 99 * * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"99 99 * * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"60 9 * * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"60 9 * * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"0 24 * * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"0 24 * * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"0 9 32 * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"0 9 32 * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"0 9 * 13 *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"0 9 * 13 *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"0 9 * * 8\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"0 9 * * 8\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"*/0 * * * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"*/0 * * * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"*/-1 * * * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"*/-1 * * * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"0,,5 9 * * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"0,,5 9 * * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"5-1 9 * * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"5-1 9 * * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"0 9 * * 1-8\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"0 9 * * 1-8\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"*/1.5 * * * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"*/1.5 * * * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"0 9 * * * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"0 9 * * * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "illegal complex \"0 9 * *\" is blocked, preserves fields/task and clears after correction",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"edit\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"保留名称\",\"schedule\":\"0 9 * *\",\"command\":\"保留命令\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 09:00\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 09:00\"}},\"cleared\":{\"hidden\":true,\"invalid\":null},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "create with illegal complex \"每0分钟\" is blocked and adds no task",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"create\",\"form\":{\"mode\":\"create\",\"taskId\":\"\",\"name\":\"不应创建\",\"schedule\":\"每0分钟\",\"command\":\"echo no\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"taskCount\":3},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "create with illegal complex \"99 99 * * *\" is blocked and adds no task",
+      "pass": true,
+      "detail": "{\"blocked\":{\"view\":\"create\",\"form\":{\"mode\":\"create\",\"taskId\":\"\",\"name\":\"不应创建\",\"schedule\":\"99 99 * * *\",\"command\":\"echo no\",\"enabled\":\"true\"},\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"focusId\":\"auto-schedule\",\"taskCount\":3},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"0 9 * * *\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"0 9 * * *\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"30 18 * * *\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"30 18 * * *\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"*/5 * * * *\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"*/5 * * * *\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"0 9 * * 1-5\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"0 9 * * 1-5\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"0 8,12,18 * * *\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"0 8,12,18 * * *\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"0 0 1 * *\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"0 0 1 * *\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"0 9 * * 7\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"0 9 * * 7\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"0 9 * * 0-7\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"0 9 * * 0-7\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"0 9 */2 * *\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"0 9 */2 * *\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"0 9 * 1-12/2 *\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"0 9 * 1-12/2 *\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"每 30 分钟\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"每 30 分钟\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"每2小时\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"每2小时\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"每0.5小时\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"每0.5小时\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"每半小时\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"每半小时\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"每小时\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"每小时\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"每月 1 日 09:00\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"每月 1 日 09:00\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "legal complex \"每周一、周三 09:00\" saves and stays 待重新计算",
+      "pass": true,
+      "detail": "{\"view\":\"detail\",\"created\":{\"name\":\"合法复杂计划\",\"schedule\":\"每周一、周三 09:00\",\"command\":\"echo complex\",\"enabled\":true,\"nextRun\":\"待重新计算\"},\"errs\":[]}"
+    },
+    {
+      "group": "v3212-patch-schedule",
+      "name": "edit history recovery still rebuilds saved draft; illegal complex does not overwrite it",
+      "pass": true,
+      "detail": "{\"restored\":{\"view\":\"edit\",\"title\":\"编辑任务\",\"form\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 07:45\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":\"true\"},\"draft\":{\"mode\":\"edit\",\"taskId\":\"dep-health\",\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 07:45\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"dirty\":false},\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 07:45\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 07:45\"}},\"blocked\":{\"error\":\"请输入有效的运行计划，例如每天 09:00。\",\"task\":{\"name\":\"每日依赖健康检查\",\"schedule\":\"每天 07:45\",\"command\":\"pnpm audit --prod && pnpm outdated\",\"enabled\":true,\"nextRun\":\"明天 07:45\"}},\"titleInfo\":{\"count\":1,\"text\":\"编辑任务\"},\"cleared\":true,\"errs\":[]}"
+    }
+  ],
+  "geometry": {
+    "mobilePrimary": {
+      "settings": {
+        "title": "设置",
+        "fontSize": "32px",
+        "fontWeight": "600",
+        "h1Left": 16,
+        "h1Top": 59,
+        "backLeft": 10,
+        "backHeight": 44,
+        "backText": "工作空间",
+        "groupTop": 150,
+        "groupRadius": "18px",
+        "groupShadow": "none",
+        "groupBg": "rgb(255, 255, 255)",
+        "rowH": 54,
+        "iconW": 30,
+        "iconH": 30,
+        "titleFont": "16px",
+        "subFont": "13px"
+      },
+      "automation": {
+        "title": "自动化",
+        "fontSize": "32px",
+        "fontWeight": "600",
+        "h1Left": 16,
+        "h1Top": 59,
+        "backLeft": 10,
+        "backHeight": 44,
+        "backText": "工作空间",
+        "groupTop": 150,
+        "groupRadius": "18px",
+        "groupShadow": "none",
+        "groupBg": "rgb(255, 255, 255)",
+        "rowH": 68,
+        "iconW": 30,
+        "iconH": 30,
+        "titleFont": "16px",
+        "subFont": "13px"
+      },
+      "ops": {
+        "title": "运维",
+        "fontSize": "32px",
+        "fontWeight": "600",
+        "h1Left": 16,
+        "h1Top": 59,
+        "backLeft": 10,
+        "backHeight": 44,
+        "backText": "工作空间",
+        "groupTop": 150,
+        "groupRadius": "18px",
+        "groupShadow": "none",
+        "groupBg": "rgb(255, 255, 255)",
+        "rowH": 68,
+        "iconW": 30,
+        "iconH": 30,
+        "titleFont": "16px",
+        "subFont": "13px"
+      }
+    },
+    "automation": {
+      "hasLead": false,
+      "hasDupFailure": false,
+      "failedRowText": "夜间回归测试 工作日 23:30 上次运行失败",
+      "add": {
+        "w": 44,
+        "h": 44,
+        "radius": "50%",
+        "bg": "rgb(240, 242, 245)",
+        "label": "新建任务"
+      },
+      "overlap": false,
+      "rowH": 68
+    },
+    "ops": {
+      "hasLead": false,
+      "rowText": "media-worker 桌面小工具 · 缩略图生成队列 异常退出 · 连续重启 5 次",
+      "rowH": 89,
+      "chips": 0
+    },
+    "desktopShell": {
+      "initial": {
+        "x": 0,
+        "y": 0,
+        "w": 232,
+        "h": 900
+      },
+      "afterAuto": {
+        "sameNode": true,
+        "probe": "same",
+        "x": 0,
+        "y": 0,
+        "w": 232,
+        "h": 900,
+        "active": "automation",
+        "title": "自动化",
+        "split": "grid",
+        "hasList": true,
+        "hasDetail": true
+      },
+      "afterOps": {
+        "sameNode": true,
+        "probe": "same",
+        "x": 0,
+        "y": 0,
+        "w": 232,
+        "h": 900,
+        "active": "ops",
+        "title": "运维",
+        "hasSidebar": true
+      }
+    },
+    "composer": {
+      "dHome1440": {
+        "h": 104,
+        "w": 740,
+        "radius": "24px",
+        "padTop": "16px",
+        "padRight": "12px",
+        "padBottom": "12px",
+        "padLeft": "16px",
+        "gap": "12px",
+        "taFont": "16px",
+        "taLine": "26px",
+        "taMinH": "26px",
+        "toolsH": 36,
+        "sendW": 36,
+        "sendH": 36,
+        "circleW": "34px",
+        "circleH": "34px",
+        "arrowW": 18,
+        "arrowH": 18,
+        "webDot": "absent",
+        "webLabel": "模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启",
+        "toolsCount": 6
+      },
+      "dHome1024": {
+        "h": 104,
+        "w": 740,
+        "radius": "24px",
+        "padTop": "16px",
+        "padRight": "12px",
+        "padBottom": "12px",
+        "padLeft": "16px",
+        "gap": "12px",
+        "taFont": "16px",
+        "taLine": "26px",
+        "taMinH": "26px",
+        "toolsH": 36,
+        "sendW": 36,
+        "sendH": 36,
+        "circleW": "34px",
+        "circleH": "34px",
+        "arrowW": 18,
+        "arrowH": 18,
+        "webDot": "absent",
+        "webLabel": "模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启",
+        "toolsCount": 6
+      },
+      "dCollab1024": {
+        "h": 104,
+        "w": 352,
+        "radius": "24px",
+        "padTop": "16px",
+        "padRight": "12px",
+        "padBottom": "12px",
+        "padLeft": "16px",
+        "gap": "12px",
+        "taFont": "16px",
+        "taLine": "26px",
+        "taMinH": "26px",
+        "toolsH": 36,
+        "sendW": 36,
+        "sendH": 36,
+        "circleW": "34px",
+        "circleH": "34px",
+        "arrowW": 18,
+        "arrowH": 18,
+        "webDot": "absent",
+        "webLabel": "模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启",
+        "toolsCount": 5
+      },
+      "mHome": {
+        "h": 102,
+        "w": 358,
+        "radius": "22px",
+        "padTop": "14px",
+        "padRight": "12px",
+        "padBottom": "8px",
+        "padLeft": "14px",
+        "gap": "8px",
+        "taFont": "16px",
+        "taLine": "26px",
+        "taMinH": "26px",
+        "toolsH": 44,
+        "sendW": 44,
+        "sendH": 44,
+        "circleW": "36px",
+        "circleH": "36px",
+        "arrowW": 18,
+        "arrowH": 18,
+        "webDot": "absent",
+        "webLabel": "模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启",
+        "toolsCount": 5
+      },
+      "mChat": {
+        "h": 102,
+        "w": 366,
+        "radius": "22px",
+        "padTop": "14px",
+        "padRight": "12px",
+        "padBottom": "8px",
+        "padLeft": "14px",
+        "gap": "8px",
+        "taFont": "16px",
+        "taLine": "26px",
+        "taMinH": "26px",
+        "toolsH": 44,
+        "sendW": 44,
+        "sendH": 44,
+        "circleW": "36px",
+        "circleH": "36px",
+        "arrowW": 18,
+        "arrowH": 18,
+        "webDot": "absent",
+        "webLabel": "模型与选项：DeepSeek V4.1，思考档位均衡，联网搜索已开启",
+        "toolsCount": 5
+      }
+    },
+    "collab1024": {
+      "headOverflow": false,
+      "headW": 569,
+      "activeName": "LoginPage.tsx",
+      "activeClipped": false,
+      "arrowClipped": false,
+      "visibleTabLabels": 0,
+      "visibleFileTabs": 1,
+      "activeW": 87
+    },
+    "dialogs": {
+      "mSheet": {
+        "w": 390,
+        "bottom": 0,
+        "x": 0,
+        "borderRadius": "26px 26px 0px 0px",
+        "grabber": "block"
+      },
+      "dSheet": {
+        "w": 440,
+        "centeredX": true,
+        "centeredY": true,
+        "borderRadius": "22px",
+        "grabber": "none",
+        "maxW": "440px"
+      },
+      "dAlert": {
+        "w": 380,
+        "centeredX": true,
+        "centeredY": true,
+        "borderRadius": "22px"
+      }
+    },
+    "desktopTitles": [
+      {
+        "label": "外观",
+        "title": "外观",
+        "size": "26px",
+        "weight": "600",
+        "align": "left",
+        "left": 264,
+        "top": 36,
+        "contentTop": 98,
+        "contentLeft": 264,
+        "backVisible": false,
+        "errs": []
+      },
+      {
+        "label": "模型与凭据",
+        "title": "模型与凭据",
+        "size": "26px",
+        "weight": "600",
+        "align": "left",
+        "left": 264,
+        "top": 36,
+        "contentTop": 98,
+        "contentLeft": 264,
+        "backVisible": false,
+        "errs": []
+      },
+      {
+        "label": "联网搜索",
+        "title": "联网搜索",
+        "size": "26px",
+        "weight": "600",
+        "align": "left",
+        "left": 264,
+        "top": 36,
+        "contentTop": 98,
+        "contentLeft": 264,
+        "backVisible": false,
+        "errs": []
+      },
+      {
+        "label": "记忆与偏好",
+        "title": "记忆与偏好",
+        "size": "26px",
+        "weight": "600",
+        "align": "left",
+        "left": 264,
+        "top": 36,
+        "contentTop": 98,
+        "contentLeft": 264,
+        "backVisible": false,
+        "errs": []
+      },
+      {
+        "label": "自动化",
+        "title": "自动化",
+        "size": "26px",
+        "weight": "600",
+        "align": "left",
+        "left": 264,
+        "top": 36,
+        "contentTop": 98,
+        "contentLeft": 264,
+        "backVisible": false,
+        "errs": []
+      },
+      {
+        "label": "运维",
+        "title": "运维",
+        "size": "26px",
+        "weight": "600",
+        "align": "left",
+        "left": 264,
+        "top": 36,
+        "contentTop": 98,
+        "contentLeft": 264,
+        "backVisible": false,
+        "errs": []
+      },
+      {
+        "label": "当前登录",
+        "title": "当前登录",
+        "size": "26px",
+        "weight": "600",
+        "align": "left",
+        "left": 264,
+        "top": 36,
+        "contentTop": 98,
+        "contentLeft": 264,
+        "backVisible": false,
+        "errs": []
+      },
+      {
+        "label": "关于 Larness",
+        "title": "关于 Larness",
+        "size": "26px",
+        "weight": "600",
+        "align": "left",
+        "left": 264,
+        "top": 36,
+        "contentTop": 98,
+        "contentLeft": 264,
+        "backVisible": false,
+        "errs": []
+      }
+    ],
+    "selected-automation": {
+      "initial": {
+        "text": "夜间回归测试",
+        "detail": "夜间回归测试",
+        "bg": "rgb(229, 236, 252)",
+        "borderLeft": "0px",
+        "shadow": "none",
+        "radius": "18px",
+        "rightGap": 0,
+        "aria": "true",
+        "strongColor": "rgb(29, 29, 31)",
+        "count": 1
+      },
+      "afterClick": {
+        "text": "每日依赖健康检查",
+        "detail": "每日依赖健康检查",
+        "bg": "rgb(229, 236, 252)",
+        "borderLeft": "0px",
+        "shadow": "none",
+        "radius": "18px",
+        "rightGap": 0,
+        "aria": "true",
+        "strongColor": "rgb(29, 29, 31)",
+        "count": 1
+      },
+      "hoverSelectedBg": "rgb(229, 236, 252)",
+      "hoverOtherBg": "rgb(243, 244, 247)"
+    },
+    "selected-ops": {
+      "initial": {
+        "text": "larness-web",
+        "detail": "larness-web",
+        "bg": "rgb(229, 236, 252)",
+        "borderLeft": "0px",
+        "shadow": "none",
+        "radius": "18px",
+        "rightGap": 0,
+        "aria": "true",
+        "strongColor": "rgb(29, 29, 31)",
+        "count": 1
+      },
+      "afterClick": {
+        "text": "site-docs",
+        "detail": "site-docs",
+        "bg": "rgb(229, 236, 252)",
+        "borderLeft": "0px",
+        "shadow": "none",
+        "radius": "18px",
+        "rightGap": 0,
+        "aria": "true",
+        "strongColor": "rgb(29, 29, 31)",
+        "count": 1
+      },
+      "hoverSelectedBg": "rgb(229, 236, 252)",
+      "hoverOtherBg": "rgb(243, 244, 247)"
+    },
+    "switch-320": [
+      {
+        "right": 14,
+        "axis": 244,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 132,
+        "overflow": false
+      },
+      {
+        "right": 14,
+        "axis": 244,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 132,
+        "overflow": false
+      },
+      {
+        "right": 14,
+        "axis": 244,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 132,
+        "overflow": false
+      }
+    ],
+    "switch-375": [
+      {
+        "right": 14,
+        "axis": 299,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 187,
+        "overflow": false
+      },
+      {
+        "right": 14,
+        "axis": 299,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 187,
+        "overflow": false
+      },
+      {
+        "right": 14,
+        "axis": 299,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 187,
+        "overflow": false
+      }
+    ],
+    "switch-390": [
+      {
+        "right": 14,
+        "axis": 314,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 202,
+        "overflow": false
+      },
+      {
+        "right": 14,
+        "axis": 314,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 202,
+        "overflow": false
+      },
+      {
+        "right": 14,
+        "axis": 314,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 202,
+        "overflow": false
+      }
+    ],
+    "switch-430": [
+      {
+        "right": 14,
+        "axis": 354,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 242,
+        "overflow": false
+      },
+      {
+        "right": 14,
+        "axis": 354,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 242,
+        "overflow": false
+      },
+      {
+        "right": 14,
+        "axis": 354,
+        "hitH": 44,
+        "hitW": 46,
+        "arrowGap": 12,
+        "overlap": false,
+        "textW": 242,
+        "overflow": false
+      }
+    ],
+    "otherSwitches": {
+      "connModel": 14,
+      "web": 14,
+      "form": 14
+    },
+    "connections": {
+      "rows": [
+        {
+          "name": "DeepSeek · 个人",
+          "warn": "",
+          "warnColor": "",
+          "iconColor": "",
+          "dangerClass": false,
+          "rightStatusDots": 1,
+          "anyDot": 1,
+          "statusText": "连接正常",
+          "chevron": true
+        },
+        {
+          "name": "DeepSeek · 团队",
+          "warn": "1 个模型额度受限",
+          "warnColor": "rgb(138, 90, 18)",
+          "iconColor": "rgb(138, 90, 18)",
+          "dangerClass": false,
+          "rightStatusDots": 0,
+          "anyDot": 0,
+          "statusText": "",
+          "chevron": true
+        },
+        {
+          "name": "OpenAI · 备用",
+          "warn": "连接失败 · 凭据无效",
+          "warnColor": "rgb(180, 35, 40)",
+          "iconColor": "rgb(180, 35, 40)",
+          "dangerClass": true,
+          "rightStatusDots": 0,
+          "anyDot": 0,
+          "statusText": "",
+          "chevron": true
+        }
+      ],
+      "chevAll": true
+    }
+  },
+  "failures": [],
+  "unverified": [
+    "真实 iPhone Safari / Android Chrome 的动态视口、系统软键盘、真实安全区、返回手势与系统字体回退",
+    "中文输入法真实候选词窗口（仅在事件层模拟 isComposing）",
+    "读屏软件（VoiceOver / TalkBack / NVDA）、200% 缩放与真实触摸手势返回",
+    "真实后端、认证、模型、文件、Git、终端与 PM2 进程（原型全部本地模拟）"
+  ],
+  "summary": {
+    "checksTotal": 431,
+    "checksPassed": 431,
+    "checksFailed": 0,
+    "screenshots": 145,
+    "failures": []
+  }
+}

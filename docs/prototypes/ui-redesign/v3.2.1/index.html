@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Larness · UI V3.2.1 · Design Frozen</title>
+    <style>
+      :root {
+        --page: #f5f6f8; --content: #fff; --secondary: #f0f2f5; --ink: #1d1d1f; --ink2: #646972; --ink3: #727782;
+        --divider: #e9ebef; --border: #dde0e6; --accent: #4769b2; --accent-text: #35508f; --accent-soft: #e5ecfc;
+        --primary: #202124; --success: #1e7a4b; --warning: #8a5a12; --danger: #b42328;
+        --radius: 18px; --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: var(--page); color: var(--ink); font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+      a { color: inherit; text-decoration: none; }
+      img { display: block; max-width: 100%; height: auto; }
+      .wrap { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+      .hero { padding: 44px 0 36px; border-bottom: 1px solid var(--divider); background: var(--content); }
+      .eyebrow { margin: 0 0 8px; color: var(--accent-text); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+      h1 { margin: 0; font-size: clamp(30px, 4vw, 42px); line-height: 1.18; font-weight: 600; letter-spacing: -.03em; max-width: 820px; text-wrap: balance; }
+      .lead { margin: 16px 0 0; max-width: 760px; color: var(--ink2); font-size: 16px; line-height: 1.7; }
+      .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+      .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 12px; background: var(--secondary); color: var(--ink); font-size: 13.5px; font-weight: 500; transition: background .12s ease; }
+      .btn:hover { background: #e7eaf0; }
+      .btn-dark { background: var(--primary); color: #fff; }
+      .btn-dark:hover { background: #2c2f35; }
+      .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+      .stat { display: inline-flex; align-items: baseline; gap: 6px; padding: 7px 12px; border-radius: 10px; background: var(--page); color: var(--ink2); font-size: 13px; }
+      .stat strong { color: var(--ink); font-size: 15px; font-weight: 600; }
+      .subnav { position: sticky; top: 0; z-index: 10; background: rgba(245, 246, 248, .92); backdrop-filter: blur(18px); border-bottom: 1px solid var(--divider); overflow-x: auto; scrollbar-width: none; }
+      .subnav::-webkit-scrollbar { display: none; }
+      .subnav .wrap { display: flex; gap: 22px; white-space: nowrap; padding: 12px 0; font-size: 13px; color: var(--ink2); }
+      .subnav a:hover { color: var(--accent-text); }
+      section { padding: 44px 0 8px; }
+      .sec-head { margin-bottom: 20px; }
+      .sec-head h2 { margin: 0; font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; }
+      .sec-head p { margin: 8px 0 0; max-width: 800px; color: var(--ink2); font-size: 14px; line-height: 1.7; }
+      .compare-grid { display: grid; gap: 16px; }
+      .compare-card { overflow: hidden; border-radius: var(--radius); background: var(--content); }
+      .compare-card a { display: block; background: #e9ebef; }
+      .compare-card img { width: 100%; }
+      .compare-card .cap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; padding: 12px 16px 14px; }
+      .compare-card .cap strong { font-size: 15px; font-weight: 550; }
+      .compare-card .cap span { color: var(--ink2); font-size: 13px; }
+      .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+      .shot { margin: 0; overflow: hidden; border-radius: var(--radius); background: var(--content); }
+      .shot img { width: 100%; }
+      .shot figcaption { padding: 12px 14px 14px; color: var(--ink2); font-size: 13px; line-height: 1.55; }
+      .shot figcaption strong { display: block; margin-bottom: 2px; color: var(--ink); font-size: 14px; font-weight: 550; }
+      .mobile-shots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+      .mobile-shots .shot img { aspect-ratio: 390 / 844; object-fit: cover; object-position: top; }
+      .cols-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .rule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+      .rule { padding: 18px; border-radius: var(--radius); background: var(--content); }
+      .rule h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+      .rule ul { margin: 0; padding-left: 18px; color: var(--ink2); font-size: 13.5px; line-height: 1.8; }
+      .rule code { padding: 1px 5px; border-radius: 5px; background: var(--secondary); color: var(--ink); font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; }
+      .docs { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+      .doc { display: flex; flex-direction: column; gap: 6px; padding: 18px; border-radius: var(--radius); background: var(--content); }
+      .doc:hover { background: #fbfcfd; }
+      .doc strong { font-size: 15px; font-weight: 600; }
+      .doc span { color: var(--ink2); font-size: 13px; line-height: 1.6; }
+      .note { margin: 18px 0 0; color: var(--ink2); font-size: 13px; line-height: 1.7; }
+      .check-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+      .check-list li { position: relative; padding: 12px 14px 12px 34px; border-radius: 12px; background: var(--content); color: var(--ink2); font-size: 13px; line-height: 1.6; }
+      .check-list li::before { content: "✓"; position: absolute; left: 13px; top: 12px; color: var(--success); font-weight: 700; }
+      footer { margin-top: 56px; padding: 26px 0 40px; border-top: 1px solid var(--divider); color: var(--ink2); font-size: 12.5px; line-height: 1.8; }
+      @media (max-width: 720px) { .cols-2, .mobile-shots { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Larness UI Prototype · V3.2.1 · 2026-12-20 · Design Frozen</p>
+        <h1>V3.2.1 最终缺陷修复与 Design Frozen</h1>
+        <p class="lead">基于已获认可的 V3.2 视觉，完成自动化编辑上下文（P0）与时间输入校验（P1）最后缺陷修复，补齐编辑/新建/浏览器历史组合、导航上下文与错误态视觉回归；V3.2.1 现冻结为正式前端 UI 重构设计基准，后续停止原型设计迭代。V3.2 作为对照版本保持原样。</p>
+        <div class="hero-actions">
+          <a class="btn btn-dark" href="prototype.html?screen=settings">打开 V3.2.1 原型</a>
+          <a class="btn" href="design-freeze.md">设计冻结基准</a>
+          <a class="btn" href="implementation-guidelines.md">实施约束</a>
+          <a class="btn" href="design-system.md">Design System</a>
+          <a class="btn" href="navigation-map.md">导航图</a>
+          <a class="btn" href="verification-report.md">验证报告</a>
+        </div>
+        <div class="stats">
+          <span class="stat"><strong>431 / 431</strong>自动检查通过</span>
+          <span class="stat"><strong>178</strong>张 PNG（26 主稿 + 112 矩阵 + 7 对比 + 33 对比原图）</span>
+          <span class="stat"><strong>112</strong>组尺寸 × 主题矩阵</span>
+          <span class="stat"><strong>7</strong>张横向对比图</span>
+          <span class="stat"><strong>Chromium</strong>模拟验证（非真机）</span>
+        </div>
+      </div>
+    </header>
+
+    <nav class="subnav" aria-label="页面导航">
+      <div class="wrap">
+        <a href="#compare">V3.2 → V3.2.1 对比</a>
+        <a href="#refinements">本轮修复</a>
+        <a href="#shots">代表页面</a>
+        <a href="#verify">验证与交付</a>
+      </div>
+    </nav>
+
+    <main>
+      <section id="compare">
+        <div class="wrap">
+          <div class="sec-head">
+            <p class="eyebrow">01 · COMPARISON</p>
+            <h2>V3.2 → V3.2.1 对比</h2>
+            <p>对比图由同一 Playwright Chromium、同一视口实时渲染 V3.2 与 V3.2.1 后拼接；1:1 可点开原图。</p>
+          </div>
+          <div class="compare-grid">
+            <figure class="compare-card" style="margin:0">
+              <a href="screenshots/compare/compare-desktop-manage.png"><img src="screenshots/compare/compare-desktop-manage.png" alt="桌面设置、自动化、运维 V3.2 与 V3.2.1 并排对比" loading="lazy" /></a>
+              <figcaption class="cap"><strong>桌面管理页面并排 · 设置（模型与凭据）/ 自动化 / 运维</strong><span>V3.2 上排，V3.2.1 下排 · 1280×800 · 1:1</span></figcaption>
+            </figure>
+            <figure class="compare-card" style="margin:0">
+              <a href="screenshots/compare/compare-desktop-selected.png"><img src="screenshots/compare/compare-desktop-selected.png" alt="桌面自动化与运维主从列表选中状态对比" loading="lazy" /></a>
+              <figcaption class="cap"><strong>桌面主从列表选中状态 · 自动化 / 运维</strong><span>左 V3.2，右 V3.2.1 · 1280×800 · 1:1</span></figcaption>
+            </figure>
+            <figure class="compare-card" style="margin:0">
+              <a href="screenshots/compare/compare-mobile-switch.png"><img src="screenshots/compare/compare-mobile-switch.png" alt="移动自动化开关右侧留白调整前后" loading="lazy" /></a>
+              <figcaption class="cap"><strong>移动自动化开关右侧留白 · 调整前 / 调整后</strong><span>390px 局部 · 调整前 4px → 14px</span></figcaption>
+            </figure>
+            <figure class="compare-card" style="margin:0">
+              <a href="screenshots/compare/compare-mobile-details.png"><img src="screenshots/compare/compare-mobile-details.png" alt="移动连接详情、任务详情、应用详情" loading="lazy" /></a>
+              <figcaption class="cap"><strong>移动三个模块详情页 · 连接 / 任务 / 应用</strong><span>V3.2.1 · 390×844 · 1:1</span></figcaption>
+            </figure>
+            <figure class="compare-card" style="margin:0">
+              <a href="screenshots/compare/compare-themes.png"><img src="screenshots/compare/compare-themes.png" alt="浅色与深色主题代表页面" loading="lazy" /></a>
+              <figcaption class="cap"><strong>浅色 / 深色主题代表页面</strong><span>桌面模型与凭据 · 移动自动化 · V3.2.1</span></figcaption>
+            </figure>
+            <figure class="compare-card" style="margin:0">
+              <a href="screenshots/compare/compare-320-1024.png"><img src="screenshots/compare/compare-320-1024.png" alt="主要页面在 320px 与 1024px 下表现" loading="lazy" /></a>
+              <figcaption class="cap"><strong>主要页面 · 320px 与 1024px</strong><span>新会话 / 设置 / 自动化 / 运维 · V3.2.1 · 1:1</span></figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="refinements">
+        <div class="wrap">
+          <div class="sec-head">
+            <p class="eyebrow">02 · REFINEMENTS</p>
+            <h2>本轮明确问题处理</h2>
+            <p>所有改动落在公共组件、公共 token 与统一导航/任务模型，不改变已认可的视觉方向与信息架构。</p>
+          </div>
+          <div class="rule-grid">
+            <div class="rule"><h3>P0 · 编辑上下文修复</h3><ul><li>草稿显式绑定 <code>mode + taskId + dirty</code></li><li>新建独立初始化，编辑按有效任务最新数据初始化</li><li>保存前校验路由/任务/草稿归属/字段合法性</li><li>任务不存在显示错误状态可返回列表；前进后退重建有效上下文</li></ul></div>
+            <div class="rule"><h3>P1 · 时间输入校验</h3><ul><li>换算前分别校验小时 0–23、分钟 0–59</li><li>非法时间/格式错误阻止保存，就地提示并聚焦</li><li>合法但不支持的复杂表达式显示“待重新计算”</li><li>修正后清除错误；新建/编辑共享校验；保留已填字段</li></ul></div>
+            <div class="rule"><h3>桌面管理一级标题</h3><ul><li>8 个侧栏一级页统一左对齐 26px/600</li><li>1440×900 标题 x=264 / y=36、内容起点 y=98</li><li>移除冗余“返回设置”；仅真正详情保留返回</li><li>768 平板保持移动导航</li></ul></div>
+            <div class="rule"><h3>桌面主从选中态</h3><ul><li>复用 <code>--bg-selected</code>（浅 #E5ECFC / 深 #22304C）</li><li>无粗条、无描边、无阴影；圆角完整</li><li>hover / focus-visible / selected 独立</li><li>切换任务、应用、运行记录同步并带 <code>aria-current</code></li></ul></div>
+            <div class="rule"><h3>移动开关留白</h3><ul><li>自动化列表开关右缘距分组 14px（规范 12–16px）</li><li>46×44 命中区，与进入详情独立</li><li>开关与箭头间距 12px；长文案自然换行</li><li>320/375/390/430 全部验证；其他设置开关统一</li></ul></div>
+            <div class="rule"><h3>精简重复信息</h3><ul><li>自动化详情只有一个可见编辑入口</li><li>任务管理只剩暂停/启用</li><li>运维详情改为“应用信息”，去掉重复状态行与旧运行数据</li><li>模型异常只保留图标+原因，无右侧重复圆点</li></ul></div>
+            <div class="rule"><h3>执行计划与状态同步</h3><ul><li>下次运行仅由 <code>schedule</code> 计算，不按任务 ID 写死</li><li>修改时间后同步更新列表/详情/摘要</li><li>复杂计划“待重新计算”</li><li>暂停显示“暂停期间不执行”；恢复按原计划重算</li></ul></div>
+            <div class="rule"><h3>导航与上下文恢复</h3><ul><li>统一 History API：前进/后退与页面返回一致</li><li>多层逐级返回；不循环、不重复堆栈</li><li>保留草稿、滚动、工作空间资源、文件/标签页</li><li>7 种 Agent 模拟状态返回不重置；密钥不入 URL/快照</li></ul></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="shots">
+        <div class="wrap">
+          <div class="sec-head">
+            <p class="eyebrow">03 · REPRESENTATIVE SCREENS</p>
+            <h2>代表页面（V3.2.1）</h2>
+            <p>浅色桌面 1440×900 与移动 390×844 主稿；完整 112 组矩阵见 <code>screenshots/validation/</code>。</p>
+          </div>
+          <div class="mobile-shots">
+            <figure class="shot"><img src="screenshots/v321-m-automation-390x844.png" alt="V3.2.1 移动端自动化首页" loading="lazy" /><figcaption><strong>自动化 · 390×844</strong>开关右留白 14px，行文字自然换行，开关与进入详情命中区独立。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-m-auto-detail-390x844.png" alt="V3.2.1 移动端任务详情" loading="lazy" /><figcaption><strong>任务详情 · 390×844</strong>仅一个编辑入口；任务管理只剩暂停；执行计划与状态共享数据。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-m-ops-detail-390x844.png" alt="V3.2.1 移动端应用详情" loading="lazy" /><figcaption><strong>应用详情 · 390×844</strong>“应用信息”不再重复状态；PID/端口/已运行/重启/命令与资源、日志清晰分组。</figcaption></figure>
+          </div>
+          <div class="shots" style="margin-top:16px">
+            <figure class="shot"><img src="screenshots/v321-d-settings-appearance-1440x900.png" alt="V3.2.1 桌面外观一级页面" loading="lazy" /><figcaption><strong>桌面 · 外观一级页面</strong>左侧栏持续存在；左对齐 26/600 标题；主题列表复用设置列表与选中态（移动保留 Bottom Sheet）。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-d-settings-models-1440x900.png" alt="V3.2.1 桌面模型与凭据" loading="lazy" /><figcaption><strong>桌面 · 模型与凭据</strong>统一左对齐标题与内容起点；异常连接只保留一次图标 + 原因，无右侧重复圆点。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-d-automation-1440x900.png" alt="V3.2.1 桌面自动化双栏" loading="lazy" /><figcaption><strong>桌面 · 自动化</strong>列表 + 详情双栏；当前任务使用低饱和浅蓝灰选中背景；任务管理只剩暂停操作。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-d-ops-1440x900.png" alt="V3.2.1 桌面运维双栏" loading="lazy" /><figcaption><strong>桌面 · 运维</strong>列表选中与右侧详情一致；详情为应用信息 / 资源使用 / 日志 / 应用管理，不重复状态。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-d-ops-1024x768.png" alt="V3.2.1 1024 桌面运维" loading="lazy" /><figcaption><strong>1024×768 桌面运维</strong>侧栏显示，一级标题 26/600 左对齐；容器不足 900px 使用单列列表 → 详情。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-d-settings-connection-1024x768.png" alt="V3.2.1 桌面连接详情" loading="lazy" /><figcaption><strong>桌面 · 连接详情</strong>真正的下一级详情保留返回“模型与凭据”与 22/600 左对齐标题。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-m-automation-invalid-schedule-390x844.png" alt="V3.2.1 移动自动化非法时间错误态" loading="lazy" /><figcaption><strong>移动 · 非法时间错误态</strong>错误提示贴近运行时间输入框，保留已填内容，聚焦输入框，不撑破布局。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-d-automation-invalid-schedule-1440x900-dark.png" alt="V3.2.1 桌面深色自动化非法时间错误态" loading="lazy" /><figcaption><strong>桌面深色 · 非法时间错误态</strong>错误文案精简为“时间无效，请输入 00:00 至 23:59 之间的时间。”，危险色文字对比度足够，表单几何不变。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-m-automation-create-390x844.png" alt="V3.2.1 移动端新建自动化任务" loading="lazy" /><figcaption><strong>移动 · 新建任务</strong>仅保留顶部紧凑导航居中标题“新建任务”，正文无重复标题，表单自然衔接。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-m-automation-edit-390x844.png" alt="V3.2.1 移动端编辑自动化任务" loading="lazy" /><figcaption><strong>移动 · 编辑任务</strong>顶部导航标题“编辑任务”唯一，返回“任务详情”，无正文重复标题。</figcaption></figure>
+            <figure class="shot"><img src="screenshots/v321-d-automation-edit-1440x900.png" alt="V3.2.1 桌面端编辑自动化任务" loading="lazy" /><figcaption><strong>桌面 · 编辑任务</strong>保留左返回 + 左对齐 22/600 标题“编辑任务”，无居中导航与正文重复标题。</figcaption></figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="verify">
+        <div class="wrap">
+          <div class="sec-head">
+            <p class="eyebrow">04 · VERIFICATION &amp; DELIVERABLES</p>
+            <h2>验证结果与交付物</h2>
+            <p>最近一次完整运行：<strong>431 / 431</strong> 项自动检查通过，0 失败；生成 178 张 PNG（26 主稿 + 112 矩阵 + 7 对比图 + 33 对比原图；机器可读截图清单 145 项）。全部为 Chromium（Playwright）模拟视口结果，**不是真机验证**；真机 Safari/Android、软键盘、IME、读屏、安全区等明确标注未验证。</p>
+          </div>
+          <ul class="check-list">
+            <li>P0：自动化编辑/新建 10 类流程与浏览器前进后退：路由、任务 ID、表单内容、草稿归属、保存结果与其他任务不变全部通过</li>
+            <li>P1：合法时间 7 项 + 兼容输入 3 项；非法时间 10 项阻止保存并聚焦输入框；错误修正后立即清除</li>
+            <li>合法但不支持的复杂表达式显示“待重新计算”；明显格式错误与未知文本阻止保存；新建/编辑共享校验</li>
+            <li>修改计划同步下次运行；暂停显示“暂停期间不执行”；恢复重算；原任务不被非法输入修改</li>
+            <li>错误态 7 尺寸 × 浅/深色 14 项：无布局跳动、遮挡、横向溢出，危险色错误文字对比度 ≥ 4.5:1</li>
+            <li>导航与上下文回归：对话/设置/自动化/运维/工作空间来源与多层返回、6 种 Agent 状态往返保持、草稿与滚动恢复</li>
+            <li>112 组尺寸 × 主题矩阵：无横向溢出、控件不越界、无脚本错误；原有 369 项完整保留通过</li>
+            <li>标题去重：移动/桌面新建与编辑任务仅一个可见标题（移动 17/600 居中、桌面 22/600 左对齐），5 视口 × 浅深色 + 其他二级页与编辑连接 Sheet 无重复</li>
+            <li>复杂调度基础校验：零/负间隔（7 项）与非法 5 字段 Cron（越界/零步长/负步长/空列表/反范围/字段数，14 项）阻止保存；合法复杂计划 17 项正常保存并显示“待重新计算”</li>
+            <li>时间错误文案精简为“时间无效，请输入 00:00 至 23:59 之间的时间。”与“请输入有效的运行计划，例如每天 09:00。”；保留字段、聚焦、修正清除与历史恢复不回归</li>
+            <li>桌面 8 个一级页面标题 26/600 左对齐，x/y/内容起点一致，无冗余返回</li>
+            <li>桌面自动化/运维选中项与右侧详情一致，浅/深色选中 token 复用侧栏体系</li>
+            <li>移动开关右留白 320/375/390/430 均为 14px，触控 46×44，箭头间距 12px</li>
+            <li>自动化详情 390/1024/1440 均只有一个可见编辑入口</li>
+            <li>运维详情不重复状态；停止/异常不展示旧运行数据；启动恢复有效数据</li>
+            <li>模型连接额度/失败分别橙色/红色图标 + 原因，无右侧重复彩色圆点</li>
+            <li>修改执行时间后下次运行同步重算；暂停/恢复/复杂计划/列表详情一致</li>
+            <li>13 类来源/多层返回/浏览器前进后退/7 种 Agent 状态/草稿滚动恢复通过</li>
+            <li>草稿、滚动、工作空间资源、打开文件与搜索筛选往返后保持；密钥不入 URL/history/sessionStorage</li>
+            <li>V3.2 原有回归（时间线、Composer、弹窗、工作空间底部净空、1024 协作）通过</li>
+            <li>未验证：iOS Safari / Android Chrome 真机、动态地址栏、软键盘、安全区、返回手势、真实 IME、读屏、真实后端/PM2</li>
+          </ul>
+          <div class="docs" style="margin-top:20px">
+            <a class="doc" href="design-system.md"><strong>design-system.md</strong><span>颜色、字体、间距、圆角、图标、状态、公共组件、布局与文案规范</span></a>
+            <a class="doc" href="navigation-map.md"><strong>navigation-map.md</strong><span>统一导航来源、返回表、多层返回、浏览器前进/后退与上下文恢复规则</span></a>
+            <a class="doc" href="design-freeze.md"><strong>design-freeze.md</strong><span>Design Frozen：已冻结视觉/组件/布局/导航/状态/编辑上下文与时间校验规范、正式迁移必须保留行为与已知限制</span></a>
+            <a class="doc" href="implementation-guidelines.md"><strong>implementation-guidelines.md</strong><span>正式前端重构实施约束：原型关系、共享组件、业务能力保护、状态管理、移动端真机验证与模块验收</span></a>
+            <a class="doc" href="change-log.md"><strong>change-log.md</strong><span>V3.2 → V3.2.1 逐项变更、P0/P1 最终缺陷修复与设计冻结记录</span></a>
+            <a class="doc" href="verification-report.md"><strong>verification-report.md</strong><span>431 项检查、标题去重、复杂调度校验、缺陷根因/修复实测、尺寸测量、视觉审查、已知问题与未验证项</span></a>
+            <a class="doc" href="verification-report.json"><strong>verification-report.json</strong><span>原始自动验证报告（机器可读）</span></a>
+            <a class="doc" href="screenshots/compare/compare-desktop-manage.png"><strong>全部对比截图</strong><span>screenshots/compare/ · 7 张横向对比图 + 33 张对比原图</span></a>
+          </div>
+          <p class="note">
+            重新生成全部截图与报告：<code>node docs/prototypes/ui-redesign/v3.2.1/capture.mjs</code>。V3.2 对比所需源码保留在 <code>../v3.2/</code> 未改动。本轮只修改 <code>docs/prototypes/ui-redesign/v3.2.1/</code>，未修改正式业务代码，未运行整仓 <code>pnpm check</code> / <code>build</code> / E2E。
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>Larness UI V3.2.1 · 最终缺陷修复与 Design Frozen · 2026-12-20</p>
+        <p>所有数据、任务、日志、凭据掩码、服务状态与测试结果均为原型模拟数据；不连接真实认证、模型、文件、终端或 PM2。</p>
+      </div>
+    </footer>
+  </body>
+</html>
