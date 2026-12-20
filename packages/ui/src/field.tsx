@@ -95,7 +95,7 @@ export function Field({
 
   return (
     <div className={cn("flex flex-col gap-1.5 font-ds", className)}>
-      <label htmlFor={controlId} className="font-ds ds-type-caption font-medium text-ds-ink-2">
+      <label htmlFor={controlId} className="font-ds ds-type-group-label text-ds-ink-2">
         {label}
         {required ? (
           <>

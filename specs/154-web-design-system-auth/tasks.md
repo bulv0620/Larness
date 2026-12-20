@@ -18,7 +18,7 @@
 | DS-5a | 页面标题、紧凑导航、分组及列表结构组件 | DS-2、DS-3a | `done` | 1–2 天 | Review 2 覆盖 |
 | DS-5b | 图标容器、状态指示、空状态、错误状态组件 | DS-2、DS-3a（核实无 DS-5a 技术依赖；若共用组件实施时调整避免循环） | `done` | 1–2 天 | Review 2 后 |
 | DS-6 | 正式登录页面、认证壳及约定范围的服务异常状态 | DS-3a、DS-4、DS-5a、DS-5b | `done` | 1.5–2 天 | Review 3 后 |
-| DS-7 | 正式注册、配对、恢复、访问提示与认证异常状态 | DS-6 | `todo` | 1.5–2 天 | — |
+| DS-7 | 正式注册、配对、恢复、访问提示与认证异常状态 | DS-6 | `done` | 1.5–2 天 | — |
 | DS-8 | 全部视觉、交互、认证、安全、兼容性及回归验收 | DS-3b、DS-4、DS-5a、DS-5b、DS-6、DS-7 | `todo` | 约 2 天（见备注进一步拆分建议） | Review 4 后 |
 
 > DS-5 原为单任务实现 10 个结构/状态组件，经独立审查 P2-03 指出粒度偏大且部分组件阶段 1 尚无正式消费者；2026-12-20 确认拆分为 DS-5a / DS-5b 并保留完整阶段 1 公共组件范围。
@@ -289,7 +289,7 @@
 
 ### DS-7 注册、配对、恢复、访问提示与认证异常状态重构
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21）
 - **预计实施粒度**：1.5–2 天（R1–R9/A1–A4/来源与凭据撤销入口全部视图 + 状态/撤销组件测试；若超出提前拆分并请确认）
 - **依赖**：DS-6；Review 3 自检通过；Q4/Q5/Q8/Q9/Q12/Q13/Q14/Q15 人类确认
 - **目标**：完成 R1–R9（首次/候选/显式申请/创建中/等待本机批准/输入配对码/配对码错误就地 FieldError/创建 Passkey 准备与创建中/注册未完成/恢复 enrollment/帮助）、A1–A4 最终四类访问提示、S-18/S-19/S-20/S-24/S-26/S-27/S-28 等注册与异常全部视觉映射；按 P1-04 精确区分凭据撤销后的最新服务端状态；增加真实/组件覆盖双来源、撤销、来源变化和 153 连续性要求的测试计划执行（真实双来源主矩阵可在 DS-8 汇总，但本任务必须补全/验证组件与所需真实辅助测试）。
@@ -321,6 +321,8 @@
 - **回滚方式**：单提交回退认证视图/接线/测试到 DS-6 状态；认证协议/存储未改，无数据迁移；回退后认证界面按实时状态工作；不清理用户偏好/不强制刷新草稿。
 - **提交边界**：单一提交 `feat(web): rebuild registration, pairing and auth exception states (DS-7)`；不夹带 DS-8 最终验收/发布文档/全量证据整理（可带本任务必要测试）。
 - **完成条件**：R1–R9/A1–A4/来源与撤销/异常状态测试与视觉材料通过；P1-04 撤销矩阵组件/辅助真实测试覆盖并记录；P1-01 连续性/错误边界相关测试通过；旧基线 0 差异；`pnpm check`/相关 E2E 通过；真实双来源主门禁与最终人工签核留待 DS-8（DS-7 不得冒称完成 DS-8）。
+
+**DS-7 执行记录（2026-12-21）**：`AuthViews.tsx` 完成注册侧视图：`WaitingCode`（短编号 13/18 label + mono 32/40 code + 有效期）、`PairCodeForm`（`Field` label 13/18/500 + `Input` v321 52px/12 圆角/mono 20/28/大写/one-time-code + `FieldError` 12.5/18 danger 距输入 6px + 错误后聚焦输入）、`RegistrationErrorPanel`（内容底/16 圆角/14-16-15 padding/soft shadow/danger 图标 + role=status）、`REGISTRATION_HELP_TEXT` 与面板复用；`AuthScreen.tsx` 保留全部 `Stage`/handlers/API 顺序/storage/防重/轮询/`data-stage`/`data-auth-stage`/`data-request-id`/`#pair-code`/关键可访问名称；`CODE_INVALID` 改为局部 `codeError` 字段错误（保留输入/可编辑/焦点、`aria-invalid`/`aria-describedby`，编辑清除错误，不再弹 Toast）；`RATE_LIMITED` 等操作错误继续唯一 v321 Toast；R1/R2 单注册 52px + 帮助；R3 52px loading；R4 短编号/有效期；R5/R6 表单与就地错误；R7 准备/就绪/创建中（52px、disabled/aria-busy、取消后可直接重试不新增 pairing 请求、options/CHALLENGE_EXPIRED 仅显式 Toast 重试并成功后清 Toast、恢复 enrollment 说明）；R8 结构化错误面板 + 显式重新申请/返回登录；S-28 无操作异常壳；A1–A4 保留分类/文案语义/link 语义/无认证请求。`AuthScreen` enrollment options effect 调整为进入 enrollment 阶段才自动加载（challenge 失败置空 registration 不再自动重拉），成功加载清 notice。**发现并修正**：①Field/FormSelect v321 label 因 `.ds-type-caption` 权重覆盖 computed 400，改用 `.ds-type-group-label` 13/18/500；②配对码输入因 `.ds-type-input` 覆盖字号且 padding+border 高 54，追加 `.ds-auth-code-input` mono 20/28 并固定 h/min-h 52 + py-0 px-3.5（真实 E2E 断言 52/12/20/28/mono）；③Input/Textarea v321 invalid 聚焦时边框被 focus 覆盖，补 `focus-visible:border-ds-danger` 保持红边 + 外焦点环；④新增 `data-auth-short-code`/`data-auth-error-panel` 供几何断言。新增 `auth-states.test.tsx` 12 项（R1/R2/帮助、R3/R4、R5/R6 字段错误/焦点/无 Toast、RATE_LIMITED Toast、R7 准备/就绪/创建中/取消重试、options/CHALLENGE_EXPIRED 显式重试、R8 面板/清 storage/显式重新申请、ENROLLMENT_EXPIRED→R8、HTTPS_REQUIRED Toast、S-28、P1-04 最新 bootstrap 多凭据/最后凭据/跨 RP/候选与无其他设备/数量/撤销详情、session pending 不提前显示入口/错误）；`e2e-auth/auth-layout.spec.ts` 新增真实 Server + 虚拟认证器 1 项（R1/R5/R6/L1 几何、焦点顺序/焦点环、显式深色/系统深色、真实 CODE_INVALID 就地错误、真实注册/登出、320/390/1440 无溢出、秘密扫描、IPC 清理）；未改动 `auth.test.tsx`（DS-6 Q12 记录沿用，无新增旧断言替换）。**验证**：`pnpm check` 通过（Web 113 文件 / 711 项、Agent 80+1 跳过、Server 1383+15 跳过；期间一次 Server 既有 `m2-poc` watcher 超时偶发失败，重跑全量通过）；`pnpm test:e2e:auth` 28/28 通过（5.0m，含 `auth-layout.spec.ts`、`auth.spec.ts`、`startup.spec.ts`）；`node scripts/visual-auth.mjs --review-registration` 76 项生产构建状态全部两次哈希稳定、0 几何失败（R1 320/390/1440 浅深 + 390/1440 系统浅深、R1 帮助 R9、R2–R6/R8 320/390/1440 浅深、R7 准备 390/1440 浅深与就绪/创建中 390 浅深、A1–A4 390/1440 浅深），并生成 R1/R9 与原型并排图；辅助检查焦点顺序/2px 品牌焦点环/闭合 inert/模拟安全区通过；`--compare-baseline` 58 项旧页面/旧组件 0 像素差异；`evidence/ds-7.md` 记录自检；无旧 token/旧默认/冻结原型/依赖/服务端/认证协议改动；旧 auth 基线保持历史。**未验证/留待 DS-8**：真实双来源 L3+L4 全矩阵、真实设备/读屏/跨浏览器/软键盘按 Q13 发布前补验、mock/prod E2E、全量 `pnpm build`、回退演练、最终 M1–M3/C1 证据与 Review 4 人工签核；DS-7 不冒称 DS-8 完成。
 
 ### DS-8 完整视觉、交互、认证、安全、兼容性及回归验收
 

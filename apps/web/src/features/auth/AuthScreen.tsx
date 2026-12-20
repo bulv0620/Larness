@@ -1,4 +1,4 @@
-import { Button, Input, Toast, type ToastTone } from "@larness/ui";
+import { Button, Toast, type ToastTone } from "@larness/ui";
 import {
   browserSupportsWebAuthn,
   type PublicKeyCredentialCreationOptionsJSON,
@@ -20,11 +20,14 @@ import {
 } from "@/lib/api";
 import { AuthShell } from "./AuthShell";
 import {
-  AuthPanel,
   AuthParagraph,
   LOGIN_HELP_TEXT,
   LoginActions,
+  PairCodeForm,
+  REGISTRATION_HELP_TEXT,
+  RegistrationErrorPanel,
   UnsupportedPasskeyDescription,
+  WaitingCode,
 } from "./AuthViews";
 
 interface AuthenticationOptions {
@@ -151,6 +154,7 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
   const [stage, setStage] = useState<Stage>(storedInitial.current ? "waiting" : "idle");
   const [request, setRequest] = useState<PairingCreated | null>(storedInitial.current);
   const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [enrollment, setEnrollment] = useState<RedeemEnrollmentResponse | null>(null);
   const [registration, setRegistration] = useState<RegistrationOptions | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -191,6 +195,7 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
         method: "POST",
       });
       setRegistration(result);
+      setNotice(null);
     } catch (error) {
       if (
         error instanceof ApiError &&
@@ -273,16 +278,17 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
   }, [stage, request, refreshSession]);
 
   useEffect(() => {
-    if (stage === "enrollment" && support && registration === null) {
+    if (stage === "enrollment" && support) {
       void loadRegistrationOptions();
     }
-  }, [stage, support, registration, loadRegistrationOptions]);
+  }, [stage, support, loadRegistrationOptions]);
 
   const returnToLogin = (): void => {
     if (actionLock.current) return;
     clearStoredRequest();
     setRequest(null);
     setCode("");
+    setCodeError(null);
     setEnrollment(null);
     setRegistration(null);
     setErrorText(null);
@@ -305,6 +311,7 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
     setRegistration(null);
     setErrorText(null);
     setCode("");
+    setCodeError(null);
     setStage("creating");
     try {
       const created = await apiFetch<PairingCreated>("/api/pairing/requests", {
@@ -323,12 +330,12 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
     }
   };
 
-  const redeem = async (event: React.FormEvent): Promise<void> => {
-    event.preventDefault();
+  const redeem = async (): Promise<void> => {
     if (request === null || actionLock.current) return;
     actionLock.current = true;
     setBusy(true);
     setNotice(null);
+    setCodeError(null);
     try {
       const result = await apiFetch<RedeemEnrollmentResponse>("/api/pairing/redeem", {
         method: "POST",
@@ -340,7 +347,7 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
       setStage("enrollment");
     } catch (error) {
       if (error instanceof ApiError && error.code === "CODE_INVALID") {
-        setNotice({ message: registrationError(error), tone: "error" });
+        setCodeError(registrationError(error));
       } else if (error instanceof ApiError && error.code === "RATE_LIMITED") {
         setNotice({ message: registrationError(error), tone: "error" });
       } else if (
@@ -440,11 +447,13 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
   };
 
   const showReturnLogin = hasCredentials && stage !== "idle";
-  const helpAvailable =
-    support && stage === "idle" && hasCredentials
-      ? true
-      : support && stage === "idle" && pairingEnabled;
-  const help = helpAvailable ? <p>{LOGIN_HELP_TEXT}</p> : undefined;
+  const registrationSubtitle = candidate
+    ? "该域名尚未在本机确认。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。"
+    : "当前域名尚未登记 Passkey。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。";
+  const helpAvailable = support && stage === "idle" && (hasCredentials || pairingEnabled);
+  const help = helpAvailable ? (
+    <p>{hasCredentials ? LOGIN_HELP_TEXT : REGISTRATION_HELP_TEXT}</p>
+  ) : undefined;
 
   let title: ReactNode = null;
   let subtitle: ReactNode;
@@ -480,9 +489,7 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
       );
     } else if (pairingEnabled) {
       title = "注册 Passkey";
-      subtitle = candidate
-        ? "该域名尚未在本机确认。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。"
-        : "当前域名尚未登记 Passkey。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。";
+      subtitle = registrationSubtitle;
       actions = (
         <Button
           appearance="v321"
@@ -501,7 +508,7 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
     }
   } else if (stage === "creating") {
     title = "注册 Passkey";
-    subtitle = "正在创建注册申请…";
+    subtitle = registrationSubtitle;
     actions = (
       <>
         <Button
@@ -519,72 +526,30 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
   } else if (stage === "waiting" && request !== null) {
     title = "等待本机批准注册";
     subtitle = "等待本机 TUI 批准注册。批准后在此输入本机显示的一次性配对码。";
-    content = (
-      <div className="mt-8 flex flex-col items-center">
-        <p className="font-ds text-[13px] leading-[18px] font-medium text-ds-ink-2">短编号</p>
-        <p className="mt-2 font-ds-mono text-[32px] leading-[40px] font-semibold tracking-[0.18em] text-ds-ink">
-          {request.shortCode}
-        </p>
-        <p className="mt-3 font-ds text-[13px] leading-[19px] text-ds-ink-2">
-          有效期至 {new Date(request.expiresAt).toLocaleTimeString()}
-        </p>
-      </div>
-    );
+    content = <WaitingCode shortCode={request.shortCode} expiresAt={request.expiresAt} />;
     actions = returnLoginButton;
   } else if (stage === "code" && request !== null) {
     title = "输入配对码";
     subtitle = "本机已允许注册。请输入 TUI 显示的配对码，兑换后仍需创建 Passkey 才能进入工作台。";
     content = (
-      <form className="mt-8 w-full text-left" onSubmit={(event) => void redeem(event)}>
-        <label
-          className="block font-ds ds-type-caption font-medium text-ds-ink-2"
-          htmlFor="pair-code"
-        >
-          配对码
-        </label>
-        <Input
-          appearance="v321"
-          id="pair-code"
-          className="mt-1.5 min-h-[52px] rounded-ds-button px-3.5 py-3 font-ds-mono text-[20px] leading-[28px] tracking-[0.12em]"
-          value={code}
-          onChange={(event) => setCode(event.target.value.toUpperCase())}
-          placeholder="XXXXX-XXXXX"
-          autoComplete="one-time-code"
-        />
-        <Button
-          appearance="v321"
-          variant="primary"
-          size="auth-primary"
-          className="mt-4"
-          type="submit"
-          loading={busy}
-          loadingLabel="正在兑换…"
-          disabled={busy || code.trim().length === 0}
-        >
-          兑换配对码
-        </Button>
-        {showReturnLogin ? (
-          <Button
-            appearance="v321"
-            variant="text"
-            size="auth-secondary"
-            className="mt-2"
-            disabled={busy}
-            onClick={returnToLogin}
-          >
-            返回登录
-          </Button>
-        ) : null}
-      </form>
+      <PairCodeForm
+        code={code}
+        error={codeError}
+        busy={busy}
+        onCodeChange={(value) => {
+          setCode(value);
+          setCodeError(null);
+        }}
+        onSubmit={() => void redeem()}
+        footer={returnLoginButton}
+      />
     );
   } else if (stage === "enrollment") {
     title = "创建 Passkey";
     subtitle = "配对码已兑换。必须在窗口过期前创建 Passkey，之后才能进入工作台。";
     content =
       enrollment === null ? (
-        <p className="mt-3 font-ds text-[13px] leading-[19px] text-ds-ink-2">
-          已恢复同一注册申请的注册窗口。
-        </p>
+        <AuthParagraph className="mt-3">已恢复同一注册申请的注册窗口。</AuthParagraph>
       ) : undefined;
     actions = (
       <>
@@ -592,28 +557,19 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
           appearance="v321"
           variant="primary"
           size="auth-primary"
-          loading={busy}
-          loadingLabel="正在创建…"
+          loading={busy || registration === null}
+          loadingLabel={registration === null ? "正在准备…" : "正在创建…"}
           disabled={busy || registration === null}
           onClick={() => void createPasskey()}
         >
-          {registration === null ? "正在准备…" : "创建 Passkey"}
+          创建 Passkey
         </Button>
         {returnLoginButton}
       </>
     );
   } else if (stage === "error") {
     title = "注册未完成";
-    content = (
-      <AuthPanel tone="danger" className="mt-8">
-        <p
-          role="status"
-          className="font-ds text-[13.5px] leading-[21px] text-ds-ink-2 ds-wrap-pretty"
-        >
-          {errorText ?? "请重新申请。"}
-        </p>
-      </AuthPanel>
-    );
+    content = <RegistrationErrorPanel message={errorText ?? "请重新申请。"} />;
     actions = (
       <>
         <Button

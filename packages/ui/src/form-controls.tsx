@@ -42,7 +42,11 @@ export function Input({
         aria-invalid={ariaInvalid || undefined}
         className={cn(
           variant === "field"
-            ? [v321FieldStyle, "min-h-[46px]", invalid && "border-ds-danger"]
+            ? [
+                v321FieldStyle,
+                "min-h-[46px]",
+                invalid && "border-ds-danger focus-visible:border-ds-danger",
+              ]
             : v321BareStyle,
           className,
         )}
@@ -79,7 +83,11 @@ export function Textarea({
         aria-invalid={ariaInvalid || undefined}
         className={cn(
           variant === "field"
-            ? [v321FieldStyle, "min-h-[92px] resize-y", invalid && "border-ds-danger"]
+            ? [
+                v321FieldStyle,
+                "min-h-[92px] resize-y",
+                invalid && "border-ds-danger focus-visible:border-ds-danger",
+              ]
             : v321BareStyle,
           className,
         )}
@@ -299,11 +307,7 @@ export function FormSelect<Value extends string>({
 
   return showLabel ? (
     <div>
-      <p
-        className={
-          v321 ? "mb-1.5 font-ds ds-type-caption font-medium text-ds-ink-2" : "mb-1 text-xs"
-        }
-      >
+      <p className={v321 ? "mb-1.5 font-ds ds-type-group-label text-ds-ink-2" : "mb-1 text-xs"}>
         {label}
       </p>
       {control}

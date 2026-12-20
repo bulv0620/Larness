@@ -86,6 +86,7 @@ function parseArgs(argv) {
     else if (arg === "--review-tokens") options.mode = "review-tokens";
     else if (arg === "--capture-showcase") options.mode = "capture-showcase";
     else if (arg === "--review-auth") options.mode = "review-auth";
+    else if (arg === "--review-registration") options.mode = "review-registration";
     else if (arg === "--round") options.round = argv[++index] ?? null;
     else if (arg === "--sections") options.sections = argv[++index] ?? null;
     else if (arg === "--skip-build") options.skipBuild = true;
@@ -106,6 +107,7 @@ Commands:
   --review-tokens      Verify computed --ds-* tokens, Portal/Toast inheritance and safe-area math
   --capture-showcase   Capture isolated public-component showcase (C1) screenshots
   --review-auth        Capture Review 3 real production auth states/geometry matrix
+  --review-registration  Capture DS-7 registration R1-R9/A1-A4 states and geometry
     --round <name>       Evidence round directory (default: c1)
     --sections <a,b>     Comma-separated showcase sections (default: structure)
 
@@ -1274,6 +1276,21 @@ async function captureShowcase({ round, sections }) {
 }
 
 
+
+const REGISTRATION_KINDS = new Set([
+  "r1",
+  "r1-help",
+  "r2",
+  "r3",
+  "r4",
+  "r5",
+  "r6",
+  "r7-prep",
+  "r7-ready",
+  "r7-creating",
+  "r8",
+]);
+
 function reviewTheme(theme) {
   const setting = theme.startsWith("system") ? "system" : theme;
   const colorScheme = theme === "dark" || theme === "system-dark" ? "dark" : "light";
@@ -1347,6 +1364,44 @@ function makeSelfSignedCert(directory) {
   return { key: readFileSync(keyPath), cert: readFileSync(certPath) };
 }
 
+
+function buildRegistrationReviewStates() {
+  const states = [];
+  const add = (kind, label, viewportNames, themes) => {
+    for (const viewportName of viewportNames) {
+      for (const theme of themes) {
+        states.push({
+          id: `auth-${kind}-${viewportName}-${theme}`,
+          kind,
+          label,
+          viewportName,
+          theme,
+          viewport: VIEWPORTS[viewportName],
+        });
+      }
+    }
+  };
+  const three = ["320x568", "390x844", "1440x900"];
+  const two = ["390x844", "1440x900"];
+  add("r1", "R1 首次注册默认", three, ["light", "dark"]);
+  add("r1", "R1 首次注册默认（跟随系统）", two, ["system-light", "system-dark"]);
+  add("r1-help", "R9 帮助展开（注册）", three, ["light", "dark"]);
+  add("r2", "R2 候选域名注册默认", three, ["light", "dark"]);
+  add("r3", "R3 显式发起注册（创建中）", three, ["light", "dark"]);
+  add("r4", "R4 等待本机批准", three, ["light", "dark"]);
+  add("r5", "R5 输入配对码", three, ["light", "dark"]);
+  add("r6", "R6 配对码错误（FieldError）", three, ["light", "dark"]);
+  add("r7-prep", "R7 创建 Passkey（准备中）", two, ["light", "dark"]);
+  add("r7-ready", "R7 创建 Passkey（就绪）", ["390x844"], ["light", "dark"]);
+  add("r7-creating", "R7 创建 Passkey（创建中）", ["390x844"], ["light", "dark"]);
+  add("r8", "R8 注册未完成", three, ["light", "dark"]);
+  add("a1", "A1 工作空间尚未初始化", two, ["light", "dark"]);
+  add("a2", "A2 回环 IP 访问提示", two, ["light", "dark"]);
+  add("a3", "A3 需要 HTTPS 域名", two, ["light", "dark"]);
+  add("a4", "A4 当前域名不可用", two, ["light", "dark"]);
+  return states;
+}
+
 async function captureAuthReviewState(browser, servers, state) {
   const { setting, colorScheme, resolved } = reviewTheme(state.theme);
   const context = await browser.newContext({
@@ -1368,6 +1423,31 @@ async function captureAuthReviewState(browser, servers, state) {
         value: undefined,
         configurable: true,
       });
+    });
+  }
+  if (["r4", "r5", "r6", "r7-prep", "r7-ready", "r7-creating", "r8"].includes(state.kind)) {
+    await context.addInitScript((expiresAt) => {
+      try {
+        sessionStorage.setItem(
+          "larness.pairing.request",
+          JSON.stringify({
+            requestId: "req_restore",
+            shortCode: "123456",
+            pollToken: "poll-synthetic-token",
+            expiresAt,
+          }),
+        );
+      } catch {}
+    }, FIXED_TIME + 600_000);
+  }
+  if (state.kind === "r7-creating") {
+    await context.addInitScript(() => {
+      try {
+        Object.defineProperty(navigator.credentials, "create", {
+          value: () => new Promise(() => {}),
+          configurable: true,
+        });
+      } catch {}
     });
   }
   let origin = servers.app.url;
@@ -1395,12 +1475,21 @@ async function captureAuthReviewState(browser, servers, state) {
         payload = { ...bootstrapFixture(origin, authOff), initialized: false };
       } else if (state.kind === "a2" || state.kind === "a3" || state.kind === "a4") {
         payload = bootstrapFixture(origin, authOff);
+      } else if (state.kind === "r2") {
+        payload = bootstrapFixture(origin, {
+          pairingEnabled: true,
+          passkeyEnabled: false,
+          passkeyRegistered: false,
+          passkeyOrigin: "https://candidate.example.test",
+        });
+      } else if (REGISTRATION_KINDS.has(state.kind)) {
+        payload = bootstrapFixture(origin, { passkeyRegistered: false });
       } else {
         payload = bootstrapFixture(origin);
       }
       return jsonFulfill(route, payload);
     });
-    if (["l1", "r9", "l2", "l3", "l4"].includes(state.kind)) {
+    if (!["s1", "a1", "a2", "a3", "a4"].includes(state.kind)) {
       table.add("GET", "/api/auth/session", ({ route }) =>
         apiError(route, "UNAUTHENTICATED", 401),
       );
@@ -1417,6 +1506,68 @@ async function captureAuthReviewState(browser, servers, state) {
   } else if (state.kind === "l3") {
     table.add("POST", "/api/webauthn/authentication/options", ({ route }) =>
       apiError(route, "INTERNAL", 500),
+    );
+  } else if (state.kind === "r3") {
+    const gate = Promise.withResolvers();
+    releaseGate = () => gate.resolve();
+    table.add("POST", "/api/pairing/requests", async ({ route }) => {
+      await gate.promise;
+      await jsonFulfill(
+        route,
+        {
+          requestId: "req_restore",
+          shortCode: "123456",
+          pollToken: "poll-synthetic-token",
+          expiresAt: FIXED_TIME + 600_000,
+        },
+        201,
+      );
+    });
+  } else if (state.kind === "r4") {
+    table.add("GET", "/api/pairing/requests/req_restore", ({ route }) =>
+      jsonFulfill(route, { status: "pending", expiresAt: FIXED_TIME + 600_000 }),
+    );
+  } else if (state.kind === "r5" || state.kind === "r6") {
+    table.add("GET", "/api/pairing/requests/req_restore", ({ route }) =>
+      jsonFulfill(route, { status: "approved", expiresAt: FIXED_TIME + 600_000 }),
+    );
+    if (state.kind === "r6") {
+      table.add("POST", "/api/pairing/redeem", ({ route }) =>
+        apiError(route, "CODE_INVALID", 400, { attemptsLeft: 4 }),
+      );
+    }
+  } else if (state.kind.startsWith("r7-")) {
+    table.add("GET", "/api/pairing/requests/req_restore", ({ route }) =>
+      jsonFulfill(route, { status: "enrollment_pending", expiresAt: FIXED_TIME + 600_000 }),
+    );
+    if (state.kind === "r7-prep") {
+      const gate = Promise.withResolvers();
+      releaseGate = () => gate.resolve();
+      table.add("POST", "/api/webauthn/registration/options", async ({ route }) => {
+        await gate.promise;
+        await apiError(route, "INTERNAL", 500);
+      });
+    } else {
+      table.add("POST", "/api/webauthn/registration/options", ({ route }) =>
+        jsonFulfill(route, {
+          challengeId: "reg_ch_fixture",
+          options: {
+            challenge: "Y2hhbGxlbmdl",
+            rp: { id: "localhost", name: "Larness" },
+            user: { id: "dXNlcg", name: "user", displayName: "User" },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+            authenticatorSelection: {
+              residentKey: "preferred",
+              userVerification: "preferred",
+            },
+            attestation: "none",
+          },
+        }),
+      );
+    }
+  } else if (state.kind === "r8") {
+    table.add("GET", "/api/pairing/requests/req_restore", ({ route }) =>
+      jsonFulfill(route, { status: "denied", expiresAt: FIXED_TIME + 600_000 }),
     );
   }
   const { websockets } = await installGuards(context, page, { origin, table });
@@ -1449,6 +1600,60 @@ async function captureAuthReviewState(browser, servers, state) {
       await page.getByRole("heading", { name: "需要 HTTPS 域名" }).waitFor({ state: "visible" });
     } else if (state.kind === "a4") {
       await page.getByRole("heading", { name: "当前域名不可用" }).waitFor({ state: "visible" });
+    } else if (state.kind === "r1") {
+      await page.getByRole("heading", { name: "注册 Passkey" }).waitFor({ state: "visible" });
+      await page.getByRole("button", { name: "注册 Passkey" }).waitFor({ state: "visible" });
+    } else if (state.kind === "r1-help") {
+      await page.getByRole("heading", { name: "注册 Passkey" }).waitFor({ state: "visible" });
+      await page.getByRole("button", { name: "无法登录？" }).click();
+      await page.waitForFunction(
+        () => document.getElementById("login-help")?.getBoundingClientRect().height > 40,
+      );
+    } else if (state.kind === "r2") {
+      await page.getByRole("heading", { name: "注册 Passkey" }).waitFor({ state: "visible" });
+      await page.getByText(/尚未在本机确认/).waitFor({ state: "visible" });
+    } else if (state.kind === "r3") {
+      await page.getByRole("button", { name: "注册 Passkey" }).click();
+      await page.getByRole("button", { name: "正在创建申请…" }).waitFor({ state: "visible" });
+    } else if (state.kind === "r4") {
+      await page.getByRole("heading", { name: "等待本机批准注册" }).waitFor({ state: "visible" });
+      await page.getByText("123456").waitFor({ state: "visible" });
+    } else if (state.kind === "r5") {
+      await page.getByRole("heading", { name: "输入配对码" }).waitFor({ state: "visible" });
+    } else if (state.kind === "r6") {
+      await page.getByRole("heading", { name: "输入配对码" }).waitFor({ state: "visible" });
+      await page.locator("#pair-code").fill("WRONG");
+      await page.getByRole("button", { name: "兑换配对码" }).click();
+      await page.getByText("配对码不正确，剩余 4 次尝试").waitFor({ state: "visible" });
+    } else if (state.kind === "r7-prep") {
+      await page.getByRole("heading", { name: "创建 Passkey" }).waitFor({ state: "visible" });
+      await page.getByText("已恢复同一注册申请的注册窗口。").waitFor({ state: "visible" });
+      await page.getByRole("button", { name: "正在准备…" }).waitFor({ state: "visible" });
+    } else if (state.kind === "r7-ready") {
+      await page.getByRole("heading", { name: "创建 Passkey" }).waitFor({ state: "visible" });
+      await page.getByText("已恢复同一注册申请的注册窗口。").waitFor({ state: "visible" });
+      await page.getByRole("button", { name: "创建 Passkey" }).waitFor({ state: "visible" });
+      await page.waitForFunction(() => {
+        const button = Array.from(document.querySelectorAll("button")).find(
+          (element) => element.textContent?.trim() === "创建 Passkey",
+        );
+        return button instanceof HTMLButtonElement && !button.disabled;
+      });
+    } else if (state.kind === "r7-creating") {
+      await page.getByRole("heading", { name: "创建 Passkey" }).waitFor({ state: "visible" });
+      const create = page.getByRole("button", { name: "创建 Passkey" });
+      await create.waitFor({ state: "visible" });
+      await page.waitForFunction(() => {
+        const button = Array.from(document.querySelectorAll("button")).find(
+          (element) => element.textContent?.trim() === "创建 Passkey",
+        );
+        return button instanceof HTMLButtonElement && !button.disabled;
+      });
+      await create.click();
+      await page.getByRole("button", { name: "正在创建…" }).waitFor({ state: "visible" });
+    } else if (state.kind === "r8") {
+      await page.getByRole("heading", { name: "注册未完成" }).waitFor({ state: "visible" });
+      await page.getByText("本机已拒绝该注册申请，可重新申请。").waitFor({ state: "visible" });
     }
 
     await page.evaluate(() => document.fonts.ready);
@@ -1501,6 +1706,12 @@ async function captureAuthReviewState(browser, servers, state) {
       const helpWrapper = helpButton?.parentElement ?? null;
       const helpPanel = document.querySelector("[data-auth-help-panel]");
       const alert = document.querySelector('[role="alert"]');
+      const shortCode = document.querySelector("[data-auth-short-code]");
+      const codeInput = document.querySelector("#pair-code");
+      const codeLabel = document.querySelector('label[for="pair-code"]');
+      const codeError = document.querySelector("#pair-code-error");
+      const errorPanel = document.querySelector("[data-auth-error-panel]");
+      const toastLayer = document.querySelector("[data-larness-toast-layer]");
       return {
         document: {
           scrollWidth: document.documentElement.scrollWidth,
@@ -1557,6 +1768,84 @@ async function captureAuthReviewState(browser, servers, state) {
           rect: rect(alert),
           style: styles(alert, ["borderRadius", "backgroundColor", "color"]),
         },
+        shortCode: {
+          text: shortCode?.textContent ?? null,
+          rect: rect(shortCode),
+          style: styles(shortCode, [
+            "fontFamily",
+            "fontSize",
+            "lineHeight",
+            "fontWeight",
+            "color",
+          ]),
+        },
+        code: {
+          input: codeInput
+            ? {
+                rect: rect(codeInput),
+                style: styles(codeInput, [
+                  "height",
+                  "borderRadius",
+                  "fontFamily",
+                  "fontSize",
+                  "lineHeight",
+                  "paddingLeft",
+                  "paddingRight",
+                ]),
+                ariaInvalid: codeInput.getAttribute("aria-invalid"),
+                describedBy: codeInput.getAttribute("aria-describedby"),
+              }
+            : null,
+          label: codeLabel
+            ? {
+                rect: rect(codeLabel),
+                style: styles(codeLabel, [
+                  "fontSize",
+                  "lineHeight",
+                  "fontWeight",
+                  "color",
+                  "textAlign",
+                ]),
+              }
+            : null,
+          error: codeError
+            ? {
+                text: codeError.textContent ?? "",
+                rect: rect(codeError),
+                style: styles(codeError, [
+                  "fontSize",
+                  "lineHeight",
+                  "fontWeight",
+                  "color",
+                ]),
+                gap:
+                  codeInput && codeError
+                    ? codeError.getBoundingClientRect().top - codeInput.getBoundingClientRect().bottom
+                    : null,
+              }
+            : null,
+        },
+        errorPanel: errorPanel
+          ? {
+              text: errorPanel.textContent ?? "",
+              rect: rect(errorPanel),
+              style: styles(errorPanel, [
+                "borderRadius",
+                "backgroundColor",
+                "paddingTop",
+                "paddingRight",
+                "paddingBottom",
+                "paddingLeft",
+                "boxShadow",
+              ]),
+              bodyStyle: styles(errorPanel.querySelector("p"), [
+                "fontSize",
+                "lineHeight",
+                "color",
+              ]),
+            }
+          : null,
+        toastLayerText: toastLayer?.textContent ?? "",
       };
     });
     const buffer = await page.screenshot({ fullPage: false, animations: "disabled" });
@@ -1663,6 +1952,136 @@ function validateAuthReviewGeometry(state, result) {
     if (geometry.buttons.length !== 0) {
       issues.push(`${state.kind} should expose no buttons`);
     }
+  }
+  if (["r1", "r1-help", "r2"].includes(state.kind)) {
+    const registerButton = geometry.buttons.find((button) => button.text === "注册 Passkey");
+    if (!registerButton) issues.push("registration primary button missing");
+    else {
+      near(registerButton.rect.height, 52, 0.5, "registration primary height");
+      close(registerButton.style.fontSize, "16px", "registration primary font-size");
+      close(registerButton.style.lineHeight, "22px", "registration primary line-height");
+      close(registerButton.style.borderRadius, "15px", "registration primary radius");
+    }
+    near(geometry.help.buttonRect?.height, 44, 0.5, "registration help toggle height");
+    close(geometry.help.wrapperMarginTop, "10px", "registration help wrapper margin");
+    if (state.kind === "r1-help") {
+      close(geometry.help.expanded, "true", "registration help expanded");
+      close(geometry.help.panelStyle.paddingTop, "14px", "registration help panel padding-top");
+      close(geometry.help.panelStyle.paddingRight, "16px", "registration help panel padding-right");
+      close(geometry.help.panelStyle.paddingBottom, "15px", "registration help panel padding-bottom");
+      close(geometry.help.panelStyle.paddingLeft, "16px", "registration help panel padding-left");
+      close(geometry.help.panelStyle.borderRadius, "16px", "registration help panel radius");
+      if (geometry.help.panelRect.height <= 0) issues.push("registration help panel has no height");
+    }
+  }
+  if (state.kind === "r3") {
+    const busy = geometry.buttons.find((button) => button.text === "正在创建申请…");
+    if (!busy) issues.push("creating button not found");
+    else {
+      if (!busy.disabled) issues.push("creating button not disabled");
+      close(busy.ariaBusy, "true", "creating aria-busy");
+      near(busy.rect.height, 52, 0.5, "creating button height");
+    }
+  }
+  if (state.kind === "r4") {
+    close(geometry.shortCode.text?.trim(), "123456", "short code text");
+    if (!geometry.shortCode.style?.fontFamily?.toLowerCase().includes("mono")) {
+      issues.push(`short code is not mono: ${geometry.shortCode.style?.fontFamily}`);
+    }
+    close(geometry.shortCode.style?.fontSize, "32px", "short code font-size");
+    close(geometry.shortCode.style?.lineHeight, "40px", "short code line-height");
+    if (geometry.buttons.length !== 0) {
+      issues.push(`R4 without credentials should expose no buttons, got ${geometry.buttons.length}`);
+    }
+  }
+  if (state.kind === "r5" || state.kind === "r6") {
+    const code = geometry.code;
+    if (!code.input) issues.push("pair-code input missing");
+    else {
+      near(code.input.rect.height, 52, 0.5, "code input height");
+      close(code.input.style.borderRadius, "12px", "code input radius");
+      close(code.input.style.fontSize, "20px", "code input font-size");
+      close(code.input.style.lineHeight, "28px", "code input line-height");
+      if (!code.input.style.fontFamily?.toLowerCase().includes("mono")) {
+        issues.push(`code input is not mono: ${code.input.style.fontFamily}`);
+      }
+      if (!code.label) issues.push("pair-code label missing");
+      else {
+        close(code.label.style.fontSize, "13px", "code label font-size");
+        close(code.label.style.lineHeight, "18px", "code label line-height");
+        close(code.label.style.fontWeight, "500", "code label weight");
+        close(code.label.style.textAlign, "left", "code label alignment");
+      }
+      const redeem = geometry.buttons.find((button) => button.text === "兑换配对码");
+      if (!redeem) issues.push("redeem button missing");
+      else near(redeem.rect.height, 52, 0.5, "redeem button height");
+      if (state.kind === "r5") {
+        if (code.input.ariaInvalid !== null) issues.push("R5 should not set aria-invalid");
+        if (code.error !== null) issues.push("R5 should not show field error");
+        if (geometry.toastLayerText.trim() !== "") issues.push("R5 should not show Toast");
+        if (!redeem?.disabled) issues.push("R5 empty code should disable redeem button");
+      } else {
+        close(code.input.ariaInvalid, "true", "R6 aria-invalid");
+        if (!code.input.describedBy?.includes("pair-code-error")) {
+          issues.push(`R6 missing aria-describedby: ${code.input.describedBy}`);
+        }
+        if (!code.error) issues.push("R6 field error missing");
+        else {
+          if (!code.error.text.includes("配对码不正确，剩余 4 次尝试")) {
+            issues.push(`R6 field error text: ${code.error.text}`);
+          }
+          near(code.error.gap, 6, 0.75, "R6 field error gap");
+          close(code.error.style.fontSize, "12.5px", "R6 field error font-size");
+          close(code.error.style.lineHeight, "18px", "R6 field error line-height");
+          const dangerColor =
+            result.resolved === "dark" ? "rgb(255, 146, 146)" : "rgb(180, 35, 40)";
+          close(code.error.style.color, dangerColor, "R6 field error color");
+        }
+        if (geometry.toastLayerText.includes("配对码不正确")) {
+          issues.push("R6 field error leaked into Toast layer");
+        }
+      }
+    }
+  }
+  if (["r7-prep", "r7-ready", "r7-creating"].includes(state.kind)) {
+    const expected =
+      state.kind === "r7-prep"
+        ? { text: "正在准备…", disabled: true, busy: "true" }
+        : state.kind === "r7-creating"
+          ? { text: "正在创建…", disabled: true, busy: "true" }
+          : { text: "创建 Passkey", disabled: false, busy: null };
+    const button = geometry.buttons.find((item) => item.text === expected.text);
+    if (!button) issues.push(`R7 button missing: ${expected.text}`);
+    else {
+      near(button.rect.height, 52, 0.5, "R7 button height");
+      if (button.disabled !== expected.disabled) {
+        issues.push(`R7 ${expected.text} disabled expected ${expected.disabled}, got ${button.disabled}`);
+      }
+      close(button.ariaBusy, expected.busy, `R7 ${expected.text} aria-busy`);
+    }
+  }
+  if (state.kind === "r8") {
+    const panel = geometry.errorPanel;
+    if (!panel) issues.push("R8 error panel missing");
+    else {
+      const contentBg = result.resolved === "dark" ? "rgb(25, 27, 31)" : "rgb(255, 255, 255)";
+      close(panel.style.backgroundColor, contentBg, "R8 panel background");
+      close(panel.style.borderRadius, "16px", "R8 panel radius");
+      close(panel.style.paddingTop, "14px", "R8 panel padding-top");
+      close(panel.style.paddingRight, "16px", "R8 panel padding-right");
+      close(panel.style.paddingBottom, "15px", "R8 panel padding-bottom");
+      close(panel.style.paddingLeft, "16px", "R8 panel padding-left");
+      if (panel.style.boxShadow === "none") issues.push("R8 panel shadow missing");
+      close(panel.bodyStyle.fontSize, "13.5px", "R8 body font-size");
+      close(panel.bodyStyle.lineHeight, "21px", "R8 body line-height");
+      if (!panel.text.includes("本机已拒绝该注册申请，可重新申请。")) {
+        issues.push(`R8 panel text missing: ${panel.text}`);
+      }
+    }
+    const reapply = geometry.buttons.find((button) => button.text === "重新申请");
+    if (!reapply) issues.push("R8 reapply button missing");
+    else near(reapply.rect.height, 52, 0.5, "R8 reapply height");
+    if (geometry.toastLayerText.trim() !== "") issues.push("R8 should use panel, not Toast");
   }
   return issues;
 }
@@ -1808,7 +2227,11 @@ async function runAuthReviewAuxiliaryChecks(browser, servers) {
   }
 }
 
-async function captureAuthReview() {
+async function captureAuthReview({
+  round = "review-3",
+  kind = "auth-review-3",
+  states = buildAuthReviewStates(),
+} = {}) {
   if (!existsSync(path.join(root, "apps/web/dist/index.html"))) {
     throw new Error("production build missing; run without --skip-build first");
   }
@@ -1822,10 +2245,8 @@ async function captureAuthReview() {
     headless: true,
     args: ["--disable-gpu", "--disable-partial-raster", "--force-color-profile=srgb"],
   });
-  const round = "review-3";
   const outDir = path.join(evidenceRoot, round);
   ensureDir(outDir);
-  const states = buildAuthReviewStates();
   const entries = [];
   const failures = [];
   try {
@@ -1880,7 +2301,7 @@ async function captureAuthReview() {
     const manifest = {
       schema: 1,
       round,
-      kind: "auth-review-3",
+      kind,
       generatedAt: new Date().toISOString(),
       scriptVersion: SCRIPT_VERSION,
       branch: gitOutput(["branch", "--show-current"]),
@@ -2297,6 +2718,16 @@ async function main() {
     if (!options.skipBuild) buildTargets();
     ensureDir(scratchRoot);
     await captureAuthReview();
+    return;
+  }
+  if (options.mode === "review-registration") {
+    if (!options.skipBuild) buildTargets();
+    ensureDir(scratchRoot);
+    await captureAuthReview({
+      round: "ds-7",
+      kind: "registration-review",
+      states: buildRegistrationReviewStates(),
+    });
     return;
   }
   if (options.mode === "list") {

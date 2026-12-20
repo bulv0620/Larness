@@ -632,3 +632,10 @@
 .ds-list-row[data-selected="true"] + .ds-list-row::before {
   display: none;
 }
+
+/* Auth pairing-code input: mono 20/28 per visual-acceptance §5.3 (DS-7). */
+.ds-auth-code-input {
+  font-family: var(--ds-font-mono);
+  font-size: 20px;
+  line-height: 28px;
+}
