@@ -12,6 +12,8 @@
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
+[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已建立 `draft` 规格、技术方案、任务卡、[组件审计](specs/154-web-design-system-auth/component-inventory.md)、[变量映射](specs/154-web-design-system-auth/token-mapping.md) 与[视觉验收方案](specs/154-web-design-system-auth/visual-acceptance.md)，仅文档、未修改业务代码；等待独立审查确认后转 `ready`，尚未开始实施。
+
 ## 阻塞与待确认
 
 - **产品决策类待决项**：遥测（Q-006）、备份保留与清理前置（Q-010 / Q-034）、artifacts 删除（Q-011）、多语言 / 内置 TLS / Passkey 恢复（Q-012 / Q-013 / Q-016）、正式服务 `secretRef` 注入（Q-029）、`agent_events` 等保留期（Q-033）、解析隔离与视觉 OCR（Q-077 / Q-078）、checkpoint 事实面（Q-111）、`RESOURCE_LOCKED` 的 Web 提示（Q-114）仍未决，属产品决策而非验证缺口，按真实使用问题驱动，不阻塞当前范围。见 [遗留问题](docs/open-questions.md#待决)。

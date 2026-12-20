@@ -1492,3 +1492,23 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | WC-10 | 第二轮完整验收 | WC-9 | `done` |
 | WC-11a | 异步发送与草稿生命周期一致性 | WC-10 | `done` |
 | WC-11b | 第三轮完整验收 | WC-11a | `done` |
+
+## 154 Web 重构阶段 1 · 设计系统、公共组件与认证页面（draft）
+
+[总方案](../docs/architecture/web-ui-migration.md) · [规格](154-web-design-system-auth/spec.md) · [计划](154-web-design-system-auth/plan.md) · [任务卡](154-web-design-system-auth/tasks.md) · [组件审计](154-web-design-system-auth/component-inventory.md) · [变量映射](154-web-design-system-auth/token-mapping.md) · [视觉验收](154-web-design-system-auth/visual-acceptance.md)
+
+本切片当前为 `draft`：已完成技术方案、组件审计、变量映射、功能状态映射、任务拆分与视觉验收规格，等待独立审查确认后转 `ready`；本轮未修改业务代码、未修改冻结原型、未开始实施。任务全部待评审通过后从 DS-1 开始，依赖 153；阶段内单任务单提交。
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| DS-1 | 审计基线与旧页面视觉基线固化 | WC-11b | `todo` |
+| DS-2 | 设计变量与浅/深/系统主题底座 | DS-1 | `todo` |
+| DS-3a | 基础动作与输入控件 | DS-2 | `todo` |
+| DS-3b | 选择、切换与浮层触发控件 | DS-2、DS-3a | `todo` |
+| DS-4 | 弹窗、底部面板与统一反馈 | DS-2、DS-3a | `todo` |
+| DS-5 | 公共页面结构与分组组件 | DS-2、DS-3a | `todo` |
+| DS-6 | 登录页面正式重构 | DS-3a、DS-4、DS-5 | `todo` |
+| DS-7 | 注册、配对与认证异常状态重构 | DS-6 | `todo` |
+| DS-8 | 完整视觉、交互与认证回归验收 | DS-3b、DS-4、DS-5、DS-6、DS-7 | `todo` |
+
+**门禁**：独立审查确认 spec 的 Q-1～Q-13 并转 `ready` 后才可开始 DS-1；DS-8 需自动化/构建/三套 E2E、旧页面基线、V3.2.1 视觉矩阵与人工签核全部通过，未验证项如实记录。
