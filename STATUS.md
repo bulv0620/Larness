@@ -10,7 +10,7 @@
 
 ## 已就绪
 
-[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0 已完成并等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
+[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0 及第二轮 WC-7～WC-10 定向纠错已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
 ## 阻塞与待确认
 
@@ -21,6 +21,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-20 | 153 WC-10 第二轮完整验收 | `pnpm check`（Web 81 文件 / 591 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build`、Mock E2E 28/28、Auth E2E 25/25、Prod E2E 25/25 通过；视觉 3 宽度×明暗主题逐像素 0 差异；回退 WC-7～WC-9 精确回到第一轮 `5090c6f`；第二轮记录已追加并保留第一轮原文 | [153](specs/153-web-shell-continuity/acceptance.md#7-第二轮独立审查纠错验收wc-7wc-10) |
 | 2026-12-20 | 153 WC-9 隐藏页面快捷键作用域统一 | 新增 `interactionScope` 统一判断隐藏/inert/aria-hidden/模态/已消费事件；文件保存、文件粘贴/拖放、附件预览与侧栏菜单监听按作用域收敛；16 项新增交互用例通过，`pnpm check` 通过（web 591 项） | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-8 跨项目新会话草稿恢复 | 以内存索引按项目/默认工作区保存草稿上下文；真实 `startDraft`/`selectSession`/`commitDraft`/`discardDraft` 路径恢复文字、附件、模型、策略；成功清理、失败重试、迟到异步与项目移除已覆盖；`pnpm check` 通过（web 575 项）与真实 Server E2E 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-7 审批策略回退修复 | `setDraftPolicy("standard")` 不再被当作清除；显式标准/严格/只读/自主与未选择继承严格区分；策略矩阵、发送参数与真实 Server E2E 通过；`pnpm check` 通过（web 563 项） | [153](specs/153-web-shell-continuity/tasks.md) |
@@ -30,8 +31,7 @@
 | 2026-12-20 | 153 WC-3 输入上下文保护 | 附件托盘、转录归属与草稿审批策略提升到会话内存边界；空会话按项目分桶、迟到完成校验归属、双击发送锁；6 项新增连续性用例与 Composer/ConversationDrop 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-2 会话订阅边界 | 提取 `WorkspaceRuntime` 稳定运行层，展示子树替换不重连；`disconnect` 作废在途 load；A1/A3/A4 与 StrictMode 6 项新增用例及 timelineSequenceGap/Approval 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-1 认证、订阅、资源与视觉基线 | 新增 AppShell 测试夹具与 5 项基线用例，记录明暗主题 3 宽度证据；`pnpm check` 通过，界面未变 | [153](specs/153-web-shell-continuity/wc-1-baseline.md) |
-| 2026-12-19 | 152 管理面支持跨主机 HTTPS 反代 | 候选 `10694b3` 独立复验通过，含 A9 来源冲突、Linux 容器与真实 Caddy、两套 E2E。已随 `0.9.0` 发布 | [152](specs/152-reverse-proxy/acceptance.md#第二轮独立复验) |
-> 更早的收口记录（含 151、150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
+> 更早的收口记录（含 152、151、150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
 
 ## 环境与验证基线
 

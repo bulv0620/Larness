@@ -11,6 +11,7 @@ test("new-session drafts stay reachable across real project switches and clear a
   const rootA = mkdtempSync(path.join(tmpdir(), "larness-draft-a-"));
   const rootB = mkdtempSync(path.join(tmpdir(), "larness-draft-b-"));
   const projectIds: string[] = [];
+  const sessionIds: string[] = [];
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await registerPasskey(page);
@@ -37,18 +38,18 @@ test("new-session drafts stay reachable across real project switches and clear a
     const input = page.getByLabel("对话输入");
 
     await page.getByRole("button", { name: "在 draft-a 中新建会话" }).click();
-    await input.fill("项目 A 未发送草稿");
+    await input.fill("项目 A 未发送内容");
     await page.getByRole("button", { name: "在 draft-b 中新建会话" }).click();
     await expect(input).toHaveValue("");
-    await input.fill("项目 B 未发送草稿");
+    await input.fill("项目 B 未发送内容");
 
     await page.getByRole("button", { name: "在 draft-a 中新建会话" }).click();
-    await expect(input).toHaveValue("项目 A 未发送草稿");
+    await expect(input).toHaveValue("项目 A 未发送内容");
     await page.getByRole("button", { name: "在 draft-b 中新建会话" }).click();
-    await expect(input).toHaveValue("项目 B 未发送草稿");
+    await expect(input).toHaveValue("项目 B 未发送内容");
 
     await page.getByRole("button", { name: "在 draft-a 中新建会话" }).click();
-    await expect(input).toHaveValue("项目 A 未发送草稿");
+    await expect(input).toHaveValue("项目 A 未发送内容");
     const createdResponse = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === "/api/sessions" &&
@@ -56,25 +57,35 @@ test("new-session drafts stay reachable across real project switches and clear a
     );
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const created = await (await createdResponse).json();
+    sessionIds.push(created.id);
     expect(created.projectId).toBe(projectIds[0]);
     await expect(page.getByText("项目文件已列出。", { exact: true })).toHaveCount(0);
 
     await page.getByRole("button", { name: "在 draft-a 中新建会话" }).click();
     await expect(input).toHaveValue("");
     await page.getByRole("button", { name: "在 draft-b 中新建会话" }).click();
-    await expect(input).toHaveValue("项目 B 未发送草稿");
+    await expect(input).toHaveValue("项目 B 未发送内容");
   } finally {
-    if (projectIds.length > 0) {
+    if (projectIds.length > 0 || sessionIds.length > 0) {
       await page
-        .evaluate(async (ids) => {
-          const session = await (await fetch("/api/auth/session")).json();
-          for (const id of ids) {
-            await fetch(`/api/projects/${id}`, {
-              method: "DELETE",
-              headers: { "x-csrf-token": session.csrfToken },
-            });
-          }
-        }, projectIds)
+        .evaluate(
+          async ({ projectIds, sessionIds }) => {
+            const session = await (await fetch("/api/auth/session")).json();
+            for (const id of sessionIds) {
+              await fetch(`/api/sessions/${id}`, {
+                method: "DELETE",
+                headers: { "x-csrf-token": session.csrfToken },
+              });
+            }
+            for (const id of projectIds) {
+              await fetch(`/api/projects/${id}`, {
+                method: "DELETE",
+                headers: { "x-csrf-token": session.csrfToken },
+              });
+            }
+          },
+          { projectIds, sessionIds },
+        )
         .catch(() => {});
     }
     rmSync(rootA, { recursive: true, force: true });

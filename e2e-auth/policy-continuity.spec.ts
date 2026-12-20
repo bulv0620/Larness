@@ -10,6 +10,7 @@ test("a draft explicitly lowering autonomous to standard sends and persists stan
   test.setTimeout(90_000);
   const root = mkdtempSync(path.join(tmpdir(), "larness-policy-"));
   let projectId = "";
+  let sessionId = "";
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await registerPasskey(page);
@@ -46,6 +47,7 @@ test("a draft explicitly lowering autonomous to standard sends and persists stan
     await page.getByLabel("对话输入").fill("list");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const created = await (await createResponse).json();
+    sessionId = created.id;
     expect(created.approvalPolicyId).toBe("autonomous");
     await expect(page.getByText("项目文件已列出。", { exact: true })).toBeVisible({
       timeout: 20_000,
@@ -61,15 +63,26 @@ test("a draft explicitly lowering autonomous to standard sends and persists stan
     }, created.id);
     expect(effective).toEqual({ sessionPolicy: "standard", defaultPolicy: "standard" });
   } finally {
-    if (projectId) {
+    if (projectId || sessionId) {
       await page
-        .evaluate(async (id) => {
-          const session = await (await fetch("/api/auth/session")).json();
-          await fetch(`/api/projects/${id}`, {
-            method: "DELETE",
-            headers: { "x-csrf-token": session.csrfToken },
-          });
-        }, projectId)
+        .evaluate(
+          async ({ projectId, sessionId }) => {
+            const session = await (await fetch("/api/auth/session")).json();
+            if (sessionId) {
+              await fetch(`/api/sessions/${sessionId}`, {
+                method: "DELETE",
+                headers: { "x-csrf-token": session.csrfToken },
+              });
+            }
+            if (projectId) {
+              await fetch(`/api/projects/${projectId}`, {
+                method: "DELETE",
+                headers: { "x-csrf-token": session.csrfToken },
+              });
+            }
+          },
+          { projectId, sessionId },
+        )
         .catch(() => {});
     }
     rmSync(root, { recursive: true, force: true });

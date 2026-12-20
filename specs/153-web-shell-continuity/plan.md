@@ -22,3 +22,13 @@
 ## 验证顺序
 
 先在现有组件测试环境构建可替换子视图，新断言必须能捕获重复监听、意外释放、串写或错误提交。每个任务跑相关 Vitest 与 pnpm check。最后跑 pnpm build、pnpm test:e2e、pnpm test:e2e:auth、pnpm test:e2e:prod，核对验收矩阵。使用隔离测试实例；记录认证器、浏览器、系统、未验证项与清理结果。禁止在用户工作项目运行破坏性验证。
+
+## 第二轮纠错补充（WC-7～WC-10）
+
+| 问题 | 最小修正 | 测试与保护 |
+|---|---|---|
+| 草稿审批策略 `standard` 被 `setDraftPolicy` 当作清除，回退项目默认值 | `draftPolicies` 保留全部显式策略键；`undefined` 才表示继承；发送链路既有 `updateSession` 参数不变 | 策略矩阵断言 UI、store、send 参数、请求参数与真实 Server 会话/项目默认结果；服务端规则不改 |
+| `startDraft` 只保留单个 `draftSession`，切换项目后重建 ID，旧草稿不可达 | `navigationStore` 增加非持久化 `draftSessions` 索引（按 `default` / `project:<id>`），真实导航动作复用/提交/放弃/裁剪；`composerStore` 只在草稿 ID 被移除时释放桶；发送成功后才清草稿，失败保留输入与附件 | `DraftRecovery.test.tsx` 使用真实导航动作覆盖项目/默认工作区/既有会话/模型策略附件恢复、成功清理、失败重试、迟到异步与项目移除；`e2e-auth/draft-continuity.spec.ts` 走真实 UI；不持久化未发送内容 |
+| `FileWindow` 保存快捷键与文件树粘贴监听不检查隐藏页面/非活动窗口，存在后台误触发 | 新增 `lib/interactionScope` 统一判断隐藏/inert/aria-hidden/模态/已消费事件；文件窗口增加窗口活动判定；文件粘贴/拖放、拖拽移动、附件预览、侧栏菜单与 AppShell/WindowLayer 监听统一守卫 | `FileWindow.interaction.test.tsx` 覆盖可见/隐藏/inert/aria-hidden/最小化/非活动/弹窗/defaultPrevented/多编辑器/恢复/重复挂载；`filePasteScope.test.tsx` 覆盖文件树隐藏/恢复；`AttachmentPreview`/现有 E2E 回归；后台 WS/文件监听/终端流不改 |
+
+第二轮验证保持第一轮命令与口径：每个任务独立测试先行、单独提交；最后重新执行整仓检查、构建、三套 E2E、同视口同主题视觉对照，并在 `acceptance.md` 追加第二轮记录（保留第一轮原文）。

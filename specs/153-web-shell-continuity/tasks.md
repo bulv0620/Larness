@@ -15,4 +15,4 @@
 | WC-7 | WC-6 | done | 修复草稿审批策略 `standard` 被当作未选择的问题；保留显式策略并贯通发送参数 | standard/默认策略矩阵、暂离与切换、真实 Server E2E；断言 UI、store、请求参数与服务端生效策略。见 [SessionModel 策略矩阵](../../apps/web/src/features/chat/SessionModel.test.tsx) 与 [真实 Server E2E](../../e2e-auth/policy-continuity.spec.ts) |
 | WC-8 | WC-7 | done | 按项目/默认工作区保存新会话草稿上下文，真实 `startDraft`/`commitDraft` 路径恢复与清理 | 项目 A↔B、默认工作区、既有会话、附件/模型/策略恢复、成功清理、失败保留、迟到异步、项目移除。见 [DraftRecovery 测试](../../apps/web/src/features/chat/DraftRecovery.test.tsx) 与 [真实 Server E2E](../../e2e-auth/draft-continuity.spec.ts) |
 | WC-9 | WC-8 | done | 建立统一交互作用域判断，约束隐藏/惰性/非活动/弹窗下的文件保存与文件粘贴等全局监听 | 可见/隐藏/inert/aria-hidden/最小化/非活动/弹窗/defaultPrevented/多编辑器/恢复/卸载。见 [FileWindow 交互测试](../../apps/web/src/features/windows/FileWindow.interaction.test.tsx) 与 [文件粘贴测试](../../apps/web/src/features/files/filePasteScope.test.tsx) |
-| WC-10 | WC-9 | todo | 第二轮完整验收、视觉复拍与记录追加 | `pnpm check`、`pnpm build`、三套 E2E、A1–A8 回归与第二轮验收记录 |
+| WC-10 | WC-9 | done | 第二轮完整验收、视觉复拍与记录追加 | `pnpm check`、`pnpm build`、三套 E2E、A1–A8 回归与第二轮验收记录。见 [第二轮验收记录](acceptance.md#7-第二轮独立审查纠错验收wc-7wc-10) |
