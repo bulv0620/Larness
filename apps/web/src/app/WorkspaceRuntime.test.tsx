@@ -7,6 +7,7 @@ import { pendingApprovals } from "@/lib/pendingApprovals";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useTimelineStore } from "@/stores/timelineStore";
+import { useWindowStore } from "@/stores/windowStore";
 import {
   apiError,
   authBootstrapData,
@@ -340,6 +341,49 @@ describe("WorkspaceRuntime session subscription boundary", () => {
     const socketB = agentSockets("ses_b")[0];
     expect(socketB?.subscriptions()).toEqual([{ topic: "agent", resourceId: "ses_b" }]);
     expect(socketB?.closedByClient).toBe(false);
+  });
+
+  it("A5 baseline: presentation switches keep the file watcher mounted and release it only on runtime unmount", async () => {
+    setFetchHandler(authorizedHandler({ ses_a: [] }));
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_a" });
+    useWindowStore.getState().open({
+      kind: "files",
+      resourceId: "/tmp/fixture-project/note.txt",
+      title: "note.txt",
+      projectId: "prj_fixture",
+      source: "project",
+      file: { scope: { projectId: "prj_fixture" }, path: "note.txt" },
+    });
+
+    const view = render(runtimeTree(<Probe label="files-one" />));
+    await waitFor(() => {
+      openAllSockets();
+      expect(
+        MockWebSocket.instances.some((socket) =>
+          socket
+            .subscriptions()
+            .some((item) => item.topic === "file" && item.resourceId === "project:prj_fixture"),
+        ),
+      ).toBe(true);
+    });
+    const watchers = MockWebSocket.instances.filter((socket) =>
+      socket.subscriptions().some((item) => item.topic === "file"),
+    );
+    expect(watchers).toHaveLength(1);
+    const watcher = watchers[0];
+    if (!watcher) throw new Error("missing file watcher");
+
+    view.rerender(runtimeTree(<Probe label="files-two" />));
+    expect(screen.getByTestId("probe-files-two")).toBeInTheDocument();
+    expect(watcher.closedByClient).toBe(false);
+    expect(
+      MockWebSocket.instances.filter((socket) =>
+        socket.subscriptions().some((item) => item.topic === "file"),
+      ),
+    ).toHaveLength(1);
+
+    view.unmount();
+    expect(watcher.closedByClient).toBe(true);
   });
 
   it("A3: recovers a gap and duplicate events through sync without re-enabling an approved item", async () => {

@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { WindowFrame } from "@/components/windows/WindowFrame";
-import { FileLifecycle } from "@/features/files/FileLifecycle";
 import { TerminalScreenProvider } from "@/features/terminals/TerminalScreens";
-import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import type { ManagedWindow } from "@/lib/windowTypes";
 import { activeWindowScope } from "@/lib/workspaceScope";
@@ -76,7 +74,6 @@ export function WindowLayer() {
     <TerminalScreenProvider windows={windows}>
       <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden">
         <WindowCloseDialog />
-        {!USE_MOCKS ? <FileLifecycle /> : null}
         {windows
           .filter((win) => windowScopeKey(win) === scope)
           .map((win) => (

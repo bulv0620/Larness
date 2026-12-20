@@ -21,6 +21,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-20 | 153 WC-4 文件监听与视窗分离 | `FileLifecycle` 提升到 `WorkspaceRuntime` 只挂一次，展示子树替换保持监听；保存失败/取消关闭/同作用域名独立监听/保存冲突用例通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-3 输入上下文保护 | 附件托盘、转录归属与草稿审批策略提升到会话内存边界；空会话按项目分桶、迟到完成校验归属、双击发送锁；6 项新增连续性用例与 Composer/ConversationDrop 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-2 会话订阅边界 | 提取 `WorkspaceRuntime` 稳定运行层，展示子树替换不重连；`disconnect` 作废在途 load；A1/A3/A4 与 StrictMode 6 项新增用例及 timelineSequenceGap/Approval 回归通过，`pnpm check` 通过 | [153](specs/153-web-shell-continuity/tasks.md) |
 | 2026-12-20 | 153 WC-1 认证、订阅、资源与视觉基线 | 新增 AppShell 测试夹具与 5 项基线用例，记录明暗主题 3 宽度证据；`pnpm check` 通过，界面未变 | [153](specs/153-web-shell-continuity/wc-1-baseline.md) |

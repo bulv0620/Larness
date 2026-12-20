@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect } from "react";
 import { useSessionEvents } from "@/features/chat/useSessionEvents";
+import { FileLifecycle } from "@/features/files/FileLifecycle";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -26,5 +27,10 @@ export function WorkspaceRuntime({ children }: { children: ReactNode }) {
     );
   }, [data.projects, data.sessions, isPending, isError, reconcileWorkspace]);
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      {!USE_MOCKS ? <FileLifecycle /> : null}
+    </>
+  );
 }
