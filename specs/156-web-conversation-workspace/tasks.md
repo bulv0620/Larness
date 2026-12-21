@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：`active`（工程实现与自检完成后保持 `review`，等待独立审查整体验收）。下方执行记录按任务追加。
+> 状态：`review`（工程实现与自检完成，等待独立审查整体验收；不自行正式收口）。下方执行记录按任务追加。
 
 ## 状态总表
 
@@ -14,7 +14,7 @@
 | CONV-4 | 时间线、执行过程、成果与结算（Review C） | CONV-3 | `done` |
 | CONV-5 | 待处理问答/审批、会话状态与断线（Review D） | CONV-4 | `done` |
 | CONV-6 | 旧入口/选择器清理、E2E 更新与真实业务闭环 | CONV-5 | `done` |
-| CONV-7 | 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E） | CONV-6 | `todo` |
+| CONV-7 | 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E） | CONV-6 | `review` |
 
 ## 任务卡
 
@@ -95,10 +95,12 @@
 
 ### CONV-7 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E）
 
-- 状态：`todo`
+- 状态：`review`（2026-12-21）
 - 依赖：CONV-6
 - 目标：建立 `scripts/visual-stage3.mjs` 并采集生产构建全矩阵（9 视口×主题×状态/抽屉/新会话/对话/审批/提问/过程/成果/停止/断线/错误/长文本/横屏/安全区/系统主题），双哈希稳定、几何/对比度/秘密扫描、冻结原型并排对照；实看并修正；阶段 1/2 代表性回归；全量门禁；回退演练；完成 acceptance/状态；保持 `review` 不自行收口。
 - 交付物：视觉脚本、本地 `.artifacts/visual/156/` 证据、验收/审查记录、状态文档、回退演练记录。
 - 验收：全矩阵稳定/几何对比度失败 0/秘密 0；实际查看并记录修正；三套 E2E 与 `pnpm check`/`pnpm build` 通过并记录；前序回归无意外差异；回退演练通过；范围核查无服务端/契约/依赖/冻结原型改动；未 push/合并/发布。
 - 测试：`node scripts/visual-stage3.mjs`、全部门禁、回归样本、回退演练。
 - 提交边界：`test(web): complete phase 3 conversation workspace acceptance (CONV-7)`；最终状态保持 `review`。
+
+**CONV-7 执行记录（2026-12-21，工程完成；状态 `review` 待独立审查）**：新增 `scripts/visual-stage3.mjs`（production build + 隔离真实 `e2e-server`/虚拟认证器、固定环境、双 SHA-256、DOM 几何断言、84 项 alpha 合成对比度、6 组冻结原型并排、8 个阶段 2 像素回归样本、秘密扫描、`--only/--list/--skip-build/--scan-only`）。最终采集 117 状态：9 视口×浅深×新会话/对话 36、对话状态 28（审批/问答/停止/失败/长文本/展开过程/断线）、抽屉 6、菜单 12、拖放 2、系统主题 6、横屏/短视口/200% 等效/安全区/图标轨 23、回归 8；117/117 两次哈希一致、0 几何失败、84/84 对比度、8/8 回归 0 像素差、0 秘密命中。Review E 实看并修正 5 项产品/交互：新会话居中垂直位置对齐原型（桌面 325 vs 324、移动 272 vs 269）、抽屉关闭按钮 44px、reduced-motion 过程 shimmer 黑条（background-clip/降级）、320px Composer 工具栏重叠（模型收缩省略/窄屏隐藏策略文字与箭头 + 几何断言）、侧栏拖拽宽度过渡拖慢（移除 transition）；并稳定采集（资源图标解码/等待、失败夹具 3 步错误）。门禁：`pnpm check`、`pnpm build`、Mock E2E 28/28、Auth E2E 38/38、Prod E2E 38/38（最终重跑记录 37/38 + 两处既有偶发单跑通过，详见 acceptance）；未改服务端逻辑/契约/依赖/冻结原型；未 push/合并/发布。回退演练在隔离 worktree 逆序 revert CONV-7→CONV-2，最终树等于 CONV-1 `938012be`。

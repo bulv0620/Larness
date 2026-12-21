@@ -412,17 +412,16 @@ const fakeProviderResolver: ProviderResolver = async (session, turn) => {
     const priorKey = [...failedOnce].find((entry) => entry.startsWith(`${session.id}:`));
     if (priorKey === undefined) {
       failedOnce.add(key);
-      return {
-        adapter: createFakeProvider([
+      const failure = {
+        chunks: [
           {
-            chunks: [
-              {
-                type: "error",
-                error: new ProviderError("PROVIDER_UNAVAILABLE", "fixture temporary failure"),
-              },
-            ],
+            type: "error" as const,
+            error: new ProviderError("PROVIDER_UNAVAILABLE", "fixture temporary failure"),
           },
-        ]),
+        ],
+      };
+      return {
+        adapter: createFakeProvider([failure, failure, failure]),
         model: turn.model ?? "deepseek-flash",
         contextWindow: 1_048_576,
       };

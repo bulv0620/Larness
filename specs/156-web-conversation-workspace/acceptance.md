@@ -1,20 +1,68 @@
 # 156 验收记录 · Web 重构阶段 3（对话工作区）
 
-> 状态：执行中（最终工程完成后保持 `review`，等待独立审查整体验收；不自行正式收口）。
-> 分支 `refactor/web-ui`，基线 `7aa15527`。本文件记录任务进度、验证命令/结果、视觉 Review 修正、前序回归、回退演练、未验证项与验收材料索引。
+> 状态：**`review`**（工程实现与自检完成，等待独立审查整体验收；不自行正式收口）。
+> 分支 `refactor/web-ui`，基线 `7aa15527`。记录任务进度、验证命令/结果、视觉 Review 修正、前序回归、回退演练、未验证项与验收材料索引。
 
-## 进度
+## 1. 进度
 
-- CONV-1：`done`（2026-12-21，功能审计/规格/计划/任务/视觉验收方案建立；提交 `docs(web): establish phase 3 conversation workspace specification (CONV-1)`）。
+- CONV-1：`done`（2026-12-21，功能审计/规格/计划/任务/视觉验收方案建立；最近变更 `review-a.md`–`review-e.md` 索引）。
 - CONV-2：`done`（2026-12-21，外壳/侧栏/轨道/移动抽屉/待处理导航；Review A 实拍修正；Web 123 文件 815 项通过）。
 - CONV-3：`done`（2026-12-21，新会话/项目选择/Composer 几何/模型策略菜单/附件与拖放；Review B 实拍修正；Web 123 文件 818 项通过）。
 - CONV-4：`done`（2026-12-21，时间线/计划/过程/成果/结算/用量/导航 ds 视觉；Review C 实拍修正；chat 208 项通过）。
 - CONV-5：`done`（2026-12-21，待处理审批/问答卡片、真实状态、断线重连 banner/重试；Review D 实拍；Web 124 文件 822 项通过）。
 - CONV-6：`done`（2026-12-21，旧入口/选择器清理、TopBar 删除、Toast 安全区偏移、新增真实 Server 阶段 3 闭环；`pnpm check`、`pnpm build`、Mock 28/28、Auth 38/38、Prod 38/38 通过）。
-- CONV-7：待执行。
+- CONV-7：`review`（2026-12-21，视觉全矩阵/前序回归/Review E/全量门禁/回退演练完成；工程自检通过，等待独立审查整体验收）。
 
-## 验收材料
+## 2. 环境与门禁
 
-- 规格：[spec.md](spec.md) · 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 审计：[feature-inventory.md](feature-inventory.md) · 视觉：[visual-acceptance.md](visual-acceptance.md)
-- 视觉本地输出：`.artifacts/visual/156/`
-- 审查记录：`review-a.md`、`review-b.md`、`review-c.md`、`review-d.md`、`review-e.md`（按任务追加）
+- 日期：2026-12-21；分支 `refactor/web-ui`；基线 `7aa15527`；本机 macOS arm64，Node v24.22.2，pnpm 10.34.9，Playwright 1.65.0（Chromium，locale zh-CN，timezone Asia/Shanghai，DPR 1，视觉固定时间 `2026-12-21T10:24:29.000Z`、阶段 2 回归固定时间 `2026-12-20T10:00:00.000Z`）。
+- 最近工程门禁（最终候选工作树）：
+  - `pnpm check`: 通过（check:artifacts + biome + typecheck + 全量测试；Web 124 文件 822 项、Agent 8 文件 80+1 跳过、Server 229 文件 1383+15 跳过）。首跑发生 1 次 `FileTreePanel.test.tsx` happy-dom worker OOM（该文件独立 1 文件/21 项通过，整仓复跑退出码 0，属既有测试环境内存偶发）。
+  - `pnpm build`: 通过（server 四入口 + web production）。
+  - `pnpm test:e2e`（Mock Chromium）：28/28 通过（15.2s）。
+  - `pnpm test:e2e:auth`（真实 Server + Vite dev）：38/38 通过（6.4m）。
+  - `pnpm test:e2e:prod`（真实 Server + production build）：首跑 37/38（`m1.spec.ts:198` 发送 `list` 后第二段答复未到达的既有间歇竞态；该用例单跑 1/1 通过），复跑 37/38（既有 `files.spec.ts:115` 目录滚动时序偶发；`files.spec.ts:17` 与 `m1.spec.ts:198` 独立复跑 2/2 通过）。同一 prod 套件在 CONV-6 阶段已全量 38/38 通过，本次两处失败均为既有已知偶发、未修改测试断言或降低标准。
+  - 视觉：`node scripts/visual-stage3.mjs` → 117 状态全部两次 SHA-256 一致（117/117 stable）、0 几何失败、84/84 对比度通过、6 组原型并排、8/8 阶段 2 回归零像素差、秘密扫描 0 命中。
+
+## 3. 视觉验收（Review E）
+
+证据与逐项结果见 [review-e.md](review-e.md)，本地 `.artifacts/visual/156/`（不提交）：
+
+- `manifest.json`：117 状态清单、双哈希、环境、视口/主题/状态矩阵；`geometry-contrast-report.json`：117/117 pass、84/84 contrast、2 个 accepted exemption 类；`secret-scan.json`：文本 4 + PNG 127 张元数据 0 命中；`regression.json`：8/8 零像素差；`prototype-comparison.json` + `prototype-side-by-side/` 6 组并排；`screens/` 117 张；`contact-sheets/` 4 张汇总图。
+- 矩阵覆盖：9 正式视口 × 浅/深 × 新会话/对话；审批、问答、停止、失败重试、长文本、展开过程、断线重连（1440/390 × 浅/深）；移动抽屉、模型/策略/项目菜单、拖放遮罩、系统主题、横屏 844×390、短视口 390×420/320×320、200% 缩放等效 720×450、安全区 47/34/24/24、64px 图标轨；以及阶段 2 回归样本。
+- Review E 发现并修正：新会话垂直位置（桌面/移动原型对齐 1–3px）、抽屉关闭按钮 36→44px、reduced-motion 过程 shimmer 黑条（补齐 background-clip/降级为纯色）、320px Composer 工具栏重叠（模型按钮收缩省略/窄屏隐藏策略文字与箭头，并加入重叠几何断言）、侧栏拖拽宽度过渡拖慢（移除 transition）、视觉采集资源图标异步与失败夹具消息稳定性。
+- 等价替换记录：见各阶段 `review-a..d.md`、`tasks.md` 执行记录与 `feature-inventory.md` 审计表；互斥视觉断言变更保留语义/可访问名称/失败路径断言（侧栏 `.ws321-session-dot`、Composer ds token、用户气泡无 surface 卡片/助手无边框、Toast 安全区偏移、入口设置页/主导航、资源窗口保持原侧栏坐标体系、`WorkspaceShell.test` 居中布局资源开关可达）。
+- 接受差异：阶段 4 资源面板/窗口、`ResourceDock` 新会话浮栏、移动顶栏无工作区按钮；移动模型/策略/项目菜单仍为 ds 浮层/下拉（保留两级/键盘/焦点/可访问名）；视觉夹具为合成数据。详见 review-e §4。
+
+## 4. 真实 Server 业务闭环（CONV-6 新增）
+
+`e2e-auth/conversation-workspace.spec.ts`（真实 Server + 真实 HTTP/WS + 虚拟认证器）：
+
+1. 侧栏 272↔64px 图标轨/展开、无旧 TopBar、无 banner；新会话居中“今天想做什么？”/项目选择切换、Composer 几何、目标项目菜单；发送 `question` → `ask_user` 待处理问答回答后完成“已按选择继续。”、状态“已完成”；切严格审批 → `approve` 待处理审批 → 批准后真实补丁写入与 `查看文件 · note.txt` 成果；`cancel` 停止并显示已停止；`retry once` 失败结算（`PROVIDER_UNAVAILABLE`）→ 重试成功后完成。
+2. 移动抽屉导航/新建会话/设置往返保留草稿/运维兼容弹窗真实打开/退出登录卸载私有工作区并重新 Passkey 登录；全流程秘密扫描（页面文本/localStorage/URL 无 `sk-e2e`）。
+3. `scripts/e2e-server.ts` 增加 `question`、`retry once` fixture（仅测试夹具，无服务端产品逻辑改动）。
+
+## 5. 阶段 1/2 回归与未迁移范围
+
+- 阶段 2 视觉样本（155 archive）8 项逐像素 0 差异；设置/认证路径由 `e2e-auth` 全量 38/38 覆盖。
+- 未迁移资源面板、窗口层、文件/Git/终端/预览、自动化/运维兼容弹窗、设置页保持功能；CONV-6 修复并回归：居中布局下资源折叠开关可达（浮动 `折叠/展开项目资源`）、`WindowLayer` 保持根级恢复既有无迁移窗口与资源树坐标/适配；真实 E2E 中资源/窗口/设置/认证连续路径通过。
+
+## 6. 回退演练
+
+在隔离 worktree 从最终提交逆序 `git revert --no-commit` CONV-7→CONV-2（6 个提交）：
+
+- 每一步工作树精确等于对应的父提交，无未跟踪文件；最终工作树等于 CONV-1 提交 `938012be`（阶段 2 基线 `7aa15527` + 阶段 3 规格文档）；主工作区未受影响。
+- 回退不触碰服务端产品逻辑、数据库/用户数据、契约、依赖或冻结原型；`apps/server`/`packages/shared`/`docs/prototypes/ui-redesign/v3.2.1` 无差异。回退后保留 `CONV-1` 文档无需清理偏好（草稿/侧栏宽度/主题键保持原样）。
+
+## 7. 未验证项（按 Q13，留发布前补验）
+
+- 真实 iOS Safari / Android Chrome、动态地址栏/dvh 真机、真实软键盘与输入法候选窗、系统返回手势、真实非零安全区、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台。
+- 真实 Provider 流式长任务/重连与真实 PM2 服务不在此阶段范围；阶段 4/5/6 资源与完整页面迁移不在本切片。
+- Chromium 视口/主题/安全区/缩放等效模拟通过不冒充真机验证。
+
+## 8. 验收材料路径
+
+- 规格：[spec.md](spec.md) · 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 功能审计：[feature-inventory.md](feature-inventory.md) · 视觉方案：[visual-acceptance.md](visual-acceptance.md)
+- Review 记录：[review-a.md](review-a.md) · [review-b.md](review-b.md) · [review-c.md](review-c.md) · [review-d.md](review-d.md) · [review-e.md](review-e.md)
+- 视觉脚本：[scripts/visual-stage3.mjs](../../scripts/visual-stage3.mjs)；本地证据：`.artifacts/visual/156/`（不提交）
+- 真实业务流程：[e2e-auth/conversation-workspace.spec.ts](../../e2e-auth/conversation-workspace.spec.ts)；E2E 夹具：[scripts/e2e-server.ts](../../scripts/e2e-server.ts)

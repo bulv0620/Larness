@@ -15,7 +15,7 @@ updated: 2026-12-21
 视觉基准：冻结原型 `docs/prototypes/ui-redesign/v3.2.1/`（Design Frozen，未修改）<br>
 冻结决策：[ADR-085 Web 呈现](../../docs/adr/ADR-085-web-presentation.md)（D1–D4）<br>
 前置阶段：[153 连续性](../153-web-shell-continuity/acceptance.md)、[154 阶段 1](../154-web-design-system-auth/acceptance.md)、[155 阶段 2](../155-web-navigation-settings/acceptance.md) 均 `done`。<br>
-状态：**active**（工程实现与自检完成后保持 `review`，等待独立审查整体验收；不自行正式收口）。
+状态：**review**（工程实现与自检完成，等待独立审查整体验收；不自行正式收口；front matter 保持 `active` 以符合 specs 状态取值）。
 
 ## 1. 背景与问题
 

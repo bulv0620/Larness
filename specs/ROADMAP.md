@@ -1544,11 +1544,11 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | NAV-9 | [旧入口接管、清理与生命周期回归](155-web-navigation-settings/tasks.md#nav-9-旧入口接管清理与生命周期回归) | NAV-8 | `done` |
 | NAV-10 | [全量工程/真实业务/视觉验收与最终材料（Review D）](155-web-navigation-settings/tasks.md#nav-10-全量工程真实业务视觉验收与最终材料review-d) | NAV-9 | `done` |
 
-## 156 Web 重构阶段 3 · 对话工作区（active）
+## 156 Web 重构阶段 3 · 对话工作区（review）
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](156-web-conversation-workspace/spec.md) · [计划](156-web-conversation-workspace/plan.md) · [任务卡](156-web-conversation-workspace/tasks.md) · [功能审计](156-web-conversation-workspace/feature-inventory.md) · [视觉验收](156-web-conversation-workspace/visual-acceptance.md) · [验收](156-web-conversation-workspace/acceptance.md)
 
-2026-12-21 阶段 2 正式收口后，按总方案 §5 第 3 行启动阶段 3：统一工作区外壳/侧栏/移动抽屉、新会话与 Composer、真实事件时间线、成果/结算、提问/审批与断线状态；保留阶段 0–2 连续性、认证/权限/资源生命周期与业务功能。工程完成后保持 `review` 等待独立审查，不自行收口。
+2026-12-21 阶段 2 正式收口后，按总方案 §5 第 3 行启动阶段 3：统一工作区外壳/侧栏/移动抽屉、新会话与 Composer、真实事件时间线、成果/结算、提问/审批与断线状态；保留阶段 0–2 连续性、认证/权限/资源生命周期与业务功能。工程实现与自检已完成（CONV-1～CONV-6 done，CONV-7 保持 `review`），等待独立审查整体验收，不自行收口。
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1558,4 +1558,4 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | CONV-4 | [时间线、执行过程、成果与结算（Review C）](156-web-conversation-workspace/tasks.md#conv-4-时间线执行过程成果与结算review-c) | CONV-3 | `done` |
 | CONV-5 | [待处理问答/审批、会话状态与断线（Review D）](156-web-conversation-workspace/tasks.md#conv-5-待处理问答审批会话状态与断线review-d) | CONV-4 | `done` |
 | CONV-6 | [旧入口/选择器清理、E2E 更新与真实业务闭环](156-web-conversation-workspace/tasks.md#conv-6-旧入口选择器清理e2e-更新与真实业务闭环) | CONV-5 | `done` |
-| CONV-7 | [视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E）](156-web-conversation-workspace/tasks.md#conv-7-视觉全矩阵前序回归门禁回退演练与验收材料review-e) | CONV-6 | `todo` |
+| CONV-7 | [视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E）](156-web-conversation-workspace/tasks.md#conv-7-视觉全矩阵前序回归门禁回退演练与验收材料review-e) | CONV-6 | `review` |

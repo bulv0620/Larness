@@ -49,9 +49,6 @@
   background: var(--ds-bg-page);
   color: var(--ds-text-primary);
   font-family: var(--ds-font-sans);
-  transition:
-    width 220ms var(--ds-ease-standard),
-    padding 220ms var(--ds-ease-standard);
 }
 
 .ws321-nav-head {
@@ -1070,6 +1067,12 @@
   padding: 0 2px 0 8px;
 }
 
+.ws321-drawer-panel .ws321-nav-head .ws321-icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+}
+
 .ws321-drawer-panel .ws321-brand {
   font-size: 16.5px;
 }
@@ -1343,8 +1346,11 @@
 }
 
 .ws321-comp-model {
+  flex: 0 1 auto;
   min-width: 0;
-  padding: 0 7px 0 6px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 6px 0 5px;
 }
 
 .ws321-model-name {
@@ -1401,8 +1407,31 @@
 }
 
 .ws321-comp-policy {
+  flex: none;
   padding: 0 8px;
   color: var(--ds-text-secondary);
+}
+
+@media (max-width: 389px) {
+  .ws321-comp-policy .ws321-policy-label {
+    display: none;
+  }
+
+  .ws321-comp-policy {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 359px) {
+  .ws321-comp-model {
+    padding: 0 4px 0 3px;
+  }
+
+  .ws321-comp-model > svg {
+    display: none;
+  }
 }
 
 .ws321-comp-policy svg {
@@ -1651,7 +1680,7 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: calc(52px + var(--ds-safe-top)) 16px calc(16px + var(--ds-safe-bottom));
+  padding: var(--ds-safe-top) 16px calc(16px + var(--ds-safe-bottom));
   scrollbar-width: none;
 }
 
@@ -1661,7 +1690,7 @@
 
 @media (min-width: 768px) {
   .ws321-dock.is-centered {
-    padding: 24px 32px 32px;
+    padding: 24px 32px calc(32px + 4vh);
   }
 }
 
@@ -1671,6 +1700,15 @@
   width: 100%;
   max-width: 740px;
   margin: auto;
+}
+
+@media (max-width: 767px) {
+  /* Match the prototype's 42% vertical distribution while the legacy
+     ResourceDock stays below the Composer until stage 4. */
+  .ws321-newchat {
+    margin-top: max(52px, calc((100dvh - var(--ds-safe-top) - 208px) * 0.42));
+    margin-bottom: auto;
+  }
 }
 
 .ws321-newchat-title {
@@ -1985,6 +2023,17 @@
     var(--ds-text-secondary) 60%,
     var(--ds-text-secondary) 100%
   );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws321-conv .process-status-shimmer {
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
 }
 
 .ws321-process-detail {
