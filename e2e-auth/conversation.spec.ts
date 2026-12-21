@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { setThemeThroughSettings } from "../e2e/theme";
 import { registerPasskey } from "./support";
 
 test("M2-15 real plan updates, replay, compact composer, reading position and responsive layout", async ({
@@ -71,8 +72,7 @@ test("M2-15 real plan updates, replay, compact composer, reading position and re
   const dock = page.getByLabel("项目窗口", { exact: true });
   expect((await dock.boundingBox())?.height).toBeLessThanOrEqual(32);
   await expect(page.getByText(/正在执行，可先编辑|工作区上下文|Shift \+ Enter/)).toHaveCount(0);
-  await page.getByRole("button", { name: "外观与主题" }).click();
-  await page.getByRole("menuitemradio", { name: /深色/ }).click();
+  await setThemeThroughSettings(page, "深色");
   await page.screenshot({ path: path.join(tmpdir(), "larness-m2-15-dark.png") });
   for (const width of [736, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });

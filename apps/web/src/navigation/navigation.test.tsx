@@ -271,6 +271,19 @@ describe("useOverlayHistory", () => {
     expect(screen.getByTestId("overlay-state")).not.toHaveTextContent("__larnessOverlay");
   });
 
+  it("dismisses when a native popstate returns to a non-overlay history entry", () => {
+    render(
+      <MemoryRouter initialEntries={["/?view=settings&section=models"]}>
+        <OverlayHarness />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "open" }));
+    expect(screen.getByTestId("overlay-open")).toHaveTextContent("true");
+    fireEvent(window, new PopStateEvent("popstate", { state: null }));
+    expect(screen.getByTestId("overlay-open")).toHaveTextContent("false");
+    expect(screen.getByTestId("overlay-events")).toHaveTextContent("1");
+  });
+
   it("removes the guard entry on programmatic close without duplicate dismissal", () => {
     render(
       <MemoryRouter initialEntries={["/?view=settings&section=models"]}>

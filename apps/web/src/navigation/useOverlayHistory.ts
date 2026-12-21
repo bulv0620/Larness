@@ -32,6 +32,17 @@ export function useOverlayHistory(open: boolean, onDismiss: () => void): () => v
   }, [open, location.pathname, location.search, location.state, navigate]);
 
   useEffect(() => {
+    if (!open) return;
+    const handlePopState = (event: PopStateEvent): void => {
+      if (isOverlayState(event.state) || phaseRef.current === "closed") return;
+      phaseRef.current = "closed";
+      onDismissRef.current();
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [open]);
+
+  useEffect(() => {
     if (!open) {
       lastKeyRef.current = location.key;
       return;

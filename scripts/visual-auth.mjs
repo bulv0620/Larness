@@ -88,6 +88,7 @@ function parseArgs(argv) {
     if (arg === "--help" || arg === "-h") options.help = true;
     else if (arg === "--capture-baseline") options.mode = "capture-baseline";
     else if (arg === "--compare-baseline") options.mode = "compare-baseline";
+    else if (arg === "--stage2-regression") options.mode = "stage2-regression";
     else if (arg === "--list") options.mode = "list";
     else if (arg === "--self-test") options.mode = "self-test";
     else if (arg === "--review-tokens") options.mode = "review-tokens";
@@ -110,6 +111,7 @@ function printHelp() {
 Commands:
   --capture-baseline   Build production targets and record DS-1 evidence/baseline
   --compare-baseline   Recapture old pages/components and compare with baseline (0 diff required)
+  --stage2-regression  Recapture unmigrated pages/components and compare outside allowed stage-2 masks
   --list               List the DS-1 baseline capture matrix
   --self-test          Validate baseline manifest and route-guard abort/fail behavior
   --review-tokens      Verify computed --ds-* tokens, Portal/Toast inheritance and safe-area math
@@ -1078,6 +1080,153 @@ async function compareWithBaseline({ against }) {
     "",
   ];
   writeFileSync(path.join(evidenceRoot, against, "last-compare.md"), lines.join("\n"));
+  return differences.length;
+}
+
+function stage2AllowedMasks(entry) {
+  if (entry.suite === "legacy-components") return [];
+  if (entry.suite !== "old-pages") return null;
+  const width = entry.viewport.width;
+  const height = entry.viewport.height;
+  const masks = [[0, 0, width, 48]];
+  if (width >= 768) masks.push([0, 0, 272, height]);
+  return masks;
+}
+
+async function compareStage2Regression() {
+  const baselineManifest = JSON.parse(
+    readFileSync(path.join(baselineDir, "manifest.json"), "utf8"),
+  );
+  const round = `.stage2-${Date.now()}`;
+  const current = await captureRound({ round, includePrototype: false });
+  const entryKey = (entry) => entry.key ?? `${entry.id}-${entry.viewportName}-${entry.theme}`;
+  const currentById = new Map(current.states.map((entry) => [entryKey(entry), entry]));
+  const pairs = [];
+  for (const entry of baselineManifest.states) {
+    if (entry.suite !== "old-pages" && entry.suite !== "legacy-components") continue;
+    const match = currentById.get(entryKey(entry));
+    if (!match) continue;
+    const masks = stage2AllowedMasks(entry);
+    if (masks === null) continue;
+    pairs.push({
+      id: entryKey(entry),
+      suite: entry.suite,
+      viewport: entry.viewport,
+      theme: entry.theme,
+      masks,
+      baseline: path.join(evidenceRoot, entry.path),
+      current: path.join(evidenceRoot, match.path),
+    });
+  }
+  const input = path.join(scratchRoot, `stage2-compare-${Date.now()}.json`);
+  writeFileSync(input, JSON.stringify(pairs));
+  const python = `
+import json, sys
+from PIL import Image, ImageChops, ImageDraw
+pairs = json.load(open(sys.argv[1]))
+results = []
+for item in pairs:
+    a = Image.open(item['baseline']).convert('RGB')
+    b = Image.open(item['current']).convert('RGB')
+    if a.size != b.size:
+        results.append({'id': item['id'], 'suite': item['suite'], 'size_mismatch': [a.size, b.size]})
+        continue
+    width, height = a.size
+    diff = ImageChops.difference(a, b)
+    raw_bbox = diff.getbbox()
+    raw_changed = 0
+    max_channel = 0
+    if raw_bbox:
+        for px in diff.getdata():
+            if px != (0, 0, 0):
+                raw_changed += 1
+                max_channel = max(max_channel, max(px))
+    mask = Image.new('L', (width, height), 255)
+    draw = ImageDraw.Draw(mask)
+    for rect in item['masks']:
+        x0, y0, x1, y1 = rect
+        draw.rectangle([max(0, x0), max(0, y0), min(width, x1) - 1, min(height, y1) - 1], fill=0)
+    mask_rgb = Image.merge('RGB', (mask, mask, mask))
+    outside = ImageChops.multiply(diff, mask_rgb)
+    outside_bbox = outside.getbbox()
+    outside_changed = 0
+    outside_max = 0
+    if outside_bbox:
+        for px in outside.getdata():
+            if px != (0, 0, 0):
+                outside_changed += 1
+                outside_max = max(outside_max, max(px))
+    results.append({
+        'id': item['id'],
+        'suite': item['suite'],
+        'viewport': item['viewport'],
+        'theme': item['theme'],
+        'size': [width, height],
+        'masks': item['masks'],
+        'raw_bbox': raw_bbox,
+        'raw_changed_pixels': raw_changed,
+        'max_channel_diff': max_channel,
+        'outside_changed_pixels': outside_changed,
+        'outside_bbox': outside_bbox,
+        'outside_max_channel_diff': outside_max,
+    })
+print(json.dumps(results))
+`;
+  const pythonResult = spawnSync("python3", ["-c", python, input], { encoding: "utf8" });
+  rmSync(input, { force: true });
+  rmSync(path.join(evidenceRoot, round), { recursive: true, force: true });
+  if (pythonResult.status !== 0) {
+    throw new Error(`Pillow pixel comparison failed: ${pythonResult.stderr}`);
+  }
+  const results = JSON.parse(pythonResult.stdout);
+  const differences = results.filter(
+    (item) =>
+      item.size_mismatch !== undefined ||
+      item.outside_changed_pixels !== 0 ||
+      item.outside_max_channel_diff !== 0,
+  );
+  const outDir = path.join(root, "specs/155-web-navigation-settings/evidence");
+  ensureDir(outDir);
+  const report = {
+    against: "154 baseline",
+    date: new Date().toISOString(),
+    compared: results.length,
+    differencesOutsideMask: differences.length,
+    allowedMask: {
+      "old-pages": "top 48px full width + left 272px when viewport >= 768px",
+      "legacy-components": "none",
+    },
+    results,
+  };
+  const reportJson = path.join(outDir, "unmigrated-regression.json");
+  writeFileSync(reportJson, `${JSON.stringify(report, null, 2)}\n`);
+  spawnSync("pnpm", ["exec", "biome", "format", "--write", reportJson], {
+    cwd: root,
+    stdio: "ignore",
+  });
+  const lines = [
+    "# Stage 2 unmigrated-area regression",
+    "",
+    `- date: ${report.date}`,
+    `- against: 154 baseline (${results.length} old-page/component states)`,
+    `- allowed mask: ${JSON.stringify(report.allowedMask)}`,
+    `- differences outside mask: ${differences.length}`,
+    "",
+    "| state | suite | raw_changed | outside_changed | outside_bbox | max_channel |",
+    "|---|---|---:|---:|---|---:|",
+    ...results.map(
+      (item) =>
+        `| ${item.id} | ${item.suite} | ${item.raw_changed_pixels ?? "size-mismatch"} | ${item.outside_changed_pixels ?? "-"} | ${JSON.stringify(item.outside_bbox ?? null)} | ${item.outside_max_channel_diff ?? "-"} |`,
+    ),
+    "",
+  ];
+  writeFileSync(path.join(outDir, "unmigrated-regression.md"), lines.join("\n"));
+  console.log(
+    `[visual] stage-2 unmigrated regression: compared ${results.length} states, ${differences.length} differences outside allowed masks`,
+  );
+  if (differences.length > 0) {
+    console.log(JSON.stringify(differences.slice(0, 8), null, 2));
+  }
   return differences.length;
 }
 
@@ -2939,6 +3088,12 @@ async function main() {
     if (!options.skipBuild) buildTargets();
     ensureDir(scratchRoot);
     const differences = await compareWithBaseline({ against: options.compareDir });
+    if (differences > 0) process.exitCode = 1;
+  }
+  if (options.mode === "stage2-regression") {
+    if (!options.skipBuild) buildTargets();
+    ensureDir(scratchRoot);
+    const differences = await compareStage2Regression();
     if (differences > 0) process.exitCode = 1;
   }
 }

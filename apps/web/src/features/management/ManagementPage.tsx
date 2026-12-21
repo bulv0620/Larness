@@ -1,4 +1,3 @@
-import { EmptyState, PageHeader } from "@larness/ui";
 import { useEffect, useRef, useState } from "react";
 import { JobsDialog } from "@/features/jobs/JobsDialog";
 import { ManagementShell } from "@/features/management/ManagementShell";
@@ -12,27 +11,7 @@ import { SettingsRoot } from "@/features/settings/SettingsRoot";
 import { WebSearchPage } from "@/features/settings/webSearch/WebSearchPage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import type { AppRoute } from "@/navigation/appRoute";
-import { SETTINGS_SECTION_LABELS, useAppNavigation } from "@/navigation/useAppNavigation";
-
-function PendingSection({ title }: { title: string }) {
-  const nav = useAppNavigation();
-  return (
-    <div
-      data-testid="settings-section-pending"
-      className="w-full max-w-[800px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12"
-    >
-      <PageHeader
-        title={title}
-        variant="responsive"
-        back={{
-          label: nav.meta?.parent?.label ?? "设置",
-          onClick: () => nav.goBack(),
-        }}
-      />
-      <EmptyState title={`${title} 正在迁移`} />
-    </div>
-  );
-}
+import { useAppNavigation } from "@/navigation/useAppNavigation";
 
 function focusAppearanceRow(): void {
   const root = document.querySelector<HTMLElement>('[data-testid="settings-root"]');
@@ -86,15 +65,6 @@ export function ManagementPage({ route, version }: { route: AppRoute; version?: 
         {section === "models" ? <ModelsPage /> : null}
         {section === "web-search" ? <WebSearchPage /> : null}
         {section === "memory" ? <MemoryPage /> : null}
-        {section !== null &&
-        section !== "appearance" &&
-        section !== "models" &&
-        section !== "web-search" &&
-        section !== "memory" &&
-        section !== "login" &&
-        section !== "about" ? (
-          <PendingSection title={SETTINGS_SECTION_LABELS[section]} />
-        ) : null}
       </ManagementShell>
       <JobsDialog open={jobsOpen} onOpenChange={setJobsOpen} />
       <ServiceOpsDialog open={serviceOpsOpen} onOpenChange={setServiceOpsOpen} />

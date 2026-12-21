@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **155 NAV-9 旧入口接管、清理与生命周期回归（`in_progress`）**（分支 `refactor/web-ui`，2026-12-21）：NAV-8 记忆与偏好页面、项目/全局作用域、项目开关、增改查/固定/审核/恢复/忘记确认、未保存保护、Review C 23 张截图实看与旧 `MemoryDialog` 删除完成（`pnpm check` 通过 Web 122 文件/797 项，真实 `memory.spec.ts`/`web-search.spec.ts` 通过）；下一步清理旧入口/残留引用、更新旧 E2E 选择器（含 `conversation.spec.ts` 顶栏迁移）、补齐工作区↔设置生命周期与设置导航真实 E2E、未迁移区域回归证据。
+- **155 NAV-10 全量工程/真实业务/视觉验收与最终材料（Review D）（`in_progress`）**（分支 `refactor/web-ui`，2026-12-21）：NAV-9 旧入口清理/占位移除、E2E 选择器更新、`settings-navigation.spec` 连续性与认证失效闭环、overlay 系统返回竞态修复、未迁移区域遮罩外 0 像素回归完成（`pnpm check` Web 798 项、`pnpm build`、Mock/Auth/Prod E2E 28/34/34 全通过）；下一步生成阶段 2 production build 视口×主题矩阵与关键状态视觉证据，执行 Review D 实看、回退演练、秘密扫描与最终验收材料，任务保持 `review` 等待人工签核。
 
 ## 已就绪
 
@@ -25,6 +25,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-21 | 155 NAV-9 旧入口接管、清理与生命周期回归 | 清理占位/残留；更新 conversation 主题路径；新增 4 项真实 settings-navigation E2E；修 overlay popstate 竞态；三套 E2E 28/34/34、check 798 项、build 通过；未迁移 58 状态遮罩外 0 差异 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-8 记忆与偏好及未保存保护（Review C） | 作用域/项目开关/列表详情新建/固定审核恢复忘记/未保存保护/断点保留/异步隔离；删旧弹窗；真实 E2E；Review C 23 图实看并修 2 处视觉；797 项通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-7 联网搜索设置 | 新页面启用/停用/活动连接/增改删确认/测试/配额校验/脱敏/共享缓存；删旧弹窗与测试并记录等价覆盖；侧栏导航；真实 server E2E；39 项+E2E 通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-6c 模型完整能力迁移与菜单联动 | 默认/显隐/能力覆盖/登记/移除/逐模型测试/搜索；Composer 共享目录与直达链接；删除旧模型弹窗/行/settingsStore；修复断点重挂载与 overlay 历史；check 通过、m1 5/5 | [155](specs/155-web-navigation-settings/tasks.md) |
@@ -34,7 +35,6 @@
 | 2026-12-21 | 155 NAV-4 设置首页与外观 | 真实摘要/三主题 radiogroup/桌面页与移动 BottomSheet/焦点归还/TopBar 主题迁移；10 组件测试 + 28 Mock E2E；外观 5 图实看 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-3 管理空间骨架与响应式导航 | 232px 持久侧栏/工作区隐藏保活/容器 899↔900/兼容入口；57 项测试；Review A 10 张截图实看并修正激活图标 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-2 应用导航与历史基础设施 | 白名单解析/规范化/历史/返回/覆盖层/守卫 23 项测试通过 | [155](specs/155-web-navigation-settings/tasks.md) |
-| 2026-12-21 | 155 NAV-1 功能审计、规格与视觉基线 | 正式规格/审计/映射/视觉方案建立；授权记录 | [155](specs/155-web-navigation-settings/tasks.md) |
 > 更早的收口记录（含 155 NAV-6b 之前的 154 DS-5b 图标容器、状态指示、空状态与错误状态组件 等旧项、154 DS-5b/DS-5a/DS-4/DS-3b/DS-3a/DS-2/DS-1、153 WC-11b、152、151、150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
 
 ## 环境与验证基线

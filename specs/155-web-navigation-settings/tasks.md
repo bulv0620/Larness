@@ -18,7 +18,7 @@
 | NAV-6c | 模型完整能力迁移与菜单联动 | NAV-6b | `done` |
 | NAV-7 | 联网搜索设置 | NAV-6c | `done` |
 | NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `done` |
-| NAV-9 | 旧入口接管、清理与生命周期回归 | NAV-8 | `todo` |
+| NAV-9 | 旧入口接管、清理与生命周期回归 | NAV-8 | `done` |
 | NAV-10 | 全量工程/真实业务/视觉验收与最终材料（Review D） | NAV-9 | `todo` |
 
 ## 任务卡
@@ -137,12 +137,14 @@
 
 ### NAV-9 旧入口接管、清理与生命周期回归
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21）
 - **目标**：核对所有旧入口/旧弹窗/旧 store/旧 TopBar 职责是否清理完毕，无死代码/双实现；完善工作区↔设置连续性回归（运行中任务、草稿/附件、审批/问题、文件编辑/标签、终端/预览/服务、阅读位置、认证失效、临时网络、跨客户端变化）；移动抽屉新入口/系统返回/键盘焦点；响应式与未迁移区域视觉回归；三套 E2E 更新/新增（真实业务闭环 18 项）。
 - **交付物**：清理补丁、`e2e-auth/settings.spec.ts`（或多个真实业务流程 spec）覆盖工作区连续性/导航历史/外观/模型/联网/记忆/登录关于；更新 mock/auth E2E 选择器并记录替换；`docs/architecture/ui-feedback.md`/契约如无变化不改；未迁移区域视觉基线回归证据；秘密扫描。
 - **验收/测试**：无旧设置弹窗引用；全量 `pnpm check`/`pnpm build`；三套 E2E 通过（偶发失败复跑记录）；18 项真实闭环按可行边界覆盖；隐藏工作区焦点/快捷键；认证失效优先清理；未迁移区域 production build 基线（允许变化 mask 外 0 像素差异）；截图实际查看。
 - **回滚**：入口替换/清理逐提交可回退；不清理用户偏好/不重放操作。
 - **提交边界**：`refactor(web): retire legacy settings entry points and verify workspace continuity (NAV-9)`。
+
+**NAV-9 执行记录（2026-12-21）**：清理 `ManagementPage` 遗留 `PendingSection` 占位及死导入，活动 `apps/web/src`/`e2e`/`e2e-auth`/`scripts` 无旧 `ModelSettingsDialog`/`WebSearchSettingsDialog`/`MemoryDialog`/`settingsStore`/`HostMetricsIndicator`/`useHostMetrics`/“外观与主题”/“正在迁移”引用；保留 Jobs/ServiceOps 兼容弹窗与 `AdminDialogShell`，未改 `ui-feedback.md`/契约/冻结原型。更新 `e2e-auth/conversation.spec.ts` 旧顶栏主题步骤为真实 `设置→外观→深色→返回`（复用 `e2e/theme.ts`，保留原主题/阅读位置/计划/响应式断言）；新增 `e2e-auth/settings-navigation.spec.ts` 4 项真实 Server 闭环（工作区草稿/附件/未保存文件草稿/标签/运行中任务跨设置保持与侧栏 DOM 持久；历史前进后退、直达与非法参数规范化、临时网络失败重试、当前登录/关于真实数据、外观刷新持久；移动抽屉入口、外观 BottomSheet 返回关闭与焦点归还、连接凭据覆层系统返回只关闭弹层；服务端注销后受保护设置请求 401 触发认证失效卸载私有管理并回 Passkey 登录）；修复 `useOverlayHistory` 在原生 `popstate` 快速返回时未关闭前景弹层的竞态并补 `navigation.test.tsx` 回归；E2E 巡检未发现需复跑的偶发失败。未迁移区域：扩展 `scripts/visual-auth.mjs` 增 `--stage2-regression`，production build 重采 154 基线 58 状态（42 旧工作区页面 +16 旧共享组件），允许变化遮罩（旧页面顶部 48px 全宽 +宽度≥768 时左侧 272px；共享组件无遮罩）外 `changed_pixels=0/max_channel_diff=0`，16 项旧共享组件整图 0 像素差；报告 `evidence/unmigrated-regression.{md,json}`，场景映射与清理/秘密扫描记录 `evidence/nav9-regression.md`。验证：`pnpm check` 通过（Web 122 文件/798 项；Agent 8 文件/80+1 跳过；Server 229 通过/5 跳过文件、1383+15 跳过）；`pnpm build` 通过；`pnpm test:e2e` 28/28、`pnpm test:e2e:auth` 34/34、`pnpm test:e2e:prod` 34/34 通过；秘密扫描 0 命中。未合并 `main`/未 push/未发布；真实设备/软键盘/系统返回手势仍按 Q13 留发布前补验。
 
 ### NAV-10 全量工程/真实业务/视觉验收与最终材料（Review D）
 
