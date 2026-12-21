@@ -1,11 +1,11 @@
 import type { GatewaySnapshot } from "@larness/shared";
-import { cn, ErrorMessage } from "@larness/ui";
+import { ErrorMessage } from "@larness/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CollapsibleSidebar } from "@/components/layout/CollapsibleSidebar";
 import { ProjectResourceSidebar } from "@/components/layout/ProjectResourceSidebar";
 import { ProjectSidebar } from "@/components/layout/ProjectSidebar";
 import { SidebarResizeHandle } from "@/components/layout/SidebarResizeHandle";
-import { TopBar } from "@/components/layout/TopBar";
+import { WorkspaceMobileDrawer } from "@/components/layout/WorkspaceMobileDrawer";
 import { WindowLayer } from "@/components/windows/WindowLayer";
 import { ConversationWorkspace } from "@/features/chat/ConversationWorkspace";
 import { openFile } from "@/features/files/actions";
@@ -23,27 +23,7 @@ import { useNormalizedAppRoute } from "@/navigation/useAppNavigation";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore, windowScopeKey } from "@/stores/windowStore";
 import { WorkspaceRuntime } from "./WorkspaceRuntime";
-
-const useAnimatedPresence = (
-  open: boolean,
-  closeDelayMs = 220,
-): { mounted: boolean; visible: boolean } => {
-  const [mounted, setMounted] = useState(open);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      setMounted(true);
-      const frame = requestAnimationFrame(() => setVisible(true));
-      return () => cancelAnimationFrame(frame);
-    }
-    setVisible(false);
-    const timer = window.setTimeout(() => setMounted(false), closeDelayMs);
-    return () => window.clearTimeout(timer);
-  }, [open, closeDelayMs]);
-
-  return { mounted, visible };
-};
+import "@/styles/workspace-v321.css";
 
 export function AppShell({ version }: { version?: string }) {
   return (
@@ -94,7 +74,6 @@ function WorkspacePresentation({ version }: { version?: string }) {
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setQuickOpenScope(fileScopeId);
   }, [fileScopeId]);
-  const mobileDrawer = useAnimatedPresence(mobileSidebarOpen);
 
   useEffect(() => {
     const onError = (event: Event): void => {
@@ -158,96 +137,77 @@ function WorkspacePresentation({ version }: { version?: string }) {
   }, [newSession, openQuickSearch, quickOpen, toggleSidebar]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink">
+    <div className="h-screen overflow-hidden bg-ds-page font-ds text-ds-ink">
       <div
         ref={rootRef}
         data-testid="workspace-home"
         hidden={inManagement}
         inert={inManagement ? true : undefined}
         aria-hidden={inManagement ? true : undefined}
-        className="flex min-h-0 flex-1 flex-col"
+        className="h-full min-h-0"
       >
-        <TopBar />
-        <div className="relative flex min-h-0 flex-1">
-          <CollapsibleSidebar
-            collapsed={sidebarCollapsed}
-            width={sidebarWidth}
-            className="hidden md:flex"
-          >
-            <ProjectSidebar />
-          </CollapsibleSidebar>
+        <div data-workspace-shell className="ws321-root">
+          <ProjectSidebar collapsed={sidebarCollapsed} />
           <SidebarResizeHandle
             side="left"
             label="调整项目侧栏宽度"
             value={sidebarWidth}
             min={220}
             max={360}
-            defaultValue={268}
+            defaultValue={272}
             onChange={setSidebarWidth}
             collapsed={sidebarCollapsed}
-            className="hidden md:block"
+            className="ws321-left-resize hidden md:block"
           />
-          <FileLinkProvider onOpen={USE_MOCKS ? null : openLinkedFile}>
-            <ConversationWorkspace />
-          </FileLinkProvider>
-          <SidebarResizeHandle
-            side="right"
-            label="调整资源侧栏宽度"
-            value={resourceWidth}
-            min={280}
-            max={460}
-            defaultValue={340}
-            onChange={setResourceWidth}
-            collapsed={resourceCollapsed}
-            className="hidden xl:block"
-          />
-          <CollapsibleSidebar
-            collapsed={resourceCollapsed}
-            width={resourceWidth}
-            side="right"
-            className="hidden xl:flex"
-          >
-            <ProjectResourceSidebar onQuickOpen={openQuickSearch} />
-          </CollapsibleSidebar>
-          <WindowLayer />
-        </div>
-
-        {!USE_MOCKS ? (
-          <QuickOpenFiles
-            scope={scope}
-            treeWidth={fileTreeWidth}
-            open={quickOpen}
-            close={() => setQuickOpenScope(null)}
-            restoreFocus={() => {
-              const origin = quickOpenOrigin.current;
-              if (origin?.isConnected) origin.focus({ preventScroll: true });
-              quickOpenOrigin.current = null;
-            }}
-          />
-        ) : null}
-        <ErrorMessage message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
-
-        {mobileDrawer.mounted ? (
-          <div className="fixed inset-0 z-[150] md:hidden">
-            <button
-              type="button"
-              aria-label="关闭导航"
-              onClick={() => setMobileSidebar(false)}
-              className={cn(
-                "absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-200",
-                mobileDrawer.visible ? "opacity-100" : "pointer-events-none opacity-0",
-              )}
-            />
-            <div
-              className={cn(
-                "absolute inset-y-0 left-0 w-[280px] shadow-[var(--shadow-window)] transition-transform duration-200 ease-out",
-                mobileDrawer.visible ? "translate-x-0" : "pointer-events-none -translate-x-full",
-              )}
-            >
-              <ProjectSidebar mobile />
+          <div className="ws321-main">
+            <div className="ws321-panel">
+              <FileLinkProvider onOpen={USE_MOCKS ? null : openLinkedFile}>
+                <ConversationWorkspace />
+              </FileLinkProvider>
+              <SidebarResizeHandle
+                side="right"
+                label="调整资源侧栏宽度"
+                value={resourceWidth}
+                min={280}
+                max={460}
+                defaultValue={340}
+                onChange={setResourceWidth}
+                collapsed={resourceCollapsed}
+                className="hidden xl:block"
+              />
+              <CollapsibleSidebar
+                collapsed={resourceCollapsed}
+                width={resourceWidth}
+                side="right"
+                className="hidden xl:flex"
+              >
+                <ProjectResourceSidebar onQuickOpen={openQuickSearch} />
+              </CollapsibleSidebar>
+              <WindowLayer />
             </div>
           </div>
-        ) : null}
+
+          {!USE_MOCKS ? (
+            <QuickOpenFiles
+              scope={scope}
+              treeWidth={fileTreeWidth}
+              open={quickOpen}
+              close={() => setQuickOpenScope(null)}
+              restoreFocus={() => {
+                const origin = quickOpenOrigin.current;
+                if (origin?.isConnected) origin.focus({ preventScroll: true });
+                quickOpenOrigin.current = null;
+              }}
+            />
+          ) : null}
+          <ErrorMessage message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
+
+          {mobileSidebarOpen ? (
+            <WorkspaceMobileDrawer onClose={() => setMobileSidebar(false)}>
+              {(close) => <ProjectSidebar mobile onCloseMobile={close} />}
+            </WorkspaceMobileDrawer>
+          ) : null}
+        </div>
       </div>
       {inManagement ? <ManagementPage route={route} version={version} /> : null}
     </div>

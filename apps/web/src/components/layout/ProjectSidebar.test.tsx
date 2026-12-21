@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useNavigationStore } from "@/stores/navigationStore";
+import { useTimelineStore } from "@/stores/timelineStore";
 import { ProjectSidebar } from "./ProjectSidebar";
 
 const mocks = vi.hoisted(() => ({
@@ -110,7 +111,7 @@ function LocationProbe() {
   return <output data-testid="sidebar-url">{`${location.pathname}${location.search}`}</output>;
 }
 
-function renderSidebar() {
+function renderSidebar(options: { collapsed?: boolean } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -118,7 +119,7 @@ function renderSidebar() {
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
-        <ProjectSidebar />
+        <ProjectSidebar collapsed={options.collapsed} />
         <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -220,7 +221,7 @@ describe("ProjectSidebar project ordering", () => {
     fireEvent.click(defaultProject);
     expect(defaultProject).toHaveAttribute("aria-expanded", "false");
 
-    fireEvent.click(screen.getByRole("button", { name: /^新建会话/ }));
+    fireEvent.click(screen.getByRole("button", { name: "新建对话" }));
 
     expect(useNavigationStore.getState().sessionId).toMatch(/^draft_/);
     expect(defaultProject).toHaveAttribute("aria-expanded", "true");
@@ -322,47 +323,29 @@ describe("ProjectSidebar project ordering", () => {
     expect(mocks.reorderProjects).not.toHaveBeenCalled();
   });
 
-  it("keeps the five admin entries in one compact icon row with short labels", () => {
+  it("shows the V3.2.1 primary navigation with real settings and admin entries", () => {
     renderSidebar();
 
-    const group = screen.getByRole("group", { name: "服务与设置" });
-    const entries = within(group).getAllByRole("button");
-
-    expect(entries).toHaveLength(5);
+    const nav = screen.getByRole("navigation", { name: "主导航" });
+    const entries = within(nav).getAllByRole("button");
     expect(entries.map((entry) => entry.getAttribute("aria-label"))).toEqual([
-      "服务运维",
-      "自动化任务",
-      "记忆与偏好",
-      "联网搜索",
-      "模型与凭据",
+      "待处理",
+      "自动化",
+      "运维",
     ]);
-    expect(entries.map((entry) => entry.textContent)).toEqual([
-      "服务",
-      "任务",
-      "记忆",
-      "搜索",
-      "模型",
-    ]);
-    expect(within(group).queryByRole("button", { name: "服务与设置" })).toBeNull();
+    expect(within(nav).getByText("自动化")).toBeVisible();
+    expect(within(nav).getByText("运维")).toBeVisible();
+    expect(within(nav).queryByRole("button", { name: "服务运维" })).toBeNull();
+    expect(screen.getByRole("button", { name: "设置" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "新建对话" })).toBeVisible();
+    expect(screen.getByTestId("logout-button")).toHaveAttribute("aria-label", "退出登录");
   });
 
-  it("opens the model and web search settings pages from the legacy compact entries", () => {
-    renderSidebar();
-    fireEvent.click(screen.getByRole("button", { name: "模型与凭据" }));
-    expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=settings&section=models");
-    fireEvent.click(screen.getByRole("button", { name: "联网搜索" }));
-    expect(screen.getByTestId("sidebar-url")).toHaveTextContent(
-      "/?view=settings&section=web-search",
-    );
-  });
-
-  it("opens memory settings bound to the current project and from the project context menu", () => {
+  it("opens settings and the project memory settings page from the new entries", () => {
     useNavigationStore.setState({ projectId: "prj_alpha" });
     renderSidebar();
-    fireEvent.click(screen.getByRole("button", { name: "记忆与偏好" }));
-    expect(screen.getByTestId("sidebar-url")).toHaveTextContent(
-      "/?view=settings&section=memory&scope=project&project=prj_alpha",
-    );
+    fireEvent.click(screen.getByRole("button", { name: "设置" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=settings");
 
     fireEvent.contextMenu(screen.getByRole("button", { name: "Alpha" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "项目记忆…" }));
@@ -372,16 +355,71 @@ describe("ProjectSidebar project ordering", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("opens global memory settings when no project is selected", () => {
-    useNavigationStore.setState({ projectId: null });
-    renderSidebar();
-    fireEvent.click(screen.getByRole("button", { name: "记忆与偏好" }));
-    expect(screen.getByTestId("sidebar-url")).toHaveTextContent(
-      "/?view=settings&section=memory&scope=global",
-    );
+  it("counts pending items for the current session in the pending entry", async () => {
+    useTimelineStore.setState({
+      sessionId: "ses_pending",
+      items: [
+        {
+          id: "apv_1",
+          kind: "approval",
+          status: "pending",
+          summary: "pnpm check",
+          createdAt: 1,
+        },
+        {
+          id: "q_1",
+          kind: "question",
+          status: "pending",
+          questions: [{ index: 0, header: "选择", question: "继续吗？" }],
+          createdAt: 2,
+          expiresAt: Date.now() + 60_000,
+        },
+      ],
+    });
+    useNavigationStore.setState({ sessionId: "ses_pending" });
+    try {
+      renderSidebar();
+      const pending = screen.getByRole("button", { name: "待处理，2 项" });
+      expect(within(pending).getByText("2")).toBeVisible();
+      fireEvent.click(pending);
+      expect(useNavigationStore.getState().focusComposerNonce).toBeGreaterThan(0);
+    } finally {
+      useTimelineStore.setState({ sessionId: "", items: [] });
+    }
   });
 
-  it("shows the jobs failure badge on the compact admin entry", async () => {
+  it("collapses into a 64px icon rail with accessible names and restores the sidebar", () => {
+    useNavigationStore.setState({ sidebarCollapsed: true });
+    renderSidebar({ collapsed: true });
+    const rail = screen.getByRole("complementary", { name: "项目与会话导航" });
+    expect(rail).toHaveAttribute("data-collapsed", "true");
+    expect(rail).toHaveStyle({ width: "64px" });
+    expect(screen.getByRole("button", { name: "新建对话" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "待处理" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "自动化" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "运维" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "设置" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "展开导航" })).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "搜索项目或会话" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "展开导航" }));
+    expect(useNavigationStore.getState().sidebarCollapsed).toBe(false);
+  });
+
+  it("renders a close control in the mobile drawer and closes through its callback", () => {
+    const onCloseMobile = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ProjectSidebar mobile onCloseMobile={onCloseMobile} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "关闭导航" }));
+    expect(onCloseMobile).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the jobs failure badge on the automation entry", async () => {
     mocks.getJobsSummary.mockResolvedValue({
       total: 2,
       enabled: 2,
@@ -391,9 +429,9 @@ describe("ProjectSidebar project ordering", () => {
     renderSidebar();
 
     const jobsEntry = await screen.findByRole("button", {
-      name: "自动化任务，2 个失败任务",
+      name: "自动化，2 个失败任务",
     });
-    expect(within(jobsEntry).getByText("2")).toBeInTheDocument();
+    expect(within(jobsEntry).getByText("2 项失败")).toBeInTheDocument();
   });
 
   it("reveals sessions one page at a time and collapses back to five", () => {

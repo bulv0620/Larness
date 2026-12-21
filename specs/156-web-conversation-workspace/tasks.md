@@ -9,7 +9,7 @@
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
 | CONV-1 | 功能审计、规格与视觉验收方案 | 155 done | `done` |
-| CONV-2 | 工作区外壳、持久侧栏与移动抽屉（Review A） | CONV-1 | `todo` |
+| CONV-2 | 工作区外壳、持久侧栏与移动抽屉（Review A） | CONV-1 | `done` |
 | CONV-3 | 新会话布局与 Composer（Review B） | CONV-2 | `todo` |
 | CONV-4 | 时间线、执行过程、成果与结算（Review C） | CONV-3 | `todo` |
 | CONV-5 | 待处理问答/审批、会话状态与断线（Review D） | CONV-4 | `todo` |
@@ -30,7 +30,7 @@
 
 ### CONV-2 工作区外壳、持久侧栏与移动抽屉（Review A）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-21）
 - 依赖：CONV-1
 - 目标：按 V3.2.1 重写工作区桌面外壳/侧栏与移动顶栏/抽屉；移除工作区常驻 TopBar；把待处理、设置、自动化、运维、宿主身份与退出放入侧栏/抽屉；保留项目/会话管理、搜索/分页/排序/上下文菜单/独立会话/草稿、设置隐藏保活/快捷键/资源面板/窗口；实现 272px/64px 轨道/拖拽宽/768 断点；Review A 实拍修正。
 - 交付物：`AppShell`/`ProjectSidebar`/工作区外壳与移动抽屉组件、样式作用域、迁移后的入口、测试更新；review-a 记录。
@@ -38,6 +38,8 @@
 - 测试：`ProjectSidebar.test`/`AppShell.baseline.test`/`WorkspaceContinuity.test`/`panel-resize`/`settings-navigation` 等组件 + Mock/Auth E2E 更新；历史互斥断言替换记录。
 - 回滚：单提交 revert 恢复旧外壳/侧栏/抽屉；偏好键不变。
 - 提交边界：`feat(web): rebuild workspace shell and unified sidebar with mobile drawer (CONV-2)`。
+
+**CONV-2 执行记录（2026-12-21）**：`AppShell` 改为 V3.2.1 工作区外壳（桌面 272px 侧栏/64px 图标轨 + 24px 圆角主面板，移动顶栏 + 40px 安全区抽屉），移除工作区 TopBar；`ProjectSidebar` 保留项目/会话管理/搜索/分页/排序/上下文菜单/独立会话/宿主身份/退出/设置，迁移为新建对话/搜索/待处理/自动化/运维主导航（模型/联网/记忆由阶段 2 设置页承接，自动化/运维沿用兼容弹窗）；新增 `WorkspaceMobileDrawer`（useOverlayHistory 系统返回优先、焦点陷阱/归还）、`WorkspaceShell.test`；移动抽屉/桌面轨道/待处理聚焦测试覆盖。Review A 实拍修正移动侧栏 display 覆盖与桌面待处理聚焦；旧 Composer/时间线/卡片在 CONV-3–5 处理。验证 Web 123 文件 815 项通过、typecheck/biome 通过。未改服务端/契约/依赖/冻结原型。
 
 ### CONV-3 新会话布局与 Composer（Review B）
 

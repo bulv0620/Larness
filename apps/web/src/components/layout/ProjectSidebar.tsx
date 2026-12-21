@@ -1,21 +1,18 @@
 import { DEFAULT_PROJECT_ID, type GatewaySnapshot, type SessionSummary } from "@larness/shared";
-import { ConfirmDialog, cn, ErrorMessage, Input, Kbd } from "@larness/ui";
+import { ConfirmDialog, cn, ErrorMessage, Input } from "@larness/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { LucideIcon } from "lucide-react";
 import {
   Archive,
   Brain,
-  ChevronDown,
   ChevronRight,
-  Clock,
-  Clock3,
   Folder,
+  FolderOpen,
   FolderPlus,
   GitBranch,
-  Globe,
-  KeyRound,
+  Inbox,
   Loader2,
   LogOut,
+  PanelLeft,
   Pencil,
   Plus,
   Search,
@@ -24,9 +21,11 @@ import {
   SquareTerminal,
   Trash2,
   UserRound,
+  Workflow,
+  X,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { StatusDot } from "@/components/common/StatusDot";
+import { LarnessLogo } from "@/components/common/LarnessLogo";
 import { useLogout } from "@/features/auth/useAuth";
 import { RenameSessionDialog } from "@/features/chat/RenameSessionDialog";
 import { getJobsSummary, jobsSummaryKey } from "@/features/jobs/api";
@@ -39,14 +38,14 @@ import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { relativeTime } from "@/lib/format";
 import { isInteractionScopeActive } from "@/lib/interactionScope";
+import { pendingApprovals } from "@/lib/pendingApprovals";
+import { pendingInputRequests } from "@/lib/pendingInputRequests";
 import { applyProjectOrder, moveProjectId } from "@/lib/projectOrder";
 import { useSnapshot } from "@/lib/queries";
 import { formatServerHost } from "@/lib/serverHost";
 import { useNewSession } from "@/lib/useNewSession";
 import { useServerHost } from "@/lib/useServerHost";
 import { archiveSession, deleteProject, reorderProjects } from "@/lib/workspaceApi";
-import { AppLink } from "@/navigation/AppLink";
-import { SETTINGS_ROOT_URL } from "@/navigation/appRoute";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { useLocalSessionsStore } from "@/stores/localSessionsStore";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -74,7 +73,15 @@ type SidebarDialog =
   | { kind: "remove-project"; id: string; title: string }
   | null;
 
-export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
+export function ProjectSidebar({
+  mobile = false,
+  collapsed = false,
+  onCloseMobile,
+}: {
+  mobile?: boolean;
+  collapsed?: boolean;
+  onCloseMobile?: () => void;
+}) {
   const fieldId = useId();
   const { data } = useSnapshot();
   const {
@@ -89,16 +96,21 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
     selectSession,
     startDraft,
     setMobileSidebar,
+    toggleSidebar,
+    focusComposer,
   } = useNavigationStore();
   const extra = useLocalSessionsStore((state) => state.extra);
   const mockRunningSessionId = useTimelineStore((state) =>
     USE_MOCKS && state.turn.phase !== "idle" ? state.sessionId : null,
   );
+  const pendingCount = useTimelineStore((state) => {
+    if (state.sessionId !== sessionId) return 0;
+    return pendingApprovals(state.items).length + pendingInputRequests(state.items).length;
+  });
   const newSession = useNewSession();
   const logout = useLogout();
   const serverHost = formatServerHost(useServerHost());
   const queryClient = useQueryClient();
-  const focusComposer = useNavigationStore((state) => state.focusComposer);
   const [query, setQuery] = useState("");
   const [expandedSessionPages, setExpandedSessionPages] = useState<Record<string, number>>({});
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
@@ -230,19 +242,15 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
   const visibleProjects = projects.filter(
     (project) => project.matchesName || project.sessions.length > 0,
   );
-  const recent = sessions
-    .filter(
-      (session) =>
-        !normalized ||
-        session.title.toLowerCase().includes(normalized) ||
-        (session.projectId &&
-          data.projects
-            .find((project) => project.id === session.projectId)
-            ?.name.toLowerCase()
-            .includes(normalized)),
-    )
-    .slice(0, 6);
   const regularProjects = projects.filter((project) => project.kind !== "default");
+  const standaloneSessions = sessions.filter(
+    (session) =>
+      !session.projectId &&
+      session.workspaceKind !== "default" &&
+      (!normalized ||
+        session.title.toLowerCase().includes(normalized) ||
+        "独立会话".includes(normalized)),
+  );
   const canReorder = !USE_MOCKS && normalized.length === 0 && regularProjects.length > 1;
   const regularProjectIndex = new Map(
     regularProjects.map((project, index) => [project.id, index] as const),
@@ -396,414 +404,524 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
     [setExpandedProjects],
   );
 
+  const focusPending = (): void => {
+    setContext(null);
+    const reveal = (): void => {
+      const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
+      const control = zone?.querySelector<HTMLElement>("button, textarea, input, [tabindex]");
+      if (zone) {
+        zone.scrollIntoView?.({ block: "center" });
+        (control ?? zone).focus({ preventScroll: true });
+      } else {
+        focusComposer();
+      }
+    };
+    if (mobile) {
+      onCloseMobile?.();
+      setMobileSidebar(false);
+      window.requestAnimationFrame(reveal);
+      return;
+    }
+    reveal();
+  };
+
+  const openSettings = (): void => {
+    setMobileSidebar(false);
+    nav.navigateSettings({});
+  };
+
+  const rail = collapsed && !mobile;
+
   return (
     <aside
       ref={rootRef}
+      data-collapsed={rail ? "true" : undefined}
       className={cn(
-        "shrink-0 flex-col bg-surface/45",
-        mobile ? "flex h-full bg-surface" : "hidden md:flex",
+        "ws321-nav font-ds text-ds-ink",
+        rail ? "is-collapsed hidden md:flex" : mobile ? "flex h-full" : "hidden md:flex",
       )}
-      style={{ width: mobile ? 268 : sidebarWidth }}
+      style={{ width: rail ? 64 : mobile ? undefined : sidebarWidth }}
       aria-label="项目与会话导航"
     >
-      <div className="px-2.5 pt-3">
-        <button
-          type="button"
-          onClick={newSession}
-          className="group flex h-8 w-full items-center gap-2 rounded-[9px] border border-line bg-surface px-2.5 text-[12px] font-medium text-ink shadow-[var(--shadow-card)] transition-colors hover:border-accent/30 hover:bg-accent-soft"
-        >
-          <Plus size={14} className="text-accent" />
-          <span>新建会话</span>
-          <Kbd className="ml-auto group-hover:border-accent/20">⌘K</Kbd>
-        </button>
-      </div>
-
-      <div className="px-2.5 pt-2.5">
-        <label
-          htmlFor={`${fieldId}-search`}
-          className="flex h-7 items-center gap-1.5 rounded-lg bg-black/[.035] px-2 text-ink-3 transition-colors focus-within:bg-surface focus-within:ring-1 focus-within:ring-accent/30 dark:bg-white/[.05]"
-        >
-          <Search size={12.5} />
-          <Input
-            id={`${fieldId}-search`}
-            variant="bare"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索项目或会话"
-            className="h-full w-full bg-transparent text-[11.5px] text-ink outline-none placeholder:text-ink-3"
-            aria-label="搜索项目或会话"
-          />
-        </label>
-      </div>
-
-      <div className="mt-3 flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pb-2">
-        <div className="flex items-center px-2 pb-1 text-[10px] font-semibold uppercase tracking-[.08em] text-ink-3">
-          项目
-          {!USE_MOCKS ? (
+      {rail ? (
+        <>
+          <div className="ws321-rail-head">
+            <span className="ws321-brand-mark" aria-hidden="true">
+              <LarnessLogo className="size-6" />
+            </span>
             <button
               type="button"
-              onClick={() => setProjectDialogOpen(true)}
-              aria-label="添加项目"
-              className="ml-auto flex h-5 w-5 items-center justify-center rounded-md text-ink-3 hover:bg-black/[.05] hover:text-ink dark:hover:bg-white/[.07]"
+              aria-label="展开导航"
+              title="展开导航"
+              onClick={toggleSidebar}
+              className="ws321-icon-btn"
             >
-              <FolderPlus size={12} />
+              <PanelLeft size={18} />
             </button>
-          ) : null}
-        </div>
-
-        <div ref={listRef} data-project-list>
-          {visibleProjects.map((project) => {
-            const expanded = expandedProjects[project.id] ?? true;
-            const isDefault = project.kind === "default";
-            const runningTerminals = project.runningTerminals ?? 0;
-            const runningServices = runningProcessCounts.get(isDefault ? null : project.id) ?? 0;
-            const regularIndex = isDefault ? -1 : (regularProjectIndex.get(project.id) ?? -1);
-            const isDragging = dragState?.id === project.id && dragState.moved;
-            const navigationProjectId = isDefault ? null : project.id;
-            const hasDraft = !normalized && draftSession?.projectId === navigationProjectId;
-            const sessionLimit = PROJECT_SESSION_LIMIT - Number(hasDraft);
-            const canExpandSessions = !normalized && project.sessions.length > sessionLimit;
-            const visibleSessionLimit =
-              sessionLimit + (expandedSessionPages[project.id] ?? 0) * PROJECT_SESSION_PAGE;
-            const allSessionsShown = visibleSessionLimit >= project.sessions.length;
-            let visibleSessions = project.sessions;
-            if (canExpandSessions && !allSessionsShown) {
-              const preferred = new Set(
-                [...visibleSessions]
-                  .sort((a, b) => sessionPriority(b) - sessionPriority(a))
-                  .slice(0, visibleSessionLimit),
-              );
-              visibleSessions = visibleSessions.filter((session) => preferred.has(session));
-            }
-            return (
-              <div
-                key={project.id}
-                data-project-id={project.id}
-                className={cn("relative mb-0.5", isDragging ? "opacity-60" : null)}
-              >
-                {showInsertion &&
-                dragState &&
-                !isDefault &&
-                dragState.targetIndex === regularIndex ? (
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-px left-1 right-1 z-10 h-0.5 rounded-full bg-accent"
-                  />
-                ) : null}
-                <div
-                  className="flex items-center gap-0.5"
-                  data-project-drop-index={isDefault ? undefined : regularIndex}
-                >
-                  <button
-                    type="button"
-                    aria-label={isDefault ? "默认工作区" : undefined}
-                    aria-keyshortcuts={canReorder && !isDefault ? "ArrowUp ArrowDown" : undefined}
-                    aria-pressed={isDefault ? defaultSelected : undefined}
-                    title={
-                      canReorder && !isDefault
-                        ? "拖拽调整项目顺序；聚焦后可按上下方向键"
-                        : undefined
-                    }
-                    onClick={() => {
-                      if (suppressProjectClickRef.current) {
-                        suppressProjectClickRef.current = false;
-                        return;
-                      }
-                      toggleProject(project.id);
-                    }}
-                    onPointerDown={(event) => beginProjectDrag(event, project.id)}
-                    onPointerMove={moveProjectDrag}
-                    onPointerUp={endProjectDrag}
-                    onPointerCancel={cancelProjectDrag}
-                    onKeyDown={(event) => handleReorderKeyDown(event, project.id)}
-                    onContextMenu={(event) =>
-                      openContext(event, "project", project.id, project.name)
-                    }
-                    aria-expanded={expanded}
-                    className={cn(
-                      "flex h-[27px] min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 text-left text-[11.5px] text-ink-2 hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05]",
-                      canReorder && !isDefault ? "cursor-grab" : null,
-                      dragState?.id === project.id ? "cursor-grabbing" : null,
-                    )}
-                  >
-                    {expanded ? (
-                      <ChevronDown size={11} className="text-ink-3" />
-                    ) : (
-                      <ChevronRight size={11} className="text-ink-3" />
-                    )}
-                    <span
-                      className="flex h-4 w-4 items-center justify-center rounded-[4px]"
-                      style={{ backgroundColor: `${project.accent}18`, color: project.accent }}
-                    >
-                      <Folder size={10} />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{project.name}</span>
-                    {runningServices > 0 ? (
-                      <span
-                        className="flex shrink-0 items-center gap-0.5 text-accent"
-                        title={`${runningServices} 个运行中的后台服务`}
-                        aria-hidden="true"
-                        data-testid="project-service-indicator"
-                      >
-                        <Server size={10} strokeWidth={2} />
-                        <span className="font-mono text-[9px]">{runningServices}</span>
-                      </span>
-                    ) : null}
-                    {runningTerminals > 0 ? (
-                      <span
-                        className="flex shrink-0 items-center text-success"
-                        title={`${runningTerminals} 个运行中的终端`}
-                        aria-hidden="true"
-                        data-testid="project-terminal-indicator"
-                      >
-                        <SquareTerminal size={10} strokeWidth={2} />
-                      </span>
-                    ) : null}
-                    {project.git ? (
-                      <span
-                        className="flex shrink-0 items-center text-ink-3"
-                        title={project.branch ? `Git · ${project.branch}` : "Git 仓库"}
-                        aria-hidden="true"
-                        data-testid="project-git-indicator"
-                      >
-                        <GitBranch size={10} strokeWidth={2} />
-                      </span>
-                    ) : null}
-                    {isDefault ? <span className="text-[9px] text-ink-3">内置</span> : null}
-                  </button>
-                  {!USE_MOCKS ? (
-                    <button
-                      type="button"
-                      aria-label={`在 ${project.name} 中新建会话`}
-                      onClick={() => newProjectSession(project.id)}
-                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-black/[.06] hover:text-ink dark:hover:bg-white/[.08]"
-                    >
-                      <Plus size={11} />
-                    </button>
-                  ) : null}
-                </div>
-
-                {expanded ? (
-                  <div className="ml-[10px] border-l border-line/70 pl-1">
-                    {hasDraft ? (
-                      <SessionRow
-                        title="新会话"
-                        draft
-                        active={draftSession?.id === sessionId}
-                        running={false}
-                        onClick={() => startDraft(navigationProjectId)}
-                      />
-                    ) : null}
-                    {visibleSessions.length ? (
-                      visibleSessions.map((session) => (
-                        <SessionRow
-                          key={session.id}
-                          title={session.title}
-                          active={session.id === sessionId}
-                          running={isRunning(session)}
-                          onClick={() => selectSession(session.id, navigationProjectId)}
-                          onContextMenu={(event) =>
-                            openContext(event, "session", session.id, session.title)
-                          }
-                        />
-                      ))
-                    ) : hasDraft ? null : (
-                      <div className="px-2 py-1 text-[10.5px] text-ink-3">暂无会话</div>
-                    )}
-                    {canExpandSessions ? (
-                      <button
-                        type="button"
-                        aria-expanded={allSessionsShown}
-                        onClick={() =>
-                          setExpandedSessionPages((state) => ({
-                            ...state,
-                            [project.id]: allSessionsShown ? 0 : (state[project.id] ?? 0) + 1,
-                          }))
-                        }
-                        className="flex h-6 w-full items-center rounded-md pl-5 pr-2 text-left text-[10.5px] text-ink-3 hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05]"
-                      >
-                        {allSessionsShown ? "收起" : "展开更多"}
-                      </button>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
-          {showInsertion && dragState && dragState.targetIndex === regularProjects.length ? (
-            <div className="relative h-0" aria-hidden="true">
-              <div className="absolute inset-x-1 -top-px h-0.5 rounded-full bg-accent" />
-            </div>
-          ) : null}
-        </div>
-
-        {visibleProjects.length === 0 ? (
-          <div className="mx-1 rounded-lg border border-dashed border-line px-2.5 py-3 text-[10.5px] text-ink-3">
-            {normalized
-              ? "没有匹配的项目或会话"
-              : "还没有登记项目。点击项目标题旁的 + 添加本机目录。"}
           </div>
-        ) : null}
-
-        <div className="mt-3 flex items-center px-2 pb-1 text-[10px] font-semibold uppercase tracking-[.08em] text-ink-3">
-          最近
-          <span className="ml-auto font-normal normal-case tracking-normal text-ink-3/70">
-            {recent.length}
-          </span>
-        </div>
-        {recent.map((session) => {
-          const project = data.projects.find((item) => item.id === session.projectId);
-          return (
-            <button
-              key={`recent_${session.id}`}
-              type="button"
-              onClick={() => selectSession(session.id, session.projectId)}
-              onContextMenu={(event) => openContext(event, "session", session.id, session.title)}
-              className={cn(
-                "group flex w-full flex-col gap-0.5 rounded-lg px-2 py-1.5 text-left transition-colors",
-                session.id === sessionId
-                  ? "bg-accent-soft/70 text-ink"
-                  : "text-ink-2 hover:bg-black/[.035] dark:hover:bg-white/[.05]",
-              )}
-            >
-              <span className="flex items-center gap-1.5">
-                {isRunning(session) ? (
-                  <SessionSpinner />
-                ) : (
-                  <Clock3 size={11} className="shrink-0 text-ink-3" />
-                )}
-                <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium">
-                  {session.title}
-                </span>
-              </span>
-              <span className="flex items-center gap-1.5 pl-[17px] text-[9.5px] text-ink-3">
-                <span className="truncate">
-                  {project?.name ??
-                    (session.workspaceKind === "default" ? "默认工作区" : "独立会话")}
-                </span>
-                <span>·</span>
-                <span className="shrink-0">{relativeTime(session.updatedAt)}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="shrink-0 border-t border-line px-2 py-2">
-        <AppLink
-          to={SETTINGS_ROOT_URL}
-          onNavigate={() => setMobileSidebar(false)}
-          className="mb-1.5 flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-[12px] font-medium text-ink-2 transition-colors hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-        >
-          <Settings size={14} aria-hidden="true" className="text-ink-3" />
-          <span>设置</span>
-        </AppLink>
-        <fieldset aria-label="服务与设置" className="m-0 min-w-0 border-0 p-0">
-          <div className="grid grid-cols-5 gap-0.5">
-            <BottomItem
-              icon={Server}
-              title="服务运维"
-              short="服务"
-              onClick={() => setServiceOpsOpen(true)}
-            />
-            <BottomItem
-              icon={Clock}
-              title="自动化任务"
-              short="任务"
-              badge={jobsBadge}
-              onClick={USE_MOCKS ? undefined : () => setJobsOpen(true)}
-            />
-            <BottomItem
-              icon={Brain}
-              title="记忆与偏好"
-              short="记忆"
-              onClick={
-                USE_MOCKS
-                  ? undefined
-                  : () => {
-                      const project =
-                        projectId !== null && projectId !== DEFAULT_PROJECT_ID ? projectId : null;
-                      setMobileSidebar(false);
-                      nav.navigateSettings({
-                        section: "memory",
-                        scope: project === null ? "global" : "project",
-                        ...(project === null ? {} : { project }),
-                      });
-                    }
-              }
-            />
-            <BottomItem
-              icon={Globe}
-              title="联网搜索"
-              short="搜索"
-              onClick={
-                USE_MOCKS
-                  ? undefined
-                  : () => {
-                      setMobileSidebar(false);
-                      nav.navigateSection("web-search");
-                    }
-              }
-            />
-            <BottomItem
-              icon={KeyRound}
-              title="模型与凭据"
-              short="模型"
-              onClick={
-                USE_MOCKS
-                  ? undefined
-                  : () => {
-                      setMobileSidebar(false);
-                      nav.navigateSection("models");
-                    }
-              }
-            />
-          </div>
-        </fieldset>
-        <div className="mt-1 flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-black/[.035] dark:hover:bg-white/[.05]">
-          <div
-            data-testid="server-host-avatar"
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ffd60a] to-[#ff9f0a] text-[10px] font-semibold text-[#1d1d1f]"
+          <button
+            type="button"
+            aria-label="新建对话"
+            title="新建对话"
+            onClick={newSession}
+            className="ws321-rail-new"
           >
-            {serverHost.initial}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div
-              data-testid="server-host-name"
-              title={serverHost.rawHostname ?? undefined}
-              className="truncate text-[11.5px] font-medium text-ink"
+            <Plus size={18} />
+          </button>
+          <nav aria-label="主导航" className="ws321-rail-nav">
+            <button
+              type="button"
+              aria-label="搜索项目或会话"
+              title="搜索项目或会话"
+              onClick={() => {
+                toggleSidebar();
+                window.requestAnimationFrame(() => {
+                  document.getElementById(`${fieldId}-search`)?.focus();
+                });
+              }}
+              className="ws321-rail-btn"
             >
-              {serverHost.name}
-            </div>
-            {serverHost.detail === null ? null : (
-              <div data-testid="server-host-platform" className="truncate text-[9.5px] text-ink-3">
-                {serverHost.detail}
-              </div>
-            )}
-          </div>
-          {USE_MOCKS ? (
-            <UserRound size={13} className="text-ink-3" />
-          ) : (
+              <Search size={18} />
+            </button>
+            <button
+              type="button"
+              aria-label={`待处理${pendingCount > 0 ? `，${pendingCount} 项` : ""}`}
+              title="待处理"
+              onClick={focusPending}
+              className="ws321-rail-btn"
+            >
+              <Inbox size={18} />
+              {pendingCount > 0 ? (
+                <span className="ws321-rail-badge" aria-hidden="true">
+                  {pendingCount}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              aria-label={jobsBadge > 0 ? `自动化，${jobsBadge} 个失败任务` : "自动化"}
+              title="自动化"
+              onClick={USE_MOCKS ? undefined : () => setJobsOpen(true)}
+              disabled={USE_MOCKS}
+              className="ws321-rail-btn"
+            >
+              <Workflow size={18} />
+              {jobsBadge > 0 ? <span className="ws321-rail-dot" aria-hidden="true" /> : null}
+            </button>
+            <button
+              type="button"
+              aria-label="运维"
+              title="运维"
+              onClick={() => setServiceOpsOpen(true)}
+              className="ws321-rail-btn"
+            >
+              <Server size={18} />
+            </button>
+          </nav>
+          <span className="flex-1" />
+          <button
+            type="button"
+            aria-label="设置"
+            title="设置"
+            onClick={openSettings}
+            className="ws321-rail-btn"
+          >
+            <Settings size={18} />
+          </button>
+          {USE_MOCKS ? null : (
             <button
               type="button"
               aria-label="退出登录"
               title="退出登录"
               data-testid="logout-button"
               onClick={() => void logout()}
-              className="flex h-6 w-6 items-center justify-center rounded-md text-ink-3 hover:bg-black/[.06] hover:text-danger dark:hover:bg-white/[.08]"
+              className="ws321-rail-btn ws321-rail-logout"
             >
-              <LogOut size={13} />
+              <LogOut size={18} />
             </button>
           )}
-        </div>
-      </div>
+        </>
+      ) : (
+        <>
+          <div className="ws321-nav-head">
+            <div className="ws321-brand">
+              <LarnessLogo className="size-6" />
+              <span>Larness</span>
+            </div>
+            {mobile ? (
+              <button
+                type="button"
+                aria-label="关闭导航"
+                title="关闭导航"
+                data-drawer-close
+                onClick={() => onCloseMobile?.()}
+                className="ws321-icon-btn"
+              >
+                <X size={18} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="收起导航"
+                title="收起导航"
+                onClick={toggleSidebar}
+                className="ws321-icon-btn"
+              >
+                <PanelLeft size={18} />
+              </button>
+            )}
+          </div>
+
+          <button type="button" onClick={newSession} className="ws321-new">
+            <Plus size={18} aria-hidden="true" />
+            <span>新建对话</span>
+          </button>
+
+          <div className="ws321-search-row">
+            <label htmlFor={`${fieldId}-search`} className="ws321-search">
+              <Search size={16} aria-hidden="true" />
+              <Input
+                id={`${fieldId}-search`}
+                variant="bare"
+                appearance="v321"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="搜索项目或会话"
+                className="ws321-search-input"
+                aria-label="搜索项目或会话"
+              />
+            </label>
+          </div>
+
+          <nav aria-label="主导航" className="ws321-nav-primary">
+            <button
+              type="button"
+              onClick={focusPending}
+              aria-label={`待处理${pendingCount > 0 ? `，${pendingCount} 项` : ""}`}
+              className="ws321-row"
+            >
+              <Inbox size={18} aria-hidden="true" />
+              <span>待处理</span>
+              {pendingCount > 0 ? (
+                <span className="ws321-count" aria-hidden="true">
+                  {pendingCount}
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              onClick={USE_MOCKS ? undefined : () => setJobsOpen(true)}
+              disabled={USE_MOCKS}
+              aria-label={jobsBadge > 0 ? `自动化，${jobsBadge} 个失败任务` : "自动化"}
+              className="ws321-row"
+            >
+              <Workflow size={18} aria-hidden="true" />
+              <span>自动化</span>
+              {jobsBadge > 0 ? (
+                <span className="ws321-error-meta" aria-hidden="true">
+                  {jobsBadge} 项失败
+                </span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              onClick={() => setServiceOpsOpen(true)}
+              aria-label="运维"
+              className="ws321-row"
+            >
+              <Server size={18} aria-hidden="true" />
+              <span>运维</span>
+            </button>
+          </nav>
+
+          <div className="ws321-label-row">
+            <span>项目</span>
+            {!USE_MOCKS ? (
+              <button
+                type="button"
+                onClick={() => setProjectDialogOpen(true)}
+                aria-label="添加项目"
+                title="添加项目"
+                className="ws321-label-action"
+              >
+                <FolderPlus size={14} aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+
+          <div className="ws321-scroll">
+            <div ref={listRef} data-project-list>
+              {visibleProjects.map((project) => {
+                const expanded = expandedProjects[project.id] ?? true;
+                const isDefault = project.kind === "default";
+                const runningTerminals = project.runningTerminals ?? 0;
+                const runningServices =
+                  runningProcessCounts.get(isDefault ? null : project.id) ?? 0;
+                const regularIndex = isDefault ? -1 : (regularProjectIndex.get(project.id) ?? -1);
+                const isDragging = dragState?.id === project.id && dragState.moved;
+                const navigationProjectId = isDefault ? null : project.id;
+                const hasDraft = !normalized && draftSession?.projectId === navigationProjectId;
+                const sessionLimit = PROJECT_SESSION_LIMIT - Number(hasDraft);
+                const canExpandSessions = !normalized && project.sessions.length > sessionLimit;
+                const visibleSessionLimit =
+                  sessionLimit + (expandedSessionPages[project.id] ?? 0) * PROJECT_SESSION_PAGE;
+                const allSessionsShown = visibleSessionLimit >= project.sessions.length;
+                let visibleSessions = project.sessions;
+                if (canExpandSessions && !allSessionsShown) {
+                  const preferred = new Set(
+                    [...visibleSessions]
+                      .sort((a, b) => sessionPriority(b) - sessionPriority(a))
+                      .slice(0, visibleSessionLimit),
+                  );
+                  visibleSessions = visibleSessions.filter((session) => preferred.has(session));
+                }
+                return (
+                  <div
+                    key={project.id}
+                    data-project-id={project.id}
+                    className={cn("ws321-project-group", isDragging ? "is-dragging" : null)}
+                  >
+                    {showInsertion &&
+                    dragState &&
+                    !isDefault &&
+                    dragState.targetIndex === regularIndex ? (
+                      <div aria-hidden="true" className="ws321-insertion" />
+                    ) : null}
+                    <div
+                      className="ws321-project-row"
+                      data-project-drop-index={isDefault ? undefined : regularIndex}
+                    >
+                      <button
+                        type="button"
+                        aria-label={isDefault ? "默认工作区" : undefined}
+                        aria-keyshortcuts={
+                          canReorder && !isDefault ? "ArrowUp ArrowDown" : undefined
+                        }
+                        aria-pressed={isDefault ? defaultSelected : undefined}
+                        title={
+                          canReorder && !isDefault
+                            ? "拖拽调整项目顺序；聚焦后可按上下方向键"
+                            : undefined
+                        }
+                        onClick={() => {
+                          if (suppressProjectClickRef.current) {
+                            suppressProjectClickRef.current = false;
+                            return;
+                          }
+                          toggleProject(project.id);
+                        }}
+                        onPointerDown={(event) => beginProjectDrag(event, project.id)}
+                        onPointerMove={moveProjectDrag}
+                        onPointerUp={endProjectDrag}
+                        onPointerCancel={cancelProjectDrag}
+                        onKeyDown={(event) => handleReorderKeyDown(event, project.id)}
+                        onContextMenu={(event) =>
+                          openContext(event, "project", project.id, project.name)
+                        }
+                        aria-expanded={expanded}
+                        className={cn(
+                          "ws321-project",
+                          canReorder && !isDefault ? "is-draggable" : null,
+                          dragState?.id === project.id ? "is-dragging" : null,
+                        )}
+                      >
+                        <ChevronRight
+                          size={14}
+                          aria-hidden="true"
+                          className={cn("ws321-project-chev", expanded && "is-open")}
+                        />
+                        {expanded ? (
+                          <FolderOpen size={16} aria-hidden="true" className="ws321-project-ic" />
+                        ) : (
+                          <Folder size={16} aria-hidden="true" className="ws321-project-ic" />
+                        )}
+                        <span className="ws321-project-name">{project.name}</span>
+                        {runningServices > 0 ? (
+                          <span
+                            className="ws321-project-indicator is-service"
+                            title={`${runningServices} 个运行中的后台服务`}
+                            aria-hidden="true"
+                            data-testid="project-service-indicator"
+                          >
+                            <Server size={12} strokeWidth={2} />
+                            <span>{runningServices}</span>
+                          </span>
+                        ) : null}
+                        {runningTerminals > 0 ? (
+                          <span
+                            className="ws321-project-indicator is-terminal"
+                            title={`${runningTerminals} 个运行中的终端`}
+                            aria-hidden="true"
+                            data-testid="project-terminal-indicator"
+                          >
+                            <SquareTerminal size={12} strokeWidth={2} />
+                          </span>
+                        ) : null}
+                        {project.git ? (
+                          <span
+                            className="ws321-project-indicator"
+                            title={project.branch ? `Git · ${project.branch}` : "Git 仓库"}
+                            aria-hidden="true"
+                            data-testid="project-git-indicator"
+                          >
+                            <GitBranch size={12} strokeWidth={2} />
+                          </span>
+                        ) : null}
+                        {isDefault ? <span className="ws321-project-builtin">内置</span> : null}
+                      </button>
+                      {!USE_MOCKS ? (
+                        <button
+                          type="button"
+                          aria-label={`在 ${project.name} 中新建会话`}
+                          title="新建会话"
+                          onClick={() => newProjectSession(project.id)}
+                          className="ws321-project-add"
+                        >
+                          <Plus size={14} aria-hidden="true" />
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {expanded ? (
+                      <div className="ws321-sessions">
+                        {hasDraft ? (
+                          <SessionRow
+                            title="新会话"
+                            draft
+                            active={draftSession?.id === sessionId}
+                            running={false}
+                            onClick={() => startDraft(navigationProjectId)}
+                          />
+                        ) : null}
+                        {visibleSessions.length ? (
+                          visibleSessions.map((session) => (
+                            <SessionRow
+                              key={session.id}
+                              title={session.title}
+                              active={session.id === sessionId}
+                              running={isRunning(session)}
+                              onClick={() => selectSession(session.id, navigationProjectId)}
+                              onContextMenu={(event) =>
+                                openContext(event, "session", session.id, session.title)
+                              }
+                            />
+                          ))
+                        ) : hasDraft ? null : (
+                          <div className="ws321-empty-row">暂无会话</div>
+                        )}
+                        {canExpandSessions ? (
+                          <button
+                            type="button"
+                            aria-expanded={allSessionsShown}
+                            onClick={() =>
+                              setExpandedSessionPages((state) => ({
+                                ...state,
+                                [project.id]: allSessionsShown ? 0 : (state[project.id] ?? 0) + 1,
+                              }))
+                            }
+                            className="ws321-more-row"
+                          >
+                            {allSessionsShown ? "收起" : "展开更多"}
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+              {showInsertion && dragState && dragState.targetIndex === regularProjects.length ? (
+                <div className="relative h-0" aria-hidden="true">
+                  <div className="ws321-insertion" />
+                </div>
+              ) : null}
+            </div>
+
+            {standaloneSessions.length > 0 ? (
+              <section aria-label="独立会话" className="ws321-standalone">
+                <div className="ws321-label-row">
+                  <span>独立会话</span>
+                  <span className="ws321-label-count" aria-hidden="true">
+                    {standaloneSessions.length}
+                  </span>
+                </div>
+                {standaloneSessions.map((session) => (
+                  <SessionRow
+                    key={`standalone_${session.id}`}
+                    title={session.title}
+                    active={session.id === sessionId}
+                    running={isRunning(session)}
+                    titleAttr={relativeTime(session.updatedAt)}
+                    onClick={() => selectSession(session.id, session.projectId)}
+                    onContextMenu={(event) =>
+                      openContext(event, "session", session.id, session.title)
+                    }
+                  />
+                ))}
+              </section>
+            ) : null}
+
+            {visibleProjects.length === 0 && standaloneSessions.length === 0 ? (
+              <div className="ws321-empty-card">
+                {normalized
+                  ? "没有匹配的项目或会话"
+                  : "还没有登记项目。点击项目标题旁的 + 添加本机目录。"}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="ws321-nav-foot">
+            <button
+              type="button"
+              aria-label="设置"
+              onClick={openSettings}
+              className="ws321-row ws321-settings-row"
+            >
+              <Settings size={18} aria-hidden="true" />
+              <span>设置</span>
+            </button>
+            <div className="ws321-host-row">
+              <div data-testid="server-host-avatar" className="ws321-host-avatar">
+                {serverHost.initial}
+              </div>
+              <div className="ws321-host-info">
+                <div
+                  data-testid="server-host-name"
+                  title={serverHost.rawHostname ?? undefined}
+                  className="ws321-host-name truncate"
+                >
+                  {serverHost.name}
+                </div>
+                {serverHost.detail === null ? null : (
+                  <div data-testid="server-host-platform" className="ws321-host-detail truncate">
+                    {serverHost.detail}
+                  </div>
+                )}
+              </div>
+              {USE_MOCKS ? (
+                <UserRound size={15} className="text-ds-ink-3" aria-hidden="true" />
+              ) : (
+                <button
+                  type="button"
+                  aria-label="退出登录"
+                  title="退出登录"
+                  data-testid="logout-button"
+                  onClick={() => void logout()}
+                  className="ws321-icon-btn ws321-logout"
+                >
+                  <LogOut size={15} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
 
       {context ? (
         <div
           role="menu"
           aria-label="会话或项目操作"
           onPointerDown={(event) => event.stopPropagation()}
-          className="fixed z-[220] w-[184px] rounded-xl border border-line bg-surface p-1 shadow-[var(--shadow-pop)]"
+          className="ws321-context-menu"
           style={{
             left: Math.min(context.x, window.innerWidth - 196),
             top: Math.min(context.y, window.innerHeight - 112),
@@ -820,9 +938,9 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
               });
               setContext(null);
             }}
-            className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[11.5px] text-ink-2 hover:bg-black/[.045] hover:text-ink dark:hover:bg-white/[.07]"
+            className="ws321-context-item"
           >
-            <Pencil size={13} className="text-ink-3" />
+            <Pencil size={14} aria-hidden="true" />
             {context.kind === "project" ? "重命名项目" : "重命名会话"}
           </button>
           {context.kind === "project" ? (
@@ -838,9 +956,9 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
                   project: context.id,
                 });
               }}
-              className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[11.5px] text-ink-2 hover:bg-black/[.045] hover:text-ink dark:hover:bg-white/[.07]"
+              className="ws321-context-item"
             >
-              <Brain size={13} className="text-ink-3" />
+              <Brain size={14} aria-hidden="true" />
               项目记忆…
             </button>
           ) : null}
@@ -855,9 +973,13 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
               });
               setContext(null);
             }}
-            className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[11.5px] text-danger hover:bg-danger/10"
+            className="ws321-context-item is-danger"
           >
-            {context.kind === "project" ? <Trash2 size={13} /> : <Archive size={13} />}
+            {context.kind === "project" ? (
+              <Trash2 size={14} aria-hidden="true" />
+            ) : (
+              <Archive size={14} aria-hidden="true" />
+            )}
             {context.kind === "project" ? "移除项目" : "归档会话"}
           </button>
         </div>
@@ -917,6 +1039,7 @@ function SessionRow({
   active,
   running,
   draft = false,
+  titleAttr,
   onClick,
   onContextMenu,
 }: {
@@ -924,6 +1047,7 @@ function SessionRow({
   active: boolean;
   running: boolean;
   draft?: boolean;
+  titleAttr?: string;
   onClick: () => void;
   onContextMenu?: (event: React.MouseEvent) => void;
 }) {
@@ -934,80 +1058,19 @@ function SessionRow({
       onContextMenu={onContextMenu}
       aria-current={active ? "true" : undefined}
       aria-busy={running}
-      className={cn(
-        "flex h-[26px] w-full items-center gap-1.5 rounded-md px-2 text-left text-[11px] transition-colors",
-        active
-          ? "bg-accent-soft font-medium text-ink"
-          : "text-ink-2 hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05]",
-      )}
+      data-active={active ? "true" : undefined}
+      title={titleAttr}
+      className={cn("ws321-session", active && "is-active")}
     >
-      <span className="flex w-3 shrink-0 items-center justify-center" aria-hidden="true">
-        {running ? <SessionSpinner /> : <StatusDot tone={active ? "info" : "idle"} />}
+      <span className="ws321-session-mark" aria-hidden="true">
+        {running ? (
+          <Loader2 size={12} className="animate-spin motion-reduce:animate-none" />
+        ) : (
+          <span className={cn("ws321-session-dot", active && "is-active")} />
+        )}
       </span>
-      <span className="min-w-0 flex-1 truncate">{title}</span>
-      {draft ? (
-        <span className="shrink-0 rounded bg-black/[.045] px-1 py-[1px] text-[8.5px] text-ink-3 dark:bg-white/[.07]">
-          草稿
-        </span>
-      ) : null}
-    </button>
-  );
-}
-
-function SessionSpinner() {
-  return (
-    <Loader2
-      size={11}
-      className="shrink-0 animate-spin text-accent motion-reduce:animate-none"
-      aria-hidden="true"
-    />
-  );
-}
-
-function BottomItem({
-  icon: Icon,
-  title,
-  short,
-  badge,
-  onClick,
-}: {
-  icon: LucideIcon;
-  title: string;
-  short: string;
-  badge?: number;
-  onClick?: () => void;
-}) {
-  const badgeText = badge !== undefined && badge > 0 ? `，${badge} 个失败任务` : "";
-  const badgeCount = badge !== undefined && badge > 0 ? (badge > 99 ? "99+" : String(badge)) : null;
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={onClick === undefined}
-      aria-label={`${title}${badgeText}`}
-      title={`${title}${badgeText}`}
-      className="group flex h-9 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg text-ink-2 transition-colors hover:bg-black/[.035] hover:text-ink disabled:cursor-default disabled:opacity-60 dark:hover:bg-white/[.05]"
-    >
-      <span className="relative flex h-4 w-4 items-center justify-center">
-        <Icon
-          size={14}
-          strokeWidth={1.75}
-          aria-hidden="true"
-          className="text-ink-3 transition-colors group-hover:text-ink"
-        />
-        {badgeCount !== null ? (
-          <span
-            aria-hidden="true"
-            className="absolute -right-2.5 -top-1.5 min-w-[12px] rounded-full bg-danger px-0.5 text-center text-[8px] font-semibold leading-[12px] text-white"
-          >
-            {badgeCount}
-          </span>
-        ) : null}
-      </span>
-      <span aria-hidden="true" className="w-full truncate text-center text-[9px] leading-none">
-        {short}
-      </span>
+      <span className="ws321-session-title">{title}</span>
+      {draft ? <span className="ws321-draft-badge">草稿</span> : null}
     </button>
   );
 }

@@ -324,7 +324,7 @@ export function resetStores(): void {
     pinnedSessionId: null,
     draftSession: null,
     draftSessions: {},
-    sidebarWidth: 268,
+    sidebarWidth: 272,
     resourceWidth: 340,
     sidebarCollapsed: false,
     resourceCollapsed: false,

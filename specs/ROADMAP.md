@@ -1553,8 +1553,8 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
 | CONV-1 | [功能审计、规格与视觉验收方案](156-web-conversation-workspace/tasks.md#conv-1-功能审计规格与视觉验收方案) | 155 done | `done` |
-| CONV-2 | [工作区外壳、持久侧栏与移动抽屉（Review A）](156-web-conversation-workspace/tasks.md#conv-2-工作区外壳持久侧栏与移动抽屉review-a) | CONV-1 | `in_progress` |
-| CONV-3 | [新会话布局与 Composer（Review B）](156-web-conversation-workspace/tasks.md#conv-3-新会话布局与-composerreview-b) | CONV-2 | `todo` |
+| CONV-2 | [工作区外壳、持久侧栏与移动抽屉（Review A）](156-web-conversation-workspace/tasks.md#conv-2-工作区外壳持久侧栏与移动抽屉review-a) | CONV-1 | `done` |
+| CONV-3 | [新会话布局与 Composer（Review B）](156-web-conversation-workspace/tasks.md#conv-3-新会话布局与-composerreview-b) | CONV-2 | `in_progress` |
 | CONV-4 | [时间线、执行过程、成果与结算（Review C）](156-web-conversation-workspace/tasks.md#conv-4-时间线执行过程成果与结算review-c) | CONV-3 | `todo` |
 | CONV-5 | [待处理问答/审批、会话状态与断线（Review D）](156-web-conversation-workspace/tasks.md#conv-5-待处理问答审批会话状态与断线review-d) | CONV-4 | `todo` |
 | CONV-6 | [旧入口/选择器清理、E2E 更新与真实业务闭环](156-web-conversation-workspace/tasks.md#conv-6-旧入口选择器清理e2e-更新与真实业务闭环) | CONV-5 | `todo` |
