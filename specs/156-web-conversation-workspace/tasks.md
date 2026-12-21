@@ -1,0 +1,94 @@
+# 任务卡 · Web 重构阶段 3（对话工作区）
+
+[规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
+
+> 状态：`active`（工程实现与自检完成后保持 `review`，等待独立审查整体验收）。下方执行记录按任务追加。
+
+## 状态总表
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| CONV-1 | 功能审计、规格与视觉验收方案 | 155 done | `done` |
+| CONV-2 | 工作区外壳、持久侧栏与移动抽屉（Review A） | CONV-1 | `todo` |
+| CONV-3 | 新会话布局与 Composer（Review B） | CONV-2 | `todo` |
+| CONV-4 | 时间线、执行过程、成果与结算（Review C） | CONV-3 | `todo` |
+| CONV-5 | 待处理问答/审批、会话状态与断线（Review D） | CONV-4 | `todo` |
+| CONV-6 | 旧入口/选择器清理、E2E 更新与真实业务闭环 | CONV-5 | `todo` |
+| CONV-7 | 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E） | CONV-6 | `todo` |
+
+## 任务卡
+
+### CONV-1 功能审计、规格与视觉验收方案
+
+- 状态：`done`（2026-12-21）
+- 依赖：阶段 2 正式收口
+- 目标：独立核对仓库状态、冻结原型、阶段 0–2 规范、真实入口/测试/既有能力，明确阶段 3 范围、非目标、任务拆分与视觉验收方案；不改业务代码。
+- 交付物：`spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md` 初稿；更新 `specs/README.md`、`specs/ROADMAP.md`、`STATUS.md`。
+- 验收：规格状态/依赖/门禁/非目标/失败路径齐全；任务拆分为可独立提交粒度；冻结原型未修改；无未授权范围扩张。
+- 测试：文档审阅；`git diff --check`；`pnpm check:artifacts`（无产物）。
+- 提交边界：`docs(web): establish phase 3 conversation workspace specification (CONV-1)`。
+
+### CONV-2 工作区外壳、持久侧栏与移动抽屉（Review A）
+
+- 状态：`todo`
+- 依赖：CONV-1
+- 目标：按 V3.2.1 重写工作区桌面外壳/侧栏与移动顶栏/抽屉；移除工作区常驻 TopBar；把待处理、设置、自动化、运维、宿主身份与退出放入侧栏/抽屉；保留项目/会话管理、搜索/分页/排序/上下文菜单/独立会话/草稿、设置隐藏保活/快捷键/资源面板/窗口；实现 272px/64px 轨道/拖拽宽/768 断点；Review A 实拍修正。
+- 交付物：`AppShell`/`ProjectSidebar`/工作区外壳与移动抽屉组件、样式作用域、迁移后的入口、测试更新；review-a 记录。
+- 验收：桌面侧栏 272px（220–360 可拖、可收 64px 轨道）、DOM 持久、项目/会话功能齐全；移动 <768 无侧栏、抽屉可访问/焦点/关闭/Esc/返回优先；无旧 TopBar；待处理/设置/自动化/运维/宿主/退出真实可用；隐藏工作区连续性测试通过；旧 Pane 分隔与阶段 0 测试不回归。
+- 测试：`ProjectSidebar.test`/`AppShell.baseline.test`/`WorkspaceContinuity.test`/`panel-resize`/`settings-navigation` 等组件 + Mock/Auth E2E 更新；历史互斥断言替换记录。
+- 回滚：单提交 revert 恢复旧外壳/侧栏/抽屉；偏好键不变。
+- 提交边界：`feat(web): rebuild workspace shell and unified sidebar with mobile drawer (CONV-2)`。
+
+### CONV-3 新会话布局与 Composer（Review B）
+
+- 状态：`todo`
+- 依赖：CONV-2
+- 目标：新会话桌面/移动居中布局、“今天想做什么？”、项目选择（移动 chip/桌面 Composer 入口）真实绑定项目草稿；Composer V3.2.1 几何/圆角/内边距/工具栏/发送停止命中区/自然增高/焦点与错误；保留附件、模型/思考、联网、审批策略、IME/Enter、运行停止、草稿/附件连续性与防重复。
+- 交付物：`Composer`、`ModelControl`、新会话/项目控件、附件托盘/卡片/预览/拖放样式与测试；review-b 记录。
+- 验收：桌面 Composer 自然单行 104px 级（24px 圆角/16 12 12 16/36 工具栏/34 可见圆）；移动 22px/16px 输入/44 工具栏/44 命中；新会话项目切换草稿隔离；现有 Composer/SessionModel/Attachment/SendLifecycle/DraftRecovery 测试保持（更新互斥视觉断言）；无横向溢出。
+- 测试：Composer 组件/几何与现有 continuity/model/attachment tests；Mock/Auth 新会话/附件 E2E；Review B 截图。
+- 回滚：单提交 revert 恢复旧 Composer/新会话布局；草稿/偏好不清理。
+- 提交边界：`feat(web): restyle new chat and composer for v3.2.1 (CONV-3)`。
+
+### CONV-4 时间线、执行过程、成果与结算（Review C）
+
+- 状态：`todo`
+- 依赖：CONV-3
+- 目标：TimeLine/TimelineItemView/SettleNotice/MarkdownText/CommandCard/ResultCard/SessionUsageLine/MessageNavigator 迁移到 V3.2.1；保留全部 Turn 分组、计划状态、过程折叠/限高、工具/命令、成果文件/预览/终端、结算与重试、复制/时间、滚动/回到最新/导航条/边缘渐隐。
+- 交付物：上述组件/样式/测试；等价覆盖记录；review-c 记录。
+- 验收：用户浅灰气泡/助手无边框正文/计划步骤列表/过程折叠与限高/成果卡/结算中性危险；既有 Timeline/Continuation/FileResult/Preview/Terminal/SessionUsage 测试语义保持并通过；实际截图对照原型并修正。
+- 测试：Timeline/TimelineContinuation/TimelineItemView/Conversation/FileResult/Preview/Terminal/SessionUsage 组件测试；Mock/Auth conversation/commands 流程。
+- 回滚：单提交 revert 恢复旧时间线视觉；事件/投影不变。
+- 提交边界：`feat(web): migrate conversation timeline and results to v3.2.1 (CONV-4)`。
+
+### CONV-5 待处理问答/审批、会话状态与断线（Review D）
+
+- 状态：`todo`
+- 依赖：CONV-4
+- 目标：PendingQuestion/PendingApproval V3.2.1 卡片与交互；会话头/移动顶栏真实状态；待处理定位/计数；timelineStore 客户端连接状态 + 重连 banner/重试；Review D 实拍修正。
+- 交付物：`PendingApproval`/`PendingQuestion`/`ConversationHeader`/状态辅助/`timelineStore` 连接状态/顶栏组件/测试；review-d 记录。
+- 验收：审批/问答全部失败/过期/多问题/跳过/键盘/焦点语义保持；状态来自真实 turn/pending/connection；WS 普通断开显示重连并可重试、恢复同步不重复；1008 认证失效走既有清理；无假计数/假成功。
+- 测试：Conversation/PendingQuestion/WorkspaceRuntime/timeline store/command tests；Mock/Auth commands/m1 流程；Review D 截图。
+- 回滚：单提交 revert 恢复旧卡片/状态逻辑；connection 状态不持久化。
+- 提交边界：`feat(web): migrate pending interactions and conversation status (CONV-5)`。
+
+### CONV-6 旧入口/选择器清理、E2E 更新与真实业务闭环
+
+- 状态：`todo`
+- 依赖：CONV-5
+- 目标：核对旧工作区入口/旧测试/旧样式残留；更新所有互斥 E2E/单元选择器并记录等价覆盖；新增真实 Server 阶段 3 业务闭环（新会话→发送→审批/问答→停止/重试→成果→跨设置/移动→认证失效/无秘密）；阶段 1/2 功能回归；审阅未迁移资源和窗口不回归。
+- 交付物：选择器/测试/E2E 更新与新增 spec、清理补丁、等价覆盖与秘密扫描记录。
+- 验收：`pnpm check`、Mock/Auth/Prod E2E 通过（偶发如实记录复跑）；无旧 TopBar/旧设置快捷入口残留引用；真实流程无秘密/无越权；未迁移资源面板/窗口/认证/设置保持。
+- 测试：全量三套 E2E + 真实新增 spec + 秘密扫描 + 连续性。
+- 回滚：清理/E2E 更新逐提交可回退（如拆多提交仅任务内收齐）；不清理用户数据。
+- 提交边界：`refactor(web): retire legacy workspace entry points and verify phase 3 flows (CONV-6)`。
+
+### CONV-7 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E）
+
+- 状态：`todo`
+- 依赖：CONV-6
+- 目标：建立 `scripts/visual-stage3.mjs` 并采集生产构建全矩阵（9 视口×主题×状态/抽屉/新会话/对话/审批/提问/过程/成果/停止/断线/错误/长文本/横屏/安全区/系统主题），双哈希稳定、几何/对比度/秘密扫描、冻结原型并排对照；实看并修正；阶段 1/2 代表性回归；全量门禁；回退演练；完成 acceptance/状态；保持 `review` 不自行收口。
+- 交付物：视觉脚本、本地 `.artifacts/visual/156/` 证据、验收/审查记录、状态文档、回退演练记录。
+- 验收：全矩阵稳定/几何对比度失败 0/秘密 0；实际查看并记录修正；三套 E2E 与 `pnpm check`/`pnpm build` 通过并记录；前序回归无意外差异；回退演练通过；范围核查无服务端/契约/依赖/冻结原型改动；未 push/合并/发布。
+- 测试：`node scripts/visual-stage3.mjs`、全部门禁、回归样本、回退演练。
+- 提交边界：`test(web): complete phase 3 conversation workspace acceptance (CONV-7)`；最终状态保持 `review`。

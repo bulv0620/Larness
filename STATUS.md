@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-无。
+- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1 文档完成；进行 CONV-2～CONV-7（工作区外壳/侧栏/抽屉、新会话与 Composer、时间线/成果、待处理/状态/断线、E2E 与视觉验收）。工程完成后保持 `review` 等待独立审查，不自行收口。见 [规格](specs/156-web-conversation-workspace/spec.md) 与 [任务](specs/156-web-conversation-workspace/tasks.md)。
 
 ## 已就绪
 
@@ -14,7 +14,7 @@
 
 [154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-21 由人类负责人确认最终独立审查通过并正式收口：接受设计系统、公共组件与认证页面以及统一文案设计原则；真实设备未验证项按 Q13 保留至发布前补验（见 [acceptance §14](specs/154-web-design-system-auth/acceptance.md#14-阶段-1-最终确认2026-12-21)）。规格状态 `done`；未合入 `main`、未发布。
 
-[155 Web 重构阶段 2：导航体系、管理空间与设置模块](specs/155-web-navigation-settings/spec.md) 于 2026-12-21 经人类负责人确认验收通过，NAV-1～NAV-10 均为 `done`。阶段 3 尚未启动，真机补验范围见 [验收记录](specs/155-web-navigation-settings/acceptance.md)。
+[155 Web 重构阶段 2：导航体系、管理空间与设置模块](specs/155-web-navigation-settings/spec.md) 于 2026-12-21 经人类负责人确认验收通过，NAV-1～NAV-10 均为 `done`，真机补验范围见 [验收记录](specs/155-web-navigation-settings/acceptance.md)。
 
 ## 阻塞与待确认
 

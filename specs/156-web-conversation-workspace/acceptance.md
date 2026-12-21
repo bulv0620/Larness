@@ -1,0 +1,20 @@
+# 156 验收记录 · Web 重构阶段 3（对话工作区）
+
+> 状态：执行中（最终工程完成后保持 `review`，等待独立审查整体验收；不自行正式收口）。
+> 分支 `refactor/web-ui`，基线 `7aa15527`。本文件记录任务进度、验证命令/结果、视觉 Review 修正、前序回归、回退演练、未验证项与验收材料索引。
+
+## 进度
+
+- CONV-1：`done`（2026-12-21，功能审计/规格/计划/任务/视觉验收方案建立；提交 `docs(web): establish phase 3 conversation workspace specification (CONV-1)`）。
+- CONV-2：待执行。
+- CONV-3：待执行。
+- CONV-4：待执行。
+- CONV-5：待执行。
+- CONV-6：待执行。
+- CONV-7：待执行。
+
+## 验收材料
+
+- 规格：[spec.md](spec.md) · 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 审计：[feature-inventory.md](feature-inventory.md) · 视觉：[visual-acceptance.md](visual-acceptance.md)
+- 视觉本地输出：`.artifacts/visual/156/`
+- 审查记录：`review-a.md`、`review-b.md`、`review-c.md`、`review-d.md`、`review-e.md`（按任务追加）
