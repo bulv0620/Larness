@@ -6,13 +6,13 @@
 
 ## 当前进行中
 
-- **154 DS-8 工程验收与收尾调整（`review`，等待阶段 1 最终确认 / Review 4 人工签核）**（分支 `refactor/web-ui`，2026-12-21）：原 DS-8 全量验收后完成独立审查收尾：提交 `52afa37` 修复明确认证失效残留旧工作区（仅正式业务认证/来源失效触发，立即清 CSRF/私有查询/旧认证缓存并重验一次，迟到结果/重复事件/认证流程错误隔离，新增 10 项连续性回归）；文案提交精简认证页与公共组件默认说明并写入统一文案原则（阶段 2–6 适用）；冻结原型未修改。复验：`pnpm check` 通过（Web 113 文件 / 728 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build` 通过、Mock E2E 28/28、Auth E2E 28/28、Prod E2E 首跑与完整复跑均 27/28（既有 `files.spec.ts` 滚动断言偶发超时，单文件复跑 2/2 通过）、双来源 L3+L4 通过；M1–M3 508 状态、DS-7 76 状态、C1 54 状态、geometry/contrast 0 失败、旧页面/旧组件 58 项 0 像素差异、`--self-test` 通过；实际查看 320/390/1440 浅深认证与组件截图；证据与对照见 [acceptance §13](specs/154-web-design-system-auth/acceptance.md#13-2026-12-21-独立审查后收尾调整)。**尚未完成阶段 1 最终确认与人类 Review 4 人工视觉/并排签核，不宣称阶段 1 完成，不进入阶段 2。**
+（无。）
 
 ## 已就绪
 
-[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
+[153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认。
 
-[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-20 由项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`（DS-5 拆分为 DS-5a/DS-5b，采用完整公共组件方案与 Q14/Q15 推荐修正）。DS-8 工程验证与独立审查后收尾调整已完成（状态 `review`，待阶段 1 最终确认与人类 Review 4 人工签核；见 [acceptance §13](specs/154-web-design-system-auth/acceptance.md#13-2026-12-21-独立审查后收尾调整)）。规格保持 `active`；未签核前不宣称人工视觉验收通过、不合并 `main`、不发布、不进入阶段 2。
+[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-21 由人类负责人确认最终独立审查通过并正式收口：接受设计系统、公共组件与认证页面以及统一文案设计原则；真实设备未验证项按 Q13 保留至发布前补验（见 [acceptance §14](specs/154-web-design-system-auth/acceptance.md#14-阶段-1-最终确认2026-12-21)）。规格状态 `done`；未合入 `main`、未发布。阶段 2 已获授权启动。
 
 ## 阻塞与待确认
 
@@ -23,6 +23,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-21 | 154 阶段 1 设计系统、公共组件与认证页面正式收口 | 最终独立审查通过；人类负责人确认阶段 1 收口 | [154](specs/154-web-design-system-auth/acceptance.md#14-阶段-1-最终确认2026-12-21) |
 | 2026-12-21 | 154 DS-7 注册、配对、访问提示与认证异常状态重构 | [154](specs/154-web-design-system-auth/tasks.md) |
 | 2026-12-21 | 154 DS-6 正式登录页面、认证壳及服务异常状态 | [154](specs/154-web-design-system-auth/tasks.md) |
 | 2026-12-20 | 154 DS-5b 图标容器、状态指示、空状态与错误状态组件 | [154](specs/154-web-design-system-auth/tasks.md) |
@@ -32,7 +33,6 @@
 | 2026-12-20 | 154 DS-3a 基础动作、输入、字段、加载与 Kbd 控件 | [154](specs/154-web-design-system-auth/tasks.md) |
 | 2026-12-20 | 154 DS-2 设计变量、主题、字体、间距、圆角、阴影、动效、层级与安全区 | [154](specs/154-web-design-system-auth/tasks.md) |
 | 2026-12-20 | 154 DS-1 审计复核、旧页面/原型基线与视觉脚本骨架 | 业务视觉源码与 `0f6c0d2` 一致（采集 HEAD `6f71609`）；production build 采集 106 张稳定基线（旧页面 42、旧认证/提示 12、旧组件 16、原型 L1/R9 九视口×浅深 36），两次哈希一致；58 项旧页面/组件复拍像素 0 差异；`scripts/visual-auth.mjs` 路径/方法拦截与 `--self-test` 通过；秘密扫描通过 | [154](specs/154-web-design-system-auth/tasks.md#ds-1-审计复核旧页面原型参考基线与视觉脚本骨架) |
-| 2026-12-20 | 153 WC-11b 第三轮完整验收 | `pnpm check`（Web 82 文件 / 619 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build`、Mock E2E 28/28、Auth E2E 27/27、Prod E2E 27/27 通过；新增真实 Server 延迟发送/切换 E2E 2 项；视觉 3 宽度×明暗主题逐像素 0 差异；回退 WC-11a 精确回到 `95a74d3`；第三轮记录已追加并保留前两轮原文；`createSession` 无服务端幂等键边界登记 Q-120 | [153](specs/153-web-shell-continuity/acceptance.md#8-第三轮独立审查纠错验收wc-11) |
 > 更早的收口记录（含 152、151、150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
 
 ## 环境与验证基线

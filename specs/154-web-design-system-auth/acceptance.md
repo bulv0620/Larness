@@ -177,7 +177,7 @@
 | Review 1 | DS-2 token/主题/对比度/旧基线 | 执行者自检；`evidence/review-1.md`、`evidence/review-1/browser-token-report.md` | 自检通过（2026-12-20） |
 | Review 2 | DS-3a/3b/4/5a/5b 公共组件 C1 | 执行者自检；`evidence/review-2.md`、`evidence/review-2/`，最终 C1 重采 `evidence/c1/` | 自检通过（2026-12-20；最终构建重采 54 状态稳定） |
 | Review 3 | DS-6 登录/认证壳/异常/连续性 | 执行者自检；`evidence/review-3.md`、`evidence/review-3/` 72 状态 + 并排图 | 自检通过（2026-12-21） |
-| Review 4 | DS-8 全量设计系统、28 状态、双来源/RP/撤销、连续性、视觉矩阵、人工签核 | 待人类审核人签核；工程证据见本文件与 `evidence/` | **待签核（Pending）**：审核人：________；日期：________；结论：________。人类签核前不宣称人工视觉验收通过，不将 DS-8 标为 done，不开始阶段 2。 |
+| Review 4 | DS-8 全量设计系统、28 状态、双来源/RP/撤销、连续性、视觉矩阵、人工签核 | 人类负责人确认（2026-12-21）；工程证据见本文件与 `evidence/` | **已确认**：人类负责人确认阶段 1 最终独立审查通过，接受设计系统、公共组件与认证页面及统一文案设计原则；真实设备未验证项按 Q13 保留至发布前补验；允许进入阶段 2。 |
 
 ## 11. 回退演练与最终范围核对
 
@@ -188,7 +188,7 @@
 ## 12. DS-8 工程结论
 
 - 工程验证范围（门禁、构建、三套 E2E、真实 Server 布局与认证、L3+L4 双来源/撤销、M1–M3 508 状态、C1 54 状态、M3 6 状态、geometry/contrast 报告、旧基线 0 像素、秘密扫描、回退演练）全部完成并通过。
-- 阶段 1 状态：规格仍为 `active`；DS-1～DS-7 `done`，DS-8 为 `review`（工程验证完成，**等待人类 Review 4 人工视觉/并排签核**）。在签核前不得宣称人工视觉验收通过、不得合入 `main`、不得发布、不得进入阶段 2。
+- 阶段 1 状态：规格已转 `done`；DS-1～DS-8 均为 `done`（DS-8 工程验证完成并由人类负责人于 2026-12-21 最终确认，接受设计系统与认证页面、统一文案设计原则与真实设备未验证项保留至发布前补验）。阶段 1 正式收口，允许进入阶段 2；未合入 `main`、未发布。
 - 可复现命令：`pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`、`pnpm test:e2e:prod`；视觉：`node scripts/visual-auth.mjs --review-final`、`--capture-showcase --round c1 --sections structure,actions,inputs,selection,feedback,status,overlay-dialog,overlay-confirm,overlay-sheet`、`--capture-showcase --round m3 --sections auth-m3`、`--compare-baseline`、`node scripts/build-geometry-report.mjs`；真实双来源：`pnpm --filter @larness/server exec tsx ../../scripts/verify-dual-source.ts`。
 
 ## 13. 2026-12-21 独立审查后收尾调整

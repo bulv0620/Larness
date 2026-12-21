@@ -1493,11 +1493,11 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | WC-11a | 异步发送与草稿生命周期一致性 | WC-10 | `done` |
 | WC-11b | 第三轮完整验收 | WC-11a | `done` |
 
-## 154 Web 重构阶段 1 · 设计系统、公共组件与认证页面（active）
+## 154 Web 重构阶段 1 · 设计系统、公共组件与认证页面（done）
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](154-web-design-system-auth/spec.md) · [计划](154-web-design-system-auth/plan.md) · [任务卡](154-web-design-system-auth/tasks.md) · [组件审计](154-web-design-system-auth/component-inventory.md) · [变量映射](154-web-design-system-auth/token-mapping.md) · [视觉验收](154-web-design-system-auth/visual-acceptance.md)
 
-2026-12-20 项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`。按下表依次执行，每项验收通过后单独提交；Review 1–3 自检通过后继续，Review 4 集中人工签核。2026-12-21 DS-8 工程验证完成（见 [acceptance](154-web-design-system-auth/acceptance.md)），随后按独立审查完成明确认证失效修复与统一文案精简收尾（提交 `52afa37` + 文案/规范/证据提交；见 [acceptance §13](154-web-design-system-auth/acceptance.md#13-2026-12-21-独立审查后收尾调整)），状态仍 `review`，等待阶段 1 最终确认与人类 Review 4 人工签核；未签核前不合入 `main`/不发布/不进入阶段 2。
+2026-12-20 项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`。按下表依次执行，每项验收通过后单独提交；Review 1–3 自检通过后继续，Review 4 集中人工签核。2026-12-21 DS-8 工程验证完成（见 [acceptance](154-web-design-system-auth/acceptance.md)），随后按独立审查完成明确认证失效修复与统一文案精简收尾（提交 `52afa37` + 文案/规范/证据提交；见 [acceptance §13](154-web-design-system-auth/acceptance.md#13-2026-12-21-独立审查后收尾调整)）。2026-12-21 人类负责人确认阶段 1 最终独立审查通过，接受设计系统、认证页面与统一文案原则，真实设备未验证项保留至发布前补验；阶段 1 正式收口（见 [acceptance §14](154-web-design-system-auth/acceptance.md#14-阶段-1-最终确认2026-12-21)）。
 
 | ID | 任务 | 技术依赖 | 状态 | 预计粒度 |
 |---|---|---|---|---:|
