@@ -45,7 +45,7 @@ export function BottomSheet({
           }}
           className={cn(
             "fixed inset-x-0 bottom-0 z-[301] mx-auto flex max-h-[86%] w-full max-w-[520px] flex-col overflow-y-auto rounded-t-ds-sheet-mobile rounded-b-none bg-ds-content px-4 pb-[calc(var(--ds-safe-bottom)+16px)] pt-2 font-ds text-ds-ink shadow-ds-float outline-none",
-            "md:inset-0 md:m-auto md:h-fit md:max-h-[min(82vh,720px)] md:max-w-[440px] md:rounded-ds-dialog md:px-5 md:pb-5 md:pt-[18px]",
+            "min-[900px]:inset-0 min-[900px]:m-auto min-[900px]:h-fit min-[900px]:max-h-[min(82vh,720px)] min-[900px]:max-w-[440px] min-[900px]:rounded-ds-dialog min-[900px]:px-5 min-[900px]:pb-5 min-[900px]:pt-[18px]",
             contentClassName,
             className,
           )}
@@ -53,10 +53,10 @@ export function BottomSheet({
           <span
             data-bottom-sheet-grabber="true"
             aria-hidden="true"
-            className="mx-auto mb-2.5 block h-1 w-9 shrink-0 rounded-full bg-ds-border-strong md:hidden"
+            className="mx-auto mb-2.5 block h-1 w-9 shrink-0 rounded-full bg-ds-border-strong min-[900px]:hidden"
           />
-          <div className="mb-1 flex min-h-10 shrink-0 items-center justify-between gap-3 md:mb-2 md:min-h-8">
-            <DialogPrimitive.Title className="min-w-0 flex-1 font-ds text-[17px] leading-[22px] font-semibold tracking-[-0.015em] text-ds-ink md:leading-[23px]">
+          <div className="mb-1 flex min-h-10 shrink-0 items-center justify-between gap-3 min-[900px]:mb-2 min-[900px]:min-h-8">
+            <DialogPrimitive.Title className="min-w-0 flex-1 font-ds text-[17px] leading-[22px] font-semibold tracking-[-0.015em] text-ds-ink min-[900px]:leading-[23px]">
               {title}
             </DialogPrimitive.Title>
             <DialogPrimitive.Close asChild>
@@ -70,7 +70,7 @@ export function BottomSheet({
             </DialogPrimitive.Close>
           </div>
           {description ? (
-            <DialogPrimitive.Description className="px-1 pb-3.5 pt-0.5 font-ds text-[14px] leading-[21px] text-ds-ink-2 md:px-0 md:pb-3 md:text-[13px] md:leading-[19px]">
+            <DialogPrimitive.Description className="px-1 pb-3.5 pt-0.5 font-ds text-[14px] leading-[21px] text-ds-ink-2 min-[900px]:px-0 min-[900px]:pb-3 min-[900px]:text-[13px] min-[900px]:leading-[19px]">
               {description}
             </DialogPrimitive.Description>
           ) : null}

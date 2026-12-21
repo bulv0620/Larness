@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [导航映射](navigation-mapping.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：**`ready`**（2026-12-21 人类负责人授权完整阶段连续执行；执行者内部审查后可直接实施，不逐项等待确认）。每个任务独立验证/提交；Review A–C 为执行者自检并实际查看截图，Review D 汇总最终人工验收材料。
+> 状态：**`review`**（2026-12-21 人类负责人授权完整阶段连续执行；NAV-1～NAV-9 已 `done`，NAV-10 工程验收与 Review D 执行者自检完成，保持 `review` 等待人类负责人最终签核）。每个任务独立验证/提交；Review A–C 为执行者自检并实际查看截图，Review D 汇总最终人工验收材料。
 
 ## 状态总表
 
@@ -19,7 +19,7 @@
 | NAV-7 | 联网搜索设置 | NAV-6c | `done` |
 | NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `done` |
 | NAV-9 | 旧入口接管、清理与生命周期回归 | NAV-8 | `done` |
-| NAV-10 | 全量工程/真实业务/视觉验收与最终材料（Review D） | NAV-9 | `todo` |
+| NAV-10 | 全量工程/真实业务/视觉验收与最终材料（Review D） | NAV-9 | `review` |
 
 ## 任务卡
 
@@ -148,8 +148,11 @@
 
 ### NAV-10 全量工程/真实业务/视觉验收与最终材料（Review D）
 
-- **状态**：`todo`
+- **状态**：`review`（2026-12-21，工程验收完成，等待人类负责人签核）
 - **目标**：完整阶段 2 验收：视口×主题矩阵（320/375/390/430/768/1024/1280/1440/1920，899↔900 外层与容器）、状态矩阵（列表/详情/添加/编辑/替换凭据/删除确认/联网/记忆/登录/关于/空/加载/错误/确认）、深浅/系统主题、横屏短视口/软键盘模拟/安全区模拟；冻结原型并排对照；Review A–D 汇总；全量自动化/构建/E2E 复跑；回退演练；秘密扫描；最终 acceptance 文档与证据索引；任务状态保持 review 等待人工签核。
 - **交付物**：`scripts/visual-stage2.mjs`（或等价 Playwright 脚本）与 `specs/155-web-navigation-settings/evidence/` 截图/manifest/geometry/对照；`acceptance.md` 最终验收材料（命令/通过数/证据/原型对照/功能矩阵/连续性/风险/未验证项/阶段 3 条件）；tasks/ROADMAP/STATUS 快照；回退演练记录。
 - **验收/测试**：所有阶段任务 done；`pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`、`pnpm test:e2e:prod` 实际运行并记录（失败/复跑/偶发如实）；视觉脚本两次哈希稳定、几何断言与对比度检查；实际打开查看关键截图；真实业务闭环证据；无越界修改/冻结原型未改/main 未合/push 未做/未发布；人工签核状态保持待确认。
 - **提交边界**：`test(web): complete phase 2 visual and business acceptance (NAV-10)`；仅验收材料/证据/必要测试修正/状态文档，不新增功能。
+
+
+**NAV-10 执行记录（2026-12-21，工程验收完成；状态 `review`，待人类签核）**：新增 `scripts/visual-stage2.mjs`（production build + 隔离真实 `e2e-server`/虚拟认证器；固定环境、双 SHA-256 采集、DOM 几何断言、alpha 合成对比度检查、并排拼图、秘密扫描；`--skip-build`/`--only`/`--scan-only`），在 `pnpm build` 后采集 313 状态：正式 9 视口×10 关键页面×深浅 180、工作区/抽屉 18、系统主题 8、外层 899↔900 与容器 1131↔1132 断点 8、横屏/短视口/软键盘/安全区 16、空/加载/错误/长文本/停用/缺失等 40、弹层与操作 43；313/313 两次哈希一致，0 几何失败，80/80 对比度检查通过（含安全区、弹层滚动、工作区隐藏属性），全量 evidence 10 文本/365 PNG 秘密扫描 0 命中。实际查看关键截图、7 组冻结原型并排图（`evidence/review-d/prototype-side-by-side/`）与修正复验；Review D 发现并修正 4 项：① `BottomSheet` 默认 `md:`（768px）提前切换居中弹窗 → 统一 `min-[900px]:` 并更新测试（768/844/899 恢复底部 26px 圆角 sheet+grabber）；② `PageHeader`/`CompactNavigation` 320px 固定列导致紧凑标题截断（84–99 > 52）→ 改 `grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)]`+`whitespace-nowrap` 并补断言；③ `AddConnectionPage` 端点/窗口/名称/API Key/工作空间字段补 `invalid` 并在测试断言；④ `Input`/`Textarea`/`FormSelect` 无效态 hover 被蓝色覆盖 → 补 `hover:border-ds-danger` 并更新测试。视觉采集稳定性修正：等待工作区 reconcile 后草稿、增加 loading/testing 延迟、稳定截图禁用动画/过渡、弹层溢出须可滚动、动态实体 ID 脱敏。最终门禁：`pnpm check` 退出码 0（Web 122 文件/798 项；Agent 8 文件/80+1 跳过；Server 229 文件/1383+15 跳过）；`pnpm build` 通过；`pnpm test:e2e` 28/28；`pnpm test:e2e:auth` 34/34；`pnpm test:e2e:prod` 首两跑 33/34（既有 `e2e-auth/files.spec.ts:115` 目录滚动时序偶发，非设置路径；auth dev 同用例通过），整包复跑 34/34。回退演练在隔离 worktree 逆序 revert 12 个阶段提交，逐步树等于父提交、最终等于阶段 1 收口 `32e0701`、无后端/契约/依赖/原型差异、主工作区未动并记录于 `acceptance.md`；`apps/server`/`packages/shared`/数据库/契约/依赖/冻结原型未改；未合并 `main`/未 push/未改版本/未打 tag/未发布；真实设备/软键盘/系统返回手势按 Q13 留发布前补验。证据索引与 18 场景覆盖见 `acceptance.md` 与 `evidence/review-d.md`。

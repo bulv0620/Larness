@@ -321,6 +321,8 @@ describe("AddConnectionPage", () => {
     await user.click(screen.getByRole("button", { name: "保存连接" }));
     expect(screen.getByText("请输入 API Key")).toBeVisible();
     expect(screen.getByLabelText("API Key")).toHaveFocus();
+    expect(screen.getByLabelText("API Key")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("API Key").className).toContain("border-ds-danger");
     expect(api.createCredential).not.toHaveBeenCalled();
 
     await user.clear(screen.getByLabelText("连接名称"));
@@ -400,6 +402,7 @@ describe("AddConnectionPage", () => {
     expect(screen.getByLabelText("工作空间 ID")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "保存连接" }));
     expect(await screen.findByText("请输入工作空间 ID")).toBeVisible();
+    expect(screen.getByLabelText("工作空间 ID")).toHaveAttribute("aria-invalid", "true");
     expect(api.createCredential).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText("工作空间 ID"), "ws-123");

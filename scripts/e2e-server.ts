@@ -420,7 +420,7 @@ const catalogFetcher = async () => ({
 /** Each Playwright test pairs a fresh browser; keep pairing limits out of the fixture. */
 class E2eRateLimiter extends RateLimiter {
   override consume(key: string, limit: number, windowMs: number, now = Date.now()) {
-    return super.consume(key, Math.max(limit, 10_000), windowMs, now);
+    return super.consume(key, Math.max(limit, 100_000), windowMs, now);
   }
 }
 

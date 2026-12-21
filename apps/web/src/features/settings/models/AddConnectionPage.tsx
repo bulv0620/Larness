@@ -317,6 +317,7 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
               id="add-connection-workspace"
               value={workspaceId}
               aria-label="工作空间 ID"
+              invalid={errors.workspaceId !== undefined}
               onChange={(event) => {
                 setWorkspaceId(event.target.value);
                 clearError("workspaceId");
@@ -340,6 +341,7 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
                 aria-label="端点 URL"
                 placeholder="https://api.example.com/v1"
                 value={compatEndpoint}
+                invalid={errors.endpoint !== undefined}
                 onChange={(event) => {
                   setCompatEndpoint(event.target.value);
                   clearError("endpoint");
@@ -362,6 +364,7 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
                 aria-label="上下文窗口（K）"
                 inputMode="numeric"
                 value={compatWindowK}
+                invalid={errors.window !== undefined}
                 onChange={(event) => {
                   setCompatWindowK(event.target.value);
                   clearError("window");
@@ -378,6 +381,7 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
             id="add-connection-name"
             aria-label="连接名称"
             value={label}
+            invalid={errors.label !== undefined}
             onChange={(event) => {
               setLabel(event.target.value);
               clearError("label");
@@ -394,6 +398,7 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
             aria-label="API Key"
             type="password"
             value={apiKey}
+            invalid={errors.apiKey !== undefined}
             onChange={(event) => {
               setApiKey(event.target.value);
               clearError("apiKey");

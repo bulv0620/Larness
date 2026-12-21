@@ -55,6 +55,7 @@ describe("FormSelect (unique Select)", () => {
     trigger = screen.getByRole("button", { name: "模型" });
     expect(trigger).toHaveAttribute("aria-invalid", "true");
     expect(trigger.className).toContain("border-ds-danger");
+    expect(trigger.className).toContain("hover:border-ds-danger");
 
     await user.click(trigger);
     const options = await screen.findAllByRole("menuitemradio");

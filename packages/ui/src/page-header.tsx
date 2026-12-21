@@ -54,7 +54,8 @@ export function PageHeader({
 }: PageHeaderProps) {
   const Heading = (level === 1 ? "h1" : level === 2 ? "h2" : "h3") as "h1" | "h2" | "h3";
   const titlePrimaryClasses = "min-w-0 flex-1 ds-page-title-primary ds-wrap-balance text-ds-ink";
-  const compactHeadingBase = "min-w-0 truncate text-center font-ds font-semibold text-ds-ink";
+  const compactHeadingBase =
+    "min-w-0 whitespace-nowrap text-center font-ds font-semibold text-ds-ink";
 
   return (
     <div className={cn("font-ds text-ds-ink", className)}>
@@ -74,7 +75,7 @@ export function PageHeader({
         <>
           <div
             className={cn(
-              "grid h-[52px] grid-cols-[108px_minmax(0,1fr)_108px] items-center px-2.5 min-[900px]:flex min-[900px]:h-auto min-[900px]:min-h-11 min-[900px]:gap-3 min-[900px]:px-0",
+              "grid h-[52px] grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center px-2.5 min-[900px]:flex min-[900px]:h-auto min-[900px]:min-h-11 min-[900px]:gap-3 min-[900px]:px-0",
               variant === "detail" ? "mb-2 min-[900px]:mb-[18px]" : "mb-2 min-[900px]:mb-6",
             )}
           >

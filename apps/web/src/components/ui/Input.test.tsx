@@ -33,6 +33,7 @@ describe("Input", () => {
     rerender(<Input appearance="v321" aria-label="项目名称" invalid />);
     expect(screen.getByLabelText("项目名称")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("项目名称").className).toContain("border-ds-danger");
+    expect(screen.getByLabelText("项目名称").className).toContain("hover:border-ds-danger");
 
     rerender(<Input appearance="v321" aria-label="项目名称" aria-invalid="true" />);
     expect(screen.getByLabelText("项目名称")).toHaveAttribute("aria-invalid", "true");
@@ -53,5 +54,6 @@ describe("Input", () => {
     rerender(<Textarea appearance="v321" aria-label="说明" invalid />);
     expect(screen.getByLabelText("说明")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("说明").className).toContain("border-ds-danger");
+    expect(screen.getByLabelText("说明").className).toContain("hover:border-ds-danger");
   });
 });

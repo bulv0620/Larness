@@ -22,7 +22,7 @@ export function CompactNavigation({ title, back, actions, className }: CompactNa
   return (
     <div
       className={cn(
-        "grid h-[52px] grid-cols-[108px_minmax(0,1fr)_108px] items-center px-2.5 font-ds text-ds-ink",
+        "grid h-[52px] grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center px-2.5 font-ds text-ds-ink",
         className,
       )}
     >
@@ -47,7 +47,7 @@ export function CompactNavigation({ title, back, actions, className }: CompactNa
           </button>
         )}
       </div>
-      <h1 className="min-w-0 truncate text-center font-ds text-[17px] leading-[22px] font-semibold tracking-[-0.012em] text-ds-ink">
+      <h1 className="min-w-0 whitespace-nowrap text-center font-ds text-[17px] leading-[22px] font-semibold tracking-[-0.012em] text-ds-ink">
         {title}
       </h1>
       <div className="flex min-w-11 shrink-0 items-center justify-end gap-2 justify-self-end">

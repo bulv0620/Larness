@@ -15,10 +15,12 @@ describe("CompactNavigation", () => {
       />,
     );
     const nav = screen.getByRole("heading", { level: 1, name: "连接详情" }).parentElement;
-    expect(nav?.className).toContain("grid-cols-[108px_minmax(0,1fr)_108px]");
+    expect(nav?.className).toContain("grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)]");
     expect(nav?.className).toContain("h-[52px]");
     expect(screen.getByRole("heading", { level: 1 }).className).toContain("text-center");
     expect(screen.getByRole("heading", { level: 1 }).className).toContain("text-[17px]");
+    expect(screen.getByRole("heading", { level: 1 }).className).toContain("whitespace-nowrap");
+    expect(screen.getByRole("heading", { level: 1 }).className).not.toContain("truncate");
     const back = screen.getByRole("button", { name: "模型与凭据" });
     expect(back.className).toContain("min-h-11");
     expect(back.className).toContain("min-w-11");

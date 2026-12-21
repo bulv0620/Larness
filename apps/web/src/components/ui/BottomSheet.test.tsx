@@ -18,8 +18,8 @@ describe("BottomSheet", () => {
     expect(dialog.className).toContain("max-h-[86%]");
     expect(dialog.className).toContain("rounded-t-ds-sheet-mobile");
     expect(dialog.className).toContain("pb-[calc(var(--ds-safe-bottom)+16px)]");
-    expect(dialog.className).toContain("md:rounded-ds-dialog");
-    expect(dialog.className).toContain("md:max-w-[440px]");
+    expect(dialog.className).toContain("min-[900px]:rounded-ds-dialog");
+    expect(dialog.className).toContain("min-[900px]:max-w-[440px]");
     expect(dialog.className).toContain("overflow-y-auto");
     expect(dialog.className).toContain("z-[301]");
     expect(dialog.className).not.toContain("dark:");
@@ -30,7 +30,7 @@ describe("BottomSheet", () => {
     expect(grabber).toHaveAttribute("aria-hidden", "true");
     expect(grabber?.className).toContain("h-1");
     expect(grabber?.className).toContain("w-9");
-    expect(grabber?.className).toContain("md:hidden");
+    expect(grabber?.className).toContain("min-[900px]:hidden");
 
     expect(screen.getByRole("heading", { name: "选择主题" }).className).toContain("text-[17px]");
     expect(screen.getByText("选择外观模式")).toBeInTheDocument();

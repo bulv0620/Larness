@@ -50,7 +50,7 @@ describe("PageHeader", () => {
     expect(linkLabel).toHaveClass("whitespace-nowrap");
     expect(linkLabel).not.toHaveClass("truncate");
     expect(link.parentElement?.parentElement?.className).toContain(
-      "grid-cols-[108px_minmax(0,1fr)_108px]",
+      "grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)]",
     );
     expect(link.parentElement?.className).not.toContain("min-[900px]:hidden");
 
@@ -64,6 +64,8 @@ describe("PageHeader", () => {
     const responsive = screen.getByRole("heading", { level: 1, name: "模型与凭据" });
     expect(responsive.className).toContain("min-[900px]:text-[26px]");
     expect(responsive.className).toContain("min-[900px]:leading-[32px]");
+    expect(responsive.className).toContain("whitespace-nowrap");
+    expect(responsive.className).not.toContain("truncate");
     expect(screen.getByRole("button", { name: "设置" }).parentElement?.className).toContain(
       "min-[900px]:hidden",
     );

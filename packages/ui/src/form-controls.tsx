@@ -45,7 +45,7 @@ export function Input({
             ? [
                 v321FieldStyle,
                 "min-h-[46px]",
-                invalid && "border-ds-danger focus-visible:border-ds-danger",
+                invalid && "border-ds-danger hover:border-ds-danger focus-visible:border-ds-danger",
               ]
             : v321BareStyle,
           className,
@@ -86,7 +86,7 @@ export function Textarea({
             ? [
                 v321FieldStyle,
                 "min-h-[92px] resize-y",
-                invalid && "border-ds-danger focus-visible:border-ds-danger",
+                invalid && "border-ds-danger hover:border-ds-danger focus-visible:border-ds-danger",
               ]
             : v321BareStyle,
           className,
@@ -253,7 +253,7 @@ export function FormSelect<Value extends string>({
                 "hover:border-ds-focus focus-visible:border-ds-focus focus-visible:shadow-[0_0_0_3px_var(--ds-focus-halo)] ds-focus-ring",
                 "disabled:cursor-not-allowed disabled:border-ds-control disabled:bg-ds-secondary disabled:text-ds-disabled",
                 size === "sm" ? "min-h-9" : "min-h-[46px]",
-                invalid && "border-ds-danger",
+                invalid && "border-ds-danger hover:border-ds-danger",
                 className,
               )
             : cn(
