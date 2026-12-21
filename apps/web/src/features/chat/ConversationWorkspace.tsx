@@ -15,7 +15,7 @@ import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { pendingApprovals } from "@/lib/pendingApprovals";
 import { pendingInputRequests } from "@/lib/pendingInputRequests";
-import { useSnapshot } from "@/lib/queries";
+import { useSessionDetail, useSnapshot } from "@/lib/queries";
 import { archiveSession } from "@/lib/workspaceApi";
 import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
 import { useLocalSessionsStore } from "@/stores/localSessionsStore";
@@ -34,7 +34,14 @@ import { useConversationFileDrop } from "./useConversationFileDrop";
 const EMPTY_TIMELINE_ITEMS: import("@larness/shared").TimelineItem[] = [];
 
 export function ConversationWorkspace() {
-  const { data } = useSnapshot();
+  const snapshot = useSnapshot();
+  const { data } = snapshot;
+  const workspaceStatus = snapshot.status ?? "ready";
+  const workspaceReady = workspaceStatus === "ready";
+  const workspaceLoading = workspaceStatus === "loading";
+  const workspaceError = workspaceStatus === "error";
+  const workspaceRefreshError = workspaceReady && snapshot.isRefetchError === true;
+  const refetchWorkspace = snapshot.refetch;
   const { sessionId, resourceCollapsed, toggleResource, setMobileSidebar, draftSession } =
     useNavigationStore();
   const extra = useLocalSessionsStore((state) => state.extra);
@@ -51,6 +58,7 @@ export function ConversationWorkspace() {
     sessionId.startsWith("draft_") ||
     sessionId.startsWith("ses_local_") ||
     draftSession?.id === sessionId;
+  const sessionDetail = useSessionDetail(draftLike ? null : sessionId || null);
   const centered = emptyTimeline && draftLike;
   const timelineItems = useTimelineStore((state) =>
     state.sessionId === sessionId ? state.items : EMPTY_TIMELINE_ITEMS,
@@ -123,6 +131,17 @@ export function ConversationWorkspace() {
   const session = [...(USE_MOCKS ? extra : []), ...data.sessions].find(
     (item) => item.id === sessionId,
   );
+  const resolvedTitle =
+    session?.title ?? (sessionDetail?.id === sessionId ? sessionDetail.title : null);
+  const fallbackTitle =
+    draftLike || !sessionId
+      ? "新会话"
+      : workspaceLoading
+        ? "正在加载会话…"
+        : workspaceError
+          ? "会话信息加载失败"
+          : "会话不可用";
+  const headerTitle = resolvedTitle ?? fallbackTitle;
   const archive = async () => {
     if (!session || USE_MOCKS) return;
     try {
@@ -136,7 +155,7 @@ export function ConversationWorkspace() {
       );
     }
   };
-  const hasSessionActions = session !== undefined;
+  const hasSessionActions = workspaceReady && session !== undefined;
   const renderSessionMenu = () => (
     <>
       <DropdownMenuItem disabled={!session} onSelect={() => setRenameOpen(true)}>
@@ -166,7 +185,7 @@ export function ConversationWorkspace() {
       <header className={cn("ws321-conv-head hidden md:flex", centered && "is-hidden")}>
         <div className="ws321-conv-head-inner">
           <div className="ws321-conv-title">
-            <h1>{session?.title ?? "新会话"}</h1>
+            <h1>{headerTitle}</h1>
             <p className="ws321-conv-status">
               <span aria-hidden="true" className="ws321-status-dot" data-tone={status.tone} />
               <span>Larness · {statusText}</span>
@@ -216,7 +235,7 @@ export function ConversationWorkspace() {
             </button>
           </div>
           <div className="ws321-mtopbar-title">
-            <h1>{centered ? "新对话" : (session?.title ?? "新对话")}</h1>
+            <h1>{centered ? "新对话" : headerTitle}</h1>
             {centered ? null : (
               <p className="ws321-mtopbar-status">
                 <span aria-hidden="true" className="ws321-status-dot" data-tone={status.tone} />
@@ -258,6 +277,25 @@ export function ConversationWorkspace() {
             重试
           </button>
         </div>
+      ) : null}
+      {workspaceError ? (
+        <section role="alert" data-testid="workspace-load-error" className="ws321-workspace-error">
+          <span>项目与会话加载失败，请稍后重试。</span>
+          <button type="button" onClick={() => void refetchWorkspace?.()}>
+            重试加载
+          </button>
+        </section>
+      ) : workspaceRefreshError ? (
+        <section
+          role="status"
+          data-testid="workspace-refresh-error"
+          className="ws321-workspace-error is-warning"
+        >
+          <span>工作区刷新失败，正在显示上次加载的数据。</span>
+          <button type="button" onClick={() => void refetchWorkspace?.()}>
+            重试刷新
+          </button>
+        </section>
       ) : null}
       {centered ? (
         <div className="ws321-conv-float-actions hidden md:flex">

@@ -1705,13 +1705,19 @@
   flex-direction: column;
   flex: 0 1 auto;
   min-height: 0;
-  max-height: min(70%, 520px);
+  max-height: min(78%, 600px, calc(100% - 54px - 24px));
   padding: 4px calc(14px + var(--ds-safe-right)) calc(14px + var(--ds-safe-bottom))
     calc(14px + var(--ds-safe-left));
   background: color-mix(in srgb, var(--ds-bg-content) 86%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(1.1);
   backdrop-filter: blur(18px) saturate(1.1);
   box-shadow: 0 -1px 0 var(--ds-divider);
+}
+
+@media (max-width: 767px) {
+  .ws321-dock.is-bottom {
+    max-height: min(78%, 600px, calc(100% - 52px - var(--ds-safe-top) - 24px));
+  }
 }
 
 @media (min-width: 768px) {
@@ -1731,8 +1737,11 @@
   overflow: hidden;
 }
 
-.ws321-dock-inner > [data-window-dock] {
-  flex: none;
+.ws321-dock-inner > [data-window-dock],
+.ws321-dock-inner > [data-resource-dock] {
+  flex: 0 100 auto;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .ws321-dock-inner > [data-composer-motion] {
@@ -2700,7 +2709,7 @@
 
 .ws321-dock-inner > .ws321-pending-zone {
   flex: 0 1 auto;
-  min-height: 0;
+  min-height: 44px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -2796,11 +2805,25 @@
 
 /* ----------------------- Touch targets (mobile/touch) -------------------- */
 
-@media (pointer: coarse) and (max-width: 899px) {
+@media (pointer: coarse) {
   .ws321-comp-btn,
   .ws321-comp-action,
   .ws321-comp-model-wrap {
     min-height: 44px;
+  }
+
+  .ws321-comp-plus,
+  .ws321-comp-icon-btn {
+    width: 44px;
+  }
+
+  .ws321-comp-action {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ws321-comp-policy {
+    min-width: 44px;
   }
 
   .ws321-result-card,
@@ -2865,5 +2888,135 @@
 
   .ws321-row {
     min-height: 44px;
+  }
+}
+
+/* Short-viewport allocation: keep the timeline visible, cap the growing
+   input so long drafts scroll internally, and let the resource dock yield
+   space before the pending card and composer actions. */
+@media (max-height: 520px) {
+  .ws321-dock.is-bottom {
+    max-height: min(78%, 600px, calc(100% - 54px - 8px));
+    padding-top: 2px;
+    padding-bottom: calc(4px + var(--ds-safe-bottom));
+  }
+
+  .ws321-dock.is-bottom .ws321-composer {
+    gap: 3px;
+    padding: 4px 8px 3px;
+  }
+
+  .ws321-composer-input {
+    max-height: 52px;
+  }
+
+  .ws321-reconnect-banner {
+    top: 4px;
+    min-height: 44px;
+    padding: 4px 8px 4px 10px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 767px) and (max-height: 520px) {
+  .ws321-dock.is-bottom {
+    max-height: min(78%, 600px, calc(100% - 52px - var(--ds-safe-top) - 8px));
+  }
+
+  .ws321-reconnect-banner {
+    top: calc(var(--ds-safe-top) + 4px);
+  }
+}
+
+@media (max-height: 390px) {
+  .ws321-composer-input {
+    max-height: 26px;
+  }
+}
+
+/* Workspace snapshot error / refresh state */
+.ws321-workspace-error {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 10px calc(12px + var(--ds-safe-right)) 0 calc(12px + var(--ds-safe-left));
+  padding: 9px 12px;
+  border: 1px solid var(--ds-danger-border);
+  border-radius: 14px;
+  background: var(--ds-danger-surface);
+  color: var(--ds-text-primary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.ws321-workspace-error.is-warning {
+  border-color: var(--ds-divider);
+  background: var(--ds-warning-soft);
+}
+
+@media (max-width: 767px) {
+  .ws321-workspace-error {
+    margin-top: calc(60px + var(--ds-safe-top));
+  }
+}
+
+.ws321-workspace-error > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ws321-workspace-error > button,
+.ws321-empty-card > button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ds-divider);
+  border-radius: 10px;
+  background: var(--ds-bg-content);
+  color: var(--ds-text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ws321-empty-card > button {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.ws321-new:disabled,
+.ws321-rail-new:disabled,
+.ws321-label-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.ws321-composer-warning + .ws321-composer-warning {
+  margin-top: -2px;
+}
+
+@media (pointer: coarse) {
+  .ws321-settle-retry {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ws321-preview-tab,
+  .ws321-preview-download {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .ws321-preview-close {
+    width: 44px;
+    height: 44px;
   }
 }

@@ -61,8 +61,10 @@ async function loadWorkspace(): Promise<GatewaySnapshot> {
   };
 }
 
+export type SnapshotStatus = "loading" | "error" | "ready";
+
 export function useSnapshot() {
-  const query = useQuery({
+  const query = useQuery<GatewaySnapshot>({
     queryKey: ["workspace"],
     queryFn: loadWorkspace,
     enabled: !USE_MOCKS,
@@ -70,12 +72,48 @@ export function useSnapshot() {
     refetchInterval: 10_000,
   });
 
-  const data = USE_MOCKS ? snapshot : (query.data ?? EMPTY_SNAPSHOT);
+  if (USE_MOCKS) {
+    return {
+      ...query,
+      data: snapshot,
+      status: "ready" as SnapshotStatus,
+      hasData: true,
+      isPending: false,
+      isError: false,
+      isRefetchError: false,
+      error: null,
+    };
+  }
 
+  const hasData = query.data !== undefined;
+  const status: SnapshotStatus = hasData ? "ready" : query.isError ? "error" : "loading";
   return {
     ...query,
-    data,
-    isPending: USE_MOCKS ? false : query.isPending,
+    data: query.data ?? EMPTY_SNAPSHOT,
+    status,
+    hasData,
+    isPending: !hasData && query.isPending,
+    isError: !hasData && query.isError,
+    isRefetchError: hasData && query.isRefetchError,
+  };
+}
+
+export type SnapshotResult = ReturnType<typeof useSnapshot>;
+
+/** Normalized view state for callers that may receive a partial test mock. */
+export function snapshotView(snapshot: {
+  status?: SnapshotStatus;
+  isRefetchError?: boolean;
+  refetch?: () => unknown;
+}) {
+  const status: SnapshotStatus = snapshot.status ?? "ready";
+  return {
+    status,
+    loading: status === "loading",
+    error: status === "error",
+    ready: status === "ready",
+    refreshError: status === "ready" && snapshot.isRefetchError === true,
+    refetch: snapshot.refetch,
   };
 }
 

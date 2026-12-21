@@ -42,7 +42,11 @@ function ApprovalPanel({
   navigate: (offset: number) => void;
 }) {
   const resolve = useTimelineStore((state) => state.resolveApproval);
-  const { data } = useSnapshot();
+  const connection = useTimelineStore((state) => state.connection);
+  const snapshot = useSnapshot();
+  const { data } = snapshot;
+  const workspaceStatus = snapshot.status ?? "ready";
+  const syncing = connection !== "connected";
   const projectId = useNavigationStore((state) => state.projectId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +57,7 @@ function ApprovalPanel({
   }, []);
   const expired = item.expiresAt !== undefined && now >= item.expiresAt;
   const decide = async (decision: "approve" | "reject") => {
-    if (busy || expired) return;
+    if (busy || expired || syncing) return;
     setBusy(true);
     setError(null);
     try {
@@ -98,6 +102,10 @@ function ApprovalPanel({
         <p role="status" className="ws321-pending-status">
           审批已过期，等待任务更新。
         </p>
+      ) : syncing ? (
+        <p role="status" className="ws321-pending-status">
+          正在同步最新状态，暂不能提交审批。
+        </p>
       ) : null}
       <ErrorMessage message={error} onDismiss={() => setError(null)} />
       <div className="ws321-approval-foot">
@@ -105,8 +113,13 @@ function ApprovalPanel({
           <summary>查看操作详情</summary>
           <div className="mt-1.5 space-y-1 whitespace-pre-wrap break-words">
             <div>
-              {data.projects.find((project) => project.id === projectId)?.name ?? "默认工作区"} ·{" "}
-              {item.toolName ?? item.serviceName ?? "操作"}
+              {data.projects.find((project) => project.id === projectId)?.name ??
+                (projectId === null
+                  ? "默认工作区"
+                  : workspaceStatus === "ready"
+                    ? "项目不可用"
+                    : "项目信息不可用")}{" "}
+              · {item.toolName ?? item.serviceName ?? "操作"}
             </div>
             <div>授权范围：仅本次操作 · 风险 {item.risk ?? "—"}</div>
             {item.expiresAt !== undefined ? (
@@ -123,7 +136,8 @@ function ApprovalPanel({
             variant="primary"
             size="sm"
             aria-label={item.toolName ? "批准执行" : "批准部署"}
-            disabled={busy || expired}
+            title={syncing ? "正在同步最新状态，恢复连接后可提交。" : undefined}
+            disabled={busy || expired || syncing}
             onClick={() => void decide("approve")}
           >
             {busy ? "提交中…" : "批准本次"}
@@ -132,7 +146,8 @@ function ApprovalPanel({
             appearance="v321"
             variant="ghost"
             size="sm"
-            disabled={busy || expired}
+            title={syncing ? "正在同步最新状态，恢复连接后可提交。" : undefined}
+            disabled={busy || expired || syncing}
             onClick={() => void decide("reject")}
           >
             拒绝

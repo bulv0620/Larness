@@ -57,6 +57,38 @@ function terminalReasonField(source: Payload): TurnTerminalReason | undefined {
 
 const BUDGET_CAUSES = new Set<TurnBudgetCause>(TURN_BUDGET_CAUSES);
 
+/**
+ * `turn.failed` events are replayed from REST, pushed over WebSocket and
+ * backfilled after a reconnect. Only a bounded stable code is trusted from the
+ * payload; the provider/exception detail is replaced with fixed Chinese copy so
+ * internal diagnostics, stack text or provider internals never reach the UI.
+ */
+const TURN_FAILURE_COPY: Record<string, string> = {
+  PROVIDER_UNAVAILABLE: "模型服务暂时不可用，请稍后重试。",
+  PROVIDER_AUTH_FAILED: "模型服务认证失败，请检查模型与凭据。",
+  PROVIDER_RATE_LIMITED: "模型服务请求过于频繁，请稍后重试。",
+  PROVIDER_QUOTA_EXHAUSTED: "模型服务额度已用尽。",
+  PROVIDER_CONTEXT_LIMIT: "上下文超过模型限制。",
+  PROVIDER_CONTENT_FILTERED: "模型服务拒绝了该内容。",
+  PROVIDER_UNKNOWN: "模型服务执行失败，请稍后重试。",
+  MODEL_CREDENTIAL_MISSING: "缺少模型凭据，请检查模型设置。",
+  MODEL_CATALOG_INVALID: "模型目录无效，请检查模型设置。",
+  MODEL_UNSUPPORTED: "当前模型不支持该操作。",
+  APPROVAL_INVALID: "审批已失效或未获批准，请重新发起。",
+  RESOURCE_LOCKED: "项目正在写入，请稍后重试。",
+  VALIDATION_ERROR: "请求无效，请核对后重试。",
+  FORBIDDEN: "当前操作没有权限。",
+  NOT_FOUND: "请求的内容不存在或已被移除。",
+  INTERNAL: "执行失败，请稍后重试。",
+};
+
+export function safeTurnFailureMessage(codeValue: unknown, _detail?: unknown): string {
+  const raw = typeof codeValue === "string" ? codeValue : "";
+  const code = /^[A-Z][A-Z0-9_]{1,63}$/.test(raw) ? raw : "INTERNAL";
+  const reason = TURN_FAILURE_COPY[code] ?? "执行失败，请稍后重试。";
+  return `${code}: ${reason}`;
+}
+
 function budgetCauseField(source: Payload): TurnBudgetCause | undefined {
   const value = source.budgetCause;
   return typeof value === "string" && BUDGET_CAUSES.has(value as TurnBudgetCause)
@@ -387,9 +419,7 @@ function reduceServerEvent(items: TimelineItem[], event: ServerEvent): TimelineI
         id: `error_${turnId}`,
         kind: "error",
         turnId,
-        message: `${stringField(data, "errorCode") ?? "INTERNAL"}: ${
-          stringField(data, "message") ?? "执行失败"
-        }`,
+        message: safeTurnFailureMessage(data.errorCode, data.message),
         createdAt: event.timestamp,
       };
       return upsert(items, error);

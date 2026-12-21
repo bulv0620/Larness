@@ -21,7 +21,12 @@ export function ProjectControl({
   variant?: "composer" | "chip";
   className?: string;
 }) {
-  const { data } = useSnapshot();
+  const snapshot = useSnapshot();
+  const { data } = snapshot;
+  const workspaceStatus = snapshot.status ?? "ready";
+  const workspaceReady = workspaceStatus === "ready";
+  const workspaceLoading = workspaceStatus === "loading";
+  const workspaceError = workspaceStatus === "error";
   const projectId = useNavigationStore((state) => state.projectId);
   const startDraft = useNavigationStore((state) => state.startDraft);
   const focusComposer = useNavigationStore((state) => state.focusComposer);
@@ -30,15 +35,25 @@ export function ProjectControl({
     projects.find((project) =>
       projectId === null ? project.kind === "default" : project.id === projectId,
     ) ?? null;
-  const label = current?.name ?? (projectId === null ? "默认工作区" : "独立会话");
+  const label =
+    projectId === null
+      ? "默认工作区"
+      : workspaceLoading
+        ? "正在加载项目…"
+        : workspaceError
+          ? "项目加载失败"
+          : (current?.name ?? "项目不可用");
+  const blocked = !workspaceReady;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          disabled={blocked}
           aria-label={`目标项目：${label}`}
           aria-haspopup="menu"
+          title={workspaceError ? "项目列表加载失败，请先重试加载。" : undefined}
           className={cn(variant === "chip" ? "ws321-project-chip" : "ws321-comp-btn", className)}
         >
           <Folder size={16} aria-hidden="true" />
@@ -52,6 +67,9 @@ export function ProjectControl({
         className="w-[min(260px,calc(100vw-32px))]"
       >
         <DropdownMenuLabel>目标项目</DropdownMenuLabel>
+        {!current && projectId !== null ? (
+          <DropdownMenuItem disabled>当前目标不可用</DropdownMenuItem>
+        ) : null}
         {projects.length === 0 ? <DropdownMenuItem disabled>暂无可用项目</DropdownMenuItem> : null}
         {projects.map((project) => {
           const targetId = project.kind === "default" ? null : project.id;

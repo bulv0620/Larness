@@ -36,7 +36,8 @@ export function AppShell({ version }: { version?: string }) {
 function WorkspacePresentation({ version }: { version?: string }) {
   const route = useNormalizedAppRoute();
   const inManagement = route.view === "settings";
-  const { data } = useSnapshot();
+  const { data, status } = useSnapshot();
+  const workspaceStatus = status ?? "ready";
   const projectId = useNavigationStore((state) => state.projectId);
   const sessionId = useNavigationStore((state) => state.sessionId);
   const sidebarCollapsed = useNavigationStore((state) => state.sidebarCollapsed);
@@ -141,6 +142,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
       <div
         ref={rootRef}
         data-testid="workspace-home"
+        data-workspace-status={workspaceStatus}
         hidden={inManagement}
         inert={inManagement ? true : undefined}
         aria-hidden={inManagement ? true : undefined}

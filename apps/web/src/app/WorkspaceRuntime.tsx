@@ -15,7 +15,7 @@ import { useWindowStore } from "@/stores/windowStore";
  * children and may be replaced without reconnecting.
  */
 export function WorkspaceRuntime({ children }: { children: ReactNode }) {
-  const { data, isPending, isError } = useSnapshot();
+  const { data, status } = useSnapshot();
   const sessionId = useNavigationStore((state) => state.sessionId);
   const reconcileWorkspace = useNavigationStore((state) => state.reconcileWorkspace);
   const windows = useWindowStore((state) => state.windows);
@@ -23,12 +23,12 @@ export function WorkspaceRuntime({ children }: { children: ReactNode }) {
   useSessionEvents(sessionId);
 
   useEffect(() => {
-    if (USE_MOCKS || isPending || isError) return;
+    if (USE_MOCKS || status !== "ready") return;
     reconcileWorkspace(
       data.projects.map((project) => project.id),
       data.sessions,
     );
-  }, [data.projects, data.sessions, isPending, isError, reconcileWorkspace]);
+  }, [data.projects, data.sessions, status, reconcileWorkspace]);
 
   return (
     <TerminalScreenProvider windows={windows}>

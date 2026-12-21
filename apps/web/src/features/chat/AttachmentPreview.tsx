@@ -5,10 +5,11 @@ import {
   TEXT_ATTACHMENT_EXTENSIONS,
   TEXT_ATTACHMENT_FILENAMES,
 } from "@larness/shared";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@larness/ui";
 import { Loader2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { isInteractionScopeActive } from "@/lib/interactionScope";
 import { attachmentUrl, fetchAttachmentArtifact, fetchAttachmentSource } from "@/lib/workspaceApi";
+import { useOverlayHistory } from "@/navigation/useOverlayHistory";
 import { MarkdownText } from "./MarkdownText";
 
 const FileEditor = lazy(() => import("@/features/files/FileEditor"));
@@ -90,18 +91,40 @@ export function AttachmentPreview({
     truncated: boolean;
   } | null>(null);
   const [sourceError, setSourceError] = useState<string | null>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const dismiss = useOverlayHistory(true, onClose);
 
   useEffect(() => {
     previousFocusRef.current =
       restoreFocusTo ??
       (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    closeRef.current?.focus({ preventScroll: true });
+    const targets = Array.from(
+      new Set(
+        [
+          document.getElementById("root"),
+          document.querySelector<HTMLElement>('[data-testid="workspace-home"]'),
+        ].filter((element): element is HTMLElement => element !== null),
+      ),
+    );
+    const previous = targets.map((element) => ({
+      element,
+      inert: element.hasAttribute("inert"),
+      ariaHidden: element.getAttribute("aria-hidden"),
+    }));
+    for (const element of targets) {
+      element.setAttribute("inert", "");
+      element.setAttribute("aria-hidden", "true");
+    }
     return () => {
-      const previous = previousFocusRef.current;
-      if (previous?.isConnected) previous.focus({ preventScroll: true });
+      for (const entry of previous) {
+        if (entry.inert) entry.element.setAttribute("inert", "");
+        else entry.element.removeAttribute("inert");
+        if (entry.ariaHidden === null) entry.element.removeAttribute("aria-hidden");
+        else entry.element.setAttribute("aria-hidden", entry.ariaHidden);
+      }
+      const focusTarget = previousFocusRef.current;
+      if (focusTarget?.isConnected) focusTarget.focus({ preventScroll: true });
     };
   }, [restoreFocusTo]);
 
@@ -202,26 +225,29 @@ export function AttachmentPreview({
     };
   }, [localFile, target.kind, target.filename]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
-      if (!isInteractionScopeActive(overlayRef.current)) return;
-      event.preventDefault();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div
-      ref={overlayRef}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`附件预览：${target.filename}`}
-      className="fixed inset-0 z-[340] flex items-center justify-center bg-ds-scrim p-4"
+    <Dialog
+      open
+      onOpenChange={(next) => {
+        if (!next) dismiss();
+      }}
     >
-      <div className="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-ds-divider bg-ds-content font-ds text-ds-ink shadow-ds-float">
+      <DialogContent
+        appearance="v321"
+        aria-modal="true"
+        aria-label={`附件预览：${target.filename}`}
+        overlayClassName="z-[340] bg-ds-scrim backdrop-blur-[2px]"
+        className="pointer-events-auto z-[341] flex max-h-[86vh] w-[min(896px,calc(100vw-32px))] flex-col overflow-hidden rounded-[18px] border border-ds-divider bg-ds-content p-0 font-ds text-ds-ink shadow-ds-float outline-none"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          closeRef.current?.focus({ preventScroll: true });
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+        }}
+      >
+        <DialogTitle className="sr-only">附件预览：{target.filename}</DialogTitle>
+        <DialogDescription className="sr-only">查看附件内容</DialogDescription>
         <div className="flex items-center gap-2 border-b border-ds-divider px-3 py-2">
           <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ds-ink">
             {target.filename}
@@ -230,7 +256,7 @@ export function AttachmentPreview({
             <div
               role="tablist"
               aria-label="预览视图"
-              className="flex items-center gap-0.5 rounded-full bg-ds-secondary p-0.5"
+              className="ws321-preview-tabs flex items-center gap-0.5 rounded-full bg-ds-secondary p-0.5"
             >
               {(
                 [
@@ -244,7 +270,7 @@ export function AttachmentPreview({
                   role="tab"
                   aria-selected={view === value}
                   onClick={() => setView(value)}
-                  className={`rounded-full px-2.5 py-1 text-[12px] ${view === value ? "bg-ds-content text-ds-ink shadow-ds-soft" : "text-ds-ink-2 hover:text-ds-ink"}`}
+                  className={`ws321-preview-tab rounded-full px-2.5 py-1 text-[12px] ${view === value ? "bg-ds-content text-ds-ink shadow-ds-soft" : "text-ds-ink-2 hover:text-ds-ink"}`}
                 >
                   {label}
                 </button>
@@ -255,7 +281,7 @@ export function AttachmentPreview({
             <a
               href={attachmentUrl(sessionId, serverId)}
               download={target.filename}
-              className="inline-flex min-h-8 items-center rounded-ds-control px-1.5 text-[12px] text-ds-brand hover:underline ds-focus-ring"
+              className="ws321-preview-download inline-flex min-h-11 min-w-11 items-center justify-center rounded-ds-control px-1.5 text-[12px] text-ds-brand hover:underline ds-focus-ring"
             >
               下载
             </a>
@@ -265,7 +291,7 @@ export function AttachmentPreview({
             type="button"
             aria-label="关闭预览"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-ds-control text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink ds-focus-ring"
+            className="ws321-preview-close grid size-11 place-items-center rounded-ds-control text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink ds-focus-ring"
           >
             <X size={14} />
           </button>
@@ -357,8 +383,8 @@ export function AttachmentPreview({
             </>
           )}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

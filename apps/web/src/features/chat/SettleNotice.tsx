@@ -102,7 +102,7 @@ export function SettleNotice({
           <button
             type="button"
             onClick={onRetry}
-            className="ml-2 align-baseline text-[12px] text-ds-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+            className="ws321-settle-retry ml-2 align-baseline text-[12px] text-ds-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
           >
             重试
           </button>

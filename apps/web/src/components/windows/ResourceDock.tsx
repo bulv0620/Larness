@@ -72,7 +72,10 @@ export function ResourceDock() {
     });
   };
   return (
-    <div className="pointer-events-none relative z-10 mb-1.5 flex justify-center px-1">
+    <div
+      data-resource-dock
+      className="pointer-events-none relative z-10 mb-1.5 flex justify-center px-1"
+    >
       <nav
         aria-label="项目窗口"
         data-window-dock

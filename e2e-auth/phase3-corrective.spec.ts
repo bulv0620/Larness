@@ -553,13 +553,49 @@ test("P1-03 stalled subscription keeps recovering banner and manual retry restor
     await expect(banner).toBeVisible();
     await expect(banner).not.toHaveAttribute("data-connection", "connected");
 
-    // Submitting the answer must not falsely clear the recovery prompt.
+    // Stale pending actions stay disabled while disconnected; the old page must
+    // send zero expired POSTs even though the selection remains editable.
+    let stalePosts = 0;
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        /\/api\/(?:input-requests|approvals)\//.test(request.url())
+      ) {
+        stalePosts += 1;
+      }
+    });
     await question.getByRole("button", { name: /pnpm/ }).click();
-    await question.getByRole("button", { name: "提交" }).click();
-    await page.waitForTimeout(600);
+    await expect(question.getByRole("button", { name: /pnpm/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(question.getByRole("button", { name: "提交" })).toBeDisabled();
+    await expect(question.getByRole("button", { name: "跳过" })).toBeDisabled();
+    await expect(question).toContainText("正在同步最新状态，暂不能提交回答。");
+
+    // A second client advances the real request; HTTP success must not clear
+    // the original page's reconnect prompt before it confirms subscription.
+    const second = await page.context().newPage();
+    try {
+      await second.addInitScript(
+        (nav) => localStorage.setItem("larness.nav.v1", JSON.stringify({ state: nav, version: 1 })),
+        { projectId: fixture?.id, sessionId: session.id },
+      );
+      await second.goto("/");
+      const secondQuestion = second.getByRole("region", { name: "需要你的选择" });
+      await expect(secondQuestion).toBeVisible({ timeout: 20_000 });
+      await secondQuestion.getByRole("button", { name: /pnpm/ }).click();
+      await secondQuestion.getByRole("button", { name: "提交" }).click();
+      await expect(second.getByText("已按选择继续。", { exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
+    } finally {
+      await second.close();
+    }
     await expect(banner).toBeVisible();
     await expect(banner).not.toHaveAttribute("data-connection", "connected");
-
+    await expect(question.getByRole("button", { name: "提交" })).toBeDisabled();
+    expect(stalePosts).toBe(0);
     await expect
       .poll(
         async () => {
@@ -570,22 +606,6 @@ test("P1-03 stalled subscription keeps recovering banner and manual retry restor
       )
       .toEqual(expect.arrayContaining(["input.resolved", "assistant.message", "turn.completed"]));
 
-    // A fresh page proves the real server result exists and is complete.
-    const fresh = await page.context().newPage();
-    try {
-      await fresh.addInitScript(
-        (nav) => localStorage.setItem("larness.nav.v1", JSON.stringify({ state: nav, version: 1 })),
-        { projectId: fixture?.id, sessionId: session.id },
-      );
-      await fresh.goto("/");
-      await expect(fresh.getByText("已按选择继续。", { exact: true })).toBeVisible({
-        timeout: 20_000,
-      });
-      await expect(fresh.locator(".ws321-conv-status")).toContainText("已完成");
-    } finally {
-      await fresh.close();
-    }
-
     // Original page still shows recovery; manual retry after network recovery rejoins and backfills.
     blockWebSocket = false;
     await banner.getByRole("button", { name: "重试" }).click();
@@ -595,6 +615,8 @@ test("P1-03 stalled subscription keeps recovering banner and manual retry restor
     });
     await expect(page.locator(".ws321-conv-status")).toContainText("已完成");
     await expect(page.getByText("已按选择继续。", { exact: true })).toHaveCount(1);
+    await expect(page.getByRole("region", { name: "需要你的选择" })).toHaveCount(0);
+    expect(stalePosts).toBe(0);
     const serverEvents = await apiEvents(page, session.id);
     expect(serverEvents.filter((event) => event.type === "assistant.message")).toHaveLength(1);
     expect(serverEvents.filter((event) => event.type === "turn.completed")).toHaveLength(1);
@@ -1164,6 +1186,887 @@ test("P1-03 additional fault matrix: unsubscribed socket, backfill failure and o
     expect(finalEvents.filter((event) => event.type === "turn.failed")).toHaveLength(0);
     expect(pageErrors).toEqual([]);
   } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S1 attachment preview modal traps focus/history, isolates background and preserves drafts", async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "预览模态工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "预览模态工作区");
+    const input = page.getByLabel("对话输入");
+    await input.fill("预览时的草稿");
+    const fileInput = page.locator('[data-testid="composer-surface"] input[type="file"]');
+    await fileInput.setInputFiles([
+      { name: "sample.txt", mimeType: "text/plain", buffer: Buffer.from("example") },
+      { name: "sample.png", mimeType: "image/png", buffer: Buffer.from("not-a-real-png") },
+    ]);
+    await expect(page.getByRole("button", { name: "sample.txt", exact: true })).toBeVisible();
+
+    let writes = 0;
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        /\/(?:api\/sessions(?:\/[^/]+)?(?:\/(?:turns|attachments))?)$/.test(
+          new URL(request.url()).pathname,
+        )
+      ) {
+        writes += 1;
+      }
+    });
+
+    const textChip = page.getByRole("button", { name: "sample.txt", exact: true });
+    await textChip.click();
+    const textDialog = page.getByRole("dialog", { name: "附件预览：sample.txt" });
+    await expect(textDialog).toBeVisible();
+    await expect(page.getByTestId("local-preview-text")).toHaveText("example");
+    for (let index = 0; index < 8; index += 1) {
+      await page.keyboard.press("Tab");
+      const inside = await page.evaluate(
+        () => document.activeElement?.closest('[role="dialog"]') !== null,
+      );
+      expect(inside).toBe(true);
+    }
+    await page.keyboard.press("Shift+Tab");
+    await expect(textDialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(textDialog).toHaveCount(0);
+    await expect(input).toHaveValue("预览时的草稿");
+    await expect(page.getByRole("button", { name: "sample.txt", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "sample.txt", exact: true })).toBeFocused();
+
+    const imageChip = page.getByRole("button", { name: "sample.png", exact: true });
+    await imageChip.click();
+    const imageDialog = page.getByRole("dialog", { name: "附件预览：sample.png" });
+    await expect(imageDialog).toBeVisible();
+    await page.keyboard.press("Tab");
+    const imageFocusInside = await page.evaluate(
+      () => document.activeElement?.closest('[role="dialog"]') !== null,
+    );
+    expect(imageFocusInside).toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(imageDialog).toHaveCount(0);
+    expect(writes).toBe(0);
+    await expect(input).toHaveValue("预览时的草稿");
+
+    await imageChip.click();
+    await expect(imageDialog).toBeVisible();
+    const urlBeforeBack = page.url();
+    await page.goBack();
+    await expect(imageDialog).toHaveCount(0);
+    expect(page.url()).toBe(urlBeforeBack);
+    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await expect(input).toHaveValue("预览时的草稿");
+    await expect(page.getByRole("button", { name: "sample.txt", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "sample.png", exact: true })).toBeVisible();
+
+    // Send once with the local attachment, then preview the server-side copy.
+    const sendRequests: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "POST") sendRequests.push(new URL(request.url()).pathname);
+    });
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    await expect(page.getByText("收到。", { exact: true })).toBeVisible({ timeout: 20_000 });
+    const timelineChip = page
+      .locator('[role="log"] [data-testid="attachment-chip"] button')
+      .first();
+    await expect(timelineChip).toBeVisible();
+    const beforePreviewRequests = sendRequests.length;
+    await timelineChip.click();
+    const serverDialog = page.getByRole("dialog", { name: /附件预览：/ });
+    await expect(serverDialog).toBeVisible();
+    for (let index = 0; index < 6; index += 1) {
+      await page.keyboard.press("Tab");
+      const inside = await page.evaluate(
+        () => document.activeElement?.closest('[role="dialog"]') !== null,
+      );
+      expect(inside).toBe(true);
+    }
+    await page.keyboard.press("Escape");
+    await expect(serverDialog).toHaveCount(0);
+    await expect(page.getByText("收到。", { exact: true })).toBeVisible();
+    expect(sendRequests.length).toBe(beforePreviewRequests);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S2 workspace snapshot failure blocks wrong target/send, retries and recovers exact project+policy", async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "归属确认工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "归属确认工作区");
+    await page.route("**/api/sessions?limit=100", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "INTERNAL", message: "LIST_FAIL_MARKER" } }),
+      }),
+    );
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(page.getByTestId("workspace-home")).toHaveAttribute(
+      "data-workspace-status",
+      "error",
+    );
+    await expect(page.getByTestId("sidebar-workspace-error")).toContainText("项目与会话加载失败");
+    await expect(page.getByTestId("sidebar-workspace-error")).not.toContainText("LIST_FAIL_MARKER");
+    await expect(page.getByText("还没有登记项目")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "目标项目：项目加载失败" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "目标项目：独立会话" })).toHaveCount(0);
+    const input = page.getByLabel("对话输入");
+    await input.fill("恢复后仍保留的草稿");
+    await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
+    let createsWhileFailed = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/api/sessions")) {
+        createsWhileFailed += 1;
+      }
+    });
+    expect(createsWhileFailed).toBe(0);
+
+    await page.unroute("**/api/sessions?limit=100");
+    await page
+      .getByTestId("workspace-load-error")
+      .getByRole("button", { name: "重试加载" })
+      .click();
+    await expect(page.getByTestId("workspace-home")).toHaveAttribute(
+      "data-workspace-status",
+      "ready",
+    );
+    await expect(page.getByRole("button", { name: "目标项目：归属确认工作区" })).toBeVisible();
+    await expect(page.getByText("归属确认工作区", { exact: true }).first()).toBeVisible();
+    await expect(input).toHaveValue("恢复后仍保留的草稿");
+
+    await page.getByRole("button", { name: /审批策略：/ }).click();
+    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
+    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    const creates: Array<{ projectId?: string }> = [];
+    const policies: Array<{ approvalPolicyId?: string }> = [];
+    let turns = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith("/api/sessions")) {
+        creates.push(request.postDataJSON() as { projectId?: string });
+      }
+      if (
+        request.method() === "PATCH" &&
+        /\/api\/sessions\/[^/]+$/.test(new URL(request.url()).pathname)
+      ) {
+        policies.push(request.postDataJSON() as { approvalPolicyId?: string });
+      }
+      if (
+        request.method() === "POST" &&
+        /\/api\/sessions\/[^/]+\/turns$/.test(new URL(request.url()).pathname)
+      ) {
+        turns += 1;
+      }
+    });
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    await expect(page.getByText("收到。", { exact: true })).toBeVisible({ timeout: 20_000 });
+    expect(creates).toHaveLength(1);
+    expect(creates[0]?.projectId).toBe(fixture.id);
+    expect(policies.some((entry) => entry.approvalPolicyId === "strict")).toBe(true);
+    expect(turns).toBe(1);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S2 existing session keeps its real title and blocks send under list failure", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "既有会话工作区");
+    const created = await page.evaluate(async (projectId) => {
+      const session = await (await fetch("/api/auth/session")).json();
+      const response = await fetch("/api/sessions", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-csrf-token": session.csrfToken,
+        },
+        body: JSON.stringify({ projectId, title: "已有真实标题" }),
+      });
+      if (!response.ok) throw new Error(`create failed ${response.status}`);
+      return (await response.json()) as { id: string };
+    }, fixture.id);
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    const sidebar = page.getByRole("complementary", { name: "项目与会话导航" });
+    await sidebar.getByRole("button", { name: "已有真实标题", exact: true }).click();
+    await expect(page.locator(".ws321-conv-title h1")).toHaveText("已有真实标题");
+    await page.route("**/api/sessions?limit=100", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "INTERNAL", message: "LIST_FAIL_MARKER" } }),
+      }),
+    );
+    let turns = 0;
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        new URL(request.url()).pathname.endsWith(`/api/sessions/${created.id}/turns`)
+      ) {
+        turns += 1;
+      }
+    });
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(page.getByTestId("workspace-home")).toHaveAttribute(
+      "data-workspace-status",
+      "error",
+    );
+    await expect(page.locator(".ws321-conv-title h1")).toHaveText("已有真实标题");
+    await expect(page.locator(".ws321-conv-title h1")).not.toHaveText(/新会话|新对话/);
+    await expect(page.getByTestId("workspace-load-error")).toBeVisible();
+    await page.getByLabel("对话输入").fill("列表失败时不可发送");
+    await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
+    expect(turns).toBe(0);
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S4 stale pending approval and question are blocked while disconnected and recover after sync", async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.addInitScript(() => {
+      const Native = window.WebSocket;
+      const sockets: WebSocket[] = [];
+      (window as unknown as { __agentSockets: WebSocket[] }).__agentSockets = sockets;
+      class TrackedWebSocket extends Native {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          const originalSend = this.send.bind(this);
+          this.send = (data: string | ArrayBufferLike | Blob | ArrayBufferView) => {
+            if (String(data).includes('"topic":"agent"') && !sockets.includes(this)) {
+              sockets.push(this);
+            }
+            return originalSend(data);
+          };
+        }
+      }
+      TrackedWebSocket.CONNECTING = Native.CONNECTING;
+      TrackedWebSocket.OPEN = Native.OPEN;
+      TrackedWebSocket.CLOSING = Native.CLOSING;
+      TrackedWebSocket.CLOSED = Native.CLOSED;
+      window.WebSocket = TrackedWebSocket;
+      (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets = () => {
+        let closed = 0;
+        for (const socket of sockets) {
+          if (socket.readyState === Native.OPEN) {
+            socket.close(4003, "stale approval fault");
+            closed += 1;
+          }
+        }
+        return closed;
+      };
+    });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "过期审批工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "过期审批工作区");
+    await page.getByRole("button", { name: /审批策略：/ }).click();
+    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
+    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await page.getByLabel("对话输入").fill("approve");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const approval = page.getByRole("region", { name: "待处理审批" });
+    await expect(approval).toBeVisible({ timeout: 20_000 });
+    const session = await latestSession(page, fixture.id);
+    if (!session) throw new Error("session missing");
+
+    let approvalPosts = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && /\/api\/approvals\//.test(request.url())) {
+        approvalPosts += 1;
+      }
+    });
+
+    let allowWebSocket = true;
+    await page.routeWebSocket("**/ws", (socket) => {
+      if (!allowWebSocket) {
+        socket.onMessage(() => undefined);
+        return;
+      }
+      socket.connectToServer();
+    });
+    allowWebSocket = false;
+    await page.evaluate(() =>
+      (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets(),
+    );
+    const banner = page.getByTestId("reconnect-banner");
+    await expect(banner).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "设置" }).click();
+    await expect(page.getByTestId("settings-root")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await expect(banner).toBeVisible();
+    await expect(approval).toContainText("正在同步最新状态，暂不能提交审批。");
+    await expect(approval.getByRole("button", { name: "批准执行" })).toBeDisabled();
+    await expect(approval.getByRole("button", { name: "拒绝", exact: true })).toBeDisabled();
+
+    const second = await page.context().newPage();
+    try {
+      await second.setViewportSize({ width: 1280, height: 800 });
+      await second.addInitScript(
+        (nav) => localStorage.setItem("larness.nav.v1", JSON.stringify({ state: nav, version: 1 })),
+        { projectId: fixture?.id, sessionId: session.id },
+      );
+      await second.goto("/");
+      const secondApproval = second.getByRole("region", { name: "待处理审批" });
+      await expect(secondApproval).toBeVisible({ timeout: 20_000 });
+      await secondApproval.getByRole("button", { name: "拒绝", exact: true }).click();
+      await expect(second.getByText("审批已拒绝，note.txt 未修改。", { exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
+    } finally {
+      await second.close();
+    }
+    expect(readFileSync(path.join(fixture.root, "note.txt"), "utf8")).toBe("seed\n");
+    await expect(banner).toBeVisible();
+    await expect(approval.getByRole("button", { name: "批准执行" })).toBeDisabled();
+    expect(approvalPosts).toBe(0);
+
+    allowWebSocket = true;
+    await banner.getByRole("button", { name: "重试" }).click();
+    await expect(banner).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByText("审批已拒绝，note.txt 未修改。", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(approval).toHaveCount(0);
+    expect(approvalPosts).toBe(0);
+    const events = await apiEvents(page, session.id);
+    expect(events.map((event) => event.type)).toEqual(
+      expect.arrayContaining(["tool.approval.resolved", "turn.completed"]),
+    );
+    const resolved = events.find((event) => event.type === "tool.approval.resolved");
+    expect(resolved?.payload.decision).toBe("denied");
+    expect(readFileSync(path.join(fixture.root, "note.txt"), "utf8")).toBe("seed\n");
+    expect(pageErrors).toEqual([]);
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S4 approval 409 race refreshes to the effective rejection instead of retrying a stale card", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "审批竞态工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "审批竞态工作区");
+    await page.getByRole("button", { name: /审批策略：/ }).click();
+    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
+    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await page.getByLabel("对话输入").fill("approve");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const approval = page.getByRole("region", { name: "待处理审批" });
+    await expect(approval).toBeVisible({ timeout: 20_000 });
+    const session = await latestSession(page, fixture.id);
+    if (!session) throw new Error("session missing");
+
+    let dropEvents = false;
+    await page.routeWebSocket("**/ws", (socket) => {
+      const server = socket.connectToServer();
+      server.onMessage((message) => {
+        if (dropEvents && String(message).includes('"kind":"event"')) return;
+        socket.send(message);
+      });
+    });
+    // Reconnect so the filtered route is active before the other page decides.
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(approval).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+    dropEvents = true;
+
+    const second = await page.context().newPage();
+    try {
+      await second.setViewportSize({ width: 1280, height: 800 });
+      await second.addInitScript(
+        (nav) => localStorage.setItem("larness.nav.v1", JSON.stringify({ state: nav, version: 1 })),
+        { projectId: fixture?.id, sessionId: session.id },
+      );
+      await second.goto("/");
+      const secondApproval = second.getByRole("region", { name: "待处理审批" });
+      await expect(secondApproval).toBeVisible({ timeout: 20_000 });
+      await secondApproval.getByRole("button", { name: "拒绝", exact: true }).click();
+      await expect(second.getByText("审批已拒绝，note.txt 未修改。", { exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
+    } finally {
+      await second.close();
+    }
+
+    let approvalPosts = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && /\/api\/approvals\//.test(request.url())) {
+        approvalPosts += 1;
+      }
+    });
+    await expect(approval.getByRole("button", { name: "批准执行" })).toBeEnabled();
+    await approval.getByRole("button", { name: "批准执行" }).click();
+    await expect(page.getByText("审批已拒绝，note.txt 未修改。", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(approval).toHaveCount(0);
+    expect(approvalPosts).toBe(1);
+    expect(readFileSync(path.join(fixture.root, "note.txt"), "utf8")).toBe("seed\n");
+    const events = await apiEvents(page, session.id);
+    const resolved = events.find((event) => event.type === "tool.approval.resolved");
+    expect(resolved?.payload.decision).toBe("denied");
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("Q1 turn.failed redacts internal/provider detail for live, replay and backfill paths", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  const marker = "AUDIT_MARKER_156_INTERNAL";
+  try {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "失败事件脱敏工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "失败事件脱敏工作区");
+    await page.getByLabel("对话输入").fill("retry once");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const settle = page.getByTestId("timeline-error");
+    await expect(settle).toBeVisible({ timeout: 20_000 });
+    await expect(settle).toContainText("PROVIDER_UNAVAILABLE");
+    await expect(settle).toContainText("模型服务暂时不可用");
+    await expect(settle).not.toContainText("fixture temporary failure");
+    const session = await latestSession(page, fixture.id);
+    if (!session) throw new Error("session missing");
+
+    // REST replay with synthetic internal diagnostic must stay sanitized.
+    await page.route("**/api/sessions/*/events?**", async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        items?: Array<{ type?: string; payload?: Record<string, unknown> }>;
+      };
+      for (const event of body.items ?? []) {
+        if (event.type === "turn.failed" && event.payload) {
+          event.payload.errorCode = "INTERNAL";
+          event.payload.message = marker;
+        }
+      }
+      await route.fulfill({ response, json: body });
+    });
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(settle).toBeVisible({ timeout: 20_000 });
+    await expect(settle).toContainText("INTERNAL");
+    await expect(settle).toContainText("执行失败");
+    const bodyText = (await page.locator("body").textContent()) ?? "";
+    expect(bodyText).not.toContain(marker);
+    expect(
+      (await page.locator("[data-larness-toast-layer]").allTextContents()).join(" "),
+    ).not.toContain(marker);
+    const storage = await page.evaluate(() => ({
+      local: Object.values(localStorage).join("\n"),
+      session: JSON.stringify(Object.values(sessionStorage)),
+      url: location.href,
+      history: JSON.stringify(history.state),
+    }));
+    expect(JSON.stringify(storage)).not.toContain(marker);
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("Q2 touch targets cover failed retry, local preview close and coarse-pointer desktop stop", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    locale: "zh-CN",
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  let fixture: ProjectFixture | null = null;
+  try {
+    await registerPasskey(page);
+    fixture = await createProject(page, "触控补齐工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "触控补齐工作区");
+    const fileInput = page.locator('[data-testid="composer-surface"] input[type="file"]');
+    await fileInput.setInputFiles({
+      name: "touch-preview.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("touch"),
+    });
+    await page.getByRole("button", { name: "touch-preview.txt", exact: true }).click();
+    const close = page.getByRole("button", { name: "关闭预览" });
+    await expect(page.getByRole("dialog", { name: "附件预览：touch-preview.txt" })).toBeVisible();
+    const closeBox = await close.boundingBox();
+    if (!closeBox) throw new Error("close button missing");
+    expect(closeBox.width).toBeGreaterThanOrEqual(44);
+    expect(closeBox.height).toBeGreaterThanOrEqual(44);
+    const closeHit = await page.evaluate(
+      ({ x, y }) => {
+        const element = document.elementFromPoint(x, y);
+        return element?.closest('button[aria-label="关闭预览"]') !== null;
+      },
+      { x: closeBox.x + closeBox.width / 2, y: closeBox.y + closeBox.height / 2 },
+    );
+    expect(closeHit).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await page.getByLabel("对话输入").fill("retry once");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const settle = page.getByTestId("timeline-error");
+    await expect(settle).toBeVisible({ timeout: 20_000 });
+    const retry = settle.getByRole("button", { name: "重试" });
+    const retryBox = await retry.boundingBox();
+    if (!retryBox) throw new Error("retry button missing");
+    expect(retryBox.width).toBeGreaterThanOrEqual(44);
+    expect(retryBox.height).toBeGreaterThanOrEqual(44);
+    const retryHit = await page.evaluate(
+      ({ x, y }) => {
+        const element = document.elementFromPoint(x, y);
+        return element?.closest("button")?.textContent?.trim() === "重试";
+      },
+      { x: retryBox.x + retryBox.width / 2, y: retryBox.y + retryBox.height / 2 },
+    );
+    expect(retryHit).toBe(true);
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.getByLabel("对话输入").fill("cancel");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const stop = page.getByRole("button", { name: "停止执行" });
+    await expect(stop).toBeVisible({ timeout: 20_000 });
+    const stopBox = await stop.boundingBox();
+    if (!stopBox) throw new Error("stop button missing");
+    expect(stopBox.width).toBeGreaterThanOrEqual(44);
+    expect(stopBox.height).toBeGreaterThanOrEqual(44);
+    const stopHit = await page.evaluate(
+      ({ x, y }) => {
+        const element = document.elementFromPoint(x, y);
+        return element?.closest('button[aria-label="停止执行"]') !== null;
+      },
+      { x: stopBox.x + stopBox.width / 2, y: stopBox.y + stopBox.height / 2 },
+    );
+    expect(stopHit).toBe(true);
+    await stop.click();
+    await expect(page.locator(".ws321-conv-status")).toContainText("已停止", { timeout: 20_000 });
+  } finally {
+    await context.close();
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S3 long input, attachment, safe area and reconnect keep pending actions and stop reachable", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    locale: "zh-CN",
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.addInitScript(() => {
+      const Native = window.WebSocket;
+      const sockets: WebSocket[] = [];
+      (window as unknown as { __agentSockets: WebSocket[] }).__agentSockets = sockets;
+      class TrackedWebSocket extends Native {
+        constructor(url: string | URL, protocols?: string | string[]) {
+          super(url, protocols);
+          const originalSend = this.send.bind(this);
+          this.send = (data: string | ArrayBufferLike | Blob | ArrayBufferView) => {
+            if (String(data).includes('"topic":"agent"') && !sockets.includes(this)) {
+              sockets.push(this);
+            }
+            return originalSend(data);
+          };
+        }
+      }
+      TrackedWebSocket.CONNECTING = Native.CONNECTING;
+      TrackedWebSocket.OPEN = Native.OPEN;
+      TrackedWebSocket.CLOSING = Native.CLOSING;
+      TrackedWebSocket.CLOSED = Native.CLOSED;
+      window.WebSocket = TrackedWebSocket;
+      (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets = () => {
+        let closed = 0;
+        for (const socket of sockets) {
+          if (socket.readyState === Native.OPEN) {
+            socket.close(4004, "layout fault");
+            closed += 1;
+          }
+        }
+        return closed;
+      };
+    });
+    await registerPasskey(page);
+    fixture = await createProject(page, "短视口组合工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "短视口组合工作区");
+    await page.locator('[data-testid="composer-surface"] input[type="file"]').setInputFiles({
+      name: "long-input-draft.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("attached with the question"),
+    });
+    await expect(
+      page.getByRole("button", { name: "long-input-draft.txt", exact: true }),
+    ).toBeVisible();
+    await page.getByLabel("对话输入").fill("question multi");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const question = page.getByRole("region", { name: "需要你的选择" });
+    await expect(question).toBeVisible({ timeout: 20_000 });
+    await page.getByLabel("对话输入").fill("行\n".repeat(8));
+
+    let blockWebSocket = true;
+    await page.routeWebSocket("**/ws", (socket) => {
+      if (blockWebSocket) {
+        socket.onMessage(() => undefined);
+        return;
+      }
+      socket.connectToServer();
+    });
+    await page.evaluate(() =>
+      (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets(),
+    );
+    const banner = page.getByTestId("reconnect-banner");
+    await expect(banner).toBeVisible({ timeout: 10_000 });
+
+    const setSafeArea = async (enabled: boolean) =>
+      page.evaluate((on) => {
+        const root = document.documentElement;
+        const values: Record<string, string> = {
+          "--ds-safe-top": on ? "47px" : "0px",
+          "--ds-safe-bottom": on ? "34px" : "0px",
+          "--ds-safe-left": on ? "24px" : "0px",
+          "--ds-safe-right": on ? "24px" : "0px",
+        };
+        for (const [name, value] of Object.entries(values)) {
+          root.style.setProperty(name, value, "important");
+        }
+      }, enabled);
+
+    const visibleMetrics = async (locator: ReturnType<Page["locator"]>) =>
+      locator.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        let left = Math.max(rect.left, 0);
+        let top = Math.max(rect.top, 0);
+        let right = Math.min(rect.right, window.innerWidth);
+        let bottom = Math.min(rect.bottom, window.innerHeight);
+        let ancestor: Element | null = element.parentElement;
+        while (ancestor !== null && ancestor !== document.documentElement) {
+          const style = getComputedStyle(ancestor);
+          const clipsX = ["hidden", "auto", "scroll", "clip"].includes(style.overflowX);
+          const clipsY = ["hidden", "auto", "scroll", "clip"].includes(style.overflowY);
+          if (clipsX || clipsY) {
+            const box = ancestor.getBoundingClientRect();
+            if (clipsX) {
+              left = Math.max(left, box.left);
+              right = Math.min(right, box.right);
+            }
+            if (clipsY) {
+              top = Math.max(top, box.top);
+              bottom = Math.min(bottom, box.bottom);
+            }
+          }
+          ancestor = ancestor.parentElement;
+        }
+        const width = Math.max(0, right - left);
+        const height = Math.max(0, bottom - top);
+        const cx = left + width / 2;
+        const cy = top + height / 2;
+        const hit = width > 0 && height > 0 ? document.elementFromPoint(cx, cy) : null;
+        return {
+          width: rect.width,
+          height: rect.height,
+          visibleWidth: width,
+          visibleHeight: height,
+          centerHit:
+            hit !== null &&
+            (hit === element || element.contains(hit) || hit.closest("button") === element),
+        };
+      });
+
+    const scenarios: Array<[number, number, boolean]> = [
+      [320, 320, true],
+      [390, 420, true],
+      [844, 390, true],
+    ];
+    for (const [width, height, safe] of scenarios) {
+      await page.setViewportSize({ width, height });
+      await setSafeArea(safe);
+      const layout = await page.evaluate(() => {
+        const log = document.querySelector<HTMLElement>('[role="log"][aria-label="会话时间线"]');
+        const input = document.querySelector<HTMLTextAreaElement>(
+          'textarea[aria-label="对话输入"]',
+        );
+        const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
+        const surface = document.querySelector<HTMLElement>('[data-testid="composer-surface"]');
+        const bannerBox = document.querySelector<HTMLElement>('[data-testid="reconnect-banner"]');
+        return {
+          logHeight: log?.getBoundingClientRect().height ?? 0,
+          inputHeight: input?.getBoundingClientRect().height ?? 0,
+          inputScrollHeight: input?.scrollHeight ?? 0,
+          inputClientHeight: input?.clientHeight ?? 0,
+          zoneHeight: zone?.getBoundingClientRect().height ?? 0,
+          zoneScrollable: zone ? zone.scrollHeight > zone.clientHeight : false,
+          surfaceBottom: surface?.getBoundingClientRect().bottom ?? 0,
+          bannerBottom: bannerBox?.getBoundingClientRect().bottom ?? 0,
+          zoneTop: zone?.getBoundingClientRect().top ?? 0,
+        };
+      });
+      expect(layout.logHeight, `${width}x${height} timeline`).toBeGreaterThan(0);
+      expect(layout.inputHeight, `${width}x${height} input cap`).toBeLessThanOrEqual(
+        height <= 390 ? 27 : 53,
+      );
+      expect(layout.inputScrollHeight, `${width}x${height} input internal scroll`).toBeGreaterThan(
+        layout.inputClientHeight,
+      );
+      expect(layout.zoneHeight, `${width}x${height} pending zone`).toBeGreaterThanOrEqual(40);
+      expect(layout.zoneScrollable, `${width}x${height} pending scrollable`).toBe(true);
+      expect(layout.surfaceBottom, `${width}x${height} composer visible`).toBeLessThanOrEqual(
+        height - 34 + 1,
+      );
+      expect(layout.bannerBottom, `${width}x${height} banner clear of pending`).toBeLessThanOrEqual(
+        layout.zoneTop + 1,
+      );
+
+      const stop = page.getByRole("button", { name: "停止执行" });
+      const stopMetrics = await visibleMetrics(stop);
+      expect(stopMetrics.width, `${width}x${height} stop width`).toBeGreaterThanOrEqual(44);
+      expect(stopMetrics.height, `${width}x${height} stop height`).toBeGreaterThanOrEqual(44);
+      expect(
+        stopMetrics.visibleWidth,
+        `${width}x${height} stop visible width`,
+      ).toBeGreaterThanOrEqual(44);
+      expect(
+        stopMetrics.visibleHeight,
+        `${width}x${height} stop visible height`,
+      ).toBeGreaterThanOrEqual(44);
+      expect(stopMetrics.centerHit, `${width}x${height} stop center hit`).toBe(true);
+
+      await page.evaluate(async () => {
+        const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
+        const card = document.querySelector<HTMLElement>(".ws321-pending-card");
+        for (let pass = 0; pass < 2; pass += 1) {
+          if (zone) zone.scrollTop = zone.scrollHeight;
+          if (card) card.scrollTop = card.scrollHeight;
+          await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+        }
+      });
+      const primary = question.getByRole("button", { name: "下一个" });
+      const primaryMetrics = await visibleMetrics(primary);
+      expect(
+        primaryMetrics.visibleWidth,
+        `${width}x${height} primary visible width`,
+      ).toBeGreaterThan(0);
+      expect(
+        primaryMetrics.visibleHeight,
+        `${width}x${height} primary visible height`,
+      ).toBeGreaterThan(0);
+      expect(primaryMetrics.centerHit, `${width}x${height} primary center hit`).toBe(true);
+    }
+
+    await page.setViewportSize({ width: 844, height: 390 });
+    await setSafeArea(false);
+    blockWebSocket = false;
+    await banner.getByRole("button", { name: "重试" }).click();
+    await expect(banner).toHaveCount(0, { timeout: 15_000 });
+    await page.evaluate(async () => {
+      const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
+      const card = document.querySelector<HTMLElement>(".ws321-pending-card");
+      for (let pass = 0; pass < 2; pass += 1) {
+        if (zone) zone.scrollTop = zone.scrollHeight;
+        if (card) card.scrollTop = card.scrollHeight;
+        await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+      }
+    });
+    const primary = question.getByRole("button", { name: "下一个" });
+    const primaryBox = await primary.boundingBox();
+    if (!primaryBox) throw new Error("primary button missing");
+    await page.mouse.click(
+      primaryBox.x + primaryBox.width / 2,
+      primaryBox.y + primaryBox.height / 2,
+    );
+    await expect(question.getByText("还要改哪些？")).toBeVisible();
+    const stop = page.getByRole("button", { name: "停止执行" });
+    const stopBox = await stop.boundingBox();
+    if (!stopBox) throw new Error("stop button missing");
+    await page.mouse.click(stopBox.x + stopBox.width / 2, stopBox.y + stopBox.height / 2);
+    await expect(page.locator(".ws321-conv-status")).toContainText("已停止", { timeout: 20_000 });
+
+    // Attachment tray + long input in the bottom dock at the tightest safe area.
+    await page.setViewportSize({ width: 320, height: 320 });
+    await setSafeArea(true);
+    await page.locator('[data-testid="composer-surface"] input[type="file"]').setInputFiles({
+      name: "short-tray.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("tray"),
+    });
+    const trayAttachment = page.getByRole("button", { name: "short-tray.txt", exact: true });
+    await expect(trayAttachment).toBeVisible();
+    await expect(trayAttachment).toBeEnabled({ timeout: 15_000 });
+    await page.getByLabel("对话输入").fill("行\n".repeat(8));
+    const trayMetrics = await visibleMetrics(trayAttachment);
+    expect(trayMetrics.visibleHeight).toBeGreaterThanOrEqual(44);
+    expect(trayMetrics.centerHit).toBe(true);
+    const sendAction = page.getByRole("button", { name: "发送消息", exact: true });
+    const sendMetrics = await visibleMetrics(sendAction);
+    expect(sendMetrics.width).toBeGreaterThanOrEqual(44);
+    expect(sendMetrics.height).toBeGreaterThanOrEqual(44);
+    expect(sendMetrics.visibleHeight).toBeGreaterThanOrEqual(44);
+    expect(sendMetrics.centerHit).toBe(true);
+    expect(pageErrors).toEqual([]);
+  } finally {
+    await context.close();
     if (fixture) rmSync(fixture.root, { recursive: true, force: true });
   }
 });

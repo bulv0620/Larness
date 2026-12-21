@@ -124,7 +124,10 @@ describe("V3.2.1 workspace shell", () => {
     authorize();
     renderAppShellFixture();
     await screen.findByTestId("workspace-home");
-    await waitFor(() => expect(useTimelineStore.getState().loading).toBe(false));
+    await waitFor(() => {
+      expect(useTimelineStore.getState().sessionId).toBe("ses_fixture");
+      expect(useTimelineStore.getState().loading).toBe(false);
+    });
     act(() => {
       useTimelineStore.setState({
         sessionId: "ses_fixture",
@@ -275,7 +278,10 @@ describe("mobile drawer lifecycle", () => {
       authorize();
       renderAppShellFixture();
       await screen.findByTestId("workspace-home");
-      await waitFor(() => expect(useTimelineStore.getState().loading).toBe(false));
+      await waitFor(() => {
+        expect(useTimelineStore.getState().sessionId).toBe("ses_fixture");
+        expect(useTimelineStore.getState().loading).toBe(false);
+      });
       act(() => {
         useTimelineStore.setState({
           sessionId: "ses_fixture",

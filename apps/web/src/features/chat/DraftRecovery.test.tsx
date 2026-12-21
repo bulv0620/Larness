@@ -29,6 +29,37 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/workspaceApi")>()),
   ...api,
 }));
+vi.mock("@/lib/queries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/queries")>()),
+  useSnapshot: () => ({
+    data: {
+      projects: [
+        { id: "prj_a", kind: "project", name: "项目 A" },
+        { id: "prj_b", kind: "project", name: "项目 B" },
+        { id: "prj_policy", kind: "project", name: "策略项目" },
+        { id: "prj_default", kind: "default", name: "默认工作区" },
+      ],
+      sessions: [],
+      models: [],
+      host: {
+        cpuPercent: 0,
+        memoryUsedBytes: 0,
+        memoryTotalBytes: 0,
+        diskUsedBytes: 0,
+        diskTotalBytes: 0,
+        sampledAt: 0,
+      },
+      services: [],
+      terminals: [],
+      gitChanges: [],
+    },
+    status: "ready",
+    isPending: false,
+    isError: false,
+    isRefetchError: false,
+    refetch: async () => undefined,
+  }),
+}));
 
 const deepseek = { model: "deepseek-flash", credentialProfileId: "cred_ds", thinking: "off" };
 const glm = { model: "glm-5.3", credentialProfileId: "cred_glm", thinking: "on" };

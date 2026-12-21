@@ -1080,6 +1080,9 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       (item): item is ApprovalItem => item.kind === "approval" && item.id === approvalId,
     );
     if (approval?.status !== "pending") return;
+    if (get().connection !== "connected") {
+      throw new SafeMessageError("正在同步最新状态，请恢复连接后再提交审批。");
+    }
 
     const sessionId = get().sessionId;
     if (USE_MOCKS) {
@@ -1109,7 +1112,14 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       return;
     }
 
-    await decideApproval(approvalId, decision);
+    try {
+      await decideApproval(approvalId, decision);
+    } catch (error) {
+      await get()
+        .syncEvents()
+        .catch(() => undefined);
+      throw error;
+    }
     if (get().sessionId !== sessionId) return;
     update(status);
     await get().syncEvents();
@@ -1134,6 +1144,9 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       (item): item is QuestionItem => item.kind === "question" && item.id === inputRequestId,
     );
     if (question?.status !== "pending") return;
+    if (get().connection !== "connected") {
+      throw new SafeMessageError("正在同步最新状态，请恢复连接后再提交回答。");
+    }
 
     const sessionId = get().sessionId;
 

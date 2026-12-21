@@ -70,6 +70,29 @@ vi.mock("@/lib/queries", async (importOriginal) => {
 
   return {
     ...(await importOriginal<typeof import("@/lib/queries")>()),
+    useSnapshot: () => ({
+      data: {
+        projects: [],
+        sessions: [],
+        models: [],
+        host: {
+          cpuPercent: 0,
+          memoryUsedBytes: 0,
+          memoryTotalBytes: 0,
+          diskUsedBytes: 0,
+          diskTotalBytes: 0,
+          sampledAt: 0,
+        },
+        services: [],
+        terminals: [],
+        gitChanges: [],
+      },
+      status: "ready",
+      isPending: false,
+      isError: false,
+      isRefetchError: false,
+      refetch: async () => undefined,
+    }),
     useSessionDetail: vi.fn(() => null),
     useWebSearchSettings: vi.fn(() => ({
       data: {

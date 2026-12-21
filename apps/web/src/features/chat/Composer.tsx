@@ -37,6 +37,7 @@ import {
   useProjectDefaultApprovalPolicy,
   useSessionDetail,
   useSessionUsage,
+  useSnapshot,
   useWebSearchSettings,
 } from "@/lib/queries";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -164,6 +165,7 @@ export function Composer({
   );
   const [saveError, setSaveError] = useState<{ sessionId: string; message: string } | null>(null);
   const [mockSelection, setMockSelection] = useState<ModelSelection>();
+  const [layoutRevision, setLayoutRevision] = useState(0);
   const mobileComposer = useMediaQuery("(max-width: 767px)");
   const { catalog, error: catalogError } = useModelCatalog();
   const draft = useComposerStore((state) => state.draft);
@@ -189,6 +191,18 @@ export function Composer({
   const hasSession = Boolean(sessionId);
   const draftSession = useNavigationStore((state) => state.draftSession);
   const isDraftSession = draftSession?.id === sessionId;
+  const snapshot = useSnapshot();
+  const workspaceStatus = snapshot.status ?? "ready";
+  const workspaceReady = workspaceStatus === "ready";
+  const workspaceLoading = workspaceStatus === "loading";
+  const workspaceError = workspaceStatus === "error";
+  const scopedProjectId =
+    isDraftSession && draftSession !== null ? draftSession.projectId : projectId;
+  const projectScopeConfirmed =
+    USE_MOCKS ||
+    (workspaceReady &&
+      (scopedProjectId === null ||
+        snapshot.data.projects.some((project) => project.id === scopedProjectId)));
   const sessionDetail = useSessionDetail(hasSession && !isDraftSession ? sessionId : null);
   const sessionReady = USE_MOCKS || isDraftSession || sessionDetail?.id === sessionId;
   const projectDefaultPolicy = useProjectDefaultApprovalPolicy(
@@ -201,7 +215,11 @@ export function Composer({
   const savingSettings =
     useIsMutating({ mutationKey: saveSessionSettingsKey(sessionId) }, queryClient) > 0;
   const settingsDisabled =
-    !hasSession || !sessionReady || savingSettings || (isStreaming && !activeTurnId);
+    !hasSession ||
+    !sessionReady ||
+    !(USE_MOCKS || (workspaceReady && projectScopeConfirmed)) ||
+    savingSettings ||
+    (isStreaming && !activeTurnId);
   const confirmAutonomous = autonomousSession !== null && autonomousSession === sessionId;
   const saveSettings = useMutation(
     {
@@ -282,6 +300,7 @@ export function Composer({
   const webSearchActive = webSearchEnabled && webSearchConfigured;
   const canSend =
     hasSession &&
+    (USE_MOCKS || (workspaceReady && projectScopeConfirmed)) &&
     model !== undefined &&
     (model.agentSelectable ?? model.contextWindow !== null) &&
     !savingSettings &&
@@ -376,6 +395,8 @@ export function Composer({
       USE_MOCKS ||
       !hasSession ||
       !sessionId ||
+      !workspaceReady ||
+      !projectScopeConfirmed ||
       isStreaming ||
       pendingSubmission !== undefined ||
       useComposerStore.getState().pendingSubmissions[bucketKey] !== undefined ||
@@ -474,6 +495,16 @@ export function Composer({
     if (focusNonce > 0) textareaRef.current?.focus();
   }, [focusNonce]);
 
+  useEffect(() => {
+    const onLayoutChange = () => setLayoutRevision((value) => value + 1);
+    window.addEventListener("resize", onLayoutChange);
+    window.addEventListener("orientationchange", onLayoutChange);
+    return () => {
+      window.removeEventListener("resize", onLayoutChange);
+      window.removeEventListener("orientationchange", onLayoutChange);
+    };
+  }, []);
+
   // Switching from a vision model to a text-only model leaves raw images
   // unsendable: transcribe them before the operator hits send.
   useEffect(() => {
@@ -504,7 +535,7 @@ export function Composer({
     const next = Math.min(max, Math.max(26, element.scrollHeight));
     element.style.height = `${next}px`;
     element.style.overflowY = element.scrollHeight > max ? "auto" : "hidden";
-  }, [draft]);
+  }, [draft, layoutRevision]);
 
   const select = async (selection: ModelSelection, label?: string) => {
     if (settingsDisabled) return;
@@ -684,6 +715,13 @@ export function Composer({
     : isStreaming
       ? "补充要求…（本轮结束后可发送）"
       : "补充要求…";
+  const workspaceBlockedMessage = workspaceLoading
+    ? "正在加载工作区…"
+    : workspaceError
+      ? "工作区加载失败，请稍后重试。"
+      : !projectScopeConfirmed
+        ? "目标项目不可用，请重新选择项目。"
+        : null;
 
   return (
     <>
@@ -695,6 +733,15 @@ export function Composer({
         {switchNotice?.sessionId === sessionId ? (
           <p role="status" className="ws321-composer-switch-notice absolute bottom-full">
             {switchNotice.message}
+          </p>
+        ) : null}
+        {workspaceBlockedMessage ? (
+          <p
+            role="status"
+            data-testid="composer-workspace-status"
+            className="ws321-composer-warning"
+          >
+            {workspaceBlockedMessage}
           </p>
         ) : null}
         <ErrorMessage

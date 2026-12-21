@@ -2,6 +2,7 @@ import { TooltipProvider } from "@larness/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { queryClient, useModelCatalog, useSessionDetail } from "@/lib/queries";
@@ -44,6 +45,32 @@ const textOnlyGroup = {
 
 vi.mock("@/lib/queries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/queries")>()),
+  useSnapshot: () => ({
+    data: {
+      projects: [
+        { id: "prj_a", kind: "project", name: "项目 A" },
+        { id: "prj_b", kind: "project", name: "项目 B" },
+      ],
+      sessions: [],
+      models: [],
+      host: {
+        cpuPercent: 0,
+        memoryUsedBytes: 0,
+        memoryTotalBytes: 0,
+        diskUsedBytes: 0,
+        diskTotalBytes: 0,
+        sampledAt: 0,
+      },
+      services: [],
+      terminals: [],
+      gitChanges: [],
+    },
+    status: "ready",
+    isPending: false,
+    isError: false,
+    isRefetchError: false,
+    refetch: async () => undefined,
+  }),
   useSessionDetail: vi.fn(),
   useSessionUsage: vi.fn(() => null),
   useProjectDefaultApprovalPolicy: vi.fn(() => "standard"),
@@ -90,11 +117,13 @@ function attachment(filename: string, mime = "text/plain") {
 
 function renderComposer() {
   return render(
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <Composer />
-      </TooltipProvider>
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={["/"]}>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Composer />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 

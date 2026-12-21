@@ -26,6 +26,8 @@ function toggle(list: string[], value: string): string[] {
 
 function QuestionPanel({ item }: { item: QuestionItem }) {
   const answerInput = useTimelineStore((state) => state.answerInput);
+  const connection = useTimelineStore((state) => state.connection);
+  const syncing = connection !== "connected";
   const [active, setActive] = useState(0);
   const [selected, setSelected] = useState<Selected>({});
   const [others, setOthers] = useState<Others>({});
@@ -87,7 +89,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
   };
 
   const submit = async () => {
-    if (busy || expired) return;
+    if (busy || expired || syncing) return;
     setBusy(true);
     setError(null);
     try {
@@ -100,7 +102,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
   };
 
   const skip = async () => {
-    if (busy || expired) return;
+    if (busy || expired || syncing) return;
     if (!confirmSkip) {
       setConfirmSkip(true);
       return;
@@ -125,7 +127,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
   // Multi-question requests are answered one step at a time: the primary button
   // advances until the last question, where it submits the whole set.
   const primary = () => {
-    if (busy || expired) return;
+    if (busy || expired || syncing) return;
     if (!last) {
       goTo(active + 1);
       return;
@@ -299,6 +301,10 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
         <p role="status" className="ws321-pending-status">
           已超时，Agent 将继续。
         </p>
+      ) : syncing ? (
+        <p role="status" className="ws321-pending-status">
+          正在同步最新状态，暂不能提交回答。
+        </p>
       ) : null}
 
       <ErrorMessage message={error} onDismiss={() => setError(null)} />
@@ -306,7 +312,8 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
       <div className="ws321-pending-actions">
         <button
           type="button"
-          disabled={busy || expired}
+          disabled={busy || expired || syncing}
+          title={syncing ? "正在同步最新状态，恢复连接后可提交。" : undefined}
           onClick={() => void skip()}
           className="ws321-pending-skip"
         >
@@ -315,6 +322,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
         {confirmSkip ? (
           <button
             type="button"
+            disabled={syncing}
             onClick={() => setConfirmSkip(false)}
             className="ws321-pending-skip"
           >
@@ -325,7 +333,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
         {total > 1 && active > 0 ? (
           <button
             type="button"
-            disabled={busy || expired}
+            disabled={busy || expired || syncing}
             onClick={() => goTo(active - 1)}
             className="ws321-pending-secondary"
           >
@@ -336,7 +344,8 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
           appearance="v321"
           variant="primary"
           size="sm"
-          disabled={busy || expired}
+          disabled={busy || expired || syncing}
+          title={syncing ? "正在同步最新状态，恢复连接后可提交。" : undefined}
           onClick={primary}
         >
           {busy ? "提交中…" : last ? "提交" : "下一个"}

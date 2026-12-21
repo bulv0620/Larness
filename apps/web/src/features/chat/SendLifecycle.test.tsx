@@ -29,6 +29,41 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/env", () => ({ USE_MOCKS: false }));
+vi.mock("@/lib/queries", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/queries")>();
+  const projects = [
+    { id: "prj_a", kind: "project", name: "项目 A" },
+    { id: "prj_b", kind: "project", name: "项目 B" },
+    { id: "prj_fixture", kind: "project", name: "fixture" },
+    { id: "prj_default", kind: "default", name: "默认工作区" },
+  ];
+  return {
+    ...actual,
+    useSnapshot: () => ({
+      data: {
+        projects,
+        sessions: [],
+        models: [],
+        host: {
+          cpuPercent: 0,
+          memoryUsedBytes: 0,
+          memoryTotalBytes: 0,
+          diskUsedBytes: 0,
+          diskTotalBytes: 0,
+          sampledAt: 0,
+        },
+        services: [],
+        terminals: [],
+        gitChanges: [],
+      },
+      status: "ready",
+      isPending: false,
+      isError: false,
+      isRefetchError: false,
+      refetch: async () => undefined,
+    }),
+  };
+});
 vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/workspaceApi")>()),
   ...api,

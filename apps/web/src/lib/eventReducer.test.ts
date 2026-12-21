@@ -224,7 +224,7 @@ describe("event reducer", () => {
     expect(items[0]).toMatchObject({ kind: "artifact", title: "已修改 README.md" });
     expect(items[1]).toMatchObject({
       kind: "error",
-      message: "PROVIDER_RATE_LIMITED: rate limited",
+      message: "PROVIDER_RATE_LIMITED: 模型服务请求过于频繁，请稍后重试。",
     });
     expect(items[2]).toMatchObject({ kind: "error", message: "已停止当前执行。" });
     expect(isTerminalTurnEvent(event("turn.completed", { turnId: "trn_1" }))).toBe(true);
