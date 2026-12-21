@@ -17,7 +17,7 @@
 | NAV-6b | 模型连接新建、编辑与凭据管理 | NAV-6a | `done` |
 | NAV-6c | 模型完整能力迁移与菜单联动 | NAV-6b | `done` |
 | NAV-7 | 联网搜索设置 | NAV-6c | `done` |
-| NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `in_progress` |
+| NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `done` |
 | NAV-9 | 旧入口接管、清理与生命周期回归 | NAV-8 | `todo` |
 | NAV-10 | 全量工程/真实业务/视觉验收与最终材料（Review D） | NAV-9 | `todo` |
 
@@ -126,12 +126,14 @@
 
 ### NAV-8 记忆与偏好及未保存保护（Review C）
 
-- **状态**：`in_progress`
+- **状态**：`done`（2026-12-21，Review C 自检通过）
 - **目标**：记忆与偏好完整页面：全局/项目作用域与项目选择、项目开关、预算、状态筛选、列表/详情/新建响应式路由、创建/编辑/保存/固定/审核/恢复/忘记确认、乐观并发错误、未保存离开确认、beforeunload、异步作用域/实体隔离、正文不进 URL；旧 `MemoryDialog` 与独占测试清理，项目右键“项目记忆…”直达并绑定项目；Review C 实际查看模型/联网/记忆截图。
 - **交付物**：`features/settings/memory/{MemoryPage,MemoryDetail,...}.tsx`、`unsavedGuard` 集成/确认弹窗、测试、旧 dialog/测试移除、Review C 证据（桌面/移动/深浅/长文本/空/错误/成功）。
 - **验收/测试**：全局/项目数据隔离与项目 ID 绑定；默认工作区项目记忆禁用/空；开关/预算/审核/恢复/忘记 API 参数与 expectedUpdatedAt；dirty 保护（返回/分区/作用域/实体/项目/关闭）+beforeunload；A→B 迟到响应隔离；URL 仅 ID；敏感正文不进 URL/日志；`MemoryPage.test` 等价覆盖原 MemoryDialog 测试。
 - **回滚**：单提交 revert 恢复旧弹窗/入口（若旧已删整体回退到 NAV-7）；无数据迁移。
 - **提交边界**：`feat(web): migrate memory and preferences with unsaved-change protection (NAV-8)`（含 Review C 证据）。
+
+**NAV-8 执行记录（2026-12-21）**：新增 `features/settings/memory/{MemoryPage,MemoryDetail,MemoryCreate,memoryHelpers}.tsx/.ts` 并接入 `ManagementPage` 的 `section=memory`：URL 白名单作用域/项目/实体（`scope=global|project&project=<id>&memory=<id|new>`）；`listProjects`/`getProject`/`updateProject` + `memoryKeys` 查询；默认作用域优先当前非默认项目、无效 `scope=project`/项目回退全局并提示“未选择有效项目，当前显示跨项目偏好。”且不读写错误项目；真实预算条/计数、状态筛选 active/review/evicted、固定/待复核/状态/kind/key 列表行、空/加载/错/重试与 `MEMORY_DISABLED` 专门“项目记忆已停用”空态（禁用新建，重新启用后失效记忆查询恢复）；项目作用域“启用项目记忆/允许跨项目偏好”`Switch` 绑定 `updateProject` 并刷新 project/workspace/memory，失败保持旧值并 Toast。详情/新建桌面容器 ≥900 主从双栏、窄屏独立页（`PageHeader detail` 返回“记忆与偏好”）；详情元信息/状态/来源 Turn/使用/修订/置信度/更新与过期，标题/内容校验+聚焦、保存绑定 `expectedUpdatedAt`（原快照，冲突保留草稿并映射 `VERSION_CONFLICT` 等稳定错误文案）、取消回退、固定/取消固定、审核接受/拒绝、evicted 恢复、忘记确认（90 天抑制说明、`useOverlayHistory` 优先返回、失败保留实体、成功回列表）；新建保留项目 kind（fact/command/gotcha/decision）与全局固定 preference、key 3–80 小写规则校验、字段级错误+聚焦、失败保留字段、成功 replace 到新详情；异步写入按组件实体 key + mountedRef + 失效校验，A 迟到响应不污染 B（测试覆盖）。未保存保护：`registerLeaveGuard` + pending `ConfirmDialog`“放弃未保存的更改？”覆盖实体/作用域/项目/返回/侧栏/退出前导航，dirty 时 `beforeunload` 阻止；保存/取消/成功/失效清除 dirty；列表/详情带 key 槽位跨 899↔900 保留草稿。`ProjectSidebar` “记忆与偏好”入口与右键“项目记忆…”改为导航新页面（携带当前/目标项目与 scope），移除旧 `MemoryDialog` 挂载；删除 `MemoryDialog.tsx`/测试（等效覆盖记录见 `evidence/review-c.md`）。Review C 以真实 e2e Server 采集并逐张实看 23 张截图（模型/联网/记忆 1440/390、深浅、添加/配额/删除/创建/空/缺失/确认），修复宽屏项目选择器过宽与联网移动副标题悬空分隔符；新增 `e2e-auth/memory.spec.ts` 真实项目/全局记忆、项目开关停用恢复、保存、未保存放弃确认、新建与忘记流程。验证：`pnpm check` 通过（Web 122 文件/797 项，Agent 8 文件/80+1 跳过，Server 229 通过/5 跳过文件、1383+15 跳过）；`MemoryPage.test.tsx` 13 项、`e2e-auth/memory.spec.ts` 与 `e2e-auth/web-search.spec.ts` 通过。未改服务端产品代码/契约/依赖/冻结原型。
 
 ### NAV-9 旧入口接管、清理与生命周期回归
 

@@ -356,6 +356,31 @@ describe("ProjectSidebar project ordering", () => {
     );
   });
 
+  it("opens memory settings bound to the current project and from the project context menu", () => {
+    useNavigationStore.setState({ projectId: "prj_alpha" });
+    renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "记忆与偏好" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent(
+      "/?view=settings&section=memory&scope=project&project=prj_alpha",
+    );
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Alpha" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "项目记忆…" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent(
+      "/?view=settings&section=memory&scope=project&project=prj_alpha",
+    );
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("opens global memory settings when no project is selected", () => {
+    useNavigationStore.setState({ projectId: null });
+    renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "记忆与偏好" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent(
+      "/?view=settings&section=memory&scope=global",
+    );
+  });
+
   it("shows the jobs failure badge on the compact admin entry", async () => {
     mocks.getJobsSummary.mockResolvedValue({
       total: 2,

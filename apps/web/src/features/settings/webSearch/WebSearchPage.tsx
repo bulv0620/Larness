@@ -676,11 +676,11 @@ export function WebSearchPage() {
                             </span>
                             {isActive ? <StatusIndicator tone="ok" dot label="当前" /> : null}
                           </div>
-                          <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 font-ds ds-type-caption text-ds-ink-2">
-                            <span>{searchProviderLabel(connection.provider)}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>{searchRegionLabel(connection.provider, connection.region)}</span>
-                            <span aria-hidden="true">·</span>
+                          <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 font-ds ds-type-caption text-ds-ink-2">
+                            <span>
+                              {searchProviderLabel(connection.provider)} ·{" "}
+                              {searchRegionLabel(connection.provider, connection.region)}
+                            </span>
                             <span className="min-w-0 break-all font-ds-mono">
                               {connection.maskedKey}
                             </span>

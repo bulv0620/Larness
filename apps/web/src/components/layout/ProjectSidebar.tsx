@@ -31,7 +31,6 @@ import { useLogout } from "@/features/auth/useAuth";
 import { RenameSessionDialog } from "@/features/chat/RenameSessionDialog";
 import { getJobsSummary, jobsSummaryKey } from "@/features/jobs/api";
 import { JobsDialog } from "@/features/jobs/JobsDialog";
-import { MemoryDialog } from "@/features/memory/MemoryDialog";
 import { listProcesses, processesKey } from "@/features/processes/api";
 import { ProjectDialog } from "@/features/projects/ProjectDialog";
 import { RenameProjectDialog } from "@/features/projects/RenameProjectDialog";
@@ -103,10 +102,7 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
   const [query, setQuery] = useState("");
   const [expandedSessionPages, setExpandedSessionPages] = useState<Record<string, number>>({});
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
-  const [memoryOpen, setMemoryOpen] = useState(false);
   const nav = useAppNavigation();
-  const [memoryProjectId, setMemoryProjectId] = useState<string | null>(null);
-  const [memoryScope, setMemoryScope] = useState<"project" | "global">("global");
   const [serviceOpsOpen, setServiceOpsOpen] = useState(false);
   const [jobsOpen, setJobsOpen] = useState(false);
   const [jobsSeenFailures, setJobsSeenFailures] = useState(0);
@@ -725,15 +721,14 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
                 USE_MOCKS
                   ? undefined
                   : () => {
-                      setMemoryProjectId(
-                        projectId !== null && projectId !== DEFAULT_PROJECT_ID ? projectId : null,
-                      );
-                      setMemoryScope(
-                        projectId !== null && projectId !== DEFAULT_PROJECT_ID
-                          ? "project"
-                          : "global",
-                      );
-                      setMemoryOpen(true);
+                      const project =
+                        projectId !== null && projectId !== DEFAULT_PROJECT_ID ? projectId : null;
+                      setMobileSidebar(false);
+                      nav.navigateSettings({
+                        section: "memory",
+                        scope: project === null ? "global" : "project",
+                        ...(project === null ? {} : { project }),
+                      });
                     }
               }
             />
@@ -835,10 +830,13 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
               type="button"
               role="menuitem"
               onClick={() => {
-                setMemoryProjectId(context.id);
-                setMemoryScope("project");
-                setMemoryOpen(true);
                 setContext(null);
+                setMobileSidebar(false);
+                nav.navigateSettings({
+                  section: "memory",
+                  scope: "project",
+                  project: context.id,
+                });
               }}
               className="flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[11.5px] text-ink-2 hover:bg-black/[.045] hover:text-ink dark:hover:bg-white/[.07]"
             >
@@ -908,12 +906,6 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
       />
 
       <ProjectDialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen} />
-      <MemoryDialog
-        open={memoryOpen}
-        onOpenChange={setMemoryOpen}
-        projectId={memoryProjectId}
-        initialScope={memoryScope}
-      />
       <ServiceOpsDialog open={serviceOpsOpen} onOpenChange={setServiceOpsOpen} />
       <JobsDialog open={jobsOpen} onOpenChange={setJobsOpen} />
     </aside>

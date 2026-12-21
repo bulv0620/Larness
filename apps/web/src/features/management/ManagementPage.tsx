@@ -6,6 +6,7 @@ import { ServiceOpsDialog } from "@/features/serviceOps/ServiceOpsDialog";
 import { AboutPage } from "@/features/settings/account/AboutPage";
 import { LoginPage } from "@/features/settings/account/LoginPage";
 import { AppearancePage, AppearanceSheet } from "@/features/settings/appearance/AppearancePage";
+import { MemoryPage } from "@/features/settings/memory/MemoryPage";
 import { ModelsPage } from "@/features/settings/models/ModelsPage";
 import { SettingsRoot } from "@/features/settings/SettingsRoot";
 import { WebSearchPage } from "@/features/settings/webSearch/WebSearchPage";
@@ -84,10 +85,12 @@ export function ManagementPage({ route, version }: { route: AppRoute; version?: 
         {section === "about" ? <AboutPage version={version} /> : null}
         {section === "models" ? <ModelsPage /> : null}
         {section === "web-search" ? <WebSearchPage /> : null}
+        {section === "memory" ? <MemoryPage /> : null}
         {section !== null &&
         section !== "appearance" &&
         section !== "models" &&
         section !== "web-search" &&
+        section !== "memory" &&
         section !== "login" &&
         section !== "about" ? (
           <PendingSection title={SETTINGS_SECTION_LABELS[section]} />
