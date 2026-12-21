@@ -413,7 +413,7 @@ async function main(): Promise<void> {
   ].join("\n");
 
   const out = fileURLToPath(
-    new URL("../../../specs/061-deepseek-integration/poc-m5-1b.md", import.meta.url),
+    new URL("../../../.artifacts/reports/061/poc-m5-1b.md", import.meta.url),
   );
   await mkdir(path.dirname(out), { recursive: true });
   await writeFile(out, markdown, "utf8");

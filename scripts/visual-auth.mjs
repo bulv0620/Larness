@@ -4,7 +4,7 @@
  *
  * - `--capture-baseline` builds the production targets and records the DS-1
  *   old-page / old-component / frozen-prototype baseline into
- *   `specs/154-web-design-system-auth/evidence/baseline`.
+ *   `.artifacts/visual/154/baseline`.
  * - `--compare-baseline` recaptures the old-page and legacy-component set and
  *   compares every image against the DS-1 baseline using Pillow.
  *
@@ -30,8 +30,9 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const evidenceRoot = path.join(root, "specs/154-web-design-system-auth/evidence");
-const baselineDir = path.join(evidenceRoot, "baseline");
+const referenceRoot = path.join(root, "specs/154-web-design-system-auth/evidence");
+const evidenceRoot = path.join(root, ".artifacts/visual/154");
+const baselineDir = path.join(referenceRoot, "baseline");
 const scratchRoot = path.join(root, "test-results/visual-auth");
 const SCRIPT_VERSION = "1.0.0-ds1";
 const FIXED_TIME = Date.UTC(2026, 11, 20, 10, 0, 0);
@@ -102,6 +103,11 @@ function parseArgs(argv) {
     else if (arg === "--against") options.compareDir = argv[++index] ?? "baseline";
     else throw new Error(`unknown argument: ${arg}`);
   }
+  for (const name of [options.round, options.compareDir]) {
+    if (name !== null && !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) {
+      throw new Error("Expected a round name, not a path");
+    }
+  }
   return options;
 }
 
@@ -109,7 +115,7 @@ function printHelp() {
   console.log(`Usage: node scripts/visual-auth.mjs <command> [options]
 
 Commands:
-  --capture-baseline   Build production targets and record DS-1 evidence/baseline
+  --capture-baseline   Write a local candidate (--round NAME); default comparisons keep the tracked baseline
   --compare-baseline   Recapture old pages/components and compare with baseline (0 diff required)
   --stage2-regression  Recapture unmigrated pages/components and compare outside allowed stage-2 masks
   --list               List the DS-1 baseline capture matrix
@@ -124,7 +130,7 @@ Commands:
 
 Options:
   --skip-build         Reuse existing production/fixture builds under test-results/visual-auth
-  --against <round>    Compare against evidence/<round> (default: baseline)
+  --against <round>    Use tracked baseline by default or a named local candidate
   --help               Show this help
 `);
 }
@@ -1012,7 +1018,8 @@ print(json.dumps(results))
 }
 
 async function compareWithBaseline({ against }) {
-  const target = path.join(evidenceRoot, against, "manifest.json");
+  const comparisonRoot = against === "baseline" ? referenceRoot : evidenceRoot;
+  const target = path.join(comparisonRoot, against, "manifest.json");
   if (!existsSync(target)) throw new Error(`missing manifest: ${target}`);
   const baselineManifest = JSON.parse(readFileSync(target, "utf8"));
   const round = `.compare-${Date.now()}`;
@@ -1032,7 +1039,7 @@ async function compareWithBaseline({ against }) {
     if (!match) continue;
     pairs.push({
       id: `${entryKey(entry)}`,
-      baseline: path.join(evidenceRoot, entry.path),
+      baseline: path.join(comparisonRoot, entry.path),
       current: path.join(evidenceRoot, match.path),
     });
   }
@@ -1079,6 +1086,7 @@ async function compareWithBaseline({ against }) {
     ),
     "",
   ];
+  ensureDir(path.join(evidenceRoot, against));
   writeFileSync(path.join(evidenceRoot, against, "last-compare.md"), lines.join("\n"));
   return differences.length;
 }
@@ -1114,7 +1122,7 @@ async function compareStage2Regression() {
       viewport: entry.viewport,
       theme: entry.theme,
       masks,
-      baseline: path.join(evidenceRoot, entry.path),
+      baseline: path.join(referenceRoot, entry.path),
       current: path.join(evidenceRoot, match.path),
     });
   }
@@ -1185,7 +1193,7 @@ print(json.dumps(results))
       item.outside_changed_pixels !== 0 ||
       item.outside_max_channel_diff !== 0,
   );
-  const outDir = path.join(root, "specs/155-web-navigation-settings/evidence");
+  const outDir = path.join(root, ".artifacts/visual/155");
   ensureDir(outDir);
   const report = {
     against: "154 baseline",
@@ -1243,7 +1251,7 @@ async function runSelfTest() {
     if (!entry.stable || entry.passHashes.length !== 2 || entry.passHashes[0] !== entry.passHashes[1]) {
       throw new Error(`state not stable: ${entry.key}`);
     }
-    const file = path.join(evidenceRoot, entry.path);
+    const file = path.join(referenceRoot, entry.path);
     if (!existsSync(file)) throw new Error(`missing evidence image: ${entry.path}`);
     const hash = sha256(readFileSync(file));
     if (hash !== entry.sha256) throw new Error(`hash mismatch on disk for ${entry.key}`);
@@ -3081,7 +3089,7 @@ async function main() {
   if (options.mode === "capture-baseline") {
     if (!options.skipBuild) buildTargets();
     ensureDir(scratchRoot);
-    await captureRound({ round: "baseline", includePrototype: true });
+    await captureRound({ round: options.round ?? "baseline", includePrototype: true });
     return;
   }
   if (options.mode === "compare-baseline") {

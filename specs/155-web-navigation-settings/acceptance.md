@@ -1,6 +1,8 @@
 # 155 验收记录 · Web 重构阶段 2
 
-- 日期：2026-12-21（进行中）
+> 历史记录中的提交号和证据路径对应验收当时的版本。批量截图与 JSON 已改为本地生成，见 [验收产物](../README.md#验收产物)。本阶段的新输出位于 `.artifacts/visual/155/`。
+
+- 日期：2026-12-21（已验收）
 - 分支：`refactor/web-ui`
 - 前置：`32e0701` 阶段 1 正式收口；ADR-085 D1–D4；V3.2.1 冻结原型未修改。
 - 规格：[spec.md](spec.md) · 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 审计：[feature-inventory.md](feature-inventory.md) · 导航：[navigation-mapping.md](navigation-mapping.md) · 视觉：[visual-acceptance.md](visual-acceptance.md)
@@ -18,7 +20,7 @@
 - NAV-7：`done`（2026-12-21，联网搜索页面接入管理空间/启用停用/活动连接/增改删确认/测试/配额校验/脱敏与共享缓存/加载错误空态/响应式弹层；删除旧 `WebSearchSettingsDialog` 及测试并记录等价覆盖；侧栏入口改导航；新增真实 server `e2e-auth/web-search.spec.ts`；WebSearchPage 8 项与相关 39 项测试、真实 E2E 通过；`pnpm check` 通过（Web 122 文件/784 项）；提交 `feat(web): migrate web search settings into management space (NAV-7)`）。
 - NAV-8：`done`（2026-12-21，记忆与偏好作用域/项目绑定/预算与状态筛选/项目开关/列表详情新建/固定审核恢复忘记/未保存保护与 `beforeunload`/响应式断点保留草稿/异步隔离；删除旧 `MemoryDialog` 及测试并记录等价覆盖；Review C 23 张截图实看并修正两处视觉问题；新增真实 `e2e-auth/memory.spec.ts`；`pnpm check` 通过（Web 122 文件/797 项），MemoryPage 13 项与真实 E2E 通过；提交 `feat(web): migrate memory and preferences with unsaved-change protection (NAV-8)`）。
 - NAV-9：`done`（2026-12-21，清理占位/旧入口残留并核对兼容弹窗；更新真实 `conversation.spec` 主题路径；新增 4 项真实 `settings-navigation.spec` 连续性与认证失效闭环；修复 overlay 系统返回竞态；`ed`/`ead`/`e2e:prod` 28/28、34/34、34/34 通过；`pnpm check` 通过（Web 798 项）/`pnpm build` 通过；未迁移区域 58 状态遮罩外 0 像素差异，证据 `evidence/unmigrated-regression.*` 与 `evidence/nav9-regression.md`；提交 `refactor(web): retire legacy settings entry points and verify workspace continuity (NAV-9)`）。
-- NAV-10：`review`（2026-12-21，工程验收与 Review D 执行者自检完成，等待人类负责人签核；视觉矩阵 313/313 状态双哈希稳定、0 几何失败、80/80 对比度通过、秘密扫描 0 命中；`pnpm check`/`pnpm build`/Mock/Auth/Prod E2E 通过；Prod E2E 首两跑仅既有 `files.spec.ts` 滚动时序偶发失败，整包复跑 34/34 通过；不合并 `main`、不 push、不发布）。
+- NAV-10：`done`（2026-12-21，工程验收与 Review D 自检完成，人类负责人确认验收通过；视觉矩阵 313/313 状态双哈希稳定、0 几何失败、80/80 对比度通过、秘密扫描 0 命中；`pnpm check`/`pnpm build`/Mock/Auth/Prod E2E 通过；Prod E2E 首两跑仅既有 `files.spec.ts` 滚动时序偶发失败，整包复跑 34/34 通过；不合并 `main`、不 push、不发布）。
 
 
 ## 阶段 2 最终收尾修复（2026-12-21）
@@ -28,11 +30,11 @@
 - 组件/单元测试：`MemoryPage.test.tsx` 新增 BrowserRouter 回归（后退取消恢复历史与草稿、后退确认单次执行且历史不重复、前进保护、连续多次返回、保存后正常离开、应用内返回、新建记忆、忘记弹层与未保存交互）；`ModelConnectionActions.test.tsx` 新增 AddConnection 浏览器后退/页头返回保护及显式取消（断言密钥不入 URL/history）；`navigation.test.tsx` 新增统一 `beforeunload` 与认证失效清理；`auth-continuity.test.tsx` 新增 session refetch 401 时清除未保存保护并保持安全清理。
 - 真实浏览器 E2E：`e2e-auth/memory.spec.ts` 新增 2 项真实 Server 回归，实际调用 Playwright `page.goBack()` 与 `page.goForward()`，覆盖后退取消/确认、连续返回单弹窗、保存后离开、弹层优先、应用内返回、新建记忆、前进取消/确认，以及会话失效/显式退出时不阻塞安全清理且不触发 `beforeunload`。
 - 验证结果：`pnpm check` 退出码 0（biome + typecheck；Web 122 文件/810 项通过；Agent 8 文件/80 通过+1 跳过；Server 229 文件/1383 通过+15 跳过）；`pnpm build` 退出码 0；`pnpm test:e2e` 28/28 通过（15.5s）；`pnpm test:e2e:auth` 36/36 通过（6.2m）；`pnpm test:e2e:prod` 36/36 通过（3.6m）。
-- 范围：仅修改前端导航守卫、记忆/新建连接页与认证清理调用、相关测试和本验收记录；未调整其他视觉细节、未改服务端/契约/依赖/冻结原型；未合并 `main`、未推送、未发布；NAV-10 仍保持 `review` 等待最终人工签核。
+- 范围：仅修改前端导航守卫、记忆/新建连接页与认证清理调用、相关测试和本验收记录；未调整其他视觉细节、未改服务端/契约/依赖/冻结原型；未合并 `main`、未推送、未发布；修复提交时 NAV-10 保持 `review`，后续签核见下文。
 
 ## 最终验收材料（NAV-10 / Review D，2026-12-21）
 
-- 状态：**`review`，等待人类负责人最终签核**；NAV-1～NAV-9 已 `done`，NAV-10 工程验收完成但不自行改为 `done`。
+- 人类负责人于 2026-12-21 确认阶段 1、阶段 2 均已完成并通过验收。NAV-1～NAV-10 已全部 `done`。
 - 结论：public production build 全矩阵视觉与原型对照、真实 Server 业务闭环、工程门禁、回退演练与秘密扫描均已完成；Review A–D 为执行者自检通过。真实设备/真机软键盘/系统手势等 Q13 项保留发布前补验。
 
 ### 1. 证据索引
@@ -40,11 +42,11 @@
 | 证据 | 路径 | 结果 |
 |---|---|---|
 | Review D 自检记录 | [evidence/review-d.md](evidence/review-d.md) | 已实际查看关键截图、并排图与修正复验；记录全部发现与修复 |
-| 视觉 manifest | [evidence/review-d/manifest.json](evidence/review-d/manifest.json) | 313 状态，313/313 两次 SHA-256 一致，0 失败 |
-| 几何/对比度报告 | [evidence/review-d/geometry-contrast-report.json](evidence/review-d/geometry-contrast-report.json) | 313 状态几何 0 失败；80 项对比度 0 失败；溢出 0 |
+| 视觉 manifest | `evidence/review-d/manifest.json` | 313 状态，313/313 两次 SHA-256 一致，0 失败 |
+| 几何/对比度报告 | `evidence/review-d/geometry-contrast-report.json` | 313 状态几何 0 失败；80 项对比度 0 失败；溢出 0 |
 | 视觉截图 | `evidence/review-d/screens/*.png` | 313 张 production build 截图（正式 9 视口×深浅+系统主题+断点+状态） |
-| 原型并排对照 | [evidence/review-d/prototype-comparison.json](evidence/review-d/prototype-comparison.json)、`evidence/review-d/prototype-side-by-side/*.png` | 7 组并排图，已实看；冻结原型未修改 |
-| 秘密扫描 | [evidence/review-d/secret-scan.json](evidence/review-d/secret-scan.json) | 全量 evidence 10 个文本文件 + 365 张 PNG 元数据 0 命中 |
+| 原型并排对照 | `evidence/review-d/prototype-comparison.json`、`evidence/review-d/prototype-side-by-side/*.png` | 7 组并排图，已实看；冻结原型未修改 |
+| 秘密扫描 | `evidence/review-d/secret-scan.json` | 全量 evidence 10 个文本文件 + 365 张 PNG 元数据 0 命中 |
 | Review A/B/C | [review-a.md](evidence/review-a.md)、[review-b.md](evidence/review-b.md)、[review-c.md](evidence/review-c.md) 及对应目录 | 各阶段截图实看、发现修正与复验已记录 |
 | 未迁移区域回归 | [unmigrated-regression.md](evidence/unmigrated-regression.md)、[nav9-regression.md](evidence/nav9-regression.md) | 58 状态遮罩外 0 像素差异；清理/连续性/秘密扫描记录 |
 | 功能/导航审计 | [feature-inventory.md](feature-inventory.md)、[navigation-mapping.md](navigation-mapping.md) | 真实入口与迁移矩阵（规格任务 NAV-1） |
@@ -106,4 +108,10 @@
 - 范围：仅前端呈现/公共组件/测试、测试夹具 `scripts/e2e-server.ts`（提高会话请求限额以支持 313 状态采集）、验收脚本/证据与文档；`apps/server`、`packages/shared`、数据库迁移、`docs/contracts/*`、`package.json`/lockfile、冻结原型未改。未合并 `main`、未 push、未改版本、未打 tag、未发布。
 - 未验证（Q13，发布前补验）：真实 iOS Safari / Android Chrome、真实软键盘与输入法、系统级返回手势、真实非零安全区、硬件 Passkey/真实多设备；本轮为 Chromium 桌面/移动模拟与隔离真实 Server/合成 Provider/Search fixture，未调用真实付费模型，不宣称真机或真实 Provider 体验验收。
 - 已知偶发：`e2e-auth/files.spec.ts` 目录滚动 `scrollTop` 等待在生产构建 E2E 偶发超时（本轮首两跑 33/34，整包复跑 34/34；auth dev 34/34 通过）；按既有脆用例如实记录，不改断言掩盖。
-- 阶段 3 条件：NAV-10 等待人类负责人签核并转 `done` 后，方可决定合并与是否启动阶段 3；在此之前不合并 `main`、不发布新版。阶段 3 不继承本轮未验证项为已通过。
+- 阶段 2 验收前置条件已满足。阶段 3 尚未启动，未验证项仍须发布前补验。
+
+### 7. 验收产物迁移复核（REPO-1，2026-12-21）
+
+- 在 macOS arm64、Node 24.22.2、pnpm 10.34.9、Chromium 158、Pillow 11.1.0 上核对 `89782af0` → `d93d1ec1`。795 个提交的父子关系、元数据与非产物文件一致。移出 1,159 张 PNG 和 14 份 JSON。历史记录中的阶段 1 收口 `32e0701` 对应 `c1e7034`，阶段 2 工程验收 `3f4c49e` 对应 `5718cbf`。
+- `pnpm check` 通过，含防误提交正反例。此前 macOS watcher 超时，单文件及全量复跑均通过，未调整断言或超时。运行 [视觉复现命令](../README.md#验收产物) 中的阶段 2 未迁移区域对比，58 项遮罩外零差异。`node scripts/visual-auth.mjs --self-test` 核对 106 张基线，双来源脚本通过 15 项，使用已有 508 状态 manifest 重建几何报告，62 项对比度检查通过。
+- `node scripts/visual-stage2.mjs --only mx-settings-home-320x568-light --skip-composite` 验证新目录实际写入与双哈希。旧扫描报告的方法说明触发规则名匹配，单独归档该报告后 `--scan-only` 扫描 8 个文本和 366 张 PNG 元数据，零命中。未重跑完整视觉矩阵、三套 E2E、历史 Demo 或真实付费模型 PoC。

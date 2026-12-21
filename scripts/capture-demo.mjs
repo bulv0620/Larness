@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 
 const baseURL = process.env.DEMO_URL ?? "http://localhost:5173";
-const outDir = new URL("../specs/000-visual-demo/screenshots/", import.meta.url);
+const outDir = new URL("../.artifacts/visual/000/screenshots/", import.meta.url);
 await mkdir(outDir, { recursive: true });
 
 const browser = await chromium.launch();

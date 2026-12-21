@@ -21,7 +21,7 @@ import { connectIpc, type IpcClient } from "../apps/server/src/ipc/client.js";
 import { RateLimiter } from "../apps/server/src/security/rate-limit.js";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const evidenceDir = path.join(root, "specs/154-web-design-system-auth/evidence/dual-source");
+const evidenceDir = path.join(root, ".artifacts/visual/154/dual-source");
 
 class UnlimitedRateLimiter extends RateLimiter {
   override consume(key: string, limit: number, windowMs: number, now = Date.now()) {
@@ -264,6 +264,7 @@ function bool(value: unknown): boolean {
 }
 
 async function main() {
+  let reportWritten = false;
   const report: {
     kind: string;
     level: string;
@@ -1031,10 +1032,12 @@ async function main() {
         path.join(evidenceDir, "report.json"),
         `${JSON.stringify(report, null, 2)}\n`,
       );
+      reportWritten = true;
     } catch {
-      // Evidence write failures are reported through the process exit status below.
+      // Preserve any earlier verification error while unwinding.
     }
   }
+  if (!reportWritten) throw new Error("Unable to write the dual-source verification report");
 }
 
 main()

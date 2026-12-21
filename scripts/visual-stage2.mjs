@@ -5,11 +5,11 @@
  * Runs the production web build against the isolated real-server e2e fixture
  * (temporary data directory, synthetic credentials/search service/catalog),
  * captures the viewport × theme × state matrix twice, and writes:
- *   evidence/review-d/screens/<id>.png
- *   evidence/review-d/manifest.json
- *   evidence/review-d/geometry-contrast-report.json
- *   evidence/review-d/prototype-side-by-side/*
- *   evidence/review-d/secret-scan.json
+ *   .artifacts/visual/155/review-d/screens/<id>.png
+ *   .artifacts/visual/155/review-d/manifest.json
+ *   .artifacts/visual/155/review-d/geometry-contrast-report.json
+ *   .artifacts/visual/155/review-d/prototype-side-by-side/*
+ *   .artifacts/visual/155/review-d/secret-scan.json
  *
  * Only `/api/system/host` and `/api/system/metrics` are replaced with safe
  * deterministic fixtures (no machine hostname/live metrics in evidence). A few
@@ -34,7 +34,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const EVIDENCE_DIR = path.join(ROOT, "specs/155-web-navigation-settings/evidence/review-d");
+const EVIDENCE_DIR = path.join(ROOT, ".artifacts/visual/155/review-d");
 const SCREEN_DIR = path.join(EVIDENCE_DIR, "screens");
 const SIDE_BY_SIDE_DIR = path.join(EVIDENCE_DIR, "prototype-side-by-side");
 const SCRATCH_DIR = path.join(ROOT, "test-results/visual-stage2");
@@ -2466,7 +2466,7 @@ async function writeEvidence(browser, states, results, failures) {
     schema: 1,
     kind: "stage2-geometry-contrast-report",
     generatedAt: new Date().toISOString(),
-    sourceManifest: "specs/155-web-navigation-settings/evidence/review-d/manifest.json",
+    sourceManifest: ".artifacts/visual/155/review-d/manifest.json",
     commit: manifest.commit,
     branch: manifest.branch,
     environment: manifest.environment,
@@ -2646,7 +2646,7 @@ print(len(pairs))
 }
 
 function scanEvidenceSecrets() {
-  const evidenceRoot = path.join(ROOT, "specs/155-web-navigation-settings/evidence");
+  const evidenceRoot = path.join(ROOT, ".artifacts/visual/155");
   const patterns = [
     { name: "api-key-like", regex: /sk-[A-Za-z0-9_-]{8,}/g },
     { name: "bearer-token", regex: /Bearer\s+[A-Za-z0-9._-]{8,}/gi },

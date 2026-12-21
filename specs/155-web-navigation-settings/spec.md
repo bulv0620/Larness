@@ -2,7 +2,7 @@
 id: 155-web-navigation-settings
 title: Web 重构阶段 2：导航体系、管理空间与设置模块
 milestone: 发布后 Web 重构
-status: active
+status: done
 depends_on: [154-web-design-system-auth, 153-web-shell-continuity]
 owners: [human]
 created: 2026-12-21
@@ -15,7 +15,7 @@ updated: 2026-12-21
 视觉基准：冻结原型 `docs/prototypes/ui-redesign/v3.2.1/`（Design Frozen，未修改）<br>
 冻结决策：[ADR-085 Web 呈现](../../docs/adr/ADR-085-web-presentation.md)（D1–D4）、[ADR-063](../../docs/adr/ADR-063-key-first-model-ui.md)、[ADR-064](../../docs/adr/ADR-064-model-menu-refinements.md)<br>
 前置阶段：[153 连续性](../153-web-shell-continuity/acceptance.md) `done`；[154 阶段 1](../154-web-design-system-auth/acceptance.md) 于 2026-12-21 正式收口 `done`。<br>
-状态：**active**（2026-12-21 人类负责人正式授权启动阶段 2 并连续实施；NAV-1～NAV-9 `done`，NAV-10 工程验收与 Review D 自检完成但保持 `review`，等待人类负责人最终签核；本文件记录该授权范围）。
+状态：**done**（2026-12-21 人类负责人确认阶段 2 已通过验收，NAV-1～NAV-10 全部完成）。
 
 ## 1. 背景与目标
 

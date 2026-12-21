@@ -1,5 +1,7 @@
 # 154 验收记录 · Web 重构阶段 1（设计系统、公共组件与认证页面）
 
+> 历史记录中的提交号和证据路径对应验收当时的版本。批量截图与 JSON 已改为本地生成，见 [验收产物](../README.md#验收产物)。本阶段的新输出位于 `.artifacts/visual/154/`。
+
 - 日期：2026-12-21
 - 分支：`refactor/web-ui`
 - 规格：[spec.md](spec.md)（Q1–Q15 于 2026-12-20 确认，状态 `active`）· 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 视觉验收方案：[visual-acceptance.md](visual-acceptance.md)

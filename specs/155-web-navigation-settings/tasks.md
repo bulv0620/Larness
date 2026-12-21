@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [导航映射](navigation-mapping.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：**`review`**（2026-12-21 人类负责人授权完整阶段连续执行；NAV-1～NAV-9 已 `done`，NAV-10 工程验收与 Review D 执行者自检完成，保持 `review` 等待人类负责人最终签核）。每个任务独立验证/提交；Review A–C 为执行者自检并实际查看截图，Review D 汇总最终人工验收材料。
+> 状态：**`done`**（2026-12-21 人类负责人确认阶段 2 已通过验收）。下方执行记录保留当时状态。
 
 ## 状态总表
 
@@ -19,7 +19,7 @@
 | NAV-7 | 联网搜索设置 | NAV-6c | `done` |
 | NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `done` |
 | NAV-9 | 旧入口接管、清理与生命周期回归 | NAV-8 | `done` |
-| NAV-10 | 全量工程/真实业务/视觉验收与最终材料（Review D） | NAV-9 | `review` |
+| NAV-10 | 全量工程/真实业务/视觉验收与最终材料（Review D） | NAV-9 | `done` |
 
 ## 任务卡
 
@@ -148,9 +148,9 @@
 
 ### NAV-10 全量工程/真实业务/视觉验收与最终材料（Review D）
 
-- **状态**：`review`（2026-12-21，工程验收完成，等待人类负责人签核）
+- **状态**：`done`（2026-12-21，人类负责人确认验收通过）
 - **目标**：完整阶段 2 验收：视口×主题矩阵（320/375/390/430/768/1024/1280/1440/1920，899↔900 外层与容器）、状态矩阵（列表/详情/添加/编辑/替换凭据/删除确认/联网/记忆/登录/关于/空/加载/错误/确认）、深浅/系统主题、横屏短视口/软键盘模拟/安全区模拟；冻结原型并排对照；Review A–D 汇总；全量自动化/构建/E2E 复跑；回退演练；秘密扫描；最终 acceptance 文档与证据索引；任务状态保持 review 等待人工签核。
-- **交付物**：`scripts/visual-stage2.mjs`（或等价 Playwright 脚本）与 `specs/155-web-navigation-settings/evidence/` 截图/manifest/geometry/对照；`acceptance.md` 最终验收材料（命令/通过数/证据/原型对照/功能矩阵/连续性/风险/未验证项/阶段 3 条件）；tasks/ROADMAP/STATUS 快照；回退演练记录。
+- **交付物**：`scripts/visual-stage2.mjs`（或等价 Playwright 脚本）与 `.artifacts/visual/155/` 本地截图/manifest/geometry/对照；`acceptance.md` 最终验收材料（命令/通过数/证据/原型对照/功能矩阵/连续性/风险/未验证项/阶段 3 条件）；tasks/ROADMAP/STATUS 快照；回退演练记录。
 - **验收/测试**：所有阶段任务 done；`pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`、`pnpm test:e2e:prod` 实际运行并记录（失败/复跑/偶发如实）；视觉脚本两次哈希稳定、几何断言与对比度检查；实际打开查看关键截图；真实业务闭环证据；无越界修改/冻结原型未改/main 未合/push 未做/未发布；人工签核状态保持待确认。
 - **提交边界**：`test(web): complete phase 2 visual and business acceptance (NAV-10)`；仅验收材料/证据/必要测试修正/状态文档，不新增功能。
 

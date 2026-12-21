@@ -1523,11 +1523,11 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 **门禁**：Q1–Q15 已于 2026-12-20 确认并将 spec 转 `ready`，可开始 DS-1；DS-8 需自动化/构建/三套 E2E、P1-01 连续性、P1-03 真实 L3+L4 双来源矩阵、P1-04 撤销矩阵、production build 旧页面基线、V3.2.1 视觉矩阵/对比度分类/组件隔离视觉与人工签核全部通过（未验证项按 Q13 如实记录），不以合成/route mock 替代真实双来源门禁。
 
-## 155 Web 重构阶段 2 · 导航体系、管理空间与设置模块（review · 等待人工签核）
+## 155 Web 重构阶段 2 · 导航体系、管理空间与设置模块（done）
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](155-web-navigation-settings/spec.md) · [计划](155-web-navigation-settings/plan.md) · [任务卡](155-web-navigation-settings/tasks.md) · [功能审计](155-web-navigation-settings/feature-inventory.md) · [导航映射](155-web-navigation-settings/navigation-mapping.md) · [视觉验收](155-web-navigation-settings/visual-acceptance.md)
 
-2026-12-21 阶段 1 正式收口后，人类负责人正式授权启动阶段 2 并授权完整连续执行：执行者内部审查后直接实施、阶段内 Review A–C 自行检查修正、全部工程任务完成后 Stop 等待最终人工验收。按 NAV-1 → NAV-2 → NAV-3 → NAV-4 → NAV-5 → NAV-6a → NAV-6b → NAV-6c → NAV-7 → NAV-8 → NAV-9 → NAV-10 顺序实施，每个任务独立验证提交。NAV-1～NAV-9 已 `done`；NAV-10 工程验收、Review D 自检与证据汇总完成，保持 `review` 等待人类负责人签核（见 [acceptance](155-web-navigation-settings/acceptance.md)）。
+2026-12-21 阶段 1 正式收口后，人类负责人正式授权启动阶段 2 并授权完整连续执行：执行者内部审查后直接实施、阶段内 Review A–C 自行检查修正、全部工程任务完成后 Stop 等待最终人工验收。按 NAV-1 → NAV-2 → NAV-3 → NAV-4 → NAV-5 → NAV-6a → NAV-6b → NAV-6c → NAV-7 → NAV-8 → NAV-9 → NAV-10 顺序实施，每个任务独立验证提交。人类负责人已确认阶段 2 验收通过，NAV-1～NAV-10 全部 `done`（见 [acceptance](155-web-navigation-settings/acceptance.md)）。
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1542,4 +1542,4 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | NAV-7 | [联网搜索设置](155-web-navigation-settings/tasks.md#nav-7-联网搜索设置) | NAV-6c | `done` |
 | NAV-8 | [记忆与偏好及未保存保护（Review C）](155-web-navigation-settings/tasks.md#nav-8-记忆与偏好及未保存保护review-c) | NAV-7 | `done` |
 | NAV-9 | [旧入口接管、清理与生命周期回归](155-web-navigation-settings/tasks.md#nav-9-旧入口接管清理与生命周期回归) | NAV-8 | `done` |
-| NAV-10 | [全量工程/真实业务/视觉验收与最终材料（Review D）](155-web-navigation-settings/tasks.md#nav-10-全量工程真实业务视觉验收与最终材料review-d) | NAV-9 | `review` |
+| NAV-10 | [全量工程/真实业务/视觉验收与最终材料（Review D）](155-web-navigation-settings/tasks.md#nav-10-全量工程真实业务视觉验收与最终材料review-d) | NAV-9 | `done` |

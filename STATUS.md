@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **155 NAV-10 全量工程/真实业务/视觉验收与最终材料（Review D）（`review`，等待人类负责人签核）**（分支 `refactor/web-ui`，2026-12-21）：production build 视觉矩阵 313 状态（313/313 双哈希稳定、0 几何失败、80/80 对比度通过、全量证据 10 文本/365 PNG 元数据秘密扫描 0 命中），7 组冻结原型并排实看，Review D 修正 BottomSheet 768px 断点、320px 紧凑标题截断、添加连接错误边框及无效态 hover 红边；回退演练、证据索引与 18 场景覆盖见 `specs/155-web-navigation-settings/acceptance.md`。**最终收尾修复（2026-12-21）**：统一拦截浏览器前进/后退及系统返回的未保存保护（取消保留草稿与历史位置、确认单次执行、弹层优先关闭、认证失效/退出优先安全清理），覆盖记忆详情/新建及添加连接页；`pnpm check`（Web 122 文件/810 项）、`pnpm build`、Mock E2E 28/28、Auth E2E 36/36、Prod E2E 36/36 通过，任务保持 `review` 等待最终人工签核。
+无。
 
 ## 已就绪
 
@@ -14,7 +14,7 @@
 
 [154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-21 由人类负责人确认最终独立审查通过并正式收口：接受设计系统、公共组件与认证页面以及统一文案设计原则；真实设备未验证项按 Q13 保留至发布前补验（见 [acceptance §14](specs/154-web-design-system-auth/acceptance.md#14-阶段-1-最终确认2026-12-21)）。规格状态 `done`；未合入 `main`、未发布。
 
-[155 Web 重构阶段 2：导航体系、管理空间与设置模块](specs/155-web-navigation-settings/spec.md) 已于 2026-12-21 经人类负责人正式授权启动，规格 `active`；NAV-1～NAV-9 `done`，NAV-10 工程验收与 Review D 自检完成、已于 2026-12-21 完成浏览器历史未保存保护最终收尾修复，保持 `review` 等待人类负责人最终签核。
+[155 Web 重构阶段 2：导航体系、管理空间与设置模块](specs/155-web-navigation-settings/spec.md) 于 2026-12-21 经人类负责人确认验收通过，NAV-1～NAV-10 均为 `done`。阶段 3 尚未启动，真机补验范围见 [验收记录](specs/155-web-navigation-settings/acceptance.md)。
 
 ## 阻塞与待确认
 
@@ -25,6 +25,8 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-21 | REPO-1 验收产物治理 | 154/155 精简历史已核验，保留 106 张回归基线，产物检查接入整仓门禁 | [规范](specs/README.md#验收产物) |
+| 2026-12-21 | 155 NAV-10 阶段 2 正式收口 | 人类负责人确认验收通过，浏览器历史未保存保护已修复 | [155](specs/155-web-navigation-settings/acceptance.md) |
 | 2026-12-21 | 155 NAV-9 旧入口接管、清理与生命周期回归 | 清理占位/残留；更新 conversation 主题路径；新增 4 项真实 settings-navigation E2E；修 overlay popstate 竞态；三套 E2E 28/34/34、check 798 项、build 通过；未迁移 58 状态遮罩外 0 差异 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-8 记忆与偏好及未保存保护（Review C） | 作用域/项目开关/列表详情新建/固定审核恢复忘记/未保存保护/断点保留/异步隔离；删旧弹窗；真实 E2E；Review C 23 图实看并修 2 处视觉；797 项通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-7 联网搜索设置 | 新页面启用/停用/活动连接/增改删确认/测试/配额校验/脱敏/共享缓存；删旧弹窗与测试并记录等价覆盖；侧栏导航；真实 server E2E；39 项+E2E 通过 | [155](specs/155-web-navigation-settings/tasks.md) |
@@ -33,8 +35,6 @@
 | 2026-12-21 | 155 NAV-6a 模型与凭据列表、连接详情与响应式主从 | Query/按 Key 列表/只读详情/899↔900 主从/无效实体与目录失败降级；14 项测试通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-5 当前登录、实例/主机与关于 | 真实会话/宿主/版本/指标/服务状态；TopBar 迁移；Review B 修复移动返回截断；9 图实看 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-4 设置首页与外观 | 真实摘要/三主题 radiogroup/桌面页与移动 BottomSheet/焦点归还/TopBar 主题迁移；10 组件测试 + 28 Mock E2E；外观 5 图实看 | [155](specs/155-web-navigation-settings/tasks.md) |
-| 2026-12-21 | 155 NAV-3 管理空间骨架与响应式导航 | 232px 持久侧栏/工作区隐藏保活/容器 899↔900/兼容入口；57 项测试；Review A 10 张截图实看并修正激活图标 | [155](specs/155-web-navigation-settings/tasks.md) |
-| 2026-12-21 | 155 NAV-2 应用导航与历史基础设施 | 白名单解析/规范化/历史/返回/覆盖层/守卫 23 项测试通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 > 更早的收口记录（含 155 NAV-6b 之前的 154 DS-5b 图标容器、状态指示、空状态与错误状态组件 等旧项、154 DS-5b/DS-5a/DS-4/DS-3b/DS-3a/DS-2/DS-1、153 WC-11b、152、151、150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
 
 ## 环境与验证基线

@@ -150,7 +150,7 @@
 - [152 管理面支持跨主机 HTTPS 反代](152-reverse-proxy/spec.md)（done）
 - [153 Web 页面切换时保持会话与资源连续](153-web-shell-continuity/spec.md)（done）
 - [154 Web 重构阶段 1：设计系统、公共组件与认证页面](154-web-design-system-auth/spec.md)（done）
-- [155 Web 重构阶段 2：导航体系、管理空间与设置模块](155-web-navigation-settings/spec.md)（active · 工程验收完成，NAV-10 review 待人工签核）
+- [155 Web 重构阶段 2：导航体系、管理空间与设置模块](155-web-navigation-settings/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 
@@ -201,15 +201,22 @@ depends_on: [010-foundation]
 ## 5. 写作要求
 
 - 用“必须 / 禁止 / 应当”区分强制级别；避免“尽量”“可能”。
-- 验收写成可执行场景，而不是形容词；UI 任务附截图 / 视觉基线要求。
+- 验收写成可执行场景，而不是形容词；UI 任务附视觉基线要求与复现命令。批量证据只写入本地 `.artifacts/visual/<切片编号>/`，仓库只保留验收摘要、脚本和必要的精选基线，详见 [仓库规范](../AGENTS.md)。
 - 引用契约与宪法时给出相对链接，不复制大段内容。
 - 失败路径与权限路径至少占验收场景的三分之一。
 - 所有成功 / 失败 / 状态提示必须遵循 [统一消息反馈](../docs/architecture/ui-feedback.md)：操作反馈用 `@larness/ui` 的 `Toast`，不得新增行内提示条；字段校验与区域状态留在原位。
 - 不在 spec 中写实现细节（放 `plan.md`）；不在 `plan.md` 中改需求。
 
+## 验收产物
+
+- Git 保存验收摘要、可复现脚本、测试夹具和精选基线。批量截图、录屏、运行日志及明细报告仅保存在本地，换机器后需重新采集。旧文档中的历史结果不代表当前版本已通过。
+- 认证与控件使用 `node scripts/visual-auth.mjs --review-final` 后再运行 `node scripts/build-geometry-report.mjs`。导航使用 `node scripts/visual-stage2.mjs`。产物分别位于 `.artifacts/visual/154/` 和 `.artifacts/visual/155/`。
+- `--compare-baseline` 默认读取仓库中的 DS-1 原始基线。只有显式使用 `--capture-baseline --round NAME` 和 `--compare-baseline --against NAME` 才对照指定的本地候选。勿将新采集结果作为原基线覆盖。运行前按切片文档准备环境。像素比较和 PNG 元数据扫描要求 `python3` 可导入 Pillow。阶段 2 未迁移区域用 `node scripts/visual-auth.mjs --stage2-regression` 验证。
+- `pnpm check:artifacts` 检查 Git 索引中的产物和已暂存的基线改动，已接入 `pnpm check`。暂存后再检查，不要强制添加忽略项。新基线放入切片的 `baselines/` 并说明用途，旧切片已登记的历史证据保留原位。
+
 ## 6. 新增切片流程
 
-1. 复制 `_templates/spec.md`、`plan.md`、`tasks.md` 到新目录。
+1. 复制 `_templates/` 下的 `spec.md`、`plan.md`、`tasks.md` 到新目录，验收时填写 `acceptance.md`。默认只维护这四份文档，审计和映射表放入对应章节。
 2. 填写 front matter，初始状态 `draft`。
 3. 在 `ROADMAP.md` 增加里程碑 / 任务行与依赖。
 4. 完成第 4 节清单后改为 `ready`，并在 `STATUS.md` 指向它。

@@ -100,7 +100,7 @@ pnpm exec biome ci packages/ui/src/tabs.tsx   # 只读、CI 用；写作 `pnpm c
 
 - 分支：`task/<task-id>-<slug>`，例如 `task/d0-1-web-bootstrap`。
 - 提交信息：Conventional Commits，例如 `feat(web): add app shell layout (D0-2)`。
-- 提交前必须通过 `pnpm check`；不得提交 `node_modules`、构建产物、数据库、日志、秘密。
+- 提交前必须通过 `pnpm check`，最终暂存后运行 `pnpm check:artifacts` 并检查 `git diff --cached`；不得提交 `node_modules`、构建产物、数据库、日志、秘密。
 - 不 force push 共享分支；不重写他人提交。
 - **发布准备（bump 版本号 + 补发布记录 + 打 tag）必须是最后一个提交**：代码、测试、文档全部提交并推送后，才 bump 与打 tag；tag 之后再落提交会让 tag 落后 tip，此时要么重新打 `v<version>`（annotated，并说明旧 tag 作废），要么在发布记录中写明「从 tip 发布」并复核 `npm pack` 内容一致。
 - 打包只在 git 工作树内执行（registry 才会写 `gitHead`）；发布后核对 `npm view larness@<version> gitHead` 等于 `git rev-parse HEAD`。详见 [发布清单](docs/process/release.md)。
@@ -144,3 +144,10 @@ pnpm exec biome ci packages/ui/src/tabs.tsx   # 只读、CI 用；写作 `pnpm c
 - 「当前进行中」只放尚未收口的任务；收口即移出，不做保留。
 - 「最近收口」最多 10 项；超出部分按原文顺序移入 `docs/log/YYYY-MM.md`（当前为 [2026-12](docs/log/2026-12.md)，更早见 [2026-11](docs/log/2026-11.md)）。
 - 环境基线、里程碑表等「当前有效事实」留在 `STATUS.md`；被推翻的基线就地加日期修订，不另起历史段。
+
+## 验收产物与文档
+
+- 每个切片默认维护 spec、plan、tasks、acceptance 四份文档。审计表和映射优先放在对应章节，跨模块确有独立维护需求再拆分。
+- 批量截图、对比图、逐项测量与 JSON 清单写到仓库根目录的 `.artifacts/visual/<切片编号>/`，不提交、不强制添加。保留脚本、必要夹具和验收摘要，记录基准 SHA、运行环境、复现命令、结果、未验证项与本地目录。禁止记录敏感数据。
+- 已提交基线只读。新增必须随仓库分发的精选回归基线放在切片的 `baselines/`，注明用途和更新条件。不得用当前输出自动替换对照基线。
+- 其他临时报告写入 `.artifacts/reports/<切片编号>/`。新脚本必须验证默认输出被 Git 忽略，迁移路径时保留测试矩阵、断言、秘密扫描和原有验收阈值。

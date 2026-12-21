@@ -11,6 +11,10 @@ out/
 *.tsbuildinfo
 
 # tests
+/.artifacts/
+/specs/*/screenshots/
+/specs/*/evidence/
+/specs/*/reports/
 coverage/
 playwright-report/
 test-results/

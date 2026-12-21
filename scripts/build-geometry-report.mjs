@@ -3,15 +3,12 @@
 // manifest and the confirmed DS-2 token palette. Geometry values are actual
 // browser computed styles from the Playwright capture; contrast values use the
 // same alpha-composited ratio formula as apps/web/src/test/contrast.ts.
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const manifestPath = path.join(
-  root,
-  "specs/154-web-design-system-auth/evidence/final/manifest.json",
-);
+const manifestPath = path.join(root, ".artifacts/visual/154/final/manifest.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
 
 function extractBlock(css, selector) {
@@ -439,7 +436,7 @@ const report = {
   schema: 1,
   kind: "geometry-contrast-report",
   generatedAt: new Date().toISOString(),
-  sourceManifest: "specs/154-web-design-system-auth/evidence/final/manifest.json",
+  sourceManifest: path.relative(root, manifestPath),
   commit: manifest.commit,
   branch: manifest.branch,
   environment: manifest.environment,
@@ -480,8 +477,9 @@ const report = {
 
 const output = path.join(
   root,
-  "specs/154-web-design-system-auth/evidence/final/geometry-report.json",
+  ".artifacts/visual/154/final/geometry-report.json",
 );
+mkdirSync(path.dirname(output), { recursive: true });
 writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
 console.log(
   `wrote ${path.relative(root, output)}: ${states.length} states, ${contrast.length} contrast checks, ${stateFailures.length + contrastFailures.length} failures`,
