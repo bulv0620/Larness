@@ -34,12 +34,12 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
   const workspaceRef = useRef<HTMLInputElement>(null);
   const [errors, setErrors] = useState<Partial<Record<ErrorField, string>>>({});
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
       mountedRef.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const platforms = useMemo(
     () =>

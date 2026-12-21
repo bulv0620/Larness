@@ -81,49 +81,48 @@ test("synchronizes models after a Key is added", async ({ page }) => {
   await registerPasskey(page);
 
   await page.getByRole("button", { name: "模型与凭据" }).click();
-  const dialog = page.getByRole("dialog", { name: "模型与凭据" });
-  await dialog.getByRole("button", { name: "添加 Key" }).click();
-  const add = page.getByRole("dialog", { name: "添加 Key" });
-  const addWidth = (await add.boundingBox())?.width;
-  await add.getByLabel("凭据名称").fill("目录同步测试");
+  await expect(page).toHaveURL(/\/\?view=settings&section=models$/);
+  await page.getByRole("button", { name: "添加连接" }).click();
+  await expect(page).toHaveURL(/\/\?view=settings&section=models&connection=new$/);
+  const add = page.getByTestId("add-connection-page");
+  await expect(add).toBeVisible();
+  await add.getByLabel("连接名称").fill("目录同步测试");
   await add.getByLabel("API Key").fill("placeholder-key");
-  await add.getByRole("button", { name: "添加", exact: true }).click();
-  await expect(add).toBeHidden();
-  const syncedKey = dialog.getByRole("button", { name: /目录同步测试.*2 个模型/ });
+  await add.getByRole("button", { name: "保存连接" }).click();
+  await expect(page).toHaveURL(/\/\?view=settings&section=models&connection=cred/);
+  const detail = page.getByTestId("connection-detail");
+  await expect(detail).toBeVisible();
+  await expect(detail.getByRole("heading", { level: 2, name: "目录同步测试" })).toBeVisible();
+  const syncedKey = page.getByRole("button", { name: /目录同步测试.*2 个模型/ });
   await expect(syncedKey).toBeVisible();
-  await expect(syncedKey).toHaveAttribute("aria-pressed", "true");
-  const models = dialog.getByRole("region", { name: "目录同步测试 模型" });
-  await expect(models.getByText("DeepSeek Flash", { exact: true })).toBeVisible();
-  await dialog.screenshot({ path: test.info().outputPath("model-settings.png") });
-  await models.getByRole("button", { name: "管理 Key" }).click();
-  const manage = page.getByRole("dialog", { name: "管理 Key" });
+  await expect(syncedKey).toHaveAttribute("aria-current", "true");
+  await expect(detail.getByRole("button", { name: "DeepSeek Flash", exact: true })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("model-settings.png") });
+
+  await detail.getByRole("button", { name: "更换凭据" }).click();
+  const replace = page.getByRole("dialog", { name: "更换凭据" });
+  await expect(replace).toBeVisible();
+  await expect(replace.getByLabel("新 API Key")).toHaveValue("");
+  await expect(replace.getByLabel("新 API Key")).toHaveAttribute("type", "password");
+  await expect(page.getByText("placeholder-key", { exact: true })).toHaveCount(0);
   const viewport = page.viewportSize();
   if (!viewport) throw new Error("The model settings test requires a fixed viewport");
-  const nameInput = manage.getByLabel("连接名称");
-  const keyInput = manage.getByLabel("替换 API Key");
-  const desktop = await nameInput.boundingBox();
-  expect(desktop).not.toBeNull();
-  expect(addWidth).toBeDefined();
-  expect((await manage.boundingBox())?.width).toBe(addWidth);
-  expect((await keyInput.boundingBox())?.x).toBe(desktop?.x);
-  expect((await keyInput.boundingBox())?.width).toBe(desktop?.width);
-
-  await manage.screenshot({ path: test.info().outputPath("manage-key-desktop.png") });
+  await replace.screenshot({ path: test.info().outputPath("manage-key-desktop.png") });
   await page.setViewportSize({ width: 375, height: 320 });
-  const mobile = await nameInput.boundingBox();
-  expect(mobile).not.toBeNull();
-  expect((await keyInput.boundingBox())?.x).toBe(mobile?.x);
-  const cancel = manage.getByRole("button", { name: "取消" });
+  await expect(replace).toHaveClass(/rounded-t-ds-sheet-mobile/);
+  const cancel = replace.getByRole("button", { name: "取消" });
   await cancel.scrollIntoViewIfNeeded();
   await expect(cancel).toBeInViewport();
-  await manage.screenshot({ path: test.info().outputPath("manage-key-mobile.png") });
+  await expect(replace.getByLabel("新 API Key")).toBeInViewport();
+  await replace.screenshot({ path: test.info().outputPath("manage-key-mobile.png") });
   await page.setViewportSize(viewport);
   await cancel.click();
-  await expect(manage).toBeHidden();
-  await models.getByRole("button", { name: "删除 Key" }).click();
-  const confirmDelete = page.getByRole("dialog", { name: "删除 Key？" });
-  await confirmDelete.getByRole("button", { name: "删除" }).click();
-  await expect(dialog.getByRole("button", { name: /目录同步测试/ })).toHaveCount(0);
+  await expect(replace).toBeHidden();
+  await detail.getByRole("button", { name: "删除连接" }).click();
+  const confirmDelete = page.getByRole("alertdialog", { name: "删除连接？" });
+  await confirmDelete.getByRole("button", { name: "删除连接" }).click();
+  await expect(confirmDelete).toBeHidden();
+  await expect(page.getByRole("button", { name: /目录同步测试/ })).toHaveCount(0);
 });
 
 test("keeps a screenshot draft across model switches and replays the sent image", async ({
@@ -334,13 +333,23 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await page.getByRole("button", { name: "停止执行" }).click({ timeout: 10_000 });
     await expect(page.getByText("已停止当前执行。")).toBeVisible({ timeout: 20_000 });
 
-    await page.getByRole("button", { name: "模型与凭据" }).click();
-    const modelSettings = page.getByRole("dialog", { name: "模型与凭据" });
-    await modelSettings.getByRole("button", { name: /E2E.*2 个模型/ }).click();
-    const defaultModel = modelSettings.getByRole("button", { name: "DeepSeek Flash", exact: true });
-    const defaultStar = modelSettings.getByLabel("新会话默认模型");
+    const enterModels = async () => {
+      await page.getByRole("button", { name: "模型与凭据" }).click();
+      await expect(page).toHaveURL(/\/\?view=settings&section=models$/);
+      await page.getByRole("button", { name: /E2E Key.*2 个模型/ }).click();
+      await expect(page.getByTestId("connection-detail")).toBeVisible();
+      return page.getByTestId("connection-detail");
+    };
+    const returnToWorkspace = async () => {
+      await page.getByRole("button", { name: "返回工作空间" }).click();
+      await expect(page.getByTestId("workspace-home")).toBeVisible();
+    };
+
+    let detail = await enterModels();
+    const defaultModel = detail.getByRole("button", { name: "DeepSeek Flash", exact: true });
+    const defaultStar = detail.getByLabel("新会话默认模型");
     await defaultModel.click();
-    const actions = modelSettings.getByRole("group", { name: "DeepSeek Flash 操作" });
+    const actions = detail.getByRole("group", { name: "DeepSeek Flash 操作" });
     await expect(actions).toBeVisible();
     await actions.getByRole("button", { name: "详情", exact: true }).click();
     const details = page.getByRole("dialog", { name: "模型能力" });
@@ -349,8 +358,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(details).toBeHidden();
     await actions.getByRole("button", { name: "设为默认" }).click();
     await expect(defaultStar).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(modelSettings).toBeHidden();
+    await returnToWorkspace();
 
     const modelControl = page.getByRole("button", { name: /^模型与思考：/ });
     await expect(modelControl).toHaveAccessibleName(/DeepSeek Chat/);
@@ -361,51 +369,57 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(modelControl).toHaveAccessibleName(/DeepSeek Chat/);
     await expect(page.getByText("草稿")).toHaveCount(0);
 
-    await page.getByRole("button", { name: "模型与凭据" }).click();
-    await modelSettings.getByRole("button", { name: /E2E.*2 个模型/ }).click();
-    const showFlash = modelSettings.getByRole("button", { name: "DeepSeek Flash 在会话中显示" });
+    detail = await enterModels();
+    const showFlash = detail.getByRole("switch", { name: "DeepSeek Flash 在会话中显示" });
     await showFlash.click();
-    await expect(showFlash).toHaveAttribute("aria-pressed", "false");
+    await expect(showFlash).toHaveAttribute("aria-checked", "false");
     await expect(defaultStar).toHaveCount(0);
-    await expect(defaultModel).toHaveAttribute("aria-expanded", "false");
-    await defaultModel.click();
-    await expect(actions.getByRole("button", { name: "设为默认" })).toBeDisabled();
-    await page.keyboard.press("Escape");
-    await expect(modelSettings).toBeHidden();
+    const flashRowButton = detail.getByRole("button", { name: "DeepSeek Flash", exact: true });
+    if ((await detail.getByRole("group", { name: "DeepSeek Flash 操作" }).count()) === 0) {
+      await flashRowButton.click();
+    }
+    const hiddenActions = detail.getByRole("group", { name: "DeepSeek Flash 操作" });
+    await expect(hiddenActions.getByRole("button", { name: "设为默认" })).toBeDisabled();
+    await returnToWorkspace();
 
     await page.getByText("新建会话", { exact: true }).first().click();
     await expect(modelControl).toHaveAccessibleName(/DeepSeek Chat/);
     await sidebar.getByRole("button", { name: "Renamed chat", exact: true }).first().click();
 
-    await page.getByRole("button", { name: "模型与凭据" }).click();
-    await modelSettings.getByRole("button", { name: /E2E.*2 个模型/ }).click();
-    await showFlash.click();
-    await expect(showFlash).toHaveAttribute("aria-pressed", "true");
-    await expect(defaultStar).toHaveCount(0);
-    await defaultModel.focus();
+    detail = await enterModels();
+    const restoredSwitch = detail.getByRole("switch", { name: "DeepSeek Flash 在会话中显示" });
+    await restoredSwitch.click();
+    await expect(restoredSwitch).toHaveAttribute("aria-checked", "true");
+    await expect(detail.getByLabel("新会话默认模型")).toHaveCount(0);
+    const flashRow = detail.getByRole("button", { name: "DeepSeek Flash", exact: true });
+    await flashRow.focus();
     await page.keyboard.press("Enter");
-    await expect(actions.getByRole("button", { name: "设为默认" })).toBeEnabled();
-    await defaultModel.click();
-    await expect(actions).toBeHidden();
-    await page.keyboard.press("Escape");
-    await expect(modelSettings).toBeHidden();
+    const visibleActions = detail.getByRole("group", { name: "DeepSeek Flash 操作" });
+    await expect(visibleActions.getByRole("button", { name: "设为默认" })).toBeEnabled();
+    await flashRow.click();
+    await expect(visibleActions).toBeHidden();
+    await returnToWorkspace();
+
     await page.getByRole("button", { name: "模型与凭据" }).click();
-    await modelSettings.getByRole("button", { name: "添加 Key" }).click();
-    const add = page.getByRole("dialog", { name: "添加 Key" });
-    await add.getByLabel("凭据名称").fill("E2E secret");
+    await expect(page).toHaveURL(/\/\?view=settings&section=models$/);
+    await page.getByRole("button", { name: "添加连接" }).click();
+    const add = page.getByTestId("add-connection-page");
+    await add.getByLabel("连接名称").fill("E2E secret");
     await add.getByLabel("API Key").fill("sk-e2e-secret-value");
-    await add.getByRole("button", { name: "添加", exact: true }).click();
-    const newKey = modelSettings.getByRole("region", { name: "E2E secret 模型" });
-    await expect(newKey).toBeVisible();
-    await newKey.getByRole("button", { name: "管理 Key" }).click();
-    const manage = page.getByRole("dialog", { name: "管理 Key" });
-    await expect(manage.getByText(/•+/)).toBeVisible();
-    await expect(manage.getByLabel("替换 API Key")).toHaveValue("");
-    await expect(manage.getByText("sk-e2e-secret-value")).toHaveCount(0);
+    await add.getByRole("button", { name: "保存连接" }).click();
+    const newDetail = page.getByTestId("connection-detail");
+    await expect(newDetail).toBeVisible();
+    await expect(newDetail.getByRole("heading", { level: 2, name: "E2E secret" })).toBeVisible();
+    await expect(page.getByText("sk-e2e-secret-value")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/sk-e2e-secret-value/);
+    await newDetail.getByRole("button", { name: "更换凭据" }).click();
+    const replace = page.getByRole("dialog", { name: "更换凭据" });
+    await expect(replace.getByText(/•+/)).toBeVisible();
+    await expect(replace.getByLabel("新 API Key")).toHaveValue("");
+    await expect(replace.getByText("sk-e2e-secret-value")).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(manage).toBeHidden();
-    await expect(modelSettings).toBeVisible();
-    await page.keyboard.press("Escape");
+    await expect(replace).toBeHidden();
+    await expect(newDetail).toBeVisible();
 
     expect(pageErrors).toEqual([]);
   } finally {

@@ -3,6 +3,10 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { compactModelWindow } from "@/features/models/ModelCapabilities";
 import type { ApiCatalogGroup, ApiCatalogModel } from "@/lib/workspaceApi";
+import { AppLink } from "@/navigation/AppLink";
+import { buildSettingsUrl } from "@/navigation/appRoute";
+
+const modelsSettingsUrl = buildSettingsUrl({ section: "models" });
 
 interface ModelControlProps {
   groups: ApiCatalogGroup[];
@@ -177,11 +181,16 @@ export function ModelControl({
                 {view === "models" ? (
                   <>
                     {groups.length === 0 ? (
-                      <p className="px-2 py-2 text-[11px] text-ink-3">
-                        {catalogError
-                          ? "目录不可用，请在模型设置中刷新。"
-                          : "请先在模型设置中添加 Key。"}
-                      </p>
+                      <div className="px-2 py-2 text-[11px] text-ink-3">
+                        <p>{catalogError ? "目录暂不可用。" : "还没有模型连接。"}</p>
+                        <AppLink
+                          to={modelsSettingsUrl}
+                          onNavigate={() => setOpen(false)}
+                          className="mt-1 inline-flex min-h-7 items-center rounded px-1 font-medium text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/40"
+                        >
+                          打开模型与凭据
+                        </AppLink>
+                      </div>
                     ) : null}
                     {groups.map((group) => {
                       const headingId = `${panelId}-${group.credentialProfileId}`;
@@ -196,9 +205,18 @@ export function ModelControl({
                           <ul aria-labelledby={headingId}>
                             {group.models.length === 0 ? (
                               <li className="px-2.5 py-1.5 text-[10.5px] text-ink-3">
-                                {group.lastRefreshError
-                                  ? "目录读取失败，请在设置中刷新。"
-                                  : "此 Key 暂无可选模型"}
+                                <span>
+                                  {group.lastRefreshError
+                                    ? "目录读取失败。"
+                                    : "此 Key 暂无可选模型"}
+                                </span>
+                                <AppLink
+                                  to={modelsSettingsUrl}
+                                  onNavigate={() => setOpen(false)}
+                                  className="ml-1 inline-flex min-h-6 items-center rounded px-0.5 font-medium text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/40"
+                                >
+                                  打开模型与凭据
+                                </AppLink>
                               </li>
                             ) : null}
                             {group.models.map((item) => {

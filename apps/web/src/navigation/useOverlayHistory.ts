@@ -56,7 +56,7 @@ export function useOverlayHistory(open: boolean, onDismiss: () => void): () => v
   return useCallback(() => {
     const phase = phaseRef.current;
     phaseRef.current = "closed";
-    if (phase === "open") {
+    if (phase === "open" || phase === "opening") {
       navigate(-1);
     }
     onDismissRef.current();

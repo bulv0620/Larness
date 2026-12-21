@@ -607,7 +607,10 @@ describe("ConnectionDetail management actions", () => {
     await screen.findByTestId("connection-detail");
     await user.click(screen.getByRole("button", { name: "刷新目录" }));
     expect(await screen.findByRole("button", { name: /正在刷新/ })).toBeDisabled();
-    expect(api.refreshModelCatalog).toHaveBeenCalledWith({ credentialProfileId: "cred_1" });
+    expect(api.refreshModelCatalog).toHaveBeenCalledWith({
+      credentialProfileId: "cred_1",
+      includePublicDirectory: true,
+    });
     const refreshed = makeCatalog();
     refreshed.groups[0] = {
       ...refreshed.groups[0],

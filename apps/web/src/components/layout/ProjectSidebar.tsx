@@ -32,7 +32,6 @@ import { RenameSessionDialog } from "@/features/chat/RenameSessionDialog";
 import { getJobsSummary, jobsSummaryKey } from "@/features/jobs/api";
 import { JobsDialog } from "@/features/jobs/JobsDialog";
 import { MemoryDialog } from "@/features/memory/MemoryDialog";
-import { ModelSettingsDialog } from "@/features/models/ModelSettingsDialog";
 import { listProcesses, processesKey } from "@/features/processes/api";
 import { ProjectDialog } from "@/features/projects/ProjectDialog";
 import { RenameProjectDialog } from "@/features/projects/RenameProjectDialog";
@@ -50,9 +49,9 @@ import { useServerHost } from "@/lib/useServerHost";
 import { archiveSession, deleteProject, reorderProjects } from "@/lib/workspaceApi";
 import { AppLink } from "@/navigation/AppLink";
 import { SETTINGS_ROOT_URL } from "@/navigation/appRoute";
+import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { useLocalSessionsStore } from "@/stores/localSessionsStore";
 import { useNavigationStore } from "@/stores/navigationStore";
-import { useSettingsStore } from "@/stores/settingsStore";
 import { useTimelineStore } from "@/stores/timelineStore";
 
 const PROJECT_SESSION_LIMIT = 5;
@@ -105,10 +104,9 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
   const [query, setQuery] = useState("");
   const [expandedSessionPages, setExpandedSessionPages] = useState<Record<string, number>>({});
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const webSearchOpen = useSettingsStore((state) => state.webSearchOpen);
-  const setWebSearchOpen = useSettingsStore((state) => state.setWebSearchOpen);
+  const [webSearchOpen, setWebSearchOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
+  const nav = useAppNavigation();
   const [memoryProjectId, setMemoryProjectId] = useState<string | null>(null);
   const [memoryScope, setMemoryScope] = useState<"project" | "global">("global");
   const [serviceOpsOpen, setServiceOpsOpen] = useState(false);
@@ -751,7 +749,14 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
               icon={KeyRound}
               title="模型与凭据"
               short="模型"
-              onClick={USE_MOCKS ? undefined : () => setSettingsOpen(true)}
+              onClick={
+                USE_MOCKS
+                  ? undefined
+                  : () => {
+                      setMobileSidebar(false);
+                      nav.navigateSection("models");
+                    }
+              }
             />
           </div>
         </fieldset>
@@ -906,9 +911,6 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
       />
       <ServiceOpsDialog open={serviceOpsOpen} onOpenChange={setServiceOpsOpen} />
       <JobsDialog open={jobsOpen} onOpenChange={setJobsOpen} />
-      {!USE_MOCKS ? (
-        <ModelSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
-      ) : null}
       <WebSearchSettingsDialog open={webSearchOpen} onOpenChange={setWebSearchOpen} />
     </aside>
   );

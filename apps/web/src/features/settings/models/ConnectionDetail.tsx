@@ -15,15 +15,16 @@ import {
   ChevronRight,
   KeyRound,
   Pencil,
+  Plus,
   RefreshCw,
   RotateCw,
+  Search,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ResponsiveOverlay } from "@/features/management/ResponsiveOverlay";
 import { providerLabel } from "@/features/models/catalogView";
-import { ModelCapabilities } from "@/features/models/ModelCapabilities";
 import { operationError } from "@/lib/api";
 import type { ApiCredential, ApiModelCatalog } from "@/lib/workspaceApi";
 import {
@@ -31,11 +32,20 @@ import {
   listCredentials,
   listModelCatalog,
   refreshModelCatalog,
+  setModelDefault,
+  setModelVisibility,
   testModelConnection,
   updateCredentialSettings,
 } from "@/lib/workspaceApi";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { useOverlayHistory } from "@/navigation/useOverlayHistory";
+import {
+  type CapabilityEditTarget,
+  CapabilityForm,
+  capabilityEditForModel,
+  emptyCapabilityEdit,
+} from "./CapabilityForm";
+import { ModelRow } from "./ModelRow";
 import { enabledModelCount, type ModelNotify, syncLabel } from "./modelHelpers";
 import { modelCatalogKey, modelCredentialsKey } from "./modelQueries";
 
@@ -91,12 +101,12 @@ function NameForm({
   const [saving, setSaving] = useState(false);
   const alive = useRef(true);
   const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const save = async (): Promise<void> => {
     if (saving) return;
@@ -192,12 +202,12 @@ function ReplaceKeyForm({
   const [saving, setSaving] = useState(false);
   const alive = useRef(true);
   const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const save = async (): Promise<void> => {
     if (saving) return;
@@ -305,12 +315,12 @@ function EndpointForm({
   const alive = useRef(true);
   const endpointRef = useRef<HTMLInputElement>(null);
   const windowRef = useRef<HTMLInputElement>(null);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const save = async (): Promise<void> => {
     if (saving) return;
@@ -433,6 +443,14 @@ export function ConnectionDetail({
   const nav = useAppNavigation();
   const queryClient = useQueryClient();
   const [overlay, setOverlay] = useState<"name" | "key" | "endpoint" | null>(null);
+  const [capabilityEdit, setCapabilityEdit] = useState<CapabilityEditTarget | null>(null);
+  const [search, setSearch] = useState("");
+  const [modelBusy, setModelBusy] = useState(false);
+  const [verification, setVerification] = useState<{
+    credentialId: string;
+    modelId: string;
+    status: "testing" | "passed";
+  } | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -442,12 +460,12 @@ export function ConnectionDetail({
     message: string;
   } | null>(null);
   const mountedRef = useRef(true);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
       mountedRef.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
   const dismissDelete = useOverlayHistory(deleteOpen, () => setDeleteOpen(false));
 
   const credential =
@@ -497,6 +515,11 @@ export function ConnectionDetail({
       ? models.find((model) => model.id === defaultSelection.model && selectableModel(model))
       : undefined;
   const testTarget = defaultModel ?? models.find(selectableModel);
+  const query = search.trim().toLowerCase();
+  const filteredModels =
+    query.length === 0
+      ? models
+      : models.filter((model) => `${model.label} ${model.id}`.toLowerCase().includes(query));
 
   const reloadAfterCredentialChange = async (options: {
     refreshCatalog?: boolean;
@@ -560,11 +583,19 @@ export function ConnectionDetail({
     }
   };
 
+  const reloadCatalogCache = async (): Promise<void> => {
+    const nextCatalog = await listModelCatalog();
+    queryClient.setQueryData(modelCatalogKey, nextCatalog);
+  };
+
   const refresh = async (): Promise<void> => {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      const nextCatalog = await refreshModelCatalog({ credentialProfileId: credential.id });
+      const nextCatalog = await refreshModelCatalog({
+        credentialProfileId: credential.id,
+        includePublicDirectory: true,
+      });
       queryClient.setQueryData(modelCatalogKey, nextCatalog);
       if (mountedRef.current) {
         const refreshedGroup = nextCatalog.groups.find(
@@ -593,23 +624,72 @@ export function ConnectionDetail({
     }
   };
 
-  const testConnection = async (): Promise<void> => {
-    if (testTarget === undefined || testingConnection) return;
+  const testConnection = async (model: (typeof models)[number]): Promise<void> => {
+    if (testingConnection || modelBusy) return;
     setTestingConnection(true);
+    setVerification({ credentialId: credential.id, modelId: model.id, status: "testing" });
     setConnectionTestResult(null);
     try {
-      await testModelConnection(credential.id, testTarget.id);
+      await testModelConnection(credential.id, model.id);
       if (mountedRef.current) {
-        setConnectionTestResult({ status: "passed", message: `测试通过 · ${testTarget.label}` });
+        setVerification({ credentialId: credential.id, modelId: model.id, status: "passed" });
+        setConnectionTestResult({ status: "passed", message: `测试通过 · ${model.label}` });
         notify({ tone: "success", message: "连接测试通过" });
       }
     } catch (error) {
       if (mountedRef.current) {
+        setVerification(null);
         setConnectionTestResult({ status: "failed", message: "测试失败，请检查凭据" });
         notify({ tone: "error", message: operationError(error, "测试调用失败") });
       }
     } finally {
       if (mountedRef.current) setTestingConnection(false);
+    }
+  };
+
+  const makeModelDefault = async (model: (typeof models)[number]): Promise<void> => {
+    if (modelBusy || testingConnection) return;
+    if (model.visible === false) return;
+    if (!(model.agentSelectable ?? model.contextWindow !== null)) {
+      notify({ tone: "error", message: "该模型未声明上下文窗口，暂时不能设为默认。" });
+      return;
+    }
+    setModelBusy(true);
+    try {
+      await setModelDefault({ model: model.id, credentialProfileId: credential.id });
+      await reloadCatalogCache();
+    } catch (error) {
+      if (mountedRef.current) {
+        notify({ tone: "error", message: operationError(error, "设置默认模型失败") });
+      }
+    } finally {
+      if (mountedRef.current) setModelBusy(false);
+    }
+  };
+
+  const toggleModelVisibility = async (model: (typeof models)[number]): Promise<void> => {
+    if (modelBusy || testingConnection) return;
+    setModelBusy(true);
+    try {
+      await setModelVisibility({
+        credentialProfileId: credential.id,
+        modelId: model.id,
+        visible: model.visible === false,
+      });
+      await reloadCatalogCache();
+    } catch (error) {
+      if (mountedRef.current) {
+        notify({ tone: "error", message: operationError(error, "更新显示状态失败") });
+      }
+    } finally {
+      if (mountedRef.current) setModelBusy(false);
+    }
+  };
+
+  const saveCapability = async (removed: boolean): Promise<void> => {
+    await reloadCatalogCache();
+    if (mountedRef.current) {
+      notify({ tone: "success", message: removed ? "模型能力覆盖已移除" : "模型能力已保存" });
     }
   };
 
@@ -723,7 +803,9 @@ export function ConnectionDetail({
           loading={testingConnection}
           loadingLabel="测试中…"
           disabled={testTarget === undefined || testingConnection}
-          onClick={() => void testConnection()}
+          onClick={() => {
+            if (testTarget !== undefined) void testConnection(testTarget);
+          }}
           className="shrink-0"
         >
           测试连接
@@ -745,48 +827,69 @@ export function ConnectionDetail({
           <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
             {catalogPending ? "正在读取模型目录…" : "目录暂不可用"}
           </div>
-        ) : models.length === 0 ? (
-          <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
-            此 Key 暂无模型
-          </div>
         ) : (
-          <ul className="m-0 list-none overflow-hidden rounded-ds-group bg-ds-content p-0">
-            {models.map((model) => {
-              const visible = model.visible !== false;
-              const isDefault =
-                defaultSelection?.model === model.id &&
-                defaultSelection.credentialProfileId === credential.id;
-              return (
-                <li
-                  key={model.id}
-                  className={
-                    visible
-                      ? "ds-list-row flex min-h-[54px] items-center gap-3 px-3.5 py-2.5"
-                      : "ds-list-row flex min-h-[54px] items-center gap-3 bg-ds-secondary/50 px-3.5 py-2.5 text-ds-ink-3"
-                  }
-                >
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="min-w-0 ds-type-list text-current">{model.label}</span>
-                      {isDefault ? (
-                        <span className="shrink-0 font-ds ds-type-caption text-ds-brand">默认</span>
-                      ) : null}
-                    </span>
-                    <span className="min-w-0 ds-type-caption text-ds-ink-2">
-                      {model.capabilities?.inputModalities?.includes("image")
-                        ? "支持截图"
-                        : "仅文本输入"}
-                      {model.capabilities?.tools === false ? " · 不支持工具" : ""}
-                      {model.contextWindow !== null
-                        ? ` · ${Math.round(model.contextWindow / 1000)}K 上下文`
-                        : ""}
-                    </span>
-                  </span>
-                  <ModelCapabilities model={model} />
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 basis-[180px]">
+                <Search
+                  size={14}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-ds-ink-3"
+                />
+                <Input
+                  appearance="v321"
+                  aria-label="搜索当前 Key 的模型"
+                  placeholder="搜索模型"
+                  value={search}
+                  className="pl-8"
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </div>
+              <Button
+                appearance="v321"
+                variant="secondary"
+                size="sm"
+                leading={<Plus size={13} aria-hidden="true" />}
+                onClick={() => setCapabilityEdit(emptyCapabilityEdit())}
+              >
+                登记模型
+              </Button>
+            </div>
+            {models.length === 0 ? (
+              <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
+                此 Key 暂无模型
+              </div>
+            ) : filteredModels.length === 0 ? (
+              <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
+                没有匹配的模型
+              </div>
+            ) : (
+              <ul className="m-0 list-none overflow-hidden rounded-ds-group bg-ds-content p-0">
+                {filteredModels.map((model) => (
+                  <ModelRow
+                    key={model.id}
+                    model={model}
+                    isDefault={
+                      model.visible !== false &&
+                      defaultSelection?.model === model.id &&
+                      defaultSelection.credentialProfileId === credential.id
+                    }
+                    busy={modelBusy || testingConnection}
+                    verification={
+                      verification?.credentialId === credential.id &&
+                      verification.modelId === model.id
+                        ? verification.status
+                        : undefined
+                    }
+                    makeDefault={() => void makeModelDefault(model)}
+                    edit={() => setCapabilityEdit(capabilityEditForModel(model))}
+                    verify={() => void testConnection(model)}
+                    toggleVisibility={() => void toggleModelVisibility(model)}
+                  />
+                ))}
+              </ul>
+            )}
+          </>
         )}
       </section>
 
@@ -872,6 +975,25 @@ export function ConnectionDetail({
                   successMessage: "端点与窗口已保存",
                 })
               }
+              onClose={dismiss}
+            />
+          )}
+        </ResponsiveOverlay>
+      ) : null}
+      {capabilityEdit !== null ? (
+        <ResponsiveOverlay
+          open
+          onClose={() => setCapabilityEdit(null)}
+          title={capabilityEdit.existing ? "模型能力" : "登记模型"}
+          closeLabel={capabilityEdit.existing ? "关闭模型能力" : "关闭登记模型"}
+        >
+          {(dismiss) => (
+            <CapabilityForm
+              key={`${capabilityEdit.existing ? "edit" : "new"}:${capabilityEdit.modelId}`}
+              connectionId={credential.id}
+              target={capabilityEdit}
+              notify={notify}
+              onSaved={saveCapability}
               onClose={dismiss}
             />
           )}

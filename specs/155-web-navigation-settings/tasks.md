@@ -15,7 +15,7 @@
 | NAV-5 | 当前登录、实例/主机与关于（Review B） | NAV-4 | `done` |
 | NAV-6a | 模型与凭据列表、连接详情与响应式主从 | NAV-5 | `done` |
 | NAV-6b | 模型连接新建、编辑与凭据管理 | NAV-6a | `done` |
-| NAV-6c | 模型完整能力迁移与菜单联动 | NAV-6b | `todo` |
+| NAV-6c | 模型完整能力迁移与菜单联动 | NAV-6b | `done` |
 | NAV-7 | 联网搜索设置 | NAV-6c | `todo` |
 | NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `todo` |
 | NAV-9 | 旧入口接管、清理与生命周期回归 | NAV-8 | `todo` |
@@ -104,12 +104,14 @@
 
 ### NAV-6c 模型完整能力迁移与菜单联动
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21）
 - **目标**：模型默认/显隐/能力覆盖/登记模型/移除覆盖/模型目录刷新全量能力；`ModelControl` 增加设置直达链接；Composer 共享 catalog 联动；旧 `ModelSettingsDialog` 及其独占测试/样式依赖移除（记录断言等价替换）；旧侧栏“模型与凭据”改导航新页；`settingsStore` 去引用/删除。
 - **交付物**：`ModelCapabilitySheet`/`ModelRow` 完整操作、`ModelControl` 链接、ProjectSidebar 入口改导航、旧 dialog/测试清理、`settingsStore` 删除；完整测试与 E2E m1 更新。
 - **验收/测试**：默认/显隐耦合、覆盖合并/移除、隐藏默认限制、测试进行中状态、搜索过滤、目录刷新后 Composer 菜单一致、无右键设备操作可达；旧 `ModelSettingsDialog` 无引用；旧测试等价覆盖记录；`pnpm check` 与相关 E2E 通过。
 - **回滚**：单提交 revert 恢复旧弹窗/入口；用户数据/偏好不变。
 - **提交边界**：`feat(web): complete model capabilities migration and remove legacy model dialog (NAV-6c)`。
+
+**NAV-6c 执行记录（2026-12-21）**：`ConnectionDetail.tsx` 模型区接入 `ModelRow.tsx` 与 `CapabilityForm.tsx`：搜索过滤（label/ID，空结果反馈）、登记模型、详情打开能力覆盖（预填用户覆盖原值/合并保留 maxInputTokens、maxOutputTokens、outputModalities、streaming 等原字段；保存/移除覆盖/字段校验+聚焦/失败保留草稿）、设为默认（隐藏/不可选/非默认约束）、会话显示开关（真实 `setModelVisibility` 后重读目录；隐藏默认清除默认标记且禁止设为默认；重新显示后恢复可选）、逐模型测试调用（进行中/通过/失败恢复，绑定连接+模型）；连接间切换按 `key` 重挂载，同名模型 ID 绑定当前连接；目录刷新带 `includePublicDirectory: true` 并保留公共目录不可用提示。修复响应式切换导致详情重挂载/关闭弹层：`ModelsPage` 保持带 key 的列表/详情槽位，仅断点隐藏列表；`useOverlayHistory` 在 opening 阶段关闭也回收 guard 历史；`mountedRef`/`alive` 在 StrictMode effect 重跑时重置为 true。`ModelControl.tsx` 在空/错误列表提供“打开模型与凭据”SPA `AppLink`（关闭菜单并直达 `/?view=settings&section=models`）；共享 `model-catalog` Query 使刷新/显隐更新后 Composer 菜单一致（测试覆盖）。`ProjectSidebar.tsx` 旧“模型与凭据”入口改为导航新页面（移除 `ModelSettingsDialog` 挂载），联网/记忆弹窗暂以本地 state 保留至 NAV-7/8；删除 `stores/settingsStore.ts`。删除旧 `ModelSettingsDialog.tsx`、`ModelSettingsRow.tsx` 与 `ModelSettingsDialog.test.tsx`（等效覆盖：预设/兼容字段/密钥脱敏→`ModelConnectionActions.test.tsx`；默认/显隐/隐藏默认限制/能力覆盖/逐模型测试/搜索/目录刷新与 Composer 一致→`ModelCapabilityActions.test.tsx`；同名模型跨 Key 绑定、目录不可用仍显示 Key→`ModelsPage.test.tsx` 与 `ModelCapabilityActions.test.tsx`；旧嵌套弹窗 z-index 断言由单层 `ResponsiveOverlay` 桌面 Dialog/移动 BottomSheet 焦点/Esc/历史测试替代）。更新 `e2e-auth/m1.spec.ts` 模型设置流程到新页面（添加/目录同步/替换凭据移动 BottomSheet/删除确认/默认与显隐/Composer 模型菜单/密钥不泄漏），保留真实业务断言；已知 `e2e-auth/conversation.spec.ts` 仍用已迁移的旧“外观与主题”顶栏选择器，留 NAV-9 更新 E2E 选择器。验证：`pnpm check` 通过（Web 122 文件/779 项，Agent 8 文件/80+1 跳过，Server 229 通过/5 跳过文件、1383+15 跳过）；`pnpm --filter @larness/web test:file src/features/settings/models` 28 项通过（新增 NAV-6c 9 项）；`m1.spec.ts` 5/5 重跑通过；typecheck/biome 通过。未改服务端/契约/依赖/冻结原型。
 
 ### NAV-7 联网搜索设置
 

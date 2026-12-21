@@ -199,7 +199,7 @@ describe("ModelsPage read states", () => {
     expect(detail.textContent).toContain("同步于");
     expect(detail.textContent).toContain("2 个模型 · 1 个已启用");
     expect(within(detail).getByText("DeepSeek Flash")).toBeVisible();
-    expect(within(detail).getByText("默认")).toBeVisible();
+    expect(within(detail).getByRole("img", { name: "新会话默认模型" })).toBeVisible();
     const hiddenRow = within(detail).getByText("DeepSeek Chat").closest("li");
     expect(hiddenRow?.className).toContain("text-ds-ink-3");
     expect(within(detail).getByRole("img", { name: /^支持截图 · 支持工具调用/ })).toBeVisible();

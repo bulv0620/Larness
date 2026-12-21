@@ -14,4 +14,5 @@
 - NAV-5：`done`（2026-12-21，当前登录/关于真实数据、TopBar 版本/指标/主题迁移、HostMetricsIndicator 测试等价迁移、移动返回截断修复；Review B 截图 9 张实看；提交 `feat(web): add current login, instance and about settings pages (NAV-5)`）。
 - NAV-6a：`done`（2026-12-21，模型 Query/按 Key 列表/只读连接详情/899↔900 主从/无效实体/目录失败降级；14 项测试；提交 `feat(web): add key-grouped model settings list and connection detail (NAV-6a)`）。
 - NAV-6b：`done`（2026-12-21，添加连接独立页/ResponsiveOverlay/改名/替换凭据/兼容端点/删除/刷新/测试连接/A→B 隔离；新增 11 项测试；提交 `feat(web): migrate model connection create, edit and credential management (NAV-6b)`）。
-- 后续 NAV-6c～NAV-10：待执行；本文件在实施过程中追加验证、Review C–D、证据索引与最终人工验收材料。
+- NAV-6c：`done`（2026-12-21，模型默认/显隐/能力覆盖/登记/移除/逐模型测试/搜索、Composer 模型菜单共享目录与直达链接、旧侧栏模型入口导航、删除旧 `ModelSettingsDialog`/`ModelSettingsRow`/`settingsStore`、更新 `e2e-auth/m1.spec.ts`；`pnpm check` 全通过（Web 122 文件/779 项）、模型测试 28 项、`m1.spec.ts` 5/5；修复断点切换重挂载弹层状态丢失、overlay opening 关闭残留历史、StrictMode mountedRef；提交 `feat(web): complete model capabilities migration and remove legacy model dialog (NAV-6c)`）。
+- 后续 NAV-7～NAV-10：待执行；本文件在实施过程中追加验证、Review C–D、证据索引与最终人工验收材料。

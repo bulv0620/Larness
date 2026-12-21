@@ -62,8 +62,9 @@ export function ModelsPage() {
     void catalogQuery.refetch();
   };
 
-  const isNarrowDetail = !isSplit && connection !== null;
-  const splitWithDetail = isSplit && connection !== null;
+  const hasCredentials = credentials.length > 0;
+  const splitWithDetail = isSplit && connection !== null && hasCredentials;
+  const isNarrowDetail = connection !== null && !splitWithDetail;
   const widthClass = splitWithDetail ? "max-w-[1120px]" : "max-w-[800px]";
 
   const parentLabel = nav.meta?.parent?.label ?? "设置";
@@ -100,61 +101,50 @@ export function ModelsPage() {
             </Button>
           </div>
         </div>
-      ) : credentials.length === 0 ? (
+      ) : !hasCredentials && connection === null ? (
         <NoModelsState
           catalogError={catalogQuery.isError}
           onRetry={retry}
           onAdd={() => nav.navigateConnection("new")}
         />
-      ) : splitWithDetail ? (
-        <div className="grid grid-cols-[minmax(300px,350px)_minmax(0,1fr)] items-start gap-8">
-          <ModelsList
-            credentials={credentials}
-            catalog={catalog}
-            catalogError={catalogQuery.isError}
-            catalogPending={!USE_MOCKS && catalogQuery.isPending}
-            showAdd
-          />
-          <div className="min-w-0">
-            {connection === "new" ? (
-              <AddConnectionPage isSplit notify={notify} />
-            ) : (
-              <ConnectionDetail
-                key={connection ?? "missing"}
-                connection={connection}
+      ) : (
+        <div
+          className={
+            splitWithDetail
+              ? "grid grid-cols-[minmax(300px,350px)_minmax(0,1fr)] items-start gap-8"
+              : "block"
+          }
+        >
+          {hasCredentials && !isNarrowDetail ? (
+            <div key="list" className="min-w-0">
+              <ModelsList
                 credentials={credentials}
                 catalog={catalog}
                 catalogError={catalogQuery.isError}
                 catalogPending={!USE_MOCKS && catalogQuery.isPending}
-                isSplit
-                notify={notify}
+                showAdd
               />
-            )}
-          </div>
+            </div>
+          ) : null}
+          {connection !== null ? (
+            <div key="detail" className="min-w-0">
+              {connection === "new" ? (
+                <AddConnectionPage isSplit={splitWithDetail} notify={notify} />
+              ) : (
+                <ConnectionDetail
+                  key={connection}
+                  connection={connection}
+                  credentials={credentials}
+                  catalog={catalog}
+                  catalogError={catalogQuery.isError}
+                  catalogPending={!USE_MOCKS && catalogQuery.isPending}
+                  isSplit={splitWithDetail}
+                  notify={notify}
+                />
+              )}
+            </div>
+          ) : null}
         </div>
-      ) : isNarrowDetail ? (
-        connection === "new" ? (
-          <AddConnectionPage isSplit={false} notify={notify} />
-        ) : (
-          <ConnectionDetail
-            key={connection ?? "missing"}
-            connection={connection}
-            credentials={credentials}
-            catalog={catalog}
-            catalogError={catalogQuery.isError}
-            catalogPending={!USE_MOCKS && catalogQuery.isPending}
-            isSplit={false}
-            notify={notify}
-          />
-        )
-      ) : (
-        <ModelsList
-          credentials={credentials}
-          catalog={catalog}
-          catalogError={catalogQuery.isError}
-          catalogPending={!USE_MOCKS && catalogQuery.isPending}
-          showAdd
-        />
       )}
       <Toast
         appearance="v321"
