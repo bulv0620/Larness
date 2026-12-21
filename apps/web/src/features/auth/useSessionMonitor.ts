@@ -6,6 +6,11 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
+function isAuthCloseReason(reason: string): boolean {
+  if (reason.length === 0) return true;
+  return /unauthenticated|authorization|session|revoked|expired|device/i.test(reason);
+}
+
 export function useSessionMonitor(): void {
   const queryClient = useQueryClient();
 
@@ -55,8 +60,13 @@ export function useSessionMonitor(): void {
           // Ignore malformed frames.
         }
       });
-      current.addEventListener("close", () => {
+      current.addEventListener("close", (event) => {
         if (disposed) return;
+        const closeEvent = event as CloseEvent;
+        if (closeEvent.code === 1008 && isAuthCloseReason(closeEvent.reason ?? "")) {
+          window.dispatchEvent(new Event("larness:unauthenticated"));
+          return;
+        }
         if (opened) {
           void queryClient.invalidateQueries({ queryKey: ["session"] });
           void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });

@@ -85,7 +85,11 @@ export function HomeRoute() {
   const queryClient = useQueryClient();
   const bootstrap = useBootstrap();
   const notice = accessNoticeFor(bootstrap.data);
-  const session = useSession(bootstrap.data !== undefined && notice === null);
+  const bootstrapWasLoaded = useRef(false);
+  if (bootstrap.data !== undefined) bootstrapWasLoaded.current = true;
+  const session = useSession(
+    notice === null && (bootstrap.data !== undefined || bootstrapWasLoaded.current),
+  );
   const bootstrapEverFailed = useRef(false);
   const sessionEverFailed = useRef(false);
 
@@ -113,6 +117,19 @@ export function HomeRoute() {
     );
   }, [queryClient]);
 
+  const retryMissingAuth = useCallback(() => {
+    void queryClient.refetchQueries(
+      {
+        predicate: (query) =>
+          query.queryKey.length === 1 &&
+          (query.queryKey[0] === "bootstrap" || query.queryKey[0] === "session") &&
+          query.state.data === undefined,
+        type: "active",
+      },
+      { cancelRefetch: false },
+    );
+  }, [queryClient]);
+
   useEffect(() => {
     const handleOnline = (): void => revalidateAuth();
     window.addEventListener("online", handleOnline);
@@ -121,9 +138,7 @@ export function HomeRoute() {
 
   if (bootstrap.data === undefined) {
     if (bootstrap.isError || bootstrapEverFailed.current) {
-      return (
-        <AuthErrorState onRetry={() => void bootstrap.refetch()} retrying={bootstrap.isFetching} />
-      );
+      return <AuthErrorState onRetry={retryMissingAuth} retrying={bootstrap.isFetching} />;
     }
     return null;
   }
@@ -132,9 +147,7 @@ export function HomeRoute() {
 
   if (session.data === undefined) {
     if (session.isError || sessionEverFailed.current) {
-      return (
-        <AuthErrorState onRetry={() => void session.refetch()} retrying={session.isFetching} />
-      );
+      return <AuthErrorState onRetry={retryMissingAuth} retrying={session.isFetching} />;
     }
     return null;
   }

@@ -134,13 +134,34 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
   return payload as T;
 }
 
+function isAuthFlowPath(pathname: string): boolean {
+  return (
+    pathname.startsWith("/api/auth/") ||
+    pathname.startsWith("/api/pairing/") ||
+    pathname.startsWith("/api/webauthn/")
+  );
+}
+
+/**
+ * Only formal protected-resource authentication/source-access failures invalidate
+ * the signed-in workspace. Login challenges, Passkey verification failures,
+ * pairing code errors and ordinary 403 permission/CSRF errors are handled by
+ * their callers and must never trigger global auth cleanup.
+ */
+function isExplicitAuthLoss(status: number, code: string, path: string): boolean {
+  const pathname = path.split("?")[0] ?? path;
+  if (isAuthFlowPath(pathname)) return false;
+  if (status === 401 && code === "UNAUTHENTICATED") return true;
+  return status === 403 && (code === "ORIGIN_INVALID" || code === "HTTPS_REQUIRED");
+}
+
 function responseError(status: number, payload: unknown, path: string): ApiError {
   const error = (payload as { error?: { code?: string; message?: string; details?: unknown } })
     ?.error;
   const code = error?.code ?? "INTERNAL";
   const message = error?.message ?? `Request failed with ${status}`;
 
-  if (status === 401 && path !== "/api/auth/session") {
+  if (isExplicitAuthLoss(status, code, path)) {
     window.dispatchEvent(new Event("larness:unauthenticated"));
   }
 

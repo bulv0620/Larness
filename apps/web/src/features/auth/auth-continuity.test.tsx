@@ -1,7 +1,9 @@
+import { startAuthentication } from "@simplewebauthn/browser";
 import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useFileDraftStore } from "@/features/files/drafts";
+import { apiFetch } from "@/lib/api";
 import { queryClient } from "@/lib/queries";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -15,6 +17,7 @@ import {
   jsonResponse,
   MockWebSocket,
   openAllSockets,
+  recordedCalls,
   renderAppShellFixture,
   sessionData,
   setFetchHandler,
@@ -30,6 +33,7 @@ const CONNECTION_MESSAGE = "无法连接本机服务，请检查网络连接后�
 
 beforeEach(() => {
   installAppShellFixture();
+  vi.mocked(startAuthentication).mockReset();
 });
 
 afterEach(() => {
@@ -298,8 +302,453 @@ describe("P1-01/Q15 logged-in background failures and revalidation", () => {
     });
     expect(await screen.findByRole("button", { name: "使用 Passkey 登录" })).toBeInTheDocument();
     expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument();
+    expect(queryClient.getQueryData(["workspace"])).toBeUndefined();
     expect(MockWebSocket.instances).toHaveLength(socketCount);
     expect(MockWebSocket.instances.every((socket) => socket.closedByClient)).toBe(true);
     expect(callsTo("/api/pairing/requests")).toHaveLength(0);
+  });
+
+  it("treats an auth close on the system monitor socket as explicit loss even when session refetch fails", async () => {
+    let loss = false;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(
+          authBootstrapData(loss ? { authenticated: false } : { authenticated: true }),
+        );
+      }
+      if (path === "/api/auth/session") {
+        if (loss) return Promise.reject(new Error("session network down"));
+        return jsonResponse(sessionData());
+      }
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    await waitFor(() => {
+      openAllSockets();
+      expect(
+        MockWebSocket.instances.some((socket) =>
+          socket.subscriptions().some((item) => item.topic === "system"),
+        ),
+      ).toBe(true);
+    });
+    const systemSocket = MockWebSocket.instances.find((socket) =>
+      socket.subscriptions().some((item) => item.topic === "system"),
+    );
+    expect(systemSocket).toBeTruthy();
+    const socketCount = MockWebSocket.instances.length;
+    const sessionBefore = callsTo("/api/auth/session").length;
+    const bootstrapBefore = callsTo("/api/bootstrap").length;
+
+    loss = true;
+    await act(async () => {
+      systemSocket?.serverClose(1008, "session revoked: tui");
+    });
+    await waitFor(() => expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument());
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "无法连接本机服务" }),
+    ).toBeVisible();
+    expect(callsTo("/api/auth/session")).toHaveLength(sessionBefore + 1);
+    expect(callsTo("/api/bootstrap")).toHaveLength(bootstrapBefore + 1);
+    expect(MockWebSocket.instances).toHaveLength(socketCount);
+    expect(callsTo("/api/pairing/requests")).toHaveLength(0);
+  });
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+describe("P1-01 explicit authentication loss overrides workspace continuity", () => {
+  it("keeps workspace on a transient background bootstrap 5xx", async () => {
+    let failBootstrap = false;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        if (failBootstrap) return apiError("INTERNAL", 503);
+        return jsonResponse(authBootstrapData({ authenticated: true }));
+      }
+      if (path === "/api/auth/session") return jsonResponse(sessionData());
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    const workspace = await screen.findByTestId("workspace-home");
+    await waitFor(() => {
+      openAllSockets();
+      expect(MockWebSocket.instances.length).toBeGreaterThan(0);
+    });
+
+    failBootstrap = true;
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ["bootstrap"], exact: true });
+    });
+    expect(screen.getByTestId("workspace-home")).toBe(workspace);
+    expect(queryClient.getQueryData(["session"])).toBeTruthy();
+  });
+
+  it("unmounts workspace immediately on an explicit business 401 and recovers safely when session refetch fails", async () => {
+    let loss = false;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(
+          authBootstrapData(loss ? { authenticated: false } : { authenticated: true }),
+        );
+      }
+      if (path === "/api/auth/session") {
+        if (loss) return Promise.reject(new Error("session network down"));
+        return jsonResponse(sessionData());
+      }
+      if (path === "/api/projects" && loss) return apiError("UNAUTHENTICATED", 401);
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    await waitFor(() => {
+      openAllSockets();
+      expect(MockWebSocket.instances.length).toBeGreaterThan(0);
+    });
+    const socketCount = MockWebSocket.instances.length;
+    const bootstrapBefore = callsTo("/api/bootstrap").length;
+    const sessionBefore = callsTo("/api/auth/session").length;
+    const writesBefore = recordedCalls.filter((call) => call.method !== "GET").length;
+    const pairingBefore = callsTo("/api/pairing/requests").length;
+
+    loss = true;
+    await act(async () => {
+      await expect(apiFetch("/api/projects")).rejects.toMatchObject({
+        code: "UNAUTHENTICATED",
+        status: 401,
+      });
+    });
+
+    await waitFor(() => expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument());
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "无法连接本机服务" }),
+    ).toBeVisible();
+    expect(callsTo("/api/auth/session")).toHaveLength(sessionBefore + 1);
+    expect(callsTo("/api/bootstrap")).toHaveLength(bootstrapBefore + 1);
+    expect(queryClient.getQueryData(["session"])).toBeUndefined();
+    expect(queryClient.getQueryData(["workspace"])).toBeUndefined();
+    expect(MockWebSocket.instances).toHaveLength(socketCount);
+    expect(MockWebSocket.instances.every((socket) => socket.closedByClient)).toBe(true);
+    expect(recordedCalls.filter((call) => call.method !== "GET")).toHaveLength(writesBefore);
+    expect(callsTo("/api/pairing/requests")).toHaveLength(pairingBefore);
+    expect(document.body.textContent).not.toContain("fixture-project");
+  });
+
+  it("shows the safe recoverable state when bootstrap refetch fails after explicit auth loss", async () => {
+    let loss = false;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        if (loss) return Promise.reject(new Error("bootstrap network down"));
+        return jsonResponse(authBootstrapData({ authenticated: true }));
+      }
+      if (path === "/api/auth/session") {
+        if (loss) return apiError("UNAUTHENTICATED", 401);
+        return jsonResponse(sessionData());
+      }
+      if (path === "/api/projects" && loss) return apiError("UNAUTHENTICATED", 401);
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    const bootstrapBefore = callsTo("/api/bootstrap").length;
+    const sessionBefore = callsTo("/api/auth/session").length;
+
+    loss = true;
+    await act(async () => {
+      await expect(apiFetch("/api/projects")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    });
+
+    await waitFor(() => expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument());
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "无法连接本机服务" }),
+    ).toBeVisible();
+    expect(callsTo("/api/bootstrap")).toHaveLength(bootstrapBefore + 1);
+    expect(callsTo("/api/auth/session")).toHaveLength(sessionBefore + 1);
+    expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument();
+  });
+
+  it("hides cached private workspace immediately during pending revalidation, dedupes repeated loss events and confirms recovery", async () => {
+    let loss = false;
+    let injectUnauthorized = false;
+    const pendingBootstrap = deferred<Response>();
+    const pendingSession = deferred<Response>();
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        return loss
+          ? pendingBootstrap.promise
+          : jsonResponse(authBootstrapData({ authenticated: true }));
+      }
+      if (path === "/api/auth/session") {
+        return loss ? pendingSession.promise : jsonResponse(sessionData());
+      }
+      if (path === "/api/projects" && injectUnauthorized) {
+        injectUnauthorized = false;
+        return apiError("UNAUTHENTICATED", 401);
+      }
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    await waitFor(() => {
+      openAllSockets();
+      expect(MockWebSocket.instances.length).toBeGreaterThan(0);
+    });
+    const socketCount = MockWebSocket.instances.length;
+    const bootstrapBefore = callsTo("/api/bootstrap").length;
+    const sessionBefore = callsTo("/api/auth/session").length;
+    const writesBefore = recordedCalls.filter((call) => call.method !== "GET").length;
+
+    loss = true;
+    injectUnauthorized = true;
+    await act(async () => {
+      await expect(apiFetch("/api/projects")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+      window.dispatchEvent(new Event("larness:unauthenticated"));
+      window.dispatchEvent(new Event("larness:unauthenticated"));
+    });
+    await waitFor(() => expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument());
+    expect(callsTo("/api/bootstrap")).toHaveLength(bootstrapBefore + 1);
+    expect(callsTo("/api/auth/session")).toHaveLength(sessionBefore + 1);
+    expect(MockWebSocket.instances).toHaveLength(socketCount);
+    await waitFor(() =>
+      expect(MockWebSocket.instances.every((socket) => socket.closedByClient)).toBe(true),
+    );
+    expect(document.body.textContent).not.toContain("fixture-project");
+
+    pendingSession.resolve(jsonResponse(sessionData()));
+    pendingBootstrap.resolve(jsonResponse(authBootstrapData({ authenticated: true })));
+    expect(await screen.findByTestId("workspace-home")).toBeInTheDocument();
+    expect(recordedCalls.filter((call) => call.method !== "GET")).toHaveLength(writesBefore);
+    expect(callsTo("/api/pairing/requests")).toHaveLength(0);
+  });
+
+  it("ignores a late old session result that resolves after explicit authentication loss", async () => {
+    type Mode = "initial" | "old-extra" | "after-loss";
+    let mode: Mode = "initial";
+    const oldSession = deferred<Response>();
+    let oldSessionStarted = false;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        if (mode === "after-loss") {
+          return jsonResponse(authBootstrapData({ authenticated: false, passkeyRegistered: true }));
+        }
+        return jsonResponse(authBootstrapData({ authenticated: true }));
+      }
+      if (path === "/api/auth/session") {
+        if (mode === "after-loss") return Promise.reject(new Error("network down"));
+        if (mode === "old-extra") {
+          oldSessionStarted = true;
+          return oldSession.promise;
+        }
+        return jsonResponse(sessionData());
+      }
+      if (path === "/api/projects" && mode === "after-loss") {
+        return apiError("UNAUTHENTICATED", 401);
+      }
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    await waitFor(() => {
+      openAllSockets();
+      expect(MockWebSocket.instances.length).toBeGreaterThan(0);
+    });
+
+    mode = "old-extra";
+    const oldRefetch = queryClient.refetchQueries({ queryKey: ["session"], exact: true });
+    await waitFor(() => expect(oldSessionStarted).toBe(true));
+
+    mode = "after-loss";
+    await act(async () => {
+      await expect(apiFetch("/api/projects")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    });
+    await waitFor(() => expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument());
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "无法连接本机服务" }),
+    ).toBeVisible();
+
+    await act(async () => {
+      oldSession.resolve(jsonResponse(sessionData({ clientSessionId: "bs_stale" })));
+      await oldRefetch;
+    });
+    expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "无法连接本机服务" })).toBeVisible();
+    expect(queryClient.getQueryData(["session"])).toBeUndefined();
+  });
+
+  it("revalidates the real authentication state after network recovery and never auto-creates pairing requests", async () => {
+    let phase: "initial" | "lost" | "recovered" = "initial";
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        if (phase === "lost") return Promise.reject(new Error("bootstrap network down"));
+        if (phase === "recovered") {
+          return jsonResponse(
+            authBootstrapData({ authenticated: false, passkeyRegistered: false }),
+          );
+        }
+        return jsonResponse(authBootstrapData({ authenticated: true }));
+      }
+      if (path === "/api/auth/session") {
+        if (phase === "lost") return Promise.reject(new Error("session network down"));
+        if (phase === "recovered") return apiError("UNAUTHENTICATED", 401);
+        return jsonResponse(sessionData());
+      }
+      if (path === "/api/projects" && phase === "lost") {
+        return apiError("UNAUTHENTICATED", 401);
+      }
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    const phaseLost = "lost" as const;
+    phase = phaseLost;
+    await act(async () => {
+      await expect(apiFetch("/api/projects")).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+    });
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "无法连接本机服务" }),
+    ).toBeVisible();
+    expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument();
+    const sessionBefore = callsTo("/api/auth/session").length;
+    const bootstrapBefore = callsTo("/api/bootstrap").length;
+
+    phase = "recovered";
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+      window.dispatchEvent(new Event("online"));
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "注册 Passkey" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "注册 Passkey" })).toBeInTheDocument();
+    expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument();
+    await waitFor(() => expect(callsTo("/api/auth/session")).toHaveLength(sessionBefore + 1));
+    expect(callsTo("/api/bootstrap")).toHaveLength(bootstrapBefore + 1);
+    expect(callsTo("/api/pairing/requests")).toHaveLength(0);
+  });
+
+  it("treats explicit source-access loss on a business endpoint as authentication loss", async () => {
+    let loss = false;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(
+          authBootstrapData(loss ? { authenticated: false } : { authenticated: true }),
+        );
+      }
+      if (path === "/api/auth/session") {
+        return loss ? apiError("UNAUTHENTICATED", 401) : jsonResponse(sessionData());
+      }
+      if (path === "/api/projects" && loss) return apiError("ORIGIN_INVALID", 403);
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+
+    loss = true;
+    await act(async () => {
+      await expect(apiFetch("/api/projects")).rejects.toMatchObject({
+        code: "ORIGIN_INVALID",
+        status: 403,
+      });
+    });
+    await waitFor(() => expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument());
+    expect(await screen.findByRole("button", { name: "使用 Passkey 登录" })).toBeInTheDocument();
+  });
+
+  it("does not treat ordinary 403 business errors as authentication loss", async () => {
+    let fail = false;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(authBootstrapData({ authenticated: true }));
+      }
+      if (path === "/api/auth/session") return jsonResponse(sessionData());
+      if (path === "/api/projects" && fail) return apiError("FORBIDDEN", 403);
+      if (path === "/api/sessions" && fail) return apiError("CSRF_INVALID", 403);
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    const workspace = await screen.findByTestId("workspace-home");
+    const sessionBefore = callsTo("/api/auth/session").length;
+    const bootstrapBefore = callsTo("/api/bootstrap").length;
+
+    fail = true;
+    await act(async () => {
+      await expect(apiFetch("/api/projects")).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(apiFetch("/api/sessions")).rejects.toMatchObject({ code: "CSRF_INVALID" });
+    });
+    expect(screen.getByTestId("workspace-home")).toBe(workspace);
+    expect(callsTo("/api/auth/session")).toHaveLength(sessionBefore);
+    expect(callsTo("/api/bootstrap")).toHaveLength(bootstrapBefore);
+  });
+
+  it("does not trigger global authentication cleanup for Passkey login or auth-flow errors", async () => {
+    let optionsCalls = 0;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(authBootstrapData({ authenticated: false, passkeyRegistered: true }));
+      }
+      if (path === "/api/auth/session") return apiError("UNAUTHENTICATED", 401);
+      if (path === "/api/webauthn/authentication/options") {
+        optionsCalls += 1;
+        if (optionsCalls === 1) return apiError("ORIGIN_INVALID", 403);
+        return jsonResponse({
+          challengeId: "ch_1",
+          options: { challenge: "challenge_1", rpId: "localhost" },
+        });
+      }
+      if (path === "/api/webauthn/authentication/verify") {
+        return apiError("PASSKEY_AUTH_FAILED", 401);
+      }
+      return defaultFetchHandler(path, init, url);
+    });
+    vi.mocked(startAuthentication).mockResolvedValue({
+      id: "cred_1",
+      rawId: "cred_1",
+      response: {
+        clientDataJSON: "e30",
+        authenticatorData: "e30",
+        signature: "e30",
+      },
+      type: "public-key",
+      clientExtensionResults: {},
+    });
+    const events = vi.fn();
+    window.addEventListener("larness:unauthenticated", events);
+    try {
+      renderAppShellFixture();
+      const user = userEvent.setup();
+      const login = await screen.findByRole("button", { name: "使用 Passkey 登录" });
+      expect(callsTo("/api/bootstrap")).toHaveLength(1);
+      expect(callsTo("/api/auth/session")).toHaveLength(1);
+
+      await user.click(login);
+      await screen.findByText(/当前来源不能使用 Passkey/);
+      expect(events).not.toHaveBeenCalled();
+      expect(callsTo("/api/bootstrap")).toHaveLength(1);
+      expect(callsTo("/api/auth/session")).toHaveLength(1);
+
+      await user.click(screen.getByRole("button", { name: "重试" }));
+      await screen.findByText(/没有找到可用 Passkey/);
+      expect(callsTo("/api/webauthn/authentication/verify")).toHaveLength(1);
+      expect(events).not.toHaveBeenCalled();
+      expect(callsTo("/api/bootstrap")).toHaveLength(1);
+      expect(callsTo("/api/auth/session")).toHaveLength(1);
+      expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument();
+    } finally {
+      window.removeEventListener("larness:unauthenticated", events);
+    }
   });
 });
