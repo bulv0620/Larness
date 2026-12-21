@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
   IconButton,
 } from "@larness/ui";
-import { Bell, Monitor, Moon, PanelLeft, Sun } from "lucide-react";
+import { Bell, Monitor, Moon, PanelLeft, Settings, Sun } from "lucide-react";
 import { useTheme } from "@/app/ThemeProvider";
 import { StatusDot } from "@/components/common/StatusDot";
 import { HostMetricsIndicator } from "@/components/layout/HostMetricsIndicator";
@@ -18,10 +18,12 @@ import { useSnapshot } from "@/lib/queries";
 import { useHostMetrics } from "@/lib/useHostMetrics";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { unassignedWorkspaceLabel } from "@/lib/workspaceScope";
+import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
 
 export function TopBar({ version }: { version?: string }) {
+  const nav = useAppNavigation();
   const { data } = useSnapshot();
   const { theme, resolved, setTheme } = useTheme();
   const { projectId, sessionId, toggleSidebar, setMobileSidebar } = useNavigationStore();
@@ -82,6 +84,10 @@ export function TopBar({ version }: { version?: string }) {
 
       <div className="ml-auto flex items-center gap-1">
         <HostMetricsIndicator metrics={metrics} />
+
+        <IconButton label="设置" onClick={() => nav.navigateSettings({})}>
+          <Settings size={15} />
+        </IconButton>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

@@ -13,11 +13,13 @@ import { scopeId } from "@/features/files/api";
 import { FileLinkProvider } from "@/features/files/FileLinkProvider";
 import { fileLinkError } from "@/features/files/fileLinks";
 import { QuickOpenFiles } from "@/features/files/QuickOpenFiles";
+import { ManagementPage } from "@/features/management/ManagementPage";
 import { USE_MOCKS } from "@/lib/env";
 import { canHandleInteractionTarget } from "@/lib/interactionScope";
 import { queryClient, useSnapshot } from "@/lib/queries";
 import { useNewSession } from "@/lib/useNewSession";
 import { activeWindowScope, activeWorkspaceScope } from "@/lib/workspaceScope";
+import { useNormalizedAppRoute } from "@/navigation/useAppNavigation";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore, windowScopeKey } from "@/stores/windowStore";
 import { WorkspaceRuntime } from "./WorkspaceRuntime";
@@ -52,6 +54,8 @@ export function AppShell({ version }: { version?: string }) {
 }
 
 function WorkspacePresentation({ version }: { version?: string }) {
+  const route = useNormalizedAppRoute();
+  const inManagement = route.view === "settings";
   const { data } = useSnapshot();
   const projectId = useNavigationStore((state) => state.projectId);
   const sessionId = useNavigationStore((state) => state.sessionId);
@@ -154,92 +158,98 @@ function WorkspacePresentation({ version }: { version?: string }) {
   }, [newSession, openQuickSearch, quickOpen, toggleSidebar]);
 
   return (
-    <div
-      ref={rootRef}
-      className="flex h-screen flex-col overflow-hidden bg-canvas text-ink"
-      data-testid="workspace-home"
-    >
-      <TopBar version={version} />
-      <div className="relative flex min-h-0 flex-1">
-        <CollapsibleSidebar
-          collapsed={sidebarCollapsed}
-          width={sidebarWidth}
-          className="hidden md:flex"
-        >
-          <ProjectSidebar />
-        </CollapsibleSidebar>
-        <SidebarResizeHandle
-          side="left"
-          label="调整项目侧栏宽度"
-          value={sidebarWidth}
-          min={220}
-          max={360}
-          defaultValue={268}
-          onChange={setSidebarWidth}
-          collapsed={sidebarCollapsed}
-          className="hidden md:block"
-        />
-        <FileLinkProvider onOpen={USE_MOCKS ? null : openLinkedFile}>
-          <ConversationWorkspace />
-        </FileLinkProvider>
-        <SidebarResizeHandle
-          side="right"
-          label="调整资源侧栏宽度"
-          value={resourceWidth}
-          min={280}
-          max={460}
-          defaultValue={340}
-          onChange={setResourceWidth}
-          collapsed={resourceCollapsed}
-          className="hidden xl:block"
-        />
-        <CollapsibleSidebar
-          collapsed={resourceCollapsed}
-          width={resourceWidth}
-          side="right"
-          className="hidden xl:flex"
-        >
-          <ProjectResourceSidebar onQuickOpen={openQuickSearch} />
-        </CollapsibleSidebar>
-        <WindowLayer />
-      </div>
-
-      {!USE_MOCKS ? (
-        <QuickOpenFiles
-          scope={scope}
-          treeWidth={fileTreeWidth}
-          open={quickOpen}
-          close={() => setQuickOpenScope(null)}
-          restoreFocus={() => {
-            const origin = quickOpenOrigin.current;
-            if (origin?.isConnected) origin.focus({ preventScroll: true });
-            quickOpenOrigin.current = null;
-          }}
-        />
-      ) : null}
-      <ErrorMessage message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
-
-      {mobileDrawer.mounted ? (
-        <div className="fixed inset-0 z-[150] md:hidden">
-          <button
-            type="button"
-            aria-label="关闭导航"
-            onClick={() => setMobileSidebar(false)}
-            className={cn(
-              "absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-200",
-              mobileDrawer.visible ? "opacity-100" : "pointer-events-none opacity-0",
-            )}
-          />
-          <div
-            className={cn(
-              "absolute inset-y-0 left-0 w-[280px] shadow-[var(--shadow-window)] transition-transform duration-200 ease-out",
-              mobileDrawer.visible ? "translate-x-0" : "pointer-events-none -translate-x-full",
-            )}
+    <div className="flex h-screen flex-col overflow-hidden bg-canvas text-ink">
+      <div
+        ref={rootRef}
+        data-testid="workspace-home"
+        hidden={inManagement}
+        inert={inManagement ? true : undefined}
+        aria-hidden={inManagement ? true : undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <TopBar version={version} />
+        <div className="relative flex min-h-0 flex-1">
+          <CollapsibleSidebar
+            collapsed={sidebarCollapsed}
+            width={sidebarWidth}
+            className="hidden md:flex"
           >
-            <ProjectSidebar mobile />
-          </div>
+            <ProjectSidebar />
+          </CollapsibleSidebar>
+          <SidebarResizeHandle
+            side="left"
+            label="调整项目侧栏宽度"
+            value={sidebarWidth}
+            min={220}
+            max={360}
+            defaultValue={268}
+            onChange={setSidebarWidth}
+            collapsed={sidebarCollapsed}
+            className="hidden md:block"
+          />
+          <FileLinkProvider onOpen={USE_MOCKS ? null : openLinkedFile}>
+            <ConversationWorkspace />
+          </FileLinkProvider>
+          <SidebarResizeHandle
+            side="right"
+            label="调整资源侧栏宽度"
+            value={resourceWidth}
+            min={280}
+            max={460}
+            defaultValue={340}
+            onChange={setResourceWidth}
+            collapsed={resourceCollapsed}
+            className="hidden xl:block"
+          />
+          <CollapsibleSidebar
+            collapsed={resourceCollapsed}
+            width={resourceWidth}
+            side="right"
+            className="hidden xl:flex"
+          >
+            <ProjectResourceSidebar onQuickOpen={openQuickSearch} />
+          </CollapsibleSidebar>
+          <WindowLayer />
         </div>
-      ) : null}
+
+        {!USE_MOCKS ? (
+          <QuickOpenFiles
+            scope={scope}
+            treeWidth={fileTreeWidth}
+            open={quickOpen}
+            close={() => setQuickOpenScope(null)}
+            restoreFocus={() => {
+              const origin = quickOpenOrigin.current;
+              if (origin?.isConnected) origin.focus({ preventScroll: true });
+              quickOpenOrigin.current = null;
+            }}
+          />
+        ) : null}
+        <ErrorMessage message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
+
+        {mobileDrawer.mounted ? (
+          <div className="fixed inset-0 z-[150] md:hidden">
+            <button
+              type="button"
+              aria-label="关闭导航"
+              onClick={() => setMobileSidebar(false)}
+              className={cn(
+                "absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-200",
+                mobileDrawer.visible ? "opacity-100" : "pointer-events-none opacity-0",
+              )}
+            />
+            <div
+              className={cn(
+                "absolute inset-y-0 left-0 w-[280px] shadow-[var(--shadow-window)] transition-transform duration-200 ease-out",
+                mobileDrawer.visible ? "translate-x-0" : "pointer-events-none -translate-x-full",
+              )}
+            >
+              <ProjectSidebar mobile />
+            </div>
+          </div>
+        ) : null}
+      </div>
+      {inManagement ? <ManagementPage route={route} /> : null}
     </div>
   );
 }

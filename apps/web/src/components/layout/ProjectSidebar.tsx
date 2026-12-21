@@ -20,6 +20,7 @@ import {
   Plus,
   Search,
   Server,
+  Settings,
   SquareTerminal,
   Trash2,
   UserRound,
@@ -47,6 +48,8 @@ import { formatServerHost } from "@/lib/serverHost";
 import { useNewSession } from "@/lib/useNewSession";
 import { useServerHost } from "@/lib/useServerHost";
 import { archiveSession, deleteProject, reorderProjects } from "@/lib/workspaceApi";
+import { AppLink } from "@/navigation/AppLink";
+import { SETTINGS_ROOT_URL } from "@/navigation/appRoute";
 import { useLocalSessionsStore } from "@/stores/localSessionsStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -88,6 +91,7 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
     setExpandedProjects,
     selectSession,
     startDraft,
+    setMobileSidebar,
   } = useNavigationStore();
   const extra = useLocalSessionsStore((state) => state.extra);
   const mockRunningSessionId = useTimelineStore((state) =>
@@ -694,6 +698,14 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
       </div>
 
       <div className="shrink-0 border-t border-line px-2 py-2">
+        <AppLink
+          to={SETTINGS_ROOT_URL}
+          onNavigate={() => setMobileSidebar(false)}
+          className="mb-1.5 flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-[12px] font-medium text-ink-2 transition-colors hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+        >
+          <Settings size={14} aria-hidden="true" className="text-ink-3" />
+          <span>设置</span>
+        </AppLink>
         <fieldset aria-label="服务与设置" className="m-0 min-w-0 border-0 p-0">
           <div className="grid grid-cols-5 gap-0.5">
             <BottomItem

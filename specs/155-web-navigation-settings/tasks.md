@@ -10,7 +10,7 @@
 |---|---|---|---|
 | NAV-1 | 功能审计、规格与视觉基线建立 | 154 done | `done` |
 | NAV-2 | 应用导航与历史基础设施 | NAV-1 | `done` |
-| NAV-3 | 管理空间骨架与响应式导航（Review A） | NAV-2 | `todo` |
+| NAV-3 | 管理空间骨架与响应式导航（Review A） | NAV-2 | `done` |
 | NAV-4 | 设置首页与外观 | NAV-3 | `todo` |
 | NAV-5 | 当前登录、实例/主机与关于（Review B） | NAV-4 | `todo` |
 | NAV-6a | 模型与凭据列表、连接详情与响应式主从 | NAV-5 | `todo` |
@@ -48,13 +48,15 @@
 
 ### NAV-3 管理空间骨架与响应式导航（Review A）
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21，Review A 自检通过）
 - **目标**：以独立管理外壳接管设置路由（占位根内容仅用于骨架验收，不提前实现设置业务）；桌面 232px 持久侧栏 + 唯一滚动区 + 移动无侧栏/内容页头；工作区隐藏保活（`hidden` + `inert` + `aria-hidden`）、焦点/快捷键隔离；管理快捷入口（外观/模型/联网/记忆/登录/关于/自动化兼容/运维兼容/退出确认）；容器宽度 899↔900 切换机制；兼容自动化和运维旧弹窗入口。
 - **交付物**：`features/management/{ManagementPage,ManagementShell,ManagementSidebar,useContainerWidth,ManagementUi}.tsx`；`AppShell.tsx` 重组保持 `WorkspaceRuntime`/工作区 DOM 挂载；`ProjectSidebar` 增加设置入口/管理快捷去新路由（保留五入口名称与旧 Jobs/ServiceOps 弹窗）；`TopBar` 增加设置入口（主题/指标/版本迁移可在 NAV-4/5 完成，但不得隐藏仍必要的旧入口）；基础管理导航测试与 Review A 截图。
 - **验收**：桌面侧栏同 DOM 跨路由切换、`aria-current="page"`、232px、标题 26/600 vs 移动 32/600/紧凑 17/22/600；工作区隐藏不可 Tab/快捷键/命中；返回工作区后原 DOM/订阅/终端/文件/输入不重建；管理内多层返回/直达/前进后退不循环；Jobs/ServiceOps 仍可打开真实旧弹窗；900px 断点 resize 不改历史；Review A 实际截图检查并记录。
 - **测试计划**：导航渲染/侧栏持久性/aria-current/响应式断点/隐藏 inert+键盘/焦点归还/兼容弹窗触发/WorkspaceRuntime 不重挂载单测；Mock 或隔离浏览器截图 Review A（1440/1024/390/320 浅深，与原型设置外壳对照）。
 - **回滚**：管理页独立模块与 Presentation 开关，单提交 revert 恢复旧布局；不清理用户偏好/不清空工作区。
 - **提交边界**：`feat(web): add management space shell and unified navigation (NAV-3)`（含 Review A 证据）。
+
+**NAV-3 执行记录（2026-12-21）**：新增 `features/management/{ManagementPage,ManagementShell,ManagementSidebar,ManagementUi}.tsx`、`useContainerWidth.ts`、`features/settings/SettingsRoot.tsx`（基础真实分组导航与外观当前值/退出确认；摘要/外观完整页在 NAV-4 补齐）；`AppShell.tsx` 保持 `WorkspaceRuntime` 不变，在 `WorkspacePresentation` 内并列工作区隐藏 wrapper（`hidden` + `inert` + `aria-hidden`、保留既有 `data-testid`/快捷键根）与管理页；`useNormalizedAppRoute` 接管参数规范化；`TopBar` 新增“设置”入口；`ProjectSidebar` 底部新增“设置”行（保留五入口与旧弹窗行为，旧设置入口迁移留至对应模块任务）。管理侧栏 232px、桌面持久 DOM/`aria-current="page"`、移动隐藏侧栏、`PageHeader` primary/responsive 标题规范、容器宽度 `ResizeObserver`（899↔900 切换 `isSplit` 且不写历史）、JobsDialog/ServiceOpsDialog 兼容弹窗入口、退出登录确认复用真实 `useLogout`。`PageHeader` 响应式页面与分节业务内容将在 NAV-4～NAV-8 替换占位。验证：`pnpm --filter @larness/web test:file src/features/management src/navigation src/components/layout/ProjectSidebar.test.tsx src/app/AppShell.baseline.test.tsx src/app/WorkspaceRuntime.test.tsx` 8 文件/57 项通过；typecheck/biome 通过；production mock build 截图 10 张（390/320/1024/1440 浅深，`overflow=0`、`errors=[]`），执行者实际查看并对照原型记录 `evidence/review-a.md`（发现激活侧栏图标白块并修复重拍）；隐藏工作区快捷键/焦点测试、容器断点测试、兼容入口/登出确认测试通过。未修改服务端/契约/依赖/冻结原型；真实设备未验证项保留发布前补验。
 
 ### NAV-4 设置首页与外观
 
