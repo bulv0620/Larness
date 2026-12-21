@@ -13,7 +13,7 @@
 | NAV-3 | 管理空间骨架与响应式导航（Review A） | NAV-2 | `done` |
 | NAV-4 | 设置首页与外观 | NAV-3 | `done` |
 | NAV-5 | 当前登录、实例/主机与关于（Review B） | NAV-4 | `done` |
-| NAV-6a | 模型与凭据列表、连接详情与响应式主从 | NAV-5 | `todo` |
+| NAV-6a | 模型与凭据列表、连接详情与响应式主从 | NAV-5 | `done` |
 | NAV-6b | 模型连接新建、编辑与凭据管理 | NAV-6a | `todo` |
 | NAV-6c | 模型完整能力迁移与菜单联动 | NAV-6b | `todo` |
 | NAV-7 | 联网搜索设置 | NAV-6c | `todo` |
@@ -82,12 +82,14 @@
 
 ### NAV-6a 模型与凭据列表、连接详情与响应式主从
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21，只读列表/详情/主从骨架；写入能力在 NAV-6b/6c 接管）
 - **目标**：模型/凭据 Query 数据层；列表（按 Key 分组、真实计数/同步/错误、空/加载/错、添加行）；详情路由渲染（`connection=<id>`/`new` 路由占位与无效实体错误）；宽容器 ≥900 主从/窄单列与返回；替换旧 `ModelSettingsDialog` 只有壳/列表/详情真实只读能力部分不提前做其余（新页面为完整交付分阶段提交，本任务先列表/详情骨架+数据读取与读取状态，实际编辑操作在 6b/6c 完成，但页面最终不得保留假按钮；若为提交边界需要可先实现真实只读详情与刷新/测试入口的基础）。
 - **交付物**：`features/settings/models/modelQueries.ts`、`ModelsPage.tsx`、`ModelsList.tsx`、`ConnectionDetail.tsx` 基础、`ModelCapabilities` ds 样式重做、`ModelSettingsRow` ds 风格列表只读/展开框架；测试与 Review 截图（列表/详情/空/错误/加载）。
 - **验收/测试**：真实 `listCredentials`/`listModelCatalog` 数据与错误（目录失败 Key 仍可读）；选中/路由/主从/窄返回/无效 id 错误；容器 899↔900 不丢失实体/不写历史；凭据仅掩码；搜索/模型空态；列表真实计数；无假数据/无旧弹窗并存。
 - **回滚**：新增页面与新路由默认未挂载/或从管理页切换回到旧入口（若已切换则单提交回退恢复旧弹窗；需在本任务结束前不删除旧弹窗直到 6c 完整接管）。
 - **提交边界**：`feat(web): add key-grouped model settings list and connection detail (NAV-6a)`。
+
+**NAV-6a 执行记录（2026-12-21）**：`modelQueries.ts`（credentials/catalog/presets 复用 Query，catalog key 与 Composer 共享，Mock 模式不请求）、`modelHelpers.ts`、`ModelsPage.tsx`、`ModelsList.tsx`、`ConnectionDetail.tsx` 接管 `section=models`：按 Key 分组列表（真实模型计数/启用数/默认标记/同步失败/待刷新/目录不可用提示；空、加载、失败+重试、目录失败 Key 仍可选）；响应式容器：管理内容容器 ≥900px 列表与详情双栏、首次列表→详情 push、详情中切换 replace、列表选中 `aria-current` + `bg-ds-selected`，<900px 单列（列表→详情 `PageHeader detail` 22/28，返回父级；直达/失效实体返回列表）；`connection=<id>` 真实详情（掩码凭据、Provider、目录同步状态、问题 ErrorState、模型能力 `ModelCapabilities` ds token + Hint v321、默认/隐藏状态）；无效/不存在连接显示“找不到该连接”并可返回列表，不静默选择其他实体；`useAppNavigation` 路径规范化/父级返回。保持旧 `ModelSettingsDialog` 未删除至 6c；本任务未包含添加/编辑/测试/刷新/默认/显隐/覆盖写操作（下一任务起接管）。验证：`pnpm --filter @larness/web test:file src/features/settings/models src/features/management` 14 项通过（含 899↔900 容器断点、无效实体、目录失败、加载/重试/空、replace 选中）；typecheck/biome 通过；未修改服务端/契约/依赖/原型。
 
 ### NAV-6b 模型连接新建、编辑与凭据管理
 

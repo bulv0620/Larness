@@ -6,6 +6,7 @@ import { ServiceOpsDialog } from "@/features/serviceOps/ServiceOpsDialog";
 import { AboutPage } from "@/features/settings/account/AboutPage";
 import { LoginPage } from "@/features/settings/account/LoginPage";
 import { AppearancePage, AppearanceSheet } from "@/features/settings/appearance/AppearancePage";
+import { ModelsPage } from "@/features/settings/models/ModelsPage";
 import { SettingsRoot } from "@/features/settings/SettingsRoot";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import type { AppRoute } from "@/navigation/appRoute";
@@ -80,8 +81,10 @@ export function ManagementPage({ route, version }: { route: AppRoute; version?: 
         {section === "appearance" && isDesktop ? <AppearancePage /> : null}
         {section === "login" ? <LoginPage /> : null}
         {section === "about" ? <AboutPage version={version} /> : null}
+        {section === "models" ? <ModelsPage /> : null}
         {section !== null &&
         section !== "appearance" &&
+        section !== "models" &&
         section !== "login" &&
         section !== "about" ? (
           <PendingSection title={SETTINGS_SECTION_LABELS[section]} />

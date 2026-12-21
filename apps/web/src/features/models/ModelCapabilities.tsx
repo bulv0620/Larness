@@ -47,19 +47,19 @@ export function ModelCapabilities({ model }: { model: ApiCatalogModel }) {
 
   const description = modelCapabilityDetails(model);
   return (
-    <Hint label={description} side="top" className="z-[320] max-w-[240px] leading-relaxed">
+    <Hint appearance="v321" label={description} side="top" className="z-[320] max-w-[240px]">
       <span
         role="img"
         aria-label={description}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: focus reveals the same capability hint as hover.
         tabIndex={0}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded px-1 text-ink-3 outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded px-1 font-ds text-ds-ink-2 outline-none ds-focus-ring"
       >
         {visuals ? <Image size={13} aria-hidden="true" /> : null}
         {tools ? <Wrench size={13} aria-hidden="true" /> : null}
         {thinking ? <Brain size={13} aria-hidden="true" /> : null}
         {window ? (
-          <span aria-hidden="true" className="font-mono text-[10px] tabular-nums">
+          <span aria-hidden="true" className="font-ds-mono text-[10px] tabular-nums">
             {window}
           </span>
         ) : null}
