@@ -65,3 +65,10 @@
 - 保留阶段 3 全部既有业务能力与等价覆盖；新增/调整仅限 Web 呈现、客户端状态与测试。
 - 独立验收发现映射：P1-01/P1-02 → Composer 容器查询与工具栏收缩/换行、短视口待处理与 Composer 高度分配；P1-03 → `timelineStore` 订阅确认/补拉/代次与重试；P2-01 → `lib/api.ts` 稳定错误映射、会话加载失败区域与重试（不暴露原文/不误报空闲）；P2-02 → `useOverlayHistory` 消费/焦点归属、抽屉导航与响应式释放；P2-03 → 44px 触控与安全区；P2-05 → `PendingQuestion` 键盘焦点/选中同步；P2-06 → 本地草稿附件预览/禁用提示；P3-01/P3-02 → 移动草稿会话菜单隐藏与中文过程状态。
 - 未迁移范围与安全边界不变：服务端 API/WS/DB/配置/依赖/冻结原型均未修改；`scripts/e2e-server.ts` 只调整测试夹具（决策感知审批回复、`question multi`）。
+
+
+## 6. 第二轮独立验收纠偏审计（2026-12-22）
+
+- 仍仅改 Web 呈现/客户端状态/测试/视觉脚本/文档；服务端 API/WS/DB/配置/依赖/冻结原型/既有基线无差异。
+- 映射：S1 `AttachmentPreview` 复用 Radix Dialog + `useOverlayHistory` + 根 inert/焦点归还/内容层级；S2 `useSnapshot` 状态与 `ProjectSidebar`/`ProjectControl`/`ConversationWorkspace`/`Composer` 归属确认与写保护；S3 `workspace-v321.css` 底部 dock 剩余高度分配/短视口输入 cap/重连横幅避让；S4 `PendingApproval`/`PendingQuestion` 未同步禁用 + `timelineStore` 写守卫与 409 补拉校准；Q1 `eventReducer` `turn.failed` 码映射安全中文（REST/WS/补拉共用）；Q2 `SettleNotice`/预览/粗指针 Coarse 44px；Q3/P3 视觉脚本业务断言/独立局部证据目录/版本化清单 `stage3-expected-states.v2.json`。
+- 既有有效断言保持（未放宽阈值）；新增单测/真实 E2E/视觉状态见 Review G 与 acceptance §10。

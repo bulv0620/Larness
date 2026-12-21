@@ -1,12 +1,12 @@
 # STATUS
 
-> 最后更新：2026-12-21
+> 最后更新：2026-12-22
 > 规格入口见 [规格与工程入口](specs/README.md)。待决事项和未验证范围见 [遗留问题](docs/open-questions.md)。
 > **本文件只记录当前状态**（进行中、阻塞、当前有效基线）。已收口任务的明细不进这里，见 [历史状态日志](docs/log/2026-12.md) 与各切片的 `tasks.md` / `acceptance.md`。
 
 ## 当前进行中
 
-- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次独立验收 P1/P2/P3 纠偏已完成（CONV-R1～R3 `done`：布局/短视口/连接恢复/错误脱敏/抽屉历史/触控安全区/问答键盘/本地附件预览/中文状态；完整视觉门禁 143 状态、7 组原型、8 项阶段 2 基线、决策感知审批夹具与真实纠正 E2E；Review F 与验收 §9）。等待人类/独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4。见 [验收](specs/156-web-conversation-workspace/acceptance.md) 与 [Review F](specs/156-web-conversation-workspace/review-f.md)。
+- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次独立验收 P1/P2/P3 纠偏（CONV-R1～R3 `done`）与第二轮独立验收全部纠偏（CONV-R4～R6 `done`：预览模态/焦点/返回隔离、工作区快照加载/失败/归属禁写、短视口多行输入/附件/重连/安全区分配、未同步审批问答保护与 409 校准、`turn.failed` 安全映射、触控补齐、视觉业务状态断言与独立局部证据、152 状态矩阵与不可变版本化清单 `stage3-expected-states.v2.json`；Review G 与验收 §10）。等待人类/第三轮独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4/5。见 [验收](specs/156-web-conversation-workspace/acceptance.md)、[Review F](specs/156-web-conversation-workspace/review-f.md)、[Review G](specs/156-web-conversation-workspace/review-g.md)。
 
 ## 已就绪
 

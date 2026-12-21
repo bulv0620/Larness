@@ -1,6 +1,6 @@
 # 156 验收记录 · Web 重构阶段 3（对话工作区）
 
-> 状态：**`review`**（工程实现与自检完成，等待独立审查整体验收；首次独立验收后的 P1/P2/P3 纠偏已完成，见 §9 与 [Review F](review-f.md)；不自行正式收口）。
+> 状态：**`review`**（工程实现与自检完成，等待独立审查整体验收；首次与第二轮独立验收后的全部 P1/P2/P3 纠偏已完成，见 §9、§10 与 [Review F](review-f.md)、[Review G](review-g.md)；不自行正式收口）。
 > 分支 `refactor/web-ui`，基线 `7aa15527`。记录任务进度、验证命令/结果、视觉 Review 修正、前序回归、回退演练、未验证项与验收材料索引。
 
 ## 1. 进度
@@ -103,3 +103,38 @@
 
 - 在隔离本地克隆（`/tmp/larness-rollback-corr`，不改主工作树）从纠偏 HEAD 逆序 `git revert --no-commit` CONV-R2 → CONV-R1，`git write-tree` 与 `e0f33226^{tree}` 精确一致；随后继续逆序 revert CONV-7 → CONV-2，工作树与 `938012be^{tree}` 精确一致。CONV-R3 仅文档/状态，纳入同一逆序序列后回到 `e0f33226` 再回退到 CONV-1 的路径不变。
 - 纠偏未修改服务端产品逻辑、REST/WS/IPC/DB/配置/认证/审批边界、依赖、版本号或冻结原型；`scripts/e2e-server.ts` 仅测试夹具（审批决策感知回复、`question multi`）。仅新增 `baselines/` 中经精选的 8 张阶段 2 回归基线及哈希清单/预期状态集合，其余截图/日志留在 `.artifacts/`（已忽略）。
+
+
+## 10. 第二轮独立验收纠偏验收（2026-12-22）
+
+第二轮独立验收（`.artifacts/reports/156/review2/review.md`，基准 `184e9881`）不通过：4 项 P1（S1 预览模态焦点/历史/背景、S2 工作区列表失败归属与禁写、S3 短视口多行输入待处理/停止、S4 未同步过期审批/问答提交）、3 项 P2（Q1 `turn.failed` 原文透传、Q2 触控重试/预览/桌面断点粗指针、Q3 视觉业务状态误判与局部扫描污染）、1 项 P3（矩阵清单更新与基线只读冲突）。已按 [Review G](review-g.md) 全部修正并补回归；阶段 3 / CONV-7 保持 `review`，等待第三轮独立验收。
+
+### 10.1 纠偏任务与提交
+
+- CONV-R4（`0b79c789`）：P1 S1–S4、P2 Q1–Q2 行为/布局/触控/脱敏修复与单元/真实 E2E 回归（新增 `AttachmentPreview` 模态/历史、`useSnapshot` 状态、`Composer`/`ProjectControl`/`ProjectSidebar`/`ConversationWorkspace` 归属保护、`timelineStore` 写保护与 409 校准、`eventReducer` `turn.failed` 安全映射、`SettleNotice`/预览/粗指针触控、短视口 CSS 分配）。
+- CONV-R5（`aaee59e6`）：Q3/P3 视觉门禁按状态断言真实业务目标/会话标题/状态/菜单/资源与错误态；局部证据与扫描隔离到 `.artifacts/visual/156-partial/`；新增 9 状态共 152 矩阵；新增不可变版本化清单 `baselines/stage3-expected-states.v2.json` 并修正恢复提示；gate 单测 6/6；旧基线与旧清单保持只读。
+- CONV-R6（文档/状态提交）：更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`、新增 `review-g.md`、同步 `STATUS.md`/`specs/ROADMAP.md`/`specs/README.md`。
+
+### 10.2 最终门禁（纠偏后候选）
+
+- `pnpm check`：退出 0（`check:artifacts`、`check-artifacts.test.mjs` 1/1、`biome ci .`、typecheck；Web 133 文件 875 项、Agent 8 文件 80 项 + 1 跳过、Server 229 文件 1383 项 + 15 跳过）。
+- `pnpm build`：退出 0（server 四入口 + web production；保留包体积提示）。
+- `pnpm test:e2e`（Mock Chromium）：28/28 通过（15.4s）。
+- `pnpm test:e2e:auth`（真实 Server + Vite dev）：55/55 通过（9.0m），含 S1/S2/S3/S4/Q1/Q2 新增真实回归与 P1-03 修正。
+- `pnpm test:e2e:prod`（真实 Server + production build）：首跑 53/55（`files.spec.ts:115` 既有目录滚动时序偶发、`R1` 偶发缺最终答复；两者独立单跑均 1/1 通过）；完整复跑 54/55，仅 `files.spec.ts:115` 同一既有偶发（单独复跑 1/1 通过）；其余 54 项通过；未放宽断言/未以固定等待掩盖。
+- `node scripts/visual-stage3.mjs`（完整模式，production build，默认端口 3220）：152/152 状态两次 SHA-256 一致、0 几何失败、84/84 对比度、7/7 冻结原型并排、8/8 阶段 2 回归零像素差、秘密扫描 4 文本/159 PNG 0 命中，结论 `passed`；版本化清单 `baselines/stage3-expected-states.v2.json`（count=152）与 `baselines/stage2-155/` 哈希匹配。
+- `node --test scripts/visual-stage3-gate.test.mjs`：6/6 通过（原 4 项 + 版本化清单/只读基线恢复指引 + 局部扫描隔离）。
+- `node scripts/visual-stage3.mjs --scan-only`：4 文本/159 PNG，0 命中。
+- 局部模式（`--only long-input-question`）写入 `.artifacts/visual/156-partial/`，结论 `partial-pass`，明确非完整验收；运行前后完整 `.artifacts/visual/156/` 2206 文件 SHA-256 清单一致。
+- 负例（隔离副本 negative.patch 注入 `GET /api/sessions?limit=100` 500）：单跑 `mx-conversation-768x1024-light` 结论 `partial-failed`、退出 1，不再把错误业务状态当稳定样本。
+- 原始门禁/视觉/负例日志存本地 `.artifacts/reports/156/review2/` 与 `/tmp` 临时记录（不提交）；提交清单与环境见 Review G §4。
+
+### 10.3 回退演练与范围核查（纠偏提交）
+
+- 在隔离本地克隆/工作树从最终纠偏 HEAD 逆序 `git revert --no-commit` CONV-R6 → CONV-R5 → CONV-R4，结果树精确等于 `184e9881`；未触碰主工作区、真实数据、服务端产品逻辑、共享协议、数据库、契约、依赖、版本号、冻结原型或既有基线/清单。
+- 纠偏只改 `apps/web`、`e2e-auth/phase3-corrective.spec.ts`、`scripts/visual-stage3*.mjs`、新增 `specs/156-web-conversation-workspace/baselines/stage3-expected-states.v2.json` 与规格/验收/状态文档；`scripts/check-artifacts.mjs` 与旧 `stage3-expected-states.json`/`stage2-155/` 无差异；`git diff --check` 通过；暂存后 `pnpm check:artifacts` 通过。
+
+### 10.4 未验证项
+
+- 与 §7/§9.3 一致：真实 iOS Safari / Android Chrome、真实软键盘/输入法候选窗、系统返回手势、真实非零安全区硬件、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台、真实外部 Provider 长任务与正式 PM2 运维/公网预览留发布前补验；Chromium 等效模拟不冒充真机通过。
+- 未 push / 合并 / 发布 / 版本 bump / 进入阶段 4 或 5；阶段 3 与 CONV-7 保持 `review`。

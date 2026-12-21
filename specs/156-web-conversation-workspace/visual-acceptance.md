@@ -47,8 +47,16 @@
 
 ## 5. 自动化与证据要求
 
-- 视觉脚本：`node scripts/visual-stage3.mjs`（production build + 隔离真实 `e2e-server`/虚拟认证器；固定 locale/timezone/DPR/时间/主题/禁用动画；双 SHA-256 稳定；DOM 几何断言；对比度检查；秘密扫描；原型并排图；前序阶段回归样本）。纠偏后完整模式当前预期 **143** 个状态，必须与提交的 `baselines/stage3-expected-states.json` 完全一致（缺失/多余/重复/非法名均失败）；7 组冻结原型并排（含 64px 轨道对话同态）与 8 个阶段 2 回归样本均强制完整性，8 张精选回归基线及 SHA-256 manifest 位于 `baselines/stage2-155/`；基线缺失/哈希变化即失败并指向 README 重建命令。`--only`/`--skip-composite` 为局部运行，只在 `.artifacts/visual/156/partial/` 写出结果并标记 `partial-pass`/`partial-failed`，不会声称完整通过；脚本自动验证证据路径被 Git 忽略。
+- 视觉脚本：`node scripts/visual-stage3.mjs`（production build + 隔离真实 `e2e-server`/虚拟认证器；固定 locale/timezone/DPR/时间/主题/禁用动画；双 SHA-256 稳定；按状态核对真实项目目标/会话标题/侧栏 active/状态/菜单/资源树/错误态；DOM 几何断言；对比度检查；秘密扫描仅覆盖正式输出；原型并排图；前序阶段回归样本）。第二轮纠偏后完整模式当前预期 **152** 个状态，必须与提交的不可变版本化清单 `baselines/stage3-expected-states.v2.json` 完全一致（缺失/多余/重复/非法名均失败；旧 `stage3-expected-states.json` 保留只读，后续矩阵变更须新增 vN 清单并更新脚本引用，`scripts/check-artifacts.mjs` 拒绝修改/删除既有基线）；7 组冻结原型并排（含 64px 轨道对话同态）与 8 个阶段 2 回归样本均强制完整性，8 张精选回归基线及 SHA-256 manifest 位于 `baselines/stage2-155/`；基线缺失/哈希变化即失败并指向 README 重建命令。`--only`/`--skip-composite` 为局部运行，只在独立目录 `.artifacts/visual/156-partial/` 写出结果并标记 `partial-pass`/`partial-failed`，绝不改动完整 `.artifacts/visual/156/` 与主 `secret-scan.json`，不会声称完整通过；脚本自动验证证据路径被 Git 忽略。
 - 证据输出到 `.artifacts/visual/156/`（不提交）；仓库只提交脚本、摘要与验收文档（`acceptance.md` / `review-*.md` 根目录），以及 `baselines/` 中经人工精选的回归基线、哈希清单与预期状态集合。
 - 每个 Review（A–D/E）实际打开关键截图与并排图，记录发现/修正/复验；失败/偶发/未验证如实记录。
 - 门禁负例与部分运行：`node --test scripts/visual-stage3-gate.test.mjs` 覆盖缺失/重复/非法/多余状态、预期 manifest 不一致、回归基线缺失/哈希变化、部分运行结论；完整运行默认端口 3220（阶段 2 回归基线包含来源地址），切端口时不应当作完整回归证据或需保留该差异说明。
 - 未验证（与 Q13 一致，留发布前补验）：真实 iOS Safari/Android Chrome、真实软键盘/输入法候选窗、系统返回手势、真实非零安全区、读屏、200% 缩放、其他浏览器/平台；Chromium 模拟不冒称真机通过。
+
+
+## 6. 第二轮独立验收纠偏视觉更新（2026-12-22）
+
+- 业务状态断言：`waitForReady` 校验 `workspace-home[data-workspace-status]`（ready/error）、新会话可见项目目标精确名称、会话真实标题与桌面侧栏 `aria-current="true"` 行、状态文本（完成后/等待回答/等待批准/已停止/执行失败/正在同步/加载失败）、会话操作菜单与 ≥1280 资源树 `note.txt`；错误态显式断言加载失败与中文重试，禁止把列表失败/空列表/加载中当正常样本。
+- 新增 9 状态共 152：`sessions-error-1280x800-light`/`sessions-error-390x844-light`、`empty-catalog-390x844-light`、`expired-approval-390x844-light`、`expired-question-390x844-light`、`send-failure-390x844-light`、`redacted-failure-390x844-light`、`touch-844x390-error-light`、`long-input-question-320x320-light`；配套几何断言（长输入高度 cap/pending zone 可见可滚/主按钮与停止命中/触控 44px）。
+- 隔离与负例：局部证据与局部秘密扫描写到独立 `.artifacts/visual/156-partial/`；正式秘密扫描只扫顶部 4 份 JSON + `screens/` + `prototype-side-by-side/`（本轮 4 文本/159 PNG 0 命中）；negative.patch 注入会话列表 500 跑 `mx-conversation-768x1024-light` 必失败（partial-failed 退出 1）；局部运行前后完整正式目录哈希不变。
+- 证据：本地 `.artifacts/visual/156/`（`manifest.json`/`geometry-contrast-report.json`/`regression.json`/`prototype-comparison.json`/`secret-scan.json`/`screens/`/`prototype-side-by-side/`）与 `.artifacts/visual/156-partial/`（局部，不提交）；验收结果见 [acceptance §10](acceptance.md#10-第二轮独立验收纠偏验收2026-12-22)。

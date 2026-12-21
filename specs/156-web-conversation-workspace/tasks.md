@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：`review`（工程实现与自检完成，等待独立审查整体验收；不自行正式收口）。下方执行记录按任务追加。
+> 状态：`review`（工程实现与自检完成、两轮独立验收纠偏完成，等待第三轮独立审查整体验收；不自行正式收口）。下方执行记录按任务追加。
 
 ## 状态总表
 
@@ -18,6 +18,9 @@
 | CONV-R1 | 独立验收纠偏：P1/P2/P3 行为、布局与回归测试 | CONV-7 | `done` |
 | CONV-R2 | 完整视觉门禁、矩阵/夹具/基线与真实验收扩展（P2-04） | CONV-R1 | `done` |
 | CONV-R3 | 纠偏验收记录、Review F 与状态同步 | CONV-R2 | `done` |
+| CONV-R4 | 第二轮独立验收纠偏：P1 S1–S4、P2 Q1–Q2 行为/布局/触控/脱敏与回归 | CONV-7 | `done` |
+| CONV-R5 | 第二轮独立验收纠偏：Q3/P3 视觉业务门禁、局部证据隔离与版本化矩阵清单 | CONV-R4 | `done` |
+| CONV-R6 | 第二轮纠偏验收记录、Review G 与状态同步（保持 review） | CONV-R5 | `done` |
 
 ## 任务卡
 
@@ -137,3 +140,34 @@
 - 范围：更新 `spec.md`（A6 硬刷新澄清）、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`、新增 `review-f.md`；同步 `STATUS.md`、`specs/ROADMAP.md`、`specs/README.md`。
 - 验证：`git diff --check`、`pnpm check:artifacts`、`git status` 核对；确认 CONV-7 与阶段 3 保持 `review`，无 push/merge/release/version bump/phase 4。
 - 提交边界：`docs(web): record phase 3 corrective acceptance and keep review (CONV-R3)`。
+
+
+## 第二轮独立验收纠偏任务（2026-12-22）
+
+> 第二轮独立验收（`.artifacts/reports/156/review2/review.md`，基准 `184e9881`）不通过：4 项 P1（S1–S4）、3 项 P2（Q1–Q3）、1 项 P3。按仓库规范登记纠偏并保留阶段 3 / CONV-7 为 `review`，不自行收口、不推送、不合并、不发布、不进入阶段 4/5。
+
+### CONV-R4 第二轮纠偏：P1 S1–S4、P2 Q1–Q2 行为、布局、触控与脱敏
+
+- 状态：`done`（2026-12-22，提交 `0b79c789`）
+- 依赖：CONV-7 第二轮独立验收结论
+- 目标：逐项复现并修复 S1 预览模态/焦点/历史/隔离；S2 快照状态/归属/禁写/恢复；S3 短视口资源条/待处理区/输入内滚/重连/安全区/附件/多题布局与真实指针；S4 未同步审批/问答禁用、恢复、409 校准；Q1 `turn.failed` 安全映射与多路径回归；Q2 结算重试/预览关闭/粗指针桌面 44px 触控。
+- 交付：`AttachmentPreview.tsx`、`queries.ts`、`WorkspaceRuntime.tsx`、`AppShell.tsx`、`ProjectSidebar.tsx`、`ProjectControl.tsx`、`ConversationWorkspace.tsx`、`Composer.tsx`、`PendingApproval.tsx`、`PendingQuestion.tsx`、`timelineStore.ts`、`eventReducer.ts`、`SettleNotice.tsx`、`workspace-v321.css`、`ResourceDock.tsx` 与单测/真实 E2E（`phase3-corrective.spec.ts` 新增 S1/S2/S2-existing/S3/S4×2/Q1/Q2 与 P1-03 修正）；测试先红后绿，最小修复，未改服务端/契约/依赖/冻结原型/既有基线。
+- 验证：`pnpm check`、`pnpm build`、Mock 28/28、Auth 55/55、Prod 54/55（`files.spec.ts:115` 既有偶发，独立 1/1 通过；首跑 R1 偶发独立 1/1 通过）、视觉完整 152/152 通过（见 CONV-R5）。
+- 回滚：单会话独立 revert `0b79c789` 恢复本轮行为前 Web 代码/测试；无数据迁移或持久键变更。
+
+### CONV-R5 第二轮纠偏：Q3/P3 视觉业务门禁、局部证据隔离与版本化矩阵清单
+
+- 状态：`done`（2026-12-22，提交 `aaee59e6`）
+- 依赖：CONV-R4
+- 目标：按状态断言真实业务目标/会话标题/侧栏选择/状态/菜单/资源/错误态，注入列表 500 的负例必须失败；局部证据/秘密扫描严格写到独立 `.artifacts/visual/156-partial/`，完整目录哈希不变；新增 9 个纠偏状态（会话错误桌面/移动、真实空模型目录、过期审批/问答、提交失败、失败脱敏、桌面断点粗指针、短视口安全区多行输入）共 152；既有基线保持只读，新增版本化清单 `stage3-expected-states.v2.json`，修正恢复提示并补 gate 单测。
+- 交付：`scripts/visual-stage3.mjs`、`scripts/visual-stage3-gate.mjs`、`scripts/visual-stage3-gate.test.mjs`、`specs/156-web-conversation-workspace/baselines/stage3-expected-states.v2.json`（旧基线/旧清单未修改；未改 `scripts/check-artifacts.mjs`）。
+- 验证：完整视觉 152/152 双哈希稳定、0 几何失败、84/84 对比度、7/7 原型、8/8 阶段 2 回归、秘密扫描 0 命中；negative.patch 注入列表 500 跑 `mx-conversation-768x1024-light` 得 `partial-failed` 退出 1；局部运行前后完整目录 2206 文件哈希一致；gate 单测 6/6；`check:artifacts` 通过。
+- 回滚：独立 revert `aaee59e6` 恢复 143 状态门禁与旧清单引用，保留旧基线/旧清单不变。
+
+### CONV-R6 第二轮纠偏验收记录、Review G 与状态同步
+
+- 状态：`done`（2026-12-22，文档/状态提交）
+- 依赖：CONV-R5
+- 范围：新增 `review-g.md`；更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`、`STATUS.md`、`specs/ROADMAP.md`、`specs/README.md`。
+- 验证：`git diff --check`、暂存后 `pnpm check:artifacts`、完整目录/秘密扫描/回退演练结果记入 Review G/acceptance §10；确认阶段 3 / CONV-7 保持 `review`，无 push/merge/release/version bump/phase 4/5。
+- 提交边界：`docs(web): record round-2 corrective acceptance and keep review (CONV-R6)`。
