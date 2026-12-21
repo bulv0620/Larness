@@ -2,7 +2,6 @@ import type { MemoryDto } from "@larness/shared";
 import { DEFAULT_PROJECT_ID, type MemoryBudget } from "@larness/shared";
 import {
   Button,
-  ConfirmDialog,
   EmptyState,
   ErrorState,
   FormSelect,
@@ -16,17 +15,14 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Brain, ChevronRight, Pin, Plus, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LeaveGuardDialog } from "@/features/management/LeaveGuardDialog";
 import { useManagementLayout } from "@/features/management/ManagementShell";
 import { listGlobalMemories, listProjectMemories, memoryKeys } from "@/features/memory/api";
 import { ApiError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { getProject, listProjects, updateProject } from "@/lib/workspaceApi";
 import type { SettingsTarget } from "@/navigation/appRoute";
-import {
-  registerLeaveGuard,
-  resolveLeaveGuard,
-  useLeaveGuardPending,
-} from "@/navigation/unsavedGuard";
+import { registerLeaveGuard } from "@/navigation/unsavedGuard";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { MemoryCreate } from "./MemoryCreate";
@@ -110,11 +106,9 @@ export function MemoryPage() {
   const [status, setStatus] = useState<MemoryFilterStatus>("active");
   const [notice, setNotice] = useState<MemoryNotice | null>(null);
   const [projectBusy, setProjectBusy] = useState(false);
-  const [formDirty, setFormDirty] = useState(false);
   const dirtyRef = useRef(false);
   const mountedRef = useRef(true);
   const projectBusyRef = useRef(false);
-  const leavePending = useLeaveGuardPending();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -125,7 +119,6 @@ export function MemoryPage() {
 
   const setDirty = useCallback((next: boolean) => {
     dirtyRef.current = next;
-    setFormDirty(next);
   }, []);
 
   useEffect(() => registerLeaveGuard(() => dirtyRef.current), []);
@@ -134,16 +127,6 @@ export function MemoryPage() {
   useEffect(() => {
     setDirty(false);
   }, [routeScope, routeProject, memory, setDirty]);
-
-  useEffect(() => {
-    if (!formDirty) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent): void => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [formDirty]);
 
   const notify = useCallback<MemoryNotify>((next) => {
     if (mountedRef.current) setNotice(next);
@@ -701,16 +684,7 @@ export function MemoryPage() {
         </>
       )}
 
-      <ConfirmDialog
-        appearance="v321"
-        open={leavePending}
-        title="放弃未保存的更改？"
-        description="离开后未保存的修改会丢失。"
-        confirmLabel="放弃更改"
-        danger
-        onCancel={() => resolveLeaveGuard(false)}
-        onConfirm={() => resolveLeaveGuard(true)}
-      />
+      <LeaveGuardDialog />
 
       <Toast
         appearance="v321"

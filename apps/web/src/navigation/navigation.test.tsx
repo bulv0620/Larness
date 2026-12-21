@@ -6,6 +6,7 @@ import { AppLink } from "./AppLink";
 import { parseAppRoute } from "./appRoute";
 import { readNavMeta } from "./historyState";
 import {
+  clearLeaveGuardForAuthLoss,
   guardNavigation,
   hasPendingLeaveGuard,
   registerLeaveGuard,
@@ -330,5 +331,43 @@ describe("unsavedGuard", () => {
     cleanup();
     expect(guardNavigation(action)).toBe(true);
     expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it("guards beforeunload while dirty and clears all protection on auth loss", () => {
+    const action = vi.fn();
+    const cleanup = registerLeaveGuard(() => true);
+    render(
+      <MemoryRouter>
+        <GuardHarness />
+      </MemoryRouter>,
+    );
+
+    const dirtyUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(dirtyUnload);
+    expect(dirtyUnload.defaultPrevented).toBe(true);
+
+    act(() => {
+      expect(guardNavigation(action)).toBe(false);
+    });
+    expect(screen.getByTestId("guard-pending")).toHaveTextContent("true");
+
+    act(() => clearLeaveGuardForAuthLoss());
+    expect(screen.getByTestId("guard-pending")).toHaveTextContent("false");
+    expect(action).not.toHaveBeenCalled();
+
+    const cleanupUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(cleanupUnload);
+    expect(cleanupUnload.defaultPrevented).toBe(false);
+
+    // Security cleanup clears the active check so navigation cannot be blocked.
+    expect(guardNavigation(action)).toBe(true);
+    expect(action).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    const newCleanup = registerLeaveGuard(() => true);
+    const registeredUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(registeredUnload);
+    expect(registeredUnload.defaultPrevented).toBe(true);
+    newCleanup();
   });
 });

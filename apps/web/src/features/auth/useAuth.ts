@@ -1,6 +1,7 @@
 import { type Query, type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApiError, apiFetch, type BootstrapData, type SessionData, setCsrfToken } from "@/lib/api";
+import { clearLeaveGuardForAuthLoss } from "@/navigation/unsavedGuard";
 
 const authGenerationByClient = new WeakMap<QueryClient, number>();
 
@@ -67,6 +68,7 @@ export function useSession(enabled = true) {
         if (error instanceof ApiError && error.code === "UNAUTHENTICATED") {
           assertCurrentGeneration(client, generation);
           setCsrfToken(null);
+          clearLeaveGuardForAuthLoss();
           if (previous !== undefined && previous !== null) {
             bumpAuthGeneration(client);
             clearPrivateQueryCache(client);
@@ -91,6 +93,7 @@ export function useUnauthorizedRedirect(): void {
 
   useEffect(() => {
     const handler = (): void => {
+      clearLeaveGuardForAuthLoss();
       const currentSession = queryClient.getQueryData<SessionData | null>(["session"]);
       if (currentSession === undefined || currentSession === null) return;
       bumpAuthGeneration(queryClient);
@@ -116,6 +119,7 @@ export function useLogout() {
     } finally {
       bumpAuthGeneration(queryClient);
       setCsrfToken(null);
+      clearLeaveGuardForAuthLoss();
       queryClient.clear();
       window.location.replace("/");
     }

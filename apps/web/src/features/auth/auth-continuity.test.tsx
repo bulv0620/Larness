@@ -5,6 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useFileDraftStore } from "@/features/files/drafts";
 import { apiFetch } from "@/lib/api";
 import { queryClient } from "@/lib/queries";
+import {
+  guardNavigation,
+  hasPendingLeaveGuard,
+  registerLeaveGuard,
+  resetLeaveGuardForTests,
+} from "@/navigation/unsavedGuard";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore } from "@/stores/windowStore";
@@ -306,6 +312,50 @@ describe("P1-01/Q15 logged-in background failures and revalidation", () => {
     expect(MockWebSocket.instances).toHaveLength(socketCount);
     expect(MockWebSocket.instances.every((socket) => socket.closedByClient)).toBe(true);
     expect(callsTo("/api/pairing/requests")).toHaveLength(0);
+  });
+
+  it("clears unsaved leave protection when session refetch returns explicit UNAUTHENTICATED", async () => {
+    resetLeaveGuardForTests();
+    let unauth = false;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(authBootstrapData({ authenticated: !unauth }));
+      }
+      if (path === "/api/auth/session") {
+        return unauth ? apiError("UNAUTHENTICATED", 401) : jsonResponse(sessionData());
+      }
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    const action = vi.fn();
+    const cleanup = registerLeaveGuard(() => true);
+    try {
+      expect(guardNavigation(action)).toBe(false);
+      expect(hasPendingLeaveGuard()).toBe(true);
+      const dirtyUnload = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(dirtyUnload);
+      expect(dirtyUnload.defaultPrevented).toBe(true);
+
+      unauth = true;
+      await act(async () => {
+        await queryClient.refetchQueries({ queryKey: ["session"], exact: true });
+      });
+      expect(await screen.findByRole("button", { name: "使用 Passkey 登录" })).toBeInTheDocument();
+      expect(screen.queryByTestId("workspace-home")).not.toBeInTheDocument();
+      expect(hasPendingLeaveGuard()).toBe(false);
+      expect(action).not.toHaveBeenCalled();
+
+      const cleanUnload = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(cleanUnload);
+      expect(cleanUnload.defaultPrevented).toBe(false);
+      expect(guardNavigation(action)).toBe(true);
+      expect(action).toHaveBeenCalledTimes(1);
+    } finally {
+      cleanup();
+      resetLeaveGuardForTests();
+    }
   });
 
   it("treats an auth close on the system monitor socket as explicit loss even when session refetch fails", async () => {

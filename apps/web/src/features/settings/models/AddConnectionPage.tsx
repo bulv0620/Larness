@@ -1,16 +1,43 @@
 import { Button, ErrorState, Field, FormSelect, Input, PageHeader } from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { LeaveGuardDialog } from "@/features/management/LeaveGuardDialog";
 import { providerLabel } from "@/features/models/catalogView";
 import { operationError } from "@/lib/api";
 import type { ApiCredential, ApiModelPreset } from "@/lib/workspaceApi";
 import { createCredential, listModelCatalog, refreshModelCatalog } from "@/lib/workspaceApi";
+import { registerLeaveGuard } from "@/navigation/unsavedGuard";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 import type { ModelNotify } from "./modelHelpers";
 import { modelCatalogKey, modelCredentialsKey, useModelPresetsQuery } from "./modelQueries";
 
 type ErrorField = "provider" | "label" | "apiKey" | "endpoint" | "window" | "workspaceId";
 type Provider = ApiModelPreset["provider"];
+
+interface ConnectionFormSnapshot {
+  platform: Provider;
+  presetId: string;
+  workspaceId: string;
+  compatEndpoint: string;
+  compatWindowK: string;
+  label: string;
+  apiKey: string;
+}
+
+function sameConnectionForm(
+  first: ConnectionFormSnapshot,
+  second: ConnectionFormSnapshot,
+): boolean {
+  return (
+    first.platform === second.platform &&
+    first.presetId === second.presetId &&
+    first.workspaceId === second.workspaceId &&
+    first.compatEndpoint === second.compatEndpoint &&
+    first.compatWindowK === second.compatWindowK &&
+    first.label === second.label &&
+    first.apiKey === second.apiKey
+  );
+}
 
 export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notify: ModelNotify }) {
   const nav = useAppNavigation();
@@ -27,6 +54,8 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
+  const baselineRef = useRef<ConnectionFormSnapshot | null>(null);
+  const dirtyRef = useRef(false);
   const labelRef = useRef<HTMLInputElement>(null);
   const apiKeyRef = useRef<HTMLInputElement>(null);
   const endpointRef = useRef<HTMLInputElement>(null);
@@ -40,6 +69,8 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => registerLeaveGuard(() => dirtyRef.current), []);
 
   const platforms = useMemo(
     () =>
@@ -68,6 +99,36 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
       setLabel(`${providerLabel(next)} Key`);
     }
   }, [platform, platforms, selectedPlatformLoaded]);
+
+  useLayoutEffect(() => {
+    if (!selectedPlatformLoaded) return;
+    const current: ConnectionFormSnapshot = {
+      platform,
+      presetId,
+      workspaceId,
+      compatEndpoint,
+      compatWindowK,
+      label,
+      apiKey,
+    };
+    if (baselineRef.current === null) {
+      if (!platforms.includes(platform)) return;
+      baselineRef.current = current;
+      dirtyRef.current = false;
+      return;
+    }
+    dirtyRef.current = !sameConnectionForm(current, baselineRef.current);
+  }, [
+    apiKey,
+    compatEndpoint,
+    compatWindowK,
+    label,
+    platform,
+    platforms,
+    presetId,
+    selectedPlatformLoaded,
+    workspaceId,
+  ]);
 
   const clearError = (field: ErrorField): void => {
     setErrors((current) => {
@@ -128,6 +189,8 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
           : {}),
       });
       setApiKey("");
+      dirtyRef.current = false;
+      baselineRef.current = null;
       const previous = queryClient.getQueryData<ApiCredential[]>(modelCredentialsKey) ?? [];
       queryClient.setQueryData<ApiCredential[]>(modelCredentialsKey, [
         ...previous.filter((item) => item.id !== saved.id),
@@ -196,6 +259,12 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
       busyRef.current = false;
       if (mountedRef.current) setBusy(false);
     }
+  };
+
+  const cancel = (): void => {
+    dirtyRef.current = false;
+    baselineRef.current = null;
+    nav.goBack();
   };
 
   const header = isSplit ? (
@@ -431,12 +500,13 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
             size="md"
             className="w-full min-[900px]:w-auto"
             disabled={busy}
-            onClick={() => nav.goBack()}
+            onClick={cancel}
           >
             取消
           </Button>
         </div>
       </form>
+      <LeaveGuardDialog />
     </div>
   );
 }

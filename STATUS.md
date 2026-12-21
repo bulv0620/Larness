@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **155 NAV-10 全量工程/真实业务/视觉验收与最终材料（Review D）（`review`，等待人类负责人签核）**（分支 `refactor/web-ui`，2026-12-21）：production build 视觉矩阵 313 状态（313/313 双哈希稳定、0 几何失败、80/80 对比度通过、全量证据 10 文本/365 PNG 元数据秘密扫描 0 命中），7 组冻结原型并排实看，Review D 修正 BottomSheet 768px 断点、320px 紧凑标题截断、添加连接错误边框及无效态 hover 红边；`pnpm check`、`pnpm build`、Mock/Auth E2E 28/28、34/34 通过，Prod E2E 首两跑仅既有 `files.spec.ts` 滚动时序偶发失败、整包复跑 34/34；回退演练、证据索引与 18 场景覆盖见 `specs/155-web-navigation-settings/acceptance.md`，任务保持 `review` 等待最终人工签核。
+- **155 NAV-10 全量工程/真实业务/视觉验收与最终材料（Review D）（`review`，等待人类负责人签核）**（分支 `refactor/web-ui`，2026-12-21）：production build 视觉矩阵 313 状态（313/313 双哈希稳定、0 几何失败、80/80 对比度通过、全量证据 10 文本/365 PNG 元数据秘密扫描 0 命中），7 组冻结原型并排实看，Review D 修正 BottomSheet 768px 断点、320px 紧凑标题截断、添加连接错误边框及无效态 hover 红边；回退演练、证据索引与 18 场景覆盖见 `specs/155-web-navigation-settings/acceptance.md`。**最终收尾修复（2026-12-21）**：统一拦截浏览器前进/后退及系统返回的未保存保护（取消保留草稿与历史位置、确认单次执行、弹层优先关闭、认证失效/退出优先安全清理），覆盖记忆详情/新建及添加连接页；`pnpm check`（Web 122 文件/810 项）、`pnpm build`、Mock E2E 28/28、Auth E2E 36/36、Prod E2E 36/36 通过，任务保持 `review` 等待最终人工签核。
 
 ## 已就绪
 
@@ -14,7 +14,7 @@
 
 [154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-21 由人类负责人确认最终独立审查通过并正式收口：接受设计系统、公共组件与认证页面以及统一文案设计原则；真实设备未验证项按 Q13 保留至发布前补验（见 [acceptance §14](specs/154-web-design-system-auth/acceptance.md#14-阶段-1-最终确认2026-12-21)）。规格状态 `done`；未合入 `main`、未发布。
 
-[155 Web 重构阶段 2：导航体系、管理空间与设置模块](specs/155-web-navigation-settings/spec.md) 已于 2026-12-21 经人类负责人正式授权启动，规格 `active`；NAV-1～NAV-9 `done`，NAV-10 工程验收与 Review D 自检完成、保持 `review` 等待人类负责人最终签核。
+[155 Web 重构阶段 2：导航体系、管理空间与设置模块](specs/155-web-navigation-settings/spec.md) 已于 2026-12-21 经人类负责人正式授权启动，规格 `active`；NAV-1～NAV-9 `done`，NAV-10 工程验收与 Review D 自检完成、已于 2026-12-21 完成浏览器历史未保存保护最终收尾修复，保持 `review` 等待人类负责人最终签核。
 
 ## 阻塞与待确认
 

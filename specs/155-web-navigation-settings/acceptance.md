@@ -21,6 +21,15 @@
 - NAV-10：`review`（2026-12-21，工程验收与 Review D 执行者自检完成，等待人类负责人签核；视觉矩阵 313/313 状态双哈希稳定、0 几何失败、80/80 对比度通过、秘密扫描 0 命中；`pnpm check`/`pnpm build`/Mock/Auth/Prod E2E 通过；Prod E2E 首两跑仅既有 `files.spec.ts` 滚动时序偶发失败，整包复跑 34/34 通过；不合并 `main`、不 push、不发布）。
 
 
+## 阶段 2 最终收尾修复（2026-12-21）
+
+- 问题与根因：阶段 2 独立验收发现浏览器历史前进/后退会绕过未保存保护。原 `unsavedGuard` 仅拦截应用内导航与 `beforeunload`；BrowserRouter 处理原生 `popstate` 时直接更新路由，`MemoryPage` 随路由重置 dirty，导致记忆详情（及新建记忆）未保存标题/正文在浏览器后退后直接丢失，前进也无法保障。新建连接页同样没有页面级 dirty 登记。
+- 修复方案：在 `navigation/unsavedGuard.ts` 增加统一浏览器历史保护机制。监听 `popstate` 并在 Router 处理前决定放行/拦截，使用 Router 写入的 `history.state.idx` 计算原始遍历偏移；取消时立即以反向 `history.go` 恢复当前历史位置并保留当前页面/草稿，确认时按原偏移执行一次遍历并消费一次性遍历令牌；相同 URL 的弹层守卫条目直接放行，保留 `useOverlayHistory` 临时弹层优先关闭行为；对应用内 `navigate(-1)`/工作区返回等历史遍历也使用同一令牌避免二次弹窗或死循环。`beforeunload` 统一由守卫模块按 dirty 状态处理。抽取共享 `features/management/LeaveGuardDialog.tsx` 复用原“放弃未保存的更改？”确认弹窗；`AddConnectionPage` 接入同一 dirty 登记/弹窗，保存成功与显式取消不误弹。认证失效（session 401/显式失效事件）与退出登录在安全清理前调用 `clearLeaveGuardForAuthLoss()`，清除待处理确认/活动守卫并抑制 `beforeunload`，确保安全清理不被未保存保护阻止。编辑正文仅保留在组件内存，未写入 URL、history state 或持久化存储。
+- 组件/单元测试：`MemoryPage.test.tsx` 新增 BrowserRouter 回归（后退取消恢复历史与草稿、后退确认单次执行且历史不重复、前进保护、连续多次返回、保存后正常离开、应用内返回、新建记忆、忘记弹层与未保存交互）；`ModelConnectionActions.test.tsx` 新增 AddConnection 浏览器后退/页头返回保护及显式取消（断言密钥不入 URL/history）；`navigation.test.tsx` 新增统一 `beforeunload` 与认证失效清理；`auth-continuity.test.tsx` 新增 session refetch 401 时清除未保存保护并保持安全清理。
+- 真实浏览器 E2E：`e2e-auth/memory.spec.ts` 新增 2 项真实 Server 回归，实际调用 Playwright `page.goBack()` 与 `page.goForward()`，覆盖后退取消/确认、连续返回单弹窗、保存后离开、弹层优先、应用内返回、新建记忆、前进取消/确认，以及会话失效/显式退出时不阻塞安全清理且不触发 `beforeunload`。
+- 验证结果：`pnpm check` 退出码 0（biome + typecheck；Web 122 文件/810 项通过；Agent 8 文件/80 通过+1 跳过；Server 229 文件/1383 通过+15 跳过）；`pnpm build` 退出码 0；`pnpm test:e2e` 28/28 通过（15.5s）；`pnpm test:e2e:auth` 36/36 通过（6.2m）；`pnpm test:e2e:prod` 36/36 通过（3.6m）。
+- 范围：仅修改前端导航守卫、记忆/新建连接页与认证清理调用、相关测试和本验收记录；未调整其他视觉细节、未改服务端/契约/依赖/冻结原型；未合并 `main`、未推送、未发布；NAV-10 仍保持 `review` 等待最终人工签核。
+
 ## 最终验收材料（NAV-10 / Review D，2026-12-21）
 
 - 状态：**`review`，等待人类负责人最终签核**；NAV-1～NAV-9 已 `done`，NAV-10 工程验收完成但不自行改为 `done`。

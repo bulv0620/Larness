@@ -1,16 +1,16 @@
 import type { MemoryBudget, MemoryDto } from "@larness/shared";
 import { TooltipProvider } from "@larness/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router";
+import { BrowserRouter, MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ManagementPage } from "@/features/management/ManagementPage";
 import type { MemoryListParams, MemoryListResponse } from "@/features/memory/api";
 import { ApiError } from "@/lib/api";
 import type { ApiProject } from "@/lib/workspaceApi";
 import { resetLeaveGuardForTests } from "@/navigation/unsavedGuard";
-import { useNormalizedAppRoute } from "@/navigation/useAppNavigation";
+import { useAppNavigation, useNormalizedAppRoute } from "@/navigation/useAppNavigation";
 import { useNavigationStore } from "@/stores/navigationStore";
 
 const api = vi.hoisted(() => ({
@@ -370,6 +370,65 @@ function renderPage(entry = "/?view=settings&section=memory&scope=global") {
       </TooltipProvider>
     </QueryClientProvider>,
   );
+}
+
+function BrowserHarness() {
+  const route = useNormalizedAppRoute();
+  const location = useLocation();
+  const nav = useAppNavigation();
+  return (
+    <div>
+      <output data-testid="url">{`${location.pathname}${location.search}`}</output>
+      <button
+        type="button"
+        onClick={() =>
+          nav.navigateSettings({
+            section: "memory",
+            scope: "project",
+            project: "prj_1",
+            memory: "mem_2",
+          })
+        }
+      >
+        push-second-memory
+      </button>
+      {route.view === "settings" ? <ManagementPage route={route} /> : null}
+    </div>
+  );
+}
+
+function renderBrowserPage(entry: string) {
+  window.history.replaceState({ idx: 0, key: "browser-test-start", usr: null }, "", entry);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider delayDuration={0}>
+        <BrowserRouter>
+          <BrowserHarness />
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const PROJECT_MEMORY_LIST = "/?view=settings&section=memory&scope=project&project=prj_1";
+const PROJECT_MEMORY_DETAIL = `${PROJECT_MEMORY_LIST}&memory=mem_1`;
+
+async function openMemoryDetailFromBrowserList() {
+  const user = userEvent.setup();
+  measuredWidth = 800;
+  renderBrowserPage(PROJECT_MEMORY_LIST);
+  await screen.findByText("项目命令");
+  await user.click(screen.getByRole("button", { name: /项目命令/ }));
+  await waitFor(() =>
+    expect(screen.getByTestId("url")).toHaveTextContent(
+      "/?view=settings&section=memory&scope=project&project=prj_1&memory=mem_1",
+    ),
+  );
+  const detail = await screen.findByTestId("memory-detail");
+  return { user, detail };
 }
 
 beforeEach(() => {
@@ -809,6 +868,259 @@ describe("MemoryPage detail editing and unsaved protection", () => {
     );
     expect(await screen.findByText("偏好设置")).toBeVisible();
     expect(screen.queryByTestId("memory-detail")).toBeNull();
+  });
+
+  it("protects unsaved detail edits against BrowserRouter back and restores history on cancel", async () => {
+    const { user, detail } = await openMemoryDetailFromBrowserList();
+    const title = within(detail).getByLabelText("标题");
+    await user.clear(title);
+    await user.type(title, "浏览器后退草稿");
+    const detailIdx = (window.history.state as { idx: number }).idx;
+
+    await act(async () => {
+      window.history.back();
+    });
+
+    const leave = await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+    expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_1");
+    expect(within(detail).getByLabelText("标题")).toHaveValue("浏览器后退草稿");
+    expect((window.history.state as { idx: number }).idx).toBe(detailIdx);
+    await user.click(within(leave).getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_1");
+    expect(within(detail).getByLabelText("标题")).toHaveValue("浏览器后退草稿");
+    expect((window.history.state as { idx: number }).idx).toBe(detailIdx);
+  });
+
+  it("executes a confirmed browser back exactly once and keeps history entries intact", async () => {
+    const { user, detail } = await openMemoryDetailFromBrowserList();
+    const title = within(detail).getByLabelText("标题");
+    await user.clear(title);
+    await user.type(title, "确认放弃草稿");
+    const detailIdx = (window.history.state as { idx: number }).idx;
+
+    await act(async () => {
+      window.history.back();
+    });
+    const leave = await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+    await user.click(within(leave).getByRole("button", { name: "放弃更改" }));
+
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_LIST));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect((window.history.state as { idx: number }).idx).toBe(detailIdx - 1);
+
+    // The original back traversal leaves the detail entry available forward, without duplicates.
+    await act(async () => {
+      window.history.forward();
+    });
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_DETAIL));
+    const reopened = await screen.findByTestId("memory-detail");
+    expect(within(reopened).getByLabelText("标题")).toHaveValue("项目命令");
+    expect((window.history.state as { idx: number }).idx).toBe(detailIdx);
+  });
+
+  it("protects browser forward navigation with cancel and confirm", async () => {
+    const { user } = await openMemoryDetailFromBrowserList();
+    await user.click(screen.getByRole("button", { name: "push-second-memory" }));
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_2"));
+    await screen.findByDisplayValue("第二条记忆");
+    await act(async () => {
+      window.history.back();
+    });
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_DETAIL));
+    const firstDetail = await screen.findByTestId("memory-detail");
+    const firstIdx = (window.history.state as { idx: number }).idx;
+    const title = within(firstDetail).getByLabelText("标题");
+    await user.clear(title);
+    await user.type(title, "前进保护草稿");
+
+    await act(async () => {
+      window.history.forward();
+    });
+    const leave = await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+    expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_1");
+    expect(within(firstDetail).getByLabelText("标题")).toHaveValue("前进保护草稿");
+    expect((window.history.state as { idx: number }).idx).toBe(firstIdx);
+    await user.click(within(leave).getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_1");
+    expect(within(firstDetail).getByLabelText("标题")).toHaveValue("前进保护草稿");
+    expect((window.history.state as { idx: number }).idx).toBe(firstIdx);
+
+    await act(async () => {
+      window.history.forward();
+    });
+    const leaveAgain = await screen.findByRole("alertdialog", {
+      name: "放弃未保存的更改？",
+    });
+    await user.click(within(leaveAgain).getByRole("button", { name: "放弃更改" }));
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_2"));
+    const secondDetail = await screen.findByTestId("memory-detail");
+    expect(within(secondDetail).getByLabelText("标题")).toHaveValue("第二条记忆");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("deduplicates repeated browser back and only leaves once after confirmation", async () => {
+    const { user, detail } = await openMemoryDetailFromBrowserList();
+    const title = within(detail).getByLabelText("标题");
+    await user.clear(title);
+    await user.type(title, "连续返回草稿");
+    const detailIdx = (window.history.state as { idx: number }).idx;
+
+    await act(async () => {
+      window.history.back();
+    });
+    await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+    await act(async () => {
+      window.history.back();
+    });
+    expect(screen.getAllByRole("alertdialog", { name: "放弃未保存的更改？" })).toHaveLength(1);
+    expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_DETAIL);
+    expect(within(detail).getByLabelText("标题")).toHaveValue("连续返回草稿");
+    expect((window.history.state as { idx: number }).idx).toBe(detailIdx);
+
+    const cancel = screen.getByRole("button", { name: "取消" });
+    await user.click(cancel);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_DETAIL);
+    expect(within(detail).getByLabelText("标题")).toHaveValue("连续返回草稿");
+
+    await act(async () => {
+      window.history.back();
+    });
+    const leaveAgain = await screen.findByRole("alertdialog", {
+      name: "放弃未保存的更改？",
+    });
+    await user.click(within(leaveAgain).getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_DETAIL);
+    expect(within(detail).getByLabelText("标题")).toHaveValue("连续返回草稿");
+
+    await act(async () => {
+      window.history.back();
+    });
+    const leaveLast = await screen.findByRole("alertdialog", {
+      name: "放弃未保存的更改？",
+    });
+    await user.click(within(leaveLast).getByRole("button", { name: "放弃更改" }));
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_LIST));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect((window.history.state as { idx: number }).idx).toBe(detailIdx - 1);
+  });
+
+  it("leaves normally with browser back after saving edits", async () => {
+    const { user, detail } = await openMemoryDetailFromBrowserList();
+    const title = within(detail).getByLabelText("标题");
+    await user.clear(title);
+    await user.type(title, "保存后离开");
+    await user.click(within(detail).getByRole("button", { name: "保存" }));
+    expect(await screen.findByText("记忆已保存")).toBeVisible();
+    await waitFor(() => expect(within(detail).getByLabelText("标题")).toHaveValue("保存后离开"));
+    const detailIdx = (window.history.state as { idx: number }).idx;
+
+    await act(async () => {
+      window.history.back();
+    });
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_LIST));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect((window.history.state as { idx: number }).idx).toBe(detailIdx - 1);
+  });
+
+  it("guards in-app detail back without a second prompt after confirmation", async () => {
+    const { user, detail } = await openMemoryDetailFromBrowserList();
+    const title = within(detail).getByLabelText("标题");
+    await user.clear(title);
+    await user.type(title, "应用内返回草稿");
+    const backButton = () => {
+      const button = screen
+        .getAllByRole("button", { name: "记忆与偏好" })
+        .find((candidate) => candidate.getAttribute("aria-label") === "记忆与偏好");
+      if (button === undefined) throw new Error("missing detail back button");
+      return button;
+    };
+
+    await user.click(backButton());
+    const leave = await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+    expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_1");
+    expect(within(detail).getByLabelText("标题")).toHaveValue("应用内返回草稿");
+    await user.click(within(leave).getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_1");
+    expect(within(detail).getByLabelText("标题")).toHaveValue("应用内返回草稿");
+
+    await user.click(backButton());
+    const leaveAgain = await screen.findByRole("alertdialog", {
+      name: "放弃未保存的更改？",
+    });
+    await user.click(within(leaveAgain).getByRole("button", { name: "放弃更改" }));
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_LIST));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("guards new memory edits on browser back while keeping the form on cancel", async () => {
+    const user = userEvent.setup();
+    measuredWidth = 800;
+    renderBrowserPage(PROJECT_MEMORY_LIST);
+    await screen.findByText("项目命令");
+    await user.click(screen.getByRole("button", { name: "新建记忆" }));
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("memory=new"));
+    const create = await screen.findByTestId("memory-create");
+    await user.type(within(create).getByLabelText("key"), "browser.back.draft");
+    await user.type(within(create).getByLabelText("标题"), "新建草稿");
+    const createIdx = (window.history.state as { idx: number }).idx;
+
+    await act(async () => {
+      window.history.back();
+    });
+    const leave = await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+    expect(screen.getByTestId("url")).toHaveTextContent("memory=new");
+    expect(within(create).getByLabelText("key")).toHaveValue("browser.back.draft");
+    expect(within(create).getByLabelText("标题")).toHaveValue("新建草稿");
+    expect((window.history.state as { idx: number }).idx).toBe(createIdx);
+    await user.click(within(leave).getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent("memory=new");
+    expect(within(create).getByLabelText("标题")).toHaveValue("新建草稿");
+
+    await act(async () => {
+      window.history.back();
+    });
+    const leaveAgain = await screen.findByRole("alertdialog", {
+      name: "放弃未保存的更改？",
+    });
+    await user.click(within(leaveAgain).getByRole("button", { name: "放弃更改" }));
+    await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_LIST));
+    expect(screen.queryByTestId("memory-create")).toBeNull();
+  });
+
+  it("closes the forget overlay before showing unsaved leave protection", async () => {
+    const { user, detail } = await openMemoryDetailFromBrowserList();
+    const title = within(detail).getByLabelText("标题");
+    await user.clear(title);
+    await user.type(title, "弹层下草稿");
+    const detailIdx = (window.history.state as { idx: number }).idx;
+
+    await user.click(within(detail).getByRole("button", { name: "忘记" }));
+    const forget = await screen.findByRole("alertdialog", { name: "忘记这条记忆？" });
+    expect(forget).toBeVisible();
+    expect((window.history.state as { idx: number }).idx).toBe(detailIdx + 1);
+
+    await act(async () => {
+      window.history.back();
+    });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_DETAIL);
+    expect(within(detail).getByLabelText("标题")).toHaveValue("弹层下草稿");
+    expect((window.history.state as { idx: number }).idx).toBe(detailIdx);
+
+    await act(async () => {
+      window.history.back();
+    });
+    const leave = await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+    await user.click(within(leave).getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent(PROJECT_MEMORY_DETAIL);
+    expect(within(detail).getByLabelText("标题")).toHaveValue("弹层下草稿");
   });
 
   it("keeps the open detail draft when resizing across the split breakpoint", async () => {

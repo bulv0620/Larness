@@ -21,7 +21,7 @@ import {
   withNavMeta,
   workspaceReturnDelta,
 } from "./historyState";
-import { guardNavigation } from "./unsavedGuard";
+import { guardNavigation, runHistoryTraversal } from "./unsavedGuard";
 
 export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
   appearance: "外观",
@@ -135,7 +135,7 @@ export function useAppNavigation(): AppNavigation {
     (fallbackUrl?: string) => {
       guardNavigation(() => {
         if (meta?.parent !== undefined) {
-          navigate(-1);
+          runHistoryTraversal(-1, () => navigate(-1));
           return;
         }
         const fallback =
@@ -151,7 +151,7 @@ export function useAppNavigation(): AppNavigation {
     guardNavigation(() => {
       const delta = workspaceReturnDelta(meta);
       if (delta !== null) {
-        navigate(-delta);
+        runHistoryTraversal(-delta, () => navigate(-delta));
       } else {
         navigate(WORKSPACE_URL, { replace: true });
       }

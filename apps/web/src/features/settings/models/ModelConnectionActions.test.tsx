@@ -1,11 +1,12 @@
 import { TooltipProvider } from "@larness/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router";
+import { BrowserRouter, MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ManagementPage } from "@/features/management/ManagementPage";
 import type { ApiCredential, ApiModelCatalog, ApiModelPreset } from "@/lib/workspaceApi";
+import { resetLeaveGuardForTests } from "@/navigation/unsavedGuard";
 import { useNormalizedAppRoute } from "@/navigation/useAppNavigation";
 
 const api = vi.hoisted(() => ({
@@ -245,6 +246,7 @@ let originalRect: typeof HTMLElement.prototype.getBoundingClientRect;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetLeaveGuardForTests();
   installDefaultApi();
   measuredWidth = 800;
   originalRect = HTMLElement.prototype.getBoundingClientRect;
@@ -293,6 +295,22 @@ function renderModels(entry = "/?view=settings&section=models") {
         <MemoryRouter initialEntries={[entry]}>
           <Harness />
         </MemoryRouter>
+      </TooltipProvider>
+    </QueryClientProvider>,
+  );
+}
+
+function renderBrowserModels(entry = "/?view=settings&section=models") {
+  window.history.replaceState({ idx: 0, key: "browser-test-start", usr: null }, "", entry);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <TooltipProvider delayDuration={0}>
+        <BrowserRouter>
+          <Harness />
+        </BrowserRouter>
       </TooltipProvider>
     </QueryClientProvider>,
   );
@@ -348,6 +366,77 @@ describe("AddConnectionPage", () => {
     expect(api.refreshModelCatalog).toHaveBeenCalledWith({ credentialProfileId: "cred_new" });
     expect(screen.getByTestId("url").textContent).not.toContain("placeholder-key");
     expect(document.body.textContent).not.toContain("placeholder-key");
+  });
+
+  it("protects unsaved AddConnection edits on browser back without showing the secret in history", async () => {
+    const user = userEvent.setup();
+    renderBrowserModels();
+    fireEvent.click(await screen.findByRole("button", { name: "添加连接" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("url")).toHaveTextContent(
+        "/?view=settings&section=models&connection=new",
+      ),
+    );
+    const page = await screen.findByTestId("add-connection-page");
+    await user.type(within(page).getByLabelText("API Key"), "draft-secret-value");
+    await user.clear(within(page).getByLabelText("连接名称"));
+    await user.type(within(page).getByLabelText("连接名称"), "未保存连接");
+    const createIdx = (window.history.state as { idx: number }).idx;
+
+    await act(async () => {
+      window.history.back();
+    });
+    const leave = await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+    expect(screen.getByTestId("url")).toHaveTextContent("connection=new");
+    expect(within(page).getByLabelText("API Key")).toHaveValue("draft-secret-value");
+    expect(within(page).getByLabelText("连接名称")).toHaveValue("未保存连接");
+    expect((window.history.state as { idx: number }).idx).toBe(createIdx);
+    expect(window.location.href).not.toContain("draft-secret-value");
+    expect(JSON.stringify(window.history.state)).not.toContain("draft-secret-value");
+
+    await user.click(within(leave).getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent("connection=new");
+    expect(within(page).getByLabelText("API Key")).toHaveValue("draft-secret-value");
+
+    await act(async () => {
+      window.history.back();
+    });
+    const leaveAgain = await screen.findByRole("alertdialog", {
+      name: "放弃未保存的更改？",
+    });
+    await user.click(within(leaveAgain).getByRole("button", { name: "放弃更改" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("url")).toHaveTextContent("/?view=settings&section=models"),
+    );
+    expect(screen.queryByTestId("add-connection-page")).toBeNull();
+    expect(window.location.href).not.toContain("draft-secret-value");
+  });
+
+  it("guards the AddConnection back action and allows explicit cancel without a prompt", async () => {
+    const user = userEvent.setup();
+    renderModels("/?view=settings&section=models&connection=new");
+    const page = await screen.findByTestId("add-connection-page");
+    await user.type(await within(page).findByLabelText("API Key"), "back-action-secret");
+    const backButton = screen
+      .getAllByRole("button", { name: "模型与凭据" })
+      .find((candidate) => candidate.getAttribute("aria-label") === "模型与凭据");
+    if (backButton === undefined) throw new Error("missing add connection back button");
+
+    await user.click(backButton);
+    const leave = await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+    expect(screen.getByTestId("url")).toHaveTextContent("connection=new");
+    expect(within(page).getByLabelText("API Key")).toHaveValue("back-action-secret");
+    await user.click(within(leave).getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(screen.getByTestId("url")).toHaveTextContent("connection=new");
+
+    await user.click(within(page).getByRole("button", { name: "取消" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("url")).toHaveTextContent("/?view=settings&section=models"),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByTestId("add-connection-page")).toBeNull();
   });
 
   it("selects a GLM preset, validates compatible endpoint/window and workspace fields", async () => {
