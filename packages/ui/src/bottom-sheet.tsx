@@ -36,7 +36,6 @@ export function BottomSheet({
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ds-scrim backdrop-blur-[2px]" />
         <DialogPrimitive.Content
-          aria-describedby={description ? undefined : undefined}
           onOpenAutoFocus={(event) => {
             if (initialFocusRef?.current) {
               event.preventDefault();

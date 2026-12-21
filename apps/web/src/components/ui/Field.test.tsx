@@ -32,6 +32,7 @@ describe("Field / FieldError", () => {
     input.focus();
     expect(input).toHaveFocus();
     expect(input).not.toHaveAttribute("aria-invalid");
+    expect(input).not.toHaveAttribute("aria-describedby");
 
     rerender(
       <Field label="名称" error="名称不能为空" id="name-field">

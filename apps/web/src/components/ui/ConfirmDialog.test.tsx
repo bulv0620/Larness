@@ -21,6 +21,24 @@ describe("ConfirmDialog", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "取消" })).toHaveFocus());
   });
 
+  it("allows omitting the description without leaving an empty node", () => {
+    render(
+      <ConfirmDialog
+        appearance="v321"
+        open
+        title="删除项目？"
+        confirmLabel="删除"
+        danger
+        onCancel={() => undefined}
+        onConfirm={() => undefined}
+      />,
+    );
+    const dialog = screen.getByRole("alertdialog");
+    expect(dialog).not.toHaveAttribute("aria-describedby");
+    expect(dialog.querySelectorAll("p")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "取消" })).toHaveFocus();
+  });
+
   it("supports V3.2.1 alertdialog semantics, danger styling and pending protection", async () => {
     const onCancel = vi.fn();
     const onConfirm = vi.fn();

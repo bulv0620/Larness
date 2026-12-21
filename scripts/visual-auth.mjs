@@ -1735,18 +1735,19 @@ async function captureAuthReviewState(browser, servers, state) {
       await page.getByRole("button", { name: "注册 Passkey" }).waitFor({ state: "visible" });
     } else if (state.kind === "r1-help") {
       await page.getByRole("heading", { name: "注册 Passkey" }).waitFor({ state: "visible" });
-      await page.getByRole("button", { name: "无法登录？" }).click();
+      await page.getByRole("button", { name: "如何注册？" }).click();
       await page.waitForFunction(
-        () => document.getElementById("login-help")?.getBoundingClientRect().height > 40,
+        () =>
+          document.querySelector("[data-auth-help-content]")?.getBoundingClientRect().height > 40,
       );
     } else if (state.kind === "r2") {
       await page.getByRole("heading", { name: "注册 Passkey" }).waitFor({ state: "visible" });
-      await page.getByText(/尚未在本机确认/).waitFor({ state: "visible" });
+      await page.getByText("此域名需要在本机确认。").waitFor({ state: "visible" });
     } else if (state.kind === "r3") {
       await page.getByRole("button", { name: "注册 Passkey" }).click();
       await page.getByRole("button", { name: "正在创建申请…" }).waitFor({ state: "visible" });
     } else if (state.kind === "r4") {
-      await page.getByRole("heading", { name: "等待本机批准注册" }).waitFor({ state: "visible" });
+      await page.getByRole("heading", { name: "等待本机批准" }).waitFor({ state: "visible" });
       await page.getByText("123456").waitFor({ state: "visible" });
     } else if (state.kind === "r5") {
       await page.getByRole("heading", { name: "输入配对码" }).waitFor({ state: "visible" });
@@ -1834,7 +1835,10 @@ async function captureAuthReviewState(browser, servers, state) {
           "fontWeight",
         ]),
       }));
-      const helpButton = block?.querySelector('button[aria-controls="login-help"]') ?? null;
+      const helpButton =
+        block?.querySelector(
+          'button[aria-controls="login-help"], button[aria-controls="register-help"]',
+        ) ?? null;
       const helpWrapper = helpButton?.parentElement ?? null;
       const helpPanel = document.querySelector("[data-auth-help-panel]");
       const alert = document.querySelector('[role="alert"]');

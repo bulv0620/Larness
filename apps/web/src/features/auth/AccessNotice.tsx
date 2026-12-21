@@ -31,11 +31,7 @@ export function AccessNotice({ kind }: { kind: AccessNoticeKind }) {
       : null;
   const [title, ...lines] =
     kind === "loopback-ip"
-      ? [
-          "请使用 localhost 访问",
-          "当前回环 IP 地址不提供配对、登录或工作区访问。",
-          "请改用同端口的 localhost 地址打开本机管理面。",
-        ]
+      ? ["请使用 localhost 访问", "当前回环 IP 地址不提供配对、登录或工作区访问。"]
       : kind === "lan-http"
         ? [
             "需要 HTTPS 域名",

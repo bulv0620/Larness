@@ -378,7 +378,7 @@ async function main() {
     await pageA
       .getByRole("heading", { level: 1, name: "注册 Passkey" })
       .waitFor({ state: "visible", timeout: 20_000 });
-    await pageA.getByText(/尚未在本机确认/).waitFor({ state: "visible" });
+    await pageA.getByText("此域名需要在本机确认。").waitFor({ state: "visible" });
     check(
       (await pageA.getByRole("button", { name: "使用 Passkey 登录" }).count()) === 0,
       "A candidate exposed login main",
@@ -461,7 +461,7 @@ async function main() {
     stage = "A L1 login";
     await logout(pageA);
     check(
-      (await pageA.getByRole("heading", { level: 1, name: "使用 Passkey 登录" }).count()) === 1,
+      (await pageA.getByRole("heading", { level: 1, name: "欢迎使用 Larness" }).count()) === 1,
       "A did not show L1 after logout",
     );
     await pageA
@@ -501,7 +501,7 @@ async function main() {
     await pageB
       .getByRole("heading", { level: 1, name: "注册 Passkey" })
       .waitFor({ state: "visible", timeout: 20_000 });
-    await pageB.getByText(/尚未在本机确认/).waitFor({ state: "visible" });
+    await pageB.getByText("此域名需要在本机确认。").waitFor({ state: "visible" });
     check(
       (await pageB.getByRole("button", { name: "使用 Passkey 登录" }).count()) === 0,
       "B candidate exposed login",
@@ -596,7 +596,7 @@ async function main() {
     await apVisit
       .getByRole("heading", { level: 1, name: "注册 Passkey" })
       .waitFor({ state: "visible", timeout: 20_000 });
-    await apVisit.getByText(/尚未在本机确认/).waitFor({ state: "visible" });
+    await apVisit.getByText("此域名需要在本机确认。").waitFor({ state: "visible" });
     check(
       (await apVisit.getByRole("button", { name: "使用 Passkey 登录" }).count()) === 0,
       "AP candidate showed login",
@@ -796,7 +796,7 @@ async function main() {
     await pageB
       .getByRole("heading", { level: 1, name: "注册 Passkey" })
       .waitFor({ state: "visible", timeout: 20_000 });
-    await pageB.getByText(/当前域名尚未登记 Passkey/).waitFor({ state: "visible" });
+    await pageB.getByText("注册需要在本机批准。").waitFor({ state: "visible" });
     check(
       (await pageB.getByRole("button", { name: "使用 Passkey 登录" }).count()) === 0,
       "B R1 exposed login",
@@ -864,7 +864,7 @@ async function main() {
       credentialId: a2Cred?.credentialId ?? "",
     });
     await pageA2
-      .getByRole("heading", { level: 1, name: "使用 Passkey 登录" })
+      .getByRole("heading", { level: 1, name: "欢迎使用 Larness" })
       .waitFor({ state: "visible", timeout: 30_000 });
     check(
       (await pageA2.getByTestId("workspace-home").count()) === 0,
@@ -928,7 +928,7 @@ async function main() {
       (await pageA.getByRole("button", { name: "使用 Passkey 登录" }).count()) === 0,
       "A R1 exposed login after last revoke",
     );
-    await pageA.getByText(/当前域名尚未登记 Passkey/).waitFor({ state: "visible" });
+    await pageA.getByText("注册需要在本机批准。").waitFor({ state: "visible" });
     resetTracked(trackA);
     await pageA.reload({ waitUntil: "load" });
     await pageA

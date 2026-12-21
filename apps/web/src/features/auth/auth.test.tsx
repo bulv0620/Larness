@@ -199,7 +199,7 @@ describe("unified Passkey login and registration", () => {
 
     const view = renderApp("/");
     await screen.findByRole("button", { name: "注册 Passkey" });
-    expect(screen.getByText(/尚未登记 Passkey/)).toBeInTheDocument();
+    expect(screen.getByText("注册需要在本机批准。")).toBeInTheDocument();
     expect(pairingRequestCalls()).toHaveLength(0);
 
     // Refresh before interacting must still not create a request.
@@ -247,7 +247,7 @@ describe("unified Passkey login and registration", () => {
     };
     renderApp("/");
     const button = await screen.findByRole("button", { name: "注册 Passkey" });
-    expect(screen.getByText(/尚未在本机确认/)).toBeInTheDocument();
+    expect(screen.getByText("此域名需要在本机确认。")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "使用 Passkey 登录" })).not.toBeInTheDocument();
     expect(pairingRequestCalls()).toHaveLength(0);
 
@@ -304,7 +304,7 @@ describe("unified Passkey login and registration", () => {
     expect(loginButton).toBeEnabled();
 
     await user.click(registerLink);
-    expect(await screen.findByText(/等待本机批准注册|123456/)).toBeTruthy();
+    expect(await screen.findByText(/等待本机批准|123456/)).toBeTruthy();
     await waitFor(() => expect(pairingRequestCalls()).toHaveLength(1));
   });
 

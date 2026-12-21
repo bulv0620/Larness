@@ -14,7 +14,7 @@ export function AuthErrorState({ onRetry, retrying = false }: AuthErrorStateProp
   return (
     <AuthShell
       title="无法连接本机服务"
-      subtitle="请确认 Larness 正在运行后重试。"
+      subtitle="请确认 Larness 正在运行。"
       actions={
         onRetry ? (
           <Button

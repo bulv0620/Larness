@@ -91,6 +91,7 @@
 5. **明确 `UNAUTHENTICATED`/401、会话正式失效、凭据撤销、来源禁用/权限失效**：安全失效优先于连续性：立即清理私有工作区/监听/查询，按最新服务端结果确定认证入口（见 P1-04）；不自动重放业务写操作。
 6. **网络恢复**：重新查询真实 session/bootstrap 状态，根据正式结果决定继续工作或退出；不自动重放有副作用的业务写操作；不把私有草稿/附件/凭据持久化到 URL/日志/未经批准存储。bootstrap 无固定轮询，恢复时需有明确重验机制（如 `online`/重试/既有失效路径；具体实现保持最小，不扩展工作区）。
 7. **检查与验收**：按 spec §11.1 区分当前行为与已确认的阶段 1 调整（Q7/Q15）；DS-6/7/8 写组件/E2E 测试：首次 bootstrap 失败、首次 session 失败重试、已登录后台 session/bootstrap 临时失败不卸载、草稿附件文件编辑资源生命周期符合 153、网络恢复复验、明确未授权清理、不重复请求/订阅/不自动重放写操作、现有 AppShell 连续性与权限测试不被削弱。
+8. **2026-12-21 收尾实现**：`apiFetch` 仅对受保护业务接口的明确 `UNAUTHENTICATED` 401 / 来源访问 403 上报，排除认证流程路径并保留普通 403/认证失败局部处理；`useUnauthorizedRedirect` 立即清 CSRF/私有查询缓存并重置 session/bootstrap 后只重验一轮（代次校验忽略迟到旧结果，重复事件短路）；`useSession` 明确 401 转 null 时清理私有缓存并重验 bootstrap；`useSessionMonitor` 1008 认证关闭上报明确失效；`HomeRoute` pending 不再保留旧工作区、后续网络失败显示安全错误页+重试、online/重试合并复验、仅服务端确认有效会话后恢复。回归见 `auth-continuity.test.tsx` 与 spec §11.1。
 
 ### 1.5 认证页面呈现拆分
 
@@ -103,8 +104,8 @@ features/auth/
   AuthViews.tsx           // 新：各状态呈现组件（登录/注册/等待/配对码/enrollment/error/unsupported）
   AuthFrame.tsx           // 改：AuthErrorState 使用新 Auth 壳与稳定安全文案；AuthCard 可删除/并入
   AccessNotice.tsx        // 改：保留 accessNoticeFor 逻辑，渲染用新异常壳
-  useAuth.ts              // 不改（若 Q7 确认需新增恢复重验，按确认范围最小修改并保持协议/缓存边界）
-  useSessionMonitor.ts    // 不改
+  useAuth.ts              // 最小修改：明确认证失效清缓存/代次校验/去重重验（保持 API/协议/缓存键）
+  useSessionMonitor.ts    // 改：1008 认证关闭上报明确失效，普通断开保持重验重连
 ```
 
 - `AuthScreen` 保留 `Stage`、data 属性、所有 handlers；视图组件只接收状态与回调，不直接调用 `apiFetch`/`sessionStorage`/`useQueryClient`。

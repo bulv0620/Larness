@@ -96,10 +96,16 @@ async function measureShell(page: Page) {
       register,
       login,
       help: {
-        rect: rect(block?.querySelector('button[aria-controls="login-help"]') ?? null),
+        rect: rect(
+          block?.querySelector(
+            'button[aria-controls="login-help"], button[aria-controls="register-help"]',
+          ) ?? null,
+        ),
         expanded:
           block
-            ?.querySelector('button[aria-controls="login-help"]')
+            ?.querySelector(
+              'button[aria-controls="login-help"], button[aria-controls="register-help"]',
+            )
             ?.getAttribute("aria-expanded") ?? null,
       },
     };
@@ -171,7 +177,7 @@ test("real Server auth layout: R1/R5/R6/L1 geometry, focus, theme, overflow, fie
     });
     await page.keyboard.press("Tab");
     expect(await activeFocusRing(page)).toMatchObject({
-      text: "无法登录？",
+      text: "如何注册？",
       outlineStyle: "solid",
       outlineWidth: "2px",
       outlineColor: "rgb(71, 105, 178)",
@@ -281,7 +287,7 @@ test("real Server auth layout: R1/R5/R6/L1 geometry, focus, theme, overflow, fie
     await expect(page.locator("[data-request-id]")).toHaveCount(0);
     const l1 = await measureShell(page);
     expect(l1.theme).toBe("light");
-    expect(l1.title.text).toBe("使用 Passkey 登录");
+    expect(l1.title.text).toBe("欢迎使用 Larness");
     expectNear(l1.block.rect?.width, 342, 1);
     expectNear(l1.login?.rect?.height, 52, 0.5);
     expectNear(l1.register?.rect?.height, 46, 0.5);

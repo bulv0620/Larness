@@ -182,7 +182,6 @@ function V321Showcase() {
           <PageHeader
             variant="primary"
             title="设置"
-            description="管理当前工作区的显示与连接偏好"
             back={{ label: "返回工作空间", onClick: () => undefined }}
             actions={
               <Button appearance="v321" variant="primary" size="sm">
@@ -195,7 +194,6 @@ function V321Showcase() {
           <PageHeader
             variant="detail"
             title="连接详情"
-            description="模型连接、凭据与能力范围"
             back={{ label: "模型与凭据", href: "#models" }}
             actions={
               <Button appearance="v321" variant="text" size="sm">
@@ -218,14 +216,13 @@ function V321Showcase() {
         <div>
           <SectionHeader
             title="外观"
-            description="主题与显示方式"
             action={
               <Button appearance="v321" variant="text" size="sm">
                 管理
               </Button>
             }
           />
-          <GroupedList aria-label="外观设置">
+          <GroupedList aria-label="设置列表">
             <ListRow
               as="button"
               leading={
@@ -234,9 +231,20 @@ function V321Showcase() {
                 </IconContainer>
               }
               title="外观"
-              subtitle="跟随系统，当前为浅色"
+              meta="跟随系统"
               trailing={<ChevronRight size={16} aria-hidden="true" className="text-ds-ink-3" />}
               selected
+            />
+            <ListRow
+              as="button"
+              leading={
+                <IconContainer tone="blue">
+                  <Globe2 />
+                </IconContainer>
+              }
+              title="语言"
+              meta="简体中文"
+              trailing={<ChevronRight size={16} aria-hidden="true" className="text-ds-ink-3" />}
             />
             <ListRow
               leading={
@@ -245,7 +253,6 @@ function V321Showcase() {
                 </IconContainer>
               }
               title="通知"
-              subtitle="待处理审批与回答会在会话内提醒"
               trailing={<Switch checked aria-label="启用通知" />}
             />
             <ListRow
@@ -255,7 +262,6 @@ function V321Showcase() {
                 </IconContainer>
               }
               title="这是一个较长的设置项标题，用于确认主标题可以自然换行而不是被省略号截断"
-              subtitle="较长的说明文字会自然换行，保持可读性"
               meta="已开启"
             />
             <ListRow
@@ -265,7 +271,6 @@ function V321Showcase() {
                 </IconContainer>
               }
               title="禁用状态"
-              subtitle="不可操作"
               disabled
             />
           </GroupedList>
@@ -285,7 +290,7 @@ function V321Showcase() {
   if (section === "actions") {
     return shell(
       <>
-        <SectionHeader title="基础按钮" description="默认 / 悬停 / 禁用 / 加载状态" />
+        <SectionHeader title="基础按钮" />
         <GroupedList className="space-y-4 p-4">
           {(["primary", "secondary", "ghost", "soft", "text", "danger"] as const).map((variant) => (
             <div key={variant} className="flex flex-wrap items-center gap-3">
@@ -342,9 +347,9 @@ function V321Showcase() {
   if (section === "inputs") {
     return shell(
       <>
-        <SectionHeader title="输入与字段" description="默认 / 错误 / 帮助 / 禁用 / 长文案" />
+        <SectionHeader title="输入与字段" />
         <GroupedList className="space-y-5 p-4">
-          <Field label="项目名称" description="用于在侧栏和会话中识别项目">
+          <Field label="项目名称">
             <Input appearance="v321" placeholder="输入项目名称" defaultValue="larness-web" />
           </Field>
           <Field label="配对码" error="配对码不正确，剩余 4 次尝试">
@@ -470,7 +475,7 @@ function V321Showcase() {
           retry={{ label: "重试", run: () => undefined }}
           onDismiss={() => undefined}
         />
-        <SectionHeader title="区域状态" description="错误 / 警告横幅与块" />
+        <SectionHeader title="区域状态" />
         <div className="space-y-4">
           <ErrorState
             tone="danger"
@@ -492,7 +497,7 @@ function V321Showcase() {
           <ErrorState
             tone="danger"
             title="无法连接本机服务"
-            description="请确认 Larness 正在运行后重试。"
+            description="请确认 Larness 正在运行。"
             action={
               <Button appearance="v321" variant="primary" size="sm">
                 重试
@@ -534,7 +539,7 @@ function V321Showcase() {
             <Workflow />
           </IconContainer>
         </div>
-        <SectionHeader title="状态指示" description="文字 + 可选圆点或图标，不重复叠加" />
+        <SectionHeader title="状态指示" />
         <div className="flex flex-wrap items-center gap-5 rounded-ds-group bg-ds-content p-4">
           <StatusIndicator tone="ok" label="运行中" dot />
           <StatusIndicator tone="idle" label="已停止" />
@@ -548,7 +553,6 @@ function V321Showcase() {
             <EmptyState
               icon={<FolderOpen />}
               title="暂无自动化任务"
-              description="创建任务后可按计划运行并保留最近执行记录。"
               action={
                 <Button appearance="v321" variant="primary" size="sm">
                   新建任务
@@ -557,12 +561,7 @@ function V321Showcase() {
             />
           </div>
           <div className="rounded-ds-group bg-ds-content">
-            <EmptyState
-              size="compact"
-              icon={<Server />}
-              title="暂无日志"
-              description="服务运行后日志会显示在这里。"
-            />
+            <EmptyState size="compact" icon={<Server />} title="暂无日志" />
           </div>
         </div>
       </>,
@@ -616,7 +615,6 @@ function V321Showcase() {
         <BottomSheet
           open
           title="选择主题"
-          description="选择外观模式，设置会立即生效。"
           footer={
             <Button appearance="v321" variant="primary" className="w-full">
               完成
@@ -625,14 +623,10 @@ function V321Showcase() {
         >
           <div className="space-y-1">
             <RadioGroup name="sheet-theme" value="light" aria-label="主题">
-              <Radio value="light" label="浅色" description="始终使用浅色外观" />
-              <Radio value="dark" label="深色" description="始终使用深色外观" />
-              <Radio value="system" label="跟随系统" description="随系统外观自动切换" />
+              <Radio value="light" label="浅色" />
+              <Radio value="dark" label="深色" />
+              <Radio value="system" label="跟随系统" />
             </RadioGroup>
-            <p className="ds-wrap-pretty pt-3 ds-type-caption text-ds-ink-2">
-              这是一段说明文字，用于确认底部面板在长内容时能够滚动并且不会遮挡关闭按钮。
-              {"更多内容 ".repeat(40)}
-            </p>
           </div>
         </BottomSheet>
       </>,

@@ -40,6 +40,13 @@ describe("ErrorState", () => {
     expect(screen.getByText(/原因说明/).className).toContain("[overflow-wrap:anywhere]");
   });
 
+  it("renders no empty description node when the reason is omitted", () => {
+    const { container } = render(<ErrorState title="保存失败" />);
+    expect(screen.getByText("保存失败")).toBeInTheDocument();
+    expect(container.querySelectorAll("p")).toHaveLength(1);
+    expect(container.querySelector(".ds-type-caption")).toBeNull();
+  });
+
   it("supports block layout with custom icon and no exception formatting", () => {
     const { container } = render(
       <ErrorState

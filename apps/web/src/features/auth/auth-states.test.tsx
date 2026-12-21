@@ -190,7 +190,7 @@ describe("registration views R1-R9", () => {
     };
     const view = renderRoute();
     expect(await screen.findByRole("heading", { level: 1, name: "注册 Passkey" })).toBeVisible();
-    expect(screen.getByText(/当前域名尚未登记 Passkey/)).toBeInTheDocument();
+    expect(screen.getByText("注册需要在本机批准。")).toBeInTheDocument();
     const register = screen.getByRole("button", { name: "注册 Passkey" });
     expect(register.className).toContain("min-h-[52px]");
     expect(register.className).toContain("rounded-ds-auth-primary");
@@ -199,11 +199,13 @@ describe("registration views R1-R9", () => {
     expect(calls.some((call) => call.path.startsWith("/api/webauthn"))).toBe(false);
 
     const user = userEvent.setup();
-    const help = screen.getByRole("button", { name: "无法登录？" });
+    const help = screen.getByRole("button", { name: "如何注册？" });
+    expect(help).toHaveAttribute("aria-controls", "register-help");
     await user.click(help);
     expect(help).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/首次使用此设备/)).toBeInTheDocument();
-    expect(screen.getByText(/主机 TUI 中批准申请/)).toBeInTheDocument();
+    expect(screen.getByText(/在运行 Larness 的本机 TUI 中批准申请/)).toBeInTheDocument();
+    expect(screen.getByText("输入本机显示的配对码。")).toBeInTheDocument();
+    expect(screen.getByText("按系统提示创建 Passkey。")).toBeInTheDocument();
     expect(pairingRequestCalls()).toHaveLength(0);
 
     view.unmount();
@@ -225,7 +227,7 @@ describe("registration views R1-R9", () => {
     };
     renderRoute();
     expect(await screen.findByRole("heading", { level: 1, name: "注册 Passkey" })).toBeVisible();
-    expect(screen.getByText(/尚未在本机确认/)).toBeInTheDocument();
+    expect(screen.getByText("此域名需要在本机确认。")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "使用 Passkey 登录" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "注册 Passkey" })).toBeVisible();
     expect(pairingRequestCalls()).toHaveLength(0);
@@ -254,7 +256,7 @@ describe("registration views R1-R9", () => {
     expect(creating).toHaveAttribute("aria-busy", "true");
     expect(creating.className).toContain("min-h-[52px]");
     expect(screen.queryByRole("button", { name: "注册 Passkey" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "无法登录？" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "如何注册？" })).not.toBeInTheDocument();
     expect(pairingRequestCalls()).toHaveLength(1);
 
     pending.resolve(
@@ -269,7 +271,8 @@ describe("registration views R1-R9", () => {
       ),
     );
     expect(await screen.findByText("123456")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "等待本机批准注册" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "等待本机批准" })).toBeVisible();
+    expect(screen.getByText("请在本机 TUI 中批准此次申请。")).toBeInTheDocument();
     expect(screen.getByText("短编号")).toBeInTheDocument();
     expect(screen.getByText(/有效期至/)).toBeInTheDocument();
     expect(screen.getByText("123456").className).toContain("font-ds-mono");
@@ -354,6 +357,8 @@ describe("registration views R1-R9", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "创建 Passkey" }),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/之后才能进入工作台/)).not.toBeInTheDocument();
+    expect(screen.getByText(/有效期至/)).toBeInTheDocument();
     expect(redeemAttempt).toBe(2);
     expect(screen.queryByText("配对码不正确，剩余 4 次尝试")).not.toBeInTheDocument();
   });
@@ -675,7 +680,7 @@ describe("entry state and P1-04 revocation boundaries", () => {
     };
     renderRoute();
     expect(await screen.findByRole("heading", { name: "注册 Passkey" })).toBeVisible();
-    expect(screen.getByText(/尚未在本机确认/)).toBeInTheDocument();
+    expect(screen.getByText("此域名需要在本机确认。")).toBeInTheDocument();
     expect(pairingRequestCalls()).toHaveLength(0);
   });
 

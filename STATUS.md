@@ -6,13 +6,13 @@
 
 ## 当前进行中
 
-- **154 DS-8 全量验收（`review`，工程验证完成，等待 Review 4 人工签核）**（分支 `refactor/web-ui`，2026-12-21）：`pnpm check`/`pnpm build`/三套 E2E（各 28/28）通过；M1–M3 508 状态、C1 54 状态、M3 6 状态与 geometry/contrast 报告通过；旧页面/旧共享组件 58 项 0 像素差异；真实双来源 L3+L4 15 项与 P1-04 撤销矩阵通过；证据见 [acceptance](specs/154-web-design-system-auth/acceptance.md)。**尚未完成人类 Review 4 人工视觉/并排签核，不宣称阶段 1 完成，不进入阶段 2。**
+- **154 DS-8 工程验收与收尾调整（`review`，等待阶段 1 最终确认 / Review 4 人工签核）**（分支 `refactor/web-ui`，2026-12-21）：原 DS-8 全量验收后完成独立审查收尾：提交 `52afa37` 修复明确认证失效残留旧工作区（仅正式业务认证/来源失效触发，立即清 CSRF/私有查询/旧认证缓存并重验一次，迟到结果/重复事件/认证流程错误隔离，新增 10 项连续性回归）；文案提交精简认证页与公共组件默认说明并写入统一文案原则（阶段 2–6 适用）；冻结原型未修改。复验：`pnpm check` 通过（Web 113 文件 / 728 项、Agent 80+1 跳过、Server 1383+15 跳过）、`pnpm build` 通过、Mock E2E 28/28、Auth E2E 28/28、Prod E2E 首跑与完整复跑均 27/28（既有 `files.spec.ts` 滚动断言偶发超时，单文件复跑 2/2 通过）、双来源 L3+L4 通过；M1–M3 508 状态、DS-7 76 状态、C1 54 状态、geometry/contrast 0 失败、旧页面/旧组件 58 项 0 像素差异、`--self-test` 通过；实际查看 320/390/1440 浅深认证与组件截图；证据与对照见 [acceptance §13](specs/154-web-design-system-auth/acceptance.md#13-2026-12-21-独立审查后收尾调整)。**尚未完成阶段 1 最终确认与人类 Review 4 人工视觉/并排签核，不宣称阶段 1 完成，不进入阶段 2。**
 
 ## 已就绪
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
-[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-20 由项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`（DS-5 拆分为 DS-5a/DS-5b，采用完整公共组件方案与 Q14/Q15 推荐修正）。DS-8 工程验证已完成（状态 `review`，待人类 Review 4 人工签核）。规格保持 `active`；未签核前不宣称人工视觉验收通过、不合并 `main`、不发布、不进入阶段 2。
+[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-20 由项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`（DS-5 拆分为 DS-5a/DS-5b，采用完整公共组件方案与 Q14/Q15 推荐修正）。DS-8 工程验证与独立审查后收尾调整已完成（状态 `review`，待阶段 1 最终确认与人类 Review 4 人工签核；见 [acceptance §13](specs/154-web-design-system-auth/acceptance.md#13-2026-12-21-独立审查后收尾调整)）。规格保持 `active`；未签核前不宣称人工视觉验收通过、不合并 `main`、不发布、不进入阶段 2。
 
 ## 阻塞与待确认
 

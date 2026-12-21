@@ -55,6 +55,17 @@ describe("BottomSheet", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("omits the description node when description is not provided", () => {
+    render(
+      <BottomSheet open title="选择主题">
+        <button type="button">浅色</button>
+      </BottomSheet>,
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).not.toHaveAttribute("aria-describedby");
+    expect(dialog.querySelectorAll("p")).toHaveLength(0);
+  });
+
   it("supports custom initial focus and closes on Escape", async () => {
     const onOpenChange = vi.fn();
     const user = userEvent.setup();

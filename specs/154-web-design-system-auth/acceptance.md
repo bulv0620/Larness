@@ -4,7 +4,7 @@
 - 分支：`refactor/web-ui`
 - 规格：[spec.md](spec.md)（Q1–Q15 于 2026-12-20 确认，状态 `active`）· 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 视觉验收方案：[visual-acceptance.md](visual-acceptance.md)
 - 阶段 0 基线：`0f6c0d2`（`main`）；旧视觉源码在 DS-1 基线提交 `6f71609` 上与 `0f6c0d2` 一致；旧认证转历史对照，旧工作区/资源/旧共享组件仍以 DS-1 production build 基线为准。
-- 阶段 1 实现提交：DS-1 `05450b9` → DS-2 `0158a46` → DS-3a `820494e` → DS-3b `69b4353` → DS-4 `03e44e2` → DS-5a `6e5a85b` → DS-5b `729e4a1` → DS-6 `e8f0eca` → DS-7 `8760bc7`；DS-8 验收记录与证据由本文件所在提交收口（工程验证完成，**Review 4 人工签核待完成**）。
+- 阶段 1 实现提交：DS-1 `05450b9` → DS-2 `0158a46` → DS-3a `820494e` → DS-3b `69b4353` → DS-4 `03e44e2` → DS-5a `6e5a85b` → DS-5b `729e4a1` → DS-6 `e8f0eca` → DS-7 `8760bc7`；DS-8 验收记录与证据由原 DS-8 验收提交收口（工程验证完成，**Review 4 人工签核待完成**）；2026-12-21 独立审查后收尾调整：`52afa37`（明确认证失效修复与回归测试）+ 文案/规范/证据提交（本文件所在提交），详见 §13。
 - 运行环境：macOS `darwin 27.0.0 arm64`；Node `v24.22.2`；pnpm `10.34.9`；Playwright `1.65.0`；Chromium `158.0.8127.18`；locale `zh-CN`；timezone `Asia/Shanghai`；DPR `1`；reduced motion `reduce`；固定时间 `2026-12-20T10:00:00.000Z`；系统字体（`document.fonts.ready` 等待）；production build 采集。
 - 冻结原型：`docs/prototypes/ui-redesign/v3.2.1` 未修改（`git diff 0f6c0d2..HEAD -- docs/prototypes/ui-redesign/v3.2.1` 为空）；原型参考仅 L1 登录默认与 R9 帮助展开（九个正式视口 × light/dark，共 36 张，见 `evidence/baseline/`）。
 - 边界：本轮未新增业务功能、依赖、生产路由、Demo 入口、服务端/数据库/配置/契约修改；未合并 `main`、未推送、未发布，未开始阶段 2。
@@ -70,7 +70,7 @@
 | S-19 HTTPS 环境不满足 | 通过 | `auth.test` LAN HTTP 分类；`auth-states` HTTPS_REQUIRED 安全 Toast/回 idle；`auth-layout` A3；M2 A3 |
 | S-20 实例未初始化 | 通过 | `auth.test` 分类；`auth-layout` A1 标题/mono 命令/无按钮；M2 A1 |
 | S-21 服务端不可用 | 通过 | `auth-continuity` 首次 bootstrap/session 失败安全页且不请求 session/不挂工作区、重试成功进认证/工作区；`auth-layout` S1 无原文/重试；`startup.spec`；M1 S1 |
-| S-22 当前认证会话失效 | 通过 | `AppShell.baseline` A7；`auth-continuity` session 明确 401 卸载工作区并关闭 WS；`auth.test` 撤销后旧路由；真实 `auth.spec` 登出/撤销 |
+| S-22 当前认证会话失效 | 通过 | `AppShell.baseline` A7；`auth-continuity` session 明确 401 卸载工作区并关闭 WS，收尾新增业务 401/来源失效/WS 认证关闭/网络失败/迟到结果/去重/认证流程隔离 10 项；`auth.test` 撤销后旧路由；真实 `auth.spec` 登出/撤销 |
 | S-23 凭据撤销（P1-04） | 通过 | `auth-states` 最新 bootstrap 分支 + 无其他设备/数量/撤销详情；`auth-continuity` 当前会话失效卸载工作区；`verify-dual-source` 部分凭据→L1、最后凭据→R1、撤销+停用→A4、无自动申请/残留（见 §6）；`auth.spec` 真实最后一枚撤销 |
 | S-24 不同 RP 的认证与注册边界 | 通过 | `auth.test` 候选/来源不匹配；`auth-states` 跨 RP 注册主导航；`verify-dual-source` A/B 独立 RP、A 已登录访问 B、同 hostname 不同端口、跨 RP 统一失败、B 候选显式申请；M2 R1/R2/L3 |
 | S-25 启动/初始化检查中 | 通过 | `auth-states` 首次 session pending 不提前显示登录/注册/错误/工作区；`startup.spec` 启动波/暗色/reduced-motion/脚本与 bootstrap/session gate；`HomeRoute` pending 返回空由启动层覆盖 |
@@ -85,7 +85,7 @@
 - 首次 session 查询非 401 失败（无可用认证状态）：显示安全错误页，不误入登录表单/不挂工作区；重试成功按真实结果进入登录或工作区（`auth-continuity.test.tsx` 第 2/3 项）；失败文案不含底层异常原文/URL/堆栈（同时覆盖 Q8 与 `auth-layout.test.tsx` S1）。
 - 已登录后台 session/bootstrap 临时失败：`HomeRoute` 有缓存 data 时不卸载 `WorkspaceHome`；`auth-continuity.test.tsx` 断言工作区 DOM 节点保持不变、composer 草稿、附件托盘、文件草稿、窗口状态全部保留、WebSocket 数量不变、无业务写请求重放；一次失败不打扰，连续失败只显示一条 v321 Toast，恢复后清除（Q15）。
 - 网络恢复：监听 `online` 触发 bootstrap/session `refetchQueries(..., { cancelRefetch:false })` 合并重复触发；测试连续两次 `online` 只各发一次请求、无重复订阅/WS，恢复后清除连接提示；无新轮询、不自动重放写操作。
-- 明确 `UNAUTHENTICATED`/401：session 返回明确未认证仍归 null，立即卸载工作区、卸载 `WorkspaceHome`/关闭 WS；`AppShell.baseline.test` A7/A8 与 `auth-continuity.test.tsx` 末项、`e2e-auth/auth.spec.ts` 撤销/登出共同覆盖；不以本地缓存作授权绕过。
+- 明确 `UNAUTHENTICATED`/401：session 返回明确未认证仍归 null，立即卸载工作区、卸载 `WorkspaceHome`/关闭 WS；`AppShell.baseline.test` A7/A8 与 `auth-continuity.test.tsx` 末项、`e2e-auth/auth.spec.ts` 撤销/登出共同覆盖；不以本地缓存作授权绕过。2026-12-21 收尾修复后进一步保证：明确失效（业务 401/来源访问失效/WS 1008 认证关闭/session 明确 401）立即清 CSRF、私有查询缓存与旧 session/bootstrap 缓存并只重验一轮；后续 session/bootstrap 网络失败显示安全错误页而非旧工作区；迟到旧结果不恢复失效状态；认证流程错误与普通 403 不误判（详见 §13 与 `auth-continuity.test.tsx` 新增 10 项）。
 - 既有 153 连续性/权限测试未削弱：`AppShell.baseline.test.tsx`、`WorkspaceRuntime.test.tsx` 等随 `pnpm check` 全量通过；三套 E2E 28/28 全部通过。
 
 ## 5. P1-03 双来源证据分级与 L3+L4 结果
@@ -163,7 +163,7 @@
 
 ### 9.2 接受的差异（仅 §5.4 允许范围）
 
-1. 正式文案保留“Passkey/配对码/TUI”等正式术语，不采用原型“通行密钥”；L1 标题“使用 Passkey 登录”与说明“通过 Face ID、指纹或设备 PIN 验证身份。”按 S-04/Q4 记录。
+1. 正式文案保留“Passkey/配对码/TUI”等正式术语，不采用原型“通行密钥”；按 2026-12-21 人类授权的统一文案原则（spec §9.1/visual-acceptance §1.7），L1 标题改为冻结原型已有“欢迎使用 Larness”并删除首屏 Face ID/指纹/PIN 说明（内容移入“无法登录？”帮助），R1/R2/R4/R5/R7 使用简短提示与分步“如何注册？”帮助，异常页精简重复说明；不删除真实业务状态、安全/恢复信息与可访问名称，冻结原型未修改。
 2. 来源域名副标题显示 `window.location.host`（含端口，长 IPv6 安全换行），原型固定 `larness.local`；不请求未认证服务器主机名，不用于授权判断（Q6）。
 3. 不复制原型 `.demo-note`（“原型演示 · 不连接真实认证”）；L1 新增说明使块高 377px，但宽度、元素间距、居中偏移与硬几何约束仍通过（容差记录见 geometry-report）。
 4. 真实业务文案/短编号/有效期/错误原因长度可变，允许自然换行/滚动，不截断操作；加载/禁用不改变控件尺寸。
@@ -190,3 +190,67 @@
 - 工程验证范围（门禁、构建、三套 E2E、真实 Server 布局与认证、L3+L4 双来源/撤销、M1–M3 508 状态、C1 54 状态、M3 6 状态、geometry/contrast 报告、旧基线 0 像素、秘密扫描、回退演练）全部完成并通过。
 - 阶段 1 状态：规格仍为 `active`；DS-1～DS-7 `done`，DS-8 为 `review`（工程验证完成，**等待人类 Review 4 人工视觉/并排签核**）。在签核前不得宣称人工视觉验收通过、不得合入 `main`、不得发布、不得进入阶段 2。
 - 可复现命令：`pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`、`pnpm test:e2e:prod`；视觉：`node scripts/visual-auth.mjs --review-final`、`--capture-showcase --round c1 --sections structure,actions,inputs,selection,feedback,status,overlay-dialog,overlay-confirm,overlay-sheet`、`--capture-showcase --round m3 --sections auth-m3`、`--compare-baseline`、`node scripts/build-geometry-report.mjs`；真实双来源：`pnpm --filter @larness/server exec tsx ../../scripts/verify-dual-source.ts`。
+
+## 13. 2026-12-21 独立审查后收尾调整
+
+### 13.1 明确认证失效复现与修复
+
+- **复现路径（测试先行验证）**：已登录并显示 `WorkspaceHome` 时，受保护业务请求返回 `401 UNAUTHENTICATED`（或业务接口返回来源访问失效 `403 ORIGIN_INVALID`），`apiFetch` 派发 `larness:unauthenticated`；旧实现仅 `invalidateQueries(["session"/"bootstrap"])`。若随后 session 查询网络失败或 bootstrap 查询失败，TanStack Query 保留旧缓存 `data`，`HomeRoute` 继续按旧 session 数据渲染私有工作区。另发现旧 `apiFetch` 对所有非 `/api/auth/session` 的 401（含 `PASSKEY_AUTH_FAILED`）一律派发全局失效，且系统 WS 1008 认证关闭未上报明确失效。新增回归测试在修复前 7 项按预期失败（工作区残留/错误事件），修复后全部通过。
+- **根因**：明确认证失效只把查询标记为 stale，未先清空旧认证/私有缓存与 CSRF；`HomeRoute` 只按缓存 `data` 渲染；查询结果缺少代次隔离；`apiFetch` 未区分正式业务认证失效与认证流程/普通权限错误；系统 WS 认证关闭被当作普通断线重连。
+- **修复（前端呈现/查询失效层，不改服务端认证契约）**：
+  - `apps/web/src/lib/api.ts`：仅对受保护业务路径的明确 `UNAUTHENTICATED` 401 或来源访问失效 `ORIGIN_INVALID`/`HTTPS_REQUIRED` 403 派发 `larness:unauthenticated`；排除 `/api/auth/*`、`/api/pairing/*`、`/api/webauthn/*`；`PASSKEY_AUTH_FAILED`、`CODE_INVALID`、`FORBIDDEN`、`CSRF_INVALID` 等不触发全局清理。
+  - `apps/web/src/features/auth/useAuth.ts`：明确失效到达即清 CSRF、取消并移除私有查询缓存，重置 `session`/`bootstrap` 为无数据并只重验一轮；使用每 QueryClient 代次阻止迟到旧 session/bootstrap 结果写回；重复失效事件在当前 session 已清空时短路，避免重复请求/循环；`useSession` 在已登录后返回明确 `UNAUTHENTICATED` 时同样清私有缓存并重验 bootstrap，仍保留普通后台网络失败/5xx 缓存连续性。
+  - `apps/web/src/features/auth/useSessionMonitor.ts`：1008 认证关闭上报明确失效并停止无关重连；普通断开保持既有重验/重连。
+  - `apps/web/src/features/auth/HomeRoute.tsx`：bootstrap 首次加载后记住已加载状态，明确失效后保持 session 校验；pending 重验期间不显示旧工作区；后续 session/bootstrap 网络失败显示安全错误页+重试；`online` 与重试仅合并重验缺失/错误认证查询，不自动重放业务写操作；仅在服务端重新确认有效会话后恢复工作区。
+  - 保留普通临时网络异常下的工作区生命周期：不卸载 `WorkspaceHome`、不丢草稿/附件/文件编辑状态、不重复创建终端/订阅，保留既有轻量连接 Toast 与恢复机制。
+
+### 13.2 新增回归测试
+
+- `apps/web/src/features/auth/auth-continuity.test.tsx` 由 6 项增至 16 项（新增 10 项）：后台 bootstrap 临时 5xx 保持工作区；业务 401 后 session 网络失败安全退出；业务 401 后 bootstrap 网络失败安全退出；pending 重验时立即隐藏旧缓存工作区、重复失效事件去重、服务端确认后恢复；迟到旧 session 结果不恢复；失联后网络恢复按真实认证状态进入注册入口且不自动申请；业务来源访问失效 403 触发失效；普通 `FORBIDDEN`/`CSRF_INVALID` 403 不误判；`ORIGIN_INVALID`/`PASSKEY_AUTH_FAILED` 认证流程错误不触发全局清理；系统 WS 1008 认证关闭即使 session 重查失败也安全失效。原有 6 项阶段 0 连续性/初始错误/明确未授权测试全部保留通过。
+- 组件测试新增无描述布局断言（PageHeader、SectionHeader、ListRow、EmptyState、ErrorState、Field、Dialog、ConfirmDialog、BottomSheet）；认证组件测试更新新文案/新帮助标签/请求次数保持，未削弱安全、请求次数、权限与连续性断言（Web 113 文件 / 728 项通过）。
+- 真实 E2E 选择器同步新文案，保留完整认证流程、几何、焦点/焦点环、主题、无溢出、秘密扫描与连续操作断言。
+
+### 13.3 认证页面文案调整前后对照
+
+| 页面/区域 | 调整前 | 调整后 |
+|---|---|---|
+| L1 登录 | 标题“使用 Passkey 登录”；首屏说明“通过 Face ID、指纹或设备 PIN 验证身份。”；帮助“无法登录？”长段落 | 标题“欢迎使用 Larness”；删除首屏说明（移入“无法登录？”帮助，分段说明设备验证与换设备/本机 TUI/配对码/Passkey 同步）；保留主“使用 Passkey 登录”、次“注册 Passkey” |
+| R1 首次注册 | 长说明“当前域名尚未登记 Passkey。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。”；帮助“无法登录？” | 简短提示“注册需要在本机批准。”；帮助入口“如何注册？”；展开为“本机 TUI 批准申请（候选域名同时确认）→ 输入本机配对码 → 创建 Passkey”有序步骤与同步设备说明 |
+| R2 候选域名 | 长说明“该域名尚未在本机确认。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。” | 简短提示“此域名需要在本机确认。”；帮助入口“如何注册？”；详细流程移入帮助 |
+| R4 等待本机批准 | 标题“等待本机批准注册”；说明“等待本机 TUI 批准注册。批准后在此输入本机显示的一次性配对码。”；短编号/有效期 | 标题“等待本机批准”；指引“请在本机 TUI 中批准此次申请。”；保留短编号、有效期、拒绝状态与返回登录操作 |
+| R5 输入配对码 | 说明含“本机已允许注册…兑换后仍需创建 Passkey 才能进入工作台。” | 说明“请输入本机显示的配对码。”；保留配对码输入框、兑换按钮、返回操作、就地 FieldError 与剩余尝试次数 |
+| R7 创建 Passkey | 说明“配对码已兑换。必须在窗口过期前创建 Passkey，之后才能进入工作台。” | 移除重复解释；有真实窗口有效期时仅显示“有效期至 …”，恢复窗口时仅显示“已恢复同一注册申请的注册窗口。”；保留“创建 Passkey”主操作与加载/重试 |
+| 异常页 AccessNotice / AuthErrorState / 不支持浏览器 | 回环 IP 三行说明重复 localhost 指引；服务错误“请确认 Larness 正在运行后重试。”与重试按钮重复；不支持浏览器第二段含重复访问说明 | 回环 IP 保留安全限制说明 + 可点击同端口 localhost 链接；服务错误“请确认 Larness 正在运行。”+“重试”；不支持浏览器保留必要说明并缩短为“请更换支持 Passkey 的浏览器或系统密码管理器。”；HTTPS/来源禁用/未初始化安全提示保留 |
+| 帮助区域 | 单段长文案 | 登录“无法登录？”两段短文；注册“如何注册？”有序步骤；保持 `aria-expanded`/`aria-controls`（`login-help`/`register-help`）、收起 `inert`/`aria-hidden`、44px 触控与键盘切换 |
+
+### 13.4 公共组件无描述与信息层级核查
+
+- `PageHeader`、`SectionHeader`、`ListRow`、`EmptyState`、`ErrorState`、`Dialog`、`ConfirmDialog`、`BottomSheet`、`Field` 的 `description`/`subtitle` 均保持可选；未提供时不渲染对应节点、不留 margin/gap/固定高度或空白占位，不在组件内部生成默认解释文案；`ConfirmDialog.description` 由必填改为可选，danger 影响说明仍保留。
+- 组件测试新增无描述断言通过；C1 隔离展示更新为设置列表默认“名称 + 当前值/状态/开关/箭头”（外观/跟随系统、语言/简体中文、通知开关）、无分组描述、无列表副标题、简单空状态（暂无自动化任务/暂无日志）、无描述底部面板，并重新采集 54 张双哈希稳定截图；实际查看 320/390/1440 浅深截图确认布局自然收缩、无空白占位与视觉重心偏移。
+- 真实业务信息（短编号、有效期、当前值、开关状态、字段错误与剩余尝试次数、路径/域名、危险操作影响说明、安全提示、可访问名称/读屏信息）均保留；未通过降低字号/透明度掩盖文案。
+
+### 13.5 视觉与自动化复验（收尾提交）
+
+| 检查 | 命令 | 实际结果 |
+|---|---|---|
+| 整仓检查 | `pnpm check` | **通过**：biome；typecheck；Web 113 文件 / 728 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 229 文件 / 1383 通过 / 15 跳过（首次运行既有 `m2-poc` watcher 超时偶发失败，完整重跑通过） |
+| 生产构建 | `pnpm build` | **通过**：server 四入口 + web（既有 chunk 体积提示） |
+| Mock E2E | `pnpm test:e2e` | **28/28 通过**（15.2s） |
+| 真实 Auth E2E | `pnpm test:e2e:auth` | **28/28 通过**（5.0m，含更新后的 `auth-layout.spec.ts` 真实注册/配对/登录/登出） |
+| 生产构建 E2E | `pnpm test:e2e:prod` | **首次与完整复跑均 27/28：既有 `files.spec.ts` 文件树滚动断言偶发超时（`scrollTop` 0），单文件复跑 2/2 通过**（不改断言，见 §13.7） |
+| 最终认证视觉矩阵 | `node scripts/visual-auth.mjs --review-final` | **508/508 状态两次 SHA-256 一致，0 几何失败/0 失败**；`node scripts/build-geometry-report.mjs` → 508 状态 + 62 对比度检查 0 失败 |
+| 认证重新采集（含 R1 帮助） | `node scripts/visual-auth.mjs --review-registration --skip-build` | **76/76 稳定**（当前文案/帮助标签，含 `auth-r1-help-*`） |
+| C1 组件隔离展示 | `node scripts/visual-auth.mjs --capture-showcase --round c1 --sections ...` | **54/54 稳定**（更新无描述/简洁设置列表/空状态展示） |
+| 旧页面/旧组件基线 | `node scripts/visual-auth.mjs --compare-baseline --skip-build` | **58/58 0 像素差异**；`--self-test` 通过（manifest 106/106、路由守卫） |
+| 真实双来源 L3+L4 | `pnpm --filter @larness/server exec tsx ../../scripts/verify-dual-source.ts` | **PASS**（15/15，真实 Server + TLS 来源边界 + 虚拟认证器 + 更新后新文案选择器） |
+| 视觉实看 | 实际打开 `evidence/final/`、`evidence/ds-7/`、`evidence/c1/` 关键截图 | 320/390/1440 浅/深、L1/R1/R2/R4/R5/R6/R7/A4/S1/R8/L4、登录/注册帮助展开、C1 structure/status/overlay-sheet 均无空白占位、间距异常、横向溢出、标题与按钮重复、帮助入口语义错误或可访问性退化 |
+
+### 13.6 收尾提交记录
+
+- `52afa37 fix(web): invalidate private workspace on explicit authentication loss (154)`
+- `refactor(web): simplify auth copy and establish concise UI content guidelines (154)`（文案精简、公共组件可选描述测试、规范/验收/证据更新，本文件所在提交）
+
+### 13.7 收尾后状态与剩余风险
+
+- 阶段 1 规格仍 `active`，DS-8 仍为 `review`：工程验证与收尾调整完成，**等待阶段 1 最终确认 / Review 4 人工签核**；未合并 `main`、未推送、未发布、未修改冻结原型、未进入阶段 2。
+- 真实 iOS Safari / Android Chrome / 系统 Passkey 密码管理器 / 读屏 / 其他浏览器 / Windows、Linux E2E 仍未验证，沿用 §9.1 清单与发布前补验责任；既有 `files.spec.ts` 文件树滚动断言与 Server `m2-poc` watcher 存在本机偶发时序失败，单文件复跑通过，作为收尾风险如实记录，不通过放宽断言掩盖。

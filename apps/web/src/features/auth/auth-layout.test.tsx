@@ -152,6 +152,22 @@ describe("AuthShell and shared auth frame", () => {
     expect(actions?.className).not.toContain("dark:");
   });
 
+  it("omits the subtitle node when no description is provided", () => {
+    const { container } = render(
+      <AuthShell
+        title="欢迎使用 Larness"
+        domain="localhost:3210"
+        actions={<button type="button">使用 Passkey 登录</button>}
+      />,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "欢迎使用 Larness" })).toBeInTheDocument();
+    const hero = screen.getByRole("heading", { level: 1 }).parentElement;
+    expect(hero?.children).toHaveLength(3);
+    expect(hero?.querySelectorAll("p")).toHaveLength(1);
+    expect(screen.queryByText(/Face ID/)).not.toBeInTheDocument();
+    expect(container.querySelector("[data-auth-actions]")?.className).toContain("mt-9");
+  });
+
   it("toggles help with keyboard semantics, inert/hidden closed state and no requests", async () => {
     render(
       <AuthShell
@@ -189,7 +205,7 @@ describe("AuthShell and shared auth frame", () => {
     const user = userEvent.setup();
     const { rerender } = render(<AuthErrorState onRetry={retry} />);
     expect(screen.getByRole("heading", { level: 1, name: "无法连接本机服务" })).toBeInTheDocument();
-    expect(screen.getByText("请确认 Larness 正在运行后重试。")).toBeInTheDocument();
+    expect(screen.getByText("请确认 Larness 正在运行。")).toBeInTheDocument();
     const button = screen.getByRole("button", { name: "重试" });
     expect(button.className).toContain("min-h-[52px]");
     expect(button.className).toContain("rounded-ds-auth-primary");
@@ -260,13 +276,20 @@ describe("V3.2.1 login view states", () => {
   it("shows L1 login with main/secondary hierarchy, help and no automatic auth requests", async () => {
     const view = renderRoute();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "使用 Passkey 登录" }),
+      await screen.findByRole("heading", { level: 1, name: "欢迎使用 Larness" }),
     ).toBeVisible();
-    expect(screen.getByText(/Face ID、指纹或设备 PIN/)).toBeInTheDocument();
+    expect(screen.queryByText("通过 Face ID、指纹或设备 PIN 验证身份。")).not.toBeInTheDocument();
+    expect(view.container.querySelector("[data-auth-help-content]")).toHaveAttribute(
+      "aria-hidden",
+      "true",
+    );
     expect(screen.getByText(window.location.host)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "使用 Passkey 登录" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "注册 Passkey" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "无法登录？" })).toBeInTheDocument();
+    const help = screen.getByRole("button", { name: "无法登录？" });
+    expect(help).toHaveAttribute("aria-controls", "login-help");
+    await userEvent.setup().click(help);
+    expect(screen.getByText(/由系统通过 Face ID、指纹或设备 PIN 验证身份/)).toBeInTheDocument();
     expect(view.container.querySelector("main")?.className).toContain("min-h-dvh");
     expect(calls.some((call) => call.path === "/api/webauthn/authentication/options")).toBe(false);
     expect(pairingRequestCalls()).toHaveLength(0);

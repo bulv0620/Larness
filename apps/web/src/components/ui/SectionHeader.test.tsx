@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 describe("SectionHeader", () => {
   it("uses the group label hierarchy, indent and spacing", () => {
-    const { rerender } = render(
+    render(
       <SectionHeader
         title="外观"
         description="选择主题与显示方式"
@@ -22,7 +22,9 @@ describe("SectionHeader", () => {
       "min-h-11",
     );
 
-    rerender(<SectionHeader title="高级" as="h3" />);
+    const view = render(<SectionHeader title="高级" as="h3" />);
     expect(screen.getByRole("heading", { level: 3, name: "高级" })).toBeInTheDocument();
+    expect(view.container.querySelector("p")).toBeNull();
+    expect(view.container.querySelector(".ds-type-caption")).toBeNull();
   });
 });

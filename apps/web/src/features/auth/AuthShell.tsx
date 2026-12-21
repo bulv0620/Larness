@@ -10,15 +10,27 @@ export interface AuthShellProps {
   domain?: string;
   actions?: ReactNode;
   children?: ReactNode;
-  /** Expandable help content displayed under a 44px "无法登录？" disclosure. */
+  /** Expandable help content displayed under a 44px disclosure. */
   help?: ReactNode;
+  helpLabel?: string;
+  helpId?: string;
   helpDisabled?: boolean;
   stage?: string;
   requestId?: string;
   className?: string;
 }
 
-function AuthHelp({ content, disabled }: { content: ReactNode; disabled?: boolean }) {
+function AuthHelp({
+  content,
+  disabled,
+  label,
+  id,
+}: {
+  content: ReactNode;
+  disabled?: boolean;
+  label: string;
+  id: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <div className="mt-2.5 w-full">
@@ -26,11 +38,11 @@ function AuthHelp({ content, disabled }: { content: ReactNode; disabled?: boolea
         type="button"
         className="inline-flex min-h-11 items-center gap-1 rounded-ds-control px-1.5 font-ds text-[14px] leading-[20px] font-medium text-ds-ink-2 transition-colors hover:text-ds-ink disabled:cursor-not-allowed disabled:text-ds-disabled ds-focus-ring"
         aria-expanded={open}
-        aria-controls="login-help"
+        aria-controls={id}
         disabled={disabled}
         onClick={() => setOpen((value) => !value)}
       >
-        <span>无法登录？</span>
+        <span>{label}</span>
         <ChevronDown
           size={15}
           aria-hidden="true"
@@ -41,7 +53,7 @@ function AuthHelp({ content, disabled }: { content: ReactNode; disabled?: boolea
         />
       </button>
       <div
-        id="login-help"
+        id={id}
         data-open={open ? "true" : "false"}
         className={cn(
           "grid transition-[grid-template-rows] duration-[var(--ds-duration-expander)] ease-[var(--ds-ease-standard)] motion-reduce:transition-none",
@@ -79,6 +91,8 @@ export function AuthShell({
   actions,
   children,
   help,
+  helpLabel = "无法登录？",
+  helpId = "login-help",
   helpDisabled,
   stage,
   requestId,
@@ -129,7 +143,9 @@ export function AuthShell({
               </div>
             ) : null}
 
-            {help ? <AuthHelp content={help} disabled={helpDisabled} /> : null}
+            {help ? (
+              <AuthHelp content={help} disabled={helpDisabled} label={helpLabel} id={helpId} />
+            ) : null}
           </div>
         </div>
       </div>

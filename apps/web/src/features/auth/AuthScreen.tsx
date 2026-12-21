@@ -21,11 +21,11 @@ import {
 import { AuthShell } from "./AuthShell";
 import {
   AuthParagraph,
-  LOGIN_HELP_TEXT,
   LoginActions,
+  LoginHelp,
   PairCodeForm,
-  REGISTRATION_HELP_TEXT,
   RegistrationErrorPanel,
+  RegistrationHelp,
   UnsupportedPasskeyDescription,
   WaitingCode,
 } from "./AuthViews";
@@ -447,13 +447,11 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
   };
 
   const showReturnLogin = hasCredentials && stage !== "idle";
-  const registrationSubtitle = candidate
-    ? "该域名尚未在本机确认。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。"
-    : "当前域名尚未登记 Passkey。点击下方按钮发起注册申请，由本机 TUI 批准后手输配对码并完成注册。";
+  const registrationSubtitle = candidate ? "此域名需要在本机确认。" : "注册需要在本机批准。";
   const helpAvailable = support && stage === "idle" && (hasCredentials || pairingEnabled);
-  const help = helpAvailable ? (
-    <p>{hasCredentials ? LOGIN_HELP_TEXT : REGISTRATION_HELP_TEXT}</p>
-  ) : undefined;
+  const help = helpAvailable ? hasCredentials ? <LoginHelp /> : <RegistrationHelp /> : undefined;
+  const helpLabel = hasCredentials ? "无法登录？" : "如何注册？";
+  const helpId = hasCredentials ? "login-help" : "register-help";
 
   let title: ReactNode = null;
   let subtitle: ReactNode;
@@ -477,8 +475,7 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
       title = "无法使用 Passkey";
       subtitle = <UnsupportedPasskeyDescription />;
     } else if (hasCredentials) {
-      title = "使用 Passkey 登录";
-      subtitle = "通过 Face ID、指纹或设备 PIN 验证身份。";
+      title = "欢迎使用 Larness";
       actions = (
         <LoginActions
           busy={busy}
@@ -524,13 +521,13 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
       </>
     );
   } else if (stage === "waiting" && request !== null) {
-    title = "等待本机批准注册";
-    subtitle = "等待本机 TUI 批准注册。批准后在此输入本机显示的一次性配对码。";
+    title = "等待本机批准";
+    subtitle = "请在本机 TUI 中批准此次申请。";
     content = <WaitingCode shortCode={request.shortCode} expiresAt={request.expiresAt} />;
     actions = returnLoginButton;
   } else if (stage === "code" && request !== null) {
     title = "输入配对码";
-    subtitle = "本机已允许注册。请输入 TUI 显示的配对码，兑换后仍需创建 Passkey 才能进入工作台。";
+    subtitle = "请输入本机显示的配对码。";
     content = (
       <PairCodeForm
         code={code}
@@ -546,7 +543,10 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
     );
   } else if (stage === "enrollment") {
     title = "创建 Passkey";
-    subtitle = "配对码已兑换。必须在窗口过期前创建 Passkey，之后才能进入工作台。";
+    subtitle =
+      enrollment === null
+        ? undefined
+        : `有效期至 ${new Date(enrollment.enrollmentExpiresAt).toLocaleTimeString()}`;
     content =
       enrollment === null ? (
         <AuthParagraph className="mt-3">已恢复同一注册申请的注册窗口。</AuthParagraph>
@@ -596,6 +596,8 @@ export function AuthScreen({ bootstrap }: { bootstrap: BootstrapData }) {
         subtitle={subtitle}
         actions={actions}
         help={help}
+        helpLabel={helpLabel}
+        helpId={helpId}
         helpDisabled={busy}
         stage={stage}
         requestId={request?.requestId}

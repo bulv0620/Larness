@@ -24,6 +24,21 @@ describe("Dialog", () => {
     expect(screen.getByRole("status").closest('[role="dialog"]')).not.toBeNull();
   });
 
+  it("renders a title-only dialog without a description placeholder", () => {
+    render(
+      <Dialog open>
+        <DialogContent appearance="v321" onOpenAutoFocus={(event) => event.preventDefault()}>
+          <DialogTitle>重命名</DialogTitle>
+          <div>内容</div>
+        </DialogContent>
+      </Dialog>,
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).not.toHaveAttribute("aria-describedby");
+    expect(screen.getByRole("heading", { name: "重命名" })).toBeInTheDocument();
+    expect(dialog.querySelector("p")).toBeNull();
+  });
+
   it("provides V3.2.1 tokenized content, nested layering and Portal inheritance", () => {
     render(
       <Dialog open>

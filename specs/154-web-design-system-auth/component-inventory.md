@@ -138,7 +138,7 @@
 
 - `FormSelect` 仍基于 Radix DropdownMenu 菜单语义（`menu`/`menuitemradio`），不是原生 select/ARIA listbox；按 Q3 不新增平行 Select/依赖，记录为阶段 2 再评估的能力边界。
 - `ConfirmDialog` v321 使用 `role="alertdialog"` 与桌面 Alert/移动纵向操作布局；`BottomSheet` 基于 Radix Dialog 并复用 Portal/焦点陷阱；`Toast` v321 仅显式 opt-in，仍为唯一顶部浮动宿主。
-- L1 正式标题“使用 Passkey 登录”与说明“通过 Face ID、指纹或设备 PIN 验证身份。”、域名显示 `window.location.host`、不复制原型 `.demo-note`，均按 Q4/Q6/S-04 记录；新增说明使 L1 块高 377px，但宽度、元素间距、几何硬约束与居中偏移仍按规格通过。
+- L1 正式标题采用原型已有的“欢迎使用 Larness”，域名显示 `window.location.host`，不复制原型 `.demo-note`；按 2026-12-21 人类授权文案精简，首屏不再显示 Face ID/指纹/PIN 说明，移入“无法登录？”帮助，L1 块恢复原型紧凑高度；R1/R2/R4/R5/R7 使用简短提示与分步“如何注册？”帮助，异常页去掉重复说明；冻结原型未修改（详见 spec §9.1、visual-acceptance §5.4、acceptance §9.2）。
 - 认证普通状态不暴露内部 RP/Origin/Challenge/Enrollment 术语；错误详情不显示 `bootstrap.error.message`/异常原文；后台连接提示文案为稳定文案并去重。
 - 配对码输入为 52px 高、12px 圆角、mono 20/28（`.ds-auth-code-input`）；Field/FormSelect v321 标签使用 13/18/500（`.ds-type-group-label`）；Input/Textarea invalid 聚焦时保留 danger 边框并叠加 focus ring/halo。
 - 旧认证页面（DS-6/7 前）保留在基线历史目录仅作历史对照，不进入当前旧页面/组件 0 像素比较；旧工作区/资源页与旧共享组件继续按 M4 0 像素验收。
@@ -146,6 +146,6 @@
 
 ### 9.3 最终测试与证据索引
 
-- 组件/状态/连续性测试：`apps/web/src/components/ui/*.test.tsx`（DS-3a～DS-5b 组件）、`features/auth/auth.test.tsx`（14）、`auth-layout.test.tsx`（9）、`auth-continuity.test.tsx`（6）、`auth-states.test.tsx`（12）、`app/designTokens.test.ts` 等。
+- 组件/状态/连续性测试：`apps/web/src/components/ui/*.test.tsx`（DS-3a～DS-5b 组件，2026-12-21 收尾新增无描述/可选 description 断言）、`features/auth/auth.test.tsx`（14）、`auth-layout.test.tsx`（10）、`auth-continuity.test.tsx`（16，含收尾明确认证失效/迟到结果/去重/认证流程隔离 10 项）、`auth-states.test.tsx`（12）、`app/designTokens.test.ts` 等；Web 113 文件 / 728 项。
 - 视觉证据：`evidence/baseline/`（DS-1 106 张 + `last-compare.md`）、`evidence/review-1/`、`evidence/review-2/`（C1 54 张）、`evidence/review-3/`（72 张 + 并排图）、`evidence/ds-7/`（76 张 + 并排图）、`evidence/final/`（M1–M3 全量 + geometry-report）、`evidence/c1/`、`evidence/m3/`、`evidence/dual-source/report.json`。
 - 真实 Server：`e2e-auth/auth-layout.spec.ts`、`auth.spec.ts`、`startup.spec.ts` 与 `scripts/verify-dual-source.ts` 15 项 L3+L4 结果；最终门禁数字见 `acceptance.md`。

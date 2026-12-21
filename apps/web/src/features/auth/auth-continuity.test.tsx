@@ -60,7 +60,7 @@ describe("P1-01 initial bootstrap and session failures", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "无法连接本机服务" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("请确认 Larness 正在运行后重试。")).toBeInTheDocument();
+    expect(screen.getByText("请确认 Larness 正在运行。")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("SECRET_INTERNAL_STACK");
     expect(document.body.textContent).not.toContain("127.0.0.1:9999");
     expect(callsTo("/api/auth/session")).toHaveLength(0);
@@ -95,7 +95,7 @@ describe("P1-01 initial bootstrap and session failures", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "无法连接本机服务" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("请确认 Larness 正在运行后重试。")).toBeInTheDocument();
+    expect(screen.getByText("请确认 Larness 正在运行。")).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("SECRET_SESSION_TOKEN_LEAK");
     expect(screen.queryByRole("button", { name: "使用 Passkey 登录" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "注册 Passkey" })).not.toBeInTheDocument();

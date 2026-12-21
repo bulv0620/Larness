@@ -7,7 +7,7 @@ import { ErrorMessage } from "./error-message";
 export interface ConfirmDialogProps {
   open: boolean;
   title: string;
-  description: ReactNode;
+  description?: ReactNode;
   confirmLabel: string;
   pendingLabel?: string;
   danger?: boolean;
@@ -73,9 +73,11 @@ export function ConfirmDialog({
       >
         <div>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className={v321 ? "text-left" : undefined}>
-            {description}
-          </DialogDescription>
+          {description ? (
+            <DialogDescription className={v321 ? "text-left" : undefined}>
+              {description}
+            </DialogDescription>
+          ) : null}
         </div>
         {children}
         {v321 ? (

@@ -26,6 +26,13 @@ describe("EmptyState", () => {
     expect(root?.className).not.toContain("shadow");
   });
 
+  it("renders no description placeholder when only a title is provided", () => {
+    const { container } = render(<EmptyState title="暂无会话" />);
+    expect(screen.getByText("暂无会话")).toBeInTheDocument();
+    expect(container.querySelectorAll("p")).toHaveLength(1);
+    expect(container.querySelector(".ds-type-caption")).toBeNull();
+  });
+
   it("supports compact and long copy layouts", () => {
     const { container } = render(
       <EmptyState size="compact" title="暂无日志" description={"很长的空态说明".repeat(30)} />,

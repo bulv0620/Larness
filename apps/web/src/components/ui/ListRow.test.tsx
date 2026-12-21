@@ -35,6 +35,9 @@ describe("ListRow", () => {
 
     rerender(<ListRow title="单行" />);
     expect(screen.getByText("单行").closest(".ds-list-row")?.className).toContain("min-h-[54px]");
+    expect(
+      screen.getByText("单行").closest(".ds-list-row")?.querySelector(".ds-type-caption"),
+    ).toBeNull();
     expect(screen.getByText("单行").closest(".ds-list-row")?.getAttribute("data-leading")).toBe(
       "false",
     );

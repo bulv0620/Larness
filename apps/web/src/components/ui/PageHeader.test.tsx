@@ -66,6 +66,13 @@ describe("PageHeader", () => {
     );
   });
 
+  it("renders only the title when description is omitted", () => {
+    const { container } = render(<PageHeader title="设置" />);
+    expect(screen.getByRole("heading", { level: 1, name: "设置" })).toBeInTheDocument();
+    expect(container.querySelector("p")).toBeNull();
+    expect(container.querySelector(".ds-type-caption")).toBeNull();
+  });
+
   it("wraps long titles without breaking layout", () => {
     render(<PageHeader title={"很长的页面标题".repeat(20)} />);
     const heading = screen.getByRole("heading", { level: 1 });

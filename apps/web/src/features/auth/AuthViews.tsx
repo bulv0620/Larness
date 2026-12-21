@@ -2,11 +2,31 @@ import { Button, cn, Field, Input } from "@larness/ui";
 import { CircleAlert } from "lucide-react";
 import { type ReactNode, type Ref, useEffect, useRef } from "react";
 
-export const LOGIN_HELP_TEXT =
-  "换一台设备：在新设备打开同一地址并注册 Passkey，再在运行 Larness 的主机上通过 TUI 批准申请，并输入一次性配对码完成注册。如果系统密码管理器支持同步，也可以在已同步的设备上使用已保存的 Passkey。";
+export function LoginHelp() {
+  return (
+    <div className="space-y-2">
+      <p>使用 Passkey 登录时，由系统通过 Face ID、指纹或设备 PIN 验证身份。</p>
+      <p>
+        换一台设备：在新设备打开同一地址并注册 Passkey，在运行 Larness 的主机上通过 TUI
+        批准申请并输入配对码。系统密码管理器支持同步时，也可直接使用已保存的 Passkey。
+      </p>
+    </div>
+  );
+}
 
-export const REGISTRATION_HELP_TEXT =
-  "首次使用此设备：点击“注册 Passkey”发起申请，在运行 Larness 的主机 TUI 中批准申请，再输入本机显示的一次性配对码并按提示创建 Passkey。注册完成后即可使用 Passkey 登录；如果系统密码管理器支持同步，也可以在已同步的设备上使用已保存的 Passkey。";
+export function RegistrationHelp() {
+  return (
+    <div className="space-y-2">
+      <p>注册需要在本机批准：</p>
+      <ol className="list-decimal space-y-1 pl-4">
+        <li>在运行 Larness 的本机 TUI 中批准申请（候选域名会同时完成确认）。</li>
+        <li>输入本机显示的配对码。</li>
+        <li>按系统提示创建 Passkey。</li>
+      </ol>
+      <p>完成后即可使用 Passkey 登录；系统支持同步时，其他设备也可直接使用已保存的 Passkey。</p>
+    </div>
+  );
+}
 
 export interface LoginActionsProps {
   busy: boolean;
@@ -47,7 +67,7 @@ export function UnsupportedPasskeyDescription() {
   return (
     <div className="space-y-2">
       <p>当前浏览器不支持 WebAuthn / Passkey，无法登录或注册。</p>
-      <p>请更换支持 Passkey 的浏览器或系统密码管理器后再访问本机工作空间。</p>
+      <p>请更换支持 Passkey 的浏览器或系统密码管理器。</p>
     </div>
   );
 }

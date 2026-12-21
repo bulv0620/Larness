@@ -2,6 +2,7 @@
 
 - Date: 2026-12-21
 - Branch: `refactor/web-ui`
+- 2026-12-21 收尾复采：按人类授权的文案精简（登录“欢迎使用 Larness”、注册/等待/配对码/创建文案与“如何注册？”分步帮助）重新执行 `node scripts/visual-auth.mjs --review-registration --skip-build`，覆盖本目录 76 张截图与 manifest（两次 SHA-256 一致、0 几何失败）。下方早期实现说明中的 `LOGIN_HELP_TEXT`/旧标题与旧截图仅作历史背景；当前文案、帮助入口与验收以 [acceptance §13](../acceptance.md#13-2026-12-21-独立审查后收尾调整) 与 [spec §9.1/§11](../spec.md#91-统一文案设计原则2026-12-21-收尾确认阶段-26-同样遵守) 为准。
 - Executor: implementation agent (execution self-check; not human sign-off)
 - Scope: full V3.2.1 UI mapping for R1–R9, A1–A4, S-18/S-19/S-20/S-24/S-26/S-27/S-28, `CODE_INVALID` inline `FieldError`, `RATE_LIMITED`/operation Toast, P1-04 entry/revocation component coverage, and real-Server `e2e-auth/auth-layout.spec.ts`.
 
