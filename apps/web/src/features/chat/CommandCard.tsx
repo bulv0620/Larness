@@ -89,24 +89,22 @@ export function CommandCard({ commandId }: { commandId: string }) {
     },
   });
   return (
-    <section
-      aria-label="命令执行"
-      className="mt-2 overflow-hidden rounded-xl border border-line bg-surface"
-    >
+    <section aria-label="命令执行" className="ws321-command-card mt-2 overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[11px]">
-        <span className="font-semibold text-ink">命令执行</span>
-        <span role="status" className="text-ink-2">
+        <span className="font-semibold text-ds-ink">命令执行</span>
+        <span role="status" className="text-ds-ink-2">
           {state.data ? LABELS[state.data.status] : state.error ? "命令不可用" : "正在读取状态…"}
         </span>
         {state.data?.exitCode !== null && state.data?.exitCode !== undefined ? (
-          <span className="font-mono text-ink-3">退出码 {state.data.exitCode}</span>
+          <span className="font-mono text-ds-ink-2">退出码 {state.data.exitCode}</span>
         ) : null}
         <div className="ml-auto flex flex-wrap gap-1">
-          <Button size="sm" variant="secondary" onClick={() => void refresh()}>
+          <Button appearance="v321" size="sm" variant="secondary" onClick={() => void refresh()}>
             刷新输出
           </Button>
           {state.data && active ? (
             <Button
+              appearance="v321"
               size="sm"
               variant="secondary"
               disabled={cancel.isPending || state.data.status === "CANCELLING"}
@@ -118,10 +116,10 @@ export function CommandCard({ commandId }: { commandId: string }) {
         </div>
       </div>
       {state.data?.reasonCode ? (
-        <p className="px-3 text-[11px] text-ink-2">原因：{state.data.reasonCode}</p>
+        <p className="px-3 text-[12px] text-ds-ink-2">原因：{state.data.reasonCode}</p>
       ) : null}
       {state.data?.status === "INTERRUPTED" ? (
-        <p className="px-3 text-[11px] text-warning">
+        <p className="px-3 text-[12px] text-ds-warning">
           执行已中断；停止情况以状态原因为准，不能确认时项目保持受阻。
         </p>
       ) : null}
@@ -136,15 +134,15 @@ export function CommandCard({ commandId }: { commandId: string }) {
         onDismiss={cancel.error ? () => cancel.reset() : undefined}
       />
       {output.data?.gap ? (
-        <p className="px-3 text-[11px] text-warning">输出有缺口，以下仅为当前可用记录。</p>
+        <p className="px-3 text-[12px] text-ds-warning">输出有缺口，以下仅为当前可用记录。</p>
       ) : null}
       {output.data?.truncated || state.data?.truncated ? (
-        <p className="px-3 text-[11px] text-warning">输出已截断。</p>
+        <p className="px-3 text-[12px] text-ds-warning">输出已截断。</p>
       ) : null}
       <pre
         role="log"
         aria-label="命令输出"
-        className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words border-t border-line bg-surface-2 px-3 py-2 font-mono text-[11px] text-ink-2"
+        className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words border-t border-ds-divider bg-ds-secondary px-3 py-2 font-mono text-[12px] leading-[19px] text-ds-ink-2"
       >
         {output.data?.text || (active ? "等待命令输出…" : "无可用输出")}
       </pre>

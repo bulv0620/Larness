@@ -11,7 +11,7 @@
 | CONV-1 | 功能审计、规格与视觉验收方案 | 155 done | `done` |
 | CONV-2 | 工作区外壳、持久侧栏与移动抽屉（Review A） | CONV-1 | `done` |
 | CONV-3 | 新会话布局与 Composer（Review B） | CONV-2 | `done` |
-| CONV-4 | 时间线、执行过程、成果与结算（Review C） | CONV-3 | `todo` |
+| CONV-4 | 时间线、执行过程、成果与结算（Review C） | CONV-3 | `done` |
 | CONV-5 | 待处理问答/审批、会话状态与断线（Review D） | CONV-4 | `todo` |
 | CONV-6 | 旧入口/选择器清理、E2E 更新与真实业务闭环 | CONV-5 | `todo` |
 | CONV-7 | 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E） | CONV-6 | `todo` |
@@ -56,7 +56,7 @@
 
 ### CONV-4 时间线、执行过程、成果与结算（Review C）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-21）
 - 依赖：CONV-3
 - 目标：TimeLine/TimelineItemView/SettleNotice/MarkdownText/CommandCard/ResultCard/SessionUsageLine/MessageNavigator 迁移到 V3.2.1；保留全部 Turn 分组、计划状态、过程折叠/限高、工具/命令、成果文件/预览/终端、结算与重试、复制/时间、滚动/回到最新/导航条/边缘渐隐。
 - 交付物：上述组件/样式/测试；等价覆盖记录；review-c 记录。
@@ -64,6 +64,8 @@
 - 测试：Timeline/TimelineContinuation/TimelineItemView/Conversation/FileResult/Preview/Terminal/SessionUsage 组件测试；Mock/Auth conversation/commands 流程。
 - 回滚：单提交 revert 恢复旧时间线视觉；事件/投影不变。
 - 提交边界：`feat(web): migrate conversation timeline and results to v3.2.1 (CONV-4)`。
+
+**CONV-4 执行记录（2026-12-21）**：Timeline/TimelineItemView/SettleNotice/MarkdownText/CommandCard/SessionUsageLine/MessageNavigator 迁移到 V3.2.1 token（去卡片化助手正文、浅灰用户气泡、计划步骤竖线/状态标记、过程折叠限高、成果/结算/用量/导航），保持全部 Turn 分组/计划/过程/成果/结算/重试/复制/滚动语义与 aria/testid；更新互斥视觉类断言（`.text-danger`→`[data-status="failed"]`、旧 surface/danger 类→ds token、导航条 ds 类）并记录等价替换。Review C 修正 `.ws321-conv [role="log"]` 误伤命令日志 padding。验证 chat/结果/导航相关 21 文件 231 项（chat 208 项）通过。未改事件投影/服务端/契约/依赖/冻结原型。
 
 ### CONV-5 待处理问答/审批、会话状态与断线（Review D）
 

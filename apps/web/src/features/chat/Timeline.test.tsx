@@ -696,7 +696,7 @@ it.each(settledTerminals)("keeps a settled plan honest on %s and on replay", (te
   const finishedPlan = screen.getByRole("list", { name: /^计划 · 1\/3 · 样式调整/ });
   expect(finishedPlan.querySelector(".animate-spin")).not.toBeInTheDocument();
   expect(within(finishedPlan).getByText(label, { exact: true })).toBeVisible();
-  expect(finishedPlan.querySelector(".text-danger")).toBeNull();
+  expect(finishedPlan.querySelector('[data-status="failed"]')).toBeNull();
   expect(within(finishedPlan).getByText("已完成：", { exact: true })).toBeInTheDocument();
   expect(within(finishedPlan).getByText("待做：", { exact: true })).toBeInTheDocument();
 
@@ -709,7 +709,7 @@ it.each(settledTerminals)("keeps a settled plan honest on %s and on replay", (te
   const replayedPlan = screen.getByRole("list", { name: /^计划 · 1\/3 · 样式调整/ });
   expect(replayedPlan.querySelector(".animate-spin")).not.toBeInTheDocument();
   expect(within(replayedPlan).getByText(label, { exact: true })).toBeVisible();
-  expect(replayedPlan.querySelector(".text-danger")).toBeNull();
+  expect(replayedPlan.querySelector('[data-status="failed"]')).toBeNull();
 });
 
 it("counts only open steps in the summary and keeps a failure a failure", () => {
@@ -750,7 +750,7 @@ it("counts only open steps in the summary and keeps a failure a failure", () => 
   const plan = screen.getByRole("list", { name: /^计划 · 1\/3 · 发布检查/ });
   expect(within(plan).getByText("失败：", { exact: true })).toBeInTheDocument();
   expect(within(plan).getByText("待做：", { exact: true })).toBeInTheDocument();
-  expect(plan.querySelector(".text-danger")).toBeInTheDocument();
+  expect(plan.querySelector('[data-status="failed"]')).toBeInTheDocument();
 });
 
 it("adds no open counter when every step is settled", () => {
@@ -820,7 +820,7 @@ it("reads a turn that never settled as unmarked rather than failed", () => {
   ).toBeTruthy();
   const plan = screen.getByRole("list", { name: /^计划 · 0\/2 · 整理文档/ });
   expect(within(plan).getByText("未标记完成", { exact: true })).toBeVisible();
-  expect(plan.querySelector(".text-danger")).toBeNull();
+  expect(plan.querySelector('[data-status="failed"]')).toBeNull();
 });
 
 it("shows Thinking... without rendering reasoning text", () => {
@@ -920,11 +920,11 @@ it("settles an interrupted turn with a neutral line that carries the retry", () 
   // The notice hugs its own sentence instead of stretching to a fixed width
   // with the retry pushed to the far edge of the card.
   expect(notice).toHaveAttribute("data-tone", "neutral");
-  expect(notice.className).toContain("bg-surface-3");
+  expect(notice.className).toContain("bg-ds-secondary");
   expect(notice.className).toContain("w-fit");
   expect(notice.className).toContain("sm:max-w-[22rem]");
   expect(within(notice).getByRole("button", { name: "重试" })).toBeTruthy();
-  expect(within(notice).getByRole("button", { name: "重试" }).className).toContain("text-accent");
+  expect(within(notice).getByRole("button", { name: "重试" }).className).toContain("text-ds-accent");
 });
 
 it("retries the interrupted slice's own input", () => {
@@ -999,8 +999,8 @@ it("presents a manually stopped turn with the failure effect", () => {
   const notice = screen.getByText("已停止当前执行。").closest('[data-testid="timeline-error"]');
   expect(notice?.getAttribute("role")).toBe("alert");
   expect(notice?.getAttribute("data-tone")).toBe("neutral");
-  expect(notice?.className).toContain("bg-surface-3");
-  expect(notice?.className).not.toContain("bg-danger");
+  expect(notice?.className).toContain("bg-ds-secondary");
+  expect(notice?.className).not.toContain("bg-ds-danger");
   expect(notice?.className).not.toContain("border");
   expect(screen.queryByRole("button", { name: "继续这个任务" })).toBeNull();
   expect(within(notice as HTMLElement).getByRole("button", { name: "重试" })).toBeTruthy();
@@ -1034,7 +1034,7 @@ it("keeps the retry entry when a turn failed", () => {
   // Only a real failure spends the red tint; the machine code drops to the body
   // row so the provider's long message stops competing with the verdict.
   expect(notice).toHaveAttribute("data-tone", "danger");
-  expect(notice.className).toContain("bg-danger/[0.045]");
+  expect(notice.className).toContain("bg-ds-danger-surface");
   expect(within(notice).getByText("执行失败")).toBeTruthy();
   expect(within(notice).getByText("PROVIDER_UNAVAILABLE")).toBeTruthy();
   expect(within(notice).getByText(/provider request timed out/)).toBeTruthy();
@@ -1368,8 +1368,8 @@ it("moves the active tick as the transcript is scrolled", () => {
   // The rail stays a quiet reading aid: idle ticks sit close to the surface and
   // the current turn is a step darker instead of full ink.
   const bars = ticks.map((tick) => tick.firstElementChild);
-  expect(bars[0]).toHaveClass("bg-ink-2");
-  expect(bars[1]).toHaveClass("bg-ink-3/25");
+  expect(bars[0]).toHaveClass("bg-ds-ink-2");
+  expect(bars[1]).toHaveClass("bg-ds-ink-3/30");
 
   log.scrollTop = 300;
   setAnchorTop(log, first, 0);
@@ -1379,9 +1379,9 @@ it("moves the active tick as the transcript is scrolled", () => {
 
   expect(ticks[1]).toHaveAttribute("aria-current", "location");
   expect(ticks[0]).not.toHaveAttribute("aria-current");
-  expect(bars[1]).toHaveClass("bg-ink-2");
-  expect(bars[0]).not.toHaveClass("bg-ink-2");
-  expect(bars[0]).toHaveClass("bg-ink-3/25");
+  expect(bars[1]).toHaveClass("bg-ds-ink-2");
+  expect(bars[0]).not.toHaveClass("bg-ds-ink-2");
+  expect(bars[0]).toHaveClass("bg-ds-ink-3/30");
 });
 
 it("jumps to a turn from its tick", () => {

@@ -64,14 +64,14 @@ it("renders one adaptive-width tag per attachment below the bubble", () => {
   // The bubble comes first, the tags sit underneath it.
   const surface = container.firstElementChild;
   expect(surface?.children).toHaveLength(2);
-  expect(surface?.children[0]?.className).toContain("bg-accent-soft");
+  expect(surface?.children[0]?.className).toContain("bg-ds-secondary");
   expect(surface?.children[1]?.getAttribute("data-testid")).toBe("attachment-strip");
 });
 
 it("omits an empty bubble when only attachments remain", () => {
   const { container } = render(<MessageBubble item={item({ attachments: [docRef()] })} />);
 
-  expect(container.querySelector(".bg-accent-soft")).toBeNull();
+  expect(container.querySelector(".ws321-msg-bubble")).toBeNull();
   expect(screen.getByTestId("attachment-strip")).toBeInTheDocument();
 });
 

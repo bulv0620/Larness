@@ -82,19 +82,19 @@ export function MessageBubble({
     // Automatic continuation carries machine facts; show a compact marker
     // instead of dumping the checkpoint into the conversation.
     return (
-      <div className="mb-5 flex justify-end">
-        <div className="max-w-[91%] rounded-[18px] bg-surface-2 px-3.5 py-2.5 text-[12px] leading-[1.65] text-ink-2 sm:max-w-[82%]">
-          <div className="text-ink">自动继续上一轮的未完成工作</div>
+      <div className="ws321-msg-user flex justify-end">
+        <div className="ws321-msg-checkpoint">
+          <div className="font-medium text-ds-ink">自动继续上一轮的未完成工作</div>
           <div className="mt-0.5">已带上已完成文件、命令与失败诊断的核对事实。</div>
           <button
             type="button"
-            className="mt-1 text-[11px] text-ink-3 transition-colors hover:text-accent"
+            className="ws321-inline-action mt-1"
             onClick={() => setExpanded((value) => !value)}
           >
             {expanded ? "收起核对事实" : "查看核对事实"}
           </button>
           {expanded ? (
-            <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-ink-3">
+            <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] text-ds-ink-2">
               {item.text}
             </pre>
           ) : null}
@@ -110,9 +110,9 @@ export function MessageBubble({
     item.attachments && item.attachments.length > 0 ? undefined : item.screenshots;
   if (item.role === "user")
     return (
-      <div className="mb-5 flex flex-col items-end gap-1.5">
+      <div className="ws321-msg-user flex flex-col items-end gap-2">
         {item.text ? (
-          <div className="max-w-[91%] rounded-[18px] bg-accent-soft px-3.5 py-2.5 text-[13px] leading-[1.65] text-ink sm:max-w-[82%]">
+          <div className="ws321-msg-bubble bg-ds-secondary">
             <div
               className={cn(
                 "whitespace-pre-wrap break-words [overflow-wrap:anywhere]",
@@ -124,7 +124,7 @@ export function MessageBubble({
             {item.text.length > 1200 ? (
               <button
                 type="button"
-                className="mt-1 text-[11px] text-ink-3"
+                className="ws321-inline-action mt-1"
                 onClick={() => setExpanded((value) => !value)}
               >
                 {expanded ? "收起" : "展开消息"}
@@ -147,40 +147,39 @@ export function MessageBubble({
   return (
     <article
       className={cn(
-        "min-w-0 break-words leading-[1.65] [overflow-wrap:anywhere]",
-        commentary ? "text-[12px] text-ink-2" : "text-[13px] text-ink",
+        "ws321-msg-ai min-w-0 break-words [overflow-wrap:anywhere]",
+        commentary
+          ? "is-commentary text-[14px] leading-[1.7] text-ds-ink-2"
+          : "text-[15px] leading-[1.7] text-ds-ink",
       )}
     >
       {item.text ? (
         <div
           data-testid={finalAnswer ? "final-answer-bubble" : "message-bubble"}
-          className={cn(
-            "w-fit min-w-0 max-w-full rounded-2xl rounded-tl-md border border-line bg-surface",
-            commentary ? "px-3 py-2" : "px-3.5 py-2.5",
-          )}
+          className="ws321-msg-ai-body w-fit min-w-0 max-w-full"
         >
           <MarkdownText text={item.text} />
         </div>
       ) : null}
       {children}
       {!item.streaming && item.text ? (
-        <div className="mt-2 flex items-center gap-2 px-0.5">
+        <div className="ws321-msg-meta mt-1.5 flex items-center gap-1.5">
           <button
             type="button"
             aria-label={copied ? "已复制答复" : "复制答复"}
-            className="rounded p-1 text-ink-3 hover:bg-surface-2"
+            className="ws321-copy-btn"
             onClick={() => {
               void copyText(item.text)
                 .then(() => setCopied(true))
                 .catch(() => setCopied(false));
             }}
           >
-            {copied ? <Check size={13} /> : <Copy size={13} />}
+            {copied ? <Check size={14} /> : <Copy size={14} />}
           </button>
           <time
             dateTime={new Date(item.createdAt).toISOString()}
             title={new Date(item.createdAt).toLocaleString()}
-            className="font-mono text-[11px] text-ink-3"
+            className="font-mono text-[11.5px] text-ds-ink-2"
           >
             {new Date(item.createdAt).toLocaleTimeString([], {
               hour: "2-digit",
@@ -199,7 +198,7 @@ function LegacyScreenshot({ src }: { src: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
-      <span className="rounded-md border border-line bg-surface-2 px-2 py-1 text-[11px] text-ink-3">
+      <span className="rounded-ds-control border border-ds-divider bg-ds-secondary px-2 py-1 text-[12px] text-ds-ink-2">
         截图不可用
       </span>
     );
@@ -208,7 +207,7 @@ function LegacyScreenshot({ src }: { src: string }) {
     <img
       src={src}
       alt="用户截图"
-      className="max-h-48 max-w-full rounded-lg object-contain"
+      className="max-h-48 max-w-full rounded-[12px] object-contain"
       loading="lazy"
       onError={() => setFailed(true)}
     />
@@ -263,60 +262,46 @@ function PlanCard({
 }) {
   const total = item.steps.length;
   const done = item.steps.filter((step) => step.status === "done").length;
-  const failed = item.steps.filter((step) => step.status === "failed").length;
   // A settled plan reports how many steps it left open: a turn can end while the
   // model never marked them, and the count says so without claiming they failed.
   const open = turnActive
     ? 0
     : item.steps.filter((step) => step.status === "running" || step.status === "pending").length;
-  // The card is a list, not a status line: steps are always visible, so the
-  // summary stays one sentence for assistive tech instead of a collapsed row.
+  // The list is the accessible summary: steps are always visible, so the
+  // summary stays one sentence instead of a collapsed row.
   const summary = `计划 · ${done}/${total} · ${item.title}${
     open > 0 ? ` · 另有 ${open} 步未完成` : ""
   }`;
   return (
-    // The fill separates the plan from the process row below it; the compact
-    // width keeps four short steps from stretching into a full-width band.
-    <div className="mb-2 min-w-0 rounded-lg bg-surface-3 px-2.5 py-2 text-[12px] text-ink-2 sm:max-w-[28rem]">
-      <div aria-hidden="true" className="mb-1.5 flex items-center gap-2">
-        <span className="shrink-0 font-medium">计划</span>
-        <span className="shrink-0 text-[11px] tabular-nums">
-          {done}/{total}
-        </span>
-        <span className="flex-1" />
-        {failed > 0 ? (
-          <span className="shrink-0 text-[10.5px] text-danger">{failed} 步失败</span>
-        ) : open > 0 ? (
-          <span className="shrink-0 text-[10.5px]">{open} 步未完成</span>
-        ) : null}
-      </div>
-      <ol aria-label={summary} className="space-y-[3px]">
+    <div className="ws321-plan min-w-0">
+      <ol aria-label={summary} className="ws321-plan-steps">
         {item.steps.map((step) => {
           const status = displayStepStatus(step.status, turnActive, turnOutcome);
           return (
             <li
               key={step.id}
               aria-current={status === "running" ? "step" : undefined}
-              className="flex items-start gap-1.5"
+              data-status={status}
+              className={cn("ws321-plan-step", `is-${status}`)}
             >
-              {status === "done" ? (
-                <Check size={13} className="mt-[2px] shrink-0 text-success" />
-              ) : status === "running" ? (
-                <Loader2
-                  size={13}
-                  className="mt-[2px] shrink-0 animate-spin text-accent motion-reduce:animate-none"
-                />
-              ) : status === "failed" ? (
-                <X size={13} className="mt-[2px] shrink-0 text-danger" />
-              ) : (
-                <Circle size={13} className="mt-[2px] shrink-0 text-ink-3" />
-              )}
-              <span
-                className={cn("min-w-0 flex-1 break-words", status === "running" && "text-ink")}
-              >
-                {step.title}
+              <span className="ws321-plan-mark" aria-hidden="true">
+                {status === "done" ? (
+                  <Check size={14} strokeWidth={2} />
+                ) : status === "running" ? (
+                  <Loader2 size={14} className="animate-spin motion-reduce:animate-none" />
+                ) : status === "failed" ? (
+                  <X size={14} strokeWidth={2} />
+                ) : (
+                  <Circle size={13} />
+                )}
+              </span>
+              <span className="ws321-plan-main">
+                <span className="ws321-plan-title">{step.title}</span>
                 <span
-                  className={cn(planStepStated.has(status) ? "ml-2" : "sr-only", "text-[11px]")}
+                  className={cn(
+                    planStepStated.has(status) ? "ml-2 inline" : "sr-only",
+                    "text-[12px] text-ds-ink-2",
+                  )}
                 >
                   {planStepLabels[status]}
                 </span>
@@ -332,14 +317,18 @@ function PlanCard({
 function ToolCard({ item }: { item: ToolItem }) {
   const [expanded, setExpanded] = useState(false);
   return (
-    <div className="min-w-0 text-[12px] text-ink-3">
+    <div className="ws321-tool min-w-0">
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded((value) => !value)}
-        className="flex w-full items-start gap-1.5 rounded-md py-1 text-left transition-colors hover:text-accent"
+        className="ws321-tool-row"
       >
-        <ChevronRight size={13} className={cn("mt-0.5 shrink-0", expanded && "rotate-90")} />
+        <ChevronRight
+          size={14}
+          aria-hidden="true"
+          className={cn("ws321-tool-chev", expanded && "is-open")}
+        />
         <span
           className={cn(
             "min-w-0 [overflow-wrap:anywhere]",
@@ -349,28 +338,20 @@ function ToolCard({ item }: { item: ToolItem }) {
           {item.commandLabel || item.summary || item.name}
         </span>
         {item.status === "error" ? (
-          <span className="ml-auto flex shrink-0 items-center gap-0.5 text-danger">
-            <X size={13} /> 失败
-            {item.retried === true ? <span className="text-ink-3">· 已重试</span> : null}
+          <span className="ml-auto flex shrink-0 items-center gap-0.5 text-ds-danger">
+            <X size={13} aria-hidden="true" /> 失败
+            {item.retried === true ? <span className="text-ds-ink-2">· 已重试</span> : null}
           </span>
         ) : null}
       </button>
       {expanded ? (
-        <div className="ml-5 space-y-2">
-          <div className="text-[11px]">
+        <div className="ws321-tool-detail ml-5 space-y-2">
+          <div>
             {item.name}
             {item.durationMs !== undefined ? ` · ${Math.round(item.durationMs / 1000)}秒` : ""}
           </div>
-          {item.args ? (
-            <pre className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-2 p-2.5 font-mono text-[12px] text-ink-2">
-              {item.args}
-            </pre>
-          ) : null}
-          {item.output ? (
-            <pre className="max-h-[200px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-2 p-2.5 font-mono text-[12px] text-ink-2">
-              {item.output}
-            </pre>
-          ) : null}
+          {item.args ? <pre className="ws321-code-block">{item.args}</pre> : null}
+          {item.output ? <pre className="ws321-code-block">{item.output}</pre> : null}
           {item.commandId ? <CommandCard commandId={item.commandId} /> : null}
         </div>
       ) : null}
@@ -405,14 +386,14 @@ function QuestionCard({ item }: { item: QuestionItem }) {
   const summary = ["问答", `${answered}/${total}`, statusLabel].filter(Boolean).join(" · ");
 
   return (
-    <div className="mb-2 min-w-0 rounded-lg bg-surface-3 px-2.5 py-2 text-[12px] text-ink-2 sm:max-w-[32rem]">
+    <div className="ws321-qa-card mb-2 min-w-0">
       <div aria-hidden="true" className="mb-1.5 flex items-center gap-2">
         <span className="shrink-0 font-medium">问答</span>
-        <span className="shrink-0 text-[11px] tabular-nums">
+        <span className="shrink-0 text-[12px] tabular-nums">
           {answered}/{total}
         </span>
         <span className="flex-1" />
-        {statusLabel === "" ? null : <span className="shrink-0 text-[10.5px]">{statusLabel}</span>}
+        {statusLabel === "" ? null : <span className="shrink-0 text-[12px]">{statusLabel}</span>}
       </div>
       <ul aria-label={summary} className="space-y-2">
         {item.questions.map((question) => {
@@ -420,15 +401,15 @@ function QuestionCard({ item }: { item: QuestionItem }) {
           return (
             <li key={question.index} className="min-w-0">
               <div className="flex items-start gap-1.5">
-                <CircleHelp size={13} className="mt-[2px] shrink-0 text-ink-3" />
-                <span className="min-w-0 break-words text-ink-2">{question.question}</span>
+                <CircleHelp size={13} aria-hidden="true" className="mt-[3px] shrink-0" />
+                <span className="min-w-0 break-words text-ds-ink">{question.question}</span>
               </div>
-              <div className="mt-[3px] flex items-start gap-1.5">
-                <CornerDownRight size={13} className="mt-[2px] shrink-0 text-ink-3" />
+              <div className="mt-1 flex items-start gap-1.5">
+                <CornerDownRight size={13} aria-hidden="true" className="mt-[2px] shrink-0" />
                 <span
                   className={cn(
                     "min-w-0 break-words",
-                    values.length > 0 ? "text-ink" : "text-ink-3",
+                    values.length > 0 ? "text-ds-ink-2" : "text-ds-ink-2",
                   )}
                 >
                   {values.length > 0 ? values.join("、") : "未回答"}
@@ -451,13 +432,13 @@ function ArtifactResult({ item }: { item: ArtifactItem }) {
   if (item.resourceTarget?.kind === "terminal")
     return <TerminalResultCard target={item.resourceTarget} />;
   return (
-    <div className="break-words text-[12px] text-ink-2">
+    <div className="break-words text-[12px] text-ds-ink-2">
       <span>{item.title}</span>
-      <p className="mt-1 text-ink-3">{item.description}</p>
+      <p className="mt-1 text-ds-ink-2">{item.description}</p>
       {item.href ? (
         <button
           type="button"
-          className="mt-1 text-accent underline decoration-accent/30 underline-offset-4 hover:decoration-accent"
+          className="mt-1 text-ds-accent underline decoration-ds-accent/30 underline-offset-4 hover:decoration-ds-accent"
           onClick={() =>
             open({
               kind: "browser",

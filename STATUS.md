@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-3 完成；进行 CONV-4～CONV-7（工作区外壳/侧栏/抽屉、新会话与 Composer、时间线/成果、待处理/状态/断线、E2E 与视觉验收）。工程完成后保持 `review` 等待独立审查，不自行收口。见 [规格](specs/156-web-conversation-workspace/spec.md) 与 [任务](specs/156-web-conversation-workspace/tasks.md)。
+- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-4 完成；进行 CONV-5～CONV-7（工作区外壳/侧栏/抽屉、新会话与 Composer、时间线/成果、待处理/状态/断线、E2E 与视觉验收）。工程完成后保持 `review` 等待独立审查，不自行收口。见 [规格](specs/156-web-conversation-workspace/spec.md) 与 [任务](specs/156-web-conversation-workspace/tasks.md)。
 
 ## 已就绪
 

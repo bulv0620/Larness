@@ -92,7 +92,7 @@ export function ContextUsage({ used, limit }: { used: number | null; limit: numb
             r="7"
             stroke="currentColor"
             strokeWidth="2"
-            className="text-line-strong"
+            className="text-ds-control"
           />
           {info.known ? (
             <circle
@@ -108,10 +108,10 @@ export function ContextUsage({ used, limit }: { used: number | null; limit: numb
               className={cn(
                 "transition-[stroke-dashoffset] duration-150 motion-reduce:transition-none",
                 info.percent >= 90
-                  ? "text-danger"
+                  ? "text-ds-danger"
                   : info.percent >= 75
-                    ? "text-warning"
-                    : "text-accent",
+                    ? "text-ds-warning"
+                    : "text-ds-accent",
               )}
             />
           ) : null}
@@ -127,7 +127,7 @@ function Row({ children }: { children: ReactNode }) {
     <div
       role="status"
       aria-label="会话用量"
-      className="mt-1 flex min-h-[16px] flex-wrap items-center gap-1 px-1 text-[10.5px] text-ink-3"
+      className="mt-1 flex min-h-[18px] flex-wrap items-center gap-1 px-1 text-[11.5px] text-ds-ink-2"
     >
       {children}
     </div>

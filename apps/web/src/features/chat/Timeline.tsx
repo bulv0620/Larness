@@ -396,9 +396,9 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
   const hasResults = visibleTargets.length > 0 || artifacts.length > 0 || omitted > 0;
   const results =
     !turnActive && hasResults ? (
-      <div className="mt-2 space-y-2">
+      <div className="ws321-results mt-2 space-y-2">
         {visibleTargets.length > 0 ? (
-          <section aria-label="本次成果" className="flex flex-wrap gap-1.5">
+          <section aria-label="本次成果" className="flex flex-wrap gap-2">
             {visibleTargets.map(([key, target]) =>
               target.kind === "file" ? (
                 <FileResultCard key={key} target={target} />
@@ -414,7 +414,7 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
                 aria-label={allResults ? "收起文件" : "展开全部文件"}
                 aria-expanded={allResults}
                 onClick={() => setAllResults((value) => !value)}
-                className="px-1 py-1 text-[11px] text-ink-3 transition-colors hover:text-accent"
+                className="ws321-inline-action px-1 py-1"
               >
                 {allResults ? "收起" : "展开全部"}
               </button>
@@ -425,7 +425,7 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
           <TimelineItemView key={item.id} item={item} />
         ))}
         {omitted > 0 ? (
-          <p className="text-[11px] text-ink-3">{`另有 ${omitted} 个文件未列出`}</p>
+          <p className="text-[12px] text-ds-ink-2">{`另有 ${omitted} 个文件未列出`}</p>
         ) : null}
       </div>
     ) : null;
@@ -449,25 +449,25 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
         streamingReasoning ||
         waiting ||
         (turnActive && !answer) ? (
-          <div className="text-[12px] text-ink-3">
+          <div className="ws321-process text-[13px] text-ds-ink-2">
             <button
               type="button"
               aria-label={summary}
               aria-expanded={expanded}
               onClick={() => setExpanded((value) => !value)}
-              className="process-status-row flex w-full items-center gap-2 rounded-md px-1 py-1 text-left transition-colors hover:text-accent"
+              className="process-status-row ws321-process-row flex w-full items-center gap-2 px-0.5 py-1.5 text-left"
             >
               {turnActive ? <ProcessSparkle /> : null}
               <span
                 className={cn(
-                  "shrink-0 font-medium text-ink-2",
+                  "ws321-process-status shrink-0 font-medium text-ds-ink-2",
                   turnActive && "process-status-shimmer",
                 )}
               >
                 {status}
               </span>
               {secondary === "" ? null : (
-                <span className="relative top-[0.5px] min-w-0 truncate text-[11px] text-ink-3">
+                <span className="ws321-process-secondary relative top-[0.5px] min-w-0 truncate text-[12px] text-ds-ink-2">
                   {secondary}
                 </span>
               )}
@@ -476,12 +476,14 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
                 {stepLabel === "" ? null : (
                   <span
                     data-testid="process-metrics"
-                    className="text-[11px] text-ink-3 tabular-nums"
+                    className="text-[12px] text-ds-ink-2 tabular-nums"
                   >
                     {stepLabel}
                   </span>
                 )}
-                {stepLabel === "" ? null : <span aria-hidden="true" className="h-3 w-px bg-line" />}
+                {stepLabel === "" ? null : (
+                  <span aria-hidden="true" className="h-3 w-px bg-ds-divider" />
+                )}
                 <ChevronRight
                   size={13}
                   className={cn("shrink-0 transition-transform", expanded && "rotate-90")}
@@ -491,7 +493,7 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
             {visibleProcess.length > 0 ? (
               <section
                 aria-label="执行过程详情"
-                className="ml-1.5 mt-1 max-h-[min(50dvh,420px)] space-y-1 overflow-y-auto overscroll-contain border-l border-line pl-3"
+                className="ws321-process-detail ml-2 mt-1 max-h-[min(50dvh,420px)] space-y-1 overflow-y-auto overscroll-contain border-l border-ds-divider pl-3"
               >
                 {visibleProcess.map((item) => (
                   <TimelineItemView key={item.id} item={item} turnActive={turnActive} commentary />
@@ -594,16 +596,16 @@ export function Timeline() {
           pinnedRef.current = distance < 70;
           setShowJump(distance > 140);
         }}
-        className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-7 [scrollbar-gutter:stable]"
+        className="ws321-timeline-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
       >
-        <div ref={contentRef} className="mx-auto w-full max-w-[760px] space-y-8 pb-5">
+        <div ref={contentRef} className="ws321-thread mx-auto w-full max-w-[820px]">
           {contextNotice ? (
-            <p role="status" className="text-[11px] text-ink-3">
+            <p role="status" className="ws321-context-notice">
               上下文已压缩{contextNotice.degraded ? "（降级：超出部分已截断）" : ""}
             </p>
           ) : null}
           {loading ? (
-            <div role="status" className="py-8 text-[12px] text-ink-3">
+            <div role="status" className="py-8 text-[13px] text-ds-ink-2">
               正在加载对话…
             </div>
           ) : (
@@ -637,9 +639,10 @@ export function Timeline() {
             follow();
             setShowJump(false);
           }}
-          className="absolute bottom-3 left-1/2 z-10 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border border-line bg-surface text-accent shadow-[var(--shadow-card)] transition-colors hover:bg-accent-soft"
+          className="ws321-jump-latest"
         >
-          <ArrowDown size={14} />
+          <ArrowDown size={15} aria-hidden="true" />
+          <span>回到最新</span>
         </button>
       ) : null}
     </div>

@@ -84,32 +84,32 @@ export function SettleNotice({
       data-testid="timeline-error"
       data-tone={notice.tone}
       className={cn(
-        "mb-2 w-fit min-w-0 max-w-full rounded-lg px-2.5 py-1.5 text-[12px] leading-5 text-ink-2 sm:max-w-[22rem]",
-        notice.tone === "danger" ? "bg-danger/[0.045]" : "bg-surface-3",
+        "mb-2 w-fit min-w-0 max-w-full rounded-lg px-2.5 py-1.5 text-[12px] leading-5 text-ds-ink-2 sm:max-w-[22rem]",
+        notice.tone === "danger" ? "bg-ds-danger-surface" : "bg-ds-secondary",
       )}
     >
       <p className="min-w-0 [overflow-wrap:anywhere]">
-        <span className="text-ink">{notice.label}</span>
+        <span className="text-ds-ink">{notice.label}</span>
         {inlineReason === undefined ? null : (
           <>
-            <span aria-hidden="true" className="text-ink-3">
+            <span aria-hidden="true" className="text-ds-ink-2">
               {" · "}
             </span>
-            <span className="text-ink-3">{inlineReason}</span>
+            <span className="text-ds-ink-2">{inlineReason}</span>
           </>
         )}
         {onRetry === undefined ? null : (
           <button
             type="button"
             onClick={onRetry}
-            className="ml-2 align-baseline text-[11px] text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="ml-2 align-baseline text-[12px] text-ds-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
           >
             重试
           </button>
         )}
       </p>
       {notice.code === undefined ? null : (
-        <p className="mt-0.5 min-w-0 text-[11.5px] leading-[1.5] text-ink-3 [overflow-wrap:anywhere]">
+        <p className="mt-0.5 min-w-0 text-[11.5px] leading-[1.5] text-ds-ink-2 [overflow-wrap:anywhere]">
           <span className="font-mono">{notice.code}</span>
           {notice.reason === undefined ? null : (
             <>
