@@ -7,6 +7,7 @@ import {
   defaultFetchHandler,
   installAppShellFixture,
   jsonResponse,
+  MockWebSocket,
   openAllSockets,
   renderAppShellFixture,
   sessionData,
@@ -129,5 +130,42 @@ describe("V3.2.1 workspace shell", () => {
       openAllSockets();
       expect(screen.getByRole("button", { name: "批准执行" })).toBeVisible();
     });
+  });
+
+  it("shows the reconnect banner on transport loss and clears it after resubscription", async () => {
+    authorize();
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    await waitFor(() => {
+      openAllSockets();
+      expect(
+        MockWebSocket.instances.some((socket) =>
+          socket.subscriptions().some((item) => item.topic === "agent"),
+        ),
+      ).toBe(true);
+    });
+    const sockets = MockWebSocket.instances.filter((socket) =>
+      socket.subscriptions().some((item) => item.topic === "agent"),
+    );
+    const socket = sockets[0];
+    if (!socket) throw new Error("missing agent socket");
+    act(() => {
+      socket.serverClose(1006);
+    });
+    expect(await screen.findByTestId("reconnect-banner")).toHaveTextContent(
+      "连接已断开，正在同步最新进度…",
+    );
+    await waitFor(() => expect(useTimelineStore.getState().connection).toBe("reconnecting"));
+
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    await waitFor(() => expect(MockWebSocket.instances.length).toBeGreaterThan(1));
+    const next = MockWebSocket.instances.at(-1);
+    if (!next) throw new Error("missing retry socket");
+    act(() => {
+      next.serverOpen();
+      next.serverMessage({ kind: "subscribed", currentSequence: 0 });
+    });
+    await waitFor(() => expect(screen.queryByTestId("reconnect-banner")).toBeNull());
+    expect(useTimelineStore.getState().connection).toBe("connected");
   });
 });

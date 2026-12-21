@@ -1,7 +1,7 @@
 import type { InputQuestion, QuestionItem } from "@larness/shared";
 import { Button, cn, ErrorMessage } from "@larness/ui";
 import { CircleHelp } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { operationError } from "@/lib/api";
 import { pendingInputRequests } from "@/lib/pendingInputRequests";
 import { useTimelineStore } from "@/stores/timelineStore";
@@ -35,7 +35,6 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
   const [confirmSkip, setConfirmSkip] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
-  const titleId = useId();
   const expired = now >= item.expiresAt;
   const question = item.questions[active];
 
@@ -186,25 +185,23 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
 
   return (
     <section
-      aria-labelledby={titleId}
+      aria-label="需要你的选择"
       onKeyDown={keyDown}
-      className="mb-2 max-h-[min(52dvh,460px)] overflow-y-auto rounded-xl border border-accent/25 bg-surface p-2.5 text-[12px] shadow-[var(--shadow-card)]"
+      className="ws321-pending-card is-question"
     >
-      <div className="flex items-center gap-2 font-medium text-ink">
-        <CircleHelp size={14} className="text-accent" />
-        <span id={titleId}>需要你的选择</span>
+      <div className="ws321-pending-kicker">
+        <CircleHelp size={15} aria-hidden="true" />
+        <span>需要你回答</span>
         {total > 1 ? (
-          <span className="text-[11px] text-ink-3">
+          <span className="ws321-pending-step">
             {active + 1}/{total}
           </span>
         ) : null}
-        <span className="ml-auto text-[11px] tabular-nums text-ink-3">
-          {expired ? "已超时" : `${remainingSeconds}s`}
-        </span>
+        <span className="ws321-pending-timer">{expired ? "已超时" : `${remainingSeconds}s`}</span>
       </div>
 
       {total > 1 ? (
-        <div role="tablist" aria-label="问题" className="mt-1.5 flex flex-wrap gap-1">
+        <div role="tablist" aria-label="问题" className="ws321-pending-tabs">
           {item.questions.map((entry, index) => (
             <button
               key={entry.index}
@@ -213,10 +210,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
               aria-selected={index === active}
               title={entry.header}
               onClick={() => goTo(index)}
-              className={cn(
-                "max-w-[9rem] truncate rounded-md px-2 py-0.5 text-[11px] transition-colors",
-                index === active ? "bg-accent-soft text-ink" : "text-ink-3 hover:text-ink",
-              )}
+              className={cn("ws321-pending-tab", index === active && "is-active")}
             >
               {entry.header}
             </button>
@@ -224,11 +218,9 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
         </div>
       ) : null}
 
-      <p className="mt-2 whitespace-pre-wrap break-words text-[12px] leading-5 text-ink">
-        {question.question}
-      </p>
+      <p className="ws321-pending-title">{question.question}</p>
 
-      <fieldset aria-label={question.header} className="m-0 mt-1.5 min-w-0 space-y-1 border-0 p-0">
+      <fieldset aria-label={question.header} className="ws321-pending-options">
         {(question.options ?? []).map((option, index) => {
           const checked = (selected[active] ?? []).includes(option.label);
           return (
@@ -241,29 +233,17 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
                 choose(question, active, option.label);
               }}
               className={cn(
-                "flex w-full items-start gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors",
-                checked
-                  ? "border-accent/50 bg-accent-soft text-ink"
-                  : "border-line bg-surface-2 text-ink-2 hover:border-accent/30",
-                highlight === index && !checked && "border-accent/30",
+                "ws321-q-option",
+                question.multiple === true && "is-multiple",
+                checked && "is-selected",
+                highlight === index && !checked && "is-highlighted",
               )}
             >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "mt-[3px] flex h-3 w-3 shrink-0 items-center justify-center border text-[8px]",
-                  question.multiple === true ? "rounded-[3px]" : "rounded-full",
-                  checked ? "border-accent bg-accent text-canvas" : "border-ink-3",
-                )}
-              >
-                {checked ? "✓" : ""}
-              </span>
-              <span className="min-w-0">
-                <span className="block break-words">{option.label}</span>
+              <span aria-hidden="true" className="ws321-q-radio" />
+              <span className="min-w-0 flex-1">
+                <span className="ws321-q-option-label">{option.label}</span>
                 {option.description ? (
-                  <span className="mt-0.5 block break-words text-[11px] text-ink-3">
-                    {option.description}
-                  </span>
+                  <span className="ws321-q-option-hint">{option.description}</span>
                 ) : null}
               </span>
             </button>
@@ -275,23 +255,13 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
           aria-pressed={otherActive[active] === true}
           onClick={() => chooseOther(question, active)}
           className={cn(
-            "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left transition-colors",
-            otherActive[active] === true
-              ? "border-accent/50 bg-accent-soft text-ink"
-              : "border-line bg-surface-2 text-ink-2 hover:border-accent/30",
+            "ws321-q-option",
+            question.multiple === true && "is-multiple",
+            otherActive[active] === true && "is-selected",
           )}
         >
-          <span
-            aria-hidden="true"
-            className={cn(
-              "flex h-3 w-3 shrink-0 items-center justify-center border text-[8px]",
-              question.multiple === true ? "rounded-[3px]" : "rounded-full",
-              otherActive[active] === true ? "border-accent bg-accent text-canvas" : "border-ink-3",
-            )}
-          >
-            {otherActive[active] === true ? "✓" : ""}
-          </span>
-          其他
+          <span aria-hidden="true" className="ws321-q-radio" />
+          <span className="ws321-q-option-label">其他</span>
         </button>
 
         {(otherActive[active] === true || (question.options ?? []).length === 0) && (
@@ -306,25 +276,25 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
               setOthers((current) => ({ ...current, [active]: value }));
               setOtherActive((current) => ({ ...current, [active]: true }));
             }}
-            className="w-full resize-y rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-[12px] text-ink placeholder:text-ink-3"
+            className="ws321-pending-other-input"
           />
         )}
       </fieldset>
 
       {expired ? (
-        <p role="status" className="mt-1.5 text-ink-3">
+        <p role="status" className="ws321-pending-status">
           已超时，Agent 将继续。
         </p>
       ) : null}
 
       <ErrorMessage message={error} onDismiss={() => setError(null)} />
 
-      <div className="mt-2 flex items-center gap-2">
+      <div className="ws321-pending-actions">
         <button
           type="button"
           disabled={busy || expired}
           onClick={() => void skip()}
-          className="rounded-md px-2 py-1 text-[11px] text-ink-3 transition-colors hover:text-ink disabled:opacity-40"
+          className="ws321-pending-skip"
         >
           {confirmSkip ? "确认跳过" : "跳过"}
         </button>
@@ -332,7 +302,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
           <button
             type="button"
             onClick={() => setConfirmSkip(false)}
-            className="rounded-md px-1 py-1 text-[11px] text-ink-3 hover:text-ink"
+            className="ws321-pending-skip"
           >
             取消
           </button>
@@ -343,12 +313,18 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
             type="button"
             disabled={busy || expired}
             onClick={() => goTo(active - 1)}
-            className="rounded-md border border-line px-2 py-1 text-[11px] text-ink-2 transition-colors hover:text-ink disabled:opacity-40"
+            className="ws321-pending-secondary"
           >
             上一个
           </button>
         ) : null}
-        <Button variant="primary" size="sm" disabled={busy || expired} onClick={primary}>
+        <Button
+          appearance="v321"
+          variant="primary"
+          size="sm"
+          disabled={busy || expired}
+          onClick={primary}
+        >
           {busy ? "提交中…" : last ? "提交" : "下一个"}
         </Button>
       </div>

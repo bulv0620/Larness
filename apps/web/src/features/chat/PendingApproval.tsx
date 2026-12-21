@@ -65,23 +65,19 @@ function ApprovalPanel({
     }
   };
   return (
-    <section
-      aria-label="待处理审批"
-      className="mb-2 max-h-[min(42dvh,360px)] overflow-y-auto rounded-xl border border-warning/25 bg-surface p-2.5 shadow-[var(--shadow-card)] text-[12px]"
-    >
-      <div className="flex items-center gap-2 font-medium text-ink">
-        <ShieldCheck size={14} className="text-warning" />
+    <section aria-label="待处理审批" className="ws321-pending-card is-approval">
+      <div className="ws321-pending-kicker is-warning">
+        <ShieldCheck size={15} aria-hidden="true" />
         <span>需要批准</span>
         {total > 1 ? (
-          <div className="ml-auto flex items-center gap-1 text-ink-3">
+          <div className="ws321-pending-nav">
             <button
               type="button"
               aria-label="上一项审批"
               disabled={busy || index === 0}
               onClick={() => navigate(-1)}
-              className="rounded p-1 disabled:opacity-30"
             >
-              <ChevronLeft size={14} />
+              <ChevronLeft size={15} aria-hidden="true" />
             </button>
             <span>
               {index + 1}/{total}
@@ -91,25 +87,22 @@ function ApprovalPanel({
               aria-label="下一项审批"
               disabled={busy || index === total - 1}
               onClick={() => navigate(1)}
-              className="rounded p-1 disabled:opacity-30"
             >
-              <ChevronRight size={14} />
+              <ChevronRight size={15} aria-hidden="true" />
             </button>
           </div>
         ) : null}
       </div>
-      <pre className="mt-1.5 max-h-16 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-2 px-2 py-1.5 font-mono text-[12px] text-ink">
-        {item.summary ?? item.impact ?? "请求执行操作"}
-      </pre>
+      <pre className="ws321-approval-command">{item.summary ?? item.impact ?? "请求执行操作"}</pre>
       {expired ? (
-        <p role="status" className="mt-1.5 text-ink-3">
+        <p role="status" className="ws321-pending-status">
           审批已过期，等待任务更新。
         </p>
       ) : null}
       <ErrorMessage message={error} onDismiss={() => setError(null)} />
-      <div className="mt-1.5 flex items-start gap-3">
-        <details className="min-w-0 flex-1 pt-1 text-[11px] text-ink-3">
-          <summary className="cursor-pointer">查看操作详情</summary>
+      <div className="ws321-approval-foot">
+        <details className="ws321-approval-details">
+          <summary>查看操作详情</summary>
           <div className="mt-1.5 space-y-1 whitespace-pre-wrap break-words">
             <div>
               {data.projects.find((project) => project.id === projectId)?.name ?? "默认工作区"} ·{" "}
@@ -124,8 +117,9 @@ function ApprovalPanel({
             </pre>
           </div>
         </details>
-        <div className="flex shrink-0 gap-1.5">
+        <div className="ws321-pending-actions">
           <Button
+            appearance="v321"
             variant="primary"
             size="sm"
             aria-label={item.toolName ? "批准执行" : "批准部署"}
@@ -135,7 +129,8 @@ function ApprovalPanel({
             {busy ? "提交中…" : "批准本次"}
           </Button>
           <Button
-            variant="secondary"
+            appearance="v321"
+            variant="ghost"
             size="sm"
             disabled={busy || expired}
             onClick={() => void decide("reject")}

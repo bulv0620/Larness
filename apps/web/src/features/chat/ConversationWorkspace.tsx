@@ -8,7 +8,7 @@ import {
   IconButton,
 } from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Menu, MoreHorizontal, PanelRight } from "lucide-react";
+import { AlertTriangle, Menu, MoreHorizontal, PanelRight } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ResourceDock } from "@/components/windows/ResourceDock";
 import { operationError } from "@/lib/api";
@@ -23,6 +23,7 @@ import { useNavigationStore } from "@/stores/navigationStore";
 import { selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
 import { Composer } from "./Composer";
 import { ConversationDropOverlay } from "./ConversationDropOverlay";
+import { conversationDurationLabel, conversationStatus } from "./conversationStatus";
 import { PendingApproval } from "./PendingApproval";
 import { PendingQuestion } from "./PendingQuestion";
 import { ProjectControl } from "./ProjectControl";
@@ -34,8 +35,7 @@ const EMPTY_TIMELINE_ITEMS: import("@larness/shared").TimelineItem[] = [];
 
 export function ConversationWorkspace() {
   const { data } = useSnapshot();
-  const { sessionId, resourceCollapsed, toggleResource, setMobileSidebar } =
-    useNavigationStore();
+  const { sessionId, resourceCollapsed, toggleResource, setMobileSidebar } = useNavigationStore();
   const extra = useLocalSessionsStore((state) => state.extra);
   const client = useQueryClient();
   const [renameOpen, setRenameOpen] = useState(false);
@@ -52,20 +52,16 @@ export function ConversationWorkspace() {
   const turnPhase = useTimelineStore((state) =>
     state.sessionId === sessionId ? state.turn.phase : "idle",
   );
+  const connection = useTimelineStore((state) =>
+    state.sessionId === sessionId ? state.connection : "connected",
+  );
+  const retryConnection = useTimelineStore((state) => state.retryConnection);
   const pendingCount =
     pendingApprovals(timelineItems).length + pendingInputRequests(timelineItems).length;
-  const statusText =
-    turnPhase === "waiting_input"
-      ? "等待回答"
-      : turnPhase === "waiting_approval"
-        ? "等待批准"
-        : turnPhase === "cancelling"
-          ? "正在停止"
-          : turnPhase !== "idle"
-            ? "运行中"
-            : "空闲";
-  const statusLive =
-    turnPhase !== "idle" && turnPhase !== "waiting_input" && turnPhase !== "waiting_approval";
+  const status = conversationStatus(timelineItems, turnPhase, connection);
+  const durationLabel = conversationDurationLabel(timelineItems);
+  const statusText = `${status.text}${durationLabel ? ` · ${durationLabel}` : ""}`;
+  const reconnecting = connection === "reconnecting";
   const composerRef = useRef<HTMLDivElement>(null);
   const departure = useRef<{ sessionId: string; top: number } | null>(null);
   const movement = useRef<Animation | null>(null);
@@ -137,7 +133,10 @@ export function ConversationWorkspace() {
 
   return (
     <main
-      className="ws321-conv relative flex min-h-0 min-w-0 flex-1 flex-col"
+      className={cn(
+        "ws321-conv relative flex min-h-0 min-w-0 flex-1 flex-col",
+        reconnecting && "has-reconnect",
+      )}
       data-conversation-surface
       {...fileDrop.handlers}
     >
@@ -146,14 +145,7 @@ export function ConversationWorkspace() {
           <div className="ws321-conv-title">
             <h1>{session?.title ?? "新会话"}</h1>
             <p className="ws321-conv-status">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "ws321-status-dot",
-                  statusLive && "is-live",
-                  turnPhase === "waiting_approval" && "is-warn",
-                )}
-              />
+              <span aria-hidden="true" className="ws321-status-dot" data-tone={status.tone} />
               <span>Larness · {statusText}</span>
             </p>
           </div>
@@ -200,14 +192,7 @@ export function ConversationWorkspace() {
             <h1>{centered ? "新对话" : (session?.title ?? "新对话")}</h1>
             {centered ? null : (
               <p className="ws321-mtopbar-status">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "ws321-status-dot",
-                    statusLive && "is-live",
-                    turnPhase === "waiting_approval" && "is-warn",
-                  )}
-                />
+                <span aria-hidden="true" className="ws321-status-dot" data-tone={status.tone} />
                 <span>Larness · {statusText}</span>
               </p>
             )}
@@ -229,6 +214,15 @@ export function ConversationWorkspace() {
         </div>
       </header>
 
+      {reconnecting ? (
+        <div className="ws321-reconnect-banner" role="status" data-testid="reconnect-banner">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>连接已断开，正在同步最新进度…</span>
+          <button type="button" onClick={() => retryConnection()}>
+            重试
+          </button>
+        </div>
+      ) : null}
       {centered ? null : <Timeline />}
       <RenameSessionDialog
         session={session ? { id: session.id, title: session.title } : null}

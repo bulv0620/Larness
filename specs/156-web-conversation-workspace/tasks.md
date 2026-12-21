@@ -12,7 +12,7 @@
 | CONV-2 | 工作区外壳、持久侧栏与移动抽屉（Review A） | CONV-1 | `done` |
 | CONV-3 | 新会话布局与 Composer（Review B） | CONV-2 | `done` |
 | CONV-4 | 时间线、执行过程、成果与结算（Review C） | CONV-3 | `done` |
-| CONV-5 | 待处理问答/审批、会话状态与断线（Review D） | CONV-4 | `todo` |
+| CONV-5 | 待处理问答/审批、会话状态与断线（Review D） | CONV-4 | `done` |
 | CONV-6 | 旧入口/选择器清理、E2E 更新与真实业务闭环 | CONV-5 | `todo` |
 | CONV-7 | 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E） | CONV-6 | `todo` |
 
@@ -69,7 +69,7 @@
 
 ### CONV-5 待处理问答/审批、会话状态与断线（Review D）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-21）
 - 依赖：CONV-4
 - 目标：PendingQuestion/PendingApproval V3.2.1 卡片与交互；会话头/移动顶栏真实状态；待处理定位/计数；timelineStore 客户端连接状态 + 重连 banner/重试；Review D 实拍修正。
 - 交付物：`PendingApproval`/`PendingQuestion`/`ConversationHeader`/状态辅助/`timelineStore` 连接状态/顶栏组件/测试；review-d 记录。
@@ -77,6 +77,8 @@
 - 测试：Conversation/PendingQuestion/WorkspaceRuntime/timeline store/command tests；Mock/Auth commands/m1 流程；Review D 截图。
 - 回滚：单提交 revert 恢复旧卡片/状态逻辑；connection 状态不持久化。
 - 提交边界：`feat(web): migrate pending interactions and conversation status (CONV-5)`。
+
+**CONV-5 执行记录（2026-12-21）**：`PendingApproval`/`PendingQuestion` 改为 V3.2.1 待处理卡片（kicker/命令块/选项列表/其他输入/主次操作/过期与失败），保持全部可访问名称、键盘、跳过确认、多问题与过期语义；新增 `conversationStatus`（pending 优先、真实 phase/outcome/时长、等待回答/批准/运行中/失败/已停止/已完成/同步中）；`timelineStore` 增加非持久化 `connection` 与 `retryConnection`，ConversationWorkspace 在重连时显示 banner/重试并恢复；Review D 实拍审批/问答并修正 mock 空闲误示；新增状态/重连测试。验证 Web 124 文件 822 项通过、typecheck 通过。未改服务端/契约/依赖/冻结原型。
 
 ### CONV-6 旧入口/选择器清理、E2E 更新与真实业务闭环
 

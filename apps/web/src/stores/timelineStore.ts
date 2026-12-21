@@ -127,6 +127,8 @@ function isAuthCloseReason(reason: string): boolean {
   return /unauthenticated|authorization|session|revoked|expired|device/i.test(reason);
 }
 
+export type TimelineConnection = "connected" | "reconnecting";
+
 export type TurnPhase =
   | "idle"
   | "pending"
@@ -227,6 +229,7 @@ interface TimelineState {
   sessionId: string;
   items: TimelineItem[];
   loading: boolean;
+  connection: TimelineConnection;
   turn: TurnState;
   contextTokens: number;
   contextNotice: { degraded: boolean; createdAt: number } | null;
@@ -237,6 +240,7 @@ interface TimelineState {
   load: (sessionId: string) => Promise<void>;
   disconnect: () => void;
   syncEvents: () => Promise<void>;
+  retryConnection: () => void;
   send: (
     text: string,
     selection?: ModelSelection,
@@ -460,6 +464,7 @@ function connectSocket(sessionId: string): void {
     const value = message as Record<string, unknown>;
 
     if (value.kind === "subscribed") {
+      useTimelineStore.setState({ connection: "connected" });
       const sequence = typeof value.currentSequence === "number" ? value.currentSequence : 0;
       if (sequence > useTimelineStore.getState().lastSeq) {
         void useTimelineStore.getState().syncEvents();
@@ -491,6 +496,7 @@ function connectSocket(sessionId: string): void {
       return;
     }
 
+    useTimelineStore.setState({ connection: "reconnecting" });
     reconnectTimer = window.setTimeout(() => {
       if (socketSessionId === sessionId) connectSocket(sessionId);
     }, 1_000);
@@ -503,6 +509,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
   sessionId: "",
   items: [],
   loading: false,
+  connection: "connected",
   turn: IDLE_TURN,
   contextTokens: 0,
   contextNotice: null,
@@ -520,6 +527,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       sessionId,
       items: [],
       loading: Boolean(sessionId),
+      connection: "connected",
       turn: IDLE_TURN,
       contextTokens: 0,
       contextNotice: null,
@@ -606,6 +614,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     // overwrite state after the view/session was released.
     loadToken += 1;
     closeSocket();
+    set({ connection: "connected" });
   },
 
   syncEvents: async () => {
@@ -631,6 +640,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
         }
       } while (syncQueued && get().sessionId === sessionId);
       syncRetryAttempts = 0;
+      if (get().sessionId === sessionId) set({ connection: "connected" });
     } catch (error) {
       if (get().sessionId !== sessionId) return;
 
@@ -661,6 +671,22 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
         void get().syncEvents();
       }
     }
+  },
+
+  retryConnection: () => {
+    if (USE_MOCKS) return;
+    const sessionId = get().sessionId;
+    if (!sessionId || sessionId.startsWith("draft_")) return;
+    set({ connection: "reconnecting" });
+    if (
+      !socket ||
+      socket.readyState === WebSocket.CLOSED ||
+      socket.readyState === WebSocket.CLOSING
+    ) {
+      connectSocket(sessionId);
+      return;
+    }
+    void get().syncEvents();
   },
 
   send: async (
