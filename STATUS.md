@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 工程与自检完成，整体状态 **`review`**，等待独立审查验收，不自行正式收口。已完成工作区外壳/侧栏/抽屉、新会话与 Composer、时间线/成果、待处理/状态/断线、E2E 更新与真实闭环、117 状态视觉全矩阵/阶段 2 回归/回退演练与验收材料。见 [验收](specs/156-web-conversation-workspace/acceptance.md) 与 [任务](specs/156-web-conversation-workspace/tasks.md)。
+- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次独立验收 P1/P2/P3 纠偏已完成（CONV-R1～R3 `done`：布局/短视口/连接恢复/错误脱敏/抽屉历史/触控安全区/问答键盘/本地附件预览/中文状态；完整视觉门禁 143 状态、7 组原型、8 项阶段 2 基线、决策感知审批夹具与真实纠正 E2E；Review F 与验收 §9）。等待人类/独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4。见 [验收](specs/156-web-conversation-workspace/acceptance.md) 与 [Review F](specs/156-web-conversation-workspace/review-f.md)。
 
 ## 已就绪
 

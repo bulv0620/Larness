@@ -15,6 +15,9 @@
 | CONV-5 | 待处理问答/审批、会话状态与断线（Review D） | CONV-4 | `done` |
 | CONV-6 | 旧入口/选择器清理、E2E 更新与真实业务闭环 | CONV-5 | `done` |
 | CONV-7 | 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E） | CONV-6 | `review` |
+| CONV-R1 | 独立验收纠偏：P1/P2/P3 行为、布局与回归测试 | CONV-7 | `done` |
+| CONV-R2 | 完整视觉门禁、矩阵/夹具/基线与真实验收扩展（P2-04） | CONV-R1 | `done` |
+| CONV-R3 | 纠偏验收记录、Review F 与状态同步 | CONV-R2 | `done` |
 
 ## 任务卡
 
@@ -104,3 +107,33 @@
 - 提交边界：`test(web): complete phase 3 conversation workspace acceptance (CONV-7)`；最终状态保持 `review`。
 
 **CONV-7 执行记录（2026-12-21，工程完成；状态 `review` 待独立审查）**：新增 `scripts/visual-stage3.mjs`（production build + 隔离真实 `e2e-server`/虚拟认证器、固定环境、双 SHA-256、DOM 几何断言、84 项 alpha 合成对比度、6 组冻结原型并排、8 个阶段 2 像素回归样本、秘密扫描、`--only/--list/--skip-build/--scan-only`）。最终采集 117 状态：9 视口×浅深×新会话/对话 36、对话状态 28（审批/问答/停止/失败/长文本/展开过程/断线）、抽屉 6、菜单 12、拖放 2、系统主题 6、横屏/短视口/200% 等效/安全区/图标轨 23、回归 8；117/117 两次哈希一致、0 几何失败、84/84 对比度、8/8 回归 0 像素差、0 秘密命中。Review E 实看并修正 5 项产品/交互：新会话居中垂直位置对齐原型（桌面 325 vs 324、移动 272 vs 269）、抽屉关闭按钮 44px、reduced-motion 过程 shimmer 黑条（background-clip/降级）、320px Composer 工具栏重叠（模型收缩省略/窄屏隐藏策略文字与箭头 + 几何断言）、侧栏拖拽宽度过渡拖慢（移除 transition）；并稳定采集（资源图标解码/等待、失败夹具 3 步错误）。门禁：`pnpm check`、`pnpm build`、Mock E2E 28/28、Auth E2E 38/38、Prod E2E 38/38（最终重跑记录 37/38 + 两处既有偶发单跑通过，详见 acceptance）；未改服务端逻辑/契约/依赖/冻结原型；未 push/合并/发布。回退演练在隔离 worktree 逆序 revert CONV-7→CONV-2，最终树等于 CONV-1 `938012be`。
+
+## 独立验收后的纠偏任务（2026-12-21）
+
+> 独立验收（`.artifacts/reports/156/independent-1797851327/review.md`，不提交）结论不通过，无 P0，存在 P1-01～03、P2-01～09（含 P2-04A-D/P2-05/P2-06）与 P3 两项。以下纠偏任务将全部发现修正并补回归；CONV-7 本身继续保持 `review`，等待人类/独立复验，不自行收口。
+
+### CONV-R1 独立验收纠偏：P1/P2/P3 行为、布局与回归测试
+
+- 状态：`done`（2026-12-21）
+- 依赖：CONV-7 独立验收结论
+- 范围：P1-01 Composer 长项目/模型可达；P1-02 短视口待处理/停止可达；P1-03 WS 订阅/补拉/代次恢复；P2-01 安全错误映射与加载失败重试；P2-02 抽屉历史/焦点/响应式释放；P2-03 44px 触控与安全区；P2-05 PendingQuestion 键盘焦点同步；P2-06 本地附件预览/禁用提示；P3-01 移动草稿会话菜单隐藏；P3-02 中文过程状态。
+- 交付：`apps/web/src/**` 相关组件/store/样式/API 映射修正；新增/扩展 `stableErrors.test`、`timelineConnection.test`、`SessionLoadError.test`、`AttachmentPreview.test`、`AttachmentTray.test`、`PendingQuestion.test`、`Composer.continuity.test`、`SendLifecycle.test`、`WorkspaceShell.test` 等；更新互斥中文状态选择器。
+- 验证：目标单测通过；全量 Web/Agent/Server 由最终 `pnpm check` 记录于 acceptance §9；保持既有有效断言与阈值，不放宽视觉/安全标准。
+- 回滚：单提交 revert 恢复阶段 3 独立验收前代码；不改服务端/契约/依赖/冻结原型。
+
+### CONV-R2 完整视觉门禁、矩阵/夹具/基线与真实验收扩展（P2-04A-D）
+
+- 状态：`done`（2026-12-21）
+- 依赖：CONV-R1
+- 范围：P2-04A 完整模式预期状态集合/原型 7 对/阶段 2 回归 8 项与基线哈希完整性、缺失时失败与重建说明、局部模式明确部分结果、输出忽略检查；P2-04B 扩展矩阵与真实互动（长项目/长模型、短视口、断线问答、加载失败、无模型、断点、附件托盘/预览、问答其他/跳过确认、64px 轨道原型对照）；P2-04C 拒绝审批真实回复与文件未改、question multi 夹具；P2-04D A6 刷新/内存草稿口径澄清（无本地存储）。
+- 交付：`scripts/visual-stage3.mjs`、`scripts/visual-stage3-gate.mjs`、`scripts/visual-stage3-gate.test.mjs`、`specs/156-web-conversation-workspace/baselines/stage2-155/`（8 张精选阶段 2 回归 + manifest/README）、`baselines/stage3-expected-states.json`、`scripts/e2e-server.ts`、`e2e-auth/phase3-corrective.spec.ts`。
+- 验证：完整视觉 143 状态双哈希稳定、0 几何失败、84/84 对比度、7/7 原型并排、8/8 阶段 2 回归零像素差、0 秘密命中；gate 负例单测；`--only` 部分运行在 `.artifacts/visual/156/partial` 标记 `partial-*`；`--scan-only` 0 命中；正确/拒绝审批真实 E2E。
+- 回滚：独立 revert 恢复 117 状态门禁/旧夹具；不改冻结原型/既有历史证据。
+
+### CONV-R3 纠偏验收记录、Review F 与状态同步
+
+- 状态：`done`（2026-12-21）
+- 依赖：CONV-R2
+- 范围：更新 `spec.md`（A6 硬刷新澄清）、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`、新增 `review-f.md`；同步 `STATUS.md`、`specs/ROADMAP.md`、`specs/README.md`。
+- 验证：`git diff --check`、`pnpm check:artifacts`、`git status` 核对；确认 CONV-7 与阶段 3 保持 `review`，无 push/merge/release/version bump/phase 4。
+- 提交边界：`docs(web): record phase 3 corrective acceptance and keep review (CONV-R3)`。

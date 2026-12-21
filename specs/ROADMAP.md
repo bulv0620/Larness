@@ -1548,7 +1548,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](156-web-conversation-workspace/spec.md) · [计划](156-web-conversation-workspace/plan.md) · [任务卡](156-web-conversation-workspace/tasks.md) · [功能审计](156-web-conversation-workspace/feature-inventory.md) · [视觉验收](156-web-conversation-workspace/visual-acceptance.md) · [验收](156-web-conversation-workspace/acceptance.md)
 
-2026-12-21 阶段 2 正式收口后，按总方案 §5 第 3 行启动阶段 3：统一工作区外壳/侧栏/移动抽屉、新会话与 Composer、真实事件时间线、成果/结算、提问/审批与断线状态；保留阶段 0–2 连续性、认证/权限/资源生命周期与业务功能。工程实现与自检已完成（CONV-1～CONV-6 done，CONV-7 保持 `review`），等待独立审查整体验收，不自行收口。
+2026-12-21 阶段 2 正式收口后，按总方案 §5 第 3 行启动阶段 3：统一工作区外壳/侧栏/移动抽屉、新会话与 Composer、真实事件时间线、成果/结算、提问/审批与断线状态；保留阶段 0–2 连续性、认证/权限/资源生命周期与业务功能。工程实现与自检已完成（CONV-1～CONV-6 done，CONV-7 保持 `review`）；首次独立验收不通过后的全部 P1/P2/P3 纠偏已完成（CONV-R1～R3 done，见 [Review F](156-web-conversation-workspace/review-f.md)），等待复验决定，不自行收口。
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1559,3 +1559,6 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | CONV-5 | [待处理问答/审批、会话状态与断线（Review D）](156-web-conversation-workspace/tasks.md#conv-5-待处理问答审批会话状态与断线review-d) | CONV-4 | `done` |
 | CONV-6 | [旧入口/选择器清理、E2E 更新与真实业务闭环](156-web-conversation-workspace/tasks.md#conv-6-旧入口选择器清理e2e-更新与真实业务闭环) | CONV-5 | `done` |
 | CONV-7 | [视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E）](156-web-conversation-workspace/tasks.md#conv-7-视觉全矩阵前序回归门禁回退演练与验收材料review-e) | CONV-6 | `review` |
+| CONV-R1 | 独立验收纠偏：P1/P2/P3 行为、布局与回归测试 | CONV-7 | `done` |
+| CONV-R2 | 完整视觉门禁、矩阵/夹具/基线与真实验收扩展（P2-04） | CONV-R1 | `done` |
+| CONV-R3 | 纠偏验收记录、Review F 与状态同步 | CONV-R2 | `done` |

@@ -1,6 +1,6 @@
 # 156 验收记录 · Web 重构阶段 3（对话工作区）
 
-> 状态：**`review`**（工程实现与自检完成，等待独立审查整体验收；不自行正式收口）。
+> 状态：**`review`**（工程实现与自检完成，等待独立审查整体验收；首次独立验收后的 P1/P2/P3 纠偏已完成，见 §9 与 [Review F](review-f.md)；不自行正式收口）。
 > 分支 `refactor/web-ui`，基线 `7aa15527`。记录任务进度、验证命令/结果、视觉 Review 修正、前序回归、回退演练、未验证项与验收材料索引。
 
 ## 1. 进度
@@ -12,6 +12,7 @@
 - CONV-5：`done`（2026-12-21，待处理审批/问答卡片、真实状态、断线重连 banner/重试；Review D 实拍；Web 124 文件 822 项通过）。
 - CONV-6：`done`（2026-12-21，旧入口/选择器清理、TopBar 删除、Toast 安全区偏移、新增真实 Server 阶段 3 闭环；`pnpm check`、`pnpm build`、Mock 28/28、Auth 38/38、Prod 38/38 通过）。
 - CONV-7：`review`（2026-12-21，视觉全矩阵/前序回归/Review E/全量门禁/回退演练完成；工程自检通过，等待独立审查整体验收）。
+- CONV-R1～R3：`done`（2026-12-21，独立验收全部 P1/P2/P3 纠偏、视觉门禁/矩阵/夹具/基线扩展、Review F 与状态同步；阶段 3/CONV-7 仍保持 `review`，见 §9）。
 
 ## 2. 环境与门禁
 
@@ -63,6 +64,42 @@
 ## 8. 验收材料路径
 
 - 规格：[spec.md](spec.md) · 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 功能审计：[feature-inventory.md](feature-inventory.md) · 视觉方案：[visual-acceptance.md](visual-acceptance.md)
-- Review 记录：[review-a.md](review-a.md) · [review-b.md](review-b.md) · [review-c.md](review-c.md) · [review-d.md](review-d.md) · [review-e.md](review-e.md)
+- Review 记录：[review-a.md](review-a.md) · [review-b.md](review-b.md) · [review-c.md](review-c.md) · [review-d.md](review-d.md) · [review-e.md](review-e.md) · [review-f.md](review-f.md)
 - 视觉脚本：[scripts/visual-stage3.mjs](../../scripts/visual-stage3.mjs)；本地证据：`.artifacts/visual/156/`（不提交）
-- 真实业务流程：[e2e-auth/conversation-workspace.spec.ts](../../e2e-auth/conversation-workspace.spec.ts)；E2E 夹具：[scripts/e2e-server.ts](../../scripts/e2e-server.ts)
+- 真实业务流程：[e2e-auth/conversation-workspace.spec.ts](../../e2e-auth/conversation-workspace.spec.ts) · [e2e-auth/phase3-corrective.spec.ts](../../e2e-auth/phase3-corrective.spec.ts)；E2E 夹具：[scripts/e2e-server.ts](../../scripts/e2e-server.ts)
+- 纠偏视觉门禁：[scripts/visual-stage3-gate.mjs](../../scripts/visual-stage3-gate.mjs) · [stage3-expected-states.json](baselines/stage3-expected-states.json) · [stage2-155 基线](baselines/stage2-155/README.md)
+
+
+## 9. 独立验收纠偏验收（2026-12-21）
+
+首次独立验收（`.artifacts/reports/156/independent-1797851327/review.md`，本地证据不改动）结论不通过，无 P0，列出 P1-01～03、P2-01～09（含 P2-04A-D/P2-05/P2-06）与 P3 两项。已按 [Review F](review-f.md) 全部修正并补回归，CONV-7 与阶段 3 保持 `review`，等待人类/独立复验。
+
+### 9.1 纠偏任务与提交
+
+- CONV-R1：P1/P2/P3 行为、布局、状态与单元回归修复（P1-01～03、P2-01～03/05/06、P3-01/02；P2-04D 文档口径见 R3）。
+- CONV-R2：完整视觉门禁、143 状态矩阵、7 组原型/8 项阶段 2 基线哈希、决策感知审批与 `question multi` 夹具、真实纠偏 E2E（P2-04A-D）。
+- CONV-R3：Review F、spec/plan/tasks/feature-inventory/visual-acceptance/acceptance/状态同步；保持阶段 3 `review`。
+
+### 9.2 最终门禁（纠偏后候选）
+
+- `pnpm check`：退出 0（check:artifacts + biome ci 无 error + typecheck；Web 128 文件/854 项、Agent 8 文件/80 项+1 跳过、Server 229 文件/1383 项+15 跳过）。
+- `pnpm build`：退出 0（server 四入口 + web production；保留包体积提示）。
+- `pnpm test:e2e`（Mock Chromium）：28/28 通过（16.2s）。
+- `pnpm test:e2e:auth`（真实 Server + Vite dev，含新增 `phase3-corrective.spec.ts` 9 项）：47/47 通过（约 8m，隔离端口 3500/3501）。
+- `pnpm test:e2e:prod`（真实 Server + production build，含新增 9 项）：47/47 通过（隔离端口 3640，4.3m）。首次全量曾复现既有偶发 `files.spec.ts:17`（line 115 目录滚动 `scrollTop` 时序），该用例单跑 1/1 通过；随后干净全量重跑 47/47 通过（与 §2 已登记的既有间歇项一致）。
+- `node scripts/visual-stage3.mjs`（完整模式，默认端口 3220，production build）：143 状态、两次 SHA-256 全部一致（143/143 stable）、0 几何失败、84/84 对比度、7/7 冻结原型并排（含 64px 轨道同态）、8/8 阶段 2 回归零像素差、秘密扫描 0 命中，结论 `passed`；预期状态集合 `baselines/stage3-expected-states.json`（count=143）与 `baselines/stage2-155/` 哈希清单均匹配。
+- `node --test scripts/visual-stage3-gate.test.mjs`：4/4 通过（缺失/重复/非法/多余状态、预期 manifest、基线缺失/哈希变化、partial 结论）。
+- `node scripts/visual-stage3.mjs --scan-only`：文本 6 个文件 + PNG 159 张元数据，0 命中。
+- 局部模式（`--only long-project-768x1024-light`）：写入 `.artifacts/visual/156/partial/`，结论 `partial-pass`，明确不是完整验收；产物与完整证据分离。
+- `pnpm check:artifacts`、`git diff --check`：通过；暂存后核对 `git diff --cached` 无产物/秘密/无关文件。
+- 真实纠偏 E2E 覆盖：P1-01 长项目/长模型/真实发送；P1-02 320×320/390×420/844×390 待处理/停止/历史；P1-03 卡订阅/已连接未订阅 socket/补拉失败/另一客户端推进/重试恢复且事件恰好一次；P2-01 加载失败脱敏/重试保留输入；P2-02 抽屉历史/焦点/设置返回/响应式释放；P2-03 触控 44px 与 47/34/24/24 安全区；P2-04C 拒绝审批文件未改/诚实回复/可继续；R1 移动草稿隐藏空菜单与中文状态。
+- 原始门禁日志保存在本地 `.artifacts/reports/156/corrective/`（不提交）。
+
+### 9.3 未验证项
+
+与 §7 一致：真实 iOS Safari / Android Chrome、真实软键盘/输入法候选窗、系统返回手势、真实非零安全区硬件、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台、真实 Provider 流式长任务与生产 PM2 运维/公网预览留发布前补验；Chromium 等效模拟不冒充真机。未 push/merge/release/version bump/进入阶段 4。
+
+### 9.4 纠偏回退演练与范围核查
+
+- 在隔离本地克隆（`/tmp/larness-rollback-corr`，不改主工作树）从纠偏 HEAD 逆序 `git revert --no-commit` CONV-R2 → CONV-R1，`git write-tree` 与 `e0f33226^{tree}` 精确一致；随后继续逆序 revert CONV-7 → CONV-2，工作树与 `938012be^{tree}` 精确一致。CONV-R3 仅文档/状态，纳入同一逆序序列后回到 `e0f33226` 再回退到 CONV-1 的路径不变。
+- 纠偏未修改服务端产品逻辑、REST/WS/IPC/DB/配置/认证/审批边界、依赖、版本号或冻结原型；`scripts/e2e-server.ts` 仅测试夹具（审批决策感知回复、`question multi`）。仅新增 `baselines/` 中经精选的 8 张阶段 2 回归基线及哈希清单/预期状态集合，其余截图/日志留在 `.artifacts/`（已忽略）。
