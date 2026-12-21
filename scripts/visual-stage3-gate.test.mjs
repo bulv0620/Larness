@@ -5,7 +5,12 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   acceptanceConclusion,
+  evidenceScope,
+  matrixChangeRecovery,
   sha256File,
+  STAGE3_EXPECTED_MANIFEST_PATH,
+  STAGE3_FULL_EVIDENCE_DIR,
+  STAGE3_PARTIAL_EVIDENCE_DIR,
   validateBaselineManifest,
   validateExpectedManifest,
   validateStateIdSet,
@@ -52,4 +57,32 @@ test("partial runs never claim a complete pass", () => {
   assert.equal(acceptanceConclusion({ partial: true, failures: 1, contrastFailures: 0, secretHits: 0, prototypeComplete: false, regressionComplete: false }), "partial-failed");
   assert.equal(acceptanceConclusion({ partial: false, failures: 0, contrastFailures: 0, secretHits: 0, prototypeComplete: true, regressionComplete: true }), "passed");
   assert.equal(acceptanceConclusion({ partial: false, failures: 0, contrastFailures: 0, secretHits: 0, prototypeComplete: false, regressionComplete: true }), "failed");
+});
+
+test("matrix recovery points to a new versioned manifest without touching read-only baselines", () => {
+  assert.match(STAGE3_EXPECTED_MANIFEST_PATH, /stage3-expected-states\.v2\.json$/);
+  const guidance = matrixChangeRecovery();
+  assert.match(guidance, /new versioned manifest/);
+  assert.match(guidance, /read-only/);
+  assert.match(guidance, /check-artifacts\.mjs/);
+  assert.match(guidance, /stage3-expected-states\.v3\.json/);
+  assert.doesNotMatch(guidance, /update specs\/156-web-conversation-workspace\/baselines\/stage3-expected-states\.json/);
+});
+test("partial evidence and secret scan stay outside the complete evidence directory", () => {
+  const full = evidenceScope({
+    partial: false,
+    evidenceDir: STAGE3_FULL_EVIDENCE_DIR,
+    partialDir: STAGE3_PARTIAL_EVIDENCE_DIR,
+  });
+  const partial = evidenceScope({
+    partial: true,
+    evidenceDir: STAGE3_FULL_EVIDENCE_DIR,
+    partialDir: STAGE3_PARTIAL_EVIDENCE_DIR,
+  });
+  assert.equal(full.runDir, STAGE3_FULL_EVIDENCE_DIR);
+  assert.equal(full.isolatedFromFull, true);
+  assert.equal(partial.runDir, STAGE3_PARTIAL_EVIDENCE_DIR);
+  assert.equal(partial.isolatedFromFull, true);
+  assert.notEqual(partial.secretScanPath, full.secretScanPath);
+  assert.equal(partial.secretScanPath.startsWith(`${STAGE3_FULL_EVIDENCE_DIR}/`), false);
 });

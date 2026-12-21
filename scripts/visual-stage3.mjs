@@ -36,16 +36,22 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import {
   acceptanceConclusion,
+  evidenceScope,
+  EXPECTED_STATE_ID_PATTERN,
   findMissingFiles,
+  matrixChangeRecovery,
   sha256File,
+  STAGE3_EXPECTED_MANIFEST_PATH,
+  STAGE3_FULL_EVIDENCE_DIR,
+  STAGE3_PARTIAL_EVIDENCE_DIR,
   validateBaselineManifest,
   validateExpectedManifest,
   validateStateIdSet,
 } from "./visual-stage3-gate.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const EVIDENCE_DIR = path.join(ROOT, ".artifacts/visual/156");
-const PARTIAL_DIR = path.join(EVIDENCE_DIR, "partial");
+const EVIDENCE_DIR = path.join(ROOT, STAGE3_FULL_EVIDENCE_DIR);
+const PARTIAL_DIR = path.join(ROOT, STAGE3_PARTIAL_EVIDENCE_DIR);
 let RUN_DIR = EVIDENCE_DIR;
 const SCREEN_DIR = path.join(EVIDENCE_DIR, "screens");
 const SIDE_BY_SIDE_DIR = path.join(EVIDENCE_DIR, "prototype-side-by-side");
@@ -56,10 +62,7 @@ const STAGE2_BASELINE_DIR = path.join(
   ROOT,
   "specs/156-web-conversation-workspace/baselines/stage2-155",
 );
-const EXPECTED_STATES_FILE = path.join(
-  ROOT,
-  "specs/156-web-conversation-workspace/baselines/stage3-expected-states.json",
-);
+const EXPECTED_STATES_FILE = path.join(ROOT, STAGE3_EXPECTED_MANIFEST_PATH);
 const SCRIPT_VERSION = "1.0.0-stage3";
 const STAGE2_FIXED_TIME = Date.UTC(2026, 11, 20, 10, 0, 0);
 let FIXED_TIME = Math.floor(Date.now() / 1000) * 1000;
@@ -520,6 +523,8 @@ async function seedFixture(page) {
     projectName: project.name,
     longProjectId: longProject.id,
     longProjectName: longProject.name,
+    approvalProjectId: approvalProject.id,
+    approvalProjectName: approvalProject.name,
     disabledProjectId: disabledProject.id,
     e2eCredentialId: e2eCredential.id,
     secondCredentialId: secondCredential.id,
@@ -551,6 +556,25 @@ function buildStates(fixture) {
   });
   const newChatNav = workspaceNav(null);
   const convNav = (name) => workspaceNav(fixture.sessions[name]);
+  const projectNames = new Map([
+    [fixture.projectId, fixture.projectName],
+    [fixture.longProjectId, fixture.longProjectName],
+    [fixture.approvalProjectId, fixture.approvalProjectName],
+  ]);
+  const sessionTitles = new Map(
+    Object.entries(fixture.sessions).map(([name, session]) => [name, session.title]),
+  );
+  const statusByKind = {
+    question: "等待回答",
+    approval: "等待批准",
+    stopped: "已停止",
+    error: "执行失败",
+    conversation: "已完成",
+    long: "已完成",
+    process: "已完成",
+    reconnect: "正在同步",
+    "load-error": "加载失败",
+  };
 
   const make = ({
     id,
@@ -571,6 +595,7 @@ function buildStates(fixture) {
     safeArea = false,
     fixedTime = null,
     expectTexts = [],
+    forbiddenTexts = [],
     expectDialog = null,
     collapsed = false,
     simulation = null,
@@ -578,8 +603,26 @@ function buildStates(fixture) {
     waitModel = undefined,
     touch = false,
     wrappedComposer = false,
+    longDraft = false,
+    expectedWorkspaceStatus = "ready",
   }) => {
     const resolved = resolveTheme(theme);
+    const expectedProjectName =
+      expectedWorkspaceStatus === "ready" && nav !== null
+        ? nav.projectId === null
+          ? "默认工作区"
+          : (projectNames.get(nav.projectId) ?? null)
+        : null;
+    const expectedSessionTitle =
+      expectedWorkspaceStatus === "ready" && sessionName !== null
+        ? (sessionTitles.get(sessionName) ?? null)
+        : null;
+    const expectedStatus =
+      expectedWorkspaceStatus === "ready" && page === "workspace"
+        ? interaction === "disconnect"
+          ? "正在同步"
+          : (statusByKind[kind] ?? null)
+        : null;
     return {
       id,
       label,
@@ -600,6 +643,7 @@ function buildStates(fixture) {
       safeArea,
       fixedTime,
       expectTexts,
+      forbiddenTexts,
       expectDialog,
       collapsed,
       simulation,
@@ -607,6 +651,11 @@ function buildStates(fixture) {
       waitModel,
       touch,
       wrappedComposer,
+      longDraft,
+      expectedWorkspaceStatus,
+      expectedProjectName,
+      expectedSessionTitle,
+      expectedStatus,
       screenshot: path.posix.join("screens", `${id}.png`),
     };
   };
@@ -1303,6 +1352,152 @@ function buildStates(fixture) {
     }),
   );
 
+  // Second-round corrective states: real errors, expiration, submission failure
+  // and short-viewport long input combinations with explicit assertions.
+  for (const viewportName of ["1280x800", "390x844"]) {
+    add(
+      make({
+        id: `sessions-error-${viewportName}-light`,
+        label: "项目/会话列表失败 · 阻止错误目标与发送",
+        kind: "new-chat",
+        viewportName,
+        viewport: VIEWPORTS[viewportName],
+        theme: "light",
+        matrix: "failure-state",
+        selector: '[data-testid="composer-dock"][data-placement="center"]',
+        readyTexts: ["今天想做什么？"],
+        nav: newChatNav,
+        overrides: ["sessions-error"],
+        expectedWorkspaceStatus: "error",
+        expectTexts: ["项目与会话加载失败", "项目加载失败"],
+        forbiddenTexts: ["还没有登记项目", "独立会话"],
+      }),
+    );
+  }
+  add(
+    make({
+      id: "empty-catalog-390x844-light",
+      label: "真实空模型目录与设置入口",
+      kind: "new-chat",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "failure-state",
+      selector: '[data-testid="composer-dock"][data-placement="center"]',
+      readyTexts: ["今天想做什么？"],
+      interaction: "empty-model-menu",
+      nav: newChatNav,
+      overrides: ["empty-catalog"],
+      waitModel: false,
+      expectTexts: ["还没有模型连接", "打开模型与凭据"],
+    }),
+  );
+  add(
+    make({
+      id: "expired-approval-390x844-light",
+      label: "审批过期与禁用操作",
+      kind: "approval",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "failure-state",
+      selector: '[aria-label="待处理审批"]',
+      readyTexts: ["需要批准"],
+      nav: convNav("approval"),
+      sessionName: "approval",
+      overrides: ["expire-approval"],
+      expectTexts: ["审批已过期", "批准本次"],
+    }),
+  );
+  add(
+    make({
+      id: "expired-question-390x844-light",
+      label: "问答超时与禁用操作",
+      kind: "question",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "failure-state",
+      selector: '[aria-label="需要你的选择"]',
+      readyTexts: ["用哪个包管理器？"],
+      nav: convNav("question"),
+      sessionName: "question",
+      overrides: ["expire-question"],
+      expectTexts: ["已超时", "Agent 将继续"],
+    }),
+  );
+  add(
+    make({
+      id: "send-failure-390x844-light",
+      label: "提交失败保留草稿与服务端异常脱敏",
+      kind: "conversation",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "failure-state",
+      selector: '[data-testid="composer-dock"][data-placement="bottom"]',
+      readyTexts: ["补丁已应用。"],
+      interaction: "fail-send",
+      nav: convNav("completed"),
+      sessionName: "completed",
+      overrides: ["turn-failure"],
+      expectTexts: ["发送失败", "服务暂时不可用"],
+      forbiddenTexts: ["fixture submit failure"],
+    }),
+  );
+  add(
+    make({
+      id: "redacted-failure-390x844-light",
+      label: "失败事件回放脱敏",
+      kind: "error",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "failure-state",
+      selector: '[data-testid="timeline-error"]',
+      nav: convNav("failed"),
+      sessionName: "failed",
+      overrides: ["redact-events"],
+      expectTexts: ["INTERNAL", "执行失败"],
+      forbiddenTexts: ["AUDIT_MARKER_156_INTERNAL"],
+    }),
+  );
+  add(
+    make({
+      id: "touch-844x390-error-light",
+      label: "桌面断点粗指针触控 · 失败重试",
+      kind: "error",
+      viewportName: "844x390",
+      viewport: VIEWPORTS["844x390"],
+      theme: "light",
+      matrix: "responsive-extra",
+      selector: '[data-testid="timeline-error"]',
+      nav: convNav("failed"),
+      sessionName: "failed",
+      touch: true,
+      expectTexts: ["重试", "PROVIDER_UNAVAILABLE"],
+    }),
+  );
+  add(
+    make({
+      id: "long-input-question-320x320-light",
+      label: "短视口安全区多行输入 · 待处理可达",
+      kind: "question",
+      viewportName: "320x320",
+      viewport: VIEWPORTS["320x320"],
+      theme: "light",
+      matrix: "short-viewport",
+      selector: '[aria-label="需要你的选择"]',
+      readyTexts: ["用哪个包管理器？"],
+      interaction: "fill-long-draft",
+      nav: convNav("question"),
+      sessionName: "question",
+      safeArea: true,
+      longDraft: true,
+      expectTexts: ["用哪个包管理器？"],
+    }),
+  );
+
   // Previous-stage (155) regression samples. Same ids/fixture/fixed time as
   // the archived stage-2 screenshots so pixel comparison is meaningful.
   const memoryListUrl = `/?view=settings&section=memory&scope=project&project=${fixture.projectId}`;
@@ -1433,6 +1628,50 @@ async function installRoutes(context, state) {
       }
       if (overrides.has("catalog-error") && pathname === "/api/models/catalog") {
         await json({ error: { code: "INTERNAL", message: "fixture catalog failure" } }, 500);
+        return;
+      }
+      if (overrides.has("empty-catalog") && pathname === "/api/models/catalog") {
+        const response = await route.fetch();
+        const body = await response.json();
+        await route.fulfill({
+          response,
+          json: { ...body, groups: [], models: [], defaultSelection: null },
+        });
+        return;
+      }
+      if (
+        overrides.has("turn-failure") &&
+        method === "POST" &&
+        /^\/api\/sessions\/[^/]+\/turns$/.test(pathname)
+      ) {
+        await json({ error: { code: "INTERNAL", message: "fixture submit failure" } }, 500);
+        return;
+      }
+      if (
+        method === "GET" &&
+        /^\/api\/sessions\/[^/]+\/events$/.test(pathname) &&
+        (overrides.has("expire-approval") ||
+          overrides.has("expire-question") ||
+          overrides.has("redact-events"))
+      ) {
+        const response = await route.fetch();
+        const body = await response.json();
+        for (const event of body.items ?? []) {
+          if (overrides.has("expire-approval") && event.type === "tool.approval.required") {
+            event.payload = { ...(event.payload ?? {}), expiresAt: 1 };
+          }
+          if (overrides.has("expire-question") && event.type === "input.requested") {
+            event.payload = { ...(event.payload ?? {}), expiresAt: 1 };
+          }
+          if (overrides.has("redact-events") && event.type === "turn.failed") {
+            event.payload = {
+              ...(event.payload ?? {}),
+              errorCode: "INTERNAL",
+              message: "AUDIT_MARKER_156_INTERNAL",
+            };
+          }
+        }
+        await route.fulfill({ response, json: body });
         return;
       }
       if (overrides.has("long-model") && pathname === "/api/models/catalog") {
@@ -1677,6 +1916,57 @@ async function runInteraction(page, state) {
       .waitFor({ state: "visible", timeout: 10_000 });
     return;
   }
+  if (name === "empty-model-menu") {
+    await page.getByRole("button", { name: /^模型与思考：/ }).click();
+    await page.getByRole("dialog", { name: "模型与思考" }).waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "模型：选择模型" }).click();
+    await page.getByText("还没有模型连接。").waitFor({ state: "visible", timeout: 10_000 });
+    return;
+  }
+  if (name === "fill-long-draft") {
+    await page.getByLabel("对话输入").fill("行\n".repeat(8));
+    await page.waitForFunction(
+      () => {
+        const input = document.querySelector('textarea[aria-label="对话输入"]');
+        const zone = document.querySelector('[data-testid="pending-zone"]');
+        return (
+          input instanceof HTMLElement &&
+          zone instanceof HTMLElement &&
+          input.scrollHeight > input.clientHeight &&
+          zone.getBoundingClientRect().height > 0
+        );
+      },
+      undefined,
+      { timeout: 10_000 },
+    );
+    await page.locator('[data-testid="pending-zone"]').evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await page.locator(".ws321-pending-card").evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          requestAnimationFrame(() => resolve(undefined));
+        }),
+    );
+    return;
+  }
+  if (name === "fail-send") {
+    await page.getByLabel("对话输入").fill("发送失败后的草稿");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    await page.getByTestId("timeline-error").waitFor({ state: "visible", timeout: 10_000 });
+    await page.getByText("发送失败").first().waitFor({
+      state: "visible",
+      timeout: 10_000,
+    });
+    const remaining = await page.getByLabel("对话输入").inputValue();
+    if (remaining !== "发送失败后的草稿") {
+      throw new Error(`send failure did not preserve draft: ${JSON.stringify(remaining)}`);
+    }
+    return;
+  }
   throw new Error(`unknown interaction: ${name}`);
 }
 
@@ -1684,8 +1974,20 @@ async function waitForReady(page, state) {
   if (state.selector !== null) {
     await page.locator(state.selector).first().waitFor({ state: "visible", timeout: 35_000 });
   }
+  const expectedWorkspaceStatus = state.expectedWorkspaceStatus ?? "ready";
+  if (state.page === "workspace" && state.kind !== "regression") {
+    await page.waitForFunction(
+      (expected) =>
+        document.querySelector('[data-testid="workspace-home"]')?.getAttribute(
+          "data-workspace-status",
+        ) === expected,
+      expectedWorkspaceStatus,
+      { timeout: 35_000 },
+    );
+  }
   if (
     state.page === "workspace" &&
+    expectedWorkspaceStatus === "ready" &&
     state.waitModel !== false &&
     !state.overrides.includes("catalog-error")
   ) {
@@ -1704,23 +2006,170 @@ async function waitForReady(page, state) {
     await page.getByText(text, { exact: false }).first().waitFor({ state: "visible", timeout: 30_000 });
   }
   if (state.page === "workspace" && state.kind !== "regression") {
-    // Project labels fall back to a placeholder until the workspace snapshot
-    // query resolves; wait for the real project name before capturing.
-    await page.waitForFunction(
-      () => {
-        const label = document.querySelector(".ws321-project-chip-label")?.textContent?.trim();
-        if (!label) return true;
-        return label !== "独立会话" && label !== "默认工作区";
-      },
-      undefined,
-      { timeout: 30_000 },
-    );
+    if (expectedWorkspaceStatus === "ready") {
+      if (state.expectedProjectName) {
+        const requiresTarget =
+          state.kind === "new-chat" || state.kind === "menu" || state.kind === "overlay";
+        if (requiresTarget) {
+          await page.waitForFunction(
+            (expected) => {
+              const visible = (element) => {
+                if (!(element instanceof HTMLElement)) return false;
+                if (element.closest("[hidden]") !== null) return false;
+                const style = getComputedStyle(element);
+                if (style.display === "none" || style.visibility === "hidden") return false;
+                const box = element.getBoundingClientRect();
+                return box.width > 0 && box.height > 0;
+              };
+              return Array.from(document.querySelectorAll("button[aria-label]")).some(
+                (element) =>
+                  visible(element) && element.getAttribute("aria-label") === `目标项目：${expected}`,
+              );
+            },
+            state.expectedProjectName,
+            { timeout: 30_000 },
+          );
+        }
+      }
+      if (state.expectedSessionTitle) {
+        await page.waitForFunction(
+          (expected) => {
+            const visible = (element) => {
+              if (!(element instanceof HTMLElement)) return false;
+              if (element.closest("[hidden]") !== null) return false;
+              const style = getComputedStyle(element);
+              if (style.display === "none" || style.visibility === "hidden") return false;
+              const box = element.getBoundingClientRect();
+              return box.width > 0 && box.height > 0;
+            };
+            return Array.from(document.querySelectorAll("h1")).some(
+              (element) => visible(element) && element.textContent?.trim() === expected,
+            );
+          },
+          state.expectedSessionTitle,
+          { timeout: 30_000 },
+        );
+        if (state.viewport.width >= 768 && !state.collapsed) {
+          await page.waitForFunction(
+            (expected) => {
+              const visible = (element) => {
+                if (!(element instanceof HTMLElement)) return false;
+                if (element.closest("[hidden]") !== null) return false;
+                const style = getComputedStyle(element);
+                if (style.display === "none" || style.visibility === "hidden") return false;
+                const box = element.getBoundingClientRect();
+                return box.width > 0 && box.height > 0;
+              };
+              return Array.from(
+                document.querySelectorAll('.ws321-session[aria-current="true"]'),
+              ).some(
+                (element) =>
+                  visible(element) &&
+                  element.querySelector(".ws321-session-title")?.textContent?.trim() === expected,
+              );
+            },
+            state.expectedSessionTitle,
+            { timeout: 30_000 },
+          );
+        }
+        const requiresMenu = !["new-chat", "menu", "overlay", "drawer", "load-error"].includes(
+          state.kind,
+        );
+        if (requiresMenu) {
+          await page.waitForFunction(
+            () => {
+              const visible = (element) => {
+                if (!(element instanceof HTMLElement)) return false;
+                if (element.closest("[hidden]") !== null) return false;
+                const style = getComputedStyle(element);
+                if (style.display === "none" || style.visibility === "hidden") return false;
+                const box = element.getBoundingClientRect();
+                return box.width > 0 && box.height > 0;
+              };
+              return Array.from(document.querySelectorAll('button[aria-label="会话操作"]')).some(
+                (element) => visible(element),
+              );
+            },
+            undefined,
+            { timeout: 30_000 },
+          );
+        }
+      }
+      if (
+        state.nav?.projectId !== undefined &&
+        state.nav !== null &&
+        state.expectedProjectName &&
+        state.viewport.width >= 768 &&
+        state.kind !== "new-chat" &&
+        state.kind !== "menu" &&
+        state.kind !== "overlay" &&
+        !state.collapsed
+      ) {
+        // The sidebar must contain the real project row whose ownership was
+        // verified by the hydrated snapshot.
+        await page.waitForFunction(
+          (expected) => {
+            const visible = (element) => {
+              if (!(element instanceof HTMLElement)) return false;
+              if (element.closest("[hidden]") !== null) return false;
+              const style = getComputedStyle(element);
+              if (style.display === "none" || style.visibility === "hidden") return false;
+              const box = element.getBoundingClientRect();
+              return box.width > 0 && box.height > 0;
+            };
+            return Array.from(document.querySelectorAll(".ws321-project-name")).some(
+              (element) => visible(element) && element.textContent?.trim() === expected,
+            );
+          },
+          state.expectedProjectName,
+          { timeout: 30_000 },
+        );
+      }
+      if (state.viewport.width >= 1280 && state.kind !== "regression") {
+        if (state.nav?.resourceCollapsed === true) {
+          await page.waitForFunction(
+            () =>
+              Array.from(document.querySelectorAll("[data-project-resources]")).every(
+                (element) => {
+                  if (!(element instanceof HTMLElement)) return true;
+                  if (element.closest("[hidden]") !== null) return true;
+                  const style = getComputedStyle(element);
+                  if (style.display === "none" || style.visibility === "hidden") return true;
+                  const box = element.getBoundingClientRect();
+                  return box.width <= 0 || box.height <= 0;
+                },
+              ),
+            undefined,
+            { timeout: 25_000 },
+          );
+        } else {
+          await page
+            .locator('[data-project-resources]')
+            .first()
+            .waitFor({ state: "visible", timeout: 25_000 });
+          await page
+            .locator('[data-project-resources] button[aria-label="打开文件 note.txt"]')
+            .first()
+            .waitFor({ state: "visible", timeout: 25_000 });
+        }
+      }
+    } else {
+      await page
+        .locator('[data-testid="workspace-load-error"]')
+        .waitFor({ state: "visible", timeout: 30_000 });
+      if (state.viewport.width >= 768) {
+        await page
+          .getByTestId("sidebar-workspace-error")
+          .waitFor({ state: "visible", timeout: 30_000 });
+      }
+    }
   }
   if (
     state.page === "workspace" &&
     state.sessionName !== null &&
     state.interaction !== "disconnect" &&
-    !state.overrides.includes("events-error")
+    !state.overrides.includes("events-error") &&
+    expectedWorkspaceStatus === "ready"
   ) {
     // Timeline data is loaded before the live subscription is confirmed; capture
     // only after the store reports a confirmed, backfilled connection so the
@@ -1741,7 +2190,8 @@ async function waitForReady(page, state) {
     state.page === "workspace" &&
     state.sessionName !== null &&
     state.kind !== "load-error" &&
-    state.interaction !== "disconnect"
+    state.interaction !== "disconnect" &&
+    expectedWorkspaceStatus === "ready"
   ) {
     await page.waitForFunction(
       () =>
@@ -1753,10 +2203,36 @@ async function waitForReady(page, state) {
     );
   }
   await runInteraction(page, state);
+  if (state.expectedStatus) {
+    await page.waitForFunction(
+      (expected) => {
+        const visible = (element) => {
+          if (!(element instanceof HTMLElement)) return false;
+          if (element.closest("[hidden]") !== null) return false;
+          const style = getComputedStyle(element);
+          if (style.display === "none" || style.visibility === "hidden") return false;
+          const box = element.getBoundingClientRect();
+          return box.width > 0 && box.height > 0;
+        };
+        return Array.from(
+          document.querySelectorAll(".ws321-conv-status, .ws321-mtopbar-status"),
+        ).some((element) => visible(element) && element.textContent?.includes(expected));
+      },
+      state.expectedStatus,
+      { timeout: 30_000 },
+    );
+  }
   if (state.expectDialog !== null) {
     await page
       .getByRole(state.expectDialog.role, { name: state.expectDialog.title })
       .waitFor({ state: "visible", timeout: 15_000 });
+  }
+  for (const text of state.forbiddenTexts ?? []) {
+    await page.waitForFunction(
+      (forbidden) => !document.body.innerText.includes(forbidden),
+      text,
+      { timeout: 5_000 },
+    );
   }
 }
 
@@ -1851,11 +2327,21 @@ async function collectGeometry(page, state) {
       const pendingButtons = pendingCard
         ? Array.from(pendingCard.querySelectorAll("button"))
             .filter(isVisible)
-            .map((button) => ({
-              text: button.textContent?.trim() ?? "",
-              height: Number(button.getBoundingClientRect().height.toFixed(2)),
-              width: Number(button.getBoundingClientRect().width.toFixed(2)),
-            }))
+            .map((button) => {
+              const box = button.getBoundingClientRect();
+              const hit =
+                box.width > 0 && box.height > 0
+                  ? document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+                  : null;
+              return {
+                text: button.textContent?.trim() ?? "",
+                height: Number(box.height.toFixed(2)),
+                width: Number(box.width.toFixed(2)),
+                hit:
+                  hit !== null &&
+                  (hit === button || button.contains(hit) || hit.closest("button") === button),
+              };
+            })
         : [];
       const options = allVisible(".ws321-q-option").map((element) => ({
         height: Number(element.getBoundingClientRect().height.toFixed(2)),
@@ -1890,6 +2376,10 @@ async function collectGeometry(page, state) {
         pendingOption: ".ws321-q-option",
         pendingTab: ".ws321-pending-tab",
         jumpLatest: ".ws321-jump-latest",
+        settleRetry: ".ws321-settle-retry",
+        previewClose: ".ws321-preview-close",
+        previewTab: ".ws321-preview-tab",
+        previewDownload: ".ws321-preview-download",
       };
       const touchTargets = Object.entries(touchSelectors).flatMap(([key, selector]) =>
         allVisible(selector).map((element) => ({
@@ -2276,6 +2766,7 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
   const width = state.viewport.width;
   const height = state.viewport.height;
   const desktop = width >= 768;
+  const coarseTouch = !desktop || state.touch === true;
   const safeTop = state.safeArea ? 47 : 0;
   const safeBottom = state.safeArea ? 34 : 0;
   const g = geometry;
@@ -2336,7 +2827,7 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
       }
     }
   }
-  if (!desktop && state.kind !== "regression") {
+  if (coarseTouch && state.kind !== "regression") {
     for (const target of g.touchTargets ?? []) {
       if (target.width < 44 - 0.5 || target.height < 44 - 0.5) {
         issues.push(
@@ -2442,7 +2933,7 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
           state.interaction === "attachment-preview"
         ) {
           ge(g.composer.surface.height, 140, "composer height with attachment tray");
-        } else {
+        } else if (state.expectedWorkspaceStatus !== "error") {
           near(g.composer.surface.height, desktop ? 104 : 102, 6, "composer surface height");
         }
         near(g.composer.surface.radius, desktop ? 24 : 22, 0.5, "composer radius");
@@ -2655,6 +3146,40 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
               near(option.radius, shortHeight ? 14 : 14, 0.6, "question option radius");
             }
           }
+        }
+      }
+      if (state.longDraft === true) {
+        if (!g.timeline.pendingZone) {
+          issues.push("long draft pending zone missing");
+        } else {
+          ge(g.timeline.pendingZone.height, 40, "long draft pending zone height");
+          if (g.timeline.pendingZone.height > g.timeline.pendingZone.scrollHeight + 1) {
+            issues.push("long draft pending zone not scrollable");
+          }
+        }
+        if (!g.composer.input) {
+          issues.push("long draft input missing");
+        } else {
+          if (g.composer.input.height > 28) {
+            issues.push(`long draft input height not capped: ${g.composer.input.height}`);
+          }
+        }
+        const primary = g.timeline.pendingCard?.buttons.find((button) =>
+          ["提交", "下一个"].includes(button.text),
+        );
+        if (!primary) issues.push("long draft pending primary missing");
+        else {
+          ge(primary.height, 44, "long draft pending primary height");
+          if (primary.hit !== true) issues.push("long draft pending primary center not hit-testable");
+        }
+        const stopItem = (g.composer.toolbarItems ?? []).find((item) =>
+          /停止执行|发送消息/.test(item.label),
+        );
+        if (!stopItem) issues.push("long draft stop action missing");
+        else {
+          if (stopItem.hit !== true) issues.push("long draft stop action center not hit-testable");
+          ge(stopItem.width, 44, "long draft stop action width");
+          ge(stopItem.height, 44, "long draft stop action height");
         }
       }
       if (state.kind === "stopped" || state.kind === "error") {
@@ -3083,7 +3608,7 @@ async function writeEvidence(states, results, failures, options = { partial: fal
     commit: gitOutput(["rev-parse", "HEAD"]),
     partial,
     acceptanceScope: partial ? "partial" : "full",
-    expectedStatesManifest: "specs/156-web-conversation-workspace/baselines/stage3-expected-states.json",
+    expectedStatesManifest: STAGE3_EXPECTED_MANIFEST_PATH,
     build: "production apps/web/dist served by isolated real-server e2e fixture",
     fixture:
       "temporary data dir + synthetic model catalog + real sessions seeded through local fake provider (question/approval/stop/failure/plan); deterministic host/metrics fixtures",
@@ -3186,8 +3711,8 @@ async function writeEvidence(states, results, failures, options = { partial: fal
     kind: "stage3-geometry-contrast-report",
     generatedAt: new Date().toISOString(),
     sourceManifest: partial
-      ? ".artifacts/visual/156/partial/manifest.json"
-      : ".artifacts/visual/156/manifest.json",
+      ? `${STAGE3_PARTIAL_EVIDENCE_DIR}/manifest.json`
+      : `${STAGE3_FULL_EVIDENCE_DIR}/manifest.json`,
     partial,
     acceptanceScope: manifest.acceptanceScope,
     commit: manifest.commit,
@@ -3525,8 +4050,14 @@ print(len(results))
   return report;
 }
 
-function scanEvidenceSecrets() {
-  const evidenceRoot = path.join(ROOT, ".artifacts/visual/156");
+function scanEvidenceSecrets(options = {}) {
+  const scope = evidenceScope({
+    partial: options.partial === true,
+    evidenceDir: path.relative(ROOT, EVIDENCE_DIR),
+    partialDir: path.relative(ROOT, PARTIAL_DIR),
+  });
+  const evidenceRoot = path.join(ROOT, scope.runDir);
+  const reportFile = path.join(ROOT, scope.secretScanPath);
   const patterns = [
     { name: "api-key-like", regex: /sk-[A-Za-z0-9_-]{8,}/g },
     { name: "bearer-token", regex: /Bearer\s+[A-Za-z0-9._-]{8,}/gi },
@@ -3542,35 +4073,50 @@ function scanEvidenceSecrets() {
   const hits = [];
   let scannedText = 0;
   let scannedPng = 0;
-  const walk = (dir) => {
-    if (!existsSync(dir)) return;
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (full === path.join(EVIDENCE_DIR, "secret-scan.json")) continue;
-      if (entry.isDirectory() && entry.name.startsWith("independent-")) continue;
-      if (entry.isDirectory()) {
-        walk(full);
-      } else if (textExtensions.has(path.extname(entry.name))) {
-        scannedText += 1;
-        const content = readFileSync(full, "utf8");
-        for (const pattern of patterns) {
-          pattern.regex.lastIndex = 0;
-          let match = pattern.regex.exec(content);
-          while (match !== null) {
-            hits.push({
-              file: path.relative(evidenceRoot, full),
-              pattern: pattern.name,
-              matchedLength: match[0].length,
-            });
-            match = pattern.regex.exec(content);
-          }
+  const scanOneFile = (full, rel) => {
+    const extension = path.extname(full);
+    if (textExtensions.has(extension)) {
+      scannedText += 1;
+      const content = readFileSync(full, "utf8");
+      for (const pattern of patterns) {
+        pattern.regex.lastIndex = 0;
+        let match = pattern.regex.exec(content);
+        while (match !== null) {
+          hits.push({
+            file: rel,
+            pattern: pattern.name,
+            matchedLength: match[0].length,
+          });
+          match = pattern.regex.exec(content);
         }
-      } else if (path.extname(entry.name) === ".png") {
-        scannedPng += 1;
       }
+    } else if (extension === ".png") {
+      scannedPng += 1;
     }
   };
-  walk(evidenceRoot);
+  const scanRootDirs = ["screens", "prototype-side-by-side"].filter((name) =>
+    existsSync(path.join(evidenceRoot, name)),
+  );
+  if (existsSync(evidenceRoot)) {
+    for (const entry of readdirSync(evidenceRoot, { withFileTypes: true })) {
+      if (!entry.isFile() || !textExtensions.has(path.extname(entry.name))) continue;
+      const full = path.join(evidenceRoot, entry.name);
+      if (full === reportFile) continue;
+      scanOneFile(full, entry.name);
+    }
+    const walk = (dir) => {
+      if (!existsSync(dir)) return;
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+        } else if (textExtensions.has(path.extname(entry.name)) || path.extname(entry.name) === ".png") {
+          scanOneFile(full, path.relative(evidenceRoot, full));
+        }
+      }
+    };
+    for (const name of scanRootDirs) walk(path.join(evidenceRoot, name));
+  }
 
   const metadataScript = path.join(SCRATCH_DIR, "scan-png-metadata.py");
   const metadataJson = path.join(SCRATCH_DIR, "png-metadata.json");
@@ -3580,12 +4126,15 @@ function scanEvidenceSecrets() {
 from PIL import Image
 root = sys.argv[1]
 out = {}
+allowed = set(part for part in sys.argv[3].split(",") if part)
 for base, _dirs, files in os.walk(root):
     for name in sorted(files):
         if not name.lower().endswith(".png"):
             continue
         path = os.path.join(base, name)
         rel = os.path.relpath(path, root)
+        if allowed and rel.split(os.sep)[0] not in allowed:
+            continue
         try:
             image = Image.open(path)
             info = {}
@@ -3605,7 +4154,12 @@ json.dump(out, open(sys.argv[2], "w", encoding="utf8"), ensure_ascii=False)
 `,
   );
   if (scannedPng > 0) {
-    runCommand("python3", [metadataScript, evidenceRoot, metadataJson]);
+    runCommand("python3", [
+      metadataScript,
+      evidenceRoot,
+      metadataJson,
+      scanRootDirs.join(","),
+    ]);
     const metadata = JSON.parse(readFileSync(metadataJson, "utf8"));
     for (const [file, info] of Object.entries(metadata)) {
       const text = JSON.stringify(info);
@@ -3635,7 +4189,8 @@ json.dump(out, open(sys.argv[2], "w", encoding="utf8"), ensure_ascii=False)
     hits,
     conclusion: hits.length === 0 ? "passed" : "failed",
   };
-  const scanPath = path.join(EVIDENCE_DIR, "secret-scan.json");
+  const scanPath = reportFile;
+  ensureDir(evidenceRoot);
   writeFileSync(scanPath, `${JSON.stringify(report, null, 2)}\n`);
   formatEvidenceJson(scanPath);
   return report;
@@ -3645,7 +4200,7 @@ function assertOutputsIgnored() {
   const probePaths = [
     ".artifacts/visual/156/screens/probe.png",
     ".artifacts/visual/156/manifest.json",
-    ".artifacts/visual/156/partial/manifest.json",
+    ".artifacts/visual/156-partial/manifest.json",
     "test-results/visual-stage3/probe",
   ];
   for (const probe of probePaths) {
@@ -3668,9 +4223,9 @@ async function main() {
   const partial = options.only !== null || options.skipComposite;
   RUN_DIR = partial ? PARTIAL_DIR : EVIDENCE_DIR;
   if (options.scanOnly) {
-    ensureDir(EVIDENCE_DIR);
+    ensureDir(RUN_DIR);
     ensureDir(SCRATCH_DIR);
-    const secretScan = scanEvidenceSecrets();
+    const secretScan = scanEvidenceSecrets({ partial });
     console.log(
       `[stage3] secret scan text=${secretScan.scannedTextFiles} png=${secretScan.scannedPngs} hits=${secretScan.hits.length}`,
     );
@@ -3729,7 +4284,7 @@ async function main() {
       const errors = [...expectedCheck.errors, ...idSetCheck.errors];
       if (errors.length > 0) {
         throw new Error(
-          `visual state set failed completeness gate:\n${errors.join("\n")}\nRecovery: review the intentional matrix change and update specs/156-web-conversation-workspace/baselines/stage3-expected-states.json together with the new tests; never silently drop or rename states.`,
+          `visual state set failed completeness gate:\n${errors.join("\n")}\n${matrixChangeRecovery(STAGE3_EXPECTED_MANIFEST_PATH)}`,
         );
       }
     } else {
@@ -3766,7 +4321,7 @@ async function main() {
             .map((entry) => `${entry.id}: diffPixels=${entry.diffPixels}`),
       });
     }
-    const secretScan = scanEvidenceSecrets();
+    const secretScan = scanEvidenceSecrets({ partial });
     const conclusion = acceptanceConclusion({
       partial,
       failures: failures.length,
@@ -3781,7 +4336,7 @@ async function main() {
     console.log(`[stage3] commit=${manifest.commit} branch=${manifest.branch}`);
     if (partial) {
       console.log(
-        "[stage3] PARTIAL result written under .artifacts/visual/156/partial; it must not be reported as a complete acceptance pass",
+        `[stage3] PARTIAL result written under ${STAGE3_PARTIAL_EVIDENCE_DIR}; it must not be reported as a complete acceptance pass`,
       );
     }
     if (

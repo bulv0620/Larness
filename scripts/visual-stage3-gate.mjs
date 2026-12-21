@@ -3,6 +3,36 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 export const EXPECTED_STATE_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const STAGE3_EXPECTED_MANIFEST_PATH =
+  "specs/156-web-conversation-workspace/baselines/stage3-expected-states.v2.json";
+export const STAGE3_PARTIAL_EVIDENCE_DIR = ".artifacts/visual/156-partial";
+export const STAGE3_FULL_EVIDENCE_DIR = ".artifacts/visual/156";
+
+/** Committed baselines are read-only; changes create a new versioned manifest. */
+export function matrixChangeRecovery(manifestPath = STAGE3_EXPECTED_MANIFEST_PATH) {
+  const versionMatch = /(v)(\d+)(\.json)$/.exec(manifestPath);
+  const next = versionMatch
+    ? manifestPath.replace(versionMatch[0], `v${Number(versionMatch[2]) + 1}${versionMatch[3]}`)
+    : `${manifestPath.replace(/\.json$/, "")}.v2.json`;
+  return (
+    `Recovery: review the intentional matrix change and add a new versioned manifest ` +
+    `(for example ${next}) with the new tests, then update the expected manifest reference in the script. ` +
+    `Committed baselines are read-only; scripts/check-artifacts.mjs rejects edits or deletions of tracked baseline files. ` +
+    `Never silently drop or rename states and never overwrite an existing baseline manifest.`
+  );
+}
+
+/** Partial runs have completely separate evidence and secret-scan outputs. */
+export function evidenceScope({ partial, evidenceDir, partialDir }) {
+  const runDir = partial ? partialDir : evidenceDir;
+  return {
+    runDir,
+    secretScanPath: `${runDir}/secret-scan.json`,
+    manifestPath: `${runDir}/manifest.json`,
+    isolatedFromFull: partial ? !partialDir.startsWith(`${evidenceDir}/`) : true,
+  };
+}
+
 
 export function validateStateIdNames(ids) {
   return ids.filter((id) => typeof id !== "string" || !EXPECTED_STATE_ID_PATTERN.test(id));
