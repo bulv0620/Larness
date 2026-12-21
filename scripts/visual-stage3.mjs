@@ -34,9 +34,19 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import {
+  acceptanceConclusion,
+  findMissingFiles,
+  sha256File,
+  validateBaselineManifest,
+  validateExpectedManifest,
+  validateStateIdSet,
+} from "./visual-stage3-gate.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const EVIDENCE_DIR = path.join(ROOT, ".artifacts/visual/156");
+const PARTIAL_DIR = path.join(EVIDENCE_DIR, "partial");
+let RUN_DIR = EVIDENCE_DIR;
 const SCREEN_DIR = path.join(EVIDENCE_DIR, "screens");
 const SIDE_BY_SIDE_DIR = path.join(EVIDENCE_DIR, "prototype-side-by-side");
 const SCRATCH_DIR = path.join(ROOT, "test-results/visual-stage3");
@@ -44,7 +54,11 @@ const PROTOTYPE_DIR = path.join(ROOT, "docs/prototypes/ui-redesign/v3.2.1/screen
 const DESIGN_TOKENS_FILE = path.join(ROOT, "apps/web/src/styles/design-tokens.css");
 const STAGE2_BASELINE_DIR = path.join(
   ROOT,
-  ".artifacts/visual/155/archive-89782af0/review-d/screens",
+  "specs/156-web-conversation-workspace/baselines/stage2-155",
+);
+const EXPECTED_STATES_FILE = path.join(
+  ROOT,
+  "specs/156-web-conversation-workspace/baselines/stage3-expected-states.json",
 );
 const SCRIPT_VERSION = "1.0.0-stage3";
 const STAGE2_FIXED_TIME = Date.UTC(2026, 11, 20, 10, 0, 0);
@@ -74,6 +88,9 @@ const EXTRA_VIEWPORT_SIZES = {
   "900x900": { width: 900, height: 900 },
   "1131x900": { width: 1131, height: 900 },
   "1132x900": { width: 1132, height: 900 },
+  "767x700": { width: 767, height: 700 },
+  "768x700": { width: 768, height: 700 },
+  "1279x800": { width: 1279, height: 800 },
 };
 const VIEWPORTS = {
   "320x568": { width: 320, height: 568 },
@@ -450,6 +467,14 @@ async function seedFixture(page) {
   mkdirSync(approvalDir, { recursive: true });
   writeFileSync(path.join(approvalDir, "note.txt"), "seed\n");
 
+  const longProjectDir = path.join(fixtureRoot, "long-project");
+  mkdirSync(longProjectDir, { recursive: true });
+  writeFileSync(path.join(longProjectDir, "note.txt"), "seed\n");
+  const longProject = await apiOk(page, "/api/projects", "POST", {
+    name: "超长项目名称测试工作空间开发版本0123456789",
+    rootPath: longProjectDir,
+  });
+
   const completedSession = await createSeededSession(page, project.id, "检查对话工作区");
   await sendSeededTurn(page, completedSession.id, "approve");
   await waitForSessionEvent(page, completedSession.id, "turn.completed", 25_000);
@@ -493,6 +518,8 @@ async function seedFixture(page) {
     approvalDir,
     projectId: project.id,
     projectName: project.name,
+    longProjectId: longProject.id,
+    longProjectName: longProject.name,
     disabledProjectId: disabledProject.id,
     e2eCredentialId: e2eCredential.id,
     secondCredentialId: secondCredential.id,
@@ -548,6 +575,9 @@ function buildStates(fixture) {
     collapsed = false,
     simulation = null,
     sessionName = null,
+    waitModel = undefined,
+    touch = false,
+    wrappedComposer = false,
   }) => {
     const resolved = resolveTheme(theme);
     return {
@@ -574,6 +604,9 @@ function buildStates(fixture) {
       collapsed,
       simulation,
       sessionName,
+      waitModel,
+      touch,
+      wrappedComposer,
       screenshot: path.posix.join("screens", `${id}.png`),
     };
   };
@@ -976,6 +1009,300 @@ function buildStates(fixture) {
     }),
   );
 
+  // Corrective coverage: long project/model names, narrow containers, short
+  // viewports, load/reconnect failures, breakpoints, touch and attachments.
+  const longNav = { projectId: fixture.longProjectId, sessionId: "draft_stage3_long" };
+  for (const [viewportName, sidebarWidth, resourceWidth, resourceCollapsed] of [
+    ["768x1024", 360, 340, false],
+    ["1280x800", 360, 460, false],
+  ]) {
+    add(
+      make({
+        id: `long-project-${viewportName}-light`,
+        label: "长项目名与长模型名 · 窄容器",
+        kind: "new-chat",
+        viewportName,
+        viewport: VIEWPORTS[viewportName],
+        theme: "light",
+        matrix: "responsive-extra",
+        selector: '[data-testid="composer-dock"][data-placement="center"]',
+        readyTexts: ["今天想做什么？"],
+        nav: {
+          ...longNav,
+          sidebarWidth,
+          sidebarCollapsed: false,
+          resourceWidth,
+          resourceCollapsed,
+        },
+        overrides: ["long-model"],
+        wrappedComposer: true,
+        expectTexts: ["超长项目名称", "超长模型名称"],
+      }),
+    );
+  }
+  add(
+    make({
+      id: "rail-conversation-1024x768-light",
+      label: "图标轨 · 1024 对话（原型同态）",
+      kind: "conversation",
+      viewportName: "1024x768",
+      viewport: VIEWPORTS["1024x768"],
+      theme: "light",
+      matrix: "sidebar-state",
+      selector: '[data-testid="composer-dock"][data-placement="bottom"]',
+      readyTexts: ["补丁已应用。"],
+      nav: { ...convNav("completed"), sidebarCollapsed: true },
+      collapsed: true,
+      sessionName: "completed",
+    }),
+  );
+  add(
+    make({
+      id: "sidebar-narrow-1440x900-light",
+      label: "侧栏最小宽度 220",
+      kind: "new-chat",
+      viewportName: "1440x900",
+      viewport: VIEWPORTS["1440x900"],
+      theme: "light",
+      matrix: "sidebar-state",
+      selector: '[data-testid="composer-dock"][data-placement="center"]',
+      readyTexts: ["今天想做什么？"],
+      nav: { ...newChatNav, sidebarWidth: 220, sidebarCollapsed: false },
+    }),
+  );
+  add(
+    make({
+      id: "resource-collapsed-1280x800-light",
+      label: "资源侧栏收起",
+      kind: "conversation",
+      viewportName: "1280x800",
+      viewport: VIEWPORTS["1280x800"],
+      theme: "light",
+      matrix: "sidebar-state",
+      selector: '[data-testid="composer-dock"][data-placement="bottom"]',
+      readyTexts: ["补丁已应用。"],
+      nav: { ...convNav("completed"), resourceCollapsed: true },
+      sessionName: "completed",
+    }),
+  );
+  add(
+    make({
+      id: "bp-1279x800-conversation-light",
+      label: "响应式断点 1279 · 资源栏收起",
+      kind: "conversation",
+      viewportName: "1279x800",
+      viewport: VIEWPORTS["1279x800"],
+      theme: "light",
+      matrix: "breakpoint",
+      selector: '[data-testid="composer-dock"][data-placement="bottom"]',
+      readyTexts: ["补丁已应用。"],
+      nav: convNav("completed"),
+      sessionName: "completed",
+    }),
+  );
+  const shortQuestionConfigs = [
+    ["844x390", "light"],
+    ["320x320", "light"],
+    ["390x420", "dark"],
+  ];
+  for (const [viewportName, theme] of shortQuestionConfigs) {
+    add(
+      make({
+        id: `pending-question-${viewportName}-${theme}`,
+        label: "短视口问答卡片",
+        kind: "question",
+        viewportName,
+        viewport: VIEWPORTS[viewportName],
+        theme,
+        matrix: "short-viewport",
+        selector: '[aria-label="需要你的选择"]',
+        readyTexts: ["用哪个包管理器？"],
+        nav: convNav("question"),
+        sessionName: "question",
+      }),
+    );
+  }
+  for (const viewportName of ["844x390", "320x320"]) {
+    add(
+      make({
+        id: `pending-approval-${viewportName}-light`,
+        label: "短视口审批卡片",
+        kind: "approval",
+        viewportName,
+        viewport: VIEWPORTS[viewportName],
+        theme: "light",
+        matrix: "short-viewport",
+        selector: '[aria-label="待处理审批"]',
+        readyTexts: ["需要批准"],
+        nav: convNav("approval"),
+        sessionName: "approval",
+        expectTexts: ["需要批准"],
+      }),
+    );
+    add(
+      make({
+        id: `stopped-${viewportName}-light`,
+        label: "短视口已停止",
+        kind: "stopped",
+        viewportName,
+        viewport: VIEWPORTS[viewportName],
+        theme: "light",
+        matrix: "short-viewport",
+        selector: '[data-testid="composer-dock"][data-placement="bottom"]',
+        readyTexts: ["已停止当前执行。"],
+        nav: convNav("stopped"),
+        sessionName: "stopped",
+        expectTexts: ["已停止"],
+      }),
+    );
+  }
+  add(
+    make({
+      id: "reconnect-question-390x844-light",
+      label: "问答等待中断线重连",
+      kind: "question",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "conversation-state",
+      selector: '[aria-label="需要你的选择"]',
+      readyTexts: ["用哪个包管理器？"],
+      interaction: "disconnect",
+      nav: convNav("question"),
+      sessionName: "question",
+      expectTexts: ["连接已断开，正在同步最新进度…", "重试"],
+    }),
+  );
+  for (const [viewportName, theme] of [
+    ["390x844", "light"],
+    ["1440x900", "light"],
+  ]) {
+    add(
+      make({
+        id: `load-error-${viewportName}-${theme}`,
+        label: "会话加载失败与重试",
+        kind: "load-error",
+        viewportName,
+        viewport: VIEWPORTS[viewportName],
+        theme,
+        matrix: "failure-state",
+        selector: '[data-testid="session-load-error"]',
+        readyTexts: ["服务暂时不可用，请稍后重试。"],
+        nav: convNav("completed"),
+        sessionName: "completed",
+        overrides: ["events-error"],
+        expectTexts: ["重试加载"],
+      }),
+    );
+  }
+  for (const [viewportName, theme] of [
+    ["390x844", "light"],
+    ["320x568", "light"],
+  ]) {
+    add(
+      make({
+        id: `no-model-${viewportName}-${theme}`,
+        label: "无模型 / 模型目录失败",
+        kind: "new-chat",
+        viewportName,
+        viewport: VIEWPORTS[viewportName],
+        theme,
+        matrix: "failure-state",
+        selector: '[data-testid="composer-dock"][data-placement="center"]',
+        readyTexts: ["今天想做什么？"],
+        nav: newChatNav,
+        overrides: ["catalog-error"],
+        waitModel: false,
+        expectTexts: ["选择模型"],
+      }),
+    );
+  }
+  for (const viewportName of ["767x700", "768x700"]) {
+    for (const theme of ["light", "dark"]) {
+      add(
+        make({
+          id: `bp-${viewportName}-new-chat-${theme}`,
+          label: `响应式断点 ${viewportName} · 新会话`,
+          kind: "new-chat",
+          viewportName,
+          viewport: VIEWPORTS[viewportName],
+          theme,
+          matrix: "breakpoint",
+          selector: '[data-testid="composer-dock"][data-placement="center"]',
+          readyTexts: ["今天想做什么？"],
+          nav: newChatNav,
+        }),
+      );
+    }
+  }
+  add(
+    make({
+      id: "attachments-draft-390x844-light",
+      label: "新会话本地附件托盘",
+      kind: "new-chat",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "interaction",
+      selector: '[data-testid="composer-dock"][data-placement="center"]',
+      readyTexts: ["今天想做什么？"],
+      interaction: "add-attachments",
+      nav: newChatNav,
+      expectTexts: ["draft-1.txt", "draft-2.png"],
+    }),
+  );
+  add(
+    make({
+      id: "attachment-preview-390x844-light",
+      label: "新会话本地附件预览",
+      kind: "new-chat",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "interaction",
+      selector: '[data-testid="composer-dock"][data-placement="center"]',
+      readyTexts: ["今天想做什么？"],
+      interaction: "attachment-preview",
+      nav: newChatNav,
+      expectTexts: ["draft attachment preview text"],
+      expectDialog: { role: "dialog", title: "附件预览：draft-1.txt" },
+    }),
+  );
+  add(
+    make({
+      id: "question-other-390x844-light",
+      label: "问答 · 其他输入框展开",
+      kind: "question",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "conversation-state",
+      selector: '[aria-label="需要你的选择"]',
+      readyTexts: ["用哪个包管理器？"],
+      interaction: "question-other",
+      nav: convNav("question"),
+      sessionName: "question",
+      expectTexts: ["其他"],
+    }),
+  );
+  add(
+    make({
+      id: "question-skip-confirm-390x844-light",
+      label: "问答 · 跳过二次确认",
+      kind: "question",
+      viewportName: "390x844",
+      viewport: VIEWPORTS["390x844"],
+      theme: "light",
+      matrix: "conversation-state",
+      selector: '[aria-label="需要你的选择"]',
+      readyTexts: ["用哪个包管理器？"],
+      interaction: "question-skip-confirm",
+      nav: convNav("question"),
+      sessionName: "question",
+      expectTexts: ["确认跳过", "取消"],
+    }),
+  );
+
   // Previous-stage (155) regression samples. Same ids/fixture/fixed time as
   // the archived stage-2 screenshots so pixel comparison is meaningful.
   const memoryListUrl = `/?view=settings&section=memory&scope=project&project=${fixture.projectId}`;
@@ -1098,6 +1425,27 @@ async function installRoutes(context, state) {
       }
       if (overrides.has("sessions-error") && pathname === "/api/sessions") {
         await route.abort("failed");
+        return;
+      }
+      if (overrides.has("events-error") && /^\/api\/sessions\/[^/]+\/events$/.test(pathname)) {
+        await json({ error: { code: "INTERNAL", message: "fixture events failure" } }, 500);
+        return;
+      }
+      if (overrides.has("catalog-error") && pathname === "/api/models/catalog") {
+        await json({ error: { code: "INTERNAL", message: "fixture catalog failure" } }, 500);
+        return;
+      }
+      if (overrides.has("long-model") && pathname === "/api/models/catalog") {
+        const response = await route.fetch();
+        const body = await response.json();
+        const patch = (model) => {
+          if (model && typeof model.label === "string") {
+            model.label = `超长模型名称用于验证收缩与省略的显示测试 ${model.label}`;
+          }
+        };
+        for (const group of body.groups ?? []) for (const model of group.models ?? []) patch(model);
+        for (const model of body.models ?? []) patch(model);
+        await route.fulfill({ response, json: body });
         return;
       }
       await route.continue();
@@ -1286,6 +1634,49 @@ async function runInteraction(page, state) {
       .waitFor({ state: "visible", timeout: 12_000 });
     return;
   }
+  if (name === "add-attachments" || name === "attachment-preview") {
+    await page
+      .locator('[data-testid="composer-surface"] input[type="file"]')
+      .setInputFiles([
+        {
+          name: "draft-1.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("draft attachment preview text"),
+        },
+        { name: "draft-2.png", mimeType: "image/png", buffer: Buffer.from("fake-png") },
+      ]);
+    await page.getByRole("button", { name: "draft-1.txt", exact: true }).waitFor({
+      state: "visible",
+      timeout: 10_000,
+    });
+    if (name === "attachment-preview") {
+      await page.getByRole("button", { name: "draft-1.txt", exact: true }).click();
+      await page
+        .getByRole("dialog", { name: "附件预览：draft-1.txt" })
+        .waitFor({ state: "visible", timeout: 10_000 });
+      await page.getByTestId("local-preview-text").waitFor({ state: "visible", timeout: 10_000 });
+    }
+    return;
+  }
+  if (name === "question-other") {
+    await page
+      .getByRole("region", { name: "需要你的选择" })
+      .getByRole("button", { name: "其他", exact: true })
+      .click();
+    await page.getByLabel("其他回答").waitFor({ state: "visible", timeout: 10_000 });
+    return;
+  }
+  if (name === "question-skip-confirm") {
+    await page
+      .getByRole("region", { name: "需要你的选择" })
+      .getByRole("button", { name: "跳过", exact: true })
+      .click();
+    await page
+      .getByRole("region", { name: "需要你的选择" })
+      .getByRole("button", { name: "确认跳过", exact: true })
+      .waitFor({ state: "visible", timeout: 10_000 });
+    return;
+  }
   throw new Error(`unknown interaction: ${name}`);
 }
 
@@ -1293,11 +1684,18 @@ async function waitForReady(page, state) {
   if (state.selector !== null) {
     await page.locator(state.selector).first().waitFor({ state: "visible", timeout: 35_000 });
   }
-  if (state.page === "workspace") {
+  if (
+    state.page === "workspace" &&
+    state.waitModel !== false &&
+    !state.overrides.includes("catalog-error")
+  ) {
     // Workspace data hydration fills the project/model names; waiting on the
     // centered hero title alone can race the first `["workspace"]` query.
     await page.waitForFunction(
-      () => document.querySelector(".ws321-model-name")?.textContent === "DeepSeek Chat",
+      () => {
+        const name = document.querySelector(".ws321-model-name")?.textContent?.trim() ?? "";
+        return name.length > 0 && name !== "选择模型";
+      },
       undefined,
       { timeout: 35_000 },
     );
@@ -1305,8 +1703,54 @@ async function waitForReady(page, state) {
   for (const text of state.readyTexts) {
     await page.getByText(text, { exact: false }).first().waitFor({ state: "visible", timeout: 30_000 });
   }
+  if (state.page === "workspace" && state.kind !== "regression") {
+    // Project labels fall back to a placeholder until the workspace snapshot
+    // query resolves; wait for the real project name before capturing.
+    await page.waitForFunction(
+      () => {
+        const label = document.querySelector(".ws321-project-chip-label")?.textContent?.trim();
+        if (!label) return true;
+        return label !== "独立会话" && label !== "默认工作区";
+      },
+      undefined,
+      { timeout: 30_000 },
+    );
+  }
+  if (
+    state.page === "workspace" &&
+    state.sessionName !== null &&
+    state.interaction !== "disconnect" &&
+    !state.overrides.includes("events-error")
+  ) {
+    // Timeline data is loaded before the live subscription is confirmed; capture
+    // only after the store reports a confirmed, backfilled connection so the
+    // reconnect banner cannot race into an otherwise healthy state.
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector("[data-conversation-surface]")
+          ?.getAttribute("data-timeline-connection") === "connected",
+      undefined,
+      { timeout: 35_000 },
+    );
+  }
   if (state.readySelector !== null) {
     await page.locator(state.readySelector).first().waitFor({ state: "visible", timeout: 25_000 });
+  }
+  if (
+    state.page === "workspace" &&
+    state.sessionName !== null &&
+    state.kind !== "load-error" &&
+    state.interaction !== "disconnect"
+  ) {
+    await page.waitForFunction(
+      () =>
+        document.querySelector("[data-timeline-connection]")?.getAttribute(
+          "data-timeline-connection",
+        ) === "connected",
+      undefined,
+      { timeout: 30_000 },
+    );
   }
   await runInteraction(page, state);
   if (state.expectDialog !== null) {
@@ -1383,7 +1827,10 @@ async function collectGeometry(page, state) {
       const mtopbar = firstVisible(".ws321-mtopbar");
       const mtopbarInner = mtopbar?.querySelector(".ws321-mtopbar-inner") ?? null;
       const menuButton = mtopbar?.querySelector('button[aria-label="打开导航"]') ?? null;
+      const capsule = mtopbar?.querySelector(".ws321-mtopbar-capsule") ?? null;
       const capsuleButton = mtopbar?.querySelector(".ws321-mtopbar-capsule button") ?? null;
+      const mtopbarStatus = mtopbar?.querySelector(".ws321-mtopbar-status") ?? null;
+      const capsulePlaceholder = mtopbar?.querySelector(".ws321-mtopbar-capsule.is-placeholder") ?? null;
       const mtopbarTitle = mtopbar?.querySelector(".ws321-mtopbar-title h1") ?? null;
       const convHead = firstVisible(".ws321-conv-head");
       const convTitle = firstVisible(".ws321-conv-title h1");
@@ -1423,7 +1870,40 @@ async function collectGeometry(page, state) {
       const menu = firstVisible('[role="menu"]');
       const dialogs = allVisible('[role="dialog"]');
       const overlay = firstVisible('[data-testid="conversation-drop-overlay"]');
-      const pendingZone = document.querySelector('[data-testid="pending-zone"]');
+      const pendingZone = firstVisible('[data-testid="pending-zone"]');
+      const touchSelectors = {
+        model: ".ws321-comp-model",
+        action: ".ws321-comp-action",
+        attach: ".ws321-comp-plus",
+        web: ".ws321-comp-icon-btn",
+        policy: ".ws321-comp-policy",
+        projectChip: ".ws321-project-chip",
+        fileResult: 'button[aria-label^="查看文件 · "]',
+        processRow: ".ws321-process-row",
+        copy: ".ws321-copy-btn",
+        drawerClose: ".ws321-drawer-panel [data-drawer-close]",
+        drawerAddProject: ".ws321-drawer-panel .ws321-label-action",
+        drawerProjectAdd: ".ws321-drawer-panel .ws321-project-add",
+        drawerLogout: ".ws321-drawer-panel .ws321-logout",
+        pendingPrimary: ".ws321-pending-actions button:last-child",
+        pendingSkip: ".ws321-pending-skip",
+        pendingOption: ".ws321-q-option",
+        pendingTab: ".ws321-pending-tab",
+        jumpLatest: ".ws321-jump-latest",
+      };
+      const touchTargets = Object.entries(touchSelectors).flatMap(([key, selector]) =>
+        allVisible(selector).map((element) => ({
+          key,
+          width: Number(element.getBoundingClientRect().width.toFixed(2)),
+          height: Number(element.getBoundingClientRect().height.toFixed(2)),
+        })),
+      );
+      const loadErrorBox = firstVisible('[data-testid="session-load-error"]');
+      const projectLabel = firstVisible(".ws321-composer-tools .ws321-project-chip-label");
+      const attachmentChips = allVisible('[data-testid="attachment-chip"]').map((element) => ({
+        width: Number(element.getBoundingClientRect().width.toFixed(2)),
+        height: Number(element.getBoundingClientRect().height.toFixed(2)),
+      }));
       return {
         viewport,
         document: {
@@ -1505,14 +1985,39 @@ async function collectGeometry(page, state) {
             ? {
                 width: Number(menuButton.getBoundingClientRect().width.toFixed(2)),
                 height: Number(menuButton.getBoundingClientRect().height.toFixed(2)),
+                left: Number(menuButton.getBoundingClientRect().left.toFixed(2)),
+                right: Number(menuButton.getBoundingClientRect().right.toFixed(2)),
+                top: Number(menuButton.getBoundingClientRect().top.toFixed(2)),
+                bottom: Number(menuButton.getBoundingClientRect().bottom.toFixed(2)),
+              }
+            : null,
+          capsulePlaceholder: capsulePlaceholder
+            ? {
+                width: Number(capsulePlaceholder.getBoundingClientRect().width.toFixed(2)),
+                height: Number(capsulePlaceholder.getBoundingClientRect().height.toFixed(2)),
+              }
+            : null,
+          capsule: capsule
+            ? {
+                width: Number(capsule.getBoundingClientRect().width.toFixed(2)),
+                height: Number(capsule.getBoundingClientRect().height.toFixed(2)),
+                left: Number(capsule.getBoundingClientRect().left.toFixed(2)),
+                right: Number(capsule.getBoundingClientRect().right.toFixed(2)),
+                top: Number(capsule.getBoundingClientRect().top.toFixed(2)),
+                bottom: Number(capsule.getBoundingClientRect().bottom.toFixed(2)),
               }
             : null,
           capsuleButton: capsuleButton
             ? {
                 width: Number(capsuleButton.getBoundingClientRect().width.toFixed(2)),
                 height: Number(capsuleButton.getBoundingClientRect().height.toFixed(2)),
+                left: Number(capsuleButton.getBoundingClientRect().left.toFixed(2)),
+                right: Number(capsuleButton.getBoundingClientRect().right.toFixed(2)),
+                top: Number(capsuleButton.getBoundingClientRect().top.toFixed(2)),
+                bottom: Number(capsuleButton.getBoundingClientRect().bottom.toFixed(2)),
               }
             : null,
+          statusText: mtopbarStatus?.textContent?.trim() ?? null,
         },
         convHead: {
           visible: convHead !== null,
@@ -1533,6 +2038,10 @@ async function collectGeometry(page, state) {
             ? {
                 height: Number(surface.getBoundingClientRect().height.toFixed(2)),
                 width: Number(surface.getBoundingClientRect().width.toFixed(2)),
+                left: Number(surface.getBoundingClientRect().left.toFixed(2)),
+                right: Number(surface.getBoundingClientRect().right.toFixed(2)),
+                top: Number(surface.getBoundingClientRect().top.toFixed(2)),
+                bottom: Number(surface.getBoundingClientRect().bottom.toFixed(2)),
                 radius: numberStyle(surface, "borderTopLeftRadius"),
                 padding: stringStyle(surface, "padding"),
                 background: stringStyle(surface, "backgroundColor"),
@@ -1552,14 +2061,30 @@ async function collectGeometry(page, state) {
                 .filter(isVisible)
                 .map((element) => {
                   const box = element.getBoundingClientRect();
+                  const hit =
+                    box.width > 0 && box.height > 0
+                      ? document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+                      : null;
                   return {
+                    label:
+                      element.getAttribute("aria-label") ??
+                      element.querySelector("button")?.getAttribute("aria-label") ??
+                      element.textContent?.trim() ??
+                      element.tagName,
                     x: Number(box.x.toFixed(2)),
                     right: Number(box.right.toFixed(2)),
+                    top: Number(box.top.toFixed(2)),
+                    bottom: Number(box.bottom.toFixed(2)),
                     width: Number(box.width.toFixed(2)),
                     height: Number(box.height.toFixed(2)),
+                    hit:
+                      hit !== null &&
+                      (hit === element ||
+                        element.contains(hit) ||
+                        (element.querySelector("button")?.contains(hit) ?? false)),
                   };
                 })
-                .sort((a, b) => a.x - b.x)
+                .sort((a, b) => a.x - b.x || a.top - b.top)
             : [],
           modelButton: (() => {
             const button = firstVisible(".ws321-comp-model");
@@ -1569,7 +2094,10 @@ async function collectGeometry(page, state) {
             return {
               x: Number(box.x.toFixed(2)),
               right: Number(box.right.toFixed(2)),
+              top: Number(box.top.toFixed(2)),
+              bottom: Number(box.bottom.toFixed(2)),
               width: Number(box.width.toFixed(2)),
+              height: Number(box.height.toFixed(2)),
               labelWidth: name ? Number(name.getBoundingClientRect().width.toFixed(2)) : null,
               labelScrollWidth: name ? name.scrollWidth : null,
               labelClientWidth: name ? name.clientWidth : null,
@@ -1591,6 +2119,15 @@ async function collectGeometry(page, state) {
             ? {
                 height: Number(chip.getBoundingClientRect().height.toFixed(2)),
                 width: Number(chip.getBoundingClientRect().width.toFixed(2)),
+              }
+            : null,
+          projectLabel: projectLabel
+            ? {
+                width: Number(projectLabel.getBoundingClientRect().width.toFixed(2)),
+                scrollWidth: projectLabel.scrollWidth,
+                clientWidth: projectLabel.clientWidth,
+                textOverflow: getComputedStyle(projectLabel).textOverflow,
+                overflow: getComputedStyle(projectLabel).overflow,
               }
             : null,
           targetButtons: targetButtons.map((button) => ({
@@ -1670,7 +2207,20 @@ async function collectGeometry(page, state) {
             : null,
           fileCard: fileCard ? rect(fileCard) : null,
           jumpLatest: jumpLatest !== null,
+          pendingZone: pendingZone
+            ? {
+                ...rect(pendingZone),
+                scrollHeight: pendingZone.scrollHeight,
+                clientHeight: pendingZone.clientHeight,
+                overflowY: getComputedStyle(pendingZone).overflowY,
+              }
+            : null,
         },
+        loadError: loadErrorBox
+          ? { rect: rect(loadErrorBox), text: loadErrorBox.textContent?.trim() ?? "" }
+          : null,
+        touchTargets,
+        attachmentChips,
         menus: allVisible('[role="menu"]').map((element) => rect(element)),
         dialogs: dialogs.map((element) => ({
           label: element.getAttribute("aria-label"),
@@ -1750,11 +2300,50 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
   if (!g.theme.colorScheme.includes(resolvedTheme)) {
     issues.push(`color-scheme: expected ${resolvedTheme}, got ${g.theme.colorScheme}`);
   }
+  const safeLeft = state.safeArea ? 24 : 0;
+  const safeRight = state.safeArea ? 24 : 0;
   if (state.safeArea) {
     equal(g.safeArea.top, "47px", "safe-top token");
     equal(g.safeArea.bottom, "34px", "safe-bottom token");
     equal(g.safeArea.left, "24px", "safe-left token");
     equal(g.safeArea.right, "24px", "safe-right token");
+    if (!desktop) {
+      if (g.mobileTopbar.menuButton) {
+        ge(g.mobileTopbar.menuButton.left, safeLeft, "safe-left menu button inset");
+      }
+      if (g.mobileTopbar.capsule) {
+        if (g.mobileTopbar.capsule.right > width - safeRight + 0.5) {
+          issues.push(`safe-right capsule right ${g.mobileTopbar.capsule.right} > ${width - safeRight}`);
+        }
+      }
+      if (g.composer.surface) {
+        ge(g.composer.surface.left, safeLeft, "safe-left composer inset");
+        if (g.composer.surface.right > width - safeRight + 0.5) {
+          issues.push(`safe-right composer right ${g.composer.surface.right} > ${width - safeRight}`);
+        }
+      }
+      if (state.kind === "drawer" && g.drawer.visible) {
+        ge(g.drawer.rect.left, safeLeft + 8 - 1, "safe-left drawer inset");
+        if (g.drawer.rect.right > width - safeRight - 8 + 1) {
+          issues.push(`safe-right drawer right ${g.drawer.rect.right} > ${width - safeRight - 8}`);
+        }
+      }
+      if (g.timeline.fileCard && g.timeline.fileCard.left < safeLeft - 0.5) {
+        issues.push("safe-left file result clipped");
+      }
+      if (g.timeline.fileCard && g.timeline.fileCard.right > width - safeRight + 0.5) {
+        issues.push("safe-right file result clipped");
+      }
+    }
+  }
+  if (!desktop && state.kind !== "regression") {
+    for (const target of g.touchTargets ?? []) {
+      if (target.width < 44 - 0.5 || target.height < 44 - 0.5) {
+        issues.push(
+          `touch target ${target.key} smaller than 44px: ${target.width}x${target.height}`,
+        );
+      }
+    }
   }
   for (const check of g.textChecks ?? []) {
     if (!check.present) issues.push(`expected text missing: ${check.text}`);
@@ -1773,7 +2362,12 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
     }
 
     if (desktop) {
-      near(g.sidebar.width, state.collapsed ? 64 : 272, 1, "desktop sidebar width");
+      near(
+        g.sidebar.width,
+        state.collapsed ? 64 : (state.nav?.sidebarWidth ?? 272),
+        1,
+        "desktop sidebar width",
+      );
       if (state.collapsed) equal(g.sidebar.dataCollapsed, "true", "sidebar data-collapsed");
       else if (g.sidebar.dataCollapsed === "true")
         issues.push("sidebar unexpectedly collapsed");
@@ -1785,7 +2379,16 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
       near(g.mobileTopbar.innerHeight, 52, 1, "mobile topbar inner height");
       near(g.mobileTopbar.menuButton?.width, 44, 1, "mobile menu button width");
       near(g.mobileTopbar.menuButton?.height, 44, 1, "mobile menu button height");
-      near(g.mobileTopbar.capsuleButton?.height, 44, 1, "mobile capsule button height");
+      near(g.mobileTopbar.capsule?.height, 44, 1, "mobile capsule height");
+      if (g.mobileTopbar.capsuleButton) {
+        near(g.mobileTopbar.capsuleButton.height, 44, 1, "mobile capsule button height");
+        near(g.mobileTopbar.capsuleButton.width, 44, 1, "mobile capsule button width");
+      } else if (g.mobileTopbar.capsulePlaceholder) {
+        near(g.mobileTopbar.capsulePlaceholder.height, 44, 1, "mobile capsule placeholder height");
+        near(g.mobileTopbar.capsulePlaceholder.width, 44, 1, "mobile capsule placeholder width");
+      } else {
+        issues.push("mobile topbar session menu/placeholder missing");
+      }
       near(g.mobileTopbar.title?.fontSize, 15.5, 0.6, "mobile topbar title font-size");
       near(g.mobileTopbar.title?.lineHeight, 20, 0.8, "mobile topbar title line-height");
       near(g.mobileTopbar.title?.fontWeight, 600, 1, "mobile topbar title font-weight");
@@ -1793,9 +2396,12 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
         if (!g.drawer.visible) {
           issues.push("drawer not visible");
         } else {
-          const expectedWidth = Math.min(318, width - 44);
+          const expectedWidth = Math.min(
+            318,
+            width - 44 - (state.safeArea ? 24 : 0) - (state.safeArea ? 24 : 0),
+          );
           near(g.drawer.rect.width, expectedWidth, 1, "drawer width");
-          near(g.drawer.rect.left, 8, 1, "drawer left inset");
+          near(g.drawer.rect.left, (state.safeArea ? 24 : 0) + 8, 1, "drawer left inset");
           near(g.drawer.rect.top, safeTop + 8, 1, "drawer top inset");
           near(height - g.drawer.rect.bottom, safeBottom + 8, 1, "drawer bottom inset");
           near(g.drawer.radius, 26, 0.6, "drawer radius");
@@ -1829,7 +2435,16 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
       if (!g.composer.surface) {
         issues.push("composer surface missing");
       } else {
-        near(g.composer.surface.height, desktop ? 104 : 102, 6, "composer surface height");
+        if (state.wrappedComposer === true) {
+          ge(g.composer.surface.height, 120, "wrapped composer height");
+        } else if (
+          state.interaction === "add-attachments" ||
+          state.interaction === "attachment-preview"
+        ) {
+          ge(g.composer.surface.height, 140, "composer height with attachment tray");
+        } else {
+          near(g.composer.surface.height, desktop ? 104 : 102, 6, "composer surface height");
+        }
         near(g.composer.surface.radius, desktop ? 24 : 22, 0.5, "composer radius");
         equal(
           g.composer.surface.padding,
@@ -1843,23 +2458,72 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
       }
       near(g.composer.input?.fontSize, 16, 0.3, "composer input font-size");
       near(g.composer.input?.lineHeight, 26, 0.5, "composer input line-height");
-      near(g.composer.toolbarHeight, desktop ? 36 : 44, 1, "composer toolbar height");
+      if (state.wrappedComposer === true) {
+        ge(g.composer.toolbarHeight, desktop ? 70 : 44, "wrapped composer toolbar height");
+      } else {
+        near(g.composer.toolbarHeight, desktop ? 36 : 44, 1, "composer toolbar height");
+      }
       const toolbarItems = g.composer.toolbarItems ?? [];
-      for (let index = 1; index < toolbarItems.length; index += 1) {
-        const previous = toolbarItems[index - 1];
-        const current = toolbarItems[index];
-        if (current.x + 6 < previous.right) {
-          issues.push(
-            `composer toolbar items overlap: ${previous.right} > ${current.x}`,
-          );
+      if (g.composer.surface) {
+        for (const item of toolbarItems) {
+          if (
+            item.x < g.composer.surface.left - 1 ||
+            item.right > g.composer.surface.right + 1 ||
+            item.top < g.composer.surface.top - 1 ||
+            item.bottom > g.composer.surface.bottom + 1
+          ) {
+            issues.push(`composer toolbar item outside surface: ${item.label}`);
+          }
+          if (
+            state.expectDialog === null &&
+            state.kind === "new-chat" &&
+            item.hit === false
+          ) {
+            issues.push(`composer toolbar item center not hit-testable: ${item.label}`);
+          }
+        }
+      }
+      for (let first = 0; first < toolbarItems.length; first += 1) {
+        for (let second = first + 1; second < toolbarItems.length; second += 1) {
+          const a = toolbarItems[first];
+          const b = toolbarItems[second];
+          const overlapX = Math.min(a.right, b.right) - Math.max(a.x, b.x);
+          const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (overlapX > 0.5 && overlapY > 0.5) {
+            issues.push(`composer toolbar items overlap: ${a.label} vs ${b.label}`);
+          }
         }
       }
       near(g.composer.action?.width, desktop ? 36 : 44, 1, "composer action width");
       near(g.composer.action?.height, desktop ? 36 : 44, 1, "composer action height");
+      if (state.overrides.includes("long-model")) {
+        const label = g.composer.projectLabel;
+        if (!label) issues.push("long project label missing");
+        else {
+          equal(label.textOverflow, "ellipsis", "long project label ellipsis");
+          if (label.overflow !== "hidden" && label.overflow !== "clip") {
+            issues.push(`long project label overflow not hidden: ${label.overflow}`);
+          }
+        }
+        const modelLabel = g.composer.modelButton;
+        if (modelLabel) {
+          equal(modelLabel.labelOverflow, "ellipsis", "long model label ellipsis");
+          ge(modelLabel.width, 44, "long model control minimum width");
+          ge(modelLabel.height, 34, "long model control minimum height");
+          if (modelLabel.right > (g.composer.surface?.right ?? 0) + 1) {
+            issues.push("long model control clipped outside composer");
+          }
+        }
+      }
       if (g.composer.modelButton) {
         const modelButton = g.composer.modelButton;
         if (modelButton.width > 0.5) {
-          const following = toolbarItems.find((item) => item.x >= modelButton.x + 1);
+          const following = toolbarItems.find(
+            (item) =>
+              item.x >= modelButton.x + 1 &&
+              item.top < modelButton.bottom - 0.5 &&
+              item.bottom > modelButton.top + 0.5,
+          );
           if (following && following.x + 0.5 < modelButton.right) {
             issues.push(
               `composer model button overlaps next item: ${modelButton.right} > ${following.x}`,
@@ -1876,6 +2540,15 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
         }
       } else if (g.composer.targetButtons.length === 0) {
         issues.push("desktop project control missing");
+      } else if (state.wrappedComposer === true) {
+        const projectItem = toolbarItems.find((item) => item.label.startsWith("目标项目："));
+        if (!projectItem) issues.push("wrapped composer project control missing");
+        else {
+          near(projectItem.height, 36, 1.5, "wrapped project control height");
+          if (projectItem.right > (g.composer.surface?.right ?? 0) + 1) {
+            issues.push("wrapped project control clipped");
+          }
+        }
       }
       if (g.timeline.userBubble) issues.push("user bubble rendered on centered new-chat");
     }
@@ -1901,6 +2574,17 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
         }
       }
       if (!g.timeline.log) issues.push("timeline log missing");
+      if (height <= 520) {
+        if (g.dock.rect && g.dock.rect.bottom > height + 0.5) {
+          issues.push(`short viewport dock extends below viewport: ${g.dock.rect.bottom}`);
+        }
+        if (g.composer.surface && g.composer.surface.bottom > height + 0.5) {
+          issues.push(`short viewport composer extends below viewport: ${g.composer.surface.bottom}`);
+        }
+        if (g.timeline.log && g.timeline.log.rect.height <= 0) {
+          issues.push("short viewport timeline height collapsed");
+        }
+      }
       if (!g.timeline.userBubble) issues.push("user message bubble missing");
       else {
         equal(
@@ -1922,10 +2606,31 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
         near(g.timeline.assistant.borderTopWidth, 0, 0.2, "assistant body border width");
       }
       if (state.kind === "approval" || state.kind === "question") {
+        const shortHeight = height <= 520;
         if (!g.timeline.pendingCard) issues.push("pending card missing");
         else {
-          near(g.timeline.pendingCard.radius, 18, 0.6, "pending card radius");
-          near(g.timeline.pendingCard.padding, 16, 0.6, "pending card padding");
+          near(
+            g.timeline.pendingCard.radius,
+            shortHeight ? 15 : 18,
+            0.6,
+            "pending card radius",
+          );
+          near(
+            g.timeline.pendingCard.padding,
+            shortHeight ? 12 : 16,
+            0.6,
+            "pending card padding",
+          );
+          if (g.timeline.pendingCard.rect.bottom > height + 0.5) {
+            issues.push(`pending card extends below viewport: ${g.timeline.pendingCard.rect.bottom}`);
+          }
+          if (
+            g.timeline.pendingZone &&
+            g.composer.surface &&
+            g.timeline.pendingZone.bottom > g.composer.surface.top + 1
+          ) {
+            issues.push("pending zone overlaps composer surface");
+          }
           if (!g.timeline.pendingCard.inPendingZone)
             issues.push("pending card not inside pending-zone");
           const primary = g.timeline.pendingCard.buttons.find((button) =>
@@ -1942,8 +2647,12 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
             if (g.timeline.pendingCard.options.length < 2)
               issues.push("question options missing");
             for (const option of g.timeline.pendingCard.options) {
-              ge(option.height, 54, "question option height");
-              near(option.radius, 14, 0.6, "question option radius");
+              ge(
+                option.height,
+                height <= 520 ? 44 : 54,
+                "question option height",
+              );
+              near(option.radius, shortHeight ? 14 : 14, 0.6, "question option radius");
             }
           }
         }
@@ -1970,7 +2679,7 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
         if (g.timeline.processToggle?.expanded !== "true")
           issues.push("process toggle not expanded");
       }
-      if (state.kind === "reconnect") {
+      if (state.kind === "reconnect" || state.interaction === "disconnect") {
         if (!g.timeline.reconnectBanner) issues.push("reconnect banner missing");
         else {
           ge(g.timeline.reconnectBanner.minHeight, 52, "reconnect banner min-height");
@@ -2001,6 +2710,24 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
       if (!g.overlay) issues.push("drop overlay missing");
       else near(g.overlay.cardRadius, 14, 0.6, "drop card radius");
     }
+    if (state.kind === "load-error") {
+      if (!g.loadError) issues.push("session load error region missing");
+      else {
+        if (!g.loadError.text.includes("服务暂时不可用")) {
+          issues.push("session load error copy missing stable message");
+        }
+        if (g.loadError.text.includes("fixture events failure")) {
+          issues.push("session load error leaks raw server message");
+        }
+        if (!g.loadError.text.includes("重试加载")) {
+          issues.push("session load error retry action missing");
+        }
+      }
+      const statusText = desktop ? g.convHead.statusText : g.mobileTopbar.statusText;
+      if (!statusText || !statusText.includes("加载失败")) {
+        issues.push("session load error does not mark header as 加载失败");
+      }
+    }
   }
   return issues;
 }
@@ -2011,6 +2738,7 @@ async function captureStateOnce(browser, state, cookies) {
     storageState: { cookies, origins: [] },
     viewport: state.viewport,
     deviceScaleFactor: 1,
+    hasTouch: state.kind !== "regression" && (state.viewport.width < 768 || state.touch === true),
     locale: "zh-CN",
     timezoneId: "Asia/Shanghai",
     colorScheme,
@@ -2103,8 +2831,9 @@ function redactRouteIds(url) {
 }
 
 async function captureAll(browser, states, cookies) {
-  rmSync(SCREEN_DIR, { recursive: true, force: true });
-  ensureDir(SCREEN_DIR);
+  const screenDir = path.join(RUN_DIR, "screens");
+  rmSync(screenDir, { recursive: true, force: true });
+  ensureDir(screenDir);
   const results = new Array(states.length);
   const failures = [];
   let cursor = 0;
@@ -2139,7 +2868,7 @@ async function captureAll(browser, states, cookies) {
             issues: ["hash mismatch between two captures"],
           };
         } else {
-          writeFileSync(path.join(EVIDENCE_DIR, state.screenshot), first.buffer);
+          writeFileSync(path.join(RUN_DIR, state.screenshot), first.buffer);
           const issues = validateStateGeometry(state, state.resolvedTheme, first.geometry);
           results[index] = {
             id: state.id,
@@ -2318,7 +3047,8 @@ function buildContrastChecks() {
   return checks;
 }
 
-async function writeEvidence(states, results, failures) {
+async function writeEvidence(states, results, failures, options = { partial: false }) {
+  const partial = options.partial === true;
   const manifestStates = results.map((entry) => {
     const state = entry.state;
     return {
@@ -2351,6 +3081,9 @@ async function writeEvidence(states, results, failures) {
     scriptVersion: SCRIPT_VERSION,
     branch: gitBranch(),
     commit: gitOutput(["rev-parse", "HEAD"]),
+    partial,
+    acceptanceScope: partial ? "partial" : "full",
+    expectedStatesManifest: "specs/156-web-conversation-workspace/baselines/stage3-expected-states.json",
     build: "production apps/web/dist served by isolated real-server e2e fixture",
     fixture:
       "temporary data dir + synthetic model catalog + real sessions seeded through local fake provider (question/approval/stop/failure/plan); deterministic host/metrics fixtures",
@@ -2399,7 +3132,13 @@ async function writeEvidence(states, results, failures) {
     },
     states: manifestStates,
     failures,
-    conclusion: failures.length === 0 ? "stable" : "failed",
+    conclusion: partial
+      ? failures.length === 0
+        ? "partial-pass"
+        : "partial-failed"
+      : failures.length === 0
+        ? "stable"
+        : "failed",
   };
 
   const contrastChecks = buildContrastChecks();
@@ -2446,7 +3185,11 @@ async function writeEvidence(states, results, failures) {
     schema: 1,
     kind: "stage3-geometry-contrast-report",
     generatedAt: new Date().toISOString(),
-    sourceManifest: ".artifacts/visual/156/manifest.json",
+    sourceManifest: partial
+      ? ".artifacts/visual/156/partial/manifest.json"
+      : ".artifacts/visual/156/manifest.json",
+    partial,
+    acceptanceScope: manifest.acceptanceScope,
     commit: manifest.commit,
     branch: manifest.branch,
     environment: manifest.environment,
@@ -2488,10 +3231,17 @@ async function writeEvidence(states, results, failures) {
     },
     states: reportStates,
     failures: stateFailures,
-    conclusion: stateFailures.length === 0 && contrastFailures.length === 0 ? "passed" : "failed",
+    conclusion:
+      stateFailures.length === 0 && contrastFailures.length === 0
+        ? partial
+          ? "partial-pass"
+          : "passed"
+        : partial
+          ? "partial-failed"
+          : "failed",
   };
-  const manifestPath = path.join(EVIDENCE_DIR, "manifest.json");
-  const geometryPath = path.join(EVIDENCE_DIR, "geometry-contrast-report.json");
+  const manifestPath = path.join(RUN_DIR, "manifest.json");
+  const geometryPath = path.join(RUN_DIR, "geometry-contrast-report.json");
   writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
   writeFileSync(geometryPath, `${JSON.stringify(geometryReport, null, 2)}\n`);
   formatEvidenceJson(manifestPath);
@@ -2537,6 +3287,12 @@ function buildPrototypeComparisons() {
       current: "mx-conversation-1024x768-light.png",
       scope: "desktop 1024 conversation: 272 sidebar (resource panel hidden <1280), 54px header, docked Composer",
     },
+    {
+      id: "desktop-collab-rail-1024x768-light",
+      proto: "v321-d-collab-1024x768.png",
+      current: "rail-conversation-1024x768-light.png",
+      scope: "desktop 1024 collapsed 64px rail same-state comparison with frozen collab prototype",
+    },
   ];
   return pairs.map((pair) => ({
     ...pair,
@@ -2545,17 +3301,36 @@ function buildPrototypeComparisons() {
 }
 
 function composePrototypeSideBySide() {
-  rmSync(SIDE_BY_SIDE_DIR, { recursive: true, force: true });
-  ensureDir(SIDE_BY_SIDE_DIR);
-  const pairs = buildPrototypeComparisons().filter((pair) => {
+  const allPairs = buildPrototypeComparisons();
+  const missing = [];
+  const pairs = allPairs.filter((pair) => {
     const current = path.join(SCREEN_DIR, pair.current);
     const proto = path.join(PROTOTYPE_DIR, pair.proto);
-    if (!existsSync(current) || !existsSync(proto)) {
-      console.warn(`[stage3] skip prototype pair ${pair.id}: missing file`);
-      return false;
-    }
-    return true;
+    if (!existsSync(current)) missing.push(`current:${pair.current}`);
+    if (!existsSync(proto)) missing.push(`prototype:${pair.proto}`);
+    return existsSync(current) && existsSync(proto);
   });
+  if (missing.length > 0) {
+    const comparisonManifest = {
+      schema: 1,
+      kind: "stage3-prototype-side-by-side",
+      generatedAt: new Date().toISOString(),
+      expectedPairs: allPairs.length,
+      composed: 0,
+      complete: false,
+      missing,
+      pairs: [],
+      conclusion: "failed",
+      recovery:
+        "Ensure the production build captured every expected state and docs/prototypes/ui-redesign/v3.2.1/screenshots is intact; rerun a complete capture (not --only/--skip-composite).",
+    };
+    const comparisonPath = path.join(EVIDENCE_DIR, "prototype-comparison.json");
+    writeFileSync(comparisonPath, `${JSON.stringify(comparisonManifest, null, 2)}\n`);
+    formatEvidenceJson(comparisonPath);
+    return comparisonManifest;
+  }
+  rmSync(SIDE_BY_SIDE_DIR, { recursive: true, force: true });
+  ensureDir(SIDE_BY_SIDE_DIR);
   const scratchScript = path.join(SCRATCH_DIR, "compose-prototypes.py");
   const pairsJson = path.join(SCRATCH_DIR, "prototype-pairs.json");
   writeFileSync(pairsJson, JSON.stringify(pairs, null, 2));
@@ -2601,7 +3376,12 @@ print(len(pairs))
       widthGapPx: 24,
       labelHeightPx: 28,
     })),
+    expectedPairs: allPairs.length,
     composed: Number(output.trim().split("\n").filter(Boolean).at(-1) ?? 0),
+    complete: pairs.length === allPairs.length,
+    missing: [],
+    conclusion: pairs.length === allPairs.length ? "passed" : "failed",
+    recovery: "Rerun a complete production capture with intact frozen prototype files.",
   };
   const comparisonPath = path.join(EVIDENCE_DIR, "prototype-comparison.json");
   writeFileSync(comparisonPath, `${JSON.stringify(comparisonManifest, null, 2)}\n`);
@@ -2621,12 +3401,59 @@ const REGRESSION_IDS = [
 ];
 
 function compareRegressionSamples() {
+  const baselineManifestPath = path.join(STAGE2_BASELINE_DIR, "manifest.json");
+  const baselineIssues = [];
+  if (!existsSync(baselineManifestPath)) {
+    baselineIssues.push(`missing baseline manifest: ${baselineManifestPath}`);
+  } else {
+    try {
+      const manifest = JSON.parse(readFileSync(baselineManifestPath, "utf8"));
+      const validation = validateBaselineManifest(STAGE2_BASELINE_DIR, manifest);
+      baselineIssues.push(...validation.errors);
+      const manifestIds = new Set((manifest.files ?? []).map((entry) => entry.id));
+      for (const id of REGRESSION_IDS) {
+        if (!manifestIds.has(id)) baselineIssues.push(`baseline manifest missing sample: ${id}`);
+      }
+      for (const id of manifestIds) {
+        if (!REGRESSION_IDS.includes(id)) {
+          baselineIssues.push(`unexpected baseline manifest sample: ${id}`);
+        }
+      }
+    } catch (error) {
+      baselineIssues.push(`invalid baseline manifest: ${String(error)}`);
+    }
+  }
+  const missingBaseline = findMissingFiles(REGRESSION_IDS, STAGE2_BASELINE_DIR);
+  const missingCurrent = findMissingFiles(REGRESSION_IDS, SCREEN_DIR);
+  for (const id of missingBaseline) baselineIssues.push(`missing baseline sample: ${id}`);
+  for (const id of missingCurrent) baselineIssues.push(`missing current sample: ${id}`);
+  if (baselineIssues.length > 0) {
+    const failedReport = {
+      schema: 1,
+      kind: "stage3-previous-stage-regression",
+      generatedAt: new Date().toISOString(),
+      baseline:
+        "specs/156-web-conversation-workspace/baselines/stage2-155 (curated stage-2 review-d archive)",
+      complete: false,
+      missingBaseline,
+      missingCurrent,
+      errors: baselineIssues,
+      conclusion: "failed",
+      recovery:
+        "Restore the eight tracked PNGs and manifest under specs/156-web-conversation-workspace/baselines/stage2-155 (see README.md; rebuild from clean stage-2 git history if needed) or rerun a complete capture without --only.",
+      samples: [],
+      summary: { samples: REGRESSION_IDS.length, passed: 0, failed: REGRESSION_IDS.length },
+    };
+    const failedPath = path.join(EVIDENCE_DIR, "regression.json");
+    writeFileSync(failedPath, `${JSON.stringify(failedReport, null, 2)}\n`);
+    formatEvidenceJson(failedPath);
+    return failedReport;
+  }
   const entries = REGRESSION_IDS.map((id) => ({
     id,
     current: path.join(SCREEN_DIR, `${id}.png`),
     baseline: path.join(STAGE2_BASELINE_DIR, `${id}.png`),
-  })).filter((entry) => existsSync(entry.current) && existsSync(entry.baseline));
-  if (entries.length === 0) return null;
+  }));
   const scratchScript = path.join(SCRATCH_DIR, "compare-regression.py");
   const entriesJson = path.join(SCRATCH_DIR, "regression-entries.json");
   writeFileSync(entriesJson, JSON.stringify(entries, null, 2));
@@ -2652,7 +3479,7 @@ for entry in entries:
             diffPixels = sum(1 for value in gray.getdata() if value != 0)
     results.append({
         "id": entry["id"],
-        "baselinePath": ".artifacts/visual/155/archive-89782af0/review-d/screens/" + entry["id"] + ".png",
+        "baselinePath": "specs/156-web-conversation-workspace/baselines/stage2-155/" + entry["id"] + ".png",
         "currentPath": ".artifacts/visual/156/screens/" + entry["id"] + ".png",
         "baselineSize": list(baseline.size),
         "currentSize": list(current.size),
@@ -2672,15 +3499,25 @@ print(len(results))
     schema: 1,
     kind: "stage3-previous-stage-regression",
     generatedAt: new Date().toISOString(),
-    baseline: "docs/prototypes/ui-redesign/v3.2.1 is frozen; previous-stage screenshots from 155 review-d archive",
+    baseline:
+      "specs/156-web-conversation-workspace/baselines/stage2-155 (curated 155 review-d archive; manifest + hashes checked)",
+    sourceManifestCommit: "ddd1801a2437f677e7e11a3e02f931ddf3dddeaf",
+    baselineFiles: REGRESSION_IDS.map((id) => ({
+      id,
+      sha256: sha256File(path.join(STAGE2_BASELINE_DIR, `${id}.png`)),
+    })),
     method: "same fixture/routes/selectors/fixed time as stage 2; pixel-by-pixel RGB comparison with Pillow; 0 differing pixels required",
+    complete: results.length === REGRESSION_IDS.length,
     samples: results,
     summary: {
       samples: results.length,
       passed: results.filter((entry) => entry.passed).length,
       failed: results.filter((entry) => !entry.passed).length,
     },
-    conclusion: results.every((entry) => entry.passed) ? "passed" : "failed",
+    conclusion:
+      results.length === REGRESSION_IDS.length && results.every((entry) => entry.passed)
+        ? "passed"
+        : "failed",
   };
   const reportPath = path.join(EVIDENCE_DIR, "regression.json");
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
@@ -2710,6 +3547,7 @@ function scanEvidenceSecrets() {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (full === path.join(EVIDENCE_DIR, "secret-scan.json")) continue;
+      if (entry.isDirectory() && entry.name.startsWith("independent-")) continue;
       if (entry.isDirectory()) {
         walk(full);
       } else if (textExtensions.has(path.extname(entry.name))) {
@@ -2803,9 +3641,32 @@ json.dump(out, open(sys.argv[2], "w", encoding="utf8"), ensure_ascii=False)
   return report;
 }
 
+function assertOutputsIgnored() {
+  const probePaths = [
+    ".artifacts/visual/156/screens/probe.png",
+    ".artifacts/visual/156/manifest.json",
+    ".artifacts/visual/156/partial/manifest.json",
+    "test-results/visual-stage3/probe",
+  ];
+  for (const probe of probePaths) {
+    const result = spawnSync("git", ["check-ignore", "-q", probe], {
+      cwd: ROOT,
+      encoding: "utf8",
+    });
+    if (result.status !== 0) {
+      throw new Error(
+        `visual gate output path is not ignored by Git: ${probe}. Update .gitignore or the output path; do not commit batch evidence.`,
+      );
+    }
+  }
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.help) return;
+  assertOutputsIgnored();
+  const partial = options.only !== null || options.skipComposite;
+  RUN_DIR = partial ? PARTIAL_DIR : EVIDENCE_DIR;
   if (options.scanOnly) {
     ensureDir(EVIDENCE_DIR);
     ensureDir(SCRATCH_DIR);
@@ -2821,6 +3682,7 @@ async function main() {
     runCommand("pnpm", ["--filter", "@larness/web", "build"]);
   }
   ensureDir(EVIDENCE_DIR);
+  ensureDir(RUN_DIR);
   ensureDir(SCRATCH_DIR);
   if (!existsSync(path.join(ROOT, "apps/web/dist/index.html"))) {
     throw new Error("apps/web/dist missing; run without --skip-build");
@@ -2844,41 +3706,89 @@ async function main() {
       await auth.context.close();
     }
     FIXED_TIME = Math.floor(Date.now() / 1000) * 1000;
-    let states = buildStates(fixture);
+    const allStates = buildStates(fixture);
+    if (options.list) {
+      for (const state of allStates) console.log(`${state.id} ${state.viewportName} ${state.theme}`);
+      return;
+    }
+    if (!partial) {
+      if (!existsSync(EXPECTED_STATES_FILE)) {
+        throw new Error(
+          `expected visual state manifest missing: ${EXPECTED_STATES_FILE}. Restore the tracked file; do not derive expected ids from current output.`,
+        );
+      }
+      const expectedManifest = JSON.parse(readFileSync(EXPECTED_STATES_FILE, "utf8"));
+      const expectedCheck = validateExpectedManifest(
+        expectedManifest,
+        allStates.map((state) => state.id),
+      );
+      const idSetCheck = validateStateIdSet(
+        allStates.map((state) => state.id),
+        expectedManifest.ids ?? [],
+      );
+      const errors = [...expectedCheck.errors, ...idSetCheck.errors];
+      if (errors.length > 0) {
+        throw new Error(
+          `visual state set failed completeness gate:\n${errors.join("\n")}\nRecovery: review the intentional matrix change and update specs/156-web-conversation-workspace/baselines/stage3-expected-states.json together with the new tests; never silently drop or rename states.`,
+        );
+      }
+    } else {
+      console.log(
+        `[stage3] PARTIAL acceptance run (${options.only !== null ? `--only ${options.only}` : "--skip-composite"}): this is not a complete acceptance result and will not claim a full pass`,
+      );
+    }
+    let states = allStates;
     if (options.only !== null) {
       states = states.filter((state) => state.id.includes(options.only));
       if (states.length === 0) throw new Error(`no states matched --only ${options.only}`);
     }
-    if (options.list) {
-      for (const state of states) console.log(`${state.id} ${state.viewportName} ${state.theme}`);
-      return;
-    }
     rmSync(path.join(SCRATCH_DIR, "mismatch"), { recursive: true, force: true });
     console.log(`[stage3] capturing ${states.length} states (two hash passes each)`);
     const { results, failures } = await captureAll(browser, states, auth.cookies);
-    const { manifest, geometryReport } = await writeEvidence(states, results, failures);
-    const comparison = options.skipComposite || options.only !== null
-      ? null
-      : composePrototypeSideBySide();
-    const regression = options.only !== null ? null : compareRegressionSamples();
+    const { manifest, geometryReport } = await writeEvidence(states, results, failures, {
+      partial,
+    });
+    const comparison = partial ? null : composePrototypeSideBySide();
+    if (comparison !== null && comparison.complete !== true) {
+      failures.push({
+        state: "prototype-comparison",
+        reason: `missing prototype/current pairs: ${comparison.missing?.join(", ") ?? "unknown"}`,
+      });
+    }
+    const regression = partial ? null : compareRegressionSamples();
     if (regression !== null && regression.conclusion !== "passed") {
       failures.push({
         state: "previous-stage-regression",
-        reason: regression.samples
-          .filter((entry) => !entry.passed)
-          .map((entry) => `${entry.id}: diffPixels=${entry.diffPixels}`),
+        reason:
+          regression.errors ??
+          regression.samples
+            .filter((entry) => !entry.passed)
+            .map((entry) => `${entry.id}: diffPixels=${entry.diffPixels}`),
       });
     }
     const secretScan = scanEvidenceSecrets();
+    const conclusion = acceptanceConclusion({
+      partial,
+      failures: failures.length,
+      contrastFailures: geometryReport.summary.contrastFailures,
+      secretHits: secretScan.hits.length,
+      prototypeComplete: comparison?.complete === true,
+      regressionComplete: regression?.conclusion === "passed",
+    });
     console.log(
-      `[stage3] states=${states.length} failed=${failures.length} contrastFailures=${geometryReport.summary.contrastFailures} prototypePairs=${comparison?.composed ?? 0} regression=${regression?.summary.passed ?? 0}/${regression?.summary.samples ?? 0} secretHits=${secretScan.hits.length}`,
+      `[stage3] ${partial ? "PARTIAL" : "FULL"} acceptance conclusion=${conclusion} states=${states.length} failed=${failures.length} contrastFailures=${geometryReport.summary.contrastFailures} prototypePairs=${comparison?.composed ?? 0}/${comparison?.expectedPairs ?? 0} regression=${regression?.summary.passed ?? 0}/${regression?.summary.samples ?? 0} secretHits=${secretScan.hits.length}`,
     );
     console.log(`[stage3] commit=${manifest.commit} branch=${manifest.branch}`);
+    if (partial) {
+      console.log(
+        "[stage3] PARTIAL result written under .artifacts/visual/156/partial; it must not be reported as a complete acceptance pass",
+      );
+    }
     if (
       failures.length > 0 ||
       geometryReport.summary.contrastFailures > 0 ||
       secretScan.hits.length > 0 ||
-      (regression !== null && regression.conclusion !== "passed")
+      (!partial && (comparison?.complete !== true || regression?.conclusion !== "passed"))
     ) {
       console.error(JSON.stringify(failures.slice(0, 12), null, 2));
       process.exitCode = 1;

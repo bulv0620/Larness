@@ -1,0 +1,869 @@
+{
+  "schema": 1,
+  "kind": "stage3-expected-state-ids",
+  "count": 143,
+  "note": "Committed expected state-id set for complete visual gate runs. Complete mode compares the built matrix and the committed expected ids for missing, unexpected, duplicate and malformed names. Local --only runs are partial and do not validate this file.",
+  "source": "156 corrective matrix (retained 117 states + corrective states)",
+  "ids": [
+    "mx-new-chat-320x568-light",
+    "mx-conversation-320x568-light",
+    "mx-new-chat-320x568-dark",
+    "mx-conversation-320x568-dark",
+    "mx-new-chat-375x812-light",
+    "mx-conversation-375x812-light",
+    "mx-new-chat-375x812-dark",
+    "mx-conversation-375x812-dark",
+    "mx-new-chat-390x844-light",
+    "mx-conversation-390x844-light",
+    "mx-new-chat-390x844-dark",
+    "mx-conversation-390x844-dark",
+    "mx-new-chat-430x932-light",
+    "mx-conversation-430x932-light",
+    "mx-new-chat-430x932-dark",
+    "mx-conversation-430x932-dark",
+    "mx-new-chat-768x1024-light",
+    "mx-conversation-768x1024-light",
+    "mx-new-chat-768x1024-dark",
+    "mx-conversation-768x1024-dark",
+    "mx-new-chat-1024x768-light",
+    "mx-conversation-1024x768-light",
+    "mx-new-chat-1024x768-dark",
+    "mx-conversation-1024x768-dark",
+    "mx-new-chat-1280x800-light",
+    "mx-conversation-1280x800-light",
+    "mx-new-chat-1280x800-dark",
+    "mx-conversation-1280x800-dark",
+    "mx-new-chat-1440x900-light",
+    "mx-conversation-1440x900-light",
+    "mx-new-chat-1440x900-dark",
+    "mx-conversation-1440x900-dark",
+    "mx-new-chat-1920x1080-light",
+    "mx-conversation-1920x1080-light",
+    "mx-new-chat-1920x1080-dark",
+    "mx-conversation-1920x1080-dark",
+    "pending-approval-1440x900-light",
+    "pending-question-1440x900-light",
+    "stopped-1440x900-light",
+    "error-1440x900-light",
+    "long-text-1440x900-light",
+    "process-1440x900-light",
+    "reconnect-1440x900-light",
+    "menu-model-1440x900-light",
+    "menu-policy-1440x900-light",
+    "menu-project-1440x900-light",
+    "pending-approval-1440x900-dark",
+    "pending-question-1440x900-dark",
+    "stopped-1440x900-dark",
+    "error-1440x900-dark",
+    "long-text-1440x900-dark",
+    "process-1440x900-dark",
+    "reconnect-1440x900-dark",
+    "menu-model-1440x900-dark",
+    "menu-policy-1440x900-dark",
+    "menu-project-1440x900-dark",
+    "pending-approval-390x844-light",
+    "pending-question-390x844-light",
+    "stopped-390x844-light",
+    "error-390x844-light",
+    "long-text-390x844-light",
+    "process-390x844-light",
+    "reconnect-390x844-light",
+    "menu-model-390x844-light",
+    "menu-policy-390x844-light",
+    "menu-project-390x844-light",
+    "pending-approval-390x844-dark",
+    "pending-question-390x844-dark",
+    "stopped-390x844-dark",
+    "error-390x844-dark",
+    "long-text-390x844-dark",
+    "process-390x844-dark",
+    "reconnect-390x844-dark",
+    "menu-model-390x844-dark",
+    "menu-policy-390x844-dark",
+    "menu-project-390x844-dark",
+    "drawer-320x568-light",
+    "drawer-320x568-dark",
+    "drawer-390x844-light",
+    "drawer-390x844-dark",
+    "drawer-430x932-light",
+    "drawer-430x932-dark",
+    "drop-overlay-1440x900-light",
+    "drop-overlay-390x844-light",
+    "system-new-chat-390x844-system-light",
+    "system-new-chat-1440x900-system-light",
+    "system-conversation-390x844-system-light",
+    "system-new-chat-390x844-system-dark",
+    "system-new-chat-1440x900-system-dark",
+    "system-conversation-390x844-system-dark",
+    "landscape-new-chat-844x390-light",
+    "landscape-new-chat-844x390-dark",
+    "landscape-conversation-844x390-light",
+    "landscape-conversation-844x390-dark",
+    "short-new-chat-390x420-light",
+    "short-new-chat-390x420-dark",
+    "short-new-chat-320x320-light",
+    "short-new-chat-320x320-dark",
+    "short-new-chat-720x450-light",
+    "short-new-chat-720x450-dark",
+    "safe-new-chat-390x844-light",
+    "safe-drawer-390x844-light",
+    "safe-new-chat-390x844-dark",
+    "safe-drawer-390x844-dark",
+    "safe-question-390x844-light",
+    "safe-conversation-390x844-dark",
+    "rail-new-chat-1440x900-light",
+    "rail-new-chat-1440x900-dark",
+    "rail-conversation-1440x900-light",
+    "long-project-768x1024-light",
+    "long-project-1280x800-light",
+    "rail-conversation-1024x768-light",
+    "sidebar-narrow-1440x900-light",
+    "resource-collapsed-1280x800-light",
+    "bp-1279x800-conversation-light",
+    "pending-question-844x390-light",
+    "pending-question-320x320-light",
+    "pending-question-390x420-dark",
+    "pending-approval-844x390-light",
+    "stopped-844x390-light",
+    "pending-approval-320x320-light",
+    "stopped-320x320-light",
+    "reconnect-question-390x844-light",
+    "load-error-390x844-light",
+    "load-error-1440x900-light",
+    "no-model-390x844-light",
+    "no-model-320x568-light",
+    "bp-767x700-new-chat-light",
+    "bp-767x700-new-chat-dark",
+    "bp-768x700-new-chat-light",
+    "bp-768x700-new-chat-dark",
+    "attachments-draft-390x844-light",
+    "attachment-preview-390x844-light",
+    "question-other-390x844-light",
+    "question-skip-confirm-390x844-light",
+    "mx-settings-home-1440x900-light",
+    "mx-settings-home-390x844-dark",
+    "mx-appearance-390x844-light",
+    "mx-models-list-1440x900-light",
+    "mx-memory-list-390x844-light",
+    "mx-models-list-390x844-dark",
+    "mx-about-390x844-light",
+    "mx-web-search-1440x900-light"
+  ],
+  "states": [
+    {
+      "id": "mx-new-chat-320x568-light",
+      "viewport": "320x568",
+      "theme": "light"
+    },
+    {
+      "id": "mx-conversation-320x568-light",
+      "viewport": "320x568",
+      "theme": "light"
+    },
+    {
+      "id": "mx-new-chat-320x568-dark",
+      "viewport": "320x568",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-conversation-320x568-dark",
+      "viewport": "320x568",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-new-chat-375x812-light",
+      "viewport": "375x812",
+      "theme": "light"
+    },
+    {
+      "id": "mx-conversation-375x812-light",
+      "viewport": "375x812",
+      "theme": "light"
+    },
+    {
+      "id": "mx-new-chat-375x812-dark",
+      "viewport": "375x812",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-conversation-375x812-dark",
+      "viewport": "375x812",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-new-chat-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "mx-conversation-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "mx-new-chat-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-conversation-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-new-chat-430x932-light",
+      "viewport": "430x932",
+      "theme": "light"
+    },
+    {
+      "id": "mx-conversation-430x932-light",
+      "viewport": "430x932",
+      "theme": "light"
+    },
+    {
+      "id": "mx-new-chat-430x932-dark",
+      "viewport": "430x932",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-conversation-430x932-dark",
+      "viewport": "430x932",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-new-chat-768x1024-light",
+      "viewport": "768x1024",
+      "theme": "light"
+    },
+    {
+      "id": "mx-conversation-768x1024-light",
+      "viewport": "768x1024",
+      "theme": "light"
+    },
+    {
+      "id": "mx-new-chat-768x1024-dark",
+      "viewport": "768x1024",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-conversation-768x1024-dark",
+      "viewport": "768x1024",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-new-chat-1024x768-light",
+      "viewport": "1024x768",
+      "theme": "light"
+    },
+    {
+      "id": "mx-conversation-1024x768-light",
+      "viewport": "1024x768",
+      "theme": "light"
+    },
+    {
+      "id": "mx-new-chat-1024x768-dark",
+      "viewport": "1024x768",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-conversation-1024x768-dark",
+      "viewport": "1024x768",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-new-chat-1280x800-light",
+      "viewport": "1280x800",
+      "theme": "light"
+    },
+    {
+      "id": "mx-conversation-1280x800-light",
+      "viewport": "1280x800",
+      "theme": "light"
+    },
+    {
+      "id": "mx-new-chat-1280x800-dark",
+      "viewport": "1280x800",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-conversation-1280x800-dark",
+      "viewport": "1280x800",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-new-chat-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "mx-conversation-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "mx-new-chat-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-conversation-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-new-chat-1920x1080-light",
+      "viewport": "1920x1080",
+      "theme": "light"
+    },
+    {
+      "id": "mx-conversation-1920x1080-light",
+      "viewport": "1920x1080",
+      "theme": "light"
+    },
+    {
+      "id": "mx-new-chat-1920x1080-dark",
+      "viewport": "1920x1080",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-conversation-1920x1080-dark",
+      "viewport": "1920x1080",
+      "theme": "dark"
+    },
+    {
+      "id": "pending-approval-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "pending-question-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "stopped-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "error-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "long-text-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "process-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "reconnect-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "menu-model-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "menu-policy-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "menu-project-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "pending-approval-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "pending-question-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "stopped-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "error-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "long-text-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "process-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "reconnect-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "menu-model-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "menu-policy-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "menu-project-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "pending-approval-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "pending-question-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "stopped-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "error-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "long-text-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "process-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "reconnect-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "menu-model-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "menu-policy-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "menu-project-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "pending-approval-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "pending-question-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "stopped-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "error-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "long-text-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "process-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "reconnect-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "menu-model-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "menu-policy-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "menu-project-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "drawer-320x568-light",
+      "viewport": "320x568",
+      "theme": "light"
+    },
+    {
+      "id": "drawer-320x568-dark",
+      "viewport": "320x568",
+      "theme": "dark"
+    },
+    {
+      "id": "drawer-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "drawer-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "drawer-430x932-light",
+      "viewport": "430x932",
+      "theme": "light"
+    },
+    {
+      "id": "drawer-430x932-dark",
+      "viewport": "430x932",
+      "theme": "dark"
+    },
+    {
+      "id": "drop-overlay-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "drop-overlay-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "system-new-chat-390x844-system-light",
+      "viewport": "390x844",
+      "theme": "system-light"
+    },
+    {
+      "id": "system-new-chat-1440x900-system-light",
+      "viewport": "1440x900",
+      "theme": "system-light"
+    },
+    {
+      "id": "system-conversation-390x844-system-light",
+      "viewport": "390x844",
+      "theme": "system-light"
+    },
+    {
+      "id": "system-new-chat-390x844-system-dark",
+      "viewport": "390x844",
+      "theme": "system-dark"
+    },
+    {
+      "id": "system-new-chat-1440x900-system-dark",
+      "viewport": "1440x900",
+      "theme": "system-dark"
+    },
+    {
+      "id": "system-conversation-390x844-system-dark",
+      "viewport": "390x844",
+      "theme": "system-dark"
+    },
+    {
+      "id": "landscape-new-chat-844x390-light",
+      "viewport": "844x390",
+      "theme": "light"
+    },
+    {
+      "id": "landscape-new-chat-844x390-dark",
+      "viewport": "844x390",
+      "theme": "dark"
+    },
+    {
+      "id": "landscape-conversation-844x390-light",
+      "viewport": "844x390",
+      "theme": "light"
+    },
+    {
+      "id": "landscape-conversation-844x390-dark",
+      "viewport": "844x390",
+      "theme": "dark"
+    },
+    {
+      "id": "short-new-chat-390x420-light",
+      "viewport": "390x420",
+      "theme": "light"
+    },
+    {
+      "id": "short-new-chat-390x420-dark",
+      "viewport": "390x420",
+      "theme": "dark"
+    },
+    {
+      "id": "short-new-chat-320x320-light",
+      "viewport": "320x320",
+      "theme": "light"
+    },
+    {
+      "id": "short-new-chat-320x320-dark",
+      "viewport": "320x320",
+      "theme": "dark"
+    },
+    {
+      "id": "short-new-chat-720x450-light",
+      "viewport": "720x450",
+      "theme": "light"
+    },
+    {
+      "id": "short-new-chat-720x450-dark",
+      "viewport": "720x450",
+      "theme": "dark"
+    },
+    {
+      "id": "safe-new-chat-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "safe-drawer-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "safe-new-chat-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "safe-drawer-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "safe-question-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "safe-conversation-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "rail-new-chat-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "rail-new-chat-1440x900-dark",
+      "viewport": "1440x900",
+      "theme": "dark"
+    },
+    {
+      "id": "rail-conversation-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "long-project-768x1024-light",
+      "viewport": "768x1024",
+      "theme": "light"
+    },
+    {
+      "id": "long-project-1280x800-light",
+      "viewport": "1280x800",
+      "theme": "light"
+    },
+    {
+      "id": "rail-conversation-1024x768-light",
+      "viewport": "1024x768",
+      "theme": "light"
+    },
+    {
+      "id": "sidebar-narrow-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "resource-collapsed-1280x800-light",
+      "viewport": "1280x800",
+      "theme": "light"
+    },
+    {
+      "id": "bp-1279x800-conversation-light",
+      "viewport": "1279x800",
+      "theme": "light"
+    },
+    {
+      "id": "pending-question-844x390-light",
+      "viewport": "844x390",
+      "theme": "light"
+    },
+    {
+      "id": "pending-question-320x320-light",
+      "viewport": "320x320",
+      "theme": "light"
+    },
+    {
+      "id": "pending-question-390x420-dark",
+      "viewport": "390x420",
+      "theme": "dark"
+    },
+    {
+      "id": "pending-approval-844x390-light",
+      "viewport": "844x390",
+      "theme": "light"
+    },
+    {
+      "id": "stopped-844x390-light",
+      "viewport": "844x390",
+      "theme": "light"
+    },
+    {
+      "id": "pending-approval-320x320-light",
+      "viewport": "320x320",
+      "theme": "light"
+    },
+    {
+      "id": "stopped-320x320-light",
+      "viewport": "320x320",
+      "theme": "light"
+    },
+    {
+      "id": "reconnect-question-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "load-error-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "load-error-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "no-model-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "no-model-320x568-light",
+      "viewport": "320x568",
+      "theme": "light"
+    },
+    {
+      "id": "bp-767x700-new-chat-light",
+      "viewport": "767x700",
+      "theme": "light"
+    },
+    {
+      "id": "bp-767x700-new-chat-dark",
+      "viewport": "767x700",
+      "theme": "dark"
+    },
+    {
+      "id": "bp-768x700-new-chat-light",
+      "viewport": "768x700",
+      "theme": "light"
+    },
+    {
+      "id": "bp-768x700-new-chat-dark",
+      "viewport": "768x700",
+      "theme": "dark"
+    },
+    {
+      "id": "attachments-draft-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "attachment-preview-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "question-other-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "question-skip-confirm-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "mx-settings-home-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "mx-settings-home-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-appearance-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "mx-models-list-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    },
+    {
+      "id": "mx-memory-list-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "mx-models-list-390x844-dark",
+      "viewport": "390x844",
+      "theme": "dark"
+    },
+    {
+      "id": "mx-about-390x844-light",
+      "viewport": "390x844",
+      "theme": "light"
+    },
+    {
+      "id": "mx-web-search-1440x900-light",
+      "viewport": "1440x900",
+      "theme": "light"
+    }
+  ]
+}

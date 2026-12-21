@@ -15,6 +15,7 @@ import { SecretStore } from "../apps/server/src/security/secretStore.js";
 import { startManagedVite } from "../apps/web/scripts/vite-runtime.js";
 import {
   createFakeProvider,
+  type ProviderAdapter,
   type ProviderChunk,
   ProviderError,
 } from "../packages/agent/src/index.js";
@@ -353,19 +354,66 @@ const fakeProviderResolver: ProviderResolver = async (session, turn) => {
       const version = createHash("sha256")
         .update(readFileSync(path.join(root, "note.txt")))
         .digest("hex");
+      // The follow-up reply must reflect the real tool result: a rejected
+      // approval returns APPROVAL_DENIED to the model, so the synthetic
+      // provider must not claim the patch was applied in that branch.
+      let step = 0;
+      const adapter: ProviderAdapter = {
+        id: "fake",
+        capabilities: {
+          streaming: true,
+          toolCalls: true,
+          vision: false,
+          reasoning: false,
+          maxContextTokens: 128_000,
+        },
+        async *streamStep(stepInput) {
+          step += 1;
+          if (step === 1) {
+            yield {
+              type: "tool-call",
+              toolCall: {
+                id: "call_patch",
+                name: "apply_patch",
+                args: {
+                  path: "note.txt",
+                  expectedVersion: version,
+                  patch: "--- a/note.txt\n+++ b/note.txt\n@@ -1 +1,2 @@\n seed\n+approved\n",
+                },
+              },
+            };
+            yield { type: "finish", finishReason: "tool-calls" };
+            return;
+          }
+          const lastTool = [...stepInput.messages]
+            .reverse()
+            .find((message) => message.role === "tool" && message.toolName === "apply_patch");
+          let errorCode: string | undefined;
+          if (lastTool !== undefined && lastTool.role === "tool") {
+            try {
+              const parsed = JSON.parse(lastTool.content) as { errorCode?: unknown };
+              if (typeof parsed.errorCode === "string") errorCode = parsed.errorCode;
+            } catch {
+              // Non-JSON tool output is treated as an unknown result below.
+            }
+          }
+          const denied =
+            lastTool?.role === "tool" && (lastTool.isError === true || errorCode !== undefined);
+          const text = denied
+            ? "审批已拒绝，note.txt 未修改。"
+            : lastTool?.role === "tool"
+              ? "补丁已应用。"
+              : "补丁结果不可用。";
+          yield { type: "text-delta", text };
+          yield {
+            type: "finish",
+            finishReason: "stop",
+            usage: { inputTokens: 12_000, outputTokens: 800, totalTokens: 12_800 },
+          };
+        },
+      };
       return {
-        adapter: createFakeProvider([
-          toolStep({
-            id: "call_patch",
-            name: "apply_patch",
-            args: {
-              path: "note.txt",
-              expectedVersion: version,
-              patch: "--- a/note.txt\n+++ b/note.txt\n@@ -1 +1,2 @@\n seed\n+approved\n",
-            },
-          }),
-          textStep("补丁已应用。"),
-        ]),
+        adapter,
         model: turn.model ?? "deepseek-flash",
         contextWindow: 1_048_576,
       };
@@ -378,23 +426,41 @@ const fakeProviderResolver: ProviderResolver = async (session, turn) => {
     }
   }
 
-  if (input === "question") {
+  if (input === "question" || input === "question multi") {
     return {
       adapter: createFakeProvider([
         toolStep({
           id: "call_ask",
           name: "ask_user",
           args: {
-            questions: [
-              {
-                header: "包管理器",
-                question: "用哪个包管理器？",
-                options: [
-                  { label: "pnpm", description: "沿用现有锁文件" },
-                  { label: "npm", description: "改用 package-lock" },
-                ],
-              },
-            ],
+            questions:
+              input === "question multi"
+                ? [
+                    {
+                      header: "包管理器",
+                      question: "用哪个包管理器？",
+                      options: [
+                        { label: "pnpm", description: "沿用现有锁文件" },
+                        { label: "npm", description: "改用 package-lock" },
+                      ],
+                    },
+                    {
+                      header: "范围",
+                      question: "还要改哪些？",
+                      multiple: true,
+                      options: [{ label: "api" }, { label: "web" }],
+                    },
+                  ]
+                : [
+                    {
+                      header: "包管理器",
+                      question: "用哪个包管理器？",
+                      options: [
+                        { label: "pnpm", description: "沿用现有锁文件" },
+                        { label: "npm", description: "改用 package-lock" },
+                      ],
+                    },
+                  ],
           },
         }),
         textStep("已按选择继续。"),

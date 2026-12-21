@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "kind": "stage3-curated-stage2-regression-baselines",
+  "samples": 8,
+  "source": "155 NAV-10 review-d visual archive (review-d/screens), copied unchanged; selected subset of 8 previous-stage regression samples",
+  "sourceManifestCommit": "ddd1801a2437f677e7e11a3e02f931ddf3dddeaf",
+  "sourceWorktree": "NAV-10 acceptance working tree (uncommitted at capture)",
+  "sourceManifestSha256": "574c262073948d8f2d00b6d7d2106d90d913cbbd03b9c56a2d6aa4862b171f0e",
+  "capturedAt": "2026-12-21T05:39:15.829Z",
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "v24.22.2",
+    "pnpm": "10.34.9",
+    "playwright": "1.65.0",
+    "chromium": "158.0.8127.18",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai",
+    "deviceScaleFactor": 1,
+    "reducedMotion": "reduce",
+    "fixedTime": "2026-12-20T10:00:00.000Z"
+  },
+  "reproduce": "See README.md; rebuild from a clean historical stage-2 commit in an isolated git worktree with scripts/visual-stage2.mjs --only <id> and copy the 8 selected PNGs. Never generate expected baselines from the current stage-3 build.",
+  "updatePolicy": "Do not overwrite unless previous-stage visuals intentionally change with human approval; record new commit/worktree/environment and all hashes.",
+  "files": [
+    {
+      "id": "mx-settings-home-1440x900-light",
+      "file": "mx-settings-home-1440x900-light.png",
+      "sha256": "06e4aead5f4c614ea7bb126429bc6c562f21b101532300ee78ed7c9b61187d2b",
+      "bytes": 61961
+    },
+    {
+      "id": "mx-settings-home-390x844-dark",
+      "file": "mx-settings-home-390x844-dark.png",
+      "sha256": "e915c294220f179e40779621d88c1b0dc6d7ea72f1f57fe0519187f32ea3be69",
+      "bytes": 38996
+    },
+    {
+      "id": "mx-appearance-390x844-light",
+      "file": "mx-appearance-390x844-light.png",
+      "sha256": "488417bacb54ef4ea8b0b76ca8cc8d40446368817e139db3079bcac54aaf1f92",
+      "bytes": 51096
+    },
+    {
+      "id": "mx-models-list-1440x900-light",
+      "file": "mx-models-list-1440x900-light.png",
+      "sha256": "acca0955621957188f875bbfbdcc90b244713d83362e4cf09a8389fb7ce18aea",
+      "bytes": 57973
+    },
+    {
+      "id": "mx-memory-list-390x844-light",
+      "file": "mx-memory-list-390x844-light.png",
+      "sha256": "1163a2a0c1707022fc919ff8175a5239217ca4b96da454739c8e8971805fb361",
+      "bytes": 50529
+    },
+    {
+      "id": "mx-models-list-390x844-dark",
+      "file": "mx-models-list-390x844-dark.png",
+      "sha256": "4f3a0f79c2099bf8e8114a237eac2bb6c940975a34ece9bbc3a8c7f63500fbae",
+      "bytes": 25881
+    },
+    {
+      "id": "mx-about-390x844-light",
+      "file": "mx-about-390x844-light.png",
+      "sha256": "26f32d300274d3667eadfe32f5825bfc1bd0b815a0acda5bb3c91b6fe5192ae2",
+      "bytes": 36558
+    },
+    {
+      "id": "mx-web-search-1440x900-light",
+      "file": "mx-web-search-1440x900-light.png",
+      "sha256": "8bc1342008bbd460da1816e4c25782eb457a14973a93a09d4360be6dad2744f1",
+      "bytes": 79268
+    }
+  ]
+}
