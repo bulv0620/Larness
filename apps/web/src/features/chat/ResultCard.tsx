@@ -27,7 +27,7 @@ export function ResultCard({
       title={titleAttr ?? ariaLabel}
       disabled={disabled}
       onClick={onClick}
-      className={cn("group", chipClass, chipInteractiveClass)}
+      className={cn("group ws321-result-card", chipClass, chipInteractiveClass)}
     >
       <span className="flex shrink-0 items-center text-ds-accent">{icon}</span>
       <span className="truncate">{label}</span>

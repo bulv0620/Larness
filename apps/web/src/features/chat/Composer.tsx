@@ -25,7 +25,7 @@ import {
   Square,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, operationError } from "@/lib/api";
+import { ApiError, operationError, stableErrorText } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { pendingApprovals } from "@/lib/pendingApprovals";
 import {
@@ -53,7 +53,11 @@ import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
 import { composerBucketKey, useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { selectActiveTurnId, selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
-import { AttachmentPreview, type PreviewTarget } from "./AttachmentPreview";
+import {
+  AttachmentPreview,
+  localAttachmentPreviewKind,
+  type PreviewTarget,
+} from "./AttachmentPreview";
 import { AttachmentTray, type DraftAttachmentItem } from "./AttachmentTray";
 import { ModelControl } from "./ModelControl";
 import { ProjectControl } from "./ProjectControl";
@@ -151,6 +155,7 @@ export function Composer({
     tone: "success" | "info" | "error";
   } | null>(null);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
+  const previewOriginRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const sendingBuckets = useRef(new Map<string, symbol>());
   const [autonomousSession, setAutonomousSession] = useState<string | null>(null);
@@ -172,6 +177,9 @@ export function Composer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const sessionId = useNavigationStore((state) => state.sessionId);
+  const sessionLoadFailed = useTimelineStore(
+    (state) => state.sessionId === sessionId && state.loadError !== null,
+  );
   const projectId = useNavigationStore((state) => state.projectId);
   const bucketKey = composerBucketKey(sessionId, projectId);
   const trayItems = useComposerStore((state) => state.trays[bucketKey] ?? EMPTY_TRAY);
@@ -278,6 +286,7 @@ export function Composer({
     (model.agentSelectable ?? model.contextWindow !== null) &&
     !savingSettings &&
     !isStreaming &&
+    !sessionLoadFailed &&
     pendingSubmission === undefined;
   const files = trayItems.map((item) => item.file);
   const imageAllowed = model?.capabilities?.inputModalities?.includes("image") === true;
@@ -357,7 +366,7 @@ export function Composer({
       }));
       if (!present) return;
       setToast({
-        message: error instanceof Error ? error.message : "附件上传失败",
+        message: stableErrorText(error, "附件上传失败，请重试。"),
         tone: "error",
       });
     }
@@ -715,16 +724,30 @@ export function Composer({
               disabled={isStreaming || pendingSubmission !== undefined}
               onRemove={removeItem}
               onRetry={retryItem}
-              onPreview={(item) =>
-                item.attachment
-                  ? setPreview({
-                      id: item.attachment.id,
-                      filename: item.attachment.filename,
-                      kind: item.attachment.kind,
-                      mime: item.attachment.mime,
-                    })
-                  : undefined
-              }
+              onPreview={(item) => {
+                if (item.status !== "ready") return;
+                const origin =
+                  document.activeElement instanceof HTMLElement ? document.activeElement : null;
+                if (item.attachment) {
+                  previewOriginRef.current = origin;
+                  setPreview({
+                    id: item.attachment.id,
+                    filename: item.attachment.filename,
+                    kind: item.attachment.kind,
+                    mime: item.attachment.mime,
+                  });
+                  return;
+                }
+                if (localAttachmentPreviewKind(item.file) !== null) {
+                  previewOriginRef.current = origin;
+                  setPreview({
+                    filename: item.file.name,
+                    kind: item.file.type.startsWith("image/") ? "image" : "document",
+                    mime: item.file.type,
+                    localFile: item.file,
+                  });
+                }
+              }}
             />
           </div>
         ) : null}
@@ -753,7 +776,11 @@ export function Composer({
           <AttachmentPreview
             sessionId={sessionId}
             target={preview}
-            onClose={() => setPreview(null)}
+            restoreFocusTo={previewOriginRef.current}
+            onClose={() => {
+              setPreview(null);
+              previewOriginRef.current = null;
+            }}
           />
         ) : null}
         <Textarea
@@ -787,12 +814,14 @@ export function Composer({
             <span>补充要求已保留，本轮结束后可发送</span>
           </p>
         ) : null}
-        <div className="ws321-composer-tools">
+        <div className={cn("ws321-composer-tools", centered && !mobileComposer && "has-project")}>
           {centered ? <ProjectControl className="ws321-comp-project" /> : null}
           <IconButton
             label="添加附件"
             title="添加 PDF、Office、文本或图片（最大 20 MiB）"
-            disabled={!hasSession || isStreaming || pendingSubmission !== undefined}
+            disabled={
+              !hasSession || isStreaming || pendingSubmission !== undefined || sessionLoadFailed
+            }
             onClick={() => fileInputRef.current?.click()}
             className="ws321-comp-btn ws321-comp-plus"
           >
@@ -806,7 +835,7 @@ export function Composer({
             credentialProfileId={credentialProfileId}
             thinking={thinking}
             catalogError={catalogError}
-            disabled={settingsDisabled}
+            disabled={settingsDisabled || sessionLoadFailed}
             onSelectModel={selectModel}
             onSelectThinking={(nextThinking) => {
               if (model && credentialProfileId) {
@@ -832,7 +861,7 @@ export function Composer({
                   : "开启联网搜索"
                 : "请先在左侧「联网搜索」添加搜索 Key"
             }
-            disabled={!hasSession || settingsDisabled || !webSearchConfigured}
+            disabled={!hasSession || settingsDisabled || !webSearchConfigured || sessionLoadFailed}
             onClick={() => void toggleWebSearch()}
             className={cn("ws321-comp-btn ws321-comp-icon-btn", webSearchActive && "is-active")}
           >
@@ -845,7 +874,7 @@ export function Composer({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                disabled={settingsDisabled}
+                disabled={settingsDisabled || sessionLoadFailed}
                 aria-label={`审批策略：${currentPolicy.label}`}
                 title={`${currentPolicy.label} · ${currentPolicy.detail}`}
                 className={cn(

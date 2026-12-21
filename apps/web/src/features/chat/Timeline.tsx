@@ -271,6 +271,7 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
         (item.kind === "tool" && item.name !== "update_plan")),
   );
   const interrupted = stateUser?.turnOutcome === "interrupted";
+  const stopped = stateUser?.turnOutcome === "cancelled";
   // A manual stop takes the failure treatment instead of a neutral "Stopped".
   const failed = stateUser?.turnOutcome === "failed" || stateUser?.turnOutcome === "cancelled";
   const continuing = stateUser?.terminalReason === "continued";
@@ -299,24 +300,26 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
   let status: string;
   if (turnActive) {
     status = waitingInput
-      ? "Waiting for answer..."
+      ? "等待回答"
       : waiting
-        ? "Waiting for approval..."
+        ? "等待批准"
         : runningTool
-          ? "Running..."
+          ? "执行中"
           : streamingReply
-            ? "Generating..."
+            ? "生成中"
             : streamingReasoning
-              ? "Thinking..."
-              : "Starting...";
+              ? "思考中"
+              : "启动中";
   } else {
     status = continuing
-      ? "Continuing..."
+      ? "继续执行"
       : interrupted
-        ? "Interrupted"
-        : failed
-          ? "Failed"
-          : "Completed";
+        ? "已中断"
+        : stopped
+          ? "已停止"
+          : failed
+            ? "执行失败"
+            : "已完成";
   }
   const autoContinued = Math.max(0, group.users.length - 1);
   const elapsedLabel =
@@ -529,6 +532,8 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
 export function Timeline() {
   const items = useTimelineStore((state) => state.items);
   const loading = useTimelineStore((state) => state.loading);
+  const loadError = useTimelineStore((state) => state.loadError);
+  const load = useTimelineStore((state) => state.load);
   const isStreaming = useTimelineStore(selectIsStreaming);
   const contextNotice = useTimelineStore((state) => state.contextNotice);
   const activeTurnId = useTimelineStore(selectActiveTurnId);
@@ -604,7 +609,24 @@ export function Timeline() {
               上下文已压缩{contextNotice.degraded ? "（降级：超出部分已截断）" : ""}
             </p>
           ) : null}
-          {loading ? (
+          {loadError !== null ? (
+            <section
+              role="alert"
+              data-testid="session-load-error"
+              className="mx-auto my-8 flex w-full max-w-md flex-col items-center gap-3 rounded-[18px] border border-ds-divider bg-ds-content p-6 text-center"
+            >
+              <p className="text-[14px] leading-6 text-ds-ink">{loadError}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  if (sessionId) void load(sessionId);
+                }}
+                className="min-h-11 rounded-[12px] bg-ds-action px-4 text-[13px] font-medium text-ds-action-ink transition-colors hover:bg-ds-action-hover ds-focus-ring"
+              >
+                重试加载
+              </button>
+            </section>
+          ) : loading ? (
             <div role="status" className="py-8 text-[13px] text-ds-ink-2">
               正在加载对话…
             </div>

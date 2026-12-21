@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
 import { queryClient, useModelCatalog, useSessionDetail } from "@/lib/queries";
 import { transcribeAttachment, updateSession, uploadAttachment } from "@/lib/workspaceApi";
 import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
@@ -392,4 +393,57 @@ it("ignores a rapid double click on send", async () => {
   fireEvent.click(button);
   fireEvent.click(button);
   expect(sendMock).toHaveBeenCalledTimes(1);
+});
+
+it("previews local draft text attachments and disables unsupported local binaries", async () => {
+  useNavigationStore.setState({
+    projectId: "prj_a",
+    sessionId: "draft_local",
+    draftSession: { id: "draft_local", projectId: "prj_a" },
+    draftSessions: { "project:prj_a": { id: "draft_local", projectId: "prj_a" } },
+  });
+  useTimelineStore.setState({ sessionId: "draft_local", loading: false, loadError: null });
+  vi.mocked(useSessionDetail).mockReturnValue(null);
+  renderComposer();
+  addFile(new File(["local draft text"], "test-file-0.txt", { type: "text/plain" }));
+  addFile(new File(["%PDF-1.7"], "spec.pdf", { type: "application/pdf" }));
+  expect(await screen.findByText("test-file-0.txt")).toBeInTheDocument();
+  const textButton = screen.getByRole("button", { name: "test-file-0.txt" });
+  const binaryButton = screen.getByRole("button", { name: /^spec\.pdf/ });
+  expect(textButton).toBeEnabled();
+  expect(binaryButton).toBeDisabled();
+  expect(binaryButton).toHaveAttribute("title", "发送后可预览解析结果");
+  expect(uploadAttachment).not.toHaveBeenCalled();
+  const user = userEvent.setup();
+  await user.click(textButton);
+  const dialog = await screen.findByRole("dialog", { name: "附件预览：test-file-0.txt" });
+  expect(dialog).toBeVisible();
+  expect(await screen.findByTestId("local-preview-text")).toHaveTextContent("local draft text");
+  expect(uploadAttachment).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "关闭预览" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(textButton).toHaveFocus();
+});
+
+it("sanitizes raw upload failure messages and keeps the attachment retryable", async () => {
+  setRealSession();
+  vi.mocked(useSessionDetail).mockReturnValue({
+    id: "ses_a",
+    model: "deepseek-flash",
+    credentialProfileId: "cred_mock",
+    thinking: "off",
+    approvalPolicyId: "standard",
+    agentProfile: "coding",
+    webSearchEnabled: false,
+    activeTurn: null,
+  } as never);
+  const marker = "SECRET_UPLOAD_ERROR_156";
+  vi.mocked(uploadAttachment).mockRejectedValueOnce(new ApiError(500, "INTERNAL", marker));
+  renderComposer();
+  addFile(new File(["upload"], "upload.txt", { type: "text/plain" }));
+  expect(await screen.findByText("服务暂时不可用，请稍后重试。")).toBeInTheDocument();
+  expect(document.body.textContent).not.toContain(marker);
+  expect(useComposerStore.getState().trays.ses_a?.[0]?.status).toBe("failed");
+  expect(screen.getByRole("button", { name: "移除 upload.txt" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "重试" })).toBeEnabled();
 });

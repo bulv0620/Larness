@@ -1,7 +1,7 @@
 import type { InputQuestion, QuestionItem } from "@larness/shared";
 import { Button, cn, ErrorMessage } from "@larness/ui";
 import { CircleHelp } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { operationError } from "@/lib/api";
 import { pendingInputRequests } from "@/lib/pendingInputRequests";
 import { useTimelineStore } from "@/stores/timelineStore";
@@ -35,6 +35,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
   const [confirmSkip, setConfirmSkip] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const expired = now >= item.expiresAt;
   const question = item.questions[active];
 
@@ -132,9 +133,17 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
     void submit();
   };
 
+  const moveHighlight = (next: number) => {
+    const bounded = Math.max(0, Math.min(next, Math.max((question.options ?? []).length - 1, 0)));
+    setHighlight(bounded);
+    optionRefs.current[bounded]?.focus({ preventScroll: true });
+  };
+
   const keyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     const target = event.target as HTMLElement;
     const typing = target.tagName === "TEXTAREA" || target.tagName === "INPUT";
+
+    if (event.nativeEvent.isComposing) return;
 
     if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
       event.preventDefault();
@@ -150,12 +159,12 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      setHighlight((value) => Math.min(value + 1, (question.options?.length ?? 1) - 1));
+      moveHighlight(highlight + 1);
       return;
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      setHighlight((value) => Math.max(value - 1, 0));
+      moveHighlight(highlight - 1);
       return;
     }
 
@@ -167,6 +176,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
       const option = options[digit - 1];
       if (option) {
         setHighlight(digit - 1);
+        optionRefs.current[digit - 1]?.focus({ preventScroll: true });
         choose(question, active, option.label);
       }
       return;
@@ -226,8 +236,12 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
           return (
             <button
               key={option.label}
+              ref={(element) => {
+                optionRefs.current[index] = element;
+              }}
               type="button"
               aria-pressed={checked}
+              onFocus={() => setHighlight(index)}
               onClick={() => {
                 setHighlight(index);
                 choose(question, active, option.label);

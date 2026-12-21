@@ -1,5 +1,6 @@
 import type { QuestionItem } from "@larness/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useTimelineStore } from "@/stores/timelineStore";
 import { PendingQuestion } from "./PendingQuestion";
@@ -172,4 +173,65 @@ it("selects options with number keys and advances or submits with Cmd/Ctrl+Enter
       ],
     });
   });
+});
+
+it("moves real keyboard focus with arrow navigation so Enter activates the highlighted option", async () => {
+  const user = userEvent.setup();
+  render(<PendingQuestion />);
+  const pnpm = screen.getByRole("button", { name: /pnpm/ });
+  const npm = screen.getByRole("button", { name: "npm" });
+  pnpm.focus();
+  await user.keyboard("{ArrowDown}");
+  expect(npm).toHaveFocus();
+  expect(npm).toHaveClass("is-highlighted");
+  expect(pnpm).not.toHaveClass("is-highlighted");
+  await user.keyboard("{Enter}");
+  expect(npm).toHaveAttribute("aria-pressed", "true");
+  expect(pnpm).toHaveAttribute("aria-pressed", "false");
+  expect(document.activeElement).toBe(npm);
+
+  fireEvent.click(screen.getByRole("button", { name: "下一个" }));
+  fireEvent.click(screen.getByRole("button", { name: "提交" }));
+  await waitFor(() => {
+    expect(useTimelineStore.getState().items[0]).toMatchObject({
+      status: "answered",
+      answers: [
+        { questionIndex: 0, selected: ["npm"] },
+        { questionIndex: 1, selected: [] },
+      ],
+    });
+  });
+});
+
+it("supports Space multi-select, number keys and leaves IME composition untouched", async () => {
+  const user = userEvent.setup();
+  render(<PendingQuestion />);
+  const panel = screen.getByRole("region", { name: "需要你的选择" });
+  fireEvent.keyDown(panel, { key: "2" });
+  expect(screen.getByRole("button", { name: "npm" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.keyDown(panel, { key: "1" });
+  expect(screen.getByRole("button", { name: /pnpm/ })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "npm" })).toHaveAttribute("aria-pressed", "false");
+
+  fireEvent.click(screen.getByRole("tab", { name: "范围" }));
+  const api = screen.getByRole("button", { name: "api" });
+  api.focus();
+  await user.keyboard("{ArrowDown}");
+  const web = screen.getByRole("button", { name: "web" });
+  expect(web).toHaveFocus();
+  await user.keyboard("[Space]");
+  expect(web).toHaveAttribute("aria-pressed", "true");
+  expect(api).toHaveAttribute("aria-pressed", "false");
+
+  const composing = new KeyboardEvent("keydown", {
+    key: "Enter",
+    bubbles: true,
+    cancelable: true,
+    isComposing: true,
+  });
+  fireEvent(panel, composing);
+  expect(useTimelineStore.getState().items[0]).toMatchObject({ status: "pending" });
+
+  fireEvent.keyDown(panel, { key: "Escape" });
+  expect(useTimelineStore.getState().items[0]).toMatchObject({ status: "pending" });
 });

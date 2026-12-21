@@ -1,4 +1,10 @@
-import { isSourceViewMime } from "@larness/shared";
+import {
+  attachmentBasename,
+  attachmentExtensionOf,
+  isSourceViewMime,
+  TEXT_ATTACHMENT_EXTENSIONS,
+  TEXT_ATTACHMENT_FILENAMES,
+} from "@larness/shared";
 import { Loader2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isInteractionScopeActive } from "@/lib/interactionScope";
@@ -7,36 +13,75 @@ import { MarkdownText } from "./MarkdownText";
 
 const FileEditor = lazy(() => import("@/features/files/FileEditor"));
 const SOURCE_PREVIEW_CHARS = 60_000;
+const TEXT_EXTENSIONS = new Set<string>(TEXT_ATTACHMENT_EXTENSIONS);
+const TEXT_FILENAMES = new Set<string>(TEXT_ATTACHMENT_FILENAMES);
 
-export interface PreviewTarget {
-  id: string;
-  filename: string;
-  kind: "document" | "image";
-  mime: string;
+/** Local drafts can be previewed only for formats whose bytes are safe to read in-browser. */
+export function localAttachmentPreviewKind(file: {
+  name: string;
+  type: string;
+}): "document" | "image" | null {
+  if (file.type.startsWith("image/")) return "image";
+  const extension = attachmentExtensionOf(file.name);
+  const basename = attachmentBasename(file.name);
+  if (
+    TEXT_EXTENSIONS.has(extension) ||
+    TEXT_FILENAMES.has(basename) ||
+    file.type.startsWith("text/") ||
+    /(?:json|xml|javascript|yaml|x-sh)/.test(file.type)
+  ) {
+    return "document";
+  }
+  return null;
 }
+
+export type PreviewTarget =
+  | {
+      id: string;
+      filename: string;
+      kind: "document" | "image";
+      mime: string;
+      localFile?: undefined;
+    }
+  | {
+      id?: undefined;
+      filename: string;
+      kind: "document" | "image";
+      mime: string;
+      localFile: File;
+    };
 
 export function AttachmentPreview({
   sessionId,
   target,
   onClose,
+  restoreFocusTo,
 }: {
   sessionId: string;
   target: PreviewTarget;
   onClose: () => void;
+  restoreFocusTo?: HTMLElement | null;
 }) {
+  const localFile = target.localFile;
+  const serverId = target.id;
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [truncated, setTruncated] = useState(false);
+  const [localText, setLocalText] = useState<{ text: string; truncated: boolean } | null>(null);
+  const [localImageUrl, setLocalImageUrl] = useState<string | null>(null);
   const [failedImageId, setFailedImageId] = useState<string | null>(null);
-  const imageFailed = failedImageId === target.id;
-  const sourceCapable = target.kind === "document" && isSourceViewMime(target.mime);
+  const imageKey = target.id ?? target.filename;
+  const imageFailed = failedImageId === imageKey;
+  const localImageFailed = localFile !== undefined && (imageFailed || localImageUrl === null);
+  const sourceCapable =
+    target.kind === "document" && isSourceViewMime(target.mime) && localFile === undefined;
   // Tagged with the target id so switching attachments starts on the parsed view.
   const [viewState, setViewState] = useState<{ id: string; view: "text" | "source" }>({
-    id: target.id,
+    id: imageKey,
     view: "text",
   });
-  const view = viewState.id === target.id ? viewState.view : "text";
-  const setView = (next: "text" | "source") => setViewState({ id: target.id, view: next });
+  const view = viewState.id === imageKey ? viewState.view : "text";
+  const setView = (next: "text" | "source") => setViewState({ id: imageKey, view: next });
   const [source, setSource] = useState<{
     content: string;
     lineStart: number;
@@ -46,13 +91,32 @@ export function AttachmentPreview({
   } | null>(null);
   const [sourceError, setSourceError] = useState<string | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (target.kind !== "document" || view !== "text") return;
+    previousFocusRef.current =
+      restoreFocusTo ??
+      (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    closeRef.current?.focus({ preventScroll: true });
+    return () => {
+      const previous = previousFocusRef.current;
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [restoreFocusTo]);
+
+  useEffect(() => {
+    if (
+      target.kind !== "document" ||
+      view !== "text" ||
+      localFile !== undefined ||
+      serverId === undefined
+    )
+      return;
     let active = true;
     setMarkdown(null);
     setError(null);
-    void fetchAttachmentArtifact(sessionId, target.id)
+    void fetchAttachmentArtifact(sessionId, serverId)
       .then((result) => {
         if (!active) return;
         setMarkdown(result.markdown);
@@ -64,14 +128,14 @@ export function AttachmentPreview({
     return () => {
       active = false;
     };
-  }, [sessionId, target.id, target.kind, view]);
+  }, [sessionId, serverId, target.kind, view, localFile]);
 
   useEffect(() => {
-    if (!sourceCapable || view !== "source") return;
+    if (!sourceCapable || view !== "source" || serverId === undefined) return;
     let active = true;
     setSource(null);
     setSourceError(null);
-    void fetchAttachmentSource(sessionId, target.id, { maxChars: SOURCE_PREVIEW_CHARS })
+    void fetchAttachmentSource(sessionId, serverId, { maxChars: SOURCE_PREVIEW_CHARS })
       .then((result) => {
         if (!active) return;
         setSource({
@@ -88,7 +152,55 @@ export function AttachmentPreview({
     return () => {
       active = false;
     };
-  }, [sessionId, target.id, sourceCapable, view]);
+  }, [sessionId, serverId, sourceCapable, view]);
+
+  // Local draft text is read straight from the in-memory File; nothing is
+  // uploaded, persisted or sent to the server before the user submits.
+  useEffect(() => {
+    if (localFile === undefined || target.kind !== "document") {
+      setLocalText(null);
+      setError(null);
+      return;
+    }
+    let active = true;
+    setLocalText(null);
+    setError(null);
+    const maxBytes = SOURCE_PREVIEW_CHARS * 4;
+    void localFile
+      .slice(0, maxBytes)
+      .text()
+      .then((content) => {
+        if (!active) return;
+        const truncated = content.length > SOURCE_PREVIEW_CHARS || localFile.size > maxBytes;
+        setLocalText({ text: content.slice(0, SOURCE_PREVIEW_CHARS), truncated });
+      })
+      .catch(() => {
+        if (active) setError("无法读取本地文件。");
+      });
+    return () => {
+      active = false;
+    };
+  }, [localFile, target.kind]);
+
+  // Object URLs for local image drafts are revoked on close, target change or
+  // workspace unmount so previews never leak file handles/blobs.
+  useEffect(() => {
+    if (localFile === undefined || target.kind !== "image") {
+      setLocalImageUrl(null);
+      return;
+    }
+    if (typeof URL.createObjectURL !== "function") {
+      setFailedImageId(target.filename);
+      return;
+    }
+    const url = URL.createObjectURL(localFile);
+    setFailedImageId(null);
+    setLocalImageUrl(url);
+    return () => {
+      URL.revokeObjectURL(url);
+      setLocalImageUrl(null);
+    };
+  }, [localFile, target.kind, target.filename]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -139,9 +251,9 @@ export function AttachmentPreview({
               ))}
             </div>
           ) : null}
-          {target.kind === "document" ? (
+          {target.kind === "document" && serverId !== undefined ? (
             <a
-              href={attachmentUrl(sessionId, target.id)}
+              href={attachmentUrl(sessionId, serverId)}
               download={target.filename}
               className="inline-flex min-h-8 items-center rounded-ds-control px-1.5 text-[12px] text-ds-brand hover:underline ds-focus-ring"
             >
@@ -149,6 +261,7 @@ export function AttachmentPreview({
             </a>
           ) : null}
           <button
+            ref={closeRef}
             type="button"
             aria-label="关闭预览"
             onClick={onClose}
@@ -159,21 +272,63 @@ export function AttachmentPreview({
         </div>
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {target.kind === "image" ? (
-            imageFailed ? (
+            localFile !== undefined ? (
+              localImageFailed ? (
+                <p role="status" className="text-[12px] text-ds-danger">
+                  无法读取本地图片。
+                </p>
+              ) : (
+                <img
+                  src={localImageUrl ?? undefined}
+                  alt={target.filename}
+                  className="mx-auto max-h-[70vh] max-w-full object-contain"
+                  onError={() => setFailedImageId(imageKey)}
+                />
+              )
+            ) : imageFailed ? (
               <p role="status" className="text-[12px] text-ds-danger">
                 无法加载原图，文件可能已被删除。
               </p>
             ) : (
               <img
-                src={attachmentUrl(sessionId, target.id)}
+                src={attachmentUrl(sessionId, serverId ?? "")}
                 alt={target.filename}
                 className="mx-auto max-h-[70vh] max-w-full object-contain"
-                onError={() => setFailedImageId(target.id)}
+                onError={() => setFailedImageId(imageKey)}
               />
             )
-          ) : view === "source" ? (
+          ) : localFile !== undefined ? (
+            error !== null ? (
+              <p role="status" className="text-[12px] text-ds-danger">
+                {error}
+              </p>
+            ) : localText === null ? (
+              <p role="status" className="flex items-center gap-2 text-[12px] text-ds-ink-2">
+                <Loader2 size={13} className="animate-spin motion-reduce:animate-none" />{" "}
+                读取本地文件…
+              </p>
+            ) : localText.text.length === 0 ? (
+              <p role="status" className="text-[12px] text-ds-ink-2">
+                该附件没有可预览的文本。
+              </p>
+            ) : (
+              <>
+                <pre
+                  data-testid="local-preview-text"
+                  className="whitespace-pre-wrap break-words font-mono text-[12px] leading-5 text-ds-ink"
+                >
+                  {localText.text}
+                </pre>
+                {localText.truncated ? (
+                  <p className="mt-3 text-[12px] text-ds-ink-2">
+                    预览已截断，完整内容将在发送后由 Agent 读取。
+                  </p>
+                ) : null}
+              </>
+            )
+          ) : view === "source" && serverId !== undefined ? (
             <SourceView
-              identity={target.id}
+              identity={serverId}
               filename={target.filename}
               source={source}
               error={sourceError}

@@ -3,6 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/lib/api";
 import { queryClient } from "@/lib/queries";
 import type { ApiSessionDetail, CreateTurnResponse } from "@/lib/workspaceApi";
 import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
@@ -1248,4 +1249,29 @@ describe("WC-11 failed recovery and stale settlement", () => {
     expect(textarea).toHaveValue("");
     expect(useComposerStore.getState().drafts.ses_a).toBeUndefined();
   });
+});
+
+it("sanitizes raw API errors on send failure while keeping the draft and recovery snapshot", async () => {
+  const user = userEvent.setup();
+  const draftId = await openDraft("prj_a");
+  const marker = "SECRET_SEND_ERROR_156";
+  api.createSession.mockRejectedValueOnce(new ApiError(500, "INTERNAL", marker));
+  renderComposer();
+  await screen.findByRole("button", { name: "审批策略：标准审批" });
+  const textarea = screen.getByRole("textbox", { name: "对话输入" });
+  await user.type(textarea, "发送失败保留");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() =>
+    expect(useTimelineStore.getState().items.some((item) => item.kind === "error")).toBe(true),
+  );
+  await waitSettled(draftId);
+  const errorItem = useTimelineStore
+    .getState()
+    .items.find((item) => item.kind === "error" && item.message.startsWith("发送失败"));
+  expect(errorItem).toBeDefined();
+  if (errorItem?.kind !== "error") throw new Error("missing error item");
+  expect(errorItem.message).not.toContain(marker);
+  expect(useComposerStore.getState().failedSubmissions[draftId]?.message).not.toContain(marker);
+  expect(document.body.textContent).not.toContain(marker);
+  expect(textarea).toHaveValue("发送失败保留");
 });

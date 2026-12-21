@@ -60,11 +60,13 @@ export function AttachmentCard({
   disabled = false,
   onRemove,
   onOpen,
+  unavailableHint,
 }: {
   item: AttachmentCardData;
   disabled?: boolean;
   onRemove?: () => void;
   onOpen?: () => void;
+  unavailableHint?: string;
 }) {
   const busy = item.status === "uploading" || item.status === "pending";
   const failed = item.status === "failed";
@@ -73,6 +75,7 @@ export function AttachmentCard({
   return (
     <div
       className={cn(
+        "ws321-attachment-chip",
         chipClass,
         "shrink-0 gap-1 pr-1.5 pl-2 text-left",
         failed
@@ -97,9 +100,11 @@ export function AttachmentCard({
         type="button"
         onClick={onOpen}
         disabled={item.status !== "ready" || onOpen === undefined}
+        title={unavailableHint}
         className="min-w-0 max-w-[180px] truncate text-left text-[11px] text-ds-ink-2 enabled:hover:text-ds-ink disabled:cursor-default"
       >
         {item.filename}
+        {unavailableHint ? <span className="sr-only">（{unavailableHint}）</span> : null}
       </button>
       {failed ? (
         <AlertTriangle

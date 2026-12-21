@@ -45,7 +45,9 @@
   min-width: 0;
   height: 100%;
   padding: 16px 12px 12px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
   background: var(--ds-bg-page);
   color: var(--ds-text-primary);
   font-family: var(--ds-font-sans);
@@ -283,7 +285,7 @@
 
 .ws321-scroll {
   flex: 1;
-  min-height: 0;
+  min-height: 112px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
@@ -423,6 +425,13 @@
 
 .ws321-drawer-panel .ws321-project-add {
   opacity: 1;
+}
+
+.ws321-drawer-panel .ws321-project-add,
+.ws321-drawer-panel .ws321-label-action {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
 }
 
 .ws321-project-row:hover .ws321-project-add,
@@ -619,6 +628,7 @@
 .ws321-nav.is-collapsed {
   align-items: center;
   padding: 16px 8px 12px;
+  overflow: hidden;
 }
 
 .ws321-rail-head {
@@ -791,7 +801,7 @@
   flex: none;
   align-items: center;
   height: 54px;
-  padding: 0 10px 0 18px;
+  padding: 0 calc(10px + var(--ds-safe-right)) 0 calc(18px + var(--ds-safe-left));
   border-bottom: 1px solid var(--ds-divider);
   background: var(--ds-bg-content);
 }
@@ -813,7 +823,7 @@
 .ws321-conv-float-actions {
   position: absolute;
   top: 14px;
-  right: 14px;
+  right: calc(14px + var(--ds-safe-right));
   z-index: 20;
   align-items: center;
   gap: 4px;
@@ -917,7 +927,7 @@
   gap: 8px;
   width: 100%;
   height: 52px;
-  padding: 0 12px;
+  padding: 0 calc(12px + var(--ds-safe-right)) 0 calc(12px + var(--ds-safe-left));
 }
 
 .ws321-mtopbar-left {
@@ -998,6 +1008,11 @@
   background: var(--ds-bg-secondary);
 }
 
+.ws321-mtopbar-capsule.is-placeholder {
+  width: 44px;
+  background: transparent;
+}
+
 .ws321-mtopbar-capsule button {
   width: 44px;
   height: 44px;
@@ -1010,12 +1025,12 @@
 }
 
 .ws321-timeline-scroll {
-  padding: calc(64px + var(--ds-safe-top)) 0 20px;
+  padding: calc(64px + var(--ds-safe-top)) var(--ds-safe-right) 20px var(--ds-safe-left);
 }
 
 @media (min-width: 768px) {
   .ws321-timeline-scroll {
-    padding: 0 0 14px;
+    padding: 0 var(--ds-safe-right) 14px var(--ds-safe-left);
   }
 }
 
@@ -1035,13 +1050,13 @@
 
 .ws321-drawer-panel {
   position: absolute;
-  left: 8px;
+  left: calc(8px + var(--ds-safe-left));
   top: calc(var(--ds-safe-top) + 8px);
   bottom: calc(var(--ds-safe-bottom) + 8px);
   z-index: 1;
   display: flex;
   flex-direction: column;
-  width: min(318px, calc(100% - 44px));
+  width: min(318px, calc(100% - 44px - var(--ds-safe-left) - var(--ds-safe-right)));
   overflow: hidden;
   border-radius: var(--ds-radius-sheet-mobile);
   background: var(--ds-bg-content);
@@ -1152,6 +1167,16 @@
   font-size: 13px;
 }
 
+.ws321-drawer-panel .ws321-more-row {
+  min-height: 44px;
+}
+
+.ws321-drawer-panel .ws321-icon-btn.ws321-logout {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+}
+
 .ws321-drawer-panel .ws321-nav-foot {
   padding-top: 8px;
 }
@@ -1164,6 +1189,14 @@
 
 .ws321-pending-zone:empty {
   display: none;
+}
+
+.ws321-pending-zone {
+  flex: 0 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .ws321-pending-zone:focus {
@@ -1195,9 +1228,11 @@
 
 .ws321-composer {
   position: relative;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
   gap: 8px;
   padding: 14px 12px 8px 14px;
   border: 1px solid var(--ds-border-control);
@@ -1276,8 +1311,11 @@
 .ws321-composer-tools {
   display: flex;
   align-items: center;
+  flex-wrap: nowrap;
   gap: 2px;
+  width: 100%;
   height: 44px;
+  min-width: 0;
   min-height: 44px;
   margin: 0;
   padding: 0;
@@ -1329,7 +1367,6 @@
 
 .ws321-comp-plus {
   width: 44px;
-  margin-left: -6px;
   padding: 0;
   color: var(--ds-text-primary);
 }
@@ -1345,8 +1382,18 @@
   }
 }
 
+.ws321-comp-model-wrap {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 44px;
+  max-width: 220px;
+  height: 100%;
+}
+
 .ws321-comp-model {
   flex: 0 1 auto;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
@@ -1354,6 +1401,7 @@
 }
 
 .ws321-model-name {
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 96px;
   overflow: hidden;
@@ -1653,8 +1701,13 @@
 /* ------------------------------- New chat -------------------------------- */
 
 .ws321-dock.is-bottom {
-  flex: none;
-  padding: 4px 14px calc(14px + var(--ds-safe-bottom));
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: min(70%, 520px);
+  padding: 4px calc(14px + var(--ds-safe-right)) calc(14px + var(--ds-safe-bottom))
+    calc(14px + var(--ds-safe-left));
   background: color-mix(in srgb, var(--ds-bg-content) 86%, transparent);
   -webkit-backdrop-filter: blur(18px) saturate(1.1);
   backdrop-filter: blur(18px) saturate(1.1);
@@ -1663,14 +1716,27 @@
 
 @media (min-width: 768px) {
   .ws321-dock.is-bottom {
-    padding: 8px 14px 14px;
+    padding: 8px calc(14px + var(--ds-safe-right)) 14px calc(14px + var(--ds-safe-left));
   }
 }
 
 .ws321-dock-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   width: 100%;
   max-width: 780px;
+  min-height: 0;
   margin: 0 auto;
+  overflow: hidden;
+}
+
+.ws321-dock-inner > [data-window-dock] {
+  flex: none;
+}
+
+.ws321-dock-inner > [data-composer-motion] {
+  flex: none;
 }
 
 .ws321-dock.is-centered {
@@ -1680,7 +1746,8 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  padding: var(--ds-safe-top) 16px calc(16px + var(--ds-safe-bottom));
+  padding: var(--ds-safe-top) calc(16px + var(--ds-safe-right)) calc(16px + var(--ds-safe-bottom))
+    calc(16px + var(--ds-safe-left));
   scrollbar-width: none;
 }
 
@@ -1690,7 +1757,8 @@
 
 @media (min-width: 768px) {
   .ws321-dock.is-centered {
-    padding: 24px 32px calc(32px + 4vh);
+    padding: 24px calc(32px + var(--ds-safe-right)) calc(32px + 4vh)
+      calc(32px + var(--ds-safe-left));
   }
 }
 
@@ -1767,7 +1835,8 @@
 }
 
 .ws321-project-chip-label {
-  max-width: 220px;
+  min-width: 0;
+  max-width: min(220px, 100%);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1795,6 +1864,62 @@
 
   .ws321-comp-btn.ws321-comp-project {
     display: inline-flex;
+    flex: 0 1 auto;
+    min-width: 72px;
+    max-width: 100%;
+    justify-content: flex-start;
+    overflow: hidden;
+  }
+
+  .ws321-comp-btn.ws321-comp-project .ws321-project-chip-label {
+    flex: 0 1 auto;
+  }
+}
+
+/*
+ * The toolbar follows the Composer's own width rather than the viewport:
+ * when a project control is present and the Composer is narrow (for example a
+ * 768px workspace with a 360px sidebar, or a 1280px workspace with both side
+ * panels open), the project selector takes its own row so the model, search,
+ * policy and send/stop controls keep their hit areas and stay reachable.
+ */
+@container (max-width: 380px) {
+  .ws321-composer-tools.has-project {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 0;
+    row-gap: 2px;
+  }
+
+  .ws321-composer-tools.has-project > .ws321-comp-btn.ws321-comp-project {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    margin-right: 0;
+    padding: 0 8px;
+  }
+
+  .ws321-composer-tools.has-project > .ws321-comp-btn.ws321-comp-project .ws321-project-chip-label {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+
+  .ws321-composer-tools.has-project > .ws321-comp-btn,
+  .ws321-composer-tools.has-project > .ws321-comp-action,
+  .ws321-composer-tools.has-project > .ws321-comp-plus {
+    height: 36px;
+  }
+
+  .ws321-composer-tools.has-project > .ws321-comp-action {
+    width: 36px;
+    height: 36px;
+  }
+
+  .ws321-composer-tools.has-project > .ws321-comp-model-wrap {
+    flex: 0 1 auto;
+    max-width: 180px;
+    height: 36px;
   }
 }
 
@@ -2573,13 +2698,47 @@
   }
 }
 
+.ws321-dock-inner > .ws321-pending-zone {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-height: 520px) {
+  .ws321-pending-card {
+    max-height: min(38dvh, 340px);
+    padding: 12px;
+    border-radius: 15px;
+  }
+
+  .ws321-pending-title {
+    margin-top: 5px;
+    font-size: 15px;
+    line-height: 21px;
+  }
+
+  .ws321-pending-options {
+    margin-top: 8px;
+  }
+
+  .ws321-q-option {
+    min-height: 44px;
+    padding: 7px 10px;
+  }
+
+  .ws321-pending-actions {
+    margin-top: 8px;
+  }
+}
+
 /* Reconnect banner */
 
 .ws321-reconnect-banner {
   position: absolute;
   top: calc(60px + var(--ds-safe-top));
-  left: 12px;
-  right: 12px;
+  left: calc(12px + var(--ds-safe-left));
+  right: calc(12px + var(--ds-safe-right));
   z-index: 25;
   display: flex;
   align-items: center;
@@ -2611,7 +2770,7 @@
 
 .ws321-reconnect-banner > button {
   flex: none;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--ds-divider);
   border-radius: 9px;
@@ -2633,4 +2792,78 @@
 
 .ws321-conv.has-reconnect .ws321-timeline-scroll {
   padding-top: calc(124px + var(--ds-safe-top));
+}
+
+/* ----------------------- Touch targets (mobile/touch) -------------------- */
+
+@media (pointer: coarse) and (max-width: 899px) {
+  .ws321-comp-btn,
+  .ws321-comp-action,
+  .ws321-comp-model-wrap {
+    min-height: 44px;
+  }
+
+  .ws321-result-card,
+  .ws321-attachment-chip {
+    min-height: 44px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .ws321-attachment-chip > button:first-of-type {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .ws321-attachment-chip > button:last-child,
+  .ws321-composer-atts [data-testid="attachment-chip"] > button:last-child {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .ws321-process-row,
+  .ws321-tool-row {
+    min-height: 44px;
+  }
+
+  .ws321-tool-row {
+    align-items: center;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .ws321-tool-chev {
+    margin-top: 0;
+  }
+
+  .ws321-inline-action,
+  .ws321-inline-muted {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .ws321-pending-nav button,
+  .ws321-pending-tab,
+  .ws321-pending-skip,
+  .ws321-pending-secondary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .ws321-approval-details summary {
+    min-height: 44px;
+  }
+
+  .ws321-label-action,
+  .ws321-project-add,
+  .ws321-icon-btn.ws321-logout {
+    width: 44px;
+    height: 44px;
+  }
+
+  .ws321-row {
+    min-height: 44px;
+  }
 }

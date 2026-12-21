@@ -35,6 +35,69 @@ export function operationError(error: unknown, fallback: string): string {
   }
 }
 
+/** Errors whose message was authored locally and is safe to show verbatim. */
+export class SafeMessageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SafeMessageError";
+  }
+}
+
+/**
+ * Maps any thrown value to a stable, user-facing Chinese message. Server
+ * `error.message`, stack traces and raw transport errors never reach the DOM,
+ * toast, logs, URL or storage.
+ */
+export function stableErrorText(error: unknown, fallback: string): string {
+  if (error instanceof SafeMessageError) return error.message;
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case "RESOURCE_LOCKED":
+      case "GIT_CONFLICT":
+      case "GIT_UNAVAILABLE":
+      case "GIT_AUTH_REQUIRED":
+      case "APPROVAL_INVALID":
+      case "FORBIDDEN":
+      case "UNAUTHORIZED":
+      case "VALIDATION_ERROR":
+        return operationError(error, fallback);
+      case "UNAUTHENTICATED":
+        return "登录状态已失效，请重新登录。";
+      case "ORIGIN_INVALID":
+      case "HTTPS_REQUIRED":
+        return "访问来源校验失败，请重新登录。";
+      case "RATE_LIMITED":
+        return "操作过于频繁，请稍后重试。";
+      default:
+        break;
+    }
+    if (error.status === 401) return "登录状态已失效，请重新登录。";
+    if (error.status === 403) return "当前操作没有权限。";
+    if (error.status === 404) return "请求的内容不存在或已被移除。";
+    if (error.status === 409) return "状态已变化，请刷新后重试。";
+    if (error.status === 429) return "操作过于频繁，请稍后重试。";
+    if (error.status >= 500) return "服务暂时不可用，请稍后重试。";
+    if (error.status === 0) return "无法连接到服务器，请检查网络后重试。";
+    return fallback;
+  }
+  if (
+    error instanceof DOMException &&
+    (error.name === "AbortError" || error.name === "TimeoutError")
+  ) {
+    return "请求超时，请检查网络后重试。";
+  }
+  if (error instanceof TypeError) return "无法连接到服务器，请检查网络后重试。";
+  return fallback;
+}
+
+export function sessionLoadErrorText(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 403) return "没有权限查看该会话。";
+    if (error.status === 404) return "会话不存在或已被归档。";
+  }
+  return stableErrorText(error, "加载会话失败，请重试。");
+}
+
 let csrfToken: string | null = null;
 
 export function setCsrfToken(token: string | null): void {

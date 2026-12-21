@@ -312,8 +312,13 @@ export class MockWebSocket {
   }
 }
 
-export function openAllSockets(): void {
-  for (const socket of MockWebSocket.instances) socket.serverOpen();
+export function openAllSockets(confirmSubscription = true): void {
+  for (const socket of MockWebSocket.instances) {
+    socket.serverOpen();
+    if (confirmSubscription && socket.readyState === MockWebSocket.OPEN) {
+      socket.serverMessage({ kind: "subscribed", currentSequence: 0 });
+    }
+  }
 }
 
 export function resetStores(): void {
@@ -355,6 +360,8 @@ export function resetStores(): void {
     sessionId: "",
     items: [],
     loading: false,
+    connection: "connected",
+    loadError: null,
     turn: { id: null, phase: "idle", startedAt: null },
     contextTokens: 0,
     contextNotice: null,

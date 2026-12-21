@@ -81,3 +81,66 @@ it("shows no view switch for images", async () => {
   expect(screen.getByAltText("shot.png")).toBeInTheDocument();
   expect(screen.queryByRole("tablist", { name: "预览视图" })).toBeNull();
 });
+
+it("previews a local draft text file without calling the server", async () => {
+  const file = new File(["hello local draft"], "notes.txt", { type: "text/plain" });
+  render(
+    <AttachmentPreview
+      sessionId={sessionId}
+      target={{ filename: file.name, kind: "document", mime: file.type, localFile: file }}
+      onClose={() => {}}
+    />,
+  );
+  const preview = await screen.findByTestId("local-preview-text");
+  expect(preview).toHaveTextContent("hello local draft");
+  expect(mocks.artifact).not.toHaveBeenCalled();
+  expect(mocks.source).not.toHaveBeenCalled();
+  expect(screen.queryByRole("link", { name: "下载" })).toBeNull();
+});
+
+it("previews a local image through an object URL and revokes it on close", async () => {
+  const create = vi.fn(() => "blob:local-preview");
+  const revoke = vi.fn();
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = create;
+  URL.revokeObjectURL = revoke;
+  try {
+    const file = new File(["image"], "shot.png", { type: "image/png" });
+    const { unmount } = render(
+      <AttachmentPreview
+        sessionId={sessionId}
+        target={{ filename: file.name, kind: "image", mime: file.type, localFile: file }}
+        onClose={() => {}}
+      />,
+    );
+    const image = screen.getByAltText("shot.png");
+    expect(image).toHaveAttribute("src", "blob:local-preview");
+    expect(create).toHaveBeenCalledWith(file);
+    unmount();
+    expect(revoke).toHaveBeenCalledWith("blob:local-preview");
+  } finally {
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+  }
+});
+
+it("moves focus into the preview and restores it to the opener on close", async () => {
+  const opener = document.createElement("button");
+  opener.textContent = "打开";
+  document.body.append(opener);
+  opener.focus();
+  const onClose = vi.fn();
+  const file = new File(["draft"], "notes.txt", { type: "text/plain" });
+  const { unmount } = render(
+    <AttachmentPreview
+      sessionId={sessionId}
+      target={{ filename: file.name, kind: "document", mime: file.type, localFile: file }}
+      onClose={onClose}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "关闭预览" })).toHaveFocus();
+  unmount();
+  expect(opener).toHaveFocus();
+  opener.remove();
+});

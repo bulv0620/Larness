@@ -175,7 +175,7 @@ it("shows a pulsing icon and a short category instead of the full command", () =
     turn: turnState("running", "turn-running"),
   });
   render(<Timeline />);
-  const header = screen.getByRole("button", { name: /执行过程 · Running\.\.\. · 命令/ });
+  const header = screen.getByRole("button", { name: /执行过程 · 执行中 · 命令/ });
   expect(header.querySelector(".process-sparkle")).not.toBeNull();
   expect(header.querySelector(".process-status-shimmer")).not.toBeNull();
   expect(header).not.toHaveTextContent("pnpm");
@@ -184,7 +184,7 @@ it("shows a pulsing icon and a short category instead of the full command", () =
   const metrics = within(header).getByTestId("process-metrics");
   expect(metrics).toHaveTextContent("1 步");
   expect(header.querySelector(".truncate")?.contains(metrics)).toBe(false);
-  expect(header).toHaveAccessibleName(/Running\.\.\. · 命令 · 1 步/);
+  expect(header).toHaveAccessibleName(/执行中 · 命令 · 1 步/);
   expect(screen.queryByTestId("turn-running-spinner")).toBeNull();
 });
 
@@ -194,9 +194,7 @@ it("reports a pending approval on the turn header", () => {
     turn: turnState("running"),
   });
   render(<Timeline />);
-  expect(
-    screen.getByRole("button", { name: /执行过程 · Waiting for approval\.\.\./ }),
-  ).toBeTruthy();
+  expect(screen.getByRole("button", { name: /执行过程 · 等待批准/ })).toBeTruthy();
 });
 
 it("summarizes tool calls and opens individual command output directly from a failure", () => {
@@ -230,7 +228,7 @@ it("summarizes tool calls and opens individual command output directly from a fa
   });
   render(<Timeline />);
   const summary = screen.getByRole("button", {
-    name: /执行过程 · Completed · 4 步/,
+    name: /执行过程 · 已完成 · 4 步/,
   });
   expect(summary).toHaveAttribute("aria-expanded", "false");
   // A completed turn without an answer still keeps its failed steps folded.
@@ -393,7 +391,7 @@ it("folds failed steps into the record once the turn has an answer", () => {
   render(<Timeline />);
 
   const summary = screen.getByRole("button", {
-    name: /执行过程 · Completed.*1 步/,
+    name: /执行过程 · 已完成.*1 步/,
   });
   expect(summary).not.toHaveTextContent("失败");
   expect(summary.querySelector(".process-sparkle")).toBeNull();
@@ -475,7 +473,7 @@ it("bounds an expanded process record and scrolls it internally", () => {
   });
 
   render(<Timeline />);
-  fireEvent.click(screen.getByRole("button", { name: /^执行过程 · Completed/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^执行过程 · 已完成/ }));
 
   const record = screen.getByRole("region", { name: "执行过程详情" });
   expect(record.className).toContain("max-h-[min(50dvh,420px)]");
@@ -523,7 +521,7 @@ it("does not surface failure counts in the outer header", () => {
   render(<Timeline />);
 
   const summary = screen.getByRole("button", {
-    name: /执行过程 · Completed · 2 步/,
+    name: /执行过程 · 已完成 · 2 步/,
   });
   expect(summary).toBeTruthy();
   expect(summary).not.toHaveTextContent("失败");
@@ -823,7 +821,7 @@ it("reads a turn that never settled as unmarked rather than failed", () => {
   expect(plan.querySelector('[data-status="failed"]')).toBeNull();
 });
 
-it("shows Thinking... without rendering reasoning text", () => {
+it("shows 思考中… without rendering reasoning text", () => {
   const user = {
     id: "u",
     kind: "message",
@@ -857,7 +855,7 @@ it("shows Thinking... without rendering reasoning text", () => {
   });
   render(<Timeline />);
 
-  const summary = screen.getByRole("button", { name: /执行过程 · Thinking\.\.\./ });
+  const summary = screen.getByRole("button", { name: /执行过程 · 思考中/ });
   expect(summary).not.toHaveTextContent("先分析目录结构。");
   expect(screen.queryByText("先分析目录结构。")).toBeNull();
 
@@ -873,14 +871,14 @@ it("shows Thinking... without rendering reasoning text", () => {
     });
   });
 
-  const finished = screen.getByRole("button", { name: /执行过程 · Completed · 2s/ });
+  const finished = screen.getByRole("button", { name: /执行过程 · 已完成 · 2s/ });
   expect(finished).not.toHaveTextContent("先分析目录结构。");
   // The clock stays with the left-hand activity; only the step count is pinned
   // to the right edge.
   expect(within(finished).getByText("2s")).toBeVisible();
   expect(within(finished).getByTestId("process-metrics")).toHaveTextContent("1 步");
   expect(within(finished).getByTestId("process-metrics")).not.toHaveTextContent("2s");
-  expect(finished).toHaveAccessibleName(/Completed · 2s · 1 步/);
+  expect(finished).toHaveAccessibleName(/已完成 · 2s · 1 步/);
   fireEvent.click(finished);
   expect(screen.getByText("完成")).toBeVisible();
   expect(screen.queryByText("先分析目录结构。")).toBeNull();
@@ -994,8 +992,8 @@ it("presents a manually stopped turn with the failure effect", () => {
 
   render(<Timeline />);
 
-  // The settled summary says Failed, exactly like a failed turn.
-  expect(screen.getByRole("button", { name: /执行过程 · Failed/ })).toBeTruthy();
+  // The settled summary says 已停止 (manual stop), while failure still reads 执行失败.
+  expect(screen.getByRole("button", { name: /执行过程 · 已停止/ })).toBeTruthy();
   // The stop notice keeps its wording, but the user pressed stop: the card
   // stays neutral instead of spending the failure tint on their own action.
   const notice = screen.getByText("已停止当前执行。").closest('[data-testid="timeline-error"]');

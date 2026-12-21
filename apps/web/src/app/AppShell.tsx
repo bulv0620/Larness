@@ -207,7 +207,9 @@ function WorkspacePresentation({ version }: { version?: string }) {
 
           {mobileSidebarOpen ? (
             <WorkspaceMobileDrawer onClose={() => setMobileSidebar(false)}>
-              {(close) => <ProjectSidebar mobile onCloseMobile={close} />}
+              {(close, navigate) => (
+                <ProjectSidebar mobile onCloseMobile={close} onNavigateMobile={navigate} />
+              )}
             </WorkspaceMobileDrawer>
           ) : null}
         </div>

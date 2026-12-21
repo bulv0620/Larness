@@ -48,8 +48,8 @@ it("labels a context-rollover slice as continuing and does not show its answer a
 
   render(<Timeline />);
 
-  expect(screen.getByRole("button", { name: /执行过程 · Continuing\.\.\./ })).toBeInTheDocument();
-  expect(screen.queryByText(/执行过程 · Completed/)).toBeNull();
+  expect(screen.getByRole("button", { name: /执行过程 · 继续执行/ })).toBeInTheDocument();
+  expect(screen.queryByText(/执行过程 · 已完成/)).toBeNull();
   expect(screen.queryByTestId("final-answer-bubble")).toBeNull();
 });
 
@@ -143,7 +143,7 @@ it("reads a continued chain from its latest slice, not the budget-stopped first 
   expect(screen.getAllByLabelText("对话轮次")).toHaveLength(1);
   expect(screen.queryByText(/Work state checkpoint/)).toBeNull();
   // The chain is still running, so nothing settle-only may appear yet.
-  const runningHeader = screen.getByRole("button", { name: /执行过程 · Generating\.\.\./ });
+  const runningHeader = screen.getByRole("button", { name: /执行过程 · 生成中/ });
   // The grouped chain already crossed a slice boundary; the running label says
   // so instead of looking like a fresh start.
   expect(runningHeader).toHaveAccessibleName(/已自动继续 1 次/);
@@ -283,7 +283,7 @@ it("accumulates the results of every slice in a continued chain", () => {
   expect(screen.getByText("另有 2 个文件未列出")).toBeTruthy();
   // The chain reports the summed wall clock and the last slice's outcome.
   expect(
-    screen.getByRole("button", { name: /Completed · 90s · 已自动继续 1 次 · 3 步/ }),
+    screen.getByRole("button", { name: /已完成 · 90s · 已自动继续 1 次 · 3 步/ }),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: /预算停止/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^执行过程/ }));
@@ -426,7 +426,7 @@ it("hides a superseded slice's interrupted notice once the task continues", () =
   // The continuation and its predecessor read as one task, but only the live
   // slice may speak: the old interruption is already answered by continuing.
   expect(screen.getAllByLabelText("对话轮次")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: /执行过程 · Starting\.\.\./ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /执行过程 · 启动中/ })).toBeTruthy();
   expect(screen.queryByText("上次执行被中断")).toBeNull();
   expect(screen.queryByRole("button", { name: "重试" })).toBeNull();
 });
@@ -484,7 +484,7 @@ it("keeps only the current slice's stop notice after stopping a continuation", (
   expect(screen.getByText("已停止当前执行。")).toBeTruthy();
   expect(screen.queryByText("上次执行被中断")).toBeNull();
   expect(screen.getAllByRole("button", { name: "重试" })).toHaveLength(1);
-  expect(screen.getByRole("button", { name: /执行过程 · Failed/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /执行过程 · 已停止/ })).toBeTruthy();
 });
 
 it("retries the slice that stopped instead of the task's first prompt", () => {

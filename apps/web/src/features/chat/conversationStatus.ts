@@ -28,8 +28,14 @@ export function conversationStatus(
   items: TimelineItem[],
   phase: TurnPhase,
   connection: TimelineConnection,
+  load?: { loading: boolean; error: string | null },
 ): ConversationStatus {
-  if (connection === "reconnecting") {
+  if (load?.error != null) return { text: "加载失败", tone: "danger" };
+  if (load?.loading === true) return { text: "正在加载", tone: "idle" };
+  if (connection !== "connected") {
+    if (connection === "connecting" || connection === "awaiting_subscribe") {
+      return { text: "正在连接", tone: "warn" };
+    }
     return { text: "正在同步", tone: "warn" };
   }
   const waitingInput = pendingInputRequests(items).length > 0 || phase === "waiting_input";

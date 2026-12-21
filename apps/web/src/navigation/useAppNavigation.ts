@@ -14,11 +14,13 @@ import {
 import {
   createDirectMeta,
   createWorkspaceEntryMeta,
+  isOverlayState,
   type NavMeta,
   pushNavMeta,
   readNavMeta,
   replaceNavMeta,
   withNavMeta,
+  withoutOverlayMarker,
   workspaceReturnDelta,
 } from "./historyState";
 import { guardNavigation, runHistoryTraversal } from "./unsavedGuard";
@@ -82,8 +84,16 @@ export function useAppNavigation(): AppNavigation {
     if (route.view === "settings") {
       return withNavMeta(location.state, replaceNavMeta(meta));
     }
+    if (isOverlayState(location.state)) {
+      // Replacing an overlay guard entry (for example a mobile drawer) with a
+      // settings page must drop the overlay marker and keep back-to-workspace.
+      return withNavMeta(withoutOverlayMarker(location.state), {
+        ...createWorkspaceEntryMeta(),
+        parent: { to: currentUrl, label: "工作空间" },
+      });
+    }
     return withNavMeta(location.state, createDirectMeta());
-  }, [location.state, meta, route.view]);
+  }, [currentUrl, location.state, meta, route.view]);
 
   const navigateSettings = useCallback(
     (target: SettingsTarget = {}, options: NavigationModeOptions = {}) => {

@@ -61,13 +61,28 @@ export function ConversationWorkspace() {
   const connection = useTimelineStore((state) =>
     state.sessionId === sessionId ? state.connection : "connected",
   );
+  const loading = useTimelineStore((state) =>
+    state.sessionId === sessionId ? state.loading : false,
+  );
+  const loadError = useTimelineStore((state) =>
+    state.sessionId === sessionId ? state.loadError : null,
+  );
   const retryConnection = useTimelineStore((state) => state.retryConnection);
   const pendingCount =
     pendingApprovals(timelineItems).length + pendingInputRequests(timelineItems).length;
-  const status = conversationStatus(timelineItems, turnPhase, connection);
+  const status = conversationStatus(timelineItems, turnPhase, connection, {
+    loading,
+    error: loadError,
+  });
   const durationLabel = conversationDurationLabel(timelineItems);
   const statusText = `${status.text}${durationLabel ? ` · ${durationLabel}` : ""}`;
-  const reconnecting = connection === "reconnecting";
+  const reconnecting = connection !== "connected";
+  const reconnectText =
+    connection === "connecting" || connection === "awaiting_subscribe"
+      ? "正在连接实时通道…"
+      : connection === "sync_failed"
+        ? "同步失败，请重试。"
+        : "连接已断开，正在同步最新进度…";
   const composerRef = useRef<HTMLDivElement>(null);
   const departure = useRef<{ sessionId: string; top: number } | null>(null);
   const movement = useRef<Animation | null>(null);
@@ -121,6 +136,7 @@ export function ConversationWorkspace() {
       );
     }
   };
+  const hasSessionActions = session !== undefined;
   const renderSessionMenu = () => (
     <>
       <DropdownMenuItem disabled={!session} onSelect={() => setRenameOpen(true)}>
@@ -144,6 +160,7 @@ export function ConversationWorkspace() {
         reconnecting && "has-reconnect",
       )}
       data-conversation-surface
+      data-timeline-connection={centered ? "idle" : connection}
       {...fileDrop.handlers}
     >
       <header className={cn("ws321-conv-head hidden md:flex", centered && "is-hidden")}>
@@ -165,16 +182,18 @@ export function ConversationWorkspace() {
                 <PanelRight size={16} />
               </IconButton>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton label="会话操作">
-                  <MoreHorizontal size={16} />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-[190px]">
-                {renderSessionMenu()}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {hasSessionActions ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton label="会话操作">
+                    <MoreHorizontal size={16} />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-[190px]">
+                  {renderSessionMenu()}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
           </div>
         </div>
       </header>
@@ -206,26 +225,35 @@ export function ConversationWorkspace() {
             )}
           </div>
           <div className="ws321-mtopbar-right">
-            <div className="ws321-mtopbar-capsule">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton label="会话操作">
-                    <MoreHorizontal size={18} />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-[190px]">
-                  {renderSessionMenu()}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+            {hasSessionActions ? (
+              <div className="ws321-mtopbar-capsule">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <IconButton label="会话操作">
+                      <MoreHorizontal size={18} />
+                    </IconButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-[190px]">
+                    {renderSessionMenu()}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            ) : (
+              <div aria-hidden="true" className="ws321-mtopbar-capsule is-placeholder" />
+            )}
           </div>
         </div>
       </header>
 
       {reconnecting ? (
-        <div className="ws321-reconnect-banner" role="status" data-testid="reconnect-banner">
+        <div
+          className="ws321-reconnect-banner"
+          role="status"
+          data-testid="reconnect-banner"
+          data-connection={connection}
+        >
           <AlertTriangle size={16} aria-hidden="true" />
-          <span>连接已断开，正在同步最新进度…</span>
+          <span>{reconnectText}</span>
           <button type="button" onClick={() => retryConnection()}>
             重试
           </button>

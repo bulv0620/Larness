@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useTimelineStore } from "@/stores/timelineStore";
@@ -87,20 +88,36 @@ describe("V3.2.1 workspace shell", () => {
   });
 
   it("opens the mobile drawer with dialog semantics, traps focus and closes on Escape", async () => {
-    authorize();
-    renderAppShellFixture();
-    await screen.findByTestId("workspace-home");
-    const menu = screen.getByRole("button", { name: "打开导航" });
-    menu.focus();
-    fireEvent.click(menu);
-    const drawer = await screen.findByRole("dialog", { name: "导航" });
-    expect(drawer).toHaveAttribute("aria-modal", "true");
-    const close = within(drawer).getByRole("button", { name: "关闭导航" });
-    await waitFor(() => expect(close).toHaveFocus());
-    fireEvent.keyDown(window, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "导航" })).toBeNull());
-    expect(useNavigationStore.getState().mobileSidebarOpen).toBe(false);
-    await waitFor(() => expect(menu).toHaveFocus());
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) =>
+      ({
+        matches: query === "(max-width: 767px)",
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as MediaQueryList) as typeof window.matchMedia;
+    try {
+      authorize();
+      renderAppShellFixture();
+      await screen.findByTestId("workspace-home");
+      const menu = screen.getByRole("button", { name: "打开导航" });
+      menu.focus();
+      fireEvent.click(menu);
+      const drawer = await screen.findByRole("dialog", { name: "导航" });
+      expect(drawer).toHaveAttribute("aria-modal", "true");
+      const close = within(drawer).getByRole("button", { name: "关闭导航" });
+      await waitFor(() => expect(close).toHaveFocus());
+      fireEvent.keyDown(window, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "导航" })).toBeNull());
+      expect(useNavigationStore.getState().mobileSidebarOpen).toBe(false);
+      await waitFor(() => expect(menu).toHaveFocus());
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 
   it("shows only the known pending count and focuses the pending zone from the navigation", async () => {
@@ -170,5 +187,152 @@ describe("V3.2.1 workspace shell", () => {
     });
     await waitFor(() => expect(screen.queryByTestId("reconnect-banner")).toBeNull());
     expect(useTimelineStore.getState().connection).toBe("connected");
+  });
+});
+
+function installMobileMedia(initial: boolean) {
+  const original = window.matchMedia;
+  let matches = initial;
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  const media = {
+    get matches() {
+      return matches;
+    },
+    media: "(max-width: 767px)",
+    onchange: null,
+    addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) =>
+      listeners.add(listener),
+    removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) =>
+      listeners.delete(listener),
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  } as unknown as MediaQueryList;
+  window.matchMedia = ((query: string) =>
+    query === "(max-width: 767px)"
+      ? media
+      : {
+          matches: false,
+          media: query,
+          onchange: null,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+          addListener: () => undefined,
+          removeListener: () => undefined,
+          dispatchEvent: () => false,
+        }) as typeof window.matchMedia;
+  return {
+    setMobile(next: boolean) {
+      matches = next;
+      for (const listener of listeners)
+        listener({ matches: next, media: media.media } as MediaQueryListEvent);
+    },
+    restore() {
+      window.matchMedia = original;
+    },
+  };
+}
+
+describe("mobile drawer lifecycle", () => {
+  it("hides the empty session actions menu in a draft and keeps a centered title placeholder", async () => {
+    const media = installMobileMedia(true);
+    try {
+      authorize();
+      useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "" });
+      useNavigationStore.getState().startDraft("prj_fixture");
+      renderAppShellFixture();
+      await screen.findByTestId("workspace-home");
+      expect(screen.getByRole("heading", { level: 1, name: "新对话" })).toBeVisible();
+      expect(screen.queryByRole("button", { name: "会话操作" })).toBeNull();
+      expect(document.querySelector(".ws321-mtopbar-capsule.is-placeholder")).not.toBeNull();
+    } finally {
+      media.restore();
+    }
+  });
+
+  it("shows the session actions menu again once a real session exists", async () => {
+    const media = installMobileMedia(true);
+    try {
+      authorize();
+      renderAppShellFixture();
+      await screen.findByTestId("workspace-home");
+      const topbar = document.querySelector(".ws321-mtopbar");
+      if (!(topbar instanceof HTMLElement)) throw new Error("mobile topbar missing");
+      await waitFor(() =>
+        expect(within(topbar).getByRole("button", { name: "会话操作" })).toBeVisible(),
+      );
+      await userEvent.setup().click(within(topbar).getByRole("button", { name: "会话操作" }));
+      expect(await screen.findByRole("menuitem", { name: "重命名会话" })).toBeEnabled();
+      expect(screen.getByRole("menuitem", { name: "归档会话" })).toBeEnabled();
+    } finally {
+      media.restore();
+    }
+  });
+
+  it("moves focus to the pending card after navigating from the drawer", async () => {
+    const media = installMobileMedia(true);
+    try {
+      authorize();
+      renderAppShellFixture();
+      await screen.findByTestId("workspace-home");
+      await waitFor(() => expect(useTimelineStore.getState().loading).toBe(false));
+      act(() => {
+        useTimelineStore.setState({
+          sessionId: "ses_fixture",
+          items: [
+            {
+              id: "apv_pending",
+              kind: "approval",
+              toolName: "run_command",
+              status: "pending",
+              summary: "pnpm check",
+              createdAt: 1,
+            },
+          ],
+        });
+      });
+      const menu = screen.getByRole("button", { name: "打开导航" });
+      menu.focus();
+      fireEvent.click(menu);
+      const drawer = await screen.findByRole("dialog", { name: "导航" });
+      fireEvent.click(within(drawer).getByRole("button", { name: /待处理/ }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "导航" })).toBeNull());
+      const zone = screen.getByTestId("pending-zone");
+      await waitFor(
+        () => {
+          expect(zone === document.activeElement || zone.contains(document.activeElement)).toBe(
+            true,
+          );
+          expect(document.activeElement).not.toBe(menu);
+        },
+        { timeout: 1_500 },
+      );
+    } finally {
+      media.restore();
+    }
+  });
+
+  it("releases the modal, focus trap and shortcuts when resizing to desktop", async () => {
+    const media = installMobileMedia(true);
+    try {
+      authorize();
+      renderAppShellFixture();
+      await screen.findByTestId("workspace-home");
+      fireEvent.click(screen.getByRole("button", { name: "打开导航" }));
+      expect(await screen.findByRole("dialog", { name: "导航" })).toBeVisible();
+      act(() => media.setMobile(false));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "导航" })).toBeNull());
+      expect(useNavigationStore.getState().mobileSidebarOpen).toBe(false);
+      act(() => {
+        fireEvent.keyDown(window, { key: "b", metaKey: true });
+      });
+      const sidebar = screen.getByRole("complementary", { name: "项目与会话导航" });
+      expect(sidebar).toHaveAttribute("data-collapsed", "true");
+      // Switching back to mobile must not resurrect the dismissed drawer.
+      act(() => media.setMobile(true));
+      expect(screen.queryByRole("dialog", { name: "导航" })).toBeNull();
+    } finally {
+      media.restore();
+    }
   });
 });

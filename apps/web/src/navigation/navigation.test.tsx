@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppLink } from "./AppLink";
@@ -270,6 +270,22 @@ describe("useOverlayHistory", () => {
     expect(screen.getByTestId("overlay-events")).toHaveTextContent("1");
     expect(screen.getByTestId("overlay-url")).toHaveTextContent("/?view=settings&section=models");
     expect(screen.getByTestId("overlay-state")).not.toHaveTextContent("__larnessOverlay");
+  });
+
+  it("keeps the overlay guard through StrictMode effect re-mounts", () => {
+    render(
+      <StrictMode>
+        <MemoryRouter initialEntries={["/?view=settings&section=models"]}>
+          <OverlayHarness />
+        </MemoryRouter>
+      </StrictMode>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "open" }));
+    expect(screen.getByTestId("overlay-open")).toHaveTextContent("true");
+    expect(screen.getByTestId("overlay-state")).toHaveTextContent("__larnessOverlay");
+    fireEvent.click(screen.getByRole("button", { name: "system-back" }));
+    expect(screen.getByTestId("overlay-open")).toHaveTextContent("false");
+    expect(screen.getByTestId("overlay-events")).toHaveTextContent("1");
   });
 
   it("dismisses when a native popstate returns to a non-overlay history entry", () => {

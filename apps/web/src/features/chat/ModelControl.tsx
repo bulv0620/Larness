@@ -22,7 +22,7 @@ interface ModelControlProps {
 type View = "root" | "models" | "thinking";
 
 const menuRow =
-  "flex w-full items-center gap-2 rounded-ds-control px-2.5 py-2 text-left font-ds text-[13px] leading-5 text-ds-ink-2 outline-none transition-colors hover:bg-ds-hover hover:text-ds-ink focus-visible:bg-ds-hover disabled:text-ds-disabled";
+  "flex min-h-[38px] max-[899px]:min-h-11 w-full items-center gap-2 rounded-ds-control px-2.5 py-2 text-left font-ds text-[13px] leading-5 text-ds-ink-2 outline-none transition-colors hover:bg-ds-hover hover:text-ds-ink focus-visible:bg-ds-hover disabled:text-ds-disabled";
 
 export function ModelControl({
   groups,
@@ -77,7 +77,7 @@ export function ModelControl({
   };
 
   return (
-    <div ref={rootRef} className="relative min-w-0">
+    <div ref={rootRef} className="ws321-comp-model-wrap relative min-w-0">
       <button
         ref={triggerRef}
         type="button"
@@ -166,7 +166,7 @@ export function ModelControl({
                   type="button"
                   aria-label="返回"
                   onClick={() => showView("root")}
-                  className="grid size-7 place-items-center rounded-ds-control text-ds-ink-2 outline-none hover:bg-ds-hover hover:text-ds-ink focus-visible:ring-2 focus-visible:ring-ds-focus"
+                  className="grid size-7 place-items-center rounded-ds-control text-ds-ink-2 outline-none hover:bg-ds-hover hover:text-ds-ink focus-visible:ring-2 focus-visible:ring-ds-focus max-[899px]:size-11"
                 >
                   <ChevronLeft size={14} aria-hidden="true" />
                 </button>
@@ -183,7 +183,7 @@ export function ModelControl({
                         <AppLink
                           to={modelsSettingsUrl}
                           onNavigate={() => setOpen(false)}
-                          className="mt-1 inline-flex min-h-8 items-center rounded-ds-control px-1 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus"
+                          className="mt-1 inline-flex min-h-11 items-center rounded-ds-control px-1 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus md:min-h-8"
                         >
                           打开模型与凭据
                         </AppLink>
@@ -210,7 +210,7 @@ export function ModelControl({
                                 <AppLink
                                   to={modelsSettingsUrl}
                                   onNavigate={() => setOpen(false)}
-                                  className="ml-1 inline-flex min-h-7 items-center rounded px-0.5 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus"
+                                  className="ml-1 inline-flex min-h-11 items-center rounded px-0.5 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus md:min-h-7"
                                 >
                                   打开模型与凭据
                                 </AppLink>

@@ -77,10 +77,12 @@ export function ProjectSidebar({
   mobile = false,
   collapsed = false,
   onCloseMobile,
+  onNavigateMobile,
 }: {
   mobile?: boolean;
   collapsed?: boolean;
   onCloseMobile?: () => void;
+  onNavigateMobile?: (mode: "history" | "replace") => void;
 }) {
   const fieldId = useId();
   const { data } = useSnapshot();
@@ -209,12 +211,49 @@ export function ProjectSidebar({
     [extra, data.sessions],
   );
 
+  const closeMobileForNavigation = (mode: "history" | "replace"): void => {
+    if (!mobile) return;
+    if (onNavigateMobile) onNavigateMobile(mode);
+    else setMobileSidebar(false);
+  };
+
+  const handleNewSession = (): void => {
+    closeMobileForNavigation("history");
+    void newSession();
+  };
+
   // Starting a session reveals it in the project's session list, so a collapsed
   // project expands instead of hiding the fresh draft row.
   const newProjectSession = (projectId: string): void => {
+    closeMobileForNavigation("history");
     expandProject(projectId);
     startDraft(projectId === DEFAULT_PROJECT_ID ? null : projectId);
     focusComposer();
+  };
+
+  const openSession = (id: string, targetProjectId: string | null): void => {
+    closeMobileForNavigation("history");
+    selectSession(id, targetProjectId);
+  };
+
+  const openDraft = (targetProjectId: string | null): void => {
+    closeMobileForNavigation("history");
+    startDraft(targetProjectId);
+  };
+
+  const navigateToSettings = (target: Parameters<typeof nav.navigateSettings>[0] = {}): void => {
+    if (mobile) {
+      closeMobileForNavigation("replace");
+      nav.navigateSettings(target, { mode: "replace" });
+      return;
+    }
+    setMobileSidebar(false);
+    nav.navigateSettings(target);
+  };
+
+  const handleLogout = (): void => {
+    closeMobileForNavigation("history");
+    void logout();
   };
 
   const activeSession = sessions.find((item) => item.id === sessionId);
@@ -417,17 +456,19 @@ export function ProjectSidebar({
       }
     };
     if (mobile) {
-      onCloseMobile?.();
-      setMobileSidebar(false);
-      window.requestAnimationFrame(reveal);
+      if (onNavigateMobile) onNavigateMobile("history");
+      else {
+        onCloseMobile?.();
+        setMobileSidebar(false);
+      }
+      window.requestAnimationFrame(() => window.requestAnimationFrame(reveal));
       return;
     }
     reveal();
   };
 
   const openSettings = (): void => {
-    setMobileSidebar(false);
-    nav.navigateSettings({});
+    navigateToSettings({});
   };
 
   const rail = collapsed && !mobile;
@@ -463,7 +504,7 @@ export function ProjectSidebar({
             type="button"
             aria-label="新建对话"
             title="新建对话"
-            onClick={newSession}
+            onClick={handleNewSession}
             className="ws321-rail-new"
           >
             <Plus size={18} />
@@ -534,7 +575,7 @@ export function ProjectSidebar({
               aria-label="退出登录"
               title="退出登录"
               data-testid="logout-button"
-              onClick={() => void logout()}
+              onClick={handleLogout}
               className="ws321-rail-btn ws321-rail-logout"
             >
               <LogOut size={18} />
@@ -572,7 +613,7 @@ export function ProjectSidebar({
             )}
           </div>
 
-          <button type="button" onClick={newSession} className="ws321-new">
+          <button type="button" onClick={handleNewSession} className="ws321-new">
             <Plus size={18} aria-hidden="true" />
             <span>新建对话</span>
           </button>
@@ -790,7 +831,7 @@ export function ProjectSidebar({
                             draft
                             active={draftSession?.id === sessionId}
                             running={false}
-                            onClick={() => startDraft(navigationProjectId)}
+                            onClick={() => openDraft(navigationProjectId)}
                           />
                         ) : null}
                         {visibleSessions.length ? (
@@ -800,7 +841,7 @@ export function ProjectSidebar({
                               title={session.title}
                               active={session.id === sessionId}
                               running={isRunning(session)}
-                              onClick={() => selectSession(session.id, navigationProjectId)}
+                              onClick={() => openSession(session.id, navigationProjectId)}
                               onContextMenu={(event) =>
                                 openContext(event, "session", session.id, session.title)
                               }
@@ -851,7 +892,7 @@ export function ProjectSidebar({
                     active={session.id === sessionId}
                     running={isRunning(session)}
                     titleAttr={relativeTime(session.updatedAt)}
-                    onClick={() => selectSession(session.id, session.projectId)}
+                    onClick={() => openSession(session.id, session.projectId)}
                     onContextMenu={(event) =>
                       openContext(event, "session", session.id, session.title)
                     }
@@ -905,7 +946,7 @@ export function ProjectSidebar({
                   aria-label="退出登录"
                   title="退出登录"
                   data-testid="logout-button"
-                  onClick={() => void logout()}
+                  onClick={handleLogout}
                   className="ws321-icon-btn ws321-logout"
                 >
                   <LogOut size={15} aria-hidden="true" />
@@ -949,8 +990,7 @@ export function ProjectSidebar({
               role="menuitem"
               onClick={() => {
                 setContext(null);
-                setMobileSidebar(false);
-                nav.navigateSettings({
+                navigateToSettings({
                   section: "memory",
                   scope: "project",
                   project: context.id,

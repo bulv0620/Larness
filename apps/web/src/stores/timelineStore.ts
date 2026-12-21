@@ -9,6 +9,7 @@ import type {
 } from "@larness/shared";
 import { create } from "zustand";
 import { applyAgentTerminalClosedEvent, applyAgentTerminalEvent } from "@/features/terminals/api";
+import { SafeMessageError, sessionLoadErrorText, stableErrorText } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import {
   applyAssistantDelta,
@@ -51,16 +52,78 @@ let socket: WebSocket | null = null;
 let reconnectTimer: number | null = null;
 let socketSessionId: string | null = null;
 let loadToken = 0;
-let syncing = false;
+let connectionEpoch = 0;
+let socketState: "closed" | "connecting" | "open" | "subscribed" = "closed";
+let socketTimeout: number | null = null;
+let activeSync: { token: number; sessionId: string; epoch: number } | null = null;
+let nextSyncToken = 0;
 let syncQueued = false;
 let syncRetryAttempts = 0;
 let syncRetryTimer: number | null = null;
 let terminalTurnIds = new Set<string>();
 
+const SOCKET_TIMEOUT_MS = 4_000;
+
 function clearSyncRetry(): void {
   if (syncRetryTimer === null) return;
   window.clearTimeout(syncRetryTimer);
   syncRetryTimer = null;
+}
+
+function clearReconnectTimer(): void {
+  if (reconnectTimer === null) return;
+  window.clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+}
+
+function clearSocketTimeout(): void {
+  if (socketTimeout === null) return;
+  window.clearTimeout(socketTimeout);
+  socketTimeout = null;
+}
+
+function setConnectionFor(sessionId: string, connection: TimelineConnection): void {
+  if (useTimelineStore.getState().sessionId !== sessionId) return;
+  useTimelineStore.setState({ connection });
+}
+
+function scheduleReconnect(sessionId: string): void {
+  clearReconnectTimer();
+  reconnectTimer = window.setTimeout(() => {
+    reconnectTimer = null;
+    if (socketSessionId !== sessionId || useTimelineStore.getState().sessionId !== sessionId) {
+      return;
+    }
+    connectSocket(sessionId);
+  }, 1_000);
+}
+
+/**
+ * Drops the current WebSocket without letting its late close/error handlers
+ * schedule another reconnect or overwrite the state of a newer connection.
+ */
+function abandonSocket(current: WebSocket, sessionId: string): void {
+  if (socket !== current) return;
+  socket = null;
+  socketState = "closed";
+  clearSocketTimeout();
+  try {
+    current.close();
+  } catch {
+    // A socket that never finished connecting may reject close().
+  }
+  setConnectionFor(sessionId, "reconnecting");
+  scheduleReconnect(sessionId);
+}
+
+function armSocketTimeout(current: WebSocket, sessionId: string): void {
+  clearSocketTimeout();
+  socketTimeout = window.setTimeout(() => {
+    socketTimeout = null;
+    if (socket !== current || socketSessionId !== sessionId) return;
+    if (socketState === "subscribed") return;
+    abandonSocket(current, sessionId);
+  }, SOCKET_TIMEOUT_MS);
 }
 
 function uid(prefix: string): string {
@@ -90,7 +153,7 @@ async function prepareAttachments(
   const uploaded = await uploadAttachments(sessionId, files);
   const failed = uploaded.find(({ attachment }) => attachment.status === "failed");
   if (failed) {
-    throw new Error(`${failed.attachment.filename} 解析失败，请移除或重试。`);
+    throw new SafeMessageError(`${failed.attachment.filename} 解析失败，请移除或重试。`);
   }
   if (!acceptsImages) {
     for (const { attachment } of uploaded) {
@@ -98,7 +161,7 @@ async function prepareAttachments(
       try {
         await transcribeAttachment(sessionId, attachment.id);
       } catch {
-        throw new Error(`${attachment.filename} 需要视觉模型或本地 OCR 才能发送。`);
+        throw new SafeMessageError(`${attachment.filename} 需要视觉模型或本地 OCR 才能发送。`);
       }
     }
   }
@@ -106,15 +169,25 @@ async function prepareAttachments(
 }
 
 function closeSocket(): void {
-  if (reconnectTimer !== null) {
-    window.clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
+  connectionEpoch += 1;
+  clearReconnectTimer();
+  clearSocketTimeout();
   clearSyncRetry();
   syncRetryAttempts = 0;
+  syncQueued = false;
+  activeSync = null;
   socketSessionId = null;
-  socket?.close();
+  socketState = "closed";
+  const previous = socket;
   socket = null;
+  if (previous) {
+    try {
+      previous.close();
+    } catch {
+      // Closing a CONNECTING socket can throw in some runtimes; the
+      // reference is already cleared so its handler is ignored.
+    }
+  }
 }
 
 /**
@@ -127,7 +200,16 @@ function isAuthCloseReason(reason: string): boolean {
   return /unauthenticated|authorization|session|revoked|expired|device/i.test(reason);
 }
 
-export type TimelineConnection = "connected" | "reconnecting";
+export type TimelineConnection =
+  | "connected"
+  | "connecting"
+  | "awaiting_subscribe"
+  | "subscribed_syncing"
+  | "sync_failed"
+  | "reconnecting";
+
+export const isTimelineConnectionRecovered = (connection: TimelineConnection): boolean =>
+  connection === "connected";
 
 export type TurnPhase =
   | "idle"
@@ -230,6 +312,7 @@ interface TimelineState {
   items: TimelineItem[];
   loading: boolean;
   connection: TimelineConnection;
+  loadError: string | null;
   turn: TurnState;
   contextTokens: number;
   contextNotice: { degraded: boolean; createdAt: number } | null;
@@ -363,6 +446,9 @@ function applyEventToState(event: ServerEvent, live = false, acceptSequenceGap =
   // A sync that fetches every visible event after lastSeq can safely advance
   // across those gaps; live pushes keep the strict check to trigger a sync.
   if (!acceptSequenceGap && event.sequence !== state.lastSeq + 1) {
+    if (state.connection === "connected" && socketState === "subscribed") {
+      useTimelineStore.setState({ connection: "subscribed_syncing" });
+    }
     void state.syncEvents();
     return;
   }
@@ -435,18 +521,28 @@ function connectSocket(sessionId: string): void {
 
   closeSocket();
   socketSessionId = sessionId;
+  socketState = "connecting";
+  setConnectionFor(sessionId, "connecting");
   const protocol = window.location.protocol === "https:" ? "wss" : "ws";
   const current = new WebSocket(`${protocol}://${window.location.host}/ws`);
   socket = current;
+  armSocketTimeout(current, sessionId);
 
   current.addEventListener("open", () => {
-    if (socketSessionId !== sessionId) return;
-    current.send(
-      JSON.stringify({
-        type: "subscribe",
-        subscriptions: [{ topic: "agent", resourceId: sessionId }],
-      }),
-    );
+    if (socket !== current || socketSessionId !== sessionId) return;
+    socketState = "open";
+    setConnectionFor(sessionId, "awaiting_subscribe");
+    armSocketTimeout(current, sessionId);
+    try {
+      current.send(
+        JSON.stringify({
+          type: "subscribe",
+          subscriptions: [{ topic: "agent", resourceId: sessionId }],
+        }),
+      );
+    } catch {
+      abandonSocket(current, sessionId);
+    }
   });
 
   current.addEventListener("message", (raw) => {
@@ -464,10 +560,15 @@ function connectSocket(sessionId: string): void {
     const value = message as Record<string, unknown>;
 
     if (value.kind === "subscribed") {
-      useTimelineStore.setState({ connection: "connected" });
+      if (socketState === "subscribed") return;
+      socketState = "subscribed";
+      clearSocketTimeout();
       const sequence = typeof value.currentSequence === "number" ? value.currentSequence : 0;
       if (sequence > useTimelineStore.getState().lastSeq) {
+        setConnectionFor(sessionId, "subscribed_syncing");
         void useTimelineStore.getState().syncEvents();
+      } else {
+        setConnectionFor(sessionId, "connected");
       }
       return;
     }
@@ -490,19 +591,28 @@ function connectSocket(sessionId: string): void {
   current.addEventListener("close", (event) => {
     if (socket !== current || socketSessionId !== sessionId) return;
     socket = null;
+    socketState = "closed";
+    clearSocketTimeout();
 
     if (event.code === 1008 && isAuthCloseReason(event.reason)) {
+      socketSessionId = null;
+      clearReconnectTimer();
       window.dispatchEvent(new Event("larness:unauthenticated"));
       return;
     }
 
-    useTimelineStore.setState({ connection: "reconnecting" });
-    reconnectTimer = window.setTimeout(() => {
-      if (socketSessionId === sessionId) connectSocket(sessionId);
-    }, 1_000);
+    setConnectionFor(sessionId, "reconnecting");
+    scheduleReconnect(sessionId);
   });
 
-  current.addEventListener("error", () => current.close());
+  current.addEventListener("error", () => {
+    if (socket !== current) return;
+    try {
+      current.close();
+    } catch {
+      abandonSocket(current, sessionId);
+    }
+  });
 }
 
 export const useTimelineStore = create<TimelineState>((set, get) => ({
@@ -510,6 +620,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
   items: [],
   loading: false,
   connection: "connected",
+  loadError: null,
   turn: IDLE_TURN,
   contextTokens: 0,
   contextNotice: null,
@@ -528,6 +639,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       items: [],
       loading: Boolean(sessionId),
       connection: "connected",
+      loadError: null,
       turn: IDLE_TURN,
       contextTokens: 0,
       contextNotice: null,
@@ -584,6 +696,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
         items: eventsToTimeline(events),
         lastSeq: events.at(-1)?.sequence ?? 0,
         loading: false,
+        loadError: null,
         turn: turnFromSnapshot(activeTurn),
         contextTokens: contextTokensFromEvents(events),
         contextNotice: contextNoticeFromEvents(events),
@@ -603,9 +716,12 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       }
       connectSocket(sessionId);
     } catch (error) {
-      if (token !== loadToken) return;
-      const message = error instanceof Error ? error.message : "加载会话失败";
-      set({ loading: false, items: [errorItem(message)] });
+      if (token !== loadToken || get().sessionId !== sessionId) return;
+      set({
+        loading: false,
+        loadError: sessionLoadErrorText(error),
+        items: [],
+      });
     }
   },
 
@@ -620,29 +736,45 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
   syncEvents: async () => {
     const sessionId = get().sessionId;
     if (!sessionId || USE_MOCKS) return;
-    if (syncing) {
+    const epoch = connectionEpoch;
+    if (
+      activeSync !== null &&
+      activeSync.sessionId === sessionId &&
+      activeSync.epoch === epoch &&
+      get().sessionId === sessionId
+    ) {
       // A gap can arrive while a fetch is already in flight; run another pass
       // once it finishes so a terminal event is never dropped for good.
       syncQueued = true;
       return;
     }
-    syncing = true;
+    const token = ++nextSyncToken;
+    activeSync = { token, sessionId, epoch };
+    const stillCurrent = (): boolean =>
+      activeSync?.token === token && get().sessionId === sessionId && connectionEpoch === epoch;
     clearSyncRetry();
 
     try {
       do {
         syncQueued = false;
         const events = await fetchAllEvents(sessionId, get().lastSeq);
-        if (get().sessionId !== sessionId) return;
+        if (!stillCurrent()) return;
 
         for (const event of events) {
           applyEventToState(event, false, true);
         }
-      } while (syncQueued && get().sessionId === sessionId);
+      } while (syncQueued && stillCurrent());
       syncRetryAttempts = 0;
-      if (get().sessionId === sessionId) set({ connection: "connected" });
-    } catch (error) {
-      if (get().sessionId !== sessionId) return;
+      if (!stillCurrent()) return;
+      const subscribedOpen =
+        socket !== null &&
+        socket.readyState === 1 &&
+        socketState === "subscribed" &&
+        socketSessionId === sessionId;
+      // HTTP backfill alone never proves the live subscription recovered.
+      if (subscribedOpen) set({ connection: "connected" });
+    } catch {
+      if (!stillCurrent()) return;
 
       // A live gap event is dropped when this fetch fails. Give transient
       // network/proxy failures two bounded retries before surfacing an error;
@@ -652,23 +784,29 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
         const delayMs = 500 * syncRetryAttempts;
         syncRetryTimer = window.setTimeout(() => {
           syncRetryTimer = null;
-          if (get().sessionId === sessionId) void get().syncEvents();
+          if (get().sessionId === sessionId && connectionEpoch === epoch && activeSync === null) {
+            void get().syncEvents();
+          }
         }, delayMs);
         return;
       }
 
       syncRetryAttempts = 0;
-      const message = error instanceof Error ? error.message : "事件补拉失败";
       set((state) => ({
-        items: [...state.items, errorItem(`事件补拉失败：${message}`)],
+        ...(state.sessionId === sessionId ? { connection: "sync_failed" as const } : {}),
+        items: [...state.items, errorItem("事件补拉失败，请重试。")],
       }));
     } finally {
-      syncing = false;
-      if (syncQueued) {
-        // The queued call may target a session that replaced the one this pass
-        // was reading; start a fresh pass for the current session.
-        syncQueued = false;
-        void get().syncEvents();
+      if (activeSync?.token === token) {
+        activeSync = null;
+        if (syncQueued) {
+          // The queued call may target a session that replaced the one this pass
+          // was reading; start a fresh pass for the current session.
+          syncQueued = false;
+          if (get().sessionId === sessionId && connectionEpoch === epoch) {
+            void get().syncEvents();
+          }
+        }
       }
     }
   },
@@ -677,16 +815,23 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     if (USE_MOCKS) return;
     const sessionId = get().sessionId;
     if (!sessionId || sessionId.startsWith("draft_")) return;
-    set({ connection: "reconnecting" });
-    if (
-      !socket ||
-      socket.readyState === WebSocket.CLOSED ||
-      socket.readyState === WebSocket.CLOSING
-    ) {
-      connectSocket(sessionId);
+    clearReconnectTimer();
+    const current = socket;
+    const subscribedOpen =
+      current !== null &&
+      current.readyState === 1 &&
+      socketState === "subscribed" &&
+      socketSessionId === sessionId;
+    if (subscribedOpen) {
+      // The live subscription is still valid; retry the failed backfill.
+      syncRetryAttempts = 0;
+      set({ connection: "subscribed_syncing" });
+      void get().syncEvents();
       return;
     }
-    void get().syncEvents();
+    // CONNECTING, OPEN-without-subscribed, closed or half-open sockets cannot be
+    // repaired by fetching HTTP events: replace the connection and resubscribe.
+    connectSocket(sessionId);
   },
 
   send: async (
@@ -809,7 +954,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
           if (real !== null && !turnCreated) {
             await archiveSession(real.id).catch(() => undefined);
           }
-          const message = error instanceof Error ? error.message : "发送失败";
+          const message = stableErrorText(error, "请重试。");
           const away =
             useNavigationStore.getState().sessionId !== sessionId || get().sessionId !== sessionId;
           useComposerStore.getState().failSubmission({
@@ -859,7 +1004,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
           pending.idempotencyKey,
         );
       } catch (error) {
-        const message = error instanceof Error ? error.message : "发送失败";
+        const message = stableErrorText(error, "请重试。");
         const away =
           useNavigationStore.getState().sessionId !== sessionId || get().sessionId !== sessionId;
         useComposerStore.getState().failSubmission({
@@ -915,7 +1060,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
 
     void cancelTurn(activeTurnId).catch((error: unknown) => {
       if (get().sessionId !== sessionId) return;
-      const message = error instanceof Error ? error.message : "停止失败";
+      const message = stableErrorText(error, "请重试。");
       useTimelineStore.setState((state) => ({
         items: [...state.items, errorItem(`停止失败：${message}`)],
       }));
