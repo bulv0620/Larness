@@ -1,5 +1,13 @@
 import type { ApiCatalogGroup } from "@/lib/workspaceApi";
 
+export interface ModelNotice {
+  message: string;
+  tone: "success" | "error" | "info";
+  retry?: { label: string; run: () => void };
+}
+
+export type ModelNotify = (notice: ModelNotice) => void;
+
 export function syncLabel(group: ApiCatalogGroup | undefined): string {
   if (group === undefined) return "目录未同步";
   if (group.candidatesOnly && group.syncedAt !== null) return "候选目录 · 调用待验证";

@@ -1,19 +1,417 @@
 import {
   Button,
-  DetailRow,
+  ConfirmDialog,
   ErrorState,
+  Field,
   GroupedList,
   IconContainer,
+  Input,
   PageHeader,
   SectionHeader,
   StatusIndicator,
 } from "@larness/ui";
-import { KeyRound, TriangleAlert, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  ChevronRight,
+  KeyRound,
+  Pencil,
+  RefreshCw,
+  RotateCw,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ResponsiveOverlay } from "@/features/management/ResponsiveOverlay";
 import { providerLabel } from "@/features/models/catalogView";
 import { ModelCapabilities } from "@/features/models/ModelCapabilities";
+import { operationError } from "@/lib/api";
 import type { ApiCredential, ApiModelCatalog } from "@/lib/workspaceApi";
+import {
+  deleteCredential,
+  listCredentials,
+  listModelCatalog,
+  refreshModelCatalog,
+  testModelConnection,
+  updateCredentialSettings,
+} from "@/lib/workspaceApi";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
-import { enabledModelCount, syncLabel } from "./modelHelpers";
+import { useOverlayHistory } from "@/navigation/useOverlayHistory";
+import { enabledModelCount, type ModelNotify, syncLabel } from "./modelHelpers";
+import { modelCatalogKey, modelCredentialsKey } from "./modelQueries";
+
+function ActionRow({
+  icon,
+  label,
+  meta,
+  danger = false,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  meta?: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`ds-list-row flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2 text-left font-ds text-[16px] leading-[22px] font-[450] transition-colors ds-focus-ring-inset ${
+        danger ? "text-ds-danger hover:bg-ds-danger-soft" : "text-ds-ink hover:bg-ds-hover"
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`flex size-[18px] shrink-0 items-center justify-center [&>svg]:size-[17px] ${
+          danger ? "text-ds-danger" : "text-ds-ink-2"
+        }`}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">{label}</span>
+      {meta ? <span className="shrink-0 ds-type-caption text-ds-ink-2">{meta}</span> : null}
+      <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-ds-ink-3" />
+    </button>
+  );
+}
+
+function NameForm({
+  credential,
+  notify,
+  onSaved,
+  onClose,
+}: {
+  credential: ApiCredential;
+  notify: ModelNotify;
+  onSaved: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState(credential.label);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const alive = useRef(true);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
+  const save = async (): Promise<void> => {
+    if (saving) return;
+    const trimmed = name.trim();
+    if (trimmed.length === 0) {
+      setError("请输入连接名称");
+      inputRef.current?.focus();
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateCredentialSettings(credential.id, {
+        label: trimmed,
+        revision: credential.revision,
+      });
+      await onSaved();
+      onClose();
+    } catch (cause) {
+      if (alive.current) {
+        notify({ tone: "error", message: operationError(cause, "更新连接失败") });
+      }
+    } finally {
+      if (alive.current) setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+      className="space-y-4"
+    >
+      <Field label="连接名称" htmlFor="edit-connection-name" error={error}>
+        <Input
+          ref={inputRef}
+          appearance="v321"
+          id="edit-connection-name"
+          aria-label="连接名称"
+          value={name}
+          invalid={error !== null}
+          autoComplete="off"
+          onChange={(event) => {
+            setName(event.target.value);
+            setError(null);
+          }}
+        />
+      </Field>
+      <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+        <Button
+          appearance="v321"
+          type="submit"
+          variant="primary"
+          size="md"
+          loading={saving}
+          loadingLabel="正在保存…"
+          disabled={saving || name.trim().length === 0}
+          className="w-full min-[900px]:w-auto"
+        >
+          保存
+        </Button>
+        <Button
+          appearance="v321"
+          type="button"
+          variant="ghost"
+          size="md"
+          disabled={saving}
+          onClick={onClose}
+          className="w-full min-[900px]:w-auto"
+        >
+          取消
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ReplaceKeyForm({
+  credential,
+  notify,
+  onSaved,
+  onClose,
+}: {
+  credential: ApiCredential;
+  notify: ModelNotify;
+  onSaved: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [apiKey, setApiKey] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const alive = useRef(true);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
+  const save = async (): Promise<void> => {
+    if (saving) return;
+    if (apiKey.trim().length === 0) {
+      setError("请输入新的 API Key");
+      inputRef.current?.focus();
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateCredentialSettings(credential.id, {
+        apiKey: apiKey.trim(),
+        revision: credential.revision,
+      });
+      setApiKey("");
+      await onSaved();
+      onClose();
+    } catch (cause) {
+      if (alive.current) {
+        notify({ tone: "error", message: operationError(cause, "更新凭据失败") });
+      }
+    } finally {
+      if (alive.current) setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+      className="space-y-4"
+    >
+      <p className="font-ds ds-type-caption text-ds-ink-2">
+        当前凭据 <span className="font-ds-mono">{credential.masked}</span>
+      </p>
+      <Field label="新 API Key" htmlFor="replace-credential-key" error={error}>
+        <Input
+          ref={inputRef}
+          appearance="v321"
+          id="replace-credential-key"
+          aria-label="新 API Key"
+          type="password"
+          value={apiKey}
+          invalid={error !== null}
+          placeholder="输入新的 API Key"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          className="font-ds-mono text-[13px]"
+          onChange={(event) => {
+            setApiKey(event.target.value);
+            setError(null);
+          }}
+        />
+      </Field>
+      <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+        <Button
+          appearance="v321"
+          type="submit"
+          variant="primary"
+          size="md"
+          loading={saving}
+          loadingLabel="正在保存…"
+          disabled={saving || apiKey.trim().length === 0}
+          className="w-full min-[900px]:w-auto"
+        >
+          保存新凭据
+        </Button>
+        <Button
+          appearance="v321"
+          type="button"
+          variant="ghost"
+          size="md"
+          disabled={saving}
+          onClick={onClose}
+          className="w-full min-[900px]:w-auto"
+        >
+          取消
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function EndpointForm({
+  credential,
+  notify,
+  onSaved,
+  onClose,
+}: {
+  credential: ApiCredential;
+  notify: ModelNotify;
+  onSaved: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [endpoint, setEndpoint] = useState(credential.endpoint ?? "");
+  const [windowK, setWindowK] = useState(
+    String(Math.max(1, Math.round((credential.contextWindow ?? 128_000) / 1024))),
+  );
+  const [errors, setErrors] = useState<{ endpoint?: string; window?: string }>({});
+  const [saving, setSaving] = useState(false);
+  const alive = useRef(true);
+  const endpointRef = useRef<HTMLInputElement>(null);
+  const windowRef = useRef<HTMLInputElement>(null);
+  useEffect(
+    () => () => {
+      alive.current = false;
+    },
+    [],
+  );
+
+  const save = async (): Promise<void> => {
+    if (saving) return;
+    const nextErrors: { endpoint?: string; window?: string } = {};
+    if (endpoint.trim().length === 0) nextErrors.endpoint = "请输入端点 URL";
+    if (!/^[1-9]\d*$/.test(windowK.trim())) nextErrors.window = "请输入大于 0 的整数";
+    setErrors(nextErrors);
+    if (nextErrors.endpoint) {
+      endpointRef.current?.focus();
+      return;
+    }
+    if (nextErrors.window) {
+      windowRef.current?.focus();
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateCredentialSettings(credential.id, {
+        endpoint: endpoint.trim(),
+        contextWindow: Math.max(1, Number(windowK) || 128) * 1024,
+      });
+      await onSaved();
+      onClose();
+    } catch (cause) {
+      if (alive.current) {
+        notify({ tone: "error", message: operationError(cause, "保存兼容端点失败") });
+      }
+    } finally {
+      if (alive.current) setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+      className="space-y-4"
+    >
+      <Field label="端点 URL" htmlFor="edit-credential-endpoint" error={errors.endpoint}>
+        <Input
+          ref={endpointRef}
+          appearance="v321"
+          id="edit-credential-endpoint"
+          aria-label="端点 URL"
+          value={endpoint}
+          invalid={errors.endpoint !== undefined}
+          autoComplete="off"
+          autoCapitalize="off"
+          className="font-ds-mono text-[13px]"
+          onChange={(event) => {
+            setEndpoint(event.target.value);
+            setErrors((current) => ({ ...current, endpoint: undefined }));
+          }}
+        />
+      </Field>
+      <Field label="上下文窗口（K）" htmlFor="edit-credential-window" error={errors.window}>
+        <Input
+          ref={windowRef}
+          appearance="v321"
+          id="edit-credential-window"
+          aria-label="上下文窗口（K）"
+          inputMode="numeric"
+          value={windowK}
+          invalid={errors.window !== undefined}
+          onChange={(event) => {
+            setWindowK(event.target.value);
+            setErrors((current) => ({ ...current, window: undefined }));
+          }}
+        />
+      </Field>
+      <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+        <Button
+          appearance="v321"
+          type="submit"
+          variant="primary"
+          size="md"
+          loading={saving}
+          loadingLabel="正在保存…"
+          disabled={saving}
+          className="w-full min-[900px]:w-auto"
+        >
+          保存端点
+        </Button>
+        <Button
+          appearance="v321"
+          type="button"
+          variant="ghost"
+          size="md"
+          disabled={saving}
+          onClick={onClose}
+          className="w-full min-[900px]:w-auto"
+        >
+          取消
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 export function ConnectionDetail({
   connection,
@@ -22,6 +420,7 @@ export function ConnectionDetail({
   catalogError,
   catalogPending,
   isSplit,
+  notify,
 }: {
   connection: string | null;
   credentials: ApiCredential[];
@@ -29,8 +428,28 @@ export function ConnectionDetail({
   catalogError: boolean;
   catalogPending: boolean;
   isSplit: boolean;
+  notify: ModelNotify;
 }) {
   const nav = useAppNavigation();
+  const queryClient = useQueryClient();
+  const [overlay, setOverlay] = useState<"name" | "key" | "endpoint" | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [testingConnection, setTestingConnection] = useState(false);
+  const [connectionTestResult, setConnectionTestResult] = useState<{
+    status: "passed" | "failed";
+    message: string;
+  } | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    [],
+  );
+  const dismissDelete = useOverlayHistory(deleteOpen, () => setDeleteOpen(false));
+
   const credential =
     connection === null || connection === "new"
       ? undefined
@@ -51,9 +470,6 @@ export function ConnectionDetail({
           />
         ) : null}
         <div className="rounded-ds-group bg-ds-content p-5 text-center">
-          <div className="mx-auto mb-2.5 grid size-11 place-items-center rounded-[14px] bg-ds-secondary text-ds-ink-2">
-            <X size={20} aria-hidden="true" />
-          </div>
           <p className="font-ds text-[17px] leading-[23px] font-semibold text-ds-ink">
             找不到该连接
           </p>
@@ -74,6 +490,160 @@ export function ConnectionDetail({
   const defaultSelection = catalog?.defaultSelection ?? null;
   const directoryUnavailable = catalog?.directoryStatus === "unavailable";
   const hasProblem = catalogError || group?.lastRefreshError != null || directoryUnavailable;
+  const selectableModel = (model: (typeof models)[number]): boolean =>
+    model.visible !== false && (model.agentSelectable ?? model.contextWindow !== null);
+  const defaultModel =
+    defaultSelection?.credentialProfileId === credential.id
+      ? models.find((model) => model.id === defaultSelection.model && selectableModel(model))
+      : undefined;
+  const testTarget = defaultModel ?? models.find(selectableModel);
+
+  const reloadAfterCredentialChange = async (options: {
+    refreshCatalog?: boolean;
+    successMessage: string;
+  }): Promise<void> => {
+    const [nextCredentials, nextCatalog] = await Promise.all([
+      listCredentials(),
+      listModelCatalog().catch(() => null),
+    ]);
+    queryClient.setQueryData(modelCredentialsKey, nextCredentials);
+    if (nextCatalog) queryClient.setQueryData(modelCatalogKey, nextCatalog);
+    if (options.refreshCatalog) {
+      try {
+        const refreshed = await refreshModelCatalog({ credentialProfileId: credential.id });
+        queryClient.setQueryData(modelCatalogKey, refreshed);
+        const refreshedGroup = refreshed.groups.find(
+          (item) => item.credentialProfileId === credential.id,
+        );
+        if (!refreshedGroup || refreshedGroup.lastRefreshError !== null) {
+          notify({
+            tone: "error",
+            message: `${options.successMessage}，目录同步失败。请打开该连接后重试刷新。`,
+          });
+          return;
+        }
+        if (refreshed.directoryStatus === "unavailable") {
+          notify({
+            tone: "error",
+            message: `${options.successMessage}，公共能力目录暂不可用，已保留缓存。`,
+          });
+          return;
+        }
+      } catch {
+        const cached = await listModelCatalog().catch(() => null);
+        if (cached) queryClient.setQueryData(modelCatalogKey, cached);
+        notify({
+          tone: "error",
+          message: `${options.successMessage}，目录同步失败。请打开该连接后重试刷新。`,
+          retry: {
+            label: "重试",
+            run: () => {
+              void refreshModelCatalog({ credentialProfileId: credential.id })
+                .then((refreshed) => {
+                  queryClient.setQueryData(modelCatalogKey, refreshed);
+                  notify({ tone: "success", message: "目录已刷新" });
+                })
+                .catch((retryError: unknown) => {
+                  notify({
+                    tone: "error",
+                    message: operationError(retryError, "刷新目录失败"),
+                  });
+                });
+            },
+          },
+        });
+        return;
+      }
+    }
+    if (mountedRef.current) {
+      notify({ tone: "success", message: options.successMessage });
+    }
+  };
+
+  const refresh = async (): Promise<void> => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const nextCatalog = await refreshModelCatalog({ credentialProfileId: credential.id });
+      queryClient.setQueryData(modelCatalogKey, nextCatalog);
+      if (mountedRef.current) {
+        const refreshedGroup = nextCatalog.groups.find(
+          (item) => item.credentialProfileId === credential.id,
+        );
+        if (!refreshedGroup || refreshedGroup.lastRefreshError !== null) {
+          notify({ tone: "error", message: "目录同步失败，请检查连接后重试。" });
+        } else if (nextCatalog.directoryStatus === "unavailable") {
+          notify({ tone: "info", message: "公共能力目录暂不可用，已保留缓存。" });
+        } else {
+          notify({ tone: "success", message: "目录已刷新" });
+        }
+      }
+    } catch (error) {
+      const cached = await listModelCatalog().catch(() => null);
+      if (cached) queryClient.setQueryData(modelCatalogKey, cached);
+      if (mountedRef.current) {
+        notify({
+          tone: "error",
+          message: operationError(error, "刷新目录失败"),
+          retry: { label: "重试", run: () => void refresh() },
+        });
+      }
+    } finally {
+      if (mountedRef.current) setRefreshing(false);
+    }
+  };
+
+  const testConnection = async (): Promise<void> => {
+    if (testTarget === undefined || testingConnection) return;
+    setTestingConnection(true);
+    setConnectionTestResult(null);
+    try {
+      await testModelConnection(credential.id, testTarget.id);
+      if (mountedRef.current) {
+        setConnectionTestResult({ status: "passed", message: `测试通过 · ${testTarget.label}` });
+        notify({ tone: "success", message: "连接测试通过" });
+      }
+    } catch (error) {
+      if (mountedRef.current) {
+        setConnectionTestResult({ status: "failed", message: "测试失败，请检查凭据" });
+        notify({ tone: "error", message: operationError(error, "测试调用失败") });
+      }
+    } finally {
+      if (mountedRef.current) setTestingConnection(false);
+    }
+  };
+
+  const deleteConnection = async (): Promise<void> => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await deleteCredential(credential.id);
+      const [nextCredentials, nextCatalog] = await Promise.all([
+        listCredentials(),
+        listModelCatalog().catch(() => null),
+      ]);
+      queryClient.setQueryData(modelCredentialsKey, nextCredentials);
+      if (nextCatalog) queryClient.setQueryData(modelCatalogKey, nextCatalog);
+      setDeleteOpen(false);
+      notify({ tone: "success", message: "连接已删除" });
+      nav.navigateConnection(null, { mode: "replace" });
+    } catch (error) {
+      dismissDelete();
+      if (mountedRef.current) {
+        notify({ tone: "error", message: operationError(error, "删除 Key 失败") });
+      }
+    } finally {
+      if (mountedRef.current) setDeleting(false);
+    }
+  };
+
+  const testStatusText = testingConnection
+    ? "正在测试连接…"
+    : connectionTestResult !== null
+      ? connectionTestResult.message
+      : testTarget === undefined
+        ? "暂无可测试模型"
+        : "尚未测试";
 
   return (
     <div className="min-w-0" data-testid="connection-detail">
@@ -109,10 +679,21 @@ export function ConnectionDetail({
         ) : null}
       </div>
 
-      <div className="mt-2 px-0.5">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
         <span className="font-ds ds-type-caption text-ds-ink-2">
           {catalogPending ? "正在读取目录…" : catalogError ? "目录暂不可用" : syncLabel(group)}
         </span>
+        <Button
+          appearance="v321"
+          variant="secondary"
+          size="sm"
+          loading={refreshing}
+          loadingLabel="正在刷新…"
+          disabled={refreshing}
+          onClick={() => void refresh()}
+        >
+          刷新目录
+        </Button>
       </div>
 
       {hasProblem ? (
@@ -129,6 +710,25 @@ export function ConnectionDetail({
           />
         </div>
       ) : null}
+
+      <div className="mt-4 flex items-center justify-between gap-3 rounded-ds-group bg-ds-content px-4 py-3">
+        <div className="min-w-0">
+          <p className="font-ds text-[15px] leading-[21px] font-[450] text-ds-ink">连接测试</p>
+          <p className="mt-0.5 font-ds ds-type-caption text-ds-ink-2">{testStatusText}</p>
+        </div>
+        <Button
+          appearance="v321"
+          variant="secondary"
+          size="sm"
+          loading={testingConnection}
+          loadingLabel="测试中…"
+          disabled={testTarget === undefined || testingConnection}
+          onClick={() => void testConnection()}
+          className="shrink-0"
+        >
+          测试连接
+        </Button>
+      </div>
 
       <section className="mt-6">
         <SectionHeader
@@ -190,23 +790,109 @@ export function ConnectionDetail({
         )}
       </section>
 
-      <div className="mt-6">
-        <GroupedList aria-label="连接信息">
-          <dl className="m-0 divide-y divide-ds-divider">
-            <DetailRow label="提供方" value={providerLabel(credential.provider)} />
-            <DetailRow
-              label="凭据"
-              value={<span className="font-ds-mono">{credential.masked}</span>}
+      <section className="mt-6">
+        <SectionHeader title="连接管理" />
+        <GroupedList aria-label="连接管理">
+          <ActionRow icon={<Pencil />} label="编辑连接名称" onClick={() => setOverlay("name")} />
+          <ActionRow
+            icon={<RotateCw />}
+            label="更换凭据"
+            meta="仅显示掩码"
+            onClick={() => setOverlay("key")}
+          />
+          {credential.provider === "openai-compatible" ? (
+            <ActionRow
+              icon={<RefreshCw />}
+              label="端点与窗口"
+              onClick={() => setOverlay("endpoint")}
             />
-            {credential.endpoint ? (
-              <DetailRow
-                label="端点"
-                value={<span className="font-ds-mono">{credential.endpoint}</span>}
-              />
-            ) : null}
-          </dl>
+          ) : null}
+          <ActionRow
+            icon={<Trash2 />}
+            label="删除连接"
+            danger
+            onClick={() => setDeleteOpen(true)}
+          />
         </GroupedList>
-      </div>
+      </section>
+
+      {overlay === "name" ? (
+        <ResponsiveOverlay
+          open
+          onClose={() => setOverlay(null)}
+          title="编辑连接名称"
+          closeLabel="关闭编辑连接名称"
+        >
+          {(dismiss) => (
+            <NameForm
+              credential={credential}
+              notify={notify}
+              onSaved={() => reloadAfterCredentialChange({ successMessage: "连接名称已更新" })}
+              onClose={dismiss}
+            />
+          )}
+        </ResponsiveOverlay>
+      ) : null}
+      {overlay === "key" ? (
+        <ResponsiveOverlay
+          open
+          onClose={() => setOverlay(null)}
+          title="更换凭据"
+          closeLabel="关闭更换凭据"
+        >
+          {(dismiss) => (
+            <ReplaceKeyForm
+              credential={credential}
+              notify={notify}
+              onSaved={() =>
+                reloadAfterCredentialChange({
+                  refreshCatalog: true,
+                  successMessage: "凭据已更换",
+                })
+              }
+              onClose={dismiss}
+            />
+          )}
+        </ResponsiveOverlay>
+      ) : null}
+      {overlay === "endpoint" ? (
+        <ResponsiveOverlay
+          open
+          onClose={() => setOverlay(null)}
+          title="端点与窗口"
+          closeLabel="关闭端点与窗口"
+        >
+          {(dismiss) => (
+            <EndpointForm
+              credential={credential}
+              notify={notify}
+              onSaved={() =>
+                reloadAfterCredentialChange({
+                  refreshCatalog: true,
+                  successMessage: "端点与窗口已保存",
+                })
+              }
+              onClose={dismiss}
+            />
+          )}
+        </ResponsiveOverlay>
+      ) : null}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        appearance="v321"
+        title="删除连接？"
+        description={`「${credential.label}」会从本机移除，对应模型也会从选择器中消失；历史会话记录不会被删除。此操作不可撤销。`}
+        confirmLabel="删除连接"
+        pendingLabel="正在删除…"
+        danger
+        pending={deleting}
+        error={null}
+        onCancel={() => {
+          if (!deleting) dismissDelete();
+        }}
+        onConfirm={() => void deleteConnection()}
+      />
     </div>
   );
 }

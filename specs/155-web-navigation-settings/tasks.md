@@ -14,7 +14,7 @@
 | NAV-4 | 设置首页与外观 | NAV-3 | `done` |
 | NAV-5 | 当前登录、实例/主机与关于（Review B） | NAV-4 | `done` |
 | NAV-6a | 模型与凭据列表、连接详情与响应式主从 | NAV-5 | `done` |
-| NAV-6b | 模型连接新建、编辑与凭据管理 | NAV-6a | `todo` |
+| NAV-6b | 模型连接新建、编辑与凭据管理 | NAV-6a | `done` |
 | NAV-6c | 模型完整能力迁移与菜单联动 | NAV-6b | `todo` |
 | NAV-7 | 联网搜索设置 | NAV-6c | `todo` |
 | NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `todo` |
@@ -93,12 +93,14 @@
 
 ### NAV-6b 模型连接新建、编辑与凭据管理
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21）
 - **目标**：添加连接独立页面（预设/平台/百炼 workspace/端点/窗口/名称/API Key/校验/防重复/保存后 replace+目录刷新与失败恢复）；详情内连接名称编辑、替换凭据、兼容端点/窗口、删除确认、目录刷新、测试连接/逐模型测试（真实 loading/失败/重试）；异步实体绑定与密钥清理；移动 BottomSheet/桌面弹窗与焦点归还。
 - **交付物**：`AddConnectionPage.tsx`、`CredentialSheets.tsx`、完整 `ConnectionDetail.tsx` 操作与 mutation 状态；`ResponsiveOverlay`（或复用公共 Dialog/BottomSheet 组合）；测试与手机键盘/长表单验证。
 - **验收/测试**：上述所有真实 API 调用参数、错误/冲突恢复、无明文/URL/storage、取消/关闭清空、A→B 迟到结果不覆盖、防重复提交、校验就地错误+聚焦、保存替换历史、删除回列表、失败保留；响应式弹层焦点陷阱/Esc/焦点归还；E2E/组件测试。
 - **回滚**：单提交可回退到 6a 只读骨架；无后端变更。
 - **提交边界**：`feat(web): migrate model connection create, edit and credential management (NAV-6b)`。
+
+**NAV-6b 执行记录（2026-12-21）**：新增 `ResponsiveOverlay.tsx`（桌面 v321 Dialog/移动 BottomSheet 统一容器，使用 `useOverlayHistory` 让系统/浏览器先关闭弹层，Esc/关闭/取消归还焦点，卸载清理）与 `AddConnectionPage.tsx`：添加连接独立页面（窄屏 `PageHeader detail` / 宽容器右侧面板），读取真实 presets 平台（官方在前、兼容末尾）、同平台多预设下拉、百炼 workspaceId、兼容端点/上下文窗口、名称默认 `${provider} Key`、API Key 密码输入仅内存；字段级就地错误+聚焦、防重复提交、保存后清空密钥、乐观更新 creds cache 并 replace 到详情、随后真实目录刷新（含 opencode-go/kimi/bailian 公共目录参数）与失败 Toast/重试；保存失败保留输入供重试。`ConnectionDetail.tsx` 新增连接管理分组与操作：编辑连接名称（ResponsiveOverlay + revision + 真实 reload）、更换凭据（密码输入/掩码提示/取消或保存清空/不回填/revision/成功后刷新目录）、兼容端点与窗口（校验+保存后刷新）、删除连接（v321 危险确认、真实影响说明、失败保留实体+Toast、成功回列表）、刷新目录（loading/成功/失败/重试与缓存保留）、连接测试（默认/首个可选模型，绑定 credential+model，待机/测试中/成功/失败与失败恢复）；`useOverlayHistory` 用于删除确认；连接详情按 connection key 重挂载，A 迟到测试结果不覆盖 B（测试覆盖）。`ModelsPage` 接入 Toast 与 AddConnectionPage，空状态提供真实“添加连接”与目录失败重试。验证：`pnpm --filter @larness/web test:file src/features/settings/models src/features/management` 4 文件 25 项通过（新增 11 项覆盖添加/预设/兼容字段/workspace/重复提交/失败保留/目录保存失败重试/桌面弹窗与移动底部面板/改名/替换凭据脱敏与 URL/删除成功失败/刷新与测试 loading/失败/A→B 迟到隔离）；typecheck/biome 通过。未改服务端/契约/依赖/原型。
 
 ### NAV-6c 模型完整能力迁移与菜单联动
 
