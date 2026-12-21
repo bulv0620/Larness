@@ -9,17 +9,15 @@ import {
 } from "@larness/ui";
 import { Bell, PanelLeft, Settings } from "lucide-react";
 import { StatusDot } from "@/components/common/StatusDot";
-import { HostMetricsIndicator } from "@/components/layout/HostMetricsIndicator";
 import { pendingInputRequests } from "@/lib/pendingInputRequests";
 import { useSnapshot } from "@/lib/queries";
-import { useHostMetrics } from "@/lib/useHostMetrics";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { unassignedWorkspaceLabel } from "@/lib/workspaceScope";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
 
-export function TopBar({ version }: { version?: string }) {
+export function TopBar() {
   const nav = useAppNavigation();
   const { data } = useSnapshot();
   const { projectId, sessionId, toggleSidebar, setMobileSidebar } = useNavigationStore();
@@ -30,14 +28,7 @@ export function TopBar({ version }: { version?: string }) {
   );
   const pendingQuestions = pendingInputRequests(timelineItems);
   const isStreaming = useTimelineStore(selectIsStreaming);
-  const metrics = useHostMetrics(data.host);
   const project = data.projects.find((item) => item.id === projectId) ?? null;
-  const versionLabel =
-    typeof version === "string" &&
-    version !== "0.0.0" &&
-    /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(version)
-      ? `v${version}`
-      : "版本未知";
 
   return (
     <header className="relative z-50 flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface/70 px-2.5 backdrop-blur-xl">
@@ -46,9 +37,6 @@ export function TopBar({ version }: { version?: string }) {
           L
         </div>
         <span className="shrink-0 text-[12.5px] font-semibold tracking-[-.01em]">Larness</span>
-        <span className="shrink-0 rounded-full border border-line bg-surface-2 px-1.5 py-[1px] font-mono text-[9px] text-ink-3">
-          {versionLabel}
-        </span>
       </div>
 
       <IconButton
@@ -78,8 +66,6 @@ export function TopBar({ version }: { version?: string }) {
       </div>
 
       <div className="ml-auto flex items-center gap-1">
-        <HostMetricsIndicator metrics={metrics} />
-
         <IconButton label="设置" onClick={() => nav.navigateSettings({})}>
           <Settings size={15} />
         </IconButton>

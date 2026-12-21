@@ -167,7 +167,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
         aria-hidden={inManagement ? true : undefined}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <TopBar version={version} />
+        <TopBar />
         <div className="relative flex min-h-0 flex-1">
           <CollapsibleSidebar
             collapsed={sidebarCollapsed}
@@ -249,7 +249,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
           </div>
         ) : null}
       </div>
-      {inManagement ? <ManagementPage route={route} /> : null}
+      {inManagement ? <ManagementPage route={route} version={version} /> : null}
     </div>
   );
 }

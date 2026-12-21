@@ -1,5 +1,5 @@
 import { PageHeader } from "@larness/ui";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -46,6 +46,9 @@ describe("PageHeader", () => {
     expect(detail.className).toContain("min-[900px]:leading-[28px]");
     const link = screen.getByRole("link", { name: "模型与凭据" });
     expect(link).toHaveAttribute("href", "#models");
+    const linkLabel = within(link).getByText("模型与凭据");
+    expect(linkLabel).toHaveClass("whitespace-nowrap");
+    expect(linkLabel).not.toHaveClass("truncate");
     expect(link.parentElement?.parentElement?.className).toContain(
       "grid-cols-[108px_minmax(0,1fr)_108px]",
     );

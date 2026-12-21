@@ -14,11 +14,11 @@ export function CompactNavigation({ title, back, actions, className }: CompactNa
   const content = (
     <>
       <ChevronLeft size={22} aria-hidden="true" className="shrink-0" />
-      <span className="min-w-0 truncate">{back.label}</span>
+      <span className="whitespace-nowrap">{back.label}</span>
     </>
   );
   const backClasses =
-    "inline-flex min-h-11 min-w-11 max-w-full items-center gap-0.5 rounded-ds-control px-0 font-ds text-[15.5px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring";
+    "inline-flex min-h-11 min-w-11 shrink-0 items-center gap-px rounded-ds-control py-0 pl-0.5 pr-1.5 font-ds text-[15.5px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring";
   return (
     <div
       className={cn(

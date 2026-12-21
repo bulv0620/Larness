@@ -59,12 +59,14 @@ test("adds a browsed project directly from the directory picker", async ({ page 
   }
 });
 
-test("shows the running version in the workspace header", async ({ page }) => {
+test("shows the running version in About Larness", async ({ page }) => {
   await registerPasskey(page);
 
-  const header = page.getByRole("banner");
   const metadata = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  await expect(header.getByText(`v${metadata.version}`, { exact: true })).toBeVisible();
+  await page.goto("/?view=settings&section=about");
+  const about = page.getByTestId("about-page");
+  await expect(about).toBeVisible();
+  await expect(about.getByText(metadata.version, { exact: true })).toBeVisible();
 
   await page.route("**/api/bootstrap", async (route) => {
     const response = await route.fetch();
@@ -72,7 +74,7 @@ test("shows the running version in the workspace header", async ({ page }) => {
     await route.fulfill({ response, json: { ...bootstrap, app: { name: "Larness" } } });
   });
   await page.reload();
-  await expect(header.getByText("版本未知", { exact: true })).toBeVisible();
+  await expect(about.getByText("版本未知", { exact: true })).toBeVisible();
 });
 
 test("synchronizes models after a Key is added", async ({ page }) => {

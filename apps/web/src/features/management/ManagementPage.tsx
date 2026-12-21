@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { JobsDialog } from "@/features/jobs/JobsDialog";
 import { ManagementShell } from "@/features/management/ManagementShell";
 import { ServiceOpsDialog } from "@/features/serviceOps/ServiceOpsDialog";
+import { AboutPage } from "@/features/settings/account/AboutPage";
+import { LoginPage } from "@/features/settings/account/LoginPage";
 import { AppearancePage, AppearanceSheet } from "@/features/settings/appearance/AppearancePage";
 import { SettingsRoot } from "@/features/settings/SettingsRoot";
 import { useMediaQuery } from "@/lib/useMediaQuery";
@@ -37,7 +39,7 @@ function focusAppearanceRow(): void {
   target?.focus({ preventScroll: true });
 }
 
-export function ManagementPage({ route }: { route: AppRoute }) {
+export function ManagementPage({ route, version }: { route: AppRoute; version?: string }) {
   const nav = useAppNavigation();
   const [jobsOpen, setJobsOpen] = useState(false);
   const [serviceOpsOpen, setServiceOpsOpen] = useState(false);
@@ -76,7 +78,12 @@ export function ManagementPage({ route }: { route: AppRoute }) {
           <AppearanceSheet onClose={closeAppearance} />
         ) : null}
         {section === "appearance" && isDesktop ? <AppearancePage /> : null}
-        {section !== null && section !== "appearance" ? (
+        {section === "login" ? <LoginPage /> : null}
+        {section === "about" ? <AboutPage version={version} /> : null}
+        {section !== null &&
+        section !== "appearance" &&
+        section !== "login" &&
+        section !== "about" ? (
           <PendingSection title={SETTINGS_SECTION_LABELS[section]} />
         ) : null}
       </ManagementShell>

@@ -12,7 +12,7 @@
 | NAV-2 | 应用导航与历史基础设施 | NAV-1 | `done` |
 | NAV-3 | 管理空间骨架与响应式导航（Review A） | NAV-2 | `done` |
 | NAV-4 | 设置首页与外观 | NAV-3 | `done` |
-| NAV-5 | 当前登录、实例/主机与关于（Review B） | NAV-4 | `todo` |
+| NAV-5 | 当前登录、实例/主机与关于（Review B） | NAV-4 | `done` |
 | NAV-6a | 模型与凭据列表、连接详情与响应式主从 | NAV-5 | `todo` |
 | NAV-6b | 模型连接新建、编辑与凭据管理 | NAV-6a | `todo` |
 | NAV-6c | 模型完整能力迁移与菜单联动 | NAV-6b | `todo` |
@@ -71,12 +71,14 @@
 
 ### NAV-5 当前登录、实例/主机与关于（Review B）
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21，Review B 自检通过）
 - **目标**：当前登录页真实会话信息与退出；关于 Larness 页真实版本、主机/平台/架构、当前来源、服务状态、CPU/内存/磁盘/采样；迁移 TopBar 版本/主机指标/主机身份展示职责；移除旧 `HostMetricsIndicator` 在顶栏使用并保持/迁移其测试；Review B 截图自检。
 - **交付物**：`features/settings/account/{LoginPage,AboutPage}.tsx` 与 hook/格式化工具；`TopBar.tsx` 清理版本/指标；相关测试更新（HostMetricsIndicator 测试迁移或保留于关于页组件）与 Review B 证据。
 - **验收/测试**：会话字段仅展示非敏感值（无 csrfToken/clientSessionId 原始泄漏）；版本真实/未知状态；host 缺失安全回退；metrics 缺失显示—不显示 0 假值；服务状态准确；退出确认与真实清理流程（含失败 finally 清理）；设置首页“当前登录/关于”摘要真实；TopBar 不再有主题菜单/版本/指标，仍有设置/会话/通知入口；现有 `AppShell.baseline` 退出测试保留；Review B 实际查看设置首页/外观/登录/关于桌面+移动+深浅截图。
 - **回滚**：页面层与 TopBar 展示替换可单提交回退；不触碰认证协议/接口。
 - **提交边界**：`feat(web): add current login, instance and about settings pages (NAV-5)`（含 Review B 证据）。
+
+**NAV-5 执行记录（2026-12-21）**：新增 `features/settings/account/{LoginPage,AboutPage}.tsx` 与测试。LoginPage 使用缓存 `session`（kind/createdAt/expiresAt/passkey backupEligible/backupState）、`useServerHost` 与 `window.location.host` 展示当前来源/登录方式/实例/签发/到期/备份状态，无数据时显示“—”，不渲染 csrfToken/clientSessionId/deviceId，退出经统一确认调用真实 `useLogout`；说明其他设备由本机 TUI 管理。AboutPage 展示真实版本（缓存 bootstrap 优先，测试可传 version；`0.0.0`/非法 → “版本未知”；均缺失 → “—”）、主机/系统（`formatServerHost`，缺失“—”）、当前来源、初始化、服务状态（metrics 成功/错误/连接中）与真实 CPU/内存/磁盘/采样；指标缺失显示“—”而非 0，>90% 用 danger token。TopBar 移除版本徽标、主机指标、外观按钮，仅保留品牌/会话状态/通知/设置入口；移除 `HostMetricsIndicator`、`useHostMetrics` 及旧测试并将其格式化/空样本/高占用断言迁移至 `AboutPage.test.tsx`；`ManagementPage` 接受 `version` 并接入 login/about。修正 Review B 发现：移动紧凑导航返回“设置”被截成“设…”（实测 clientWidth 25 vs scrollWidth 31）→ `PageHeader`/`CompactNavigation` 返回操作改为 `shrink-0`+原型 padding+`whitespace-nowrap`，补组件断言，实拍恢复完整文案。更新 `e2e-auth/m1.spec.ts` 版本测试从旧顶栏迁移至“设置→关于 Larness”（真实版本 + 缺版本“版本未知”断言保留）。验证：组件测试（login/about/management/appearance/PageHeader/CompactNavigation）通过；typecheck/`biome` 通过；Mock 主题 E2E 28/28；production mock build 截图 `evidence/review-b/` 9 张实看，320/390/1440 overflow=0、无 console/page errors；Review B 记录 `evidence/review-b.md`。真机未验证项保留发布前补验；未修改冻结原型/服务端/契约/依赖。
 
 ### NAV-6a 模型与凭据列表、连接详情与响应式主从
 

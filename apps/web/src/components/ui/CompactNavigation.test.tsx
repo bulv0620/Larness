@@ -1,5 +1,5 @@
 import { CompactNavigation } from "@larness/ui";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -23,6 +23,9 @@ describe("CompactNavigation", () => {
     expect(back.className).toContain("min-h-11");
     expect(back.className).toContain("min-w-11");
     expect(back.className).toContain("ds-focus-ring");
+    const backLabel = within(back).getByText("模型与凭据");
+    expect(backLabel).toHaveClass("whitespace-nowrap");
+    expect(backLabel).not.toHaveClass("truncate");
     await user.click(back);
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "编辑" })).toBeInTheDocument();

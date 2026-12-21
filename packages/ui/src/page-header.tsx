@@ -22,11 +22,11 @@ function BackAction({
   const content = (
     <>
       <ChevronLeft size={22} aria-hidden="true" className="shrink-0" />
-      <span className="min-w-0 truncate">{back.label}</span>
+      <span className="whitespace-nowrap">{back.label}</span>
     </>
   );
   const classes = cn(
-    "inline-flex min-h-11 min-w-11 max-w-full items-center gap-0.5 rounded-ds-control px-1.5 py-0 font-ds text-[15.5px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring",
+    "inline-flex min-h-11 min-w-11 shrink-0 items-center gap-px rounded-ds-control py-0 pl-0.5 pr-1.5 font-ds text-[15.5px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring",
     className,
   );
   if (back.href) {
@@ -84,7 +84,7 @@ export function PageHeader({
                 variant === "responsive" && "min-[900px]:hidden",
               )}
             >
-              {back ? <BackAction back={back} className="-ml-1.5 px-1.5 min-[900px]:ml-0" /> : null}
+              {back ? <BackAction back={back} className="-ml-1.5 min-[900px]:ml-0" /> : null}
             </div>
             <Heading
               className={cn(
