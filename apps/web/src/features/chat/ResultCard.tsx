@@ -29,9 +29,9 @@ export function ResultCard({
       onClick={onClick}
       className={cn("group", chipClass, chipInteractiveClass)}
     >
-      <span className="flex shrink-0 items-center text-accent">{icon}</span>
+      <span className="flex shrink-0 items-center text-ds-accent">{icon}</span>
       <span className="truncate">{label}</span>
-      <ArrowUpRight size={10} className="shrink-0 text-ink-3 group-hover:text-accent" />
+      <ArrowUpRight size={12} className="shrink-0 text-ds-ink-2 group-hover:text-ds-accent" />
     </button>
   );
 }

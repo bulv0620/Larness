@@ -4,7 +4,7 @@
  * Callers only add what makes them different (fixed width, remove button).
  */
 export const chipClass =
-  "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-line/80 bg-surface-2/55 px-2 text-[11px] text-ink-2";
+  "inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-ds-divider bg-ds-secondary px-2 text-[11px] text-ds-ink-2";
 
 export const chipInteractiveClass =
-  "transition-colors hover:border-accent/35 hover:bg-accent-soft/30 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:pointer-events-none disabled:opacity-55";
+  "transition-colors hover:border-ds-interactive hover:bg-ds-hover hover:text-ds-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:pointer-events-none disabled:opacity-55";

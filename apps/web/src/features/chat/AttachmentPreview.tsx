@@ -107,16 +107,18 @@ export function AttachmentPreview({
       role="dialog"
       aria-modal="true"
       aria-label={`附件预览：${target.filename}`}
-      className="fixed inset-0 z-[340] flex items-center justify-center bg-black/45 p-4"
+      className="fixed inset-0 z-[340] flex items-center justify-center bg-ds-scrim p-4"
     >
-      <div className="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-card)]">
-        <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-          <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink">{target.filename}</span>
+      <div className="flex max-h-[86vh] w-full max-w-4xl flex-col overflow-hidden rounded-[18px] border border-ds-divider bg-ds-content font-ds text-ds-ink shadow-ds-float">
+        <div className="flex items-center gap-2 border-b border-ds-divider px-3 py-2">
+          <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ds-ink">
+            {target.filename}
+          </span>
           {sourceCapable ? (
             <div
               role="tablist"
               aria-label="预览视图"
-              className="flex items-center gap-0.5 rounded-full bg-surface-2/60 p-0.5"
+              className="flex items-center gap-0.5 rounded-full bg-ds-secondary p-0.5"
             >
               {(
                 [
@@ -130,7 +132,7 @@ export function AttachmentPreview({
                   role="tab"
                   aria-selected={view === value}
                   onClick={() => setView(value)}
-                  className={`rounded-full px-2 py-0.5 text-[11px] ${view === value ? "bg-surface text-ink shadow-[var(--shadow-card)]" : "text-ink-3 hover:text-ink"}`}
+                  className={`rounded-full px-2.5 py-1 text-[12px] ${view === value ? "bg-ds-content text-ds-ink shadow-ds-soft" : "text-ds-ink-2 hover:text-ds-ink"}`}
                 >
                   {label}
                 </button>
@@ -141,7 +143,7 @@ export function AttachmentPreview({
             <a
               href={attachmentUrl(sessionId, target.id)}
               download={target.filename}
-              className="text-[11px] text-accent hover:underline"
+              className="inline-flex min-h-8 items-center rounded-ds-control px-1.5 text-[12px] text-ds-brand hover:underline ds-focus-ring"
             >
               下载
             </a>
@@ -150,7 +152,7 @@ export function AttachmentPreview({
             type="button"
             aria-label="关闭预览"
             onClick={onClose}
-            className="rounded p-1 text-ink-3 hover:bg-surface-2"
+            className="grid size-8 place-items-center rounded-ds-control text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink ds-focus-ring"
           >
             <X size={14} />
           </button>
@@ -158,7 +160,7 @@ export function AttachmentPreview({
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {target.kind === "image" ? (
             imageFailed ? (
-              <p role="status" className="text-[12px] text-danger">
+              <p role="status" className="text-[12px] text-ds-danger">
                 无法加载原图，文件可能已被删除。
               </p>
             ) : (
@@ -177,23 +179,23 @@ export function AttachmentPreview({
               error={sourceError}
             />
           ) : error !== null ? (
-            <p role="status" className="text-[12px] text-danger">
+            <p role="status" className="text-[12px] text-ds-danger">
               {error}
             </p>
           ) : markdown === null ? (
-            <p role="status" className="flex items-center gap-2 text-[12px] text-ink-3">
+            <p role="status" className="flex items-center gap-2 text-[12px] text-ds-ink-2">
               <Loader2 size={13} className="animate-spin motion-reduce:animate-none" />{" "}
               读取解析结果…
             </p>
           ) : markdown.length === 0 ? (
-            <p role="status" className="text-[12px] text-ink-3">
+            <p role="status" className="text-[12px] text-ds-ink-2">
               该附件没有可预览的文本。
             </p>
           ) : (
             <>
               <MarkdownText text={markdown} fileLinks={false} />
               {truncated ? (
-                <p className="mt-3 text-[11px] text-ink-3">
+                <p className="mt-3 text-[12px] text-ds-ink-2">
                   预览已截断，完整内容可由 Agent 分页读取。
                 </p>
               ) : null}
@@ -224,21 +226,21 @@ function SourceView({
 }) {
   if (error !== null) {
     return (
-      <p role="status" className="text-[12px] text-danger">
+      <p role="status" className="text-[12px] text-ds-danger">
         {error}
       </p>
     );
   }
   if (source === null) {
     return (
-      <p role="status" className="flex items-center gap-2 text-[12px] text-ink-3">
+      <p role="status" className="flex items-center gap-2 text-[12px] text-ds-ink-2">
         <Loader2 size={13} className="animate-spin motion-reduce:animate-none" /> 读取原始文件…
       </p>
     );
   }
   return (
     <div className="flex h-[68vh] flex-col gap-2">
-      <div className="min-h-0 flex-1 overflow-hidden rounded-md border border-line">
+      <div className="min-h-0 flex-1 overflow-hidden rounded-[10px] border border-ds-divider">
         <Suspense fallback={<p className="p-3 text-[12px] text-ink-3">加载编辑器…</p>}>
           <FileEditor
             identity={`attachment:${identity}`}
@@ -249,7 +251,7 @@ function SourceView({
           />
         </Suspense>
       </div>
-      <p className="text-[11px] text-ink-3">
+      <p className="text-[12px] text-ds-ink-2">
         第 {source.lineStart}–{source.lineEnd} 行 · 共 {source.totalLines} 行
         {source.truncated ? " · 预览已截断，完整内容可由 Agent 分页读取" : ""}
       </p>

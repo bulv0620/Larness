@@ -10,7 +10,7 @@
 |---|---|---|---|
 | CONV-1 | 功能审计、规格与视觉验收方案 | 155 done | `done` |
 | CONV-2 | 工作区外壳、持久侧栏与移动抽屉（Review A） | CONV-1 | `done` |
-| CONV-3 | 新会话布局与 Composer（Review B） | CONV-2 | `todo` |
+| CONV-3 | 新会话布局与 Composer（Review B） | CONV-2 | `done` |
 | CONV-4 | 时间线、执行过程、成果与结算（Review C） | CONV-3 | `todo` |
 | CONV-5 | 待处理问答/审批、会话状态与断线（Review D） | CONV-4 | `todo` |
 | CONV-6 | 旧入口/选择器清理、E2E 更新与真实业务闭环 | CONV-5 | `todo` |
@@ -43,7 +43,7 @@
 
 ### CONV-3 新会话布局与 Composer（Review B）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-21）
 - 依赖：CONV-2
 - 目标：新会话桌面/移动居中布局、“今天想做什么？”、项目选择（移动 chip/桌面 Composer 入口）真实绑定项目草稿；Composer V3.2.1 几何/圆角/内边距/工具栏/发送停止命中区/自然增高/焦点与错误；保留附件、模型/思考、联网、审批策略、IME/Enter、运行停止、草稿/附件连续性与防重复。
 - 交付物：`Composer`、`ModelControl`、新会话/项目控件、附件托盘/卡片/预览/拖放样式与测试；review-b 记录。
@@ -51,6 +51,8 @@
 - 测试：Composer 组件/几何与现有 continuity/model/attachment tests；Mock/Auth 新会话/附件 E2E；Review B 截图。
 - 回滚：单提交 revert 恢复旧 Composer/新会话布局；草稿/偏好不清理。
 - 提交边界：`feat(web): restyle new chat and composer for v3.2.1 (CONV-3)`。
+
+**CONV-3 执行记录（2026-12-21）**：新会话桌面/移动改为“今天想做什么？”+ 项目选择（桌面 Composer 控件/移动 chip，`ProjectControl` 复用 `startDraft` 按项目保留草稿）；移除 `Welcome` 背景/建议并删除实现/测试；Composer 改写为 V3.2.1 几何（桌面 24px/单行 104px/工具栏 36/可见圆 34；移动 22px/单行 102px/16px 输入/工具栏 44/命中 44），保留全部模型/思考/策略/联网/附件逻辑与 API、移动 Enter 换行/桌面 Enter 发送与 IME 保护；`ModelControl`/附件标签/预览/拖放使用 ds token（`AttachmentStrip` 互斥类断言更新）。Review B 修正 126/124px 高度与项目控件重复暴露；资源 dock 保留至阶段 4 并记录差异。验证 Web 123 文件 818 项通过、typecheck/biome 通过。未改服务端/契约/依赖/冻结原型。
 
 ### CONV-4 时间线、执行过程、成果与结算（Review C）
 

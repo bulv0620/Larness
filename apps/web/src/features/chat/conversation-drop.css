@@ -10,7 +10,7 @@
   display: grid;
   place-items: center;
   padding: 24px;
-  background: color-mix(in srgb, var(--canvas) 62%, transparent);
+  background: color-mix(in srgb, var(--ds-bg-page) 62%, transparent);
 }
 
 .conversation-drop-card {
@@ -19,15 +19,15 @@
   gap: 10px;
   max-width: 320px;
   padding: 12px 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ds-divider);
   border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
+  background: var(--ds-bg-content);
+  box-shadow: var(--ds-shadow-float);
 }
 
 .conversation-drop-icon {
   flex: none;
-  color: var(--ink-3);
+  color: var(--ds-text-secondary);
 }
 
 .conversation-drop-copy {
@@ -40,13 +40,13 @@
   font-size: 13px;
   font-weight: 600;
   line-height: 1.35;
-  color: var(--ink);
+  color: var(--ds-text-primary);
 }
 
 .conversation-drop-hint {
   font-size: 11.5px;
   line-height: 1.4;
-  color: var(--ink-3);
+  color: var(--ds-text-secondary);
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -119,7 +119,7 @@ it("shares the artifact tag shape", () => {
 
   // One chip shape for attachments and turn artifacts: same height, radius,
   // border/background tokens and text size, so the two never drift apart.
-  for (const token of ["h-7", "rounded-full", "border-line/80", "bg-surface-2/55"]) {
+  for (const token of ["h-7", "rounded-full", "border-ds-divider", "bg-ds-secondary"]) {
     expect(artifact.className).toContain(token);
     expect(tag?.className).toContain(token);
   }

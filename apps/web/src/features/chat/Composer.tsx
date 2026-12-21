@@ -14,7 +14,16 @@ import {
   Toast,
 } from "@larness/ui";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
-import { ArrowUp, Globe, Paperclip, Shield, ShieldAlert, ShieldCheck, Square } from "lucide-react";
+import {
+  ArrowUp,
+  Clock,
+  Globe,
+  Plus,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  Square,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
@@ -30,6 +39,7 @@ import {
   useSessionUsage,
   useWebSearchSettings,
 } from "@/lib/queries";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import {
   type ApiCatalogGroup,
   type ApiSession,
@@ -46,34 +56,45 @@ import { selectActiveTurnId, selectIsStreaming, useTimelineStore } from "@/store
 import { AttachmentPreview, type PreviewTarget } from "./AttachmentPreview";
 import { AttachmentTray, type DraftAttachmentItem } from "./AttachmentTray";
 import { ModelControl } from "./ModelControl";
+import { ProjectControl } from "./ProjectControl";
 import { SessionUsageLine } from "./SessionUsageLine";
 
 const standardPolicy = {
   id: "standard",
   label: "标准审批",
+  short: "标准",
   detail: "L0/L1 自动，L2 询问",
   icon: ShieldCheck,
-  tone: "text-accent",
+  tone: "text-ds-success",
 } as const;
 
 const EMPTY_TRAY: DraftAttachmentItem[] = [];
 
 const policies = [
-  { id: "readonly", label: "只读", detail: "禁止修改与执行", icon: Shield, tone: "text-success" },
+  {
+    id: "readonly",
+    label: "只读",
+    short: "只读",
+    detail: "禁止修改与执行",
+    icon: Shield,
+    tone: "text-ds-success",
+  },
   {
     id: "strict",
     label: "严格审批",
+    short: "严格",
     detail: "所有写入都询问",
     icon: ShieldAlert,
-    tone: "text-warning",
+    tone: "text-ds-warning",
   },
   standardPolicy,
   {
     id: "autonomous",
     label: "完全自主",
+    short: "自主",
     detail: "所有工具免人工审批",
     icon: ShieldAlert,
-    tone: "text-danger",
+    tone: "text-ds-danger",
   },
 ] as const;
 
@@ -138,6 +159,7 @@ export function Composer({
   );
   const [saveError, setSaveError] = useState<{ sessionId: string; message: string } | null>(null);
   const [mockSelection, setMockSelection] = useState<ModelSelection>();
+  const mobileComposer = useMediaQuery("(max-width: 767px)");
   const { catalog, error: catalogError } = useModelCatalog();
   const draft = useComposerStore((state) => state.draft);
   const setDraft = useComposerStore((state) => state.setDraft);
@@ -469,7 +491,10 @@ export function Composer({
     const element = textareaRef.current;
     if (!element) return;
     element.style.height = "auto";
-    element.style.height = `${Math.min(180, Math.max(48, element.scrollHeight))}px`;
+    const max = Number.parseFloat(getComputedStyle(element).maxHeight) || 156;
+    const next = Math.min(max, Math.max(26, element.scrollHeight));
+    element.style.height = `${next}px`;
+    element.style.overflowY = element.scrollHeight > max ? "auto" : "hidden";
   }, [draft]);
 
   const select = async (selection: ModelSelection, label?: string) => {
@@ -641,20 +666,25 @@ export function Composer({
     (failedSubmission.conflict || failedSubmission.away);
   const currentHasDraft = draft.trim() !== "" || trayItems.length > 0;
 
+  const hasContent = draft.trim() !== "" || files.length > 0;
+  const sendBlocked = !canSend || pendingApproval || attachmentBlocked || trayBusy || trayFailed;
+  const placeholder = centered
+    ? hasSession
+      ? "描述任务，或添加文件…"
+      : "新建或选择一个会话…"
+    : isStreaming
+      ? "补充要求…（本轮结束后可发送）"
+      : "补充要求…";
+
   return (
     <>
       <div
         data-testid="composer-surface"
-        className={cn(
-          "relative rounded-[18px] border border-line shadow-[var(--shadow-card)] transition-[border-color,box-shadow] focus-within:border-accent/35 focus-within:ring-2 focus-within:ring-accent/10",
-          centered ? "bg-surface/40 backdrop-blur-sm" : "bg-surface",
-        )}
+        data-layout={centered ? "centered" : "dock"}
+        className={cn("ws321-composer", centered && "is-centered")}
       >
         {switchNotice?.sessionId === sessionId ? (
-          <p
-            role="status"
-            className="pointer-events-none absolute bottom-full left-2 mb-1 w-fit max-w-[calc(100%-1rem)] truncate rounded-md bg-surface/90 px-2 py-0.5 text-[10.5px] text-ink-3"
-          >
+          <p role="status" className="ws321-composer-switch-notice absolute bottom-full">
             {switchNotice.message}
           </p>
         ) : null}
@@ -663,56 +693,43 @@ export function Composer({
           onDismiss={() => setSaveError(null)}
         />
         {showFailedSubmission && failedSubmission !== undefined ? (
-          <div
-            role="status"
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-2 text-xs text-ink-3"
-          >
+          <div role="status" className="ws321-composer-failed">
             <span>上一条消息发送失败，未发送内容已保留。</span>
             {!currentHasDraft ? (
-              <button
-                type="button"
-                onClick={recoverFailed}
-                className="text-[11px] text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-              >
+              <button type="button" onClick={recoverFailed} className="ws321-inline-action">
                 恢复上一条
               </button>
             ) : null}
-            <button
-              type="button"
-              onClick={retryFailed}
-              className="text-[11px] text-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
+            <button type="button" onClick={retryFailed} className="ws321-inline-action">
               重试上一条
             </button>
-            <button
-              type="button"
-              onClick={dismissFailed}
-              className="text-[11px] text-ink-3 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-            >
+            <button type="button" onClick={dismissFailed} className="ws321-inline-muted">
               忽略
             </button>
           </div>
         ) : null}
         {trayItems.length > 0 ? (
-          <AttachmentTray
-            items={trayItems}
-            disabled={isStreaming || pendingSubmission !== undefined}
-            onRemove={removeItem}
-            onRetry={retryItem}
-            onPreview={(item) =>
-              item.attachment
-                ? setPreview({
-                    id: item.attachment.id,
-                    filename: item.attachment.filename,
-                    kind: item.attachment.kind,
-                    mime: item.attachment.mime,
-                  })
-                : undefined
-            }
-          />
+          <div className="ws321-composer-atts">
+            <AttachmentTray
+              items={trayItems}
+              disabled={isStreaming || pendingSubmission !== undefined}
+              onRemove={removeItem}
+              onRetry={retryItem}
+              onPreview={(item) =>
+                item.attachment
+                  ? setPreview({
+                      id: item.attachment.id,
+                      filename: item.attachment.filename,
+                      kind: item.attachment.kind,
+                      mime: item.attachment.mime,
+                    })
+                  : undefined
+              }
+            />
+          </div>
         ) : null}
         {attachmentError || attachmentBlocked ? (
-          <p role="status" className="px-3 pt-2 text-xs text-warning">
+          <p role="status" className="ws321-composer-warning">
             {attachmentError || "当前模型连接未声明图片输入。请切换模型、启用 OCR 或移除图片。"}
           </p>
         ) : null}
@@ -741,16 +758,11 @@ export function Composer({
         ) : null}
         <Textarea
           variant="bare"
+          appearance="v321"
           ref={textareaRef}
           value={draft}
           rows={1}
-          placeholder={
-            hasSession
-              ? centered
-                ? "提问、描述要做的改动…"
-                : "继续对话，或提出新的任务…"
-              : "新建或选择一个会话…"
-          }
+          placeholder={placeholder}
           onPaste={(event) => {
             const files = [...event.clipboardData.files];
             if (!USE_MOCKS && files.length > 0) {
@@ -761,37 +773,32 @@ export function Composer({
           aria-label="对话输入"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
+            if (event.key === "Enter" && !event.shiftKey && !mobileComposer) {
               if (event.nativeEvent.isComposing) return;
               event.preventDefault();
               if (!isStreaming) submit();
             }
           }}
-          className="block max-h-[180px] min-h-[48px] w-full resize-none bg-transparent px-3.5 pt-3 text-[13px] leading-[1.65] text-ink outline-none placeholder:text-ink-3 focus:outline-none focus-visible:outline-none"
+          className="ws321-composer-input"
         />
-        <div className="flex items-center gap-0.5 px-2 pb-2 pt-1">
+        {isStreaming && draft.trim() ? (
+          <p className="ws321-composer-hint">
+            <Clock size={13} aria-hidden="true" />
+            <span>补充要求已保留，本轮结束后可发送</span>
+          </p>
+        ) : null}
+        <div className="ws321-composer-tools">
+          {centered ? (
+            <ProjectControl className="ws321-comp-project" />
+          ) : null}
           <IconButton
-            label={
-              !webSearchConfigured
-                ? "联网搜索：未配置"
-                : webSearchActive
-                  ? "联网搜索：已开启"
-                  : "联网搜索：已关闭"
-            }
-            active={webSearchActive}
-            aria-pressed={webSearchActive}
-            title={
-              webSearchConfigured
-                ? webSearchEnabled
-                  ? "关闭联网搜索"
-                  : "开启联网搜索"
-                : "请先在左侧「联网搜索」添加搜索 Key"
-            }
-            disabled={!hasSession || settingsDisabled || !webSearchConfigured}
-            onClick={() => void toggleWebSearch()}
-            className="h-7 w-7"
+            label="添加附件"
+            title="添加 PDF、Office、文本或图片（最大 20 MiB）"
+            disabled={!hasSession || isStreaming || pendingSubmission !== undefined}
+            onClick={() => fileInputRef.current?.click()}
+            className="ws321-comp-btn ws321-comp-plus"
           >
-            <Globe size={15} aria-hidden="true" />
+            <Plus size={18} aria-hidden="true" />
           </IconButton>
 
           <ModelControl
@@ -810,18 +817,49 @@ export function Composer({
             }}
           />
 
+          <button
+            type="button"
+            aria-label={
+              !webSearchConfigured
+                ? "联网搜索：未配置"
+                : webSearchActive
+                  ? "联网搜索：已开启"
+                  : "联网搜索：已关闭"
+            }
+            aria-pressed={webSearchActive}
+            title={
+              webSearchConfigured
+                ? webSearchEnabled
+                  ? "关闭联网搜索"
+                  : "开启联网搜索"
+                : "请先在左侧「联网搜索」添加搜索 Key"
+            }
+            disabled={!hasSession || settingsDisabled || !webSearchConfigured}
+            onClick={() => void toggleWebSearch()}
+            className={cn("ws321-comp-btn ws321-comp-icon-btn", webSearchActive && "is-active")}
+          >
+            <Globe size={16} aria-hidden="true" />
+          </button>
+
+          <span className="ws321-comp-spacer" />
+
           <DropdownMenu key={`policy-${sessionId}`}>
             <DropdownMenuTrigger asChild>
-              <IconButton
+              <button
+                type="button"
                 disabled={settingsDisabled}
-                label={`审批策略：${currentPolicy.label}`}
+                aria-label={`审批策略：${currentPolicy.label}`}
                 title={`${currentPolicy.label} · ${currentPolicy.detail}`}
-                className="h-7 w-7"
+                className={cn(
+                  "ws321-comp-btn ws321-comp-policy",
+                  policy === "autonomous" && "is-autonomous",
+                )}
               >
-                <PolicyIcon size={15} className={currentPolicy.tone} aria-hidden="true" />
-              </IconButton>
+                <PolicyIcon size={16} className={currentPolicy.tone} aria-hidden="true" />
+                <span className="ws321-policy-label">{currentPolicy.short}</span>
+              </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-[230px]">
+            <DropdownMenuContent appearance="v321" align="end" className="w-[240px]">
               <DropdownMenuLabel>审批策略</DropdownMenuLabel>
               <DropdownMenuRadioGroup
                 value={policy}
@@ -835,8 +873,8 @@ export function Composer({
                 {policies.map((item) => (
                   <DropdownMenuRadioItem key={item.id} value={item.id} className="items-start py-2">
                     <span className="flex flex-col">
-                      <span className="text-[11.5px] font-medium text-ink">{item.label}</span>
-                      <span className="text-[10px] text-ink-3">{item.detail}</span>
+                      <span className="text-[13px] font-medium text-ds-ink">{item.label}</span>
+                      <span className="text-[11px] text-ds-ink-2">{item.detail}</span>
                     </span>
                   </DropdownMenuRadioItem>
                 ))}
@@ -844,51 +882,26 @@ export function Composer({
             </DropdownMenuContent>
           </DropdownMenu>
 
-          <span className="flex-1" />
-          <IconButton
-            label="添加附件"
-            title="添加 PDF、Office、文本或图片（最大 20 MiB）"
-            disabled={!hasSession || isStreaming || pendingSubmission !== undefined}
-            onClick={() => fileInputRef.current?.click()}
-            className="h-7 w-7"
-          >
-            <Paperclip size={15} aria-hidden="true" />
-          </IconButton>
           {isStreaming ? (
             <button
               type="button"
               onClick={stop}
               aria-label="停止执行"
-              className="ml-1 flex h-7 w-7 items-center justify-center rounded-full bg-danger/10 text-danger transition-colors hover:bg-danger/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
+              title="停止执行"
+              className="ws321-comp-action is-stop"
             >
-              <Square size={11} fill="currentColor" />
+              <Square size={13} fill="currentColor" aria-hidden="true" />
             </button>
           ) : (
             <button
               type="button"
               onClick={submit}
-              disabled={
-                (!draft.trim() && files.length === 0) ||
-                !canSend ||
-                pendingApproval ||
-                attachmentBlocked ||
-                trayBusy ||
-                trayFailed
-              }
+              disabled={!hasContent || sendBlocked}
               aria-label="发送消息"
-              className={cn(
-                "ml-1 flex h-7 w-7 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
-                (draft.trim() || files.length > 0) &&
-                  canSend &&
-                  !pendingApproval &&
-                  !attachmentBlocked &&
-                  !trayBusy &&
-                  !trayFailed
-                  ? "bg-accent text-white shadow-[var(--shadow-card)] hover:brightness-110 active:brightness-95"
-                  : "bg-black/[.06] text-ink-3 dark:bg-white/[.08]",
-              )}
+              title="发送消息"
+              className={cn("ws321-comp-action is-send", hasContent && !sendBlocked && "is-ready")}
             >
-              <ArrowUp size={15} strokeWidth={2.2} />
+              <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
             </button>
           )}
         </div>

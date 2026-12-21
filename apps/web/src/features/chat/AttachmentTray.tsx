@@ -25,7 +25,7 @@ export function AttachmentTray({
   if (items.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap gap-1.5 px-3 pt-3" data-testid="attachment-tray">
+    <div className="flex flex-wrap gap-1.5" data-testid="attachment-tray">
       {items.map((item) => (
         <div key={item.key} className="flex items-center gap-1.5">
           <AttachmentCard
@@ -49,7 +49,7 @@ export function AttachmentTray({
             <button
               type="button"
               onClick={() => onRetry(item.key)}
-              className="text-[11px] text-accent hover:underline"
+              className="inline-flex min-h-8 items-center rounded-ds-control px-1.5 text-[12px] text-ds-brand hover:underline ds-focus-ring"
             >
               重试
             </button>

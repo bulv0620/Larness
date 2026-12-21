@@ -51,6 +51,20 @@ describe("V3.2.1 workspace shell", () => {
     expect(screen.getByRole("separator", { name: "调整项目侧栏宽度" })).toBeVisible();
   });
 
+  it("renders the concise new-chat hero with project selection and no legacy backdrop", async () => {
+    authorize();
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "" });
+    useNavigationStore.getState().startDraft("prj_fixture");
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    expect(await screen.findByRole("heading", { level: 1, name: "今天想做什么？" })).toBeVisible();
+    const dock = screen.getByTestId("composer-dock");
+    expect(dock).toHaveAttribute("data-placement", "center");
+    expect(screen.queryByTestId("welcome-backdrop")).toBeNull();
+    expect(screen.getByTestId("composer-surface")).toHaveAttribute("data-layout", "centered");
+    expect(screen.getAllByRole("button", { name: "目标项目：fixture-project" })).toHaveLength(2);
+  });
+
   it("collapses via Cmd+B into the 64px rail while keeping the workspace mounted", async () => {
     authorize();
     renderAppShellFixture();

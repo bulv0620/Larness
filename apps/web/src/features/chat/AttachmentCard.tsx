@@ -76,9 +76,9 @@ export function AttachmentCard({
         chipClass,
         "shrink-0 gap-1 pr-1.5 pl-2 text-left",
         failed
-          ? "border-danger/35 bg-danger/5"
+          ? "border-ds-danger-border bg-ds-danger-surface"
           : item.status === "ready" && onOpen
-            ? "hover:border-accent/35 hover:bg-accent-soft/30"
+            ? "hover:border-ds-interactive hover:bg-ds-hover"
             : null,
       )}
       title={detail.length > 0 ? `${item.filename} · ${detail}` : item.filename}
@@ -88,7 +88,7 @@ export function AttachmentCard({
         <Loader2
           size={11}
           aria-hidden="true"
-          className="shrink-0 animate-spin text-ink-3 motion-reduce:animate-none"
+          className="shrink-0 animate-spin text-ds-ink-2 motion-reduce:animate-none"
         />
       ) : (
         <FileTypeIcon path={item.filename} size={13} />
@@ -97,7 +97,7 @@ export function AttachmentCard({
         type="button"
         onClick={onOpen}
         disabled={item.status !== "ready" || onOpen === undefined}
-        className="min-w-0 max-w-[180px] truncate text-left text-[11px] text-ink-2 enabled:hover:text-ink disabled:cursor-default"
+        className="min-w-0 max-w-[180px] truncate text-left text-[11px] text-ds-ink-2 enabled:hover:text-ds-ink disabled:cursor-default"
       >
         {item.filename}
       </button>
@@ -105,7 +105,7 @@ export function AttachmentCard({
         <AlertTriangle
           size={10}
           aria-hidden="true"
-          className={cn("shrink-0 text-danger", onRemove ? null : "mr-0.5")}
+          className={cn("shrink-0 text-ds-danger", onRemove ? null : "mr-0.5")}
         />
       ) : null}
       {detail.length > 0 ? <span className="sr-only">{detail}</span> : null}
@@ -115,7 +115,7 @@ export function AttachmentCard({
           onClick={onRemove}
           disabled={disabled}
           aria-label={`移除 ${item.filename}`}
-          className="shrink-0 rounded-full p-0.5 text-ink-3 hover:bg-surface-3 hover:text-ink disabled:opacity-40"
+          className="shrink-0 rounded-full p-0.5 text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink disabled:opacity-40"
         >
           <X size={10} />
         </button>

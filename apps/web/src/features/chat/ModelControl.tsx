@@ -22,7 +22,7 @@ interface ModelControlProps {
 type View = "root" | "models" | "thinking";
 
 const menuRow =
-  "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] text-ink-2 outline-none hover:bg-surface-2 hover:text-ink focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40 disabled:opacity-50";
+  "flex w-full items-center gap-2 rounded-ds-control px-2.5 py-2 text-left font-ds text-[13px] leading-5 text-ds-ink-2 outline-none transition-colors hover:bg-ds-hover hover:text-ds-ink focus-visible:bg-ds-hover disabled:text-ds-disabled";
 
 export function ModelControl({
   groups,
@@ -90,23 +90,20 @@ export function ModelControl({
           setView("root");
           setOpen(!open);
         }}
-        className="flex h-7 min-w-0 items-center gap-1.5 rounded-lg px-1.5 text-[11px] font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        className="ws321-comp-btn ws321-comp-model"
       >
-        <span className="max-w-[96px] truncate sm:max-w-[144px]">{model?.label ?? "选择模型"}</span>
+        <span className="ws321-model-name">{model?.label ?? "选择模型"}</span>
         {thinkingLabel ? (
           <span
             className={cn(
-              "shrink-0 text-[10px] font-semibold",
-              thinking === "off" || thinking === "effort:none" ? "text-ink-3" : "text-accent",
+              "ws321-think-label",
+              thinking !== "off" && thinking !== "effort:none" && "is-active",
             )}
           >
-            <span aria-hidden="true" className="mr-1 text-ink-3">
-              ·
-            </span>
             {thinkingLabel}
           </span>
         ) : null}
-        <ChevronDown size={11} aria-hidden="true" className="shrink-0 text-ink-3" />
+        <ChevronDown size={14} aria-hidden="true" className="ws321-comp-chev" />
       </button>
 
       {open && !disabled ? (
@@ -122,7 +119,7 @@ export function ModelControl({
               close();
             }
           }}
-          className="absolute bottom-[calc(100%+8px)] left-0 z-40 flex max-h-[min(360px,55dvh)] w-[min(240px,calc(100vw-68px))] flex-col overflow-hidden rounded-xl border border-line bg-surface/95 p-1.5 text-ink shadow-[var(--shadow-pop)] outline-none backdrop-blur-xl"
+          className="absolute bottom-[calc(100%+8px)] left-0 z-40 flex max-h-[min(380px,55dvh)] w-[min(260px,calc(100vw-68px))] flex-col overflow-hidden rounded-[16px] border border-ds-divider bg-ds-content p-1.5 font-ds text-ds-ink shadow-ds-float outline-none"
         >
           {view === "root" ? (
             <>
@@ -132,11 +129,11 @@ export function ModelControl({
                 onClick={() => showView("models")}
                 className={menuRow}
               >
-                <span className="w-14 shrink-0 text-[10px] text-ink-3">模型</span>
-                <span className="min-w-0 flex-1 truncate text-ink">
+                <span className="w-14 shrink-0 text-[11px] text-ds-ink-2">模型</span>
+                <span className="min-w-0 flex-1 truncate text-ds-ink">
                   {model?.label ?? "选择模型"}
                 </span>
-                <ChevronRight size={11} aria-hidden="true" className="text-ink-3" />
+                <ChevronRight size={13} aria-hidden="true" className="text-ds-ink-2" />
               </button>
               <button
                 type="button"
@@ -145,20 +142,20 @@ export function ModelControl({
                 onClick={() => showView("thinking")}
                 className={menuRow}
               >
-                <span className="w-14 shrink-0 text-[10px] text-ink-3">思考强度</span>
+                <span className="w-14 shrink-0 text-[11px] text-ds-ink-2">思考强度</span>
                 <span
                   className={cn(
                     "min-w-0 flex-1 truncate",
                     thinkingLabel &&
                       thinking !== "off" &&
                       thinking !== "effort:none" &&
-                      "text-accent",
+                      "text-ds-accent",
                   )}
                 >
                   {thinkingLabel ?? "不支持"}
                 </span>
                 {levels.length > 0 ? (
-                  <ChevronRight size={11} aria-hidden="true" className="text-ink-3" />
+                  <ChevronRight size={13} aria-hidden="true" className="text-ds-ink-2" />
                 ) : null}
               </button>
             </>
@@ -169,11 +166,11 @@ export function ModelControl({
                   type="button"
                   aria-label="返回"
                   onClick={() => showView("root")}
-                  className="grid size-5 place-items-center rounded-md text-ink-3 outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40"
+                  className="grid size-7 place-items-center rounded-ds-control text-ds-ink-2 outline-none hover:bg-ds-hover hover:text-ds-ink focus-visible:ring-2 focus-visible:ring-ds-focus"
                 >
-                  <ChevronLeft size={12} aria-hidden="true" />
+                  <ChevronLeft size={14} aria-hidden="true" />
                 </button>
-                <span className="text-[10.5px] font-semibold text-ink-3">
+                <span className="text-[12px] font-semibold text-ds-ink-2">
                   {view === "models" ? "模型" : "思考强度"}
                 </span>
               </div>
@@ -181,12 +178,12 @@ export function ModelControl({
                 {view === "models" ? (
                   <>
                     {groups.length === 0 ? (
-                      <div className="px-2 py-2 text-[11px] text-ink-3">
+                      <div className="px-2.5 py-2 text-[12px] text-ds-ink-2">
                         <p>{catalogError ? "目录暂不可用。" : "还没有模型连接。"}</p>
                         <AppLink
                           to={modelsSettingsUrl}
                           onNavigate={() => setOpen(false)}
-                          className="mt-1 inline-flex min-h-7 items-center rounded px-1 font-medium text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/40"
+                          className="mt-1 inline-flex min-h-8 items-center rounded-ds-control px-1 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus"
                         >
                           打开模型与凭据
                         </AppLink>
@@ -198,13 +195,13 @@ export function ModelControl({
                         <div key={group.credentialProfileId}>
                           <div
                             id={headingId}
-                            className="truncate px-2.5 pb-0.5 pt-1.5 text-[10px] text-ink-3"
+                            className="truncate px-2.5 pb-0.5 pt-2 text-[11px] text-ds-ink-2"
                           >
                             {group.credentialLabel}
                           </div>
                           <ul aria-labelledby={headingId}>
                             {group.models.length === 0 ? (
-                              <li className="px-2.5 py-1.5 text-[10.5px] text-ink-3">
+                              <li className="px-2.5 py-2 text-[12px] text-ds-ink-2">
                                 <span>
                                   {group.lastRefreshError
                                     ? "目录读取失败。"
@@ -213,7 +210,7 @@ export function ModelControl({
                                 <AppLink
                                   to={modelsSettingsUrl}
                                   onNavigate={() => setOpen(false)}
-                                  className="ml-1 inline-flex min-h-6 items-center rounded px-0.5 font-medium text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent/40"
+                                  className="ml-1 inline-flex min-h-7 items-center rounded px-0.5 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus"
                                 >
                                   打开模型与凭据
                                 </AppLink>
@@ -233,17 +230,20 @@ export function ModelControl({
                                       close();
                                       onSelectModel(item.id, group.credentialProfileId);
                                     }}
-                                    className={cn(menuRow, selected && "bg-surface-2 text-ink")}
+                                    className={cn(
+                                      menuRow,
+                                      selected && "bg-ds-selected text-ds-ink",
+                                    )}
                                   >
                                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                                    <span className="text-[9.5px] text-ink-3">
+                                    <span className="text-[11px] text-ds-ink-2">
                                       {compactModelWindow(item)}
                                     </span>
                                     {selected ? (
                                       <Check
-                                        size={13}
+                                        size={14}
                                         aria-hidden="true"
-                                        className="shrink-0 text-accent"
+                                        className="shrink-0 text-ds-accent"
                                       />
                                     ) : null}
                                   </button>
@@ -265,11 +265,11 @@ export function ModelControl({
                         close();
                         if (level.id !== thinking) onSelectThinking(level.id);
                       }}
-                      className={cn(menuRow, level.id === thinking && "bg-surface-2 text-ink")}
+                      className={cn(menuRow, level.id === thinking && "bg-ds-selected text-ds-ink")}
                     >
                       <span className="flex-1">{level.label}</span>
                       {level.id === thinking ? (
-                        <Check size={13} aria-hidden="true" className="shrink-0 text-accent" />
+                        <Check size={14} aria-hidden="true" className="shrink-0 text-ds-accent" />
                       ) : null}
                     </button>
                   ))

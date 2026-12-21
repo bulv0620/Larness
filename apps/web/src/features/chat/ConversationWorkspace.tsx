@@ -17,7 +17,6 @@ import { pendingApprovals } from "@/lib/pendingApprovals";
 import { pendingInputRequests } from "@/lib/pendingInputRequests";
 import { useSnapshot } from "@/lib/queries";
 import { archiveSession } from "@/lib/workspaceApi";
-import { unassignedWorkspaceLabel } from "@/lib/workspaceScope";
 import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
 import { useLocalSessionsStore } from "@/stores/localSessionsStore";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -26,16 +25,16 @@ import { Composer } from "./Composer";
 import { ConversationDropOverlay } from "./ConversationDropOverlay";
 import { PendingApproval } from "./PendingApproval";
 import { PendingQuestion } from "./PendingQuestion";
+import { ProjectControl } from "./ProjectControl";
 import { RenameSessionDialog } from "./RenameSessionDialog";
 import { Timeline } from "./Timeline";
 import { useConversationFileDrop } from "./useConversationFileDrop";
-import { WelcomeBackdrop, WelcomeHeading, WelcomeSuggestions } from "./Welcome";
 
 const EMPTY_TIMELINE_ITEMS: import("@larness/shared").TimelineItem[] = [];
 
 export function ConversationWorkspace() {
   const { data } = useSnapshot();
-  const { projectId, sessionId, resourceCollapsed, toggleResource, setMobileSidebar } =
+  const { sessionId, resourceCollapsed, toggleResource, setMobileSidebar } =
     useNavigationStore();
   const extra = useLocalSessionsStore((state) => state.extra);
   const client = useQueryClient();
@@ -107,8 +106,6 @@ export function ConversationWorkspace() {
   const session = [...(USE_MOCKS ? extra : []), ...data.sessions].find(
     (item) => item.id === sessionId,
   );
-  const project = data.projects.find((item) => item.id === projectId);
-  const workspaceLabel = project?.name ?? unassignedWorkspaceLabel(sessionId, data.sessions);
   const archive = async () => {
     if (!session || USE_MOCKS) return;
     try {
@@ -241,38 +238,31 @@ export function ConversationWorkspace() {
       <div
         data-testid="composer-dock"
         data-placement={centered ? "center" : "bottom"}
-        className={cn(
-          "ws321-dock relative",
-          centered
-            ? "is-centered flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto py-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            : "shrink-0 pb-3 pt-1",
-        )}
+        className={cn("ws321-dock relative", centered ? "is-centered" : "is-bottom")}
       >
-        {centered ? <WelcomeBackdrop /> : null}
-        <div
-          className={cn(
-            "relative mx-auto flex w-full max-w-[760px] flex-col",
-            centered && "my-auto shrink-0",
-          )}
-        >
-          {centered ? <WelcomeHeading workspaceLabel={workspaceLabel} /> : null}
-          {centered ? null : <ResourceDock />}
-          <div data-testid="pending-zone" tabIndex={-1} className="ws321-pending-zone">
-            <PendingApproval />
-            <PendingQuestion />
+        {centered ? (
+          <div className="ws321-newchat">
+            <h1 className="ws321-newchat-title">今天想做什么？</h1>
+            <ProjectControl variant="chip" className="ws321-newchat-project" />
+            <div ref={composerRef} data-composer-motion className="relative z-10 min-w-0">
+              <Composer centered onSubmit={captureComposerPosition} />
+            </div>
+            <div className="ws321-newchat-resources">
+              <ResourceDock />
+            </div>
           </div>
-          <div ref={composerRef} data-composer-motion className="relative z-10 min-w-0">
-            <Composer centered={centered} onSubmit={captureComposerPosition} />
+        ) : (
+          <div className="ws321-dock-inner">
+            <ResourceDock />
+            <div data-testid="pending-zone" tabIndex={-1} className="ws321-pending-zone">
+              <PendingApproval />
+              <PendingQuestion />
+            </div>
+            <div ref={composerRef} data-composer-motion className="relative z-10 min-w-0">
+              <Composer onSubmit={captureComposerPosition} />
+            </div>
           </div>
-          {centered ? (
-            <>
-              <WelcomeSuggestions />
-              <div className="mt-5">
-                <ResourceDock />
-              </div>
-            </>
-          ) : null}
-        </div>
+        )}
       </div>
       {fileDrop.active ? <ConversationDropOverlay /> : null}
     </main>

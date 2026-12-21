@@ -7,7 +7,7 @@
 
 - CONV-1：`done`（2026-12-21，功能审计/规格/计划/任务/视觉验收方案建立；提交 `docs(web): establish phase 3 conversation workspace specification (CONV-1)`）。
 - CONV-2：`done`（2026-12-21，外壳/侧栏/轨道/移动抽屉/待处理导航；Review A 实拍修正；Web 123 文件 815 项通过）。
-- CONV-3：待执行。
+- CONV-3：`done`（2026-12-21，新会话/项目选择/Composer 几何/模型策略菜单/附件与拖放；Review B 实拍修正；Web 123 文件 818 项通过）。
 - CONV-4：待执行。
 - CONV-5：待执行。
 - CONV-6：待执行。

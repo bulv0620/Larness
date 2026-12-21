@@ -161,7 +161,9 @@ it("puts context usage in the row under the composer and the attachment button b
     ring,
   );
   const attachment = screen.getByRole("button", { name: "添加附件" });
-  expect(attachment.nextElementSibling).toBe(screen.getByRole("button", { name: "发送消息" }));
+  const send = screen.getByRole("button", { name: "发送消息" });
+  expect(attachment.parentElement).toBe(send.parentElement);
+  expect(send.parentElement?.lastElementChild).toBe(send);
   act(() =>
     useTimelineStore.setState({
       modelUsage: {
@@ -172,7 +174,7 @@ it("puts context usage in the row under the composer and the attachment button b
   );
   expect(ring).toHaveAttribute("aria-valuenow", "100");
   expect(ring).toHaveAttribute("aria-valuetext", expect.stringContaining("256,000"));
-  expect(attachment.nextElementSibling).toBe(screen.getByRole("button", { name: "停止执行" }));
+  expect(send.parentElement?.lastElementChild).toBe(screen.getByRole("button", { name: "停止执行" }));
   act(() => useTimelineStore.setState({ modelUsage: {} }));
   // No request recorded in this session: the row is gone instead of showing a
   // fake zero.
@@ -370,4 +372,33 @@ it("keeps the usage row out of a brand-new session even with stale per-model usa
   expect(screen.queryByRole("status", { name: "会话用量" })).toBeNull();
   expect(screen.queryByRole("progressbar", { name: "上下文用量" })).toBeNull();
   expect(screen.queryByText(/本轮 0 \//)).toBeNull();
+});
+
+it("sends on Enter on desktop and only inserts a newline on mobile", async () => {
+  const send = vi.fn(async () => undefined);
+  useTimelineStore.setState({ turn: turnState(), send });
+  const user = userEvent.setup();
+  const media = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes("767px"),
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+  try {
+    renderComposer();
+    const input = screen.getByRole("textbox", { name: "对话输入" });
+    await user.type(input, "移动换行");
+    await user.keyboard("{Enter}");
+    expect(send).not.toHaveBeenCalled();
+    expect(input).toHaveValue("移动换行\n");
+    await user.click(screen.getByRole("button", { name: "发送消息" }));
+    await waitFor(() => expect(send).toHaveBeenCalledWith("移动换行"));
+  } finally {
+    window.matchMedia = media;
+  }
 });
