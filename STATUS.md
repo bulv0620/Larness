@@ -6,13 +6,15 @@
 
 ## 当前进行中
 
-（无。）
+- **155 NAV-1 功能审计、规格与视觉基线（`in_progress`）**（分支 `refactor/web-ui`，2026-12-21）：已完成阶段 2 正式规格/计划/任务卡/功能审计/导航映射/视觉验收方案（`specs/155-web-navigation-settings/`），原型未修改；下一步按 NAV-2 → NAV-3 连续实施并记录 Review A–D。
 
 ## 已就绪
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认。
 
-[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-21 由人类负责人确认最终独立审查通过并正式收口：接受设计系统、公共组件与认证页面以及统一文案设计原则；真实设备未验证项按 Q13 保留至发布前补验（见 [acceptance §14](specs/154-web-design-system-auth/acceptance.md#14-阶段-1-最终确认2026-12-21)）。规格状态 `done`；未合入 `main`、未发布。阶段 2 已获授权启动。
+[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-21 由人类负责人确认最终独立审查通过并正式收口：接受设计系统、公共组件与认证页面以及统一文案设计原则；真实设备未验证项按 Q13 保留至发布前补验（见 [acceptance §14](specs/154-web-design-system-auth/acceptance.md#14-阶段-1-最终确认2026-12-21)）。规格状态 `done`；未合入 `main`、未发布。
+
+[155 Web 重构阶段 2：导航体系、管理空间与设置模块](specs/155-web-navigation-settings/spec.md) 已于 2026-12-21 经人类负责人正式授权启动，规格 `ready`；采用完整阶段连续执行模式（不逐任务/逐 Review 等待人工确认，最终停在人工验收）。
 
 ## 阻塞与待确认
 

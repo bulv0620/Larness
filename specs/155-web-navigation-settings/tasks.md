@@ -1,0 +1,135 @@
+# 155 任务卡 · Web 重构阶段 2（导航、管理空间与设置）
+
+[规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [导航映射](navigation-mapping.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
+
+> 状态：**`ready`**（2026-12-21 人类负责人授权完整阶段连续执行；执行者内部审查后可直接实施，不逐项等待确认）。每个任务独立验证/提交；Review A–C 为执行者自检并实际查看截图，Review D 汇总最终人工验收材料。
+
+## 状态总表
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| NAV-1 | 功能审计、规格与视觉基线建立 | 154 done | `done` |
+| NAV-2 | 应用导航与历史基础设施 | NAV-1 | `todo` |
+| NAV-3 | 管理空间骨架与响应式导航（Review A） | NAV-2 | `todo` |
+| NAV-4 | 设置首页与外观 | NAV-3 | `todo` |
+| NAV-5 | 当前登录、实例/主机与关于（Review B） | NAV-4 | `todo` |
+| NAV-6a | 模型与凭据列表、连接详情与响应式主从 | NAV-5 | `todo` |
+| NAV-6b | 模型连接新建、编辑与凭据管理 | NAV-6a | `todo` |
+| NAV-6c | 模型完整能力迁移与菜单联动 | NAV-6b | `todo` |
+| NAV-7 | 联网搜索设置 | NAV-6c | `todo` |
+| NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `todo` |
+| NAV-9 | 旧入口接管、清理与生命周期回归 | NAV-8 | `todo` |
+| NAV-10 | 全量工程/真实业务/视觉验收与最终材料（Review D） | NAV-9 | `todo` |
+
+## 任务卡
+
+### NAV-1 功能审计、规格与视觉基线建立
+
+- **状态**：`done`（2026-12-21）
+- **目标**：完成仓库真实代码审计、功能迁移对照、导航映射、冻结原型/正式规范核对、阶段 2 规格/计划/任务与视觉验收方案；确认 154 阶段 1 收口并更新 STATUS/ROADMAP/索引；记录阶段 2 前旧页面/未迁移区域视觉基线与确定性测试数据方案。
+- **交付物**：`specs/155-web-navigation-settings/{spec,plan,tasks,feature-inventory,navigation-mapping,visual-acceptance,acceptance}.md`；STATUS/ROADMAP/specs README 注册 155；阶段 1 收口提交 `32e0701` 记录；复用/记录 154 的 production build 旧基线 58 项与 C1/Auth 证据作为阶段 2 未迁移区域基线，声明阶段 2 允许变化区（顶栏/侧栏/设置入口/新页面）。
+- **验收**：spec 含目标/非目标/Given-When-Then/接口与安全/失败路径/测试计划/授权记录；任务依赖无环；功能表覆盖现有模型/联网/记忆/外观/登录/主机/版本/Jobs/ServiceOps 全部真实操作；无新增 API/数据/依赖；冻结原型无改动。
+- **测试计划**：文档链接/状态一致性检查；`git diff` 范围核查；阶段 1 收口文档核对。不包含业务实现。
+- **提交边界**：`docs(web): establish phase 2 navigation and settings specification (NAV-1)`，不夹带 NAV-2+ 代码。
+
+**NAV-1 执行记录（2026-12-21）**：阶段 1 以 `32e0701` 正式收口（154 status `done`/DS-8 `done`/人类确认记录/ROADMAP/STATUS 同步）。本任务新增 `specs/155-web-navigation-settings/{spec,plan,tasks,feature-inventory,navigation-mapping,visual-acceptance,acceptance}.md` 并注册 ROADMAP/README/STATUS；按真实源码审计 20+ 入口/组件与 4 个设置弹窗、TopBar/主题/主机/版本/Jobs/ServiceOps/侧栏/认证连续性，形成 25+ 功能迁移矩阵。视觉基线沿用 154 正式 production build 证据（baseline 106 张、最终 508 认证状态、旧页面/旧组件 58 项 0 像素、C1 54 状态）并明确阶段 2 允许变化区与未迁移区域；测试数据与自动化边界写入 visual-acceptance/spec。无业务代码、依赖、服务端、数据或冻结原型修改；仅文档提交。
+
+### NAV-2 应用导航与历史基础设施
+
+- **状态**：`todo`
+- **目标**：实现纯函数白名单路由解析/规范化/URL 构建、受限 history.state、push/replace/返回/来源辅助、未保存导航守卫基础、测试与现有入口兼容。
+- **交付物**：`apps/web/src/navigation/{appRoute,historyState,useAppNavigation,AppLink,unsavedGuard}.ts(x)` 及测试；白名单 `view/section/connection/scope/project/memory`；规范化 replace；父级/来源/depth 返回规则；无 Router 测试环境安全退化 `AppLink`；不新增持久键；不改变认证/Query 层。
+- **验收/测试**：合法/非法参数、未知参数、参数顺序、编码、ID 校验、实体无参数；`history.state` 无敏感字段；push/replace/depth/delta 计算；直接访问回退父级；不循环/不产生重复 push；AppLink 在 Router/无 Router 下渲染正确；`pnpm check` 相关测试通过。
+- **失败路径**：非法参数不得抛错/打开其他实体；未知 `connection` 保留给页面显示错误；敏感/非法字段丢弃；导航辅助不得依赖裸 `history.back()` 作为唯一直达路径。
+- **回滚**：纯前端新增模块/测试，单提交 revert 无数据影响。
+- **提交边界**：`feat(web): add phase 2 route parsing and navigation history infrastructure (NAV-2)`。
+
+### NAV-3 管理空间骨架与响应式导航（Review A）
+
+- **状态**：`todo`
+- **目标**：以独立管理外壳接管设置路由（占位根内容仅用于骨架验收，不提前实现设置业务）；桌面 232px 持久侧栏 + 唯一滚动区 + 移动无侧栏/内容页头；工作区隐藏保活（`hidden` + `inert` + `aria-hidden`）、焦点/快捷键隔离；管理快捷入口（外观/模型/联网/记忆/登录/关于/自动化兼容/运维兼容/退出确认）；容器宽度 899↔900 切换机制；兼容自动化和运维旧弹窗入口。
+- **交付物**：`features/management/{ManagementPage,ManagementShell,ManagementSidebar,useContainerWidth,ManagementUi}.tsx`；`AppShell.tsx` 重组保持 `WorkspaceRuntime`/工作区 DOM 挂载；`ProjectSidebar` 增加设置入口/管理快捷去新路由（保留五入口名称与旧 Jobs/ServiceOps 弹窗）；`TopBar` 增加设置入口（主题/指标/版本迁移可在 NAV-4/5 完成，但不得隐藏仍必要的旧入口）；基础管理导航测试与 Review A 截图。
+- **验收**：桌面侧栏同 DOM 跨路由切换、`aria-current="page"`、232px、标题 26/600 vs 移动 32/600/紧凑 17/22/600；工作区隐藏不可 Tab/快捷键/命中；返回工作区后原 DOM/订阅/终端/文件/输入不重建；管理内多层返回/直达/前进后退不循环；Jobs/ServiceOps 仍可打开真实旧弹窗；900px 断点 resize 不改历史；Review A 实际截图检查并记录。
+- **测试计划**：导航渲染/侧栏持久性/aria-current/响应式断点/隐藏 inert+键盘/焦点归还/兼容弹窗触发/WorkspaceRuntime 不重挂载单测；Mock 或隔离浏览器截图 Review A（1440/1024/390/320 浅深，与原型设置外壳对照）。
+- **回滚**：管理页独立模块与 Presentation 开关，单提交 revert 恢复旧布局；不清理用户偏好/不清空工作区。
+- **提交边界**：`feat(web): add management space shell and unified navigation (NAV-3)`（含 Review A 证据）。
+
+### NAV-4 设置首页与外观
+
+- **状态**：`todo`
+- **目标**：正式设置首页分组（个性化/AI 与工具/实例/移动管理/退出）、真实摘要；外观桌面一级页面（三选项 radiogroup + 持久化）与移动 BottomSheet（焦点归还/Esc/关闭/返回）；TopBar 移除外观主题下拉并接入设置入口（旧 E2E 主题步骤更新并记录）；清理旧 `useSettingsStore` 使用范围评估。
+- **交付物**：`features/settings/SettingsRoot.tsx`、`features/settings/appearance/AppearancePage.tsx`（或等价组件）、`ManagementSidebar` 接入真实分区路由、`TopBar` 迁移、测试与 Review A 复验截图。
+- **验收/测试**：三主题切换仅写 `larness.theme`、`html[data-theme]`/Portal/Toast 继承；键盘可操作 radiogroup；移动 BottomSheet 初始焦点/焦点陷阱/Esc/遮罩关闭/焦点归还、返回关闭且无重复历史；设置首页真实外观摘要与模型/联网摘要加载态/错误态不伪造；退出确认调用真实 logout；旧主题菜单断言记录替换（主题/持久化断言保留）；无自定义主题能力。Review A 复验外观桌面/移动截图。
+- **回滚**：删除/回退设置根/外观实现；`ThemeProvider` 未改，用户主题键保留。
+- **提交边界**：`feat(web): migrate settings home and appearance with desktop/mobile themes (NAV-4)`。
+
+### NAV-5 当前登录、实例/主机与关于（Review B）
+
+- **状态**：`todo`
+- **目标**：当前登录页真实会话信息与退出；关于 Larness 页真实版本、主机/平台/架构、当前来源、服务状态、CPU/内存/磁盘/采样；迁移 TopBar 版本/主机指标/主机身份展示职责；移除旧 `HostMetricsIndicator` 在顶栏使用并保持/迁移其测试；Review B 截图自检。
+- **交付物**：`features/settings/account/{LoginPage,AboutPage}.tsx` 与 hook/格式化工具；`TopBar.tsx` 清理版本/指标；相关测试更新（HostMetricsIndicator 测试迁移或保留于关于页组件）与 Review B 证据。
+- **验收/测试**：会话字段仅展示非敏感值（无 csrfToken/clientSessionId 原始泄漏）；版本真实/未知状态；host 缺失安全回退；metrics 缺失显示—不显示 0 假值；服务状态准确；退出确认与真实清理流程（含失败 finally 清理）；设置首页“当前登录/关于”摘要真实；TopBar 不再有主题菜单/版本/指标，仍有设置/会话/通知入口；现有 `AppShell.baseline` 退出测试保留；Review B 实际查看设置首页/外观/登录/关于桌面+移动+深浅截图。
+- **回滚**：页面层与 TopBar 展示替换可单提交回退；不触碰认证协议/接口。
+- **提交边界**：`feat(web): add current login, instance and about settings pages (NAV-5)`（含 Review B 证据）。
+
+### NAV-6a 模型与凭据列表、连接详情与响应式主从
+
+- **状态**：`todo`
+- **目标**：模型/凭据 Query 数据层；列表（按 Key 分组、真实计数/同步/错误、空/加载/错、添加行）；详情路由渲染（`connection=<id>`/`new` 路由占位与无效实体错误）；宽容器 ≥900 主从/窄单列与返回；替换旧 `ModelSettingsDialog` 只有壳/列表/详情真实只读能力部分不提前做其余（新页面为完整交付分阶段提交，本任务先列表/详情骨架+数据读取与读取状态，实际编辑操作在 6b/6c 完成，但页面最终不得保留假按钮；若为提交边界需要可先实现真实只读详情与刷新/测试入口的基础）。
+- **交付物**：`features/settings/models/modelQueries.ts`、`ModelsPage.tsx`、`ModelsList.tsx`、`ConnectionDetail.tsx` 基础、`ModelCapabilities` ds 样式重做、`ModelSettingsRow` ds 风格列表只读/展开框架；测试与 Review 截图（列表/详情/空/错误/加载）。
+- **验收/测试**：真实 `listCredentials`/`listModelCatalog` 数据与错误（目录失败 Key 仍可读）；选中/路由/主从/窄返回/无效 id 错误；容器 899↔900 不丢失实体/不写历史；凭据仅掩码；搜索/模型空态；列表真实计数；无假数据/无旧弹窗并存。
+- **回滚**：新增页面与新路由默认未挂载/或从管理页切换回到旧入口（若已切换则单提交回退恢复旧弹窗；需在本任务结束前不删除旧弹窗直到 6c 完整接管）。
+- **提交边界**：`feat(web): add key-grouped model settings list and connection detail (NAV-6a)`。
+
+### NAV-6b 模型连接新建、编辑与凭据管理
+
+- **状态**：`todo`
+- **目标**：添加连接独立页面（预设/平台/百炼 workspace/端点/窗口/名称/API Key/校验/防重复/保存后 replace+目录刷新与失败恢复）；详情内连接名称编辑、替换凭据、兼容端点/窗口、删除确认、目录刷新、测试连接/逐模型测试（真实 loading/失败/重试）；异步实体绑定与密钥清理；移动 BottomSheet/桌面弹窗与焦点归还。
+- **交付物**：`AddConnectionPage.tsx`、`CredentialSheets.tsx`、完整 `ConnectionDetail.tsx` 操作与 mutation 状态；`ResponsiveOverlay`（或复用公共 Dialog/BottomSheet 组合）；测试与手机键盘/长表单验证。
+- **验收/测试**：上述所有真实 API 调用参数、错误/冲突恢复、无明文/URL/storage、取消/关闭清空、A→B 迟到结果不覆盖、防重复提交、校验就地错误+聚焦、保存替换历史、删除回列表、失败保留；响应式弹层焦点陷阱/Esc/焦点归还；E2E/组件测试。
+- **回滚**：单提交可回退到 6a 只读骨架；无后端变更。
+- **提交边界**：`feat(web): migrate model connection create, edit and credential management (NAV-6b)`。
+
+### NAV-6c 模型完整能力迁移与菜单联动
+
+- **状态**：`todo`
+- **目标**：模型默认/显隐/能力覆盖/登记模型/移除覆盖/模型目录刷新全量能力；`ModelControl` 增加设置直达链接；Composer 共享 catalog 联动；旧 `ModelSettingsDialog` 及其独占测试/样式依赖移除（记录断言等价替换）；旧侧栏“模型与凭据”改导航新页；`settingsStore` 去引用/删除。
+- **交付物**：`ModelCapabilitySheet`/`ModelRow` 完整操作、`ModelControl` 链接、ProjectSidebar 入口改导航、旧 dialog/测试清理、`settingsStore` 删除；完整测试与 E2E m1 更新。
+- **验收/测试**：默认/显隐耦合、覆盖合并/移除、隐藏默认限制、测试进行中状态、搜索过滤、目录刷新后 Composer 菜单一致、无右键设备操作可达；旧 `ModelSettingsDialog` 无引用；旧测试等价覆盖记录；`pnpm check` 与相关 E2E 通过。
+- **回滚**：单提交 revert 恢复旧弹窗/入口；用户数据/偏好不变。
+- **提交边界**：`feat(web): complete model capabilities migration and remove legacy model dialog (NAV-6c)`。
+
+### NAV-7 联网搜索设置
+
+- **状态**：`todo`
+- **目标**：联网搜索新页面完整迁移：启用/停用/活动连接、连接新增/编辑/删除确认、测试 loading/成功/失败、配额校验/保存、Provider/区域/masked Key、Composer 联动；旧 `WebSearchSettingsDialog` 与独占测试清理并记录等价覆盖；ProjectSidebar 入口改导航；Loading/空/错误状态与移动弹层。
+- **交付物**：`features/settings/webSearch/WebSearchPage.tsx`、sheets/helpers、测试、E2E web-search 扩展（真实 server）+旧 dialog 清理。
+- **验收**：真实 API payload、删除 active 后行为、验证配额 0–50/整数/错误就地、测试结果绑定连接 id、密钥仅内存/脱敏、无旧弹窗并存、地球按钮联动；视觉检查与测试。
+- **回滚**：单提交回收新页/恢复旧弹窗（若旧已删可 revert 本提交整体）。
+- **提交边界**：`feat(web): migrate web search settings into management space (NAV-7)`。
+
+### NAV-8 记忆与偏好及未保存保护（Review C）
+
+- **状态**：`todo`
+- **目标**：记忆与偏好完整页面：全局/项目作用域与项目选择、项目开关、预算、状态筛选、列表/详情/新建响应式路由、创建/编辑/保存/固定/审核/恢复/忘记确认、乐观并发错误、未保存离开确认、beforeunload、异步作用域/实体隔离、正文不进 URL；旧 `MemoryDialog` 与独占测试清理，项目右键“项目记忆…”直达并绑定项目；Review C 实际查看模型/联网/记忆截图。
+- **交付物**：`features/settings/memory/{MemoryPage,MemoryDetail,...}.tsx`、`unsavedGuard` 集成/确认弹窗、测试、旧 dialog/测试移除、Review C 证据（桌面/移动/深浅/长文本/空/错误/成功）。
+- **验收/测试**：全局/项目数据隔离与项目 ID 绑定；默认工作区项目记忆禁用/空；开关/预算/审核/恢复/忘记 API 参数与 expectedUpdatedAt；dirty 保护（返回/分区/作用域/实体/项目/关闭）+beforeunload；A→B 迟到响应隔离；URL 仅 ID；敏感正文不进 URL/日志；`MemoryPage.test` 等价覆盖原 MemoryDialog 测试。
+- **回滚**：单提交 revert 恢复旧弹窗/入口（若旧已删整体回退到 NAV-7）；无数据迁移。
+- **提交边界**：`feat(web): migrate memory and preferences with unsaved-change protection (NAV-8)`（含 Review C 证据）。
+
+### NAV-9 旧入口接管、清理与生命周期回归
+
+- **状态**：`todo`
+- **目标**：核对所有旧入口/旧弹窗/旧 store/旧 TopBar 职责是否清理完毕，无死代码/双实现；完善工作区↔设置连续性回归（运行中任务、草稿/附件、审批/问题、文件编辑/标签、终端/预览/服务、阅读位置、认证失效、临时网络、跨客户端变化）；移动抽屉新入口/系统返回/键盘焦点；响应式与未迁移区域视觉回归；三套 E2E 更新/新增（真实业务闭环 18 项）。
+- **交付物**：清理补丁、`e2e-auth/settings.spec.ts`（或多个真实业务流程 spec）覆盖工作区连续性/导航历史/外观/模型/联网/记忆/登录关于；更新 mock/auth E2E 选择器并记录替换；`docs/architecture/ui-feedback.md`/契约如无变化不改；未迁移区域视觉基线回归证据；秘密扫描。
+- **验收/测试**：无旧设置弹窗引用；全量 `pnpm check`/`pnpm build`；三套 E2E 通过（偶发失败复跑记录）；18 项真实闭环按可行边界覆盖；隐藏工作区焦点/快捷键；认证失效优先清理；未迁移区域 production build 基线（允许变化 mask 外 0 像素差异）；截图实际查看。
+- **回滚**：入口替换/清理逐提交可回退；不清理用户偏好/不重放操作。
+- **提交边界**：`refactor(web): retire legacy settings entry points and verify workspace continuity (NAV-9)`。
+
+### NAV-10 全量工程/真实业务/视觉验收与最终材料（Review D）
+
+- **状态**：`todo`
+- **目标**：完整阶段 2 验收：视口×主题矩阵（320/375/390/430/768/1024/1280/1440/1920，899↔900 外层与容器）、状态矩阵（列表/详情/添加/编辑/替换凭据/删除确认/联网/记忆/登录/关于/空/加载/错误/确认）、深浅/系统主题、横屏短视口/软键盘模拟/安全区模拟；冻结原型并排对照；Review A–D 汇总；全量自动化/构建/E2E 复跑；回退演练；秘密扫描；最终 acceptance 文档与证据索引；任务状态保持 review 等待人工签核。
+- **交付物**：`scripts/visual-stage2.mjs`（或等价 Playwright 脚本）与 `specs/155-web-navigation-settings/evidence/` 截图/manifest/geometry/对照；`acceptance.md` 最终验收材料（命令/通过数/证据/原型对照/功能矩阵/连续性/风险/未验证项/阶段 3 条件）；tasks/ROADMAP/STATUS 快照；回退演练记录。
+- **验收/测试**：所有阶段任务 done；`pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`、`pnpm test:e2e:prod` 实际运行并记录（失败/复跑/偶发如实）；视觉脚本两次哈希稳定、几何断言与对比度检查；实际打开查看关键截图；真实业务闭环证据；无越界修改/冻结原型未改/main 未合/push 未做/未发布；人工签核状态保持待确认。
+- **提交边界**：`test(web): complete phase 2 visual and business acceptance (NAV-10)`；仅验收材料/证据/必要测试修正/状态文档，不新增功能。
