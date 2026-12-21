@@ -36,7 +36,6 @@ import { listProcesses, processesKey } from "@/features/processes/api";
 import { ProjectDialog } from "@/features/projects/ProjectDialog";
 import { RenameProjectDialog } from "@/features/projects/RenameProjectDialog";
 import { ServiceOpsDialog } from "@/features/serviceOps/ServiceOpsDialog";
-import { WebSearchSettingsDialog } from "@/features/webSearch/WebSearchSettingsDialog";
 import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { relativeTime } from "@/lib/format";
@@ -104,7 +103,6 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
   const [query, setQuery] = useState("");
   const [expandedSessionPages, setExpandedSessionPages] = useState<Record<string, number>>({});
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
-  const [webSearchOpen, setWebSearchOpen] = useState(false);
   const [memoryOpen, setMemoryOpen] = useState(false);
   const nav = useAppNavigation();
   const [memoryProjectId, setMemoryProjectId] = useState<string | null>(null);
@@ -743,7 +741,14 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
               icon={Globe}
               title="联网搜索"
               short="搜索"
-              onClick={USE_MOCKS ? undefined : () => setWebSearchOpen(true)}
+              onClick={
+                USE_MOCKS
+                  ? undefined
+                  : () => {
+                      setMobileSidebar(false);
+                      nav.navigateSection("web-search");
+                    }
+              }
             />
             <BottomItem
               icon={KeyRound}
@@ -911,7 +916,6 @@ export function ProjectSidebar({ mobile = false }: { mobile?: boolean }) {
       />
       <ServiceOpsDialog open={serviceOpsOpen} onOpenChange={setServiceOpsOpen} />
       <JobsDialog open={jobsOpen} onOpenChange={setJobsOpen} />
-      <WebSearchSettingsDialog open={webSearchOpen} onOpenChange={setWebSearchOpen} />
     </aside>
   );
 }

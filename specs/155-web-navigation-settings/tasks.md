@@ -16,8 +16,8 @@
 | NAV-6a | 模型与凭据列表、连接详情与响应式主从 | NAV-5 | `done` |
 | NAV-6b | 模型连接新建、编辑与凭据管理 | NAV-6a | `done` |
 | NAV-6c | 模型完整能力迁移与菜单联动 | NAV-6b | `done` |
-| NAV-7 | 联网搜索设置 | NAV-6c | `todo` |
-| NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `todo` |
+| NAV-7 | 联网搜索设置 | NAV-6c | `done` |
+| NAV-8 | 记忆与偏好及未保存保护（Review C） | NAV-7 | `in_progress` |
 | NAV-9 | 旧入口接管、清理与生命周期回归 | NAV-8 | `todo` |
 | NAV-10 | 全量工程/真实业务/视觉验收与最终材料（Review D） | NAV-9 | `todo` |
 
@@ -115,16 +115,18 @@
 
 ### NAV-7 联网搜索设置
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21）
 - **目标**：联网搜索新页面完整迁移：启用/停用/活动连接、连接新增/编辑/删除确认、测试 loading/成功/失败、配额校验/保存、Provider/区域/masked Key、Composer 联动；旧 `WebSearchSettingsDialog` 与独占测试清理并记录等价覆盖；ProjectSidebar 入口改导航；Loading/空/错误状态与移动弹层。
 - **交付物**：`features/settings/webSearch/WebSearchPage.tsx`、sheets/helpers、测试、E2E web-search 扩展（真实 server）+旧 dialog 清理。
 - **验收**：真实 API payload、删除 active 后行为、验证配额 0–50/整数/错误就地、测试结果绑定连接 id、密钥仅内存/脱敏、无旧弹窗并存、地球按钮联动；视觉检查与测试。
 - **回滚**：单提交回收新页/恢复旧弹窗（若旧已删可 revert 本提交整体）。
 - **提交边界**：`feat(web): migrate web search settings into management space (NAV-7)`。
 
+**NAV-7 执行记录（2026-12-21）**：新增 `features/settings/webSearch/{WebSearchPage.tsx,webSearchHelpers.ts}` 并接入 `ManagementPage` 的 `section=web-search`：真实 `useWebSearchSettings`/`web-search-settings` Query 共享缓存；总览启用/停用 `Switch`（无连接禁用；开启写首个连接、关闭写 null，失败保持开关状态并 Toast）、按连接列表（Provider/区域/掩码 Key、当前状态、设为当前替换活动连接、编辑、测试、删除确认）、每轮配额摘要与响应式弹层（结果数 3/5/8/10、搜索/抓取 0–50 整数就地校验+聚焦、保存写回缓存并校验失败恢复）；连接新增/编辑使用 ResponsiveOverlay 桌面 Dialog/移动 BottomSheet（服务商新增可选/编辑锁定、GLM 区域、名称/API Key 校验、编辑留空不改 Key、取消清除密钥、保存清空、失败保留草稿、不泄漏明文/URL/storage）；测试按钮 `aria-busy` + 行内“测试中…” + 成功/失败 Toast（绑定目标连接 ID 与标签）；删除 v321 危险确认（`alertdialog` + 使用说明 + 失败保留实体 + 成功乐观清缓存/active 置空并刷新）；加载/失败重试/空态；`ProjectSidebar` “联网搜索”入口改为导航新页面，移除旧弹窗挂载；删除 `features/webSearch/WebSearchSettingsDialog.tsx`/测试（等效覆盖：旧添加/脱敏→`WebSearchPage.test` “adds a DeepSeek…”，旧操作/loading/删除→“reports its own identity”“shows test loading…”，旧编辑/配额→“creates a GLM…”“validates quota bounds…”；另增启用/停用与共享缓存探测、加载/错误重试、桌面 Dialog/移动 BottomSheet）。`scripts/e2e-server.ts` 测试夹具注入合成 `WebSearchService`；新增 `e2e-auth/web-search.spec.ts` 真实 server 流程（从侧栏进入、添加 Key、脱敏检查、测试连接、配额保存与刷新持久化、改名保留 Key 再测、设置首页摘要与返回、停用/启用、取消/确认删除及最终空态）。验证：`pnpm --filter @larness/web test:file src/features/settings/webSearch src/features/management src/components/layout/ProjectSidebar.test.tsx src/features/chat/Composer.test.tsx` 39 项通过（WebSearchPage 8 项）；`e2e-auth/web-search.spec.ts` 通过；`pnpm check` 通过（Web 122 文件/784 项，Agent 8 文件/80+1 跳过，Server 229 通过/5 跳过文件、1383+15 跳过）。未改服务端产品代码/契约/依赖/冻结原型。
+
 ### NAV-8 记忆与偏好及未保存保护（Review C）
 
-- **状态**：`todo`
+- **状态**：`in_progress`
 - **目标**：记忆与偏好完整页面：全局/项目作用域与项目选择、项目开关、预算、状态筛选、列表/详情/新建响应式路由、创建/编辑/保存/固定/审核/恢复/忘记确认、乐观并发错误、未保存离开确认、beforeunload、异步作用域/实体隔离、正文不进 URL；旧 `MemoryDialog` 与独占测试清理，项目右键“项目记忆…”直达并绑定项目；Review C 实际查看模型/联网/记忆截图。
 - **交付物**：`features/settings/memory/{MemoryPage,MemoryDetail,...}.tsx`、`unsavedGuard` 集成/确认弹窗、测试、旧 dialog/测试移除、Review C 证据（桌面/移动/深浅/长文本/空/错误/成功）。
 - **验收/测试**：全局/项目数据隔离与项目 ID 绑定；默认工作区项目记忆禁用/空；开关/预算/审核/恢复/忘记 API 参数与 expectedUpdatedAt；dirty 保护（返回/分区/作用域/实体/项目/关闭）+beforeunload；A→B 迟到响应隔离；URL 仅 ID；敏感正文不进 URL/日志；`MemoryPage.test` 等价覆盖原 MemoryDialog 测试。

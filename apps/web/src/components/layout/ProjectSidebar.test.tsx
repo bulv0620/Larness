@@ -41,9 +41,6 @@ vi.mock("@/features/jobs/api", async (importOriginal) => {
 });
 
 vi.mock("@/features/jobs/JobsDialog", () => ({ JobsDialog: () => null }));
-vi.mock("@/features/webSearch/WebSearchSettingsDialog", () => ({
-  WebSearchSettingsDialog: () => null,
-}));
 vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 vi.mock("@/features/projects/ProjectDialog", () => ({ ProjectDialog: () => null }));
 vi.mock("@/features/projects/RenameProjectDialog", () => ({ RenameProjectDialog: () => null }));
@@ -349,10 +346,14 @@ describe("ProjectSidebar project ordering", () => {
     expect(within(group).queryByRole("button", { name: "服务与设置" })).toBeNull();
   });
 
-  it("opens the model settings page from the legacy model and credentials entry", () => {
+  it("opens the model and web search settings pages from the legacy compact entries", () => {
     renderSidebar();
     fireEvent.click(screen.getByRole("button", { name: "模型与凭据" }));
     expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=settings&section=models");
+    fireEvent.click(screen.getByRole("button", { name: "联网搜索" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent(
+      "/?view=settings&section=web-search",
+    );
   });
 
   it("shows the jobs failure badge on the compact admin entry", async () => {

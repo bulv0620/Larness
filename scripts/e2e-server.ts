@@ -9,6 +9,7 @@ import type { ProviderResolver } from "../apps/server/src/modules/agent/turnRunn
 import { refreshModelCatalog } from "../apps/server/src/modules/models/catalog.js";
 import { createCredential } from "../apps/server/src/modules/models/service.js";
 import { getProjectById } from "../apps/server/src/modules/projects/repository.js";
+import { WebSearchService } from "../apps/server/src/modules/web-search/service.js";
 import { RateLimiter } from "../apps/server/src/security/rate-limit.js";
 import { SecretStore } from "../apps/server/src/security/secretStore.js";
 import { startManagedVite } from "../apps/web/scripts/vite-runtime.js";
@@ -435,6 +436,20 @@ try {
     logDestination: process.stderr,
     providerResolver: fakeProviderResolver,
     catalogFetcher,
+    webSearchService: new WebSearchService({
+      providerFactory: () => ({
+        search: async () => [
+          {
+            title: "E2E search result",
+            url: "https://example.com/result",
+            snippet: "synthetic snippet",
+            summary: "synthetic summary",
+          },
+        ],
+        fetch: async () => ({ title: "E2E page", content: "synthetic content" }),
+      }),
+      now: () => 1_000,
+    }),
     // The title summary races the turn and shares its resolved provider, so it
     // would consume the first scripted step of every session's opening turn.
     titleSummarizer: false,

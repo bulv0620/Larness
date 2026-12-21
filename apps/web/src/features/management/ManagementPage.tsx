@@ -8,6 +8,7 @@ import { LoginPage } from "@/features/settings/account/LoginPage";
 import { AppearancePage, AppearanceSheet } from "@/features/settings/appearance/AppearancePage";
 import { ModelsPage } from "@/features/settings/models/ModelsPage";
 import { SettingsRoot } from "@/features/settings/SettingsRoot";
+import { WebSearchPage } from "@/features/settings/webSearch/WebSearchPage";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import type { AppRoute } from "@/navigation/appRoute";
 import { SETTINGS_SECTION_LABELS, useAppNavigation } from "@/navigation/useAppNavigation";
@@ -82,9 +83,11 @@ export function ManagementPage({ route, version }: { route: AppRoute; version?: 
         {section === "login" ? <LoginPage /> : null}
         {section === "about" ? <AboutPage version={version} /> : null}
         {section === "models" ? <ModelsPage /> : null}
+        {section === "web-search" ? <WebSearchPage /> : null}
         {section !== null &&
         section !== "appearance" &&
         section !== "models" &&
+        section !== "web-search" &&
         section !== "login" &&
         section !== "about" ? (
           <PendingSection title={SETTINGS_SECTION_LABELS[section]} />
