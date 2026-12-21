@@ -10,7 +10,7 @@
 - CONV-3：`done`（2026-12-21，新会话/项目选择/Composer 几何/模型策略菜单/附件与拖放；Review B 实拍修正；Web 123 文件 818 项通过）。
 - CONV-4：`done`（2026-12-21，时间线/计划/过程/成果/结算/用量/导航 ds 视觉；Review C 实拍修正；chat 208 项通过）。
 - CONV-5：`done`（2026-12-21，待处理审批/问答卡片、真实状态、断线重连 banner/重试；Review D 实拍；Web 124 文件 822 项通过）。
-- CONV-6：待执行。
+- CONV-6：`done`（2026-12-21，旧入口/选择器清理、TopBar 删除、Toast 安全区偏移、新增真实 Server 阶段 3 闭环；`pnpm check`、`pnpm build`、Mock 28/28、Auth 38/38、Prod 38/38 通过）。
 - CONV-7：待执行。
 
 ## 验收材料

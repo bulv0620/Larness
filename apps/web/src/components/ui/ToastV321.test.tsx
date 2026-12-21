@@ -22,7 +22,7 @@ describe("Toast v321", () => {
     expect(toast.className).not.toContain("dark:");
     const layer = toast.closest("[data-larness-toast-layer]");
     expect(layer?.parentElement).toBe(document.body);
-    expect(layer?.className).toContain("top-14");
+    expect(layer?.className).toContain("top-[calc(var(--ds-safe-top)+10px)]");
     expect(layer?.className).toContain("z-[360]");
 
     const retry = screen.getByRole("button", { name: "重试" });

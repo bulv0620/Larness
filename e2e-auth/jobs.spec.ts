@@ -13,7 +13,7 @@ test("creates a script job, runs it manually and keeps the history after refresh
   await page.setViewportSize({ width: 1440, height: 900 });
   await pair(page);
 
-  await page.getByRole("button", { name: "自动化任务" }).click();
+  await page.getByRole("button", { name: "自动化" }).click();
   const dialog = page.getByTestId("jobs-dialog");
   await expect(dialog).toBeVisible();
   const emptyState = dialog.getByText("还没有定时任务");
@@ -64,7 +64,7 @@ test("creates a script job, runs it manually and keeps the history after refresh
 
   await page.reload();
   await expect(page.getByTestId("workspace-home")).toBeVisible();
-  await page.getByRole("button", { name: "自动化任务" }).click();
+  await page.getByRole("button", { name: "自动化" }).click();
   await expect(
     page.getByTestId("jobs-dialog").getByRole("button", { name: /E2E 脚本/ }),
   ).toBeVisible();

@@ -13,7 +13,7 @@
 | CONV-3 | 新会话布局与 Composer（Review B） | CONV-2 | `done` |
 | CONV-4 | 时间线、执行过程、成果与结算（Review C） | CONV-3 | `done` |
 | CONV-5 | 待处理问答/审批、会话状态与断线（Review D） | CONV-4 | `done` |
-| CONV-6 | 旧入口/选择器清理、E2E 更新与真实业务闭环 | CONV-5 | `todo` |
+| CONV-6 | 旧入口/选择器清理、E2E 更新与真实业务闭环 | CONV-5 | `done` |
 | CONV-7 | 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E） | CONV-6 | `todo` |
 
 ## 任务卡
@@ -82,7 +82,7 @@
 
 ### CONV-6 旧入口/选择器清理、E2E 更新与真实业务闭环
 
-- 状态：`todo`
+- 状态：`done`（2026-12-21）
 - 依赖：CONV-5
 - 目标：核对旧工作区入口/旧测试/旧样式残留；更新所有互斥 E2E/单元选择器并记录等价覆盖；新增真实 Server 阶段 3 业务闭环（新会话→发送→审批/问答→停止/重试→成果→跨设置/移动→认证失效/无秘密）；阶段 1/2 功能回归；审阅未迁移资源和窗口不回归。
 - 交付物：选择器/测试/E2E 更新与新增 spec、清理补丁、等价覆盖与秘密扫描记录。
@@ -90,6 +90,8 @@
 - 测试：全量三套 E2E + 真实新增 spec + 秘密扫描 + 连续性。
 - 回滚：清理/E2E 更新逐提交可回退（如拆多提交仅任务内收齐）；不清理用户数据。
 - 提交边界：`refactor(web): retire legacy workspace entry points and verify phase 3 flows (CONV-6)`。
+
+**CONV-6 执行记录（2026-12-21）**：删除无引用的旧 `TopBar.tsx` 并清理 Mock 文件树样例引用；模型/联网/记忆入口改用侧栏/抽屉“设置”→管理侧栏，自动化/运维改用主导航“自动化/运维”，侧栏活动/运行指示器改用 `.ws321-session-dot`/`.animate-spin`，Toast 顶层偏移改为 `top-[calc(var(--ds-safe-top)+10px)]` 并同步 `ui-feedback.md` 与 files/git/auth 断言。新增 `e2e-auth/conversation-workspace.spec.ts` 真实 Server 闭环（侧栏 272↔64 轨道、新会话居中/项目选择、`ask_user` 问答、严格审批+真实补丁/成果、取消停止、SettleNotice 失败重试、移动抽屉/设置/运维/退出重登、秘密扫描）；`scripts/e2e-server.ts` 增加 `question`/`retry once` fixture。修复新会话居中时资源面板折叠入口不可达（浮动操作保留 `折叠/展开项目资源`，桌面 header 在居中时不重复渲染）；将 `WindowLayer` 保持在工作区根级以恢复既有无迁移资源窗口的视口坐标/文件树旁适配。清理 `.ws321-*` 12 处 `noDescendingSpecificity` 警告（`svg/button` 后代选择器用 `:where()` 保持语义）。验证：`pnpm check`（Web 124 文件 822 项 + 全仓 1383 项）、`pnpm build`、Mock E2E 28/28、Auth E2E 38/38、Prod E2E 38/38、`biome ci` 0 警告通过。未改服务端逻辑/契约/依赖/冻结原型（仅 E2E fixture 扩展）。
 
 ### CONV-7 视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E）
 

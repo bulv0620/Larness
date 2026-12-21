@@ -213,10 +213,11 @@ test("supports mobile drawer navigation, appearance sheet back and overlay syste
   await page.setViewportSize({ width: 390, height: 844 });
   await registerPasskey(page);
   await page.getByRole("button", { name: "打开导航" }).click();
-  for (const label of ["服务运维", "自动化任务", "记忆与偏好", "联网搜索", "模型与凭据"]) {
+  for (const label of ["新建对话", "待处理", "自动化", "运维"]) {
     await expect(page.getByRole("button", { name: label }).last()).toBeVisible();
   }
-  await page.getByRole("link", { name: "设置", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "搜索项目或会话" })).toBeVisible();
+  await page.getByRole("button", { name: "设置", exact: true }).click();
   await expect(page).toHaveURL(/\/\?view=settings$/);
   await expect(page.getByTestId("settings-root")).toBeVisible();
 

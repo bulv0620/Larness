@@ -17,7 +17,7 @@ it("announces a success message at the top and auto-dismisses", () => {
   const layer = toast.closest("[data-larness-toast-layer]");
   expect(layer).not.toBeNull();
   expect(layer?.parentElement).toBe(document.body);
-  expect(layer?.className).toContain("top-14");
+  expect(layer?.className).toContain("top-[calc(var(--ds-safe-top)+10px)]");
   expect(layer?.className).toContain("z-[360]");
   expect(onDismiss).not.toHaveBeenCalled();
 
@@ -116,7 +116,7 @@ describe("stacking", () => {
 
     // 另一次渲染会复用同一个层节点，此时必须把类名写回当前版本。
     render(<Toast message="第二次提示" />);
-    expect(layer.className).toContain("top-14");
+    expect(layer.className).toContain("top-[calc(var(--ds-safe-top)+10px)]");
     expect(layer.className).not.toContain("top-4");
     expect(document.querySelectorAll("[data-larness-toast-layer]")).toHaveLength(1);
   });

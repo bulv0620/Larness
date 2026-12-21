@@ -207,11 +207,11 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await page.route("**/api/files", rejectSave);
     await saveButton.click();
     const failure = page.getByRole("alert").filter({ hasText: /项目正在写入/ });
-    // Feedback floats in one fixed layer below the 48px header (`top-14`) and
+    // Feedback floats in one fixed layer below the safe area (`calc(safe-top + 10px)`) and
     // never takes layout space; the alert itself is in flow inside it.
     const toastLayer = page.locator("[data-larness-toast-layer]");
     await expect(toastLayer).toHaveCSS("position", "fixed");
-    await expect(toastLayer).toHaveCSS("top", "56px");
+    await expect(toastLayer).toHaveCSS("top", "10px");
     await expect(toastLayer.getByRole("alert").filter({ hasText: /项目正在写入/ })).toBeVisible();
     expect(await editorSurface.boundingBox()).toEqual(editorPosition);
     await failure.getByRole("button", { name: "关闭错误消息" }).click();

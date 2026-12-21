@@ -1,15 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { registerPasskey } from "./support";
 
 test.setTimeout(120_000);
+
+async function openWebSearchSettings(page: Page) {
+  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByTestId("manage-side").getByRole("button", { name: "联网搜索" }).click();
+  await expect(page).toHaveURL(/\/\?view=settings&section=web-search$/);
+}
 
 test("manages real web search keys, quota, active state and settings summary", async ({ page }) => {
   await registerPasskey(page);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  await page.getByRole("button", { name: "联网搜索", exact: true }).click();
-  await expect(page).toHaveURL(/\/\?view=settings&section=web-search$/);
+  await openWebSearchSettings(page);
   await expect(page.getByRole("heading", { level: 1, name: "联网搜索" })).toBeVisible();
   await expect(page.getByText("还没有搜索 Key")).toBeVisible();
   const toggle = page.getByRole("switch", { name: "启用联网搜索" });
@@ -67,7 +72,7 @@ test("manages real web search keys, quota, active state and settings summary", a
 
   await page.getByRole("button", { name: "返回工作空间" }).click();
   await expect(page.getByTestId("workspace-home")).toBeVisible();
-  await page.getByRole("link", { name: "设置", exact: true }).click();
+  await page.getByRole("button", { name: "设置", exact: true }).click();
   await expect(page).toHaveURL(/\/\?view=settings$/);
   const root = page.getByTestId("settings-root");
   const summaryRow = root.getByRole("button", { name: /联网搜索/ });

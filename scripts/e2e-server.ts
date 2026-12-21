@@ -13,7 +13,11 @@ import { WebSearchService } from "../apps/server/src/modules/web-search/service.
 import { RateLimiter } from "../apps/server/src/security/rate-limit.js";
 import { SecretStore } from "../apps/server/src/security/secretStore.js";
 import { startManagedVite } from "../apps/web/scripts/vite-runtime.js";
-import { createFakeProvider, type ProviderChunk } from "../packages/agent/src/index.js";
+import {
+  createFakeProvider,
+  type ProviderChunk,
+  ProviderError,
+} from "../packages/agent/src/index.js";
 import { DEFAULT_APP_CONFIG } from "../packages/shared/src/index.js";
 
 const dataDir = mkdtempSync(path.join(tmpdir(), "larness-e2e-"));
@@ -62,6 +66,7 @@ function toolStep(toolCall: { id: string; name: string; args: unknown }): {
 
 let running: Awaited<ReturnType<typeof startServer>>;
 let closed = false;
+const failedOnce = new Set<string>();
 
 const fakeProviderResolver: ProviderResolver = async (session, turn) => {
   const input = (() => {
@@ -371,6 +376,62 @@ const fakeProviderResolver: ProviderResolver = async (session, turn) => {
         contextWindow: 1_048_576,
       };
     }
+  }
+
+  if (input === "question") {
+    return {
+      adapter: createFakeProvider([
+        toolStep({
+          id: "call_ask",
+          name: "ask_user",
+          args: {
+            questions: [
+              {
+                header: "包管理器",
+                question: "用哪个包管理器？",
+                options: [
+                  { label: "pnpm", description: "沿用现有锁文件" },
+                  { label: "npm", description: "改用 package-lock" },
+                ],
+              },
+            ],
+          },
+        }),
+        textStep("已按选择继续。"),
+      ]),
+      model: turn.model ?? "deepseek-flash",
+      contextWindow: 1_048_576,
+    };
+  }
+
+  if (input === "retry once") {
+    const key = `${session.id}:${turn.turnId}`;
+    // The retry starts a new turn for the same session and input; fail the
+    // first one, then complete the second so the real SettleNotice retry can
+    // be exercised end to end.
+    const priorKey = [...failedOnce].find((entry) => entry.startsWith(`${session.id}:`));
+    if (priorKey === undefined) {
+      failedOnce.add(key);
+      return {
+        adapter: createFakeProvider([
+          {
+            chunks: [
+              {
+                type: "error",
+                error: new ProviderError("PROVIDER_UNAVAILABLE", "fixture temporary failure"),
+              },
+            ],
+          },
+        ]),
+        model: turn.model ?? "deepseek-flash",
+        contextWindow: 1_048_576,
+      };
+    }
+    return {
+      adapter: createFakeProvider([textStep("重试成功。")]),
+      model: turn.model ?? "deepseek-flash",
+      contextWindow: 1_048_576,
+    };
   }
 
   if (input === "file link") {

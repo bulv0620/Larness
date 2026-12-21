@@ -64,6 +64,9 @@ describe("V3.2.1 workspace shell", () => {
     expect(screen.queryByTestId("welcome-backdrop")).toBeNull();
     expect(screen.getByTestId("composer-surface")).toHaveAttribute("data-layout", "centered");
     expect(screen.getAllByRole("button", { name: "目标项目：fixture-project" })).toHaveLength(2);
+    // The legacy TopBar used to own the resource toggle; the centered layout
+    // keeps it reachable while the full conversation header stays hidden.
+    expect(screen.getByRole("button", { name: "折叠项目资源" })).toBeVisible();
   });
 
   it("collapses via Cmd+B into the 64px rail while keeping the workspace mounted", async () => {

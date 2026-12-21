@@ -35,17 +35,23 @@ const EMPTY_TIMELINE_ITEMS: import("@larness/shared").TimelineItem[] = [];
 
 export function ConversationWorkspace() {
   const { data } = useSnapshot();
-  const { sessionId, resourceCollapsed, toggleResource, setMobileSidebar } = useNavigationStore();
+  const { sessionId, resourceCollapsed, toggleResource, setMobileSidebar, draftSession } =
+    useNavigationStore();
   const extra = useLocalSessionsStore((state) => state.extra);
   const client = useQueryClient();
   const [renameOpen, setRenameOpen] = useState(false);
-  const centered = useTimelineStore(
+  const emptyTimeline = useTimelineStore(
     (state) =>
       state.sessionId === sessionId &&
       !state.loading &&
       state.turn.phase === "idle" &&
       !state.items.length,
   );
+  const draftLike =
+    sessionId.startsWith("draft_") ||
+    sessionId.startsWith("ses_local_") ||
+    draftSession?.id === sessionId;
+  const centered = emptyTimeline && draftLike;
   const timelineItems = useTimelineStore((state) =>
     state.sessionId === sessionId ? state.items : EMPTY_TIMELINE_ITEMS,
   );
@@ -150,13 +156,15 @@ export function ConversationWorkspace() {
             </p>
           </div>
           <div className="ws321-conv-actions">
-            <IconButton
-              label={resourceCollapsed ? "展开项目资源" : "折叠项目资源"}
-              className="hidden xl:inline-flex"
-              onClick={toggleResource}
-            >
-              <PanelRight size={16} />
-            </IconButton>
+            {centered ? null : (
+              <IconButton
+                label={resourceCollapsed ? "展开项目资源" : "折叠项目资源"}
+                className="hidden xl:inline-flex"
+                onClick={toggleResource}
+              >
+                <PanelRight size={16} />
+              </IconButton>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <IconButton label="会话操作">
@@ -221,6 +229,17 @@ export function ConversationWorkspace() {
           <button type="button" onClick={() => retryConnection()}>
             重试
           </button>
+        </div>
+      ) : null}
+      {centered ? (
+        <div className="ws321-conv-float-actions hidden md:flex">
+          <IconButton
+            label={resourceCollapsed ? "展开项目资源" : "折叠项目资源"}
+            className="hidden xl:inline-flex"
+            onClick={toggleResource}
+          >
+            <PanelRight size={16} />
+          </IconButton>
         </div>
       ) : null}
       {centered ? null : <Timeline />}

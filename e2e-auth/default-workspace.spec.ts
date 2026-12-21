@@ -28,7 +28,7 @@ test("M2-10 default workspace shares files, sessions and terminal views across p
     await expect(page.getByRole("menu", { name: "会话或项目操作" })).toHaveCount(0);
     await expect(page.getByText("还没有登记项目。", { exact: false })).toHaveCount(0);
     await defaultProject.getByRole("button", { name: "在 默认工作区 中新建会话" }).click();
-    await expect(page.getByRole("banner")).toContainText("默认工作区");
+    await expect(page.getByRole("button", { name: "目标项目：默认工作区" })).toBeVisible();
     await expect(page.getByLabel("对话输入")).toBeEnabled();
     const resources = page.getByLabel("项目资源", { exact: true });
     // A plain directory has no Git segments, so the sidebar drops the tab row
@@ -102,7 +102,9 @@ test("M2-10 default workspace shares files, sessions and terminal views across p
     expect(b.workspacePath).toBe(a.workspacePath);
     await expect(page.getByText("收到。", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("banner")).toContainText("默认工作区");
+    await expect(
+      defaultProject.getByRole("button", { name: "默认工作区", exact: true }),
+    ).toBeVisible();
     await restoreFile.click();
     await expect(editor).toBeVisible();
     await expect(page.locator(".view-lines").first()).toContainText("shared saved");

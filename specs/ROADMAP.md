@@ -1557,5 +1557,5 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | CONV-3 | [新会话布局与 Composer（Review B）](156-web-conversation-workspace/tasks.md#conv-3-新会话布局与-composerreview-b) | CONV-2 | `done` |
 | CONV-4 | [时间线、执行过程、成果与结算（Review C）](156-web-conversation-workspace/tasks.md#conv-4-时间线执行过程成果与结算review-c) | CONV-3 | `done` |
 | CONV-5 | [待处理问答/审批、会话状态与断线（Review D）](156-web-conversation-workspace/tasks.md#conv-5-待处理问答审批会话状态与断线review-d) | CONV-4 | `done` |
-| CONV-6 | [旧入口/选择器清理、E2E 更新与真实业务闭环](156-web-conversation-workspace/tasks.md#conv-6-旧入口选择器清理e2e-更新与真实业务闭环) | CONV-5 | `in_progress` |
+| CONV-6 | [旧入口/选择器清理、E2E 更新与真实业务闭环](156-web-conversation-workspace/tasks.md#conv-6-旧入口选择器清理e2e-更新与真实业务闭环) | CONV-5 | `done` |
 | CONV-7 | [视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E）](156-web-conversation-workspace/tasks.md#conv-7-视觉全矩阵前序回归门禁回退演练与验收材料review-e) | CONV-6 | `todo` |

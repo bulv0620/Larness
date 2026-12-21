@@ -924,7 +924,9 @@ it("settles an interrupted turn with a neutral line that carries the retry", () 
   expect(notice.className).toContain("w-fit");
   expect(notice.className).toContain("sm:max-w-[22rem]");
   expect(within(notice).getByRole("button", { name: "重试" })).toBeTruthy();
-  expect(within(notice).getByRole("button", { name: "重试" }).className).toContain("text-ds-accent");
+  expect(within(notice).getByRole("button", { name: "重试" }).className).toContain(
+    "text-ds-accent",
+  );
 });
 
 it("retries the interrupted slice's own input", () => {

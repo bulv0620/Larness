@@ -51,7 +51,7 @@ test("项目会话独立显示后台任务，并按需展开历史", async ({ pa
   await expect(rows).toHaveCount(5);
   await expect(oldest).toHaveCount(0);
   await expect(newest).toHaveAttribute("aria-current", "true");
-  await expect(newest.locator(".bg-accent")).toBeVisible();
+  await expect(newest.locator(".ws321-session-dot.is-active")).toBeVisible();
 
   await search.fill("侧栏会话 1");
   await expect(rows).toHaveCount(1);
@@ -63,7 +63,7 @@ test("项目会话独立显示后台任务，并按需展开历史", async ({ pa
   await project.getByRole("button", { name: "收起" }).click();
   await expect(rows).toHaveCount(5);
   await expect(oldest).toHaveAttribute("aria-current", "true");
-  await expect(backgroundRow.locator(".bg-ink-3")).toBeVisible();
+  await expect(backgroundRow.locator(".ws321-session-dot:not(.is-active)")).toBeVisible();
 
   const background = await page.request.post(`/api/sessions/${ids[5]}/turns`, {
     headers,
@@ -72,15 +72,15 @@ test("项目会话独立显示后台任务，并按需展开历史", async ({ pa
   expect(background.status()).toBe(202);
   await expect(backgroundRow).toHaveAttribute("aria-busy", "true");
   await expect(backgroundRow.locator(".animate-spin")).toBeVisible();
-  await expect(oldest.locator(".bg-accent")).toBeVisible();
+  await expect(oldest.locator(".ws321-session-dot.is-active")).toBeVisible();
   await page.reload();
   await expect(backgroundRow.locator(".animate-spin")).toBeVisible();
-  await expect(oldest.locator(".bg-accent")).toBeVisible();
+  await expect(oldest.locator(".ws321-session-dot.is-active")).toBeVisible();
   const { turnId } = (await background.json()) as { turnId: string };
   const stopped = await page.request.post(`/api/turns/${turnId}/cancel`, { headers, data: {} });
   expect(stopped.ok()).toBe(true);
-  await expect(backgroundRow.locator(".bg-ink-3")).toBeVisible();
+  await expect(backgroundRow.locator(".ws321-session-dot:not(.is-active)")).toBeVisible();
   await expect(backgroundRow).toHaveAttribute("aria-busy", "false");
   await backgroundRow.click();
-  await expect(backgroundRow.locator(".bg-accent")).toBeVisible();
+  await expect(backgroundRow.locator(".ws321-session-dot.is-active")).toBeVisible();
 });

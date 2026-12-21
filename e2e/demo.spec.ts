@@ -11,7 +11,8 @@ test.describe("Larness S0 视觉 Demo", () => {
     await expect(page.getByLabel("项目与会话导航").last()).toBeVisible();
     await expect(page.getByLabel("项目资源", { exact: true })).toBeVisible();
     await expect(page.getByLabel("对话输入")).toBeVisible();
-    await expect(page.getByText(/^最近/).first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "独立会话" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "主导航" })).toBeVisible();
     const aside = page.getByLabel("项目资源", { exact: true });
     await expect(aside.getByRole("tab", { name: /^文件/ })).toHaveAttribute(
       "aria-selected",
@@ -41,7 +42,9 @@ test.describe("Larness S0 视觉 Demo", () => {
   test("切换项目时资源栏与空态跟随", async ({ page }) => {
     await page.getByText("整理文档站首页导航", { exact: true }).first().click();
     await expect(page.getByRole("heading", { name: "整理文档站首页导航" })).toBeVisible();
-    await expect(page.getByRole("banner")).toContainText("docs-site");
+    await expect(
+      page.getByRole("button", { name: "整理文档站首页导航", exact: true }).first(),
+    ).toHaveAttribute("aria-current", "true");
     const aside = page.getByLabel("项目资源", { exact: true });
     await expect(aside.getByText("当前项目暂无文件", { exact: true })).toBeVisible();
     // docs-site is not a Git repository: there is no segment row to switch.
@@ -161,10 +164,12 @@ test.describe("Larness S0 视觉 Demo", () => {
     await expect(page.getByRole("tab", { name: "pnpm docs:dev" })).toBeVisible();
   });
 
-  test("输入区与时间线之间没有硬分割线", async ({ page }) => {
+  test("输入区停靠层使用柔和过渡而非硬分割线", async ({ page }) => {
     const dock = page.getByTestId("composer-dock");
+    await expect(dock).toHaveAttribute("data-placement", "bottom");
     await expect(dock).toHaveCSS("border-top-width", "0px");
-    await expect(dock).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(dock).toHaveCSS("backdrop-filter", /blur\(/);
+    await expect(dock).toHaveCSS("background-color", "color(srgb 1 1 1 / 0.86)");
   });
 
   test("左右侧栏可拖动调宽并双击复位", async ({ page }) => {
@@ -187,7 +192,7 @@ test.describe("Larness S0 视觉 Demo", () => {
     const leftAfter = (await nav.boundingBox())?.width ?? 0;
     expect(leftAfter).toBeGreaterThan(leftBefore + 20);
     await leftHandle.dblclick();
-    await expect.poll(async () => Math.round((await nav.boundingBox())?.width ?? 0)).toBe(268);
+    await expect.poll(async () => Math.round((await nav.boundingBox())?.width ?? 0)).toBe(272);
 
     const rightBefore = (await resources.boundingBox())?.width ?? 0;
     const rightBox = await rightHandle.boundingBox();
@@ -371,15 +376,16 @@ test.describe("Larness S0 视觉 Demo", () => {
 
   test("键盘快捷键与窗口 Escape", async ({ page }) => {
     await page.keyboard.press("Control+k");
-    await expect(page.getByRole("heading", { name: "新会话" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "今天想做什么？" })).toBeVisible();
     await expect(page.getByLabel("对话输入")).toBeFocused();
 
     await page.keyboard.press("Control+b");
-    // The animated sidebar stays mounted while its width collapses; visibility
-    // is the observable contract, not removal from the DOM.
-    await expect(page.getByLabel("项目与会话导航")).toBeHidden();
+    // Collapsing keeps the sidebar mounted as the 64px icon rail instead of
+    // removing it from the DOM.
+    await expect(page.getByLabel("项目与会话导航")).toHaveAttribute("data-collapsed", "true");
+    await expect(page.getByLabel("项目与会话导航")).toHaveCSS("width", "64px");
     await page.keyboard.press("Control+b");
-    await expect(page.getByLabel("项目与会话导航")).toBeVisible();
+    await expect(page.getByLabel("项目与会话导航")).not.toHaveAttribute("data-collapsed", "true");
 
     await page.getByRole("button", { name: "打开终端窗口" }).click();
     await expect(page.locator(".window-drag-handle")).toHaveCount(1);

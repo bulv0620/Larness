@@ -254,19 +254,19 @@ export const fileTree: FileNode[] = [
 const appShell = `import { ConversationWorkspace } from "@/features/chat/ConversationWorkspace";
 import { ProjectSidebar } from "@/components/layout/ProjectSidebar";
 import { ProjectResourceSidebar } from "@/components/layout/ProjectResourceSidebar";
-import { TopBar } from "@/components/layout/TopBar";
 import { WindowLayer } from "@/components/windows/WindowLayer";
 
 export function AppShell() {
   return (
-    <div className="flex h-screen flex-col bg-canvas text-ink">
-      <TopBar />
-      <div className="flex min-h-0 flex-1">
-        <ProjectSidebar />
-        <ConversationWorkspace />
-        <ProjectResourceSidebar />
+    <div className="ws321-root">
+      <ProjectSidebar />
+      <div className="ws321-main">
+        <div className="ws321-panel">
+          <ConversationWorkspace />
+          <ProjectResourceSidebar />
+          <WindowLayer />
+        </div>
       </div>
-      <WindowLayer />
     </div>
   );
 }

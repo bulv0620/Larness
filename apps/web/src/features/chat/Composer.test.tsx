@@ -174,7 +174,9 @@ it("puts context usage in the row under the composer and the attachment button b
   );
   expect(ring).toHaveAttribute("aria-valuenow", "100");
   expect(ring).toHaveAttribute("aria-valuetext", expect.stringContaining("256,000"));
-  expect(send.parentElement?.lastElementChild).toBe(screen.getByRole("button", { name: "停止执行" }));
+  expect(send.parentElement?.lastElementChild).toBe(
+    screen.getByRole("button", { name: "停止执行" }),
+  );
   act(() => useTimelineStore.setState({ modelUsage: {} }));
   // No request recorded in this session: the row is gone instead of showing a
   // fake zero.

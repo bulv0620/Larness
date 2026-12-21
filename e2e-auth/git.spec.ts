@@ -119,11 +119,11 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     );
     await stage.click();
     const failure = page.getByRole("alert").filter({ hasText: /稍后重试/ });
-    // Toast feedback floats in one fixed layer under the header (`top-14`);
+    // Toast feedback floats in one fixed layer under the safe area (`calc(safe-top + 10px)`);
     // the alert element itself stays in flow inside that layer.
     const toastLayer = page.locator("[data-larness-toast-layer]");
     await expect(toastLayer).toHaveCSS("position", "fixed");
-    await expect(toastLayer).toHaveCSS("top", "56px");
+    await expect(toastLayer).toHaveCSS("top", "10px");
     await expect(toastLayer.getByRole("alert").filter({ hasText: /稍后重试/ })).toBeVisible();
     expect(await stage.boundingBox()).toEqual(stagePosition);
     await failure.getByRole("button", { name: "关闭错误消息" }).click();

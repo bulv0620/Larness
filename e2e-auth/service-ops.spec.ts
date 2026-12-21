@@ -5,7 +5,7 @@ test("opens the service operations dialog from the left navigation", async ({ pa
   await page.setViewportSize({ width: 1440, height: 900 });
   await registerPasskey(page);
 
-  await page.getByRole("button", { name: "服务运维", exact: true }).click();
+  await page.getByRole("button", { name: "运维", exact: true }).click();
   const dialog = page.getByTestId("service-ops-dialog");
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "服务运维", exact: true })).toBeVisible();

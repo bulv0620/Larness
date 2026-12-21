@@ -183,9 +183,12 @@ function WorkspacePresentation({ version }: { version?: string }) {
               >
                 <ProjectResourceSidebar onQuickOpen={openQuickSearch} />
               </CollapsibleSidebar>
-              <WindowLayer />
             </div>
           </div>
+          {/* The window layer keeps the original viewport-based containing
+              block so persisted/default bounds still fit beside the resource
+              panel until the stage 4 window migration. */}
+          <WindowLayer />
 
           {!USE_MOCKS ? (
             <QuickOpenFiles

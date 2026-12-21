@@ -38,9 +38,9 @@ test("conversation actions follow the outer light/dark theme without expanding t
   await expect(panel).toBeVisible();
   for (const theme of ["浅色", "深色"] as const) {
     await setThemeThroughSettings(page, theme);
-    const accent = await page.evaluate(() => {
+    const actionPrimary = await page.evaluate(() => {
       const sample = document.createElement("span");
-      sample.style.backgroundColor = "var(--accent)";
+      sample.style.backgroundColor = "var(--ds-action-primary)";
       document.body.append(sample);
       const color = getComputedStyle(sample).backgroundColor;
       sample.remove();
@@ -48,7 +48,7 @@ test("conversation actions follow the outer light/dark theme without expanding t
     });
     await expect(panel.getByRole("button", { name: "批准部署" })).toHaveCSS(
       "background-color",
-      accent,
+      actionPrimary,
     );
     const input = page.getByLabel("对话输入");
     const approvalBox = await panel.boundingBox();
@@ -68,22 +68,21 @@ test("conversation actions follow the outer light/dark theme without expanding t
   await expect(page.getByText("部署成功", { exact: true })).toBeVisible();
   await page.screenshot({ path: path.join(tmpdir(), "larness-ui-f8-completed.png") });
   await page.getByLabel("对话输入").fill("保留当前对话结构");
-  const accent = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(),
-  );
-  // Resolve the existing theme token through a CSS property, including hex-to-rgb conversion.
-  const expected = await page.evaluate((value) => {
-    const node = document.createElement("span");
-    node.style.color = value;
-    document.body.append(node);
-    const color = getComputedStyle(node).color;
-    node.remove();
+  const expected = await page.evaluate(() => {
+    const sample = document.createElement("span");
+    sample.style.backgroundColor = "var(--ds-accent)";
+    document.body.append(sample);
+    const color = getComputedStyle(sample).backgroundColor;
+    sample.remove();
     return color;
-  }, accent);
-  await expect(page.getByRole("button", { name: "发送消息" })).toHaveCSS(
-    "background-color",
-    expected,
-  );
+  });
+  const sendButton = page.getByRole("button", { name: "发送消息" });
+  await expect(sendButton).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect
+    .poll(() =>
+      sendButton.evaluate((element) => getComputedStyle(element, "::before").backgroundColor),
+    )
+    .toBe(expected);
   await expect(page.getByText(/正在执行，可先编辑|工作区上下文/)).toHaveCount(0);
   await page.getByRole("button", { name: "发送消息" }).click();
   await expect(page.getByRole("button", { name: "停止执行" })).toBeVisible();
@@ -104,7 +103,9 @@ test("conversation actions follow the outer light/dark theme without expanding t
   await page.screenshot({ path: path.join(tmpdir(), "larness-m2-16-mobile.png") });
 });
 
-test("only reply markdown uses the themed message bubble", async ({ page }) => {
+test("only user messages use the subtle bubble while replies stay plain markdown", async ({
+  page,
+}) => {
   await page.goto("/");
   const bubble = page.getByTestId("final-answer-bubble");
   await expect(bubble).toHaveCount(0);
@@ -116,12 +117,21 @@ test("only reply markdown uses the themed message bubble", async ({ page }) => {
   await page.getByRole("button", { name: /执行过程/ }).click();
   await expect(page.getByText(/我先检查项目结构/)).toBeVisible();
   await expect(bubble.getByText(/我先检查项目结构/)).toHaveCount(0);
-  for (const [theme, surface] of [
-    ["浅色", "rgb(255, 255, 255)"],
-    ["深色", "rgb(34, 34, 37)"],
-  ] as const) {
+  const userBubble = page.locator(".ws321-msg-bubble").first();
+  await expect(userBubble).toBeVisible();
+  for (const theme of ["浅色", "深色"] as const) {
     await setThemeThroughSettings(page, theme);
-    await expect(bubble).toHaveCSS("background-color", surface);
+    const token = await page.evaluate(() => {
+      const sample = document.createElement("span");
+      sample.style.backgroundColor = "var(--ds-bg-secondary)";
+      document.body.append(sample);
+      const color = getComputedStyle(sample).backgroundColor;
+      sample.remove();
+      return color;
+    });
+    await expect(userBubble).toHaveCSS("background-color", token);
+    await expect(bubble).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(bubble).toHaveCSS("border-top-width", "0px");
   }
   await page.setViewportSize({ width: 320, height: 800 });
   await expect(bubble).toBeVisible();

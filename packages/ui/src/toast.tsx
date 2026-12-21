@@ -40,11 +40,12 @@ const V321_ICON_TONES = {
 } as const;
 
 /**
- * 提示层：视口顶部居中、位于 48px 全局顶栏之下（`top-14`），层级高于窗口层
- * （`z-40` 堆叠上下文）、弹窗（`z-[300]` / `z-[311]`）与附件预览（`z-[340]`）。
+ * 提示层：视口顶部居中、V3.2.1 安全区之下（`calc(var(--ds-safe-top) + 10px)`），
+ * 层级高于窗口层（`z-40` 堆叠上下文）、弹窗（`z-[300]` / `z-[311]`）与附件预览
+ * （`z-[340]`）。
  */
 const TOAST_LAYER_CLASS =
-  "pointer-events-none fixed inset-x-0 top-14 z-[360] flex flex-col items-center gap-2 px-4";
+  "pointer-events-none fixed inset-x-0 top-[calc(var(--ds-safe-top)+10px)] z-[360] flex flex-col items-center gap-2 px-4";
 
 const TOAST_LAYER_ATTRIBUTE = "data-larness-toast-layer";
 

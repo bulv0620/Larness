@@ -1,10 +1,16 @@
 import { mkdtempSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { registerPasskey } from "./support";
 
 test.setTimeout(120_000);
+
+async function openModelsSettings(page: Page) {
+  await page.getByRole("button", { name: "设置", exact: true }).click();
+  await page.getByTestId("manage-side").getByRole("button", { name: "模型与凭据" }).click();
+  await expect(page).toHaveURL(/\/\?view=settings&section=models$/);
+}
 
 test("adds a browsed project directly from the directory picker", async ({ page }) => {
   await registerPasskey(page);
@@ -80,8 +86,7 @@ test("shows the running version in About Larness", async ({ page }) => {
 test("synchronizes models after a Key is added", async ({ page }) => {
   await registerPasskey(page);
 
-  await page.getByRole("button", { name: "模型与凭据" }).click();
-  await expect(page).toHaveURL(/\/\?view=settings&section=models$/);
+  await openModelsSettings(page);
   await page.getByRole("button", { name: "添加连接" }).click();
   await expect(page).toHaveURL(/\/\?view=settings&section=models&connection=new$/);
   const add = page.getByTestId("add-connection-page");
@@ -248,7 +253,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     const composer = page.getByLabel("对话输入");
     await expect(composer).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("草稿")).toHaveCount(1);
-    await page.getByText("新建会话", { exact: true }).first().click();
+    await page.getByRole("button", { name: "新建对话", exact: true }).click();
     await expect(page.getByText("草稿")).toHaveCount(1);
 
     await composer.fill("list");
@@ -334,8 +339,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(page.getByText("已停止当前执行。")).toBeVisible({ timeout: 20_000 });
 
     const enterModels = async () => {
-      await page.getByRole("button", { name: "模型与凭据" }).click();
-      await expect(page).toHaveURL(/\/\?view=settings&section=models$/);
+      await openModelsSettings(page);
       await page.getByRole("button", { name: /E2E Key.*2 个模型/ }).click();
       await expect(page.getByTestId("connection-detail")).toBeVisible();
       return page.getByTestId("connection-detail");
@@ -362,7 +366,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
 
     const modelControl = page.getByRole("button", { name: /^模型与思考：/ });
     await expect(modelControl).toHaveAccessibleName(/DeepSeek Chat/);
-    await page.getByText("新建会话", { exact: true }).first().click();
+    await page.getByRole("button", { name: "新建对话", exact: true }).click();
     await expect(page.getByText("草稿")).toHaveCount(1);
     await expect(modelControl).toHaveAccessibleName(/DeepSeek Flash/);
     await sidebar.getByRole("button", { name: "Renamed chat", exact: true }).first().click();
@@ -382,7 +386,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(hiddenActions.getByRole("button", { name: "设为默认" })).toBeDisabled();
     await returnToWorkspace();
 
-    await page.getByText("新建会话", { exact: true }).first().click();
+    await page.getByRole("button", { name: "新建对话", exact: true }).click();
     await expect(modelControl).toHaveAccessibleName(/DeepSeek Chat/);
     await sidebar.getByRole("button", { name: "Renamed chat", exact: true }).first().click();
 
@@ -400,8 +404,7 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(visibleActions).toBeHidden();
     await returnToWorkspace();
 
-    await page.getByRole("button", { name: "模型与凭据" }).click();
-    await expect(page).toHaveURL(/\/\?view=settings&section=models$/);
+    await openModelsSettings(page);
     await page.getByRole("button", { name: "添加连接" }).click();
     const add = page.getByTestId("add-connection-page");
     await add.getByLabel("连接名称").fill("E2E secret");

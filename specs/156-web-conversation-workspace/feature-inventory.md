@@ -7,7 +7,7 @@
 | 现有组件/文件 | 当前职责 | 真实行为/测试 | 阶段 3 处理 |
 |---|---|---|---|
 | `app/AppShell.tsx` | TopBar + 左 CollapsibleSidebar(ProjectSidebar) + ConversationWorkspace + 右资源栏 + WindowLayer + QuickOpen + 移动抽屉 | 工作区隐藏（`hidden+inert`）供设置复用；快捷键 ⌘K/⌘B/⌘P/Esc；mobileSidebarOpen 抽屉；根 `workspace-home` | 重写外壳为 V3.2.1：桌面侧栏+圆角面板，移动顶栏+抽屉，移除 TopBar；保留隐藏/快捷键/QuickOpen/资源栏/WindowLayer/事件生命周期 |
-| `components/layout/TopBar.tsx` | 品牌、侧栏按钮、项目/状态、设置按钮、通知铃铛（待审批/问答） | 通知菜单显示当前会话 pending；设置导航；读取 timeline | 工作区不再渲染；待处理迁移到导航（侧栏/抽屉/移动顶栏徽标）；设置入口迁移到侧栏/抽屉；组件保留至审计后决定是否清理（阶段 6） |
+| `components/layout/TopBar.tsx` | 品牌、侧栏按钮、项目/状态、设置按钮、通知铃铛（待审批/问答） | 通知菜单显示当前会话 pending；设置导航；读取 timeline | 工作区不再渲染；待处理迁移到导航（侧栏/抽屉/移动顶栏徽标）；设置入口迁移到侧栏/抽屉；CONV-6 审计无引用后删除组件并清理 Mock 样例引用 |
 | `components/layout/ProjectSidebar.tsx` | 项目/会话树：搜索、分页 5/5、拖拽/键盘排序、折叠、右键菜单、默认工作区、最近会话、底部设置+五管理入口+宿主身份+退出；承载 ProjectDialog/Rename*/Confirm 与 Jobs/ServiceOps 弹窗 | `ProjectSidebar.test` 大量断言（名称/aria/分页/排序/宿主/旧五入口）；`e2e-auth` 多处用“在 X 中新建会话”、旧五入口、`logout-button`；`e2e/demo` 用“最近”等 | 重写为 V3.2.1 侧栏/抽屉：新建对话、搜索输入、待处理、自动化、运维、项目列表（含独立会话）、设置、宿主身份+退出；保留全部业务逻辑/aria 约定/上下文菜单；旧五入口的去向：模型/联网/记忆由设置页面承接，自动化/运维保留兼容弹窗；更新测试与 E2E 选择器并记录等价 |
 | `components/layout/CollapsibleSidebar.tsx` / `SidebarResizeHandle.tsx` | 左右栏收起动画与拖拽调宽 | `CollapsibleSidebar.test`；`panel-resize` 命中带；`e2e/demo` 宽度 268/340 | 左栏改用图标轨（272↔64）保留宽度拖拽/键控；右栏保持；分隔线标签保留；宽度默认 272（旧偏好仍生效） |
 | `features/chat/ConversationWorkspace.tsx` | 会话头（标题/工作区/资源切换/会话操作）、居中新会话/普通时间线、Composer 停靠、PendingApproval/PendingQuestion、ResourceDock、拖放遮罩、RenameSessionDialog | `new-chat.spec` 断言 `data-placement`、welcome-backdrop、composer 动画/滚动边缘/拖放；`e2e/demo` 断言 dock 样式与标题；`settings-navigation` 草稿/附件跨设置；`conversation` 真实计划/停止 | 重写外壳与头：桌面 conv-head + 移动顶栏；居中标题“今天想做什么？”；保留 composer-dock/placement/动画/滚动/拖放/ResourceDock/会话操作；状态来自真实 timeline；重连 banner（新增客户端状态） |
@@ -52,7 +52,7 @@
 | `e2e/new-chat.spec` welcome-backdrop/旧标题/动画 | 旧圆形背景/标题“想在…中做些什么？” | 原型“今天想做什么？”无装饰背景；停靠/居中过渡保留 | 断言更新为新标题/布局/项目选择/Composer 停靠/拖放/无溢出，保留 reduced-motion 与动画时长断言（如仍适用） |
 | `Timeline.test` 旧 class/颜色/边框断言 | 旧 `bg-surface-3`、旧红框/`surface` 等 | V3.2.1 token/新类 | 保留语义/无障碍/失败提示/计划/过程/结果/重试断言；更新互斥视觉类/token 断言并新增新视觉断言 |
 | `e2e/conversation-theme.spec` 旧待处理按钮色/气泡 surface | 旧蓝色主按钮/旧气泡色 | ADR-085 D1 石墨/浅灰用户气泡/助教无边框 | 更新为 ds token/新颜色并保留主题/可读性/键盘/审批尺寸断言 |
-| `TopBar` 相关旧测试/组件 | 旧顶栏职责 | 工作区移除 TopBar | 确认无引用后记录清理/保留；通知能力由待处理导航覆盖测试 |
+| `TopBar` 相关旧测试/组件 | 旧顶栏职责 | 工作区移除 TopBar；CONV-6 删除无引用组件 | 已审计无引用并删除 `TopBar.tsx`，Mock 样例同步；通知能力由待处理导航覆盖测试 |
 
 ## 4. 审计结论
 

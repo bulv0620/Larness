@@ -788,9 +788,7 @@ export function Composer({
           </p>
         ) : null}
         <div className="ws321-composer-tools">
-          {centered ? (
-            <ProjectControl className="ws321-comp-project" />
-          ) : null}
+          {centered ? <ProjectControl className="ws321-comp-project" /> : null}
           <IconButton
             label="添加附件"
             title="添加 PDF、Office、文本或图片（最大 20 MiB）"
