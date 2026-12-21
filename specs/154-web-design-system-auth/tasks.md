@@ -19,7 +19,7 @@
 | DS-5b | 图标容器、状态指示、空状态、错误状态组件 | DS-2、DS-3a（核实无 DS-5a 技术依赖；若共用组件实施时调整避免循环） | `done` | 1–2 天 | Review 2 后 |
 | DS-6 | 正式登录页面、认证壳及约定范围的服务异常状态 | DS-3a、DS-4、DS-5a、DS-5b | `done` | 1.5–2 天 | Review 3 后 |
 | DS-7 | 正式注册、配对、恢复、访问提示与认证异常状态 | DS-6 | `done` | 1.5–2 天 | — |
-| DS-8 | 全部视觉、交互、认证、安全、兼容性及回归验收 | DS-3b、DS-4、DS-5a、DS-5b、DS-6、DS-7 | `todo` | 约 2 天（见备注进一步拆分建议） | Review 4 后 |
+| DS-8 | 全部视觉、交互、认证、安全、兼容性及回归验收 | DS-3b、DS-4、DS-5a、DS-5b、DS-6、DS-7 | `review` | 约 2 天（见备注进一步拆分建议） | Review 4 后 |
 
 > DS-5 原为单任务实现 10 个结构/状态组件，经独立审查 P2-03 指出粒度偏大且部分组件阶段 1 尚无正式消费者；2026-12-20 确认拆分为 DS-5a / DS-5b 并保留完整阶段 1 公共组件范围。
 
@@ -326,7 +326,7 @@
 
 ### DS-8 完整视觉、交互、认证、安全、兼容性及回归验收
 
-- **状态**：`todo`
+- **状态**：`review`（2026-12-21 工程验证完成，待 Review 4 人工签核）
 - **预计实施粒度**：约 2 天；若真实双来源环境搭建 + 全量 M1–M4/C1 截图 + 人工评审/回退/文档需要时，可按技术边界拆分并记录原因，不改变已确认范围与验收标准。
 - **依赖**：DS-3b、DS-4、DS-5a、DS-5b、DS-6、DS-7 全部 done；Review 1–3 自检通过；人类确认 Q1–Q15 及阶段 1 收口口径（Q13）；真实双来源隔离环境前置满足（否则记录阻塞，不降级门禁）
 - **目标**：在最终候选提交完成全量自动化/构建/三套 E2E、真实 Server 认证/布局回归、**L3+L4 真实双来源与凭据撤销矩阵**、M1–M4/C1 production build 截图与人工并排签核、旧页面/资源共享组件像素基线、组件隔离视觉审查、安全/秘密扫描、阶段 0 连续性回归、回退演练与文档/状态同步；不新增超出范围内的业务功能代码。
@@ -356,6 +356,8 @@
 - **回滚方式**：本任务不改业务行为；若验收不通过不合并/不发布，按失败项回退对应实现提交并重跑；临时 worktree 回退演练验证各任务可独立回退且不丢用户偏好/数据、不重放写操作、服务端资源不受影响；回退后旧界面按实时状态重新认证。
 - **提交边界**：单一提交 `test(web): complete phase 1 visual and auth acceptance (DS-8)`（或仓库约定文档/验收提交）；仅验收记录/证据/状态与必要测试验收修正，不夹带新功能；发布准备（版本号/tag）不在本切片；若按人类确认拆分为 DS-8a/8b，则各自独立提交边界。
 - **完成条件**：所有自动化/构建/三套 E2E、P1-01 连续性、双来源/撤销 L3+L4、M1–M4/C1 视觉与旧基线、对比度分类、秘密扫描、回退演练通过；Review 1–4 与人类签核记录齐全（无签核不宣称通过）；未验证项按 Q13 与真实情况记录；文档/ROADMAP/STATUS/任务状态同步；无越界修改、冻结原型未改、main 未合、未推送。
+
+**DS-8 执行记录（2026-12-21，工程验证完成；状态 `review`，待 Review 4 人工签核）**：最终候选（实现提交 `8760bc7`；验收提交为本记录所在提交）上完成全量工程验收。门禁：`pnpm build` 通过（server 四入口 + web）；`pnpm check` 通过（biome；Web 113 文件 / 711 项、Agent 80+1 跳过、Server 1383+15 跳过；期间仅既有时间敏感用例偶发，重跑通过）；`pnpm test:e2e` 28/28（16.6s）；`pnpm test:e2e:auth` 28/28（5.0m，含真实 `auth-layout.spec.ts`、`auth.spec.ts`、`startup.spec.ts`）；`pnpm test:e2e:prod` 28/28（3.1m）。视觉：`--review-final` 采集 508/508 状态（M1 108 = L1/R1/S1×九视口×四主题；M2 374 = L2–L4/R2–R8（R7 三变体）/R9/A1–A4 九视口 light/dark + 390/1440 system-light/system-dark；M3 26 = 390×420/320×320/844×390 短视口/横屏、640×400 模拟 200% 布局、390×844/844×390 非零安全区模拟）全部两次 SHA-256 一致、0 几何失败/无未声明请求或 WS；`evidence/final/geometry-report.json` 508 状态 + 62 项按用途分类对比度检查（Q14 值、alpha 合成、禁用/装饰豁免）0 失败；`--capture-showcase --round c1` 54/54（9 分区×3 视口×浅深）、`--round m3 --sections auth-m3` 6/6 稳定；`--compare-baseline` 58 项旧页面/旧组件 `changed_pixels=0`/`max_channel_diff=0`；原型参考 36 张仅 L1/R9；原型未修改。真实双来源 L3+L4：`pnpm --filter @larness/server exec tsx ../../scripts/verify-dual-source.ts` 15/15 通过（真实 `startServer`+临时数据目录+三套一次性 TLS 反代来源 `https://a.example.test:<portA>`/`https://b.example.test:<portB>`/同 host 不同端口 AP；Chromium CDP 虚拟认证器；覆盖 A/B 独立 RP、候选仅显式申请且刷新不申请、A 已登录访问 B 无跨源权限/无工作区/无受限请求/无 WS、同 hostname 不同端口仅候选且 A cookie 不授权、B 停用→A4+旧会话失效+重启用旧会话不复活原 Passkey 可登录、跨 RP/错误凭据键统一安全 Toast 不泄漏不自动注册、B 撤销最后凭据→R1、A 第二设备凭据、部分撤销→L1、最后撤销→R1、撤销+停用→A4、无自动注册/旧数据/受限请求；报告脱敏、临时目录删除、退出码 0）。连续性：`auth-continuity` 6 项与 `AppShell.baseline`/`WorkspaceRuntime` 等随全量门禁和三套 E2E 通过，覆盖首次 bootstrap/session 失败安全页与重试、后台 session/bootstrap 临时失败不卸载且保留 DOM/草稿/附件/文件草稿/窗口/WS、Q15 连续失败单条去重 Toast 与 online 合并重验、明确 `UNAUTHENTICATED` 清理。回退演练：临时 detached worktree 逆序 `git revert --no-commit` 10 个提交（DS-7→DS-1 及规格确认）每步工作树精确等于父提交、无未跟踪文件、HEAD 不动、worktree 已删；仅前端代码/测试/文档/证据，不触碰服务端资源、数据库、用户偏好或写操作。秘密扫描：16 个文本证据与 900 张 PNG 元数据 0 命中；真实 E2E 秘密断言与双来源脱敏输出通过；旧基线/冻结原型无秘密。文档：`acceptance.md` 汇总环境/命令/A1–A9/S-01–S-28/P1-01/P1-03 L1–L6/P1-04 撤销/对比度/矩阵索引/接受差异/Q13 未验证清单/秘密扫描/回退演练/Review 1–4；`component-inventory.md` 追加 DS-2～DS-8 实施事实与差异。范围：无生产依赖/路由/Storybook/业务功能/服务端/契约/数据库/配置变更；`docs/prototypes/ui-redesign/v3.2.1` 与 `main`（`e7418f0`）未改、未 push、未发布；未进入阶段 2。**人工签核状态**：Review 1–3 执行者自检通过；Review 4 待人类审核人签核（无签核不宣称人工视觉验收通过，DS-8 保持 `review` 而非 `done`，阶段 1 不宣称完成）。
 
 ## 阶段检查与最终签核
 

@@ -57,6 +57,7 @@ import { type ReactNode, StrictMode } from "react";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@/app/ThemeProvider";
+import { AuthShell } from "@/features/auth/AuthShell";
 import "@/styles/global.css";
 
 function ButtonFixture() {
@@ -635,6 +636,30 @@ function V321Showcase() {
           </div>
         </BottomSheet>
       </>,
+    );
+  }
+
+  if (section === "auth-m3") {
+    return (
+      <div data-visual-fixture="v321" className="min-h-dvh">
+        <AuthShell
+          title="连接详情"
+          subtitle="通过较长说明与带端口的 IPv6 地址，确认域名、说明文字与主操作在窄屏下可以安全换行。"
+          domain="[2001:db8:85a3:0:0:8a2e:370:7334]:8443"
+          actions={
+            <Button appearance="v321" variant="primary" size="auth-primary">
+              重试
+            </Button>
+          }
+          help={<p>帮助面板中的较长说明文字也会换行，不会撑破内容块或产生横向滚动。</p>}
+        >
+          <div className="mt-8 space-y-2">
+            <p className="font-ds text-[13.5px] leading-[21px] text-ds-ink-2 ds-wrap-pretty">
+              请确认 Larness 正在运行后重试；长文本在 320px 宽度下也应完整显示。
+            </p>
+          </div>
+        </AuthShell>
+      </div>
     );
   }
 

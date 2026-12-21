@@ -49,6 +49,13 @@ const VIEWPORTS = {
   "1920x1080": { width: 1920, height: 1080 },
 };
 const FORMAL_VIEWPORTS = Object.keys(VIEWPORTS);
+const EXTRA_VIEWPORTS = {
+  "390x420": { width: 390, height: 420 },
+  "320x320": { width: 320, height: 320 },
+  "844x390": { width: 844, height: 390 },
+  "640x400": { width: 640, height: 400 },
+};
+const ALL_VIEWPORTS = { ...VIEWPORTS, ...EXTRA_VIEWPORTS };
 const OLD_PAGE_VIEWPORTS = ["390x844", "1024x768", "1440x900"];
 const OLD_AUTH_VIEWPORTS = ["390x844", "1440x900"];
 const LEGACY_COMPONENT_VIEWPORTS = ["1440x900"];
@@ -87,6 +94,7 @@ function parseArgs(argv) {
     else if (arg === "--capture-showcase") options.mode = "capture-showcase";
     else if (arg === "--review-auth") options.mode = "review-auth";
     else if (arg === "--review-registration") options.mode = "review-registration";
+    else if (arg === "--review-final") options.mode = "review-final";
     else if (arg === "--round") options.round = argv[++index] ?? null;
     else if (arg === "--sections") options.sections = argv[++index] ?? null;
     else if (arg === "--skip-build") options.skipBuild = true;
@@ -108,6 +116,7 @@ Commands:
   --capture-showcase   Capture isolated public-component showcase (C1) screenshots
   --review-auth        Capture Review 3 real production auth states/geometry matrix
   --review-registration  Capture DS-7 registration R1-R9/A1-A4 states and geometry
+  --review-final       Capture final M1-M3 production auth matrix (nine viewports/themes)
     --round <name>       Evidence round directory (default: c1)
     --sections <a,b>     Comma-separated showcase sections (default: structure)
 
@@ -638,7 +647,10 @@ async function captureWorkspacePage(browser, appServer, state) {
           requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))),
         ),
     );
-    const buffer = await page.screenshot({ fullPage: false, animations: "disabled" });
+    const buffer = await page.screenshot({
+      fullPage: state.fullPage === true,
+      animations: "disabled",
+    });
     if (table.unexpected.length > 0) {
       throw new Error(`unexpected requests in ${state.id}: ${JSON.stringify(table.unexpected)}`);
     }
@@ -1277,6 +1289,110 @@ async function captureShowcase({ round, sections }) {
 
 
 
+
+function buildFinalReviewStates() {
+  const states = [];
+  const add = (
+    kind,
+    label,
+    viewportNames,
+    themes,
+    {
+      matrix = "M2",
+      idPrefix = null,
+      safeArea = false,
+      fullPage = false,
+      zoomSimulation = false,
+    } = {},
+  ) => {
+    for (const viewportName of viewportNames) {
+      for (const theme of themes) {
+        states.push({
+          id: `${idPrefix ?? `auth-${kind}`}-${viewportName}-${theme}`,
+          kind,
+          label,
+          matrix,
+          viewportName,
+          theme,
+          viewport: ALL_VIEWPORTS[viewportName],
+          safeArea,
+          fullPage,
+          zoomSimulation,
+        });
+      }
+    }
+  };
+  const fourThemes = ["light", "dark", "system-light", "system-dark"];
+  // M1: L1, R1, S1 across all nine formal viewports and four themes.
+  for (const [kind, label] of [
+    ["l1", "M1 L1 登录默认"],
+    ["r1", "M1 R1 首次注册默认"],
+    ["s1", "M1 S1 服务不可用"],
+  ]) {
+    add(kind, label, FORMAL_VIEWPORTS, fourThemes, { matrix: "M1" });
+  }
+  // M2: every other formal auth state, nine viewports light/dark plus
+  // 390x844 and 1440x900 system-light/system-dark.
+  const m2 = [
+    ["l2", "M2 L2 登录中"],
+    ["l3", "M2 L3 登录取消/失败"],
+    ["l4", "M2 L4 浏览器不支持 WebAuthn"],
+    ["r2", "M2 R2 候选域名注册默认"],
+    ["r3", "M2 R3 显式发起注册（创建中）"],
+    ["r4", "M2 R4 等待本机批准"],
+    ["r5", "M2 R5 输入配对码"],
+    ["r6", "M2 R6 配对码错误（FieldError）"],
+    ["r7-prep", "M2 R7 创建 Passkey（准备中）"],
+    ["r7-ready", "M2 R7 创建 Passkey（就绪）"],
+    ["r7-creating", "M2 R7 创建 Passkey（创建中）"],
+    ["r8", "M2 R8 注册未完成"],
+    ["r9", "M2 R9 帮助展开（登录）"],
+    ["a1", "M2 A1 工作空间尚未初始化"],
+    ["a2", "M2 A2 回环 IP 访问提示"],
+    ["a3", "M2 A3 需要 HTTPS 域名"],
+    ["a4", "M2 A4 当前域名不可用"],
+  ];
+  for (const [kind, label] of m2) {
+    add(kind, label, FORMAL_VIEWPORTS, ["light", "dark"]);
+    add(kind, `${label}（跟随系统）`, ["390x844", "1440x900"], ["system-light", "system-dark"]);
+  }
+  // M3: reduced-height soft keyboard, landscape, simulated 200% layout width,
+  // and non-zero safe area coverage.
+  for (const viewportName of ["390x420", "320x320", "844x390"]) {
+    for (const [kind, tag, label] of [
+      ["l1", "keyboard-l1", "M3 L1 短视口/横屏"],
+      ["r5", "keyboard-r5", "M3 R5 短视口/横屏"],
+      ["r6", "keyboard-r6", "M3 R6 短视口/横屏 FieldError"],
+    ]) {
+      add(kind, label, [viewportName], ["light", "dark"], {
+        matrix: "M3",
+        idPrefix: `m3-${tag}`,
+        fullPage: true,
+      });
+    }
+  }
+  for (const [kind, tag, label] of [
+    ["l1", "zoom200-l1", "M3 L1 模拟 200% 缩放"],
+    ["r6", "zoom200-r6", "M3 R6 模拟 200% 缩放 FieldError"],
+  ]) {
+    add(kind, label, ["640x400"], ["light", "dark"], {
+      matrix: "M3",
+      idPrefix: `m3-${tag}`,
+      fullPage: true,
+      zoomSimulation: true,
+    });
+  }
+  for (const viewportName of ["390x844", "844x390"]) {
+    add("l1", "M3 L1 非零安全区模拟", [viewportName], ["light", "dark"], {
+      matrix: "M3",
+      idPrefix: "m3-safearea-l1",
+      safeArea: true,
+      fullPage: true,
+    });
+  }
+  return states;
+}
+
 const REGISTRATION_KINDS = new Set([
   "r1",
   "r1-help",
@@ -1423,6 +1539,20 @@ async function captureAuthReviewState(browser, servers, state) {
         value: undefined,
         configurable: true,
       });
+    });
+  }
+  if (state.safeArea) {
+    await context.addInitScript(() => {
+      const apply = () => {
+        const root = document.documentElement;
+        if (!root) return;
+        root.style.setProperty("--ds-safe-top", "47px");
+        root.style.setProperty("--ds-safe-bottom", "34px");
+        root.style.setProperty("--ds-safe-left", "24px");
+        root.style.setProperty("--ds-safe-right", "24px");
+      };
+      apply();
+      document.addEventListener("DOMContentLoaded", apply, { once: true });
     });
   }
   if (["r4", "r5", "r6", "r7-prep", "r7-ready", "r7-creating", "r8"].includes(state.kind)) {
@@ -1682,6 +1812,8 @@ async function captureAuthReviewState(browser, servers, state) {
         return Object.fromEntries(props.map((prop) => [prop, computed[prop]]));
       };
       const block = document.querySelector("[data-auth-block]");
+      const safeWrap = document.querySelector("main > div");
+      const padWrap = safeWrap?.firstElementChild ?? null;
       const title = block?.querySelector("h1") ?? null;
       const domain = title?.nextElementSibling ?? null;
       const logo = document.querySelector("[data-auth-logo]");
@@ -1846,9 +1978,26 @@ async function captureAuthReviewState(browser, servers, state) {
             }
           : null,
         toastLayerText: toastLayer?.textContent ?? "",
+        safeArea: {
+          top: getComputedStyle(document.documentElement).getPropertyValue("--ds-safe-top").trim(),
+          bottom: getComputedStyle(document.documentElement)
+            .getPropertyValue("--ds-safe-bottom")
+            .trim(),
+          left: getComputedStyle(document.documentElement).getPropertyValue("--ds-safe-left").trim(),
+          right: getComputedStyle(document.documentElement)
+            .getPropertyValue("--ds-safe-right")
+            .trim(),
+          outerPaddingLeft: safeWrap ? getComputedStyle(safeWrap).paddingLeft : null,
+          outerPaddingRight: safeWrap ? getComputedStyle(safeWrap).paddingRight : null,
+          innerPaddingTop: padWrap ? getComputedStyle(padWrap).paddingTop : null,
+          innerPaddingBottom: padWrap ? getComputedStyle(padWrap).paddingBottom : null,
+        },
       };
     });
-    const buffer = await page.screenshot({ fullPage: false, animations: "disabled" });
+    const buffer = await page.screenshot({
+      fullPage: state.fullPage === true,
+      animations: "disabled",
+    });
     if (table.unexpected.length > 0) {
       throw new Error(`unexpected requests in ${state.id}: ${JSON.stringify(table.unexpected)}`);
     }
@@ -1882,10 +2031,31 @@ function validateAuthReviewGeometry(state, result) {
       `horizontal overflow: ${geometry.document.scrollWidth} > ${geometry.document.clientWidth}`,
     );
   }
-  const expectedWidth = Math.min(state.viewport.width - 48, 360);
+  const safeHorizontal = state.safeArea ? 48 : 0;
+  const expectedWidth = Math.min(state.viewport.width - 48 - safeHorizontal, 360);
   near(geometry.block.rect.width, expectedWidth, 1, "block width");
   const blockCenter = geometry.block.rect.x + geometry.block.rect.width / 2;
   near(blockCenter, state.viewport.width / 2, 1, "block horizontal center");
+  if (state.safeArea) {
+    close(geometry.safeArea.top, "47px", "safe top token");
+    close(geometry.safeArea.bottom, "34px", "safe bottom token");
+    close(geometry.safeArea.left, "24px", "safe left token");
+    close(geometry.safeArea.right, "24px", "safe right token");
+    close(geometry.safeArea.outerPaddingLeft, "24px", "safe outer left padding");
+    close(geometry.safeArea.outerPaddingRight, "24px", "safe outer right padding");
+    near(
+      Number.parseFloat(geometry.safeArea.innerPaddingTop),
+      47 + 28 + state.viewport.height * 0.03,
+      0.75,
+      "safe inner top padding",
+    );
+    near(
+      Number.parseFloat(geometry.safeArea.innerPaddingBottom),
+      34 + 16 + state.viewport.height * 0.03,
+      0.75,
+      "safe inner bottom padding",
+    );
+  }
   near(geometry.logo.rect.width, 64, 0.5, "logo width");
   near(geometry.logo.rect.height, 64, 0.5, "logo height");
   close(geometry.logo.style.borderRadius, "19px", "logo radius");
@@ -2247,10 +2417,14 @@ async function captureAuthReview({
   });
   const outDir = path.join(evidenceRoot, round);
   ensureDir(outDir);
+  const filter = process.env.VISUAL_STATE_FILTER?.trim();
+  const selectedStates = filter
+    ? states.filter((state) => new RegExp(filter).test(state.id))
+    : states;
   const entries = [];
   const failures = [];
   try {
-    for (const state of states) {
+    for (const state of selectedStates) {
       process.stdout.write(`[visual] ${state.id}\n`);
       try {
         const first = await captureAuthReviewState(browser, servers, state);
@@ -2279,8 +2453,12 @@ async function captureAuthReview({
           kind: state.kind,
           viewportName: state.viewportName,
           viewport: state.viewport,
+          matrix: state.matrix ?? null,
           theme: state.theme,
           resolvedTheme: first.resolved,
+          safeArea: state.safeArea === true,
+          zoomSimulation: state.zoomSimulation === true,
+          fullPage: state.fullPage === true,
           path: relative,
           sha256: firstHash,
           passHashes: [firstHash, secondHash],
@@ -2727,6 +2905,16 @@ async function main() {
       round: "ds-7",
       kind: "registration-review",
       states: buildRegistrationReviewStates(),
+    });
+    return;
+  }
+  if (options.mode === "review-final") {
+    if (!options.skipBuild) buildTargets();
+    ensureDir(scratchRoot);
+    await captureAuthReview({
+      round: options.round ?? "final",
+      kind: "final-auth-matrix",
+      states: buildFinalReviewStates(),
     });
     return;
   }

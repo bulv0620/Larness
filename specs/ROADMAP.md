@@ -1497,7 +1497,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](154-web-design-system-auth/spec.md) · [计划](154-web-design-system-auth/plan.md) · [任务卡](154-web-design-system-auth/tasks.md) · [组件审计](154-web-design-system-auth/component-inventory.md) · [变量映射](154-web-design-system-auth/token-mapping.md) · [视觉验收](154-web-design-system-auth/visual-acceptance.md)
 
-2026-12-20 项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`。按下表依次执行，每项验收通过后单独提交；Review 1–3 自检通过后继续，Review 4 集中人工签核。
+2026-12-20 项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`。按下表依次执行，每项验收通过后单独提交；Review 1–3 自检通过后继续，Review 4 集中人工签核。2026-12-21 DS-8 工程验证完成（见 [acceptance](154-web-design-system-auth/acceptance.md)），状态 `review`，等待人类 Review 4 人工签核；未签核前不合入 `main`/不发布/不进入阶段 2。
 
 | ID | 任务 | 技术依赖 | 状态 | 预计粒度 |
 |---|---|---|---|---:|
@@ -1510,7 +1510,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | DS-5b | 图标容器、状态指示、空状态、错误状态组件 | DS-2、DS-3a（核实无 DS-5a 技术依赖） | `done`（2026-12-20） | 1–2 天 |
 | DS-6 | 正式登录页面、认证壳及约定范围的服务异常状态 | DS-3a、DS-4、DS-5a、DS-5b | `done`（2026-12-21） | 1.5–2 天 |
 | DS-7 | 正式注册、配对、恢复、访问提示与认证异常状态 | DS-6 | `done`（2026-12-21） | 1.5–2 天 |
-| DS-8 | 全部视觉、交互、认证、安全、兼容性及回归验收 | DS-3b、DS-4、DS-5a、DS-5b、DS-6、DS-7 | `todo` | 约 2 天（必要时按技术边界拆分并记录） |
+| DS-8 | 全部视觉、交互、认证、安全、兼容性及回归验收 | DS-3b、DS-4、DS-5a、DS-5b、DS-6、DS-7 | `review`（工程验证完成，待 Review 4 人工签核） | 约 2 天（必要时按技术边界拆分并记录） |
 
 > Review 1–3 由执行者自检，记录证据并通过后直接继续。Review 4 集中提交人工签核。
 

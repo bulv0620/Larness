@@ -122,3 +122,30 @@
 - 代码事实复核与上文一致，无需修改组件/变量事实记录：`HomeRoute.tsx` 当前 `bootstrap.isError || !bootstrap.data` 会卸载已登录工作区、首次 `session` 非 401 失败会落入 `AuthScreen`；`useAuth.ts` 的 30s session refetch、`UNAUTHENTICATED` 归 null 清 CSRF、其他错误抛出；`AuthScreen.tsx` 的 `Stage = idle|creating|waiting|code|enrollment|error`、`sessionStorage["larness.pairing.request"]`、2s 轮询、`actionLock`/`optionsInFlight` 与错误映射保持；服务端 `apps/server/src/api/bootstrap.ts` 的 `passkeyRegistered` 依据 `listActiveCredentialsByRpId(deps.db, runtime.rpId).length > 0`，候选/停用来源能力按入口 `allowed`/capabilities 计算（P1-03/P1-04 事实成立）。
 - 基线采集提交：`6f71609`；`git diff --stat 0f6c0d2..HEAD -- apps packages` 为空，业务视觉源码与阶段 0 基准 `0f6c0d2` 一致。
 - 审计结论：DS-2～DS-8 按规格与已确认 Q1–Q15 实施；无新增事实偏差。
+
+## 9. DS-2～DS-8 实施事实与差异记录（2026-12-21）
+
+> 本节只补充实施后的事实、公共组件入口和已记录差异，不改变前文需求/决策。
+
+### 9.1 最终组件与文件事实
+
+- Token/主题：`apps/web/src/styles/design-tokens.css`（`:root` / `[data-theme="dark"]` 完整 `--ds-*`，含 Q14 辅助文字/交互边界与 icon-container tone 变量）；`global.css` 仅在旧规则之后追加 `@theme inline ds-*` 映射、V3.2.1 类型/包裹/焦点/安全区工具和少量新结构 helper；旧 `tokens.css`、旧映射与旧 base rule 未改。
+- 共享组件（`packages/ui/src/`）：`Button`、`IconButton`、`Input`/`Textarea`/`Checkbox`/`FormSelect`、`DropdownMenu` 家族、`Hint`、`Tabs`、`Kbd`、`Toast`/`ErrorMessage`、`Dialog` 家族、`ConfirmDialog` 增加显式 `appearance="v321"` 分支，legacy 默认保持原输出；新增 `Switch`、`Radio`/`RadioGroup`、`LoadingIndicator`、`Field`/`FieldError`、`BottomSheet`、`PageHeader`、`CompactNavigation`、`SectionHeader`、`GroupedList`、`ListRow`、`DetailRow`、`IconContainer`、`StatusIndicator`、`EmptyState`、`ErrorState`，统一从 `@larness/ui` 导出。
+- 认证页面：`LarnessLogo`（折叠页 SVG React 重写，唯一 mask id）；`AuthShell`（共享居中壳/帮助 disclosure/安全区）；`AuthViews`（登录侧、等待短编号、配对码表单/FieldError、注册错误面板与注册帮助文案）；`AuthScreen` 保留原状态机/API/storage/防重/错误映射，`CODE_INVALID` 使用就地 `FieldError`；`AuthFrame` 的 `AuthErrorState` 使用稳定安全文案；`HomeRoute` 增加首次失败安全页与已登录后台临时失败 Q15 Toast/online 重验；`AccessNotice` 保留 `accessNoticeFor` 逻辑与四类语义。
+- 验收工具：`scripts/visual-auth.mjs`（旧基线/原型参考、M1–M3 生产认证矩阵、C1 展示、几何/稳定性/请求守卫）；`scripts/verify-dual-source.ts`（真实 Server + TLS 来源边界 + 虚拟认证器 L3+L4 矩阵）；`scripts/build-geometry-report.mjs`（由实际浏览器 manifest 与确认 token 生成几何/对比度报告）；`e2e-auth/auth-layout.spec.ts`（真实 Server 布局/焦点/主题/错误/秘密扫描）。
+
+### 9.2 已记录的实现差异与边界
+
+- `FormSelect` 仍基于 Radix DropdownMenu 菜单语义（`menu`/`menuitemradio`），不是原生 select/ARIA listbox；按 Q3 不新增平行 Select/依赖，记录为阶段 2 再评估的能力边界。
+- `ConfirmDialog` v321 使用 `role="alertdialog"` 与桌面 Alert/移动纵向操作布局；`BottomSheet` 基于 Radix Dialog 并复用 Portal/焦点陷阱；`Toast` v321 仅显式 opt-in，仍为唯一顶部浮动宿主。
+- L1 正式标题“使用 Passkey 登录”与说明“通过 Face ID、指纹或设备 PIN 验证身份。”、域名显示 `window.location.host`、不复制原型 `.demo-note`，均按 Q4/Q6/S-04 记录；新增说明使 L1 块高 377px，但宽度、元素间距、几何硬约束与居中偏移仍按规格通过。
+- 认证普通状态不暴露内部 RP/Origin/Challenge/Enrollment 术语；错误详情不显示 `bootstrap.error.message`/异常原文；后台连接提示文案为稳定文案并去重。
+- 配对码输入为 52px 高、12px 圆角、mono 20/28（`.ds-auth-code-input`）；Field/FormSelect v321 标签使用 13/18/500（`.ds-type-group-label`）；Input/Textarea invalid 聚焦时保留 danger 边框并叠加 focus ring/halo。
+- 旧认证页面（DS-6/7 前）保留在基线历史目录仅作历史对照，不进入当前旧页面/组件 0 像素比较；旧工作区/资源页与旧共享组件继续按 M4 0 像素验收。
+- 未新增生产路由、Storybook、依赖、服务端契约/数据库/配置/生产降级；冻结原型 `docs/prototypes/ui-redesign/v3.2.1` 未修改。
+
+### 9.3 最终测试与证据索引
+
+- 组件/状态/连续性测试：`apps/web/src/components/ui/*.test.tsx`（DS-3a～DS-5b 组件）、`features/auth/auth.test.tsx`（14）、`auth-layout.test.tsx`（9）、`auth-continuity.test.tsx`（6）、`auth-states.test.tsx`（12）、`app/designTokens.test.ts` 等。
+- 视觉证据：`evidence/baseline/`（DS-1 106 张 + `last-compare.md`）、`evidence/review-1/`、`evidence/review-2/`（C1 54 张）、`evidence/review-3/`（72 张 + 并排图）、`evidence/ds-7/`（76 张 + 并排图）、`evidence/final/`（M1–M3 全量 + geometry-report）、`evidence/c1/`、`evidence/m3/`、`evidence/dual-source/report.json`。
+- 真实 Server：`e2e-auth/auth-layout.spec.ts`、`auth.spec.ts`、`startup.spec.ts` 与 `scripts/verify-dual-source.ts` 15 项 L3+L4 结果；最终门禁数字见 `acceptance.md`。

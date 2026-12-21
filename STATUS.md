@@ -6,13 +6,13 @@
 
 ## 当前进行中
 
-当前无正在实施的任务。
+- **154 DS-8 全量验收（`review`，工程验证完成，等待 Review 4 人工签核）**（分支 `refactor/web-ui`，2026-12-21）：`pnpm check`/`pnpm build`/三套 E2E（各 28/28）通过；M1–M3 508 状态、C1 54 状态、M3 6 状态与 geometry/contrast 报告通过；旧页面/旧共享组件 58 项 0 像素差异；真实双来源 L3+L4 15 项与 P1-04 撤销矩阵通过；证据见 [acceptance](specs/154-web-design-system-auth/acceptance.md)。**尚未完成人类 Review 4 人工视觉/并排签核，不宣称阶段 1 完成，不进入阶段 2。**
 
 ## 已就绪
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，等待独立审查，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认；阶段 1 需评审后另行启动。
 
-[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-20 由项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`（DS-5 拆分为 DS-5a/DS-5b，采用完整公共组件方案与 Q14/Q15 推荐修正）。DS-7 已收口，下一项 DS-8（完整验收与 Review 4 集中人工签核）；Review 1–3 自检通过后连续推进，DS-8 工程验证结束后集中提交人工签核。
+[154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-20 由项目负责人统一确认 Q1–Q15，规格由 `draft` 转 `ready`（DS-5 拆分为 DS-5a/DS-5b，采用完整公共组件方案与 Q14/Q15 推荐修正）。DS-8 工程验证已完成（状态 `review`，待人类 Review 4 人工签核）。规格保持 `active`；未签核前不宣称人工视觉验收通过、不合并 `main`、不发布、不进入阶段 2。
 
 ## 阻塞与待确认
 
