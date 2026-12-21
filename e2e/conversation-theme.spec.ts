@@ -1,12 +1,12 @@
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { setThemeThroughSettings } from "./theme";
 
 test("keeps the autonomous confirmation readable on hover and keyboard focus", async ({ page }) => {
   await page.goto("/");
-  for (const theme of ["浅色", "深色"]) {
-    await page.getByRole("button", { name: "外观与主题" }).click();
-    await page.getByRole("menuitemradio", { name: theme, exact: false }).click();
+  for (const theme of ["浅色", "深色"] as const) {
+    await setThemeThroughSettings(page, theme);
     await page.getByRole("button", { name: "审批策略：标准审批" }).click();
     await page.getByRole("menuitemradio", { name: /完全自主/ }).click();
 
@@ -36,9 +36,8 @@ test("conversation actions follow the outer light/dark theme without expanding t
   await page.goto("/");
   const panel = page.getByRole("region", { name: "待处理审批" });
   await expect(panel).toBeVisible();
-  for (const theme of ["浅色", "深色"]) {
-    await page.getByRole("button", { name: "外观与主题" }).click();
-    await page.getByRole("menuitemradio", { name: theme, exact: false }).click();
+  for (const theme of ["浅色", "深色"] as const) {
+    await setThemeThroughSettings(page, theme);
     const accent = await page.evaluate(() => {
       const sample = document.createElement("span");
       sample.style.backgroundColor = "var(--accent)";
@@ -120,9 +119,8 @@ test("only reply markdown uses the themed message bubble", async ({ page }) => {
   for (const [theme, surface] of [
     ["浅色", "rgb(255, 255, 255)"],
     ["深色", "rgb(34, 34, 37)"],
-  ]) {
-    await page.getByRole("button", { name: "外观与主题" }).click();
-    await page.getByRole("menuitemradio", { name: theme, exact: false }).click();
+  ] as const) {
+    await setThemeThroughSettings(page, theme);
     await expect(bubble).toHaveCSS("background-color", surface);
   }
   await page.setViewportSize({ width: 320, height: 800 });

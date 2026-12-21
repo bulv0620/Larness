@@ -11,7 +11,7 @@
 | NAV-1 | 功能审计、规格与视觉基线建立 | 154 done | `done` |
 | NAV-2 | 应用导航与历史基础设施 | NAV-1 | `done` |
 | NAV-3 | 管理空间骨架与响应式导航（Review A） | NAV-2 | `done` |
-| NAV-4 | 设置首页与外观 | NAV-3 | `todo` |
+| NAV-4 | 设置首页与外观 | NAV-3 | `done` |
 | NAV-5 | 当前登录、实例/主机与关于（Review B） | NAV-4 | `todo` |
 | NAV-6a | 模型与凭据列表、连接详情与响应式主从 | NAV-5 | `todo` |
 | NAV-6b | 模型连接新建、编辑与凭据管理 | NAV-6a | `todo` |
@@ -60,12 +60,14 @@
 
 ### NAV-4 设置首页与外观
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21）
 - **目标**：正式设置首页分组（个性化/AI 与工具/实例/移动管理/退出）、真实摘要；外观桌面一级页面（三选项 radiogroup + 持久化）与移动 BottomSheet（焦点归还/Esc/关闭/返回）；TopBar 移除外观主题下拉并接入设置入口（旧 E2E 主题步骤更新并记录）；清理旧 `useSettingsStore` 使用范围评估。
 - **交付物**：`features/settings/SettingsRoot.tsx`、`features/settings/appearance/AppearancePage.tsx`（或等价组件）、`ManagementSidebar` 接入真实分区路由、`TopBar` 迁移、测试与 Review A 复验截图。
 - **验收/测试**：三主题切换仅写 `larness.theme`、`html[data-theme]`/Portal/Toast 继承；键盘可操作 radiogroup；移动 BottomSheet 初始焦点/焦点陷阱/Esc/遮罩关闭/焦点归还、返回关闭且无重复历史；设置首页真实外观摘要与模型/联网摘要加载态/错误态不伪造；退出确认调用真实 logout；旧主题菜单断言记录替换（主题/持久化断言保留）；无自定义主题能力。Review A 复验外观桌面/移动截图。
 - **回滚**：删除/回退设置根/外观实现；`ThemeProvider` 未改，用户主题键保留。
 - **提交边界**：`feat(web): migrate settings home and appearance with desktop/mobile themes (NAV-4)`。
+
+**NAV-4 执行记录（2026-12-21）**：`SettingsRoot.tsx` 完成真实摘要：外观=`useTheme().theme`、模型=真实 credentials 数量与目录错误项（`model-credentials`/`model-catalog` 共享 Query，加载省略/失败“不可用”）、联网=真实活动连接与连接存在性（`useWebSearchSettings`，未配置/不可用/已配置）、当前登录=真实 session kind（Passkey/已登录，缺失不伪造）、关于=真实 bootstrap 版本（格式校验/未知）；`settingsHooks.ts` 提供版本/缓存读取；`modelQueries.ts` 建立后续复用 Query hooks（Mock 模式不请求）。新增 `appearance/AppearancePage.tsx`：桌面 `AppearancePage` 复用 `PageHeader responsive`/`SectionHeader`/`GroupedList`/`IconContainer` 与三主题原生 radio 语义（`role=radiogroup`、`aria-checked`、无障碍名称、键盘方向/Home/End 键、44px+ 行触控、focus-within 环，新增 `.ds-focus-ring-within` 最小工具类），只调用现有 `ThemeProvider`/`larness.theme`；移动 `<900px` 在设置首页上打开 `BottomSheet`（保留触发行、关闭/遮罩/Esc 归还焦点到“外观”行，浏览器/系统返回关闭 sheet 且不写额外历史，resize 仅切换呈现）。TopBar 移除外观主题下拉（保留设置入口、通知、会话状态；版本/指标留 NAV-5），旧 Mock E2E 主题步骤全部改为真实路径 设置→外观→选择→返回（`e2e/theme.ts`），保留原主题/持久化/布局断言；`e2e/demo.spec.ts` 点击外部的窗口最小化改点输入框（记录替换）。验证：`pnpm --filter @larness/web test:file src/features/settings/appearance src/features/management` 10 项通过；`typecheck`/biome 通过；`pnpm test:e2e -- conversation-theme.spec.ts demo.spec.ts new-chat.spec.ts` 28/28 通过；production mock build 截图 `evidence/review-b/{1440-appearance-light,dark,390-appearance-sheet-light,dark,320-appearance-sheet-light}.png`，实看：侧栏/标题/分组/行高 54/选中态/三主题与原型一致、无说明冗余、无溢出（320/390/1440 overflow=0）。初跑 Playwright 点击 `sr-only` radio 被覆盖层拦截，已将 radio 改为覆盖整行的透明命中输入（保留可见行内容/焦点环/原生可访问名称），重跑通过。
 
 ### NAV-5 当前登录、实例/主机与关于（Review B）
 

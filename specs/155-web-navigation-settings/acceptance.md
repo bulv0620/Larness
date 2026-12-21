@@ -10,4 +10,5 @@
 - NAV-1：`done`（2026-12-21，规格/审计/导航映射/视觉方案建立；提交 `docs(web): establish phase 2 navigation and settings specification (NAV-1)`）。
 - NAV-2：`done`（2026-12-21，路由解析/历史/返回/覆盖层/守卫基础；测试 23/23；提交 `feat(web): add phase 2 route parsing and navigation history infrastructure (NAV-2)`）。
 - NAV-3：`done`（2026-12-21，管理外壳/持久侧栏/工作区隐藏保活/响应式/兼容入口；57 项相关测试通过；Review A 截图 10 张已实看并修复激活图标白块，记录 `evidence/review-a.md`；提交 `feat(web): add management space shell and unified navigation (NAV-3)`）。
-- 后续 NAV-4～NAV-10：待执行；本文件在实施过程中追加验证、Review B–D、证据索引与最终人工验收材料。
+- NAV-4：`done`（2026-12-21，设置首页真实摘要/外观桌面页与移动 BottomSheet/TopBar 主题迁移；10 项组件测试 + 28 项 Mock E2E 通过；5 张外观截图实看；提交 `feat(web): migrate settings home and appearance with desktop/mobile themes (NAV-4)`）。
+- 后续 NAV-5～NAV-10：待执行；本文件在实施过程中追加验证、Review B–D、证据索引与最终人工验收材料。

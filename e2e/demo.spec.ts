@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setThemeThroughSettings } from "./theme";
 
 test.describe("Larness S0 视觉 Demo", () => {
   test.beforeEach(async ({ page }) => {
@@ -207,8 +208,7 @@ test.describe("Larness S0 视觉 Demo", () => {
   });
 
   test("主题切换并持久化", async ({ page }) => {
-    await page.getByRole("button", { name: "外观与主题" }).click();
-    await page.getByRole("menuitemradio", { name: /深色/ }).click();
+    await setThemeThroughSettings(page, "深色");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 
     await page.reload();
@@ -246,11 +246,10 @@ test.describe("Larness S0 视觉 Demo", () => {
     await dock.getByRole("button", { name: "打开终端窗口" }).click();
     await dock.getByRole("button", { name: "打开服务窗口" }).click();
     await expect(frames).toHaveCount(2);
-    const theme = page.getByRole("button", { name: "外观与主题" });
-    await theme.click();
+    // ADR-085 D4 moved theme controls out of the top bar; clicking the
+    // composer still counts as clicking outside and minimizes the windows.
+    await page.getByLabel("对话输入").click();
     await expect(frames).toHaveCount(0);
-    await expect(page.getByRole("menuitemradio", { name: /深色/ })).toBeVisible();
-    await page.keyboard.press("Escape");
     await dock.getByRole("button", { name: "打开终端窗口" }).click();
     await expect(page.getByRole("tab", { name: "pnpm dev", selected: true })).toBeVisible();
     await expect(frames).toHaveCount(1);

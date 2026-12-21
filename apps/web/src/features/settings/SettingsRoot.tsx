@@ -9,6 +9,14 @@ import {
   OPS_ICON,
   SETTINGS_SECTION_DESCRIPTORS,
 } from "@/features/management/ManagementUi";
+import { useCredentialsQuery, useModelCatalogQuery } from "@/features/settings/models/modelQueries";
+import {
+  formatAppVersion,
+  useCachedBootstrap,
+  useCachedSession,
+} from "@/features/settings/settingsHooks";
+import { USE_MOCKS } from "@/lib/env";
+import { useWebSearchSettings } from "@/lib/queries";
 import type { SettingsSection } from "@/navigation/appRoute";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 
@@ -28,14 +36,67 @@ export function SettingsRoot({
   const nav = useAppNavigation();
   const { theme } = useTheme();
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const credentials = useCredentialsQuery();
+  const catalog = useModelCatalogQuery();
+  const webSearch = useWebSearchSettings();
+  const bootstrap = useCachedBootstrap();
+  const session = useCachedSession();
+
+  const modelSummary = (): string | undefined => {
+    if (!USE_MOCKS && credentials.isPending) return undefined;
+    if (credentials.isError) return "不可用";
+    const count = credentials.data?.length ?? 0;
+    if (count === 0) return "未配置";
+    const issues =
+      catalog.data?.groups.filter((group) => group.lastRefreshError !== null).length ?? 0;
+    return issues > 0 ? `${count} 个连接 · ${issues} 项异常` : `${count} 个连接`;
+  };
+
+  const webSearchSummary = (): string | undefined => {
+    if (!USE_MOCKS && webSearch.isPending) return undefined;
+    if (webSearch.error) return "不可用";
+    const { activeConnectionId, connections } = webSearch.data;
+    if (activeConnectionId === null) return "未配置";
+    return connections.some((connection) => connection.id === activeConnectionId)
+      ? "已配置"
+      : "未配置";
+  };
+
+  const loginSummary = (): string | undefined => {
+    if (USE_MOCKS) return "本设备";
+    if (session === undefined) return undefined;
+    if (session === null) return undefined;
+    return session.kind === "passkey" ? "Passkey" : "已登录";
+  };
+
+  const aboutSummary = (): string | undefined => {
+    if (bootstrap === undefined) return undefined;
+    return formatAppVersion(bootstrap.app?.version);
+  };
 
   const descriptor = (section: SettingsSection) => {
     const item = SETTINGS_SECTION_DESCRIPTORS.find((entry) => entry.section === section);
     if (item === undefined) throw new Error(`Unknown settings section ${section}`);
     return item;
   };
-  const summary = (section: SettingsSection): string | undefined =>
-    section === "appearance" ? THEME_LABEL[theme] : undefined;
+
+  const summaryFor = (section: SettingsSection): string | undefined => {
+    switch (section) {
+      case "appearance":
+        return THEME_LABEL[theme];
+      case "models":
+        return modelSummary();
+      case "web-search":
+        return webSearchSummary();
+      case "login":
+        return loginSummary();
+      case "about":
+        return aboutSummary();
+      case "memory":
+        return undefined;
+    }
+  };
+
   const row = (section: SettingsSection) => {
     const item = descriptor(section);
     return (
@@ -43,7 +104,7 @@ export function SettingsRoot({
         icon={item.icon}
         tone={item.tone}
         title={item.label}
-        meta={summary(section)}
+        meta={summaryFor(section)}
         onClick={() => nav.navigateSettings({ section })}
       />
     );

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setThemeThroughSettings } from "./theme";
 
 const welcomeTitle = "想在 larness-web 中做些什么？";
 
@@ -157,8 +158,7 @@ test("keeps the circular backdrop centered and the glass composer readable acros
   const lightSurface = await surface.evaluate(
     (element) => getComputedStyle(element).backgroundColor,
   );
-  await page.getByRole("button", { name: "外观与主题" }).click();
-  await page.getByRole("menuitemradio", { name: "深色", exact: false }).click();
+  await setThemeThroughSettings(page, "深色");
   await expect(surface).not.toHaveCSS("background-color", lightSurface);
   await expect(surface).toHaveCSS("backdrop-filter", /blur\(/);
   const input = page.getByRole("textbox", { name: "对话输入" });

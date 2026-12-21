@@ -8,6 +8,11 @@ import { ManagementPage } from "@/features/management/ManagementPage";
 import { ManagementShell, useManagementLayout } from "@/features/management/ManagementShell";
 import { useAppNavigation, useNormalizedAppRoute } from "@/navigation/useAppNavigation";
 
+vi.mock("@/lib/env", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/env")>()),
+  USE_MOCKS: true,
+}));
+
 const logoutMock = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock("@/features/auth/useAuth", () => ({
@@ -82,7 +87,7 @@ beforeEach(() => {
   logoutMock.mockClear();
   window.matchMedia = (query: string) =>
     ({
-      matches: false,
+      matches: query.includes("min-width: 900px"),
       media: query,
       onchange: null,
       addListener: () => undefined,
@@ -165,6 +170,9 @@ describe("ManagementPage shell and sidebar", () => {
       expect(scope.getByText(label, { exact: true })).toBeInTheDocument();
     }
     expect(scope.getByRole("button", { name: /外观/ })).toHaveTextContent("浅色");
+    expect(scope.getByRole("button", { name: /模型与凭据/ })).toHaveTextContent("未配置");
+    expect(scope.getByRole("button", { name: /联网搜索/ })).toHaveTextContent("未配置");
+    expect(scope.getByRole("button", { name: /当前登录/ })).toHaveTextContent("本设备");
     fireEvent.click(scope.getByRole("button", { name: "关于 Larness" }));
     expect(screen.getByTestId("url")).toHaveTextContent("/?view=settings&section=about");
     expect(screen.getByRole("heading", { level: 1, name: "关于 Larness" })).toBeInTheDocument();

@@ -557,6 +557,11 @@
     outline-offset: -2px;
   }
 
+  .ds-focus-ring-within:has(:focus-visible) {
+    outline: var(--ds-focus-ring-width) solid var(--ds-focus-ring);
+    outline-offset: -2px;
+  }
+
   .ds-wrap-pretty {
     text-wrap: pretty;
     line-break: strict;

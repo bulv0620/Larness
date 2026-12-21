@@ -4,13 +4,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   IconButton,
 } from "@larness/ui";
-import { Bell, Monitor, Moon, PanelLeft, Settings, Sun } from "lucide-react";
-import { useTheme } from "@/app/ThemeProvider";
+import { Bell, PanelLeft, Settings } from "lucide-react";
 import { StatusDot } from "@/components/common/StatusDot";
 import { HostMetricsIndicator } from "@/components/layout/HostMetricsIndicator";
 import { pendingInputRequests } from "@/lib/pendingInputRequests";
@@ -25,7 +22,6 @@ import { selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
 export function TopBar({ version }: { version?: string }) {
   const nav = useAppNavigation();
   const { data } = useSnapshot();
-  const { theme, resolved, setTheme } = useTheme();
   const { projectId, sessionId, toggleSidebar, setMobileSidebar } = useNavigationStore();
   const mobile = useMediaQuery("(max-width: 767px)");
   const timelineItems = useTimelineStore((state) => state.items);
@@ -36,7 +32,6 @@ export function TopBar({ version }: { version?: string }) {
   const isStreaming = useTimelineStore(selectIsStreaming);
   const metrics = useHostMetrics(data.host);
   const project = data.projects.find((item) => item.id === projectId) ?? null;
-  const ThemeIcon = theme === "system" ? Monitor : resolved === "dark" ? Moon : Sun;
   const versionLabel =
     typeof version === "string" &&
     version !== "0.0.0" &&
@@ -88,31 +83,6 @@ export function TopBar({ version }: { version?: string }) {
         <IconButton label="设置" onClick={() => nav.navigateSettings({})}>
           <Settings size={15} />
         </IconButton>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton label="外观与主题">
-              <ThemeIcon size={15} />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>外观</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={theme}
-              onValueChange={(value) => setTheme(value as "light" | "dark" | "system")}
-            >
-              <DropdownMenuRadioItem value="light">
-                <Sun size={13} /> 浅色
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="dark">
-                <Moon size={13} /> 深色
-              </DropdownMenuRadioItem>
-              <DropdownMenuRadioItem value="system">
-                <Monitor size={13} /> 跟随系统
-              </DropdownMenuRadioItem>
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
