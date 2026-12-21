@@ -9,7 +9,7 @@
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
 | NAV-1 | 功能审计、规格与视觉基线建立 | 154 done | `done` |
-| NAV-2 | 应用导航与历史基础设施 | NAV-1 | `todo` |
+| NAV-2 | 应用导航与历史基础设施 | NAV-1 | `done` |
 | NAV-3 | 管理空间骨架与响应式导航（Review A） | NAV-2 | `todo` |
 | NAV-4 | 设置首页与外观 | NAV-3 | `todo` |
 | NAV-5 | 当前登录、实例/主机与关于（Review B） | NAV-4 | `todo` |
@@ -36,13 +36,15 @@
 
 ### NAV-2 应用导航与历史基础设施
 
-- **状态**：`todo`
+- **状态**：`done`（2026-12-21）
 - **目标**：实现纯函数白名单路由解析/规范化/URL 构建、受限 history.state、push/replace/返回/来源辅助、未保存导航守卫基础、测试与现有入口兼容。
 - **交付物**：`apps/web/src/navigation/{appRoute,historyState,useAppNavigation,AppLink,unsavedGuard}.ts(x)` 及测试；白名单 `view/section/connection/scope/project/memory`；规范化 replace；父级/来源/depth 返回规则；无 Router 测试环境安全退化 `AppLink`；不新增持久键；不改变认证/Query 层。
 - **验收/测试**：合法/非法参数、未知参数、参数顺序、编码、ID 校验、实体无参数；`history.state` 无敏感字段；push/replace/depth/delta 计算；直接访问回退父级；不循环/不产生重复 push；AppLink 在 Router/无 Router 下渲染正确；`pnpm check` 相关测试通过。
 - **失败路径**：非法参数不得抛错/打开其他实体；未知 `connection` 保留给页面显示错误；敏感/非法字段丢弃；导航辅助不得依赖裸 `history.back()` 作为唯一直达路径。
 - **回滚**：纯前端新增模块/测试，单提交 revert 无数据影响。
 - **提交边界**：`feat(web): add phase 2 route parsing and navigation history infrastructure (NAV-2)`。
+
+**NAV-2 执行记录（2026-12-21）**：新增 `apps/web/src/navigation/{appRoute,historyState,useAppNavigation,AppLink,useOverlayHistory,unsavedGuard}.ts(x)` 与 3 个测试文件 23 项。实现白名单 `view/section/connection/scope/project/memory` 解析与规范化（未知/非法/越界参数安全丢弃/回退）、固定参数顺序 URL 构建、受限可校验 `__larnessNav`（origin/depth/parent 仅内部路径+短标签）与 `__larnessOverlay`、push/replace/depth/父级返回/工作区 `navigate(-(depth+1))` 返回、直达 fallback replace、不依赖裸 `history.back()`、`useNormalizedAppRoute` 规范化 replace、`AppLink` Router/无 Router 双形态与自动状态、覆盖层 system back 关闭且不改变页面 URL、未保存守卫登记/确认/旁路。测试：`pnpm --filter @larness/web test:file src/navigation` 23/23；`pnpm --filter @larness/web typecheck` 通过；`pnpm exec biome check apps/web/src/navigation` 通过（无逻辑/服务端/契约/依赖/原型变更）。首跑发现并修复测试角色选择器与 `replace` 可选布尔类型；无安全/行为断言删减。
 
 ### NAV-3 管理空间骨架与响应式导航（Review A）
 

@@ -8,4 +8,5 @@
 ## 进度
 
 - NAV-1：`done`（2026-12-21，规格/审计/导航映射/视觉方案建立；提交 `docs(web): establish phase 2 navigation and settings specification (NAV-1)`）。
-- 后续 NAV-2～NAV-10：待执行；本文件在实施过程中追加验证、Review A–D、证据索引与最终人工验收材料。
+- NAV-2：`done`（2026-12-21，路由解析/历史/返回/覆盖层/守卫基础；测试 23/23；提交 `feat(web): add phase 2 route parsing and navigation history infrastructure (NAV-2)`）。
+- 后续 NAV-3～NAV-10：待执行；本文件在实施过程中追加验证、Review A–D、证据索引与最终人工验收材料。
