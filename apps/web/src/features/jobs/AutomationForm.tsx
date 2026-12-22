@@ -13,7 +13,7 @@ import {
 } from "@larness/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ManagementErrorBlock } from "@/features/management/ManagementPrimitives";
 import { ApiError } from "@/lib/api";
 import { listModelCatalog, listProjects } from "@/lib/workspaceApi";
@@ -56,13 +56,54 @@ const FIELD_ELEMENT_ID: Record<JobFormField, string> = {
   model: "auto-model",
 };
 
-function focusJobField(field: JobFormField): void {
+function fieldErrorElement(target: HTMLElement): HTMLElement | null {
+  const describedBy = target.getAttribute("aria-describedby");
+  if (describedBy) {
+    for (const id of describedBy.split(/\s+/)) {
+      if (!id) continue;
+      const element = document.getElementById(id);
+      if (element instanceof HTMLElement) return element;
+    }
+  }
+  return target.closest("div")?.querySelector<HTMLElement>('[role="alert"]') ?? null;
+}
+
+function scrollFieldAboveActionBar(target: HTMLElement, actions: HTMLElement): void {
+  const scroller =
+    target.closest<HTMLElement>('[data-testid="manage-scroll"]') ??
+    document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+  if (scroller === null) return;
+  const scrollerRect = scroller.getBoundingClientRect();
+  const actionsRect = actions.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  const errorRect = fieldErrorElement(target)?.getBoundingClientRect() ?? null;
+  const margin = 12;
+  const visibleTop = Math.max(scrollerRect.top, 0) + margin;
+  const visibleBottom = Math.min(actionsRect.top, scrollerRect.bottom) - margin;
+  if (visibleBottom <= visibleTop) return;
+  const unionTop = Math.min(targetRect.top, errorRect?.top ?? targetRect.top);
+  const unionBottom = Math.max(targetRect.bottom, errorRect?.bottom ?? targetRect.bottom);
+  if (unionBottom > visibleBottom) {
+    scroller.scrollTop += unionBottom - visibleBottom;
+  } else if (unionTop < visibleTop) {
+    scroller.scrollTop -= visibleTop - unionTop;
+  }
+}
+
+function focusJobField(field: JobFormField, autonomousId: string): void {
   const target =
     field === "approval"
-      ? (document.getElementById("auto-autonomous") ??
+      ? (document.getElementById(autonomousId) ??
         document.getElementById(FIELD_ELEMENT_ID.approval))
       : document.getElementById(FIELD_ELEMENT_ID[field]);
-  target?.focus({ preventScroll: false });
+  if (!(target instanceof HTMLElement)) return;
+  const actions = document.querySelector<HTMLElement>('[data-testid="automation-form-actions"]');
+  if (actions === null || getComputedStyle(actions).position !== "fixed") {
+    target.focus({ preventScroll: false });
+    return;
+  }
+  target.focus({ preventScroll: true });
+  scrollFieldAboveActionBar(target, actions);
 }
 
 function MissingJobError({ taskId, onBack }: { taskId: string | null; onBack: () => void }) {
@@ -100,6 +141,7 @@ export function AutomationForm({
   const queryClient = useQueryClient();
   const fieldBaseId = useId();
   const autonomousId = `${fieldBaseId}-autonomous`;
+  const autonomousErrorId = `${fieldBaseId}-autonomous-error`;
   const [initialCreate] = useState<JobFormState | null>(() =>
     mode === "create" ? defaultJobForm() : null,
   );
@@ -113,6 +155,7 @@ export function AutomationForm({
   const [errors, setErrors] = useState<JobFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{ field: JobFormField } | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -122,6 +165,12 @@ export function AutomationForm({
   }, []);
 
   useEffect(() => registerLeaveGuard(() => dirtyRef.current), []);
+
+  useLayoutEffect(() => {
+    if (focusRequest === null) return;
+    focusJobField(focusRequest.field, autonomousId);
+    setFocusRequest(null);
+  }, [autonomousId, focusRequest]);
 
   useEffect(() => {
     if (!form || !baselineRef.current) {
@@ -259,7 +308,7 @@ export function AutomationForm({
     setFormError(null);
     const first = firstJobFormError(nextErrors);
     if (first !== null) {
-      focusJobField(first);
+      setFocusRequest({ field: first });
       return;
     }
 
@@ -295,7 +344,7 @@ export function AutomationForm({
         setErrors(mapped.errors);
         setFormError(null);
         const mappedFirst = firstJobFormError(mapped.errors);
-        if (mappedFirst !== null) focusJobField(mappedFirst);
+        if (mappedFirst !== null) setFocusRequest({ field: mappedFirst });
       } else if (
         mapped.unmapped ||
         (caught instanceof ApiError && caught.code === "VALIDATION_ERROR")
@@ -569,6 +618,8 @@ export function AutomationForm({
                       appearance="v321"
                       className="mt-0.5"
                       checked={form.autonomousConfirmed}
+                      aria-invalid={errors.approval ? true : undefined}
+                      aria-describedby={errors.approval ? autonomousErrorId : undefined}
                       onChange={(event) =>
                         update({ autonomousConfirmed: event.target.checked }, ["approval"])
                       }
@@ -578,7 +629,9 @@ export function AutomationForm({
                       命令）。程序以本机账户权限运行，可访问项目外文件和网络。
                     </span>
                   </label>
-                  {errors.approval ? <FieldError message={errors.approval} /> : null}
+                  {errors.approval ? (
+                    <FieldError id={autonomousErrorId} message={errors.approval} />
+                  ) : null}
                 </div>
               ) : null}
             </>

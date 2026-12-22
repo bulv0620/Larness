@@ -137,6 +137,106 @@ function Harness() {
   );
 }
 
+interface MobileFormBox {
+  top: number;
+  bottom: number;
+}
+
+function mockMobileFormFocusLayout(
+  width: number,
+  height: number,
+  boxes: Record<string, MobileFormBox>,
+  barHeight = 69,
+) {
+  const scroller = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+  const actions = document.querySelector<HTMLElement>('[data-testid="automation-form-actions"]');
+  if (scroller === null || actions === null) {
+    throw new Error("management scroll/actions missing");
+  }
+  const barTop = height - barHeight;
+  let scrollTop = 0;
+  Object.defineProperty(scroller, "scrollTop", {
+    configurable: true,
+    get: () => scrollTop,
+    set: (value: number) => {
+      scrollTop = value;
+    },
+  });
+  const makeRect = (top: number, bottom: number): DOMRect =>
+    ({
+      x: 0,
+      y: top,
+      top,
+      left: 0,
+      right: width,
+      width,
+      bottom,
+      height: bottom - top,
+      toJSON: () => ({}),
+    }) as DOMRect;
+  const keyOf = (element: HTMLElement): string => {
+    if (element.getAttribute("role") === "alert") {
+      return `error:${(element.textContent ?? "").trim()}`;
+    }
+    if (element instanceof HTMLInputElement && element.type === "checkbox") return "checkbox";
+    return element.id;
+  };
+  const originalGetComputedStyle = window.getComputedStyle.bind(window);
+  const styleSpy = vi
+    .spyOn(window, "getComputedStyle")
+    .mockImplementation((element: Element, pseudo?: string | null) => {
+      const style = originalGetComputedStyle(element, pseudo ?? undefined);
+      if (element !== actions) return style;
+      return new Proxy(style, {
+        get(target, property, receiver) {
+          if (property === "position") return "fixed";
+          const value = Reflect.get(target, property, receiver);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    });
+  const originalRect = HTMLElement.prototype.getBoundingClientRect;
+  const rectSpy = vi
+    .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+    .mockImplementation(function patchedMobileRect(this: HTMLElement) {
+      if (this === scroller) return makeRect(0, height);
+      if (this === actions) return makeRect(barTop, height);
+      const box = boxes[keyOf(this)];
+      if (box !== undefined) return makeRect(box.top - scrollTop, box.bottom - scrollTop);
+      return originalRect.call(this);
+    });
+  return {
+    scroller,
+    barTop,
+    restore() {
+      rectSpy.mockRestore();
+      styleSpy.mockRestore();
+    },
+  };
+}
+
+function expectErrorAboveActionBar(
+  layout: { scroller: HTMLElement; barTop: number },
+  active: HTMLElement,
+  error: HTMLElement,
+): void {
+  expect(document.activeElement).toBe(active);
+  const activeRect = active.getBoundingClientRect();
+  const errorRect = error.getBoundingClientRect();
+  expect(layout.scroller.scrollTop).toBeGreaterThan(0);
+  expect(activeRect.top).toBeGreaterThanOrEqual(0);
+  expect(activeRect.bottom).toBeLessThanOrEqual(layout.barTop);
+  expect(errorRect.top).toBeGreaterThanOrEqual(0);
+  expect(errorRect.bottom).toBeLessThanOrEqual(layout.barTop);
+}
+
+async function findByAlert(text: string): Promise<HTMLElement> {
+  const node = await screen.findByText(text, { exact: true });
+  const alert = node.closest<HTMLElement>('[role="alert"]');
+  if (alert === null) throw new Error(`missing alert for ${text}`);
+  return alert;
+}
+
 function renderAt(initialEntry: string, width = 1440) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -589,6 +689,83 @@ it("validates interval bounds, timezone and script source inline with focus", as
   expect(screen.getByText("请填写 IANA 时区")).toBeVisible();
   expect(screen.getByText("请填写脚本源码")).toBeVisible();
   expect(createJob).not.toHaveBeenCalled();
+});
+
+it("scrolls lower-half script errors above the fixed mobile action bar at 390 and 320", async () => {
+  for (const [width, height] of [
+    [390, 844],
+    [320, 568],
+  ] as const) {
+    const view = renderAt("/?view=automation&mode=create", width);
+    fireEvent.change(await screen.findByLabelText("任务名称"), {
+      target: { value: "焦点验证" },
+    });
+    const source = screen.getByLabelText("脚本源码（Node ESM）");
+    fireEvent.change(source, { target: { value: "" } });
+    const layout = mockMobileFormFocusLayout(width, height, {
+      "auto-source": { top: height - 50, bottom: height + 110 },
+      "error:请填写脚本源码": { top: height + 116, bottom: height + 134 },
+    });
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "创建任务" }));
+      const error = await findByAlert("请填写脚本源码");
+      expect(source).toHaveAttribute("aria-invalid", "true");
+      expectErrorAboveActionBar(layout, source, error);
+    } finally {
+      layout.restore();
+      view.unmount();
+    }
+  }
+});
+
+it("scrolls Agent prompt and autonomous confirmation errors above the fixed mobile action bar", async () => {
+  const user = userEvent.setup();
+  const promptView = renderAt("/?view=automation&mode=create", 390);
+  fireEvent.change(await screen.findByLabelText("任务名称"), {
+    target: { value: "Agent 焦点" },
+  });
+  await user.click(screen.getByRole("button", { name: "类型" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "Agent" }));
+  const prompt = screen.getByLabelText("Agent 提示词");
+  const promptLayout = mockMobileFormFocusLayout(390, 844, {
+    "auto-prompt": { top: 800, bottom: 912 },
+    "error:请填写 Agent 提示词": { top: 918, bottom: 936 },
+  });
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "创建任务" }));
+    const error = await findByAlert("请填写 Agent 提示词");
+    expect(prompt).toHaveAttribute("aria-invalid", "true");
+    expectErrorAboveActionBar(promptLayout, prompt, error);
+  } finally {
+    promptLayout.restore();
+    promptView.unmount();
+  }
+
+  const approvalView = renderAt("/?view=automation&mode=create", 390);
+  fireEvent.change(await screen.findByLabelText("任务名称"), {
+    target: { value: "完全自主焦点" },
+  });
+  await user.click(screen.getByRole("button", { name: "类型" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "Agent" }));
+  fireEvent.change(screen.getByLabelText("Agent 提示词"), {
+    target: { value: "检查项目" },
+  });
+  await user.click(screen.getByRole("button", { name: "审批策略" }));
+  await user.click(screen.getByRole("menuitemradio", { name: "完全自主" }));
+  const checkbox = screen.getByRole("checkbox");
+  const approvalLayout = mockMobileFormFocusLayout(390, 844, {
+    checkbox: { top: 850, bottom: 868 },
+    "error:请先确认完全自主风险": { top: 874, bottom: 892 },
+  });
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "创建任务" }));
+    const error = await findByAlert("请先确认完全自主风险");
+    expect(checkbox).toHaveAttribute("aria-invalid", "true");
+    expectErrorAboveActionBar(approvalLayout, checkbox, error);
+  } finally {
+    approvalLayout.restore();
+    approvalView.unmount();
+  }
 });
 
 it("opens a task session in the workspace from an Agent job", async () => {

@@ -161,6 +161,59 @@ test("creates, validates, runs, reloads and deletes a script automation job", as
   }
 });
 
+test("scrolls mobile lower-field validation errors above the fixed form action bar", async ({
+  page,
+}) => {
+  await registerPasskey(page);
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/?view=automation&mode=create");
+    await expect(page.getByTestId("automation-form")).toBeVisible();
+    await page.getByLabel("任务名称").fill("移动焦点回归");
+    await page.getByLabel("脚本源码（Node ESM）").fill("");
+    await page.getByRole("button", { name: "创建任务", exact: true }).click();
+    await expect(page.getByText("请填写脚本源码", { exact: true })).toBeVisible();
+    const geometry = await page.evaluate(() => {
+      const active = document.activeElement;
+      const bar = document.querySelector('[data-testid="automation-form-actions"]');
+      const error = [...document.querySelectorAll('[role="alert"]')].find((element) =>
+        element.textContent?.includes("请填写脚本源码"),
+      );
+      if (
+        !(active instanceof HTMLElement) ||
+        !(bar instanceof HTMLElement) ||
+        !(error instanceof HTMLElement)
+      ) {
+        return null;
+      }
+      const activeRect = active.getBoundingClientRect();
+      const barRect = bar.getBoundingClientRect();
+      const errorRect = error.getBoundingClientRect();
+      return {
+        activeId: active.id,
+        ariaInvalid: active.getAttribute("aria-invalid"),
+        barTop: barRect.top,
+        activeTop: activeRect.top,
+        activeBottom: activeRect.bottom,
+        errorTop: errorRect.top,
+        errorBottom: errorRect.bottom,
+        viewportHeight: window.innerHeight,
+      };
+    });
+    if (geometry === null) throw new Error("mobile focus geometry missing");
+    expect(geometry.activeId).toBe("auto-source");
+    expect(geometry.ariaInvalid).toBe("true");
+    expect(geometry.activeTop).toBeGreaterThanOrEqual(0);
+    expect(geometry.activeBottom).toBeLessThanOrEqual(geometry.barTop);
+    expect(geometry.errorTop).toBeGreaterThanOrEqual(0);
+    expect(geometry.errorBottom).toBeLessThanOrEqual(geometry.barTop);
+    expect(geometry.errorBottom).toBeLessThanOrEqual(geometry.viewportHeight);
+  }
+});
+
 test("edits task A, preserves task B and reloads the latest data on forward navigation", async ({
   page,
 }) => {

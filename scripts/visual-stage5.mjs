@@ -64,6 +64,11 @@ const EXTRA_VIEWPORT_SIZES = {
   "900x900": { width: 900, height: 900 },
   "1131x900": { width: 1131, height: 900 },
   "1132x900": { width: 1132, height: 900 },
+  "844x390": { width: 844, height: 390 },
+  "390x420": { width: 390, height: 420 },
+  "320x320": { width: 320, height: 320 },
+  // 1440×900 at 200% browser zoom has an effective CSS viewport of 720×450.
+  "720x450": { width: 720, height: 450 },
 };
 const VIEWPORTS = {
   "320x568": { width: 320, height: 568 },
@@ -288,6 +293,7 @@ function makeState({
   expectDialog = null,
   expectTexts = [],
   keepScroll = false,
+  focusCheck = null,
   forbiddenTexts = ["sk-e2e", "raw lock details", "raw service error", "Invalid cron expression"],
 }) {
   const resolved = resolveTheme(theme);
@@ -311,6 +317,7 @@ function makeState({
     expectDialog,
     expectTexts,
     keepScroll,
+    focusCheck,
     forbiddenTexts,
   };
 }
@@ -558,6 +565,140 @@ function buildStates() {
         readyTexts: ["Cron 必须是 5 字段表达式"],
         expectTexts: ["任务名称"],
         interaction: "auto-invalid-cron",
+      }),
+    );
+  }
+
+  for (const [viewportName, suffix, label] of [
+    ["390x844", "create", "自动化 · 下半部字段错误聚焦（脚本源码）"],
+    ["320x568", "create", "自动化 · 下半部字段错误聚焦（窄屏）"],
+    ["320x320", "short", "自动化 · 下半部字段错误聚焦（短视口）"],
+    ["390x844", "edit", "自动化 · 编辑下半部字段错误聚焦（脚本源码）"],
+  ]) {
+    add(
+      makeState({
+        id: `state-auto-invalid-source-${suffix}-${viewportName}-light`,
+        label,
+        page: "automation-form",
+        url:
+          suffix === "edit"
+            ? "/?view=automation&task=job_visual_daily&mode=edit"
+            : "/?view=automation&mode=create",
+        viewportName,
+        theme: "light",
+        matrix: "states",
+        selector: '[data-testid="automation-form"]',
+        readyTexts: ["请填写脚本源码"],
+        interaction: suffix === "edit" ? "auto-invalid-source-edit" : "auto-invalid-source",
+        focusCheck: { errorText: "请填写脚本源码", fieldId: "auto-source", fieldType: null },
+        keepScroll: true,
+      }),
+    );
+  }
+  add(
+    makeState({
+      id: "state-auto-invalid-prompt-390x844-light",
+      label: "自动化 · Agent 提示词错误聚焦",
+      page: "automation-form",
+      url: "/?view=automation&mode=create",
+      viewportName: "390x844",
+      theme: "light",
+      matrix: "states",
+      selector: '[data-testid="automation-form"]',
+      readyTexts: ["请填写 Agent 提示词"],
+      interaction: "auto-invalid-prompt",
+      focusCheck: { errorText: "请填写 Agent 提示词", fieldId: "auto-prompt", fieldType: null },
+      keepScroll: true,
+    }),
+  );
+  add(
+    makeState({
+      id: "state-auto-invalid-approval-390x844-light",
+      label: "自动化 · 完全自主确认错误聚焦",
+      page: "automation-form",
+      url: "/?view=automation&mode=create",
+      viewportName: "390x844",
+      theme: "light",
+      matrix: "states",
+      selector: '[data-testid="automation-form"]',
+      readyTexts: ["请先确认完全自主风险"],
+      interaction: "auto-invalid-approval",
+      focusCheck: {
+        errorText: "请先确认完全自主风险",
+        fieldId: null,
+        fieldType: "checkbox",
+      },
+      keepScroll: true,
+    }),
+  );
+
+  for (const [id, label, page, url, viewportName, selector, readyTexts] of [
+    [
+      "state-auto-create-844x390-light",
+      "自动化 · 新建任务（横屏 844×390）",
+      "automation-form",
+      "/?view=automation&mode=create",
+      "844x390",
+      '[data-testid="automation-form"]',
+      ["新建任务", "任务名称"],
+    ],
+    [
+      "ops-list-844x390-light",
+      "运维 · 列表（横屏 844×390）",
+      "ops-list",
+      "/?view=ops",
+      "844x390",
+      '[data-testid="ops-workspace"]',
+      ["运维", "api", "web"],
+    ],
+    [
+      "state-auto-create-390x420-light",
+      "自动化 · 新建任务（短视口 390×420）",
+      "automation-form",
+      "/?view=automation&mode=create",
+      "390x420",
+      '[data-testid="automation-form"]',
+      ["新建任务", "任务名称"],
+    ],
+    [
+      "ops-list-390x420-light",
+      "运维 · 列表（短视口 390×420）",
+      "ops-list",
+      "/?view=ops",
+      "390x420",
+      '[data-testid="ops-workspace"]',
+      ["运维", "api"],
+    ],
+    [
+      "state-auto-create-720x450-light",
+      "自动化 · 新建任务（200% 缩放等效 720×450）",
+      "automation-form",
+      "/?view=automation&mode=create",
+      "720x450",
+      '[data-testid="automation-form"]',
+      ["新建任务", "任务名称"],
+    ],
+    [
+      "ops-list-720x450-light",
+      "运维 · 列表（200% 缩放等效 720×450）",
+      "ops-list",
+      "/?view=ops",
+      "720x450",
+      '[data-testid="ops-workspace"]',
+      ["运维", "api"],
+    ],
+  ]) {
+    add(
+      makeState({
+        id,
+        label,
+        page,
+        url,
+        viewportName,
+        theme: "light",
+        matrix: "responsive",
+        selector,
+        readyTexts,
       }),
     );
   }
@@ -1308,6 +1449,42 @@ async function runInteraction(page, state) {
     await page.getByText("Cron 必须是 5 字段表达式").waitFor({ state: "visible" });
     return;
   }
+  if (name === "auto-invalid-source") {
+    await page.locator("#auto-name").fill("焦点验证");
+    await page.locator("#auto-source").fill("");
+    await page.getByRole("button", { name: "创建任务", exact: true }).click();
+    await page.getByText("请填写脚本源码", { exact: true }).waitFor({ state: "visible" });
+    return;
+  }
+  if (name === "auto-invalid-source-edit") {
+    await page.locator("#auto-name").waitFor({ state: "visible" });
+    await page.waitForFunction(
+      () => document.querySelector("#auto-name")?.value === "每日依赖健康检查",
+    );
+    await page.locator("#auto-source").fill("");
+    await page.getByRole("button", { name: "保存更改", exact: true }).click();
+    await page.getByText("请填写脚本源码", { exact: true }).waitFor({ state: "visible" });
+    return;
+  }
+  if (name === "auto-invalid-prompt") {
+    await page.locator("#auto-name").fill("Agent 焦点验证");
+    await page.getByRole("button", { name: "类型", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Agent", exact: true }).click();
+    await page.getByRole("button", { name: "创建任务", exact: true }).click();
+    await page.getByText("请填写 Agent 提示词", { exact: true }).waitFor({ state: "visible" });
+    return;
+  }
+  if (name === "auto-invalid-approval") {
+    await page.locator("#auto-name").fill("完全自主焦点验证");
+    await page.getByRole("button", { name: "类型", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "Agent", exact: true }).click();
+    await page.locator("#auto-prompt").fill("检查项目状态");
+    await page.getByRole("button", { name: "审批策略", exact: true }).click();
+    await page.getByRole("menuitemradio", { name: "完全自主", exact: true }).click();
+    await page.getByRole("button", { name: "创建任务", exact: true }).click();
+    await page.getByText("请先确认完全自主风险", { exact: true }).waitFor({ state: "visible" });
+    return;
+  }
   if (name === "auto-delete-confirm") {
     await page.getByRole("button", { name: /每日依赖健康检查/ }).first().click();
     await page.locator('[data-testid="automation-detail"]').waitFor({ state: "visible" });
@@ -1439,7 +1616,7 @@ async function waitForReady(page, state) {
 }
 
 async function collectGeometry(page, state) {
-  return page.evaluate(() => {
+  return page.evaluate((focusSpec) => {
     const rectOf = (element) => {
       if (!(element instanceof Element)) return null;
       const rect = element.getBoundingClientRect();
@@ -1526,6 +1703,46 @@ async function collectGeometry(page, state) {
     const automationWorkspace = document.querySelector('[data-testid="automation-workspace"]');
     const opsWorkspace = document.querySelector('[data-testid="ops-workspace"]');
     const scroller = document.querySelector('[data-testid="manage-scroll"]');
+    let focusCheckResult = null;
+    if (focusSpec !== null) {
+      const active = document.activeElement;
+      const activeElement = active instanceof HTMLElement ? active : null;
+      const barRect = formActions?.getBoundingClientRect() ?? null;
+      const alerts = Array.from(document.querySelectorAll('[role="alert"], p')).filter(
+        (element) => element instanceof HTMLElement,
+      );
+      const errorElement =
+        alerts.find((element) => {
+          const text = (element.textContent ?? "").trim();
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && text === focusSpec.errorText;
+        }) ??
+        alerts.find((element) => {
+          const text = (element.textContent ?? "").trim();
+          const rect = element.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0 && text.includes(focusSpec.errorText);
+        }) ??
+        null;
+      focusCheckResult = {
+        errorText: focusSpec.errorText,
+        active:
+          activeElement === null
+            ? null
+            : {
+                tag: activeElement.tagName.toLowerCase(),
+                type:
+                  activeElement instanceof HTMLInputElement ? activeElement.type : null,
+                id: activeElement.id,
+                ariaInvalid: activeElement.getAttribute("aria-invalid"),
+                rect: rectOf(activeElement),
+              },
+        barTop:
+          barRect === null ? null : Math.round(barRect.top * 10) / 10,
+        errorRect: rectOf(errorElement),
+        viewportHeight: window.innerHeight,
+        scrollTop: scroller instanceof HTMLElement ? scroller.scrollTop : null,
+      };
+    }
     let formBottomClearance = null;
     if (
       form !== null &&
@@ -1602,6 +1819,7 @@ async function collectGeometry(page, state) {
               buttons: Array.from(formActions.querySelectorAll("button")).map(rectOf),
               clearanceAtBottom: formBottomClearance,
             },
+      focusCheck: focusCheckResult,
       pm2Command: pm2Command === null ? null : { rect: rectOf(pm2Command) },
       opsListColumn: opsListColumn === null ? null : { rect: rectOf(opsListColumn) },
       compactBack: compactBack === null ? null : { rect: rectOf(compactBack) },
@@ -1615,7 +1833,7 @@ async function collectGeometry(page, state) {
         background: getComputedStyle(document.body).backgroundColor,
       },
     };
-  });
+  }, state.focusCheck);
 }
 
 function near(value, expected, tolerance, label, issues) {
@@ -1820,6 +2038,63 @@ function validateGeometry(state, geometry) {
       issues.push(
         `mobile form lacks reserved bottom space for action bar: ${geometry.form.card.style?.paddingBottom}`,
       );
+    }
+  }
+  if (state.focusCheck !== null) {
+    const check = geometry.focusCheck;
+    if (check === null || check === undefined) {
+      issues.push("focus visibility check missing");
+    } else {
+      const active = check.active;
+      if (active === null || active.tag === "body" || active.tag === "html") {
+        issues.push("focus visibility: no active field");
+      } else {
+        if (state.focusCheck.fieldId !== null && active.id !== state.focusCheck.fieldId) {
+          issues.push(
+            `focus visibility: expected active #${state.focusCheck.fieldId}, got #${active.id}`,
+          );
+        }
+        if (state.focusCheck.fieldType !== null && active.type !== state.focusCheck.fieldType) {
+          issues.push(
+            `focus visibility: expected active type ${state.focusCheck.fieldType}, got ${active.type}`,
+          );
+        }
+        if (active.ariaInvalid !== "true") {
+          issues.push("focus visibility: active field lacks aria-invalid");
+        }
+        if (check.barTop === null) {
+          issues.push("focus visibility: action bar missing");
+        }
+        if (active.rect === null || active.rect.height <= 0) {
+          issues.push("focus visibility: active field has no layout box");
+        } else {
+          if (active.rect.y < -0.5) {
+            issues.push(`focus visibility: active field above viewport (${active.rect.y})`);
+          }
+          if (check.barTop !== null && active.rect.bottom > check.barTop + 0.5) {
+            issues.push(
+              `focus visibility: active field obscured by action bar (${active.rect.bottom} > ${check.barTop})`,
+            );
+          }
+        }
+      }
+      if (check.errorRect === null || check.errorRect.height <= 0) {
+        issues.push(`focus visibility: error text missing: ${state.focusCheck.errorText}`);
+      } else {
+        if (check.errorRect.y < -0.5) {
+          issues.push(`focus visibility: error text above viewport (${check.errorRect.y})`);
+        }
+        if (check.errorRect.bottom > check.viewportHeight + 0.5) {
+          issues.push(
+            `focus visibility: error text below viewport (${check.errorRect.bottom} > ${check.viewportHeight})`,
+          );
+        }
+        if (check.barTop !== null && check.errorRect.bottom > check.barTop + 0.5) {
+          issues.push(
+            `focus visibility: error text obscured by action bar (${check.errorRect.bottom} > ${check.barTop})`,
+          );
+        }
+      }
     }
   }
   if (state.page === "ops-logs" && geometry.pm2Command !== null) {
