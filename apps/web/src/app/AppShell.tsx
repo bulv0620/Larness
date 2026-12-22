@@ -24,6 +24,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useNewSession } from "@/lib/useNewSession";
 import { activeWorkspaceScope } from "@/lib/workspaceScope";
 import { useNormalizedAppRoute } from "@/navigation/useAppNavigation";
+import { useOverlayHistory } from "@/navigation/useOverlayHistory";
 import { useNavigationStore } from "@/stores/navigationStore";
 import {
   clampConversationWidth,
@@ -74,6 +75,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
   const setNarrowView = useResourceWorkspaceStore((state) => state.setNarrowView);
   const mobileWorkspaceOpen = useResourceWorkspaceStore((state) => state.mobileWorkspaceOpen);
   const closeMobileWorkspace = useResourceWorkspaceStore((state) => state.closeMobileWorkspace);
+  const dismissMobileWorkspace = useOverlayHistory(mobileWorkspaceOpen, closeMobileWorkspace);
   const centeredWorkspaceOpen = useResourceWorkspaceStore((state) => state.centeredWorkspaceOpen);
   const setCenteredWorkspaceOpen = useResourceWorkspaceStore(
     (state) => state.setCenteredWorkspaceOpen,
@@ -103,6 +105,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
     : singlePage
       ? narrowView === "workspace"
       : workspaceExpanded || !effectiveWorkspaceCollapsed;
+  const resourceActive = resourceVisible && !inManagement;
   const conversationVisible = isMobile
     ? !mobileWorkspaceOpen
     : singlePage
@@ -205,7 +208,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
         }
         if (isMobile && mobileWorkspaceOpen) {
           event.preventDefault();
-          closeMobileWorkspace();
+          dismissMobileWorkspace();
         }
       }
     };
@@ -213,7 +216,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
-    closeMobileWorkspace,
+    dismissMobileWorkspace,
     isMobile,
     mobileWorkspaceOpen,
     narrowView,
@@ -254,7 +257,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
               ref={panelRef}
               className="ws321-panel res321-shell-panel"
               data-resource-layout={layout}
-              data-resource-mode={resourceVisible ? "workspace" : "conversation"}
+              data-resource-mode={resourceActive ? "workspace" : "conversation"}
             >
               <div
                 className="ws321-conv-pane"
@@ -279,8 +282,9 @@ function WorkspacePresentation({ version }: { version?: string }) {
               ) : null}
               <ResourceWorkspace
                 layout={layout}
-                visible={resourceVisible}
+                visible={resourceActive}
                 onQuickOpen={openQuickSearch}
+                onDismissMobile={dismissMobileWorkspace}
               />
               {!USE_MOCKS ? (
                 <QuickOpenFiles

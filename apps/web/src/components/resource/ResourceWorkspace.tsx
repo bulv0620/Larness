@@ -1,6 +1,7 @@
 import { BottomSheet, cn, IconButton } from "@larness/ui";
 import { ChevronLeft, FileCode2, FolderTree, Layers, Maximize2, Minimize2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useFileDraftStore } from "@/features/files/drafts";
 import { useGitPresence } from "@/features/git/useGitPresence";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
@@ -28,10 +29,13 @@ export function ResourceWorkspace({
   layout,
   visible = true,
   onQuickOpen,
+  onDismissMobile,
 }: {
   layout: ResourceWorkspaceLayout;
   visible?: boolean;
   onQuickOpen?: () => void;
+  /** Overlay-history dismiss owned by AppShell; falls back to the store action in isolated tests. */
+  onDismissMobile?: () => void;
 }) {
   const snapshot = useSnapshot();
   const { data } = snapshot;
@@ -47,6 +51,7 @@ export function ResourceWorkspace({
   const revealTab = useResourceWorkspaceStore((state) => state.revealTab);
   const openMobileWorkspace = useResourceWorkspaceStore((state) => state.openMobileWorkspace);
   const closeMobileWorkspace = useResourceWorkspaceStore((state) => state.closeMobileWorkspace);
+  const dismissMobile = onDismissMobile ?? closeMobileWorkspace;
   const setNarrowView = useResourceWorkspaceStore((state) => state.setNarrowView);
   const setFileView = useResourceWorkspaceStore((state) => state.setFileView);
   const setGitView = useResourceWorkspaceStore((state) => state.setGitView);
@@ -66,7 +71,6 @@ export function ResourceWorkspace({
   layoutRef.current = layout;
   const initializedTab = useRef(false);
 
-  const dismissMobile = useOverlayHistory(mobileWorkspaceOpen, closeMobileWorkspace);
   const dismissSheet = useOverlayHistory(sheetOpen, () => setSheetOpen(false));
 
   // Initialize once from the legacy active window, then keep the resolved tab.
@@ -221,7 +225,15 @@ export function ResourceWorkspace({
             fileWindow.tabs.find((tab) => tab.id === fileWindow.activeTabId)?.id ??
             fileWindow.tabs[0]?.id;
           if (!activeTabId) return;
-          useWindowStore.getState().closeTab(fileWindow.id, activeTabId);
+          const tab = fileWindow.tabs.find((item) => item.id === activeTabId);
+          if (!tab) return;
+          if (tab.file && useFileDraftStore.getState().drafts[tab.resourceId]) {
+            useFileDraftStore.setState({
+              closeRequest: { windowId: fileWindow.id, tabId: tab.id },
+            });
+          } else {
+            useWindowStore.getState().closeTab(fileWindow.id, tab.id);
+          }
         }}
       >
         <span aria-hidden="true">×</span>
@@ -294,7 +306,7 @@ export function ResourceWorkspace({
           <div className="res321-body">
             <ResourcePanel
               tab="files"
-              active={resolvedTab === "files"}
+              active={visible && resolvedTab === "files"}
               hidden={resolvedTab !== "files"}
             >
               <ResourceFilesPanel
@@ -304,7 +316,11 @@ export function ResourceWorkspace({
                 visible={visible && resolvedTab === "files"}
               />
             </ResourcePanel>
-            <ResourcePanel tab="git" active={resolvedTab === "git"} hidden={resolvedTab !== "git"}>
+            <ResourcePanel
+              tab="git"
+              active={visible && resolvedTab === "git"}
+              hidden={resolvedTab !== "git"}
+            >
               <ResourceGitPanel
                 layout={layout}
                 active={visible && resolvedTab === "git"}
@@ -313,7 +329,7 @@ export function ResourceWorkspace({
             </ResourcePanel>
             <ResourcePanel
               tab="terminal"
-              active={resolvedTab === "terminal"}
+              active={visible && resolvedTab === "terminal"}
               hidden={resolvedTab !== "terminal"}
             >
               <ResourceTerminalPanel
@@ -323,7 +339,7 @@ export function ResourceWorkspace({
             </ResourcePanel>
             <ResourcePanel
               tab="preview"
-              active={resolvedTab === "preview"}
+              active={visible && resolvedTab === "preview"}
               hidden={resolvedTab !== "preview"}
             >
               <ResourcePreviewPanel
@@ -334,7 +350,7 @@ export function ResourceWorkspace({
             </ResourcePanel>
             <ResourcePanel
               tab="services"
-              active={resolvedTab === "services"}
+              active={visible && resolvedTab === "services"}
               hidden={resolvedTab !== "services"}
             >
               <ResourceServicesPanel
@@ -372,7 +388,7 @@ export function ResourceWorkspace({
           <div className="res321-body res321-mobile-body">
             <ResourcePanel
               tab="files"
-              active={resolvedTab === "files"}
+              active={visible && resolvedTab === "files"}
               hidden={resolvedTab !== "files"}
             >
               <ResourceFilesPanel
@@ -382,7 +398,11 @@ export function ResourceWorkspace({
                 visible={visible && resolvedTab === "files"}
               />
             </ResourcePanel>
-            <ResourcePanel tab="git" active={resolvedTab === "git"} hidden={resolvedTab !== "git"}>
+            <ResourcePanel
+              tab="git"
+              active={visible && resolvedTab === "git"}
+              hidden={resolvedTab !== "git"}
+            >
               <ResourceGitPanel
                 layout="mobile"
                 active={visible && resolvedTab === "git"}
@@ -391,7 +411,7 @@ export function ResourceWorkspace({
             </ResourcePanel>
             <ResourcePanel
               tab="terminal"
-              active={resolvedTab === "terminal"}
+              active={visible && resolvedTab === "terminal"}
               hidden={resolvedTab !== "terminal"}
             >
               <ResourceTerminalPanel
@@ -401,7 +421,7 @@ export function ResourceWorkspace({
             </ResourcePanel>
             <ResourcePanel
               tab="preview"
-              active={resolvedTab === "preview"}
+              active={visible && resolvedTab === "preview"}
               hidden={resolvedTab !== "preview"}
             >
               <ResourcePreviewPanel
@@ -412,7 +432,7 @@ export function ResourceWorkspace({
             </ResourcePanel>
             <ResourcePanel
               tab="services"
-              active={resolvedTab === "services"}
+              active={visible && resolvedTab === "services"}
               hidden={resolvedTab !== "services"}
             >
               <ResourceServicesPanel

@@ -278,6 +278,41 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     await page.getByRole("button", { name: "保存文件", exact: true }).click();
     await expect.poll(() => readFileSync(note, "utf8")).toBe("phase 4 saved\n");
 
+    // Closing the active dirty file through the workspace header uses the
+    // existing save/discard/cancel confirmation and keeps it on save failure.
+    await replaceEditor(page, "phase 4 dirty draft\n");
+    const closeCurrent = restored.getByRole("button", { name: "关闭当前文件" });
+    await closeCurrent.click();
+    const unsaved = page.getByRole("dialog", { name: "未保存的文件" });
+    await expect(unsaved).toBeVisible();
+    await unsaved.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(unsaved).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /^note\.txt/ })).toBeVisible();
+    await expect(page.locator(".view-lines").first()).toContainText("phase 4 dirty draft");
+
+    await page.route("**/api/files", async (route) => {
+      if (route.request().method() !== "PUT") {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 503,
+        json: { error: { code: "INTERNAL", message: "raw save failure" } },
+      });
+    });
+    await closeCurrent.click();
+    const unsavedRetry = page.getByRole("dialog", { name: "未保存的文件" });
+    await unsavedRetry.getByRole("button", { name: "保存并关闭", exact: true }).click();
+    await expect(unsavedRetry.getByRole("alert")).toContainText("本地草稿已保留");
+    await expect(unsavedRetry).toBeVisible();
+    await expect(page.locator('[role="tab"]').filter({ hasText: "note.txt" })).toHaveCount(1);
+    expect(await page.locator("body").textContent()).not.toContain("raw save failure");
+    await page.unroute("**/api/files");
+    await unsavedRetry.getByRole("button", { name: "保存并关闭", exact: true }).click();
+    await expect(unsavedRetry).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: /^note\.txt/ })).toHaveCount(0);
+    await expect.poll(() => readFileSync(note, "utf8")).toBe("phase 4 dirty draft\n");
+
     // Transfer sub-view stays inside the files panel instead of a floating window.
     await restored.getByRole("button", { name: "打开文件 note.txt", exact: true }).click({
       button: "right",
@@ -311,14 +346,17 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
 
 test("phase 4 real services and isolated preview keep lifecycle boundaries", async ({ page }) => {
   const root = mkdtempSync(path.join(tmpdir(), "larness-phase4-services-"));
+  const rootB = mkdtempSync(path.join(tmpdir(), "larness-phase4-services-b-"));
   const servePort = await freePort();
   const holdPort = await freePort();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const resolveRequests: string[] = [];
+  let processRequests = 0;
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname === "/api/previews/resolve")
-      resolveRequests.push(request.method());
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/previews/resolve") resolveRequests.push(request.method());
+    if (pathname === "/api/processes" || pathname.startsWith("/api/processes/")) processRequests++;
   });
   let bootstrapRequest: { method: string; url: string; body: string | null } | null = null;
   page.context().on("request", (request) => {
@@ -468,6 +506,23 @@ test("phase 4 real services and isolated preview keep lifecycle boundaries", asy
     await expect(frame.getByRole("heading", { name: "Preview Fixture" })).toBeVisible();
     expect(resolveRequests.length).toBe(signedCount);
 
+    // Settings hides the workspace root: preview clears the hidden ticket input
+    // without re-resolving, and process/output polling stops until return.
+    await page.getByRole("button", { name: "设置", exact: true }).click({ force: true });
+    await expect(page.getByTestId("manage-shell")).toBeVisible();
+    await expect(previewPanel).toBeHidden();
+    await expect(previewPanel.locator('input[name="ticket"]')).toHaveValue("");
+    expect(resolveRequests.length).toBe(signedCount);
+    await page.waitForTimeout(150);
+    const hiddenProcessRequests = processRequests;
+    await page.waitForTimeout(2300);
+    expect(processRequests).toBe(hiddenProcessRequests);
+    await page.getByTestId("manage-side").getByRole("button", { name: "返回工作空间" }).click();
+    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await expect(frame.getByRole("heading", { name: "Preview Fixture" })).toBeVisible();
+    await expect(previewPanel.locator('input[name="ticket"]')).toHaveValue(ticket);
+    expect(resolveRequests.length).toBe(signedCount);
+
     await previewPanel.getByRole("button", { name: "关闭 预览 web-fixture", exact: true }).click();
     const workerTabClose = previewPanel.getByRole("button", {
       name: "关闭 预览 worker-fixture",
@@ -481,6 +536,19 @@ test("phase 4 real services and isolated preview keep lifecycle boundaries", asy
     const servicePane = detailPanel.getByTestId("resource-panel-services");
     await servicePane.getByRole("button", { name: /web-fixture/ }).click();
     await expect(servicePane.getByRole("log", { name: "服务输出" })).toContainText("SERVICE_READY");
+
+    // Service detail list/log polling also pauses while settings hide the workspace.
+    await page.getByRole("button", { name: "设置", exact: true }).click({ force: true });
+    await expect(page.getByTestId("manage-shell")).toBeVisible();
+    await expect(servicePane).toBeHidden();
+    await page.waitForTimeout(150);
+    const hiddenDetailRequests = processRequests;
+    await page.waitForTimeout(2300);
+    expect(processRequests).toBe(hiddenDetailRequests);
+    await page.getByTestId("manage-side").getByRole("button", { name: "返回工作空间" }).click();
+    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await expect(servicePane.getByRole("log", { name: "服务输出" })).toContainText("SERVICE_READY");
+
     await page.route("**/api/processes/*/stop", (route) =>
       route.fulfill({
         status: 503,
@@ -502,10 +570,27 @@ test("phase 4 real services and isolated preview keep lifecycle boundaries", asy
         return current.find((row) => row.id === webProcess.id)?.status ?? "STOPPED";
       })
       .not.toBe("RUNNING");
+
+    // Switching to project B never shows project A's selected process, logs or
+    // preview targets (worker-fixture is still running in project A).
+    await addProject(page, rootB);
+    const nameB = path.basename(rootB);
+    await page.getByRole("button", { name: `在 ${nameB} 中新建会话` }).click();
+    const resourcesB = await showResourceWorkspace(page);
+    const servicesB = resourcesB.getByTestId("resource-panel-services");
+    await expect(servicesB.getByText("当前项目暂无后台服务", { exact: true })).toBeVisible();
+    await expect(servicesB.getByText("web-fixture")).toHaveCount(0);
+    await expect(servicesB.getByRole("log")).toHaveCount(0);
+    await selectResourceTab(page, "预览");
+    const previewB = resourcesB.getByTestId("resource-panel-preview");
+    await expect(previewB.getByText("暂无已登记的服务", { exact: true })).toBeVisible();
+    await expect(previewB.getByRole("button", { name: /预览 worker-fixture/ })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await cleanupProject(page, root);
+    await cleanupProject(page, rootB);
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    rmSync(rootB, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -539,6 +624,19 @@ test("phase 4 mobile workspace round-trips drafts, files, terminal keys and open
     const mobileTabs = aside.getByRole("navigation", { name: "工作空间资源" });
     await expect(mobileTabs.getByRole("tab")).toHaveCount(4);
     await expect(mobileTabs.getByRole("tab", { name: "Git" })).toHaveCount(0);
+
+    // Escape closes the mobile workspace through overlay history, so the first
+    // system/browser back is not consumed by a stale guard entry.
+    await page.keyboard.press("Escape");
+    await expect(aside).toBeHidden();
+    await expect
+      .poll(() => page.evaluate(() => Boolean(window.history.state?.usr?.__larnessOverlay)))
+      .toBe(false);
+    await page.getByRole("button", { name: "工作空间", exact: true }).click();
+    await expect(aside).toBeVisible();
+    await expect
+      .poll(() => page.evaluate(() => Boolean(window.history.state?.usr?.__larnessOverlay)))
+      .toBe(true);
     const backBox = await aside.getByRole("button", { name: "返回对话" }).boundingBox();
     expect(backBox?.height ?? 0).toBeGreaterThanOrEqual(44);
 

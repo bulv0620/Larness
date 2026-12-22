@@ -2,6 +2,8 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useNavigationStore } from "@/stores/navigationStore";
+import { useResourceWorkspaceStore } from "@/stores/resourceWorkspaceStore";
+import { useWindowStore } from "@/stores/windowStore";
 import {
   authBootstrapData,
   defaultFetchHandler,
@@ -65,5 +67,121 @@ describe("workspace continuity across settings navigation", () => {
     expect(screen.getByTestId("workspace-home")).toBeVisible();
     expect(screen.getByLabelText("对话输入")).toBe(input);
     expect(MockWebSocket.instances).toHaveLength(socketCount);
+  });
+  it("deactivates the resource workspace and its panels while settings are open", async () => {
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(authBootstrapData({ authenticated: true }));
+      }
+      if (path === "/api/auth/session") return jsonResponse(sessionData());
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    useResourceWorkspaceStore.setState({
+      activeTab: "terminal",
+      initialized: true,
+    });
+    useWindowStore.getState().open({
+      kind: "terminal",
+      resourceId: "terminal:empty",
+      title: "终端",
+      projectId: "prj_fixture",
+      source: "project",
+    });
+    const user = userEvent.setup();
+    renderAppShellFixture("/");
+    await screen.findByTestId("workspace-home");
+    const region = screen.getByLabelText("项目资源");
+    expect(region).toHaveAttribute("data-resource-visible", "true");
+    const terminalPanel = screen.getByTestId("resource-panel-terminal");
+    expect(terminalPanel).toHaveAttribute("data-resource-active", "true");
+    expect(terminalPanel.querySelector(".res321-terminal-panel")).toHaveAttribute(
+      "data-visible",
+      "true",
+    );
+
+    await user.click(screen.getByRole("button", { name: "设置" }));
+    await screen.findByTestId("manage-shell");
+    expect(region).toHaveAttribute("data-resource-visible", "false");
+    expect(region).toHaveAttribute("hidden");
+    expect(terminalPanel).toHaveAttribute("data-resource-active", "false");
+    expect(terminalPanel.querySelector(".res321-terminal-panel")).toHaveAttribute(
+      "data-visible",
+      "false",
+    );
+
+    await user.click(screen.getByRole("button", { name: "返回工作空间" }));
+    await waitFor(() => expect(screen.queryByTestId("manage-shell")).toBeNull());
+    expect(region).toHaveAttribute("data-resource-visible", "true");
+    expect(terminalPanel).toHaveAttribute("data-resource-active", "true");
+    expect(terminalPanel.querySelector(".res321-terminal-panel")).toHaveAttribute(
+      "data-visible",
+      "true",
+    );
+  });
+
+  it("clears the hidden preview ticket input while settings are open without re-resolving", async () => {
+    const submit = vi
+      .spyOn(HTMLFormElement.prototype, "submit")
+      .mockImplementation(() => undefined);
+    let resolves = 0;
+    setFetchHandler((path, init, url) => {
+      if (path === "/api/bootstrap") {
+        return jsonResponse(authBootstrapData({ authenticated: true }));
+      }
+      if (path === "/api/auth/session") return jsonResponse(sessionData());
+      if (path === "/api/previews/resolve") {
+        resolves += 1;
+        return jsonResponse({
+          origin: "http://preview-fixture.localhost:3740",
+          bootstrapUrl: "http://preview-fixture.localhost:3740/__bootstrap",
+          ticket: "ticket-settings-hidden",
+          expiresAt: Date.now() + 30_000,
+          mode: "embedded",
+        });
+      }
+      return defaultFetchHandler(path, init, url);
+    });
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "ses_fixture" });
+    useResourceWorkspaceStore.setState({
+      activeTab: "preview",
+      initialized: true,
+      previewView: "browser",
+    });
+    useWindowStore.getState().open({
+      kind: "browser",
+      resourceId: "browser:svc_fixture:/",
+      title: "预览 web",
+      projectId: "prj_fixture",
+      source: "project",
+      browser: { serviceId: "svc_fixture", path: "/", targetKind: "process" },
+    });
+    const user = userEvent.setup();
+    renderAppShellFixture("/");
+    await screen.findByTestId("workspace-home");
+    const ticketInput = () =>
+      document.querySelector<HTMLInputElement>('input[name="ticket"]')?.value ?? null;
+    await waitFor(() => expect(ticketInput()).toBe("ticket-settings-hidden"));
+    expect(resolves).toBe(1);
+
+    await user.click(screen.getByRole("button", { name: "设置" }));
+    await screen.findByTestId("manage-shell");
+    expect(screen.getByLabelText("项目资源")).toHaveAttribute("data-resource-visible", "false");
+    expect(screen.getByTestId("resource-panel-preview")).toHaveAttribute(
+      "data-resource-active",
+      "false",
+    );
+    expect(document.querySelector(".res321-preview-browser")).toHaveAttribute(
+      "data-preview-visible",
+      "false",
+    );
+    expect(ticketInput()).toBe("");
+    expect(resolves).toBe(1);
+
+    await user.click(screen.getByRole("button", { name: "返回工作空间" }));
+    await waitFor(() => expect(screen.queryByTestId("manage-shell")).toBeNull());
+    expect(ticketInput()).toBe("ticket-settings-hidden");
+    expect(resolves).toBe(1);
+    submit.mockRestore();
   });
 });

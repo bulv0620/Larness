@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -227,5 +227,38 @@ describe("ResourceServicesPanel", () => {
     expect(await screen.findByText("web")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /web/ }));
     await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("ready"));
+  });
+  it("resets process detail when switching projects", async () => {
+    const processB = processRow({
+      id: p2,
+      projectId: "prj_b",
+      sessionId: "ses_b",
+      name: "api",
+      port: 8080,
+      pid: 9876,
+      cwd: "/tmp/project-b",
+    });
+    vi.mocked(listProcesses).mockImplementation(async (projectId) =>
+      projectId === "prj_b" ? [processB] : [processRow()],
+    );
+    vi.mocked(readProcess).mockImplementation(async (id) => (id === p2 ? processB : processRow()));
+    vi.mocked(readProcessOutput).mockResolvedValue({
+      chunks: [{ cursor: 1, data: "ready\n", channel: "stdout", timestamp: 1 }],
+      nextCursor: 1,
+      oldestCursor: 1,
+      truncated: false,
+      resyncRequired: false,
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ResourceServicesPanel layout="split" active />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /web/ }));
+    await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("ready"));
+    act(() => useNavigationStore.setState({ projectId: "prj_b", sessionId: "ses_b" }));
+    expect(await screen.findByRole("button", { name: /api/ })).toBeVisible();
+    expect(screen.queryByText("web")).toBeNull();
+    expect(screen.queryByRole("log")).toBeNull();
   });
 });

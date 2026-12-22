@@ -48,15 +48,25 @@ const tab = {
   originType: "project" as const,
 };
 
-function renderWindow() {
+function renderWindow(overrides: Partial<typeof tab> = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
-      <ServiceWindow tab={tab} />
+      <ServiceWindow tab={{ ...tab, ...overrides }} />
     </QueryClientProvider>,
   );
+  return {
+    ...view,
+    rerenderTab(next: Partial<typeof tab>) {
+      view.rerender(
+        <QueryClientProvider client={client}>
+          <ServiceWindow tab={{ ...tab, ...next }} />
+        </QueryClientProvider>,
+      );
+    },
+  };
 }
 
 beforeEach(() => {
@@ -145,6 +155,55 @@ it("does not poll while the services workspace is inactive", async () => {
     </Provider>,
   );
   expect(listProcesses).not.toHaveBeenCalled();
+});
+
+it("resets the selected detail and log state when the project changes", async () => {
+  const processB = {
+    ...process,
+    id: "prc_00000000-0000-4000-8000-000000000002",
+    projectId: "prj_2",
+    name: "api",
+    port: 8080,
+    pid: 9876,
+    cwd: "/tmp/project-b",
+  };
+  vi.mocked(listProcesses).mockImplementation(async (projectId) =>
+    projectId === "prj_2" ? [processB] : [process],
+  );
+  vi.mocked(readProcess).mockImplementation(async (id) =>
+    id === processB.id ? processB : process,
+  );
+  vi.mocked(readProcessOutput).mockImplementation(async (id) => ({
+    chunks: [
+      {
+        cursor: 1,
+        data: id === processB.id ? "api-ready\n" : "ready\n",
+        channel: "stdout",
+        timestamp: 1,
+      },
+    ],
+    nextCursor: 1,
+    oldestCursor: 1,
+    truncated: false,
+    resyncRequired: false,
+  }));
+  const view = renderWindow();
+  fireEvent.click(await screen.findByRole("button", { name: /web/ }));
+  await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("ready"));
+  expect(readProcessOutput).toHaveBeenCalledWith(processId, 0, 200);
+
+  vi.mocked(readProcess).mockClear();
+  vi.mocked(readProcessOutput).mockClear();
+  view.rerenderTab({ projectId: "prj_2" });
+  expect(await screen.findByRole("button", { name: /api/ })).toBeTruthy();
+  expect(screen.queryByText("web")).toBeNull();
+  expect(screen.queryByRole("log")).toBeNull();
+  expect(readProcess).not.toHaveBeenCalledWith(processId);
+  expect(readProcessOutput).not.toHaveBeenCalledWith(
+    processId,
+    expect.anything(),
+    expect.anything(),
+  );
 });
 
 it("shows an empty state without any manual registration entry", async () => {

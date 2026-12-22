@@ -14,8 +14,12 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     css: false,
     restoreMocks: true,
-    // DOM-heavy files peak around 400 MB per fork; the default core-sized pool
-    // exhausted memory on a 10-core machine and aborted a worker with SIGABRT.
-    maxWorkers: 4,
+    // DOM-heavy happy-dom files peak around 300-400 MB per fork; four forks
+    // plus Vite could still abort a worker under system memory pressure. Two
+    // forks keep the peak under ~700 MB, and an explicit heap limit prevents
+    // V8 from choosing a smaller old-space cap on constrained hosts.
+    pool: "forks",
+    maxWorkers: 2,
+    execArgv: ["--max-old-space-size=4096"],
   },
 });

@@ -135,7 +135,7 @@ Then 9 视口 × 浅/深/系统主题与资源状态矩阵（文件树/编辑器
 | R-9 | MUST | 终端主 Tab 保留恢复/新建确认/重命名/关闭终止确认/终态核对/输入租约/队列/输出补读/缺口/重连/退出态；隐藏/折叠/离开/尺寸变化不终止 PTY；隐藏释放连接与租约、保留 DOM、恢复补读并 fit；移动端可点按修饰键/Ctrl 组合/方向键/复制/粘贴经同一租约队列；多客户端行为与既有输入控制权保持 |
 | R-10 | MUST | 服务面板保留 `/api/processes` 真实列表/详情/输出轮询/停止确认/失败刷新/预览/空错无项目状态，不新增启动/登记/PM2 能力；视觉符合 V3.2.1 列表/详情/日志/按钮/触控 |
 | R-11 | MUST | 预览面板保留已登记/可预览服务列表、浏览器 Tab、点击才 resolve 一次性 ticket、POST bootstrap、独立来源 iframe/sandbox/referrerPolicy、外部打开、刷新、错误映射与无同源降级；不接受任意 URL/端口；隐藏不重复签票、不抢焦点、不泄露票据/授权信息；关闭不停止源服务 |
-| R-12 | MUST | 旧 `WindowLayer`/`WindowFrame` 浮窗与 `ResourceDock` 退出生产渲染；`ProjectResourceSidebar` 旧三段栏被资源工作区替换；旧互斥视觉/浮窗/选择器断言按 ADR-085 替换并记录等价覆盖；`WindowCloseDialog`/批量关闭与草稿保护语义保留（若保留入口则验证） |
+| R-12 | MUST | 旧 `WindowLayer`/`WindowFrame` 浮窗与 `ResourceDock` 退出生产渲染；`ProjectResourceSidebar` 旧三段栏被资源工作区替换；旧互斥视觉/浮窗/选择器断言按 ADR-085 替换并记录等价覆盖；`WindowCloseDialog`/批量关闭 store 与草稿保护测试保留；阶段 4 资源工作区未提供批量关闭 UI 入口（偏差记录于 acceptance），单 Tab/当前文件关闭必须走脏稿保存/放弃/取消确认并保留失败状态 |
 | R-13 | MUST | 安全与失败关闭：不改认证/授权/审批/文件/Git/终端/预览/服务契约与后端；不泄露秘密/异常原文；隐藏/inert 隔离快捷键与指针；认证失效清理；错误保留输入/草稿/资源；无效目标/偏好安全回落 |
 | R-14 | MUST | 文档与验收：更新 `docs/contracts/resource-views.md`、spec/plan/tasks/feature-inventory/visual-acceptance/acceptance、ROADMAP/README/STATUS、`docs/architecture/ui-feedback.md` 如涉及；新增阶段 4 视觉脚本/清单/门禁与真实 E2E；端口 3740/3741 隔离；完成后保持 `review` |
 

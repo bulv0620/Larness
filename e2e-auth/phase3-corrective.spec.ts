@@ -3436,7 +3436,13 @@ test("S5 terminal late lease preserves rename, editor and hidden workspace focus
     await expect(composerInput).toBeFocused();
     await expect(terminal.locator(".xterm-helper-textarea")).not.toBeFocused();
 
-    // A hidden workspace presentation never receives terminal focus.
+    // A hidden workspace presentation disconnects the terminal, releases its
+    // input lease, stops status polling and never lets a late lease steal focus.
+    let terminalStatusReads = 0;
+    page.on("request", (request) => {
+      if (request.method() !== "GET") return;
+      if (new URL(request.url()).pathname === `/api/terminals/${id}`) terminalStatusReads++;
+    });
     await releaseLease();
     const hiddenLease = await holdNextAcquire();
     await (await openMenu("获取输入权")).click();
@@ -3444,18 +3450,39 @@ test("S5 terminal late lease preserves rename, editor and hidden workspace focus
     await page.getByRole("button", { name: "设置", exact: true }).click({ force: true });
     await expect(page.getByTestId("manage-shell")).toBeVisible();
     await expect(page.getByTestId("workspace-home")).toHaveAttribute("hidden", "");
+    await expect(terminal).toHaveAttribute("data-input-state", "inactive");
+    await expect
+      .poll(async () =>
+        page.evaluate(async (terminalId) => {
+          const response = await fetch(`/api/terminals/${terminalId}`);
+          if (!response.ok) return "request-failed";
+          const row = (await response.json()) as { lease?: { ownerConnectionId?: string } | null };
+          return row.lease?.ownerConnectionId ?? null;
+        }, id),
+      )
+      .toBeNull();
     const settingsControl = page.getByTestId("manage-side").getByRole("button", {
       name: "外观",
       exact: true,
     });
     await settingsControl.focus();
     await expect(settingsControl).toBeFocused();
+    await page.waitForTimeout(150);
+    const readsWhileHidden = terminalStatusReads;
+    await page.waitForTimeout(2300);
+    expect(terminalStatusReads).toBe(readsWhileHidden);
     hiddenLease.hold.resolve();
-    await expect(terminal).toHaveAttribute("data-input-state", "active");
+    await expect(terminal).toHaveAttribute("data-input-state", "inactive");
     expect(await settingsControl.evaluate((element) => element === document.activeElement)).toBe(
       true,
     );
     await expect(terminal.locator(".xterm-helper-textarea")).not.toBeFocused();
+
+    // Returning reconnects the same terminal and restores input; the PTY was not terminated.
+    await page.getByTestId("manage-side").getByRole("button", { name: "返回工作空间" }).click();
+    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await expect(terminal).toHaveAttribute("data-terminal-id", id);
+    await expect(terminal).toHaveAttribute("data-input-state", "active", { timeout: 15_000 });
   } finally {
     const cleaned = await page
       .evaluate(async (rootPath) => {

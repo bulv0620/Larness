@@ -1,7 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { saveDraft } from "@/features/files/actions";
+import { useFileDraftStore } from "@/features/files/drafts";
+import { FileLifecycle } from "@/features/files/FileLifecycle";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { DEFAULT_RESOURCE_LAYOUT, useResourceLayoutStore } from "@/stores/resourceLayoutStore";
@@ -44,6 +47,15 @@ vi.mock("@/features/git/useGitPresence", () => ({
 }));
 vi.mock("@/features/files/actions", () => ({
   openFile: vi.fn(),
+  saveDraft: vi.fn(),
+}));
+vi.mock("@/features/files/useFileWatch", () => ({
+  useFileWatch: () => "文件监听已连接",
+}));
+vi.mock("@/features/windows/FileWindow", () => ({
+  FileWindow: ({ tab }: { tab: { title: string } }) => (
+    <div data-testid="fake-file-window">{tab.title}</div>
+  ),
 }));
 vi.mock("@/components/sections/FileTreePanel", () => ({
   FileTreePanel: () => <div data-testid="fake-file-tree">tree</div>,
@@ -78,6 +90,8 @@ beforeEach(() => {
   useResourceLayoutStore.setState({ ...DEFAULT_RESOURCE_LAYOUT });
   useResourceWorkspaceStore.setState({ ...DEFAULT_RESOURCE_WORKSPACE_STATE });
   useWindowStore.setState({ windows: [], focusedId: null, closeRequest: null });
+  useFileDraftStore.setState({ drafts: {}, saving: {}, monitoring: {}, closeRequest: null });
+  vi.mocked(saveDraft).mockReset();
 });
 
 describe("ResourceWorkspace desktop shell", () => {
@@ -233,6 +247,69 @@ describe("ResourceWorkspace desktop shell", () => {
     renderWorkspace("split");
     expect(useResourceWorkspaceStore.getState().activeTab).toBe("preview");
     expect(useResourceWorkspaceStore.getState().previewView).toBe("browser");
+  });
+  it("routes the header close action for a dirty file through confirmation and keeps it on failure", async () => {
+    useWindowStore.getState().open({
+      kind: "files",
+      resourceId: "/prj_a/a.txt",
+      title: "a.txt",
+      projectId: "prj_a",
+      source: "project",
+      file: { scope: { projectId: "prj_a" }, path: "a.txt" },
+    });
+    const win = useWindowStore.getState().windows[0];
+    const tab = win?.tabs[0];
+    if (!win || !tab) throw new Error("missing file window");
+    useFileDraftStore.setState({
+      drafts: { [tab.resourceId]: { text: "changed", baseVersion: "v1" } },
+    });
+    vi.mocked(saveDraft).mockRejectedValue(new Error("VERSION_CONFLICT"));
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <QueryClientProvider client={queryClient}>
+          <ResourceWorkspace layout="split" visible />
+          <FileLifecycle />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "关闭当前文件" }));
+    expect(await screen.findByText("未保存的文件")).toBeVisible();
+    expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
+    expect(useFileDraftStore.getState().closeRequest).toEqual({
+      windowId: win.id,
+      tabId: tab.id,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(useFileDraftStore.getState().closeRequest).toBeNull());
+    expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
+    expect(useFileDraftStore.getState().drafts[tab.resourceId]?.text).toBe("changed");
+
+    fireEvent.click(screen.getByRole("button", { name: "关闭当前文件" }));
+    fireEvent.click(await screen.findByRole("button", { name: "保存并关闭" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("本地草稿已保留");
+    expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
+    expect(useFileDraftStore.getState().drafts[tab.resourceId]?.text).toBe("changed");
+
+    fireEvent.click(screen.getByRole("button", { name: "放弃改动" }));
+    await waitFor(() => expect(useWindowStore.getState().windows).toHaveLength(0));
+    expect(useFileDraftStore.getState().drafts[tab.resourceId]).toBeUndefined();
+  });
+
+  it("closes a clean active file directly from the header without a close request", () => {
+    useWindowStore.getState().open({
+      kind: "files",
+      resourceId: "/prj_a/a.txt",
+      title: "a.txt",
+      projectId: "prj_a",
+      source: "project",
+      file: { scope: { projectId: "prj_a" }, path: "a.txt" },
+    });
+    renderWorkspace("split");
+    fireEvent.click(screen.getByRole("button", { name: "关闭当前文件" }));
+    expect(useWindowStore.getState().windows).toHaveLength(0);
+    expect(useFileDraftStore.getState().closeRequest).toBeNull();
   });
 });
 

@@ -54,6 +54,7 @@ import {
   STAGE4_PARTIAL_EVIDENCE_DIR,
   touchTargetIssues,
   validateBaselineManifest,
+  validateBaselineProvenance,
   validateExpectedManifest,
   validateStateIdSet,
 } from "./visual-stage4-gate.mjs";
@@ -194,6 +195,19 @@ function gitBranch() {
 
 function gitHead() {
   return spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+}
+
+function gitWorktreeState() {
+  const status = spawnSync(
+    "git",
+    ["status", "--porcelain=v1", "--untracked-files=all"],
+    { cwd: ROOT, encoding: "utf8" },
+  );
+  if (status.status !== 0) {
+    throw new Error(`git status failed: ${status.stderr ?? ""}`);
+  }
+  const raw = status.stdout ?? "";
+  return { clean: raw.trim().length === 0, statusSha256: sha256(raw) };
 }
 
 async function freePort() {
@@ -2098,22 +2112,36 @@ function validateRegressionBaselines() {
     errors.push(...historical.errors.map((line) => `historical: ${line}`));
   }
   const stage4ManifestPath = path.join(ROOT, STAGE4_BASELINE_MANIFEST_PATH);
+  let stage4Manifest = null;
   if (!existsSync(stage4ManifestPath)) {
     errors.push(`missing stage4 curated baseline manifest: ${STAGE4_BASELINE_MANIFEST_PATH}`);
   } else {
-    const own = validateBaselineManifest(
-      STAGE4_BASELINE_ABS,
-      JSON.parse(readFileSync(stage4ManifestPath, "utf8")),
-    );
+    stage4Manifest = JSON.parse(readFileSync(stage4ManifestPath, "utf8"));
+    const own = validateBaselineManifest(STAGE4_BASELINE_ABS, stage4Manifest);
     errors.push(...own.errors.map((line) => `stage4: ${line}`));
-    if (stage4ManifestPath) {
-      const manifest = JSON.parse(readFileSync(stage4ManifestPath, "utf8"));
-      const missing = findMissingFiles(
-        (manifest.files ?? []).map((entry) => entry.id),
-        STAGE4_BASELINE_ABS,
-      );
-      for (const id of missing) errors.push(`stage4 missing baseline file: ${id}`);
+    const provenance = validateBaselineProvenance(stage4Manifest);
+    errors.push(...provenance.errors.map((line) => `stage4 provenance: ${line}`));
+    if (provenance.ok) {
+      const sourceCommit = stage4Manifest.provenance.sourceCommit;
+      const exists = spawnSync("git", ["cat-file", "-e", `${sourceCommit}^{commit}`], { cwd: ROOT });
+      if (exists.status !== 0) {
+        errors.push(`stage4 provenance sourceCommit is not in this repository: ${sourceCommit}`);
+      } else {
+        const ancestor = spawnSync(
+          "git",
+          ["merge-base", "--is-ancestor", sourceCommit, "HEAD"],
+          { cwd: ROOT },
+        );
+        if (ancestor.status !== 0) {
+          errors.push(`stage4 provenance sourceCommit is not an ancestor of HEAD: ${sourceCommit}`);
+        }
+      }
     }
+    const missing = findMissingFiles(
+      (stage4Manifest.files ?? []).map((entry) => entry.id),
+      STAGE4_BASELINE_ABS,
+    );
+    for (const id of missing) errors.push(`stage4 missing baseline file: ${id}`);
   }
   const report = {
     schema: 1,
@@ -2127,9 +2155,8 @@ function validateRegressionBaselines() {
     },
     stage4Baseline: {
       path: STAGE4_BASELINE_DIR,
-      samples: existsSync(stage4ManifestPath)
-        ? JSON.parse(readFileSync(stage4ManifestPath, "utf8")).samples ?? 0
-        : 0,
+      samples: stage4Manifest?.samples ?? 0,
+      provenance: stage4Manifest?.provenance ?? null,
     },
     currentRegressionStates: [
       "reg-login-1440x900-light",
@@ -2182,6 +2209,7 @@ function writeEvidence(states, results, failures, partial) {
     scriptVersion: SCRIPT_VERSION,
     branch: gitBranch(),
     commit: gitHead(),
+    worktree: gitWorktreeState(),
     partial,
     acceptanceScope: partial ? "partial" : "full",
     expectedStatesManifest: STAGE4_EXPECTED_MANIFEST_PATH,

@@ -17,6 +17,7 @@ import {
   STAGE4_PARTIAL_EVIDENCE_DIR,
   touchTargetIssues,
   validateBaselineManifest,
+  validateBaselineProvenance,
   validateExpectedManifest,
   validateStateIdNames,
   validateStateIdSet,
@@ -117,7 +118,7 @@ test("matrix recovery points to a new versioned manifest without touching baseli
   assert.match(guidance, /new versioned manifest/);
   assert.match(guidance, /read-only/);
   assert.match(guidance, /stage4-expected-states\.v2\.json/);
-  assert.match(STAGE4_BASELINE_DIR, /specs\/157-web-resources\/baselines\/stage4$/);
+  assert.match(STAGE4_BASELINE_DIR, /specs\/157-web-resources\/baselines\/stage4-v2$/);
 });
 
 test("partial evidence and secret scan stay outside the complete evidence directory", () => {
@@ -196,4 +197,46 @@ test("preview isolation rejects sandbox, URL input, same-origin fallback and tic
   assert.ok(issues.some((line) => line.includes("ticket")));
   assert.ok(issues.some((line) => line.includes("same-origin")));
   assert.ok(issues.some((line) => line.includes("hidden preview")));
+});
+
+test("baseline provenance requires a clean reproducible source and rejects legacy manifest fields", () => {
+  const valid = {
+    provenance: {
+      sourceCommit: "a".repeat(40),
+      sourceWorktree: { clean: true, statusSha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" },
+      capturedAt: "2026-12-22T12:00:00.000Z",
+      sourceEvidence: ".artifacts/visual/157/screens (local, ignored)",
+      environment: {
+        os: "darwin 27.0.1",
+        arch: "arm64",
+        node: "v24.22.2",
+        pnpm: "10.34.9",
+        playwright: "Version 1.65.0",
+        chromium: "Playwright bundled Chromium",
+        locale: "zh-CN",
+        timezone: "Asia/Shanghai",
+        deviceScaleFactor: 1,
+        reducedMotion: "reduce",
+        fixedTime: "2026-12-22T10:00:00.000Z",
+      },
+    },
+  };
+  assert.equal(validateBaselineProvenance(valid).ok, true);
+  const invalid = {
+    sourceManifestSha256: "0".repeat(64),
+    provenance: {
+      ...valid.provenance,
+      sourceCommit: "short",
+      sourceWorktree: { clean: false, statusSha256: "nope" },
+      capturedAt: "not-a-date",
+      sourceEvidence: "",
+      environment: { ...valid.provenance.environment, node: "" },
+    },
+  };
+  const result = validateBaselineProvenance(invalid);
+  assert.equal(result.ok, false);
+  for (const fragment of ["sourceCommit", "clean", "statusSha256", "capturedAt", "sourceEvidence", "environment.node", "sourceManifest"]) {
+    assert.ok(result.errors.some((line) => line.includes(fragment)), fragment);
+  }
+  assert.equal(validateBaselineProvenance({}).ok, false);
 });

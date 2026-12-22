@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { probeFiles, probeProcesses, probePty, probeRoots } from "../../scripts/m2-poc/probes.js";
+import { waitFor } from "../../scripts/m2-poc/system.js";
 
 describe.skipIf(process.platform !== "darwin")("M2-0 real macOS resource feasibility", () => {
   it("uses a real PTY for input, resize, interrupt and confirmed termination", async () => {
@@ -42,5 +43,10 @@ describe.skipIf(process.platform !== "darwin")("M2-0 real macOS resource feasibi
       restartBlocked: true,
       staleFenceRejected: true,
     });
+  });
+  it("keeps an event observed across a wall-clock deadline stall", async () => {
+    // A worker descheduled past the deadline must still accept an event that
+    // was already observed instead of failing before checking the condition.
+    await waitFor(() => true, "already observed", -1);
   });
 });

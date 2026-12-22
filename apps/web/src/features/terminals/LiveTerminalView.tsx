@@ -99,7 +99,7 @@ export function LiveTerminalView({
     enabled: visible,
     staleTime: 0,
     refetchOnMount: "always",
-    refetchInterval: 2000,
+    refetchInterval: visible ? 2000 : false,
   });
   const terminalEnded = query.data ? ended(query.data.status) : false;
   const verified = query.isFetchedAfterMount && query.isSuccess;

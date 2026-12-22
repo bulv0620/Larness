@@ -25,10 +25,10 @@
    - 新目录 `apps/web/src/components/resource/`：
      - `ResourceWorkspace.tsx`：当前作用域资源工作区根 `<aside aria-label="项目资源" data-project-resources>`（桌面分栏/窄单页）或移动全屏页（同组件按 CSS/媒体属性切换），头部主 Tab 条 + actions + 各面板容器；面板全部保持挂载，用 `hidden`/`inert` 切换；当前主 Tab 对应的 `windowStore` 窗口 `focusedId` 同步。
      - `ResourceWorkspaceTabs.tsx`：主 Tab（`文件/Git/终端/预览/服务`），role tablist/tab/tabpanel，键盘方向键，移动底部浮动 Tab 栏复用同一数据源与图标；活动状态 `aria-selected`；不创建后端资源。
-     - `ResourceHeader.tsx` / `ResourceMobileBar.tsx`：桌面头部 actions（文件树显隐、关闭当前文件、返回对话、全宽/返回分栏、更多关闭全部）；移动顶栏返回对话/标题+会话名/已打开视图（BottomSheet + `useOverlayHistory`）；桌面对话头 actions 保留 `折叠/展开项目资源`，并增加 `工作空间全宽/返回分栏`（非窄屏）与已有会话操作。
+     - 桌面头部 actions 与移动顶栏在 `ResourceWorkspace.tsx` 内联实现（**实现偏差**：未拆出 `ResourceHeader.tsx` / `ResourceMobileBar.tsx`）：桌面提供文件树显隐、关闭当前文件（脏稿走既有保存/放弃/取消确认，保存失败保留 Tab 与草稿）、返回对话、全宽/返回分栏；移动顶栏提供返回对话/标题+会话名/已打开视图（BottomSheet + `useOverlayHistory`）。**实现偏差**：未实现“更多/关闭全部”入口；`WindowCloseDialog` 与 store 批量关闭语义保留并单测覆盖，但阶段 4 资源工作区没有批量关闭 UI 入口。桌面对话头 actions 保留 `折叠/展开项目资源`，并增加 `工作空间全宽/返回分栏`（非窄屏）与已有会话操作。
      - `ResourceFilesPanel.tsx`：工具栏/文件树/编辑器/传输子视图；`ResourceGitPanel.tsx`：更改/历史分段 + 差异区域；`ResourceTerminalPanel.tsx`：终端窗口 Tab/内容 + 移动修饰键；`ResourcePreviewPanel.tsx`：可预览服务列表 + 浏览器 Tab/内容；`ResourceServicesPanel.tsx`：进程列表/详情。
      - `ResourceSplitter.tsx`：role separator `aria-label="调整对话与工作空间宽度"`、`aria-orientation="vertical"`、`aria-valuemin/max/now`、pointer drag、ArrowLeft/Right 16px（Shift 64）、Home/End/双击复位；拖动只更新新布局 store；reduced-motion 无动画。
-   - `AppShell.tsx`：移除 `ProjectResourceSidebar`、`CollapsibleSidebar` 旧资源栏、`WindowLayer`/`ResourceDock` 渲染；在 `ws321-panel` 内渲染 `ConversationWorkspace`（按模式 hidden/侧 pane）+ `ResourceSplitter` + `ResourceWorkspace`；保留 `QuickOpenFiles`、`FileLinkProvider`、移动抽屉、`FileLifecycle`（在 `WorkspaceRuntime`）、`WindowCloseDialog`（批量关闭如保留）。根据面板宽度（ResizeObserver）和 `matchMedia("(max-width:767px)")` 计算模式；桌面窄单页/移动全屏时对话与资源面板用 hidden/inert 保活；移动全屏打开通过 `useOverlayHistory` 推送保护返回；隐藏时键盘/指针由现有 `canHandleInteractionTarget`/`inert` 隔离；`⌘P`、`⌘K`、`⌘B`、Escape 逻辑保持，Escape 在资源面板不再隐藏浮窗（可关闭当前浮层/返回单页，具体按现有 overlay 优先）。
+   - `AppShell.tsx`：移除 `ProjectResourceSidebar`、`CollapsibleSidebar` 旧资源栏、`WindowLayer`/`ResourceDock` 渲染；在 `ws321-panel` 内渲染 `ConversationWorkspace`（按模式 hidden/侧 pane）+ `ResourceSplitter` + `ResourceWorkspace`；保留 `QuickOpenFiles`、`FileLinkProvider`、移动抽屉、`FileLifecycle`（在 `WorkspaceRuntime`）、`WindowCloseDialog`（组件保留挂载但无批量关闭入口）。进入设置页隐藏根时资源工作区及其终端/服务/预览面板必须传 `visible=false/active=false`，停止轮询、断开终端 WS/释放租约并清空隐藏预览 ticket 输入；移动端 Escape 通过 AppShell 持有的 `useOverlayHistory` dismiss 关闭工作空间并清理 history guard。根据面板宽度（ResizeObserver）和 `matchMedia("(max-width:767px)")` 计算模式；桌面窄单页/移动全屏时对话与资源面板用 hidden/inert 保活；移动全屏打开通过 `useOverlayHistory` 推送保护返回；隐藏时键盘/指针由现有 `canHandleInteractionTarget`/`inert` 隔离；`⌘P`、`⌘K`、`⌘B`、Escape 逻辑保持，Escape 在资源面板不再隐藏浮窗（可关闭当前浮层/返回单页，具体按现有 overlay 优先）。
    - `ConversationWorkspace.tsx`：去掉 `ResourceDock` 渲染；桌面头/居中浮动操作按钮按新布局 store 显示 `折叠项目资源/展开项目资源` 与窄/全宽动作；移动顶栏右侧胶囊新增 `工作空间` IconButton（44px，aria-label="工作空间"）打开移动资源页；文件链接/结果卡仍通过既有 `openFile`/`windowStore.open` 打开并自动切到对应主 Tab/工作空间；保持 Composer/时间线/抽屉所有阶段 3 行为。
    - 样式：新增 `apps/web/src/styles/resource-v321.css`，所有规则限定 `.res321-*`（Workspace may add `.ws321-panel[data-resource-layout=...]` scoped layout adjustments in workspace-v321.css 或 resource-v321.css）。使用 `--ds-*` token；色/圆角/字号/间距/触控/安全区遵循 V3.2.1；移动媒体/粗指针 44px；终端深色 token 用限定变量（`--res-terminal-*`）避免污染其他页面；`prefers-reduced-motion` 降级。JSDOM/happy-dom 测试不依赖真实 CSS 的布局时以 DOM/属性/行为断言，几何由 E2E/视觉脚本覆盖。
 3. **文件与传输迁移**
@@ -66,8 +66,7 @@
   apps/web/src/stores/resourceWorkspaceStore.ts
   apps/web/src/components/resource/ResourceWorkspace.tsx
   apps/web/src/components/resource/ResourceWorkspaceTabs.tsx
-  apps/web/src/components/resource/ResourceHeader.tsx
-  apps/web/src/components/resource/ResourceMobileBar.tsx
+  （偏差：未创建 ResourceHeader.tsx / ResourceMobileBar.tsx，相关头部在 ResourceWorkspace.tsx 内联）
   apps/web/src/components/resource/ResourceSplitter.tsx
   apps/web/src/components/resource/ResourceFilesPanel.tsx
   apps/web/src/components/resource/ResourceGitPanel.tsx

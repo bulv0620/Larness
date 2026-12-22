@@ -46,6 +46,37 @@
 - **A7 跨作用域、连续性、权限与失败边界**：`phase4-resources.spec.ts` 跨项目隔离/切换设置保持草稿/已打开视图；`default-workspace.spec.ts`、`conversation-workspace.spec.ts`、`settings-navigation.spec.ts`、`m1.spec.ts`、`phase3-corrective.spec.ts` 覆盖设置隐藏、认证失效清理、草稿/终端/预览连续性；`ResourceWorkspace`/`resourceLayoutStore` 覆盖损坏偏好回落、失效目标回落、非仓库隐藏 Git、隐藏面板 inert/aria-hidden；认证流程与全流程秘密扫描（页面文本/localStorage/URL 无 `sk-e2e`）通过；视觉秘密扫描 0 命中，未改服务端授权/契约/预览隔离策略。
 - **A8 视觉、回归、构建与门禁**：完整 `node scripts/visual-stage4.mjs` 77 状态双哈希稳定、0 几何/触控/对比度失败、9/9 冻结原型并排、22 精选基线 + 8 历史基线哈希完整、秘密扫描 0；`pnpm check`、`pnpm build`、Mock/Auth/Prod 三套 E2E 通过并记录；回退演练通过；无服务端/协议契约/依赖/冻结原型/历史基线改动；未 push/merge/release/改版本/进入阶段 5–6（详见 §2、§6）。
 
+## 3.1 独立验收纠偏与真实偏差（2026-12-22，保持 `review`）
+
+独立验收发现的问题已全部修复并补测试；同时校正计划/验收记录中与真实实现不符的描述：
+
+- **偏差记录**：
+  - 未拆出计划中的 `components/resource/ResourceHeader.tsx` 与 `ResourceMobileBar.tsx`，桌面资源头部与移动顶栏内联在 `ResourceWorkspace.tsx`（行为由组件/E2E 覆盖）。
+  - 未实现“更多/关闭全部”批量关闭 UI 入口；`WindowCloseDialog` 组件与 `windowStore.closeRequest` 批量关闭 store 语义保留并有 `WindowClose.test`，但资源工作区没有触发入口。单 Tab 关闭（`WindowTabs`）与桌面头部“关闭当前文件”均走脏稿确认；不宣称已提供批量关闭入口。
+  - 计划中“终端/服务/预览隐藏时停止轮询/释放租约”在设置页隐藏根场景由 AppShell 传 `visible/active=false` 实现（见下）；`LiveTerminalView` 状态/输出轮询随 `visible` 停止，服务列表/详情/输出与预览列表轮询随 `active` 停止。
+- **纠偏实现与回归**：
+  1. 头部“关闭当前文件”：脏稿设置 `useFileDraftStore.closeRequest` 走 `FileLifecycle` 保存/放弃/取消；保存失败保留 Tab 与草稿；干净文件直接关闭。测试：`ResourceWorkspace.test`（取消/保存失败/放弃/干净关闭）、`phase4-resources.spec.ts`（真实保存失败保留与成功后关闭）。
+  2. 设置页隐藏：`AppShell` 以 `resourceActive = resourceVisible && !inManagement` 传入 `ResourceWorkspace`；`ResourcePanel` 的 `active` 受 `visible` 约束；`LiveTerminalView` `refetchInterval` 随 `visible`；服务与预览面板 `active=false`；预览隐藏 ticket 输入清空且不重复 resolve。测试：`WorkspaceContinuity.test`（终端/预览设置隐藏与恢复）、`phase3-corrective.spec.ts` S5（改为隐藏时 `inactive`、服务端租约释放、状态轮询停止、晚到 lease 不抢焦点、返回恢复 `active`）、`phase4-resources.spec.ts`（设置隐藏预览 ticket/服务详情轮询）。
+  3. 服务面板跨项目：`ServiceWindow` 以 `key={projectId:resourceId}` 重建进程面板，切换项目重置详情/日志选中；测试：`ServiceWindow.test`、`ResourcePreviewPanel.test`、`phase4-resources.spec.ts`（项目 B 不显示项目 A 进程详情/日志/预览目标）。
+  4. 移动端 Escape：AppShell 持有 `useOverlayHistory(mobileWorkspaceOpen, closeMobileWorkspace)`，Escape 调用 dismiss 清理 guard；测试：`WorkspaceShell.test` 与 `phase4-resources.spec.ts` 移动 Escape 后 history overlay 清除并可重新进入。
+  5. 视觉基线 provenance：新增版本化只读基线 `baselines/stage4-v2/`（旧 `baselines/stage4/` 不修改），记录真实 clean commit、工作树状态 SHA-256、环境与本地证据路径，移除不存在的 `sourceManifestSha256`；`visual-stage4.mjs` 记录 `worktree` 状态，`visual-stage4-gate.mjs` 校验 provenance 与 sourceCommit 祖先关系；gate 单测补正反例。
+  6. 门禁偶发：Web Vitest 显式 `pool: "forks"`、`maxWorkers: 2`、`execArgv: ["--max-old-space-size=4096"]` 控制 happy-dom 峰值内存；`m2-poc` `waitFor` 先检查条件再判断 deadline，避免 worker 被调度饥饿跨过 deadline 时误报已到达事件；保留全部业务断言并新增 deadline 回归用例；复现与复验记录见 §2。
+  7. 清理 `resourceWorkspaceStore` 无效 ternary 与未使用 `setMobileWorkspaceOpen`；文档同步上述偏差。
+
+### A1–A8 / R-1–R-14 真实映射
+
+| 场景/需求 | 实际实现与证据 | 偏差/说明 |
+|---|---|---|
+| A1 / R-2、R-3 | `resourceLayoutStore.test`、`ResourceSplitter.test`、`ResourceWorkspace.test`、`phase4-resources.spec.ts` 桌面偏好/分隔条/全宽/折叠/刷新恢复；视觉 layout/fullwidth/collapsed | 无 |
+| A2 / R-4 | `ResourceWorkspace.test`、`ResourceMobileTabs.test`、`WorkspaceShell.test`、`phase4-resources.spec.ts` 移动往返/系统返回/Escape guard；视觉移动矩阵 | 移动顶栏内联在 `ResourceWorkspace`（无 `ResourceMobileBar.tsx`） |
+| A3 / R-6、R-7 | `FileTreePanel.test`、`ResourceFilesPanel.test`、`FileWindow.interaction.test`、`FileLifecycle.test`、`ResourceWorkspace.test` 头部关闭、`files.spec.ts`、`phase4-resources.spec.ts` 编辑/保存失败关闭/传输；视觉 files/conflict/transfers | 无 |
+| A4 / R-8 | `ResourceGitPanel.test`、`resourceGit.integration.test`、`Git*`/`DiffView.test`、`git.spec.ts`、`phase4-resources.spec.ts`；视觉 git changes/history/diff | 无 |
+| A5 / R-9 | `ResourceTerminalPanel.test`、`TerminalQuickKeys.test`、`TerminalLifecycle/Entry/Close`、`terminals.spec.ts`、`phase3-corrective` S5（设置隐藏断开/释放租约/停止轮询/恢复）；视觉 terminal/mobile | 无 |
+| A6 / R-10、R-11 | `ServiceWindow.test`（含跨项目重置）、`ResourcePreviewPanel.test`/`.isolation.test`、`BrowserView.hidden.test`、`phase4-resources.spec.ts` 真实进程/预览/设置隐藏/跨项目；视觉 services/preview | 无启动/登记/PM2 能力 |
+| A7 / R-1、R-5、R-13 | `resourceWorkspaceStore.test`、`ResourceWorkspace.test`、`WorkspaceContinuity.test`、`phase4-resources.spec.ts` 跨项目/设置连续性/秘密扫描、`default-workspace/settings-navigation/m1/phase3-corrective` | 无批量关闭 UI 入口；单 Tab/头部关闭确认已覆盖 |
+| A8 / R-14 | `pnpm check`、`pnpm build`、Mock/Auth/Prod E2E、`node scripts/visual-stage4.mjs`（77 状态、双哈希、原型并排、回归、秘密扫描）、gate 单测、回退演练；文档与契约同步 | 基线版本化更新为 `stage4-v2/`；旧 `stage4/` 只读保留 |
+| R-12 | 旧 `ProjectResourceSidebar`/`WindowLayer`/`WindowFrame`/`ResourceDock` 已删除无生产引用；`WindowTabs` 复用；`WindowCloseDialog` 组件/store 测试保留 | **偏差**：无批量关闭 UI 入口；`ResourceHeader.tsx`/`ResourceMobileBar.tsx` 未创建 |
+
 ## 4. 视觉 Review 与接受差异
 
 ### 4.1 Review A–G 发现与修正（实际逐张查看）

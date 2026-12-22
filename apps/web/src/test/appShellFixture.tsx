@@ -2,7 +2,7 @@ import { TooltipProvider } from "@larness/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { MemoryRouter, Navigate, Route, Routes } from "react-router";
+import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { vi } from "vitest";
 import { ThemeProvider } from "@/app/ThemeProvider";
 import { HomeRoute } from "@/features/auth/HomeRoute";
@@ -388,28 +388,37 @@ export function installAppShellFixture(): void {
   resetStores();
 }
 
-function FixtureAuthRoutes() {
+function FixtureAuthRoutes({ showLocationState = false }: { showLocationState?: boolean }) {
   useUnauthorizedRedirect();
+  const location = useLocation();
   return (
-    <Routes>
-      <Route path="/" element={<HomeRoute />} />
-      <Route path="/login" element={<Navigate to="/" replace />} />
-      <Route path="/pair" element={<Navigate to="/" replace />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      {showLocationState ? (
+        <output data-testid="router-location-state" hidden>
+          {JSON.stringify(location.state ?? null)}
+        </output>
+      ) : null}
+      <Routes>
+        <Route path="/" element={<HomeRoute />} />
+        <Route path="/login" element={<Navigate to="/" replace />} />
+        <Route path="/pair" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </>
   );
 }
 
 export function renderAppShellFixture(
   initialPath = "/",
   wrap?: (children: ReactNode) => ReactNode,
+  showLocationState = false,
 ) {
   const tree = (
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider delayDuration={0}>
           <MemoryRouter initialEntries={[initialPath]}>
-            <FixtureAuthRoutes />
+            <FixtureAuthRoutes showLocationState={showLocationState} />
           </MemoryRouter>
         </TooltipProvider>
       </QueryClientProvider>

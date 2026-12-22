@@ -7,7 +7,7 @@ export const STAGE4_EXPECTED_MANIFEST_PATH =
   "specs/157-web-resources/baselines/stage4-expected-states.json";
 export const STAGE4_FULL_EVIDENCE_DIR = ".artifacts/visual/157";
 export const STAGE4_PARTIAL_EVIDENCE_DIR = ".artifacts/visual/157-partial";
-export const STAGE4_BASELINE_DIR = "specs/157-web-resources/baselines/stage4";
+export const STAGE4_BASELINE_DIR = "specs/157-web-resources/baselines/stage4-v2";
 export const STAGE4_BASELINE_MANIFEST_PATH = `${STAGE4_BASELINE_DIR}/manifest.json`;
 export const STAGE3_BASELINE_DIR =
   "specs/156-web-conversation-workspace/baselines/stage2-155";
@@ -24,6 +24,77 @@ export function matrixChangeRecovery(manifestPath = STAGE4_EXPECTED_MANIFEST_PAT
     `Committed baselines are read-only; scripts/check-artifacts.mjs rejects edits or deletions of tracked baseline files. ` +
     `Never silently drop or rename states and never overwrite an existing baseline manifest.`
   );
+}
+
+
+const PROVENANCE_ENV_KEYS = [
+  "os",
+  "arch",
+  "node",
+  "pnpm",
+  "playwright",
+  "chromium",
+  "locale",
+  "timezone",
+  "deviceScaleFactor",
+  "reducedMotion",
+  "fixedTime",
+];
+
+/**
+ * Curated baselines must name a real, clean source commit and environment.
+ * The legacy `sourceManifest*` fields pointed at an uncommitted local file and
+ * are rejected in versioned baseline manifests.
+ */
+export function validateBaselineProvenance(manifest) {
+  const errors = [];
+  const provenance = manifest?.provenance;
+  if (!provenance || typeof provenance !== "object" || Array.isArray(provenance)) {
+    return { ok: false, errors: ["baseline provenance is missing"] };
+  }
+  if (
+    typeof provenance.sourceCommit !== "string" ||
+    !/^[0-9a-f]{40}$/.test(provenance.sourceCommit)
+  ) {
+    errors.push("provenance.sourceCommit must be a full 40-character commit SHA");
+  }
+  if (provenance.sourceWorktree?.clean !== true) {
+    errors.push("provenance.sourceWorktree.clean must be true");
+  }
+  if (
+    typeof provenance.sourceWorktree?.statusSha256 !== "string" ||
+    !/^[0-9a-f]{64}$/.test(provenance.sourceWorktree.statusSha256)
+  ) {
+    errors.push("provenance.sourceWorktree.statusSha256 must be a SHA-256");
+  }
+  if (
+    typeof provenance.capturedAt !== "string" ||
+    Number.isNaN(Date.parse(provenance.capturedAt))
+  ) {
+    errors.push("provenance.capturedAt must be an ISO timestamp");
+  }
+  if (typeof provenance.sourceEvidence !== "string" || provenance.sourceEvidence.trim() === "") {
+    errors.push("provenance.sourceEvidence is required");
+  }
+  const environment = provenance.environment;
+  for (const key of PROVENANCE_ENV_KEYS) {
+    if (
+      environment === null ||
+      typeof environment !== "object" ||
+      environment[key] === undefined ||
+      environment[key] === null ||
+      environment[key] === ""
+    ) {
+      errors.push(`provenance.environment.${key} is required`);
+    }
+  }
+  if ("sourceManifestSha256" in manifest || "sourceManifestCommit" in manifest) {
+    errors.push("legacy sourceManifest fields are not allowed in versioned baselines");
+  }
+  if (provenance.sourceManifestSha256 !== undefined) {
+    errors.push("provenance.sourceManifestSha256 is not allowed without an archived source manifest");
+  }
+  return { ok: errors.length === 0, errors };
 }
 
 export function evidenceScope({ partial, evidenceDir, partialDir }) {

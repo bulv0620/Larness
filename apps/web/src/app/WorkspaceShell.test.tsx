@@ -346,4 +346,25 @@ describe("mobile drawer lifecycle", () => {
       media.restore();
     }
   });
+  it("closes the mobile workspace on Escape through overlay history without leaving a guard", async () => {
+    const media = installMobileMedia(true);
+    try {
+      authorize();
+      renderAppShellFixture("/", undefined, true);
+      await screen.findByTestId("workspace-home");
+      const state = () => screen.getByTestId("router-location-state").textContent ?? "";
+      expect(state()).not.toContain("__larnessOverlay");
+      fireEvent.click(screen.getByRole("button", { name: "工作空间" }));
+      const aside = screen.getByLabelText("项目资源");
+      expect(aside).toBeVisible();
+      await waitFor(() => expect(state()).toContain("__larnessOverlay"));
+
+      fireEvent.keyDown(window, { key: "Escape" });
+      await waitFor(() => expect(aside).not.toBeVisible());
+      expect(useResourceWorkspaceStore.getState().mobileWorkspaceOpen).toBe(false);
+      await waitFor(() => expect(state()).not.toContain("__larnessOverlay"));
+    } finally {
+      media.restore();
+    }
+  });
 });

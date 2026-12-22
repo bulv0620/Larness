@@ -15,8 +15,11 @@ export async function waitFor(
   timeoutMs = 5_000,
 ) {
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  for (;;) {
+    // Check the condition before the deadline so an event observed while the
+    // process was descheduled (e.g. under full-suite load) still counts.
     if (await test()) return;
+    if (Date.now() >= deadline) break;
     await delay(20);
   }
   throw new Error(`PoC timeout: ${label}`);

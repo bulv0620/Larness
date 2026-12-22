@@ -89,6 +89,7 @@ export function ServiceWindow({ tab, active = true }: { tab: WindowTab; active?:
   }
   return (
     <ProcessServiceWindow
+      key={`${projectId}:${tab.resourceId}`}
       projectId={projectId}
       initialId={tab.resourceId.startsWith("prc_") ? tab.resourceId : null}
       active={active}

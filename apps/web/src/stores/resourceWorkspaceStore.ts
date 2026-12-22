@@ -54,7 +54,6 @@ export interface ResourceWorkspaceState {
   setActiveTab: (tab: ResourceTab) => void;
   revealTab: (tab: ResourceTab) => void;
   setNarrowView: (view: NarrowView) => void;
-  setMobileWorkspaceOpen: (open: boolean) => void;
   openMobileWorkspace: (tab?: ResourceTab) => void;
   closeMobileWorkspace: () => void;
   setFileView: (view: ResourceFileView) => void;
@@ -72,7 +71,6 @@ export const DEFAULT_RESOURCE_WORKSPACE_STATE: Omit<
   | "setActiveTab"
   | "revealTab"
   | "setNarrowView"
-  | "setMobileWorkspaceOpen"
   | "openMobileWorkspace"
   | "closeMobileWorkspace"
   | "setFileView"
@@ -101,14 +99,12 @@ export const useResourceWorkspaceStore = create<ResourceWorkspaceState>()((set) 
   setActiveTab: (activeTab) => set({ activeTab, initialized: true }),
   revealTab: (activeTab) => set({ activeTab, initialized: true, narrowView: "workspace" }),
   setNarrowView: (narrowView) => set({ narrowView }),
-  setMobileWorkspaceOpen: (mobileWorkspaceOpen) => set({ mobileWorkspaceOpen }),
   openMobileWorkspace: (activeTab) =>
-    set((state) => ({
+    set({
       mobileWorkspaceOpen: true,
       initialized: true,
       ...(activeTab === undefined ? {} : { activeTab }),
-      ...(state.activeTab === "git" && activeTab === undefined ? {} : {}),
-    })),
+    }),
   closeMobileWorkspace: () => set({ mobileWorkspaceOpen: false }),
   setFileView: (fileView) => set({ fileView }),
   openTransfers: () =>
