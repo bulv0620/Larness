@@ -356,9 +356,7 @@ it("keeps question calibration locked when a reconnected socket advances past la
     items: [{ ...approval }, { ...question }],
     lastSeq: 5,
   });
-  api.answer.mockRejectedValueOnce(
-    new ApiError(409, "INPUT_REQUEST_INVALID", "MARKER_409"),
-  );
+  api.answer.mockRejectedValueOnce(new ApiError(409, "INPUT_REQUEST_INVALID", "MARKER_409"));
   const reconnectFetch = deferred<ServerEvent[]>();
   api.fetchAllEvents
     .mockRejectedValueOnce(new Error("backfill down"))
@@ -411,9 +409,7 @@ it("keeps stop available while calibration is locked and auth close still clears
       lastSeq: 5,
       turn: turnState("running", "t1", 1),
     });
-    api.answer.mockRejectedValueOnce(
-      new ApiError(409, "INPUT_REQUEST_INVALID", "MARKER_409"),
-    );
+    api.answer.mockRejectedValueOnce(new ApiError(409, "INPUT_REQUEST_INVALID", "MARKER_409"));
     api.fetchAllEvents
       .mockRejectedValueOnce(new Error("backfill down"))
       .mockRejectedValueOnce(new Error("backfill down"))

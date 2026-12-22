@@ -2259,8 +2259,9 @@ test("S4 calibration lock survives same-sequence socket replacement after failed
     await page.setViewportSize({ width: 1280, height: 800 });
     await registerPasskey(page);
     fixture = await createProject(page, "换连接校准工作区");
-    let agentSocket: { close: (options?: { code?: number; reason?: string }) => Promise<void> } | null =
-      null;
+    let agentSocket: {
+      close: (options?: { code?: number; reason?: string }) => Promise<void>;
+    } | null = null;
     const subscribedSequences: number[] = [];
     await page.routeWebSocket("**/ws", (socket) => {
       const server = socket.connectToServer();
