@@ -1323,28 +1323,6 @@ function buildStates(fixture) {
         ["390x844", "dark"],
       ],
     },
-    {
-      key: "compat-jobs",
-      label: "兼容自动化任务弹窗",
-      page: "settings-home",
-      url: "/?view=settings",
-      selector: '[data-testid="settings-root"]',
-      readyTexts: ["2 个连接"],
-      interaction: "compat-jobs",
-      dialog: { role: "dialog", title: "自动化任务", kind: "legacy" },
-      pairs: [["1440x900", "light"]],
-    },
-    {
-      key: "compat-ops",
-      label: "兼容服务运维弹窗",
-      page: "settings-home",
-      url: "/?view=settings",
-      selector: '[data-testid="settings-root"]',
-      readyTexts: ["2 个连接"],
-      interaction: "compat-ops",
-      dialog: { role: "dialog", title: "服务运维", kind: "legacy" },
-      pairs: [["1440x900", "light"]],
-    },
   ];
   for (const def of actionStates) {
     for (const [viewportName, theme] of def.pairs) {
@@ -1657,16 +1635,6 @@ async function runInteraction(page, state) {
   if (name === "login-logout") {
     await page.getByTestId("login-page").getByRole("button", { name: "退出登录" }).click();
     await page.getByRole("alertdialog", { name: "退出登录？" }).waitFor({ state: "visible" });
-    return;
-  }
-  if (name === "compat-jobs") {
-    await page.getByTestId("manage-side").getByRole("button", { name: "自动化", exact: true }).click();
-    await page.getByRole("dialog", { name: "自动化任务" }).waitFor({ state: "visible" });
-    return;
-  }
-  if (name === "compat-ops") {
-    await page.getByTestId("manage-side").getByRole("button", { name: "运维", exact: true }).click();
-    await page.getByRole("dialog", { name: "服务运维" }).waitFor({ state: "visible" });
     return;
   }
   throw new Error(`unknown interaction: ${name}`);
@@ -2418,7 +2386,7 @@ async function writeEvidence(browser, states, results, failures) {
         "memory project/global list/detail/create/empty/missing/error/loading/disabled/invalid-project/unsaved/forget/validation",
         "login/about/metrics error/version unknown",
         "workspace shell/mobile drawer",
-        "compat jobs/service-ops dialogs",
+        "legacy compat dialogs retired in phase 5 (covered by visual-stage5 automation/ops matrix)",
       ],
     },
     states: manifestStates,

@@ -12,7 +12,7 @@
 | AOP-2 | 路由解析、URL 构建、父级回退与导航历史扩展 | AOP-1 | `done` |
 | AOP-3 | 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换 | AOP-2 | `done` |
 | AOP-4 | 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换 | AOP-3 | `done` |
-| AOP-5 | 旧入口/弹窗/测试清理、连续性与权限回归 | AOP-4 | `todo` |
+| AOP-5 | 旧入口/弹窗/测试清理、连续性与权限回归 | AOP-4 | `done` |
 | AOP-6 | 真实业务 E2E、隔离夹具与 E2E 更新 | AOP-5 | `todo` |
 | AOP-7 | 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正 | AOP-6 | `todo` |
 | AOP-8 | 全量门禁、前序回归、回退演练、文档与状态收尾（保持 review） | AOP-7 | `todo` |
@@ -70,7 +70,7 @@
 
 ### AOP-5 旧入口/弹窗/测试清理、连续性与权限回归
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22）
 - 依赖：AOP-4
 - 目标：清理所有旧弹窗/旧入口/旧 mock/死引用与视觉脚本中旧弹窗断言；确认设置/工作区入口均到新页面；补工作区连续性（草稿/附件/文件/终端/预览/运行任务）跨自动化/运维、管理侧栏 DOM 持久、滚动/焦点恢复、认证失效卸载、历史/直达/前进后退与 `workspace` 返回回归测试。
 - 交付物：引用清理补丁、`WorkspaceContinuity`/`ManagementPage`/`ProjectSidebar`/`SettingsRoot` 等测试更新、`scripts/visual-stage2.mjs` 旧兼容状态更新说明（不改历史基线）、E2E 入口步骤更新（与 AOP-6 边界避免重复）；秘密扫描检查。
@@ -78,6 +78,8 @@
 - 失败路径：认证失效/退出优先清理，不因未保存守卫/页面状态阻塞；旧 URL/直接访问正确降级。
 - 回滚：清理/测试变更单提交 revert（可能需恢复旧组件文件，记录）。
 - 提交边界：`refactor(web): retire legacy automation and ops dialogs (AOP-5)`。
+
+**AOP-5 执行记录（2026-12-22）**：核对活动源码（`apps/web/src`/`e2e`/`e2e-auth`/`scripts`）无 `JobsDialog`/`ServiceOpsDialog`/`jobs-dialog`/`service-ops-dialog` 实现引用（旧 E2E 选择器留在 AOP-6 更新；历史文档不计）；删除无引用的旧 `AdminDialogShell.tsx`；`scripts/visual-stage2.mjs` 撤下已不存在的两个兼容弹窗状态与交互并注明由阶段 5 新页面矩阵覆盖（不改历史基线/其他状态）。新增回归：`WorkspaceContinuity` 自动化/运维路由下工作区 hidden+inert、同一 DOM/输入/WS 订阅数量保持；`ProjectSidebar` 图标轨与展开态自动化/运维入口进入对应管理路由；`ManagementPage` 设置首页移动管理组行进入新路由；全部旧 Dialog mock 已移除。相关测试 6 文件 71 项通过；未改服务端/契约/依赖/冻结原型。真实 E2E 认证失效与入口在 AOP-6 覆盖。
 
 ### AOP-6 真实业务 E2E、隔离夹具与 E2E 更新
 

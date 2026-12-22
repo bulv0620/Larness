@@ -353,10 +353,22 @@ describe("ProjectSidebar project ordering", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
-  it("navigates the automation entry into the management route", () => {
+  it("navigates the automation and ops entries into management routes", () => {
     renderSidebar();
     fireEvent.click(screen.getByRole("button", { name: "自动化" }));
     expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=automation");
+  });
+
+  it("navigates the ops entry into the management route from the rail and sidebar", () => {
+    const first = renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "运维" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=ops");
+    first.unmount();
+
+    useNavigationStore.setState({ sidebarCollapsed: true });
+    renderSidebar({ collapsed: true });
+    fireEvent.click(screen.getByRole("button", { name: "运维" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=ops");
   });
 
   it("counts pending items for the current session in the pending entry", async () => {

@@ -163,6 +163,22 @@ describe("ManagementPage shell and sidebar", () => {
     expect(screen.getAllByRole("heading", { level: 1, name: "外观" })).toHaveLength(1);
   });
 
+  it("links the mobile management group rows to the automation and ops pages", async () => {
+    renderManagement("/?view=settings");
+    const root = await screen.findByTestId("settings-root");
+    fireEvent.click(within(root).getByRole("button", { name: "自动化" }));
+    expect(await screen.findByTestId("automation-page-mock")).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=automation");
+    fireEvent.click(
+      within(screen.getByTestId("manage-side")).getByRole("button", { name: "返回工作空间" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "模拟工作区进入设置" }));
+    const secondRoot = await screen.findByTestId("settings-root");
+    fireEvent.click(within(secondRoot).getByRole("button", { name: "运维" }));
+    expect(await screen.findByTestId("ops-page-mock")).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=ops");
+  });
+
   it("navigates automation and ops routes inside the persistent management shell", async () => {
     renderManagement("/?view=settings");
     const sidebar = screen.getByTestId("manage-side");
