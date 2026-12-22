@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次（CONV-R1～R3）、第二轮（CONV-R4～R6）、第三轮（CONV-R7～R8）、第四轮（CONV-R9～R12）与第五轮独立验收纠偏（CONV-R13～R14 `done`：共享 `sendTargetIssue` 统一普通发送/快捷键/历史失败重试/失败快照重试及 store 的目标/项目/工作区/加载校验，禁止时明确原因并保留草稿/失败快照/附件/幂等键，恢复仅向原目标提交一次；附件托盘失败重试按钮与回调同源复核并保留失败文件；审批/问答点击与 store 到期边界复核支持后台恢复/重连且兼容无到期字段审批；终端迟到输入权不抢改名框/编辑控件/隐藏工作区焦点并保留正常自动聚焦；Review J 与验收 §13）。等待人类/第六轮独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4/5。见 [验收](specs/156-web-conversation-workspace/acceptance.md)、[Review F](specs/156-web-conversation-workspace/review-f.md)、[Review G](specs/156-web-conversation-workspace/review-g.md)、[Review H](specs/156-web-conversation-workspace/review-h.md)、[Review I](specs/156-web-conversation-workspace/review-i.md)、[Review J](specs/156-web-conversation-workspace/review-j.md)。
+无。
 
 ## 已就绪
 
@@ -25,6 +25,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-22 | 156 CONV-7 阶段 3 对话工作区收口 | 五轮纠偏完成，独立复验通过，人类负责人确认收口 | [最终验收](specs/156-web-conversation-workspace/acceptance.md#14-最终验收) |
 | 2026-12-21 | REPO-1 验收产物治理 | 154/155 精简历史已核验，保留 106 张回归基线，产物检查接入整仓门禁 | [规范](specs/README.md#验收产物) |
 | 2026-12-21 | 155 NAV-10 阶段 2 正式收口 | 人类负责人确认验收通过，浏览器历史未保存保护已修复 | [155](specs/155-web-navigation-settings/acceptance.md) |
 | 2026-12-21 | 155 NAV-9 旧入口接管、清理与生命周期回归 | 清理占位/残留；更新 conversation 主题路径；新增 4 项真实 settings-navigation E2E；修 overlay popstate 竞态；三套 E2E 28/34/34、check 798 项、build 通过；未迁移 58 状态遮罩外 0 差异 | [155](specs/155-web-navigation-settings/tasks.md) |
@@ -34,8 +35,8 @@
 | 2026-12-21 | 155 NAV-6b 模型连接新建、编辑与凭据管理 | 添加页/预设与兼容字段/凭据脱敏/改名/端点/删除确认/刷新/测试连接/ResponsiveOverlay/A→B 隔离；新增 11 项测试通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-6a 模型与凭据列表、连接详情与响应式主从 | Query/按 Key 列表/只读详情/899↔900 主从/无效实体与目录失败降级；14 项测试通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-5 当前登录、实例/主机与关于 | 真实会话/宿主/版本/指标/服务状态；TopBar 迁移；Review B 修复移动返回截断；9 图实看 | [155](specs/155-web-navigation-settings/tasks.md) |
-| 2026-12-21 | 155 NAV-4 设置首页与外观 | 真实摘要/三主题 radiogroup/桌面页与移动 BottomSheet/焦点归还/TopBar 主题迁移；10 组件测试 + 28 Mock E2E；外观 5 图实看 | [155](specs/155-web-navigation-settings/tasks.md) |
-> 更早的收口记录（含 155 NAV-6b 之前的 154 DS-5b 图标容器、状态指示、空状态与错误状态组件 等旧项、154 DS-5b/DS-5a/DS-4/DS-3b/DS-3a/DS-2/DS-1、153 WC-11b、152、151、150、149、148、M5-F3、147、143、142、141、140、139、138、136、135、134、126、125、123、122、121、120、119、118、117、114、113、112、111 与同日其余 K-5、K-4、MC-* 与 FR-* 任务）见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志，按原文顺序保留。
+
+> 更早的收口记录见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志。
 
 ## 环境与验证基线
 

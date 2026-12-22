@@ -2,7 +2,7 @@
 id: 156-web-conversation-workspace
 title: Web 重构阶段 3：对话工作区
 milestone: 发布后 Web 重构
-status: active
+status: done
 depends_on: [154-web-design-system-auth, 155-web-navigation-settings]
 owners: [human]
 created: 2026-12-21
@@ -15,7 +15,7 @@ updated: 2026-12-22
 视觉基准：冻结原型 `docs/prototypes/ui-redesign/v3.2.1/`（Design Frozen，未修改）<br>
 冻结决策：[ADR-085 Web 呈现](../../docs/adr/ADR-085-web-presentation.md)（D1–D4）<br>
 前置阶段：[153 连续性](../153-web-shell-continuity/acceptance.md)、[154 阶段 1](../154-web-design-system-auth/acceptance.md)、[155 阶段 2](../155-web-navigation-settings/acceptance.md) 均 `done`。<br>
-状态：**review**（工程实现与自检完成，已完成五轮独立验收纠偏，等待第六轮独立审查整体验收；不自行正式收口；front matter 保持 `active` 以符合 specs 状态取值）。
+状态：**done**。2026-12-22 第五轮修复独立复验通过，人类负责人确认阶段 3 收口。验收范围与发布前补验项见[最终验收](acceptance.md#14-最终验收)。
 
 ## 1. 背景与问题
 
@@ -156,7 +156,7 @@ And 阶段 1 认证与阶段 2 管理页面/阶段 0 连续性回归通过；`pn
 | R-15 | MUST | 附件/拖放：保留会话区域文件拖放遮罩、Composer 验证/上传/转写/预览/移除/重试、草稿跨会话/项目保留；视觉使用新 token 与文案原则（必要提示保留） |
 | R-16 | MUST | 连续性：阶段 0 工作区隐藏保活、快捷键隔离、订阅/文件/终端/预览/窗口连续性与阶段 2 设置导航连续性全部保持；管理空间返回工作区仍恢复同一 DOM/草稿/附件/文件草稿/运行任务 |
 | R-17 | MUST | 契约与安全：不新增/修改 REST/WS/IPC/DB/配置/依赖；不修改认证/审批/授权/密钥/文件边界；URL/存储/日志/截图/Toast 不含密钥/Cookie/Token/CSRF/草稿正文；状态错误不暴露异常原文 |
-| R-18 | MUST | 文档与验收：更新 spec/plan/tasks/feature-inventory/visual-acceptance/acceptance、ROADMAP/STATUS/specs README；review 记录与截图本地 `.artifacts/visual/156/`（不提交）；阶段结束保持 `review` 待独立审查；回退演练与证据索引记录 |
+| R-18 | MUST | 文档与验收：更新 spec/plan/tasks/feature-inventory/visual-acceptance/acceptance、ROADMAP/STATUS/specs README；review 记录与截图本地 `.artifacts/visual/156/`（不提交）；工程完成后先进入 `review`，独立复验通过并经人类确认后收口；回退演练与证据索引记录 |
 
 ## 7. 接口与契约变更
 
@@ -212,9 +212,9 @@ And 阶段 1 认证与阶段 2 管理页面/阶段 0 连续性回归通过；`pn
 
 ## 14. 完成定义
 
-- [ ] A1–A8 验收场景全部通过（自动化 + 实际视觉查看 + 前序回归）；
-- [ ] `pnpm check`、`pnpm build`、三套 E2E 通过并记录；
-- [ ] 契约/文档/ROADMAP/STATUS 已更新；`docs/architecture/ui-feedback.md` 同步；
-- [ ] 成功/失败/状态提示遵循统一消息反馈与简洁文案原则，无新增行内提示条；
-- [ ] 验收材料、回退演练、未验证项记录完整；任务与规格保持 `review`，等待独立审查与人类签核；
-- [ ] 未进入阶段 4、未推送/合并 `main`/发布。
+- [x] A1–A8 验收场景全部通过（自动化 + 实际视觉查看 + 前序回归）；
+- [x] `pnpm check`、`pnpm build`、三套 E2E 通过并记录；
+- [x] 契约/文档/ROADMAP/STATUS 已更新；`docs/architecture/ui-feedback.md` 同步；
+- [x] 成功/失败/状态提示遵循统一消息反馈与简洁文案原则，无新增行内提示条；
+- [x] 验收材料、回退演练、未验证项记录完整；独立复验通过，人类负责人已确认收口；
+- [x] 未进入阶段 4、未推送/合并 `main`/发布。

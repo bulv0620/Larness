@@ -1544,11 +1544,11 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | NAV-9 | [旧入口接管、清理与生命周期回归](155-web-navigation-settings/tasks.md#nav-9-旧入口接管清理与生命周期回归) | NAV-8 | `done` |
 | NAV-10 | [全量工程/真实业务/视觉验收与最终材料（Review D）](155-web-navigation-settings/tasks.md#nav-10-全量工程真实业务视觉验收与最终材料review-d) | NAV-9 | `done` |
 
-## 156 Web 重构阶段 3 · 对话工作区（review）
+## 156 Web 重构阶段 3 · 对话工作区（done）
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](156-web-conversation-workspace/spec.md) · [计划](156-web-conversation-workspace/plan.md) · [任务卡](156-web-conversation-workspace/tasks.md) · [功能审计](156-web-conversation-workspace/feature-inventory.md) · [视觉验收](156-web-conversation-workspace/visual-acceptance.md) · [验收](156-web-conversation-workspace/acceptance.md)
 
-2026-12-21 阶段 2 正式收口后，按总方案 §5 第 3 行启动阶段 3：统一工作区外壳/侧栏/移动抽屉、新会话与 Composer、真实事件时间线、成果/结算、提问/审批与断线状态；保留阶段 0–2 连续性、认证/权限/资源生命周期与业务功能。工程实现与自检已完成（CONV-1～CONV-6 done，CONV-7 保持 `review`）；首次、第二轮、第三轮、第四轮与第五轮独立验收不通过后的全部 P1/P2/P3 纠偏已完成（CONV-R1～R3 done 见 [Review F](156-web-conversation-workspace/review-f.md)；CONV-R4～R6 done 视觉矩阵 152 状态与版本化清单 v2 见 [Review G](156-web-conversation-workspace/review-g.md)；CONV-R7～R8 done 见 [Review H](156-web-conversation-workspace/review-h.md)；CONV-R9～R12 done 见 [Review I](156-web-conversation-workspace/review-i.md)；CONV-R13～R14 done 见 [Review J](156-web-conversation-workspace/review-j.md)），等待第六轮复验决定，不自行收口。
+2026-12-22 阶段 3 经人类负责人确认验收通过。对话工作区已完成导航、新会话与输入、真实事件时间线、成果、审批与问答、断线恢复及阶段 0–2 连续性回归。CONV-1～CONV-7、CONV-R1～CONV-R14 全部 `done`，见[最终验收](156-web-conversation-workspace/acceptance.md#14-最终验收)。
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1558,7 +1558,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | CONV-4 | [时间线、执行过程、成果与结算（Review C）](156-web-conversation-workspace/tasks.md#conv-4-时间线执行过程成果与结算review-c) | CONV-3 | `done` |
 | CONV-5 | [待处理问答/审批、会话状态与断线（Review D）](156-web-conversation-workspace/tasks.md#conv-5-待处理问答审批会话状态与断线review-d) | CONV-4 | `done` |
 | CONV-6 | [旧入口/选择器清理、E2E 更新与真实业务闭环](156-web-conversation-workspace/tasks.md#conv-6-旧入口选择器清理e2e-更新与真实业务闭环) | CONV-5 | `done` |
-| CONV-7 | [视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E）](156-web-conversation-workspace/tasks.md#conv-7-视觉全矩阵前序回归门禁回退演练与验收材料review-e) | CONV-6 | `review` |
+| CONV-7 | [视觉全矩阵、前序回归、门禁、回退演练与验收材料（Review E）](156-web-conversation-workspace/tasks.md#conv-7-视觉全矩阵前序回归门禁回退演练与验收材料review-e) | CONV-6 | `done` |
 | CONV-R1 | 独立验收纠偏：P1/P2/P3 行为、布局与回归测试 | CONV-7 | `done` |
 | CONV-R2 | 完整视觉门禁、矩阵/夹具/基线与真实验收扩展（P2-04） | CONV-R1 | `done` |
 | CONV-R3 | 纠偏验收记录、Review F 与状态同步 | CONV-R2 | `done` |
