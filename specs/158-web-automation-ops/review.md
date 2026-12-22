@@ -22,7 +22,7 @@
 | 高并发下个别状态出现 1 个通道值差 1 的文本抗锯齿像素差异（21–22 像素） | Chromium 启动增加确定性渲染参数（关闭 LCD/亚像素字体、GPU、线程/部分栅格等）并在证据样式禁用动画/过渡/几何精度文本；不改变产品代码 | 连续完整运行 154/154 哈希一致 |
 | 移动自动化/运维列表真实 Cron/时区副文字换行（2 行）与原型自然语言计划单行不同 | 保持真实五字段 Cron/间隔+时区显示（不引入原型自然语言解析）；允许副文字自然换行不截断主标题 | 视觉差异记录于 [feature-inventory §6](feature-inventory.md#6-原型与正式差异登记按实施约束-12--62) |
 | 运维原型端口/运行时长/重启次数/内存/CPU/启动命令在真实 DTO 不存在 | 不展示假字段，改用真实项目/PM2 名/版本/来源/命名空间/PID/健康检查/最近观察/部署历史；记录差异 | 视觉与 E2E 断言未出现不存在字段 |
-| 自动化真实表单字段多于原型 3 字段，移动首屏主操作在折叠下方 | 保持全字段真实业务能力与自然滚动（桌面 760px 单列卡片、移动 16px 输入/46px 控件/18px 圆角）；无横向溢出 | 320/390/1440/深色实看与几何断言 |
+| 自动化真实表单字段多于原型 3 字段，移动首屏主操作在折叠下方 | 保持全字段真实业务能力与自然滚动（桌面 760px 单列卡片、移动 16px 输入/46px 控件/18px 圆角）；无横向溢出；独立验收后将移动主操作区改为底部吸附栏（见 §4） | 320/390/1440/深色实看与几何断言；§4 重拍 154 状态通过 |
 
 ## 3. 回归与边界
 
@@ -32,3 +32,16 @@
 - 未验证（按 Q13 留发布前补验）：真实 iOS Safari/Android Chrome、真实软键盘/IME/系统返回手势/非零安全区/读屏；Chromium 视口/主题/安全区模拟不作为真机验收。真实 PM2 守护进程与真实付费模型不在验收夹具内（使用隔离合成夹具与真实 Server API 逻辑）。
 
 > AOP-8 最终门禁复跑（含完整视觉脚本、三套 E2E、回退演练与范围核查）记录见 [acceptance.md](acceptance.md)。
+
+## 4. 独立验收非阻塞改进（2026-12-22，保持 review）
+
+独立验收列出的 4 项非阻塞改进已按先失败测试后最小实现处理并在本地提交 `2e0338d6`（功能/测试/验收脚本）；切片保持 `review`，未改服务端/契约/依赖/冻结原型/阶段 4 模块，未 push/合并/发布。
+
+| 独立验收发现 | 处理 | 复验 |
+|---|---|---|
+| 移动端自动化新建/编辑长表单的主操作区位于长表单底部，滚动到末尾才可操作 | `AutomationForm` 在 <900px 将主操作区改为固定在视口底部的全宽安全区操作栏（`role="group"`/`aria-label="表单操作"`、`data-testid="automation-form-actions"`、`fixed inset-x-0 bottom-0`、左右与底部 `var(--ds-safe-*)` padding、保存/取消 `min-h-11` ≥44px）；表单卡片移动端底部 `pb-8` 预留空间，最大滚动时最后控件与操作栏仍有正间距；桌面 `min-[900px]:static` 保持原内联布局；保存/取消、草稿与未保存离开确认不变 | `AutomationPage.test` 29/29（新增移动操作栏/安全区/44px/保存取消/未保存确认与限流/冲突禁用恢复）；完整视觉 154 状态中移动表单固定栏贴底、按钮 44×44、320 无横向溢出、最大滚动态最后控件 clearance 55–61.5px；实看 390 创建/编辑、320 创建、1440 创建与深浅色状态 |
+| 桌面端运维“本机 PM2 查询命令”折叠条横跨整个内容区 | `OpsPage` 将 PM2 折叠条收进 `ops-list-column`：桌面双栏位于左侧列表列（300–350px）内；移动列表在同一列内；移动详情保留在详情下方；日志页分支不渲染 | `OpsPage.test` 16/16（新增列内包含与日志隐藏断言）；完整视觉 `ops-list-1440/detail-1440` 的 PM2 命令 rect 宽 350px = 列表列 350px 且不越右边界；所有 `ops-logs` 状态 `pm2-command=null`；实看桌面运维列表/详情与日志页截图 |
+| `RATE_LIMITED` / `CONFLICT` 下立即运行与重新运行按钮在错误后立刻恢复可点，可被连续点击 | `AutomationDetail` 为这两类错误增加 `runBlock` 可恢复禁用态：两个按钮共享禁用；`CONFLICT` 保持到 detail/runs 新快照确认无活动运行，`RATE_LIMITED` 不立即失效查询、待既有 detail/runs 轮询产生新快照后恢复；不新增接口、不写死冷却时长、不显示倒计时；成功/其他错误行为不变 | `AutomationPage.test` 新增两项：429 后两按钮禁用、无自动重试与计时文案、下一次 detail 新快照恢复；409 后保持禁用直到 runs 新快照无活动运行才恢复；既有真实 auth E2E 12/12 无回归 |
+| `MemoryPage.test.tsx` 并行时序偶发失败 | 仅调整测试等待，未改 `MemoryPage.tsx` 产品行为：`configure({ asyncUtilTimeout: 5_000 })`；pending mutation 后先等待操作按钮 `toBeEnabled()` 再点击；两处固定 `setTimeout(20)` 改为 `act(resolve...)` + 等待 `listProjectMemories` 失效刷新；同套件 `AutomationPage.test` 既有 URL 子串等待改为完整路径匹配 | `MemoryPage.test` 21/21；单文件连续 10/10 通过；与 AutomationPage/OpsPage/ManagementPage 并行混合 5/5 通过（72/72） |
+
+补充验证：`AutomationPage.test.tsx` 29 项、`OpsPage.test.tsx` 16 项、`MemoryPage.test.tsx` 21 项通过；Web typecheck 与 biome 通过；`pnpm check` 通过（Web 141/960，Agent 8/80+1 skip，Server 229/1383+15 skip）；`pnpm build` 通过；真实 auth E2E（3750/3751）`jobs`/`service-ops`/`conversation-workspace`/`settings-navigation` 12/12 通过（1.8m）；`node scripts/visual-stage5.mjs` 154/154 双哈希稳定、0 几何失败、79/79 对比度、0 秘密命中、12/12 原型并排（`manifest.commit=2e0338d6`）；`--scan-only` 为 `text=3 png=154 hits=0 passed`。详见 [acceptance.md §7](acceptance.md#7-独立验收非阻塞改进2026-12-22保持-review)。

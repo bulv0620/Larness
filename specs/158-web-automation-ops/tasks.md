@@ -118,3 +118,16 @@
 - 提交边界：`test(web): complete phase 5 acceptance and keep review (AOP-8)`。
 
 **AOP-8 执行记录（2026-12-22）**：全量门禁实际运行并记录于 [acceptance.md](acceptance.md) §2：`pnpm check` 最终退出 0（biome 1093 文件 0 error；Web 141/956、Agent 8/80+1、Server 229/1383+15）；`pnpm build` 退出 0；`pnpm test:e2e` 28/28（16.4s）；`LARNESS_E2E_PORT=3750 LARNESS_E2E_PREVIEW_PORT=3751 pnpm test:e2e:auth` 复跑 71/71（13.0m）；`LARNESS_E2E_PORT=3750 pnpm test:e2e:prod` 71/71（6.8m）；`node scripts/visual-stage5.mjs` 154 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0；`--scan-only` 0 命中。失败与处理如实记录：首次 `pnpm check` 修正 AOP-5 删除 mock 残留的 8 个测试文件空行（biome `--write`，无行为变化）；一次 Server `m2-poc` watcher 用例并行负载下 15s 超时，单跑 4/4（1.75s），整仓复跑退出 0；auth E2E 首跑 68/71 因共享 Server 累计 65 个活跃 Passkey 触发 Chromium `excludeCredentials` 64 项上限（3 个失败用例在新 Server 单跑 3/3），按范围不改服务端，测试夹具 `scripts/e2e-ipc.ts` 增加 `pruneDevices`、`e2e-auth/support.ts` 每测试首次注册前清理上一测试设备并登记 Q-121，复跑 71/71。回退演练在隔离 worktree 逆序 revert AOP-1～AOP-7 后树/索引与 `e805f28a` 完全一致（`git diff --quiet` 与 `--cached --quiet` 均 0）；范围核查未改服务端/契约/依赖/冻结原型/阶段 4 模块。补齐 acceptance/tasks/ROADMAP/STATUS/specs README/spec 状态与 Q-121；保持 `review` 等待独立验收，未 push/合并/发布/改版本/进入阶段 6。
+
+### 独立验收非阻塞改进（2026-12-22，保持 review）
+
+- 状态：`done`（只处理阶段 5 独立验收列出的 4 项非阻塞改进；不新增任务编号，切片整体保持 `review` 等待独立验收）
+- 来源：阶段 5 独立验收非阻塞改进 1–4。
+- 目标与最小实现：
+  1. 移动端自动化新建/编辑长表单主操作区改为可滚达的底部吸附操作栏：`AutomationForm` 在 <900px 使用 `fixed inset-x-0 bottom-0` 全宽操作栏（`data-testid="automation-form-actions"`、`role="group"`/`aria-label="表单操作"`、左右与底部 `var(--ds-safe-*)` padding、保存/取消 `min-h-11` ≥44px）；表单卡片移动端底部 `pb-8` 预留空间，最大滚动时最后字段与操作栏仍有正间距；桌面 `min-[900px]:static` 保持原内联操作布局；保存/取消、草稿、未保存离开确认与聚焦逻辑不变。
+  2. 桌面端运维“本机 PM2 查询命令”折叠条收进左侧列表列：`OpsPage` 将 `pm2Details` 移入 `ops-list-column`（桌面 300–350px 左列内；移动列表同列；移动详情保留详情下方；日志页分支不渲染）。
+  3. `AutomationDetail` 对 `RATE_LIMITED`/`CONFLICT` 增加可恢复禁用状态：`立即运行` 与 `重新运行` 共享禁用；`CONFLICT` 保持到新 detail/runs 快照确认无活动运行，`RATE_LIMITED` 不立即失效查询、待既有轮询新快照后恢复；不新增接口、不写死冷却时长、不伪造倒计时；其他错误与成功后行为保持。
+  4. `MemoryPage.test.tsx` 仅调整测试等待（`configure({ asyncUtilTimeout: 5_000 })`；pending mutation 后等待操作按钮 `toBeEnabled()`；以 `act(resolve...)` + 等待列表查询失效替代固定 20ms sleep），产品 `MemoryPage.tsx` 未改；同套件 `AutomationPage.test.tsx` 既有 URL 子串等待改为完整路径匹配以消除并行偶发。
+- 测试（先红后绿）：`AutomationPage.test.tsx` 29/29（新增移动操作栏/安全区/44px/未保存确认与 RATE_LIMITED/CONFLICT 禁用恢复）；`OpsPage.test.tsx` 16/16（新增 PM2 列内和日志隐藏）；`MemoryPage.test.tsx` 21/21（单文件连续 10/10、并行混合 5/5）；`scripts/visual-stage5.mjs` 增加操作栏 position/safe-area/44px/底部预留/最大滚动态 clearance 与 PM2 列宽/日志隐藏几何断言。
+- 验证：`pnpm check` 退出 0（biome 1093 文件 0 error；Web 141/960、Agent 8/80+1、Server 229/1383+15）；`pnpm build` 退出 0；真实 auth E2E `jobs`/`service-ops`/`conversation-workspace`/`settings-navigation` 12/12（1.8m，端口 3750/3751）；`node scripts/visual-stage5.mjs` 154 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0（`manifest.commit=2e0338d6`）；`--scan-only` 0 命中；实看移动创建/编辑、320 创建、桌面运维列表/详情与日志页截图。未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4；未 push/合并/发布/改版本/进入阶段 6。
+- 提交：`2e0338d6 fix(web): address phase 5 acceptance improvements (AOP-8)`；记录见 [acceptance.md §7](acceptance.md#7-独立验收非阻塞改进2026-12-22保持-review) 与 [review.md §4](review.md#4-独立验收非阻塞改进2026-12-22保持-review)。

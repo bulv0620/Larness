@@ -69,3 +69,31 @@
 - 验收夹具使用隔离真实 Server + 虚拟认证器 + 合成 PM2/部署/日志/任务数据与 FakeProvider；未在验收内启动真实 PM2 守护进程、真实付费模型 Provider 或真实远程 HTTPS 反代/跨主机环境。
 - [Q-121](../../docs/open-questions.md)：活跃 Passkey 超过 64 时 Chromium 注册失败属既有认证实现边界，阶段 5 按范围未修改服务端；E2E 夹具每测试清理上一测试设备以隔离共享 Server 累计状态，产品侧策略待后续认证切片评估。
 - 阶段 4（资源布局/窗口/服务模块）在独立 worktree 并行实施，本切片只验证阶段 1–3 回归，不宣称阶段 4 完成。
+
+## 7. 独立验收非阻塞改进（2026-12-22，保持 review）
+
+> 基线 `dc15dfad`；实现提交 `2e0338d6 fix(web): address phase 5 acceptance improvements (AOP-8)`（功能、组件测试与 `scripts/visual-stage5.mjs` 几何门禁）；文档提交见本记录所在提交。仅处理独立验收列出的 4 项非阻塞改进；切片状态保持 `review`，未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4，未 push/合并 `main`/发布/改版本/进入阶段 6。
+
+| 项 | 独立验收发现 | 处理 | 验证 |
+|---|---|---|---|
+| 1 | 移动端自动化新建/编辑长表单的主操作区在长表单底部，需要滚到末尾 | `AutomationForm` 在 <900px 将操作区改为 `fixed inset-x-0 bottom-0` 全宽底部吸附栏（`role="group"`/`表单操作`、`data-testid="automation-form-actions"`、左右/底部安全区 padding、保存/取消 `min-h-11` ≥44px）；表单卡片移动端底部 `pb-8` 预留操作栏空间；桌面 `min-[900px]:static` 保持原内联布局；保存/取消与未保存离开保护不变 | `AutomationPage.test` 29/29（含移动操作栏、安全区 class、44px、保存/取消、未保存确认）；视觉 390/320 创建/编辑/错误状态固定栏贴底、按钮 44×44、无横向溢出、最大滚动态最后控件 clearance 55–61.5px；实看 `state-auto-create-390x844-light`、`state-auto-edit-390x844-light`、`state-auto-create-320x568-light`、`state-auto-create-1440x900-light` |
+| 2 | 桌面端运维“本机 PM2 查询命令”折叠条横跨整个内容区 | `OpsPage` 将 `pm2Details` 放入 `ops-list-column`（桌面 300–350px 左列；移动列表同列；移动详情保留详情下方；日志页不渲染） | `OpsPage.test` 16/16（列内包含 + 日志隐藏）；视觉 `ops-list/detail-1440x900-light`（及异常/空态）PM2 rect 宽 350px = 列宽 350px 且不越界，所有 `ops-logs` 状态 `pm2-command=null`；实看桌面运维列表/详情与日志页截图 |
+| 3 | `RATE_LIMITED`/`CONFLICT` 下立即运行与重新运行按钮错误后立即恢复可点 | `AutomationDetail` 增加 `runBlock` 可恢复禁用态，两按钮共享禁用：`CONFLICT` 保持到新 detail/runs 快照无活动运行，`RATE_LIMITED` 不立即刷新、等既有轮询新快照恢复；不新增接口、不写死冷却时长、不伪造倒计时 | `AutomationPage.test` 新增 2 项覆盖 429/409、两按钮禁用、无自动重试/倒计时文本、下一快照恢复；既有真实 auth E2E 12/12 无回归 |
+| 4 | `MemoryPage.test.tsx` 并行时序偶发失败 | 仅调整测试等待，未改 `MemoryPage.tsx` 产品行为：`configure({ asyncUtilTimeout: 5_000 })`；pending mutation 后先等按钮 enabled；两处固定 20ms sleep 改为 `act(resolve...)` + 等待列表查询失效刷新；同套件 `AutomationPage.test` 既有 URL 子串等待改完整路径匹配 | `MemoryPage.test` 21/21；单文件连续 10/10 通过；与 AutomationPage/OpsPage/ManagementPage 并行混合 5/5 通过（72/72）。此前并行压测偶发来自 disabled 按钮点击与固定 20ms 等待，修正后无不稳定复现 |
+
+### 7.1 本轮验证命令与结果
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @larness/web test:file src/features/jobs/AutomationPage.test.tsx src/features/serviceOps/OpsPage.test.tsx src/features/settings/memory/MemoryPage.test.tsx` | 3 文件 66 项通过（AutomationPage 29、OpsPage 16、MemoryPage 21）；`pnpm --filter @larness/web typecheck` 与对应 biome 检查通过 |
+| `pnpm check` | 退出码 0：`check:artifacts` + `check-artifacts.test` + `biome ci`（Checked 1093 files，0 errors；既有 warning 保留）+ `pnpm typecheck` + `pnpm test`；Web 141 文件 / **960** 项通过，Agent 8 文件 / 80 通过 + 1 跳过，Server 229 文件 / 1383 通过 + 15 跳过 |
+| `pnpm build` | 退出码 0（typecheck + server 四入口 + production web；既有 monaco/editor chunk 体积提示保留） |
+| `LARNESS_E2E_PORT=3750 LARNESS_E2E_PREVIEW_PORT=3751 pnpm test:e2e:auth jobs.spec.ts service-ops.spec.ts conversation-workspace.spec.ts settings-navigation.spec.ts` | 退出码 0：**12 passed (1.8m)**（jobs 3、service-ops 3、conversation-workspace 2、settings-navigation 4；真实 Server + Vite dev + 虚拟认证器，临时数据目录） |
+| `node scripts/visual-stage5.mjs` | 退出码 0：production build 后采集 **154 状态**；154/154 双哈希稳定；几何失败 0；对比度 79/79；秘密扫描 3 文本 + 154 PNG 元数据 0 命中；12/12 冻结原型并排生成（`manifest.commit=2e0338d6`）；新增操作栏 fixed/bottom/安全区/44px/底部预留/最大滚动 clearance 与 PM2 列表列宽度/日志隐藏断言通过 |
+| `node scripts/visual-stage5.mjs --scan-only` | 退出码 0：`text=3 png=154 hits=0 conclusion=passed` |
+
+### 7.2 实际查看与范围
+
+- 实看本轮重拍截图：移动 `state-auto-create-390x844-light`、`state-auto-edit-390x844-light`、`state-auto-create-320x568-light`（底部吸附栏贴底、安全区内边距、按钮 44px、320 无横向溢出）、桌面 `ops-list-1440x900-light`、`ops-detail-1440x900-light`（PM2 折叠条与左列同宽，不再跨右列）、`state-ops-logs-1440x900-light`（日志页无 PM2 折叠条），以及桌面创建表单保持原内联操作行。
+- 变更范围：`apps/web/src/features/jobs/{AutomationForm,AutomationDetail,AutomationPage.test}.tsx`、`apps/web/src/features/serviceOps/{OpsPage,OpsPage.test}.tsx`、`apps/web/src/features/settings/memory/MemoryPage.test.tsx`（测试等待 only）、`scripts/visual-stage5.mjs`（验收脚本新断言）；文档 `specs/158-web-automation-ops/{tasks,acceptance,review}.md`。未改 `apps/server/**`、`packages/shared/**`、`docs/contracts/**`、`docs/prototypes/**`、依赖/锁文件、阶段 4 资源模块；未新增 API/DB/WS/IPC/配置键。
+- 未验证项延续 Q13（真实 iOS Safari/Android Chrome、真实软键盘/IME/系统返回、非零安全区、读屏等留发布前补验）；视觉安全区为 Chromium CSS 变量模拟，不作为真机验收。
