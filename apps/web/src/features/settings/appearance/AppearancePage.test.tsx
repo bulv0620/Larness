@@ -13,7 +13,6 @@ vi.mock("@/lib/env", async (importOriginal) => ({
   USE_MOCKS: true,
 }));
 
-
 function mockMatchMedia(desktop: boolean, prefersDark = false) {
   window.matchMedia = (query: string) =>
     ({

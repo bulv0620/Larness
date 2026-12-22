@@ -32,7 +32,6 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   testModelConnection: api.testModelConnection,
 }));
 
-
 const baseCredential: ApiCredential = {
   id: "cred_1",
   provider: "deepseek",

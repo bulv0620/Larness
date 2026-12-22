@@ -15,7 +15,7 @@ updated: 2026-12-22
 视觉基准：冻结原型 `docs/prototypes/ui-redesign/v3.2.1/`（Design Frozen，未修改）<br>
 冻结决策：[ADR-085 Web 呈现](../../docs/adr/ADR-085-web-presentation.md)（D1–D4）<br>
 前置阶段：[153 连续性](../153-web-shell-continuity/acceptance.md)、[154 阶段 1](../154-web-design-system-auth/acceptance.md)、[155 阶段 2](../155-web-navigation-settings/acceptance.md)、[156 阶段 3](../156-web-conversation-workspace/acceptance.md) 均 `done`；阶段 4 在独立 worktree 并行开发，本切片不修改其资源布局、窗口、Tab 与资源业务模块。<br>
-状态：**进行中**。人类负责人于 2026-12-22 正式授权独立完成阶段 5 实施、内部审查、验证与本地提交，完成后保持 `review` 等待独立验收。
+状态：**review**。2026-12-22 人类负责人正式授权独立完成阶段 5 实施、内部审查、验证与本地提交；AOP-1～AOP-8 均 `done`，工程实现、自检与全量门禁完成（见[验收记录](acceptance.md)），等待独立验收；不自行正式收口，未推送/合并 `main`/发布/进入阶段 6。front matter 保持 `active` 以符合 specs 状态取值。
 
 ## 1. 背景与问题
 
@@ -228,7 +228,7 @@ And `pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`、`pnpm
 
 ## 13. 开放问题
 
-无新增阻塞问题。原型中自动化自然语言计划与运维资源指标/端口/运行时长/重启次数/启动命令在真实契约中不存在，按“真实业务优先”呈现既有 API 字段并记录差异（见 feature-inventory/acceptance）。真实 iOS Safari/Android Chrome/软键盘/系统返回/安全区/读屏等按既有 Q13 保留至发布前补验；阶段 4 资源迁移在并行切片完成。
+无新增阻塞问题。原型中自动化自然语言计划与运维资源指标/端口/运行时长/重启次数/启动命令在真实契约中不存在，按“真实业务优先”呈现既有 API 字段并记录差异（见 feature-inventory/acceptance）。真实 iOS Safari/Android Chrome/软键盘/系统返回/安全区/读屏等按既有 Q13 保留至发布前补验；阶段 4 资源迁移在并行切片完成。阶段 5 真实 E2E 累计发现 Chromium `excludeCredentials` 上限 64 的既有认证边界，已登记 [Q-121](../../docs/open-questions.md) 并仅通过测试夹具隔离，不改服务端产品逻辑。
 
 ## 14. 完成定义
 

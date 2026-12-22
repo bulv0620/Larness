@@ -30,3 +30,5 @@
 - 秘密：全部状态检查 DOM/URL/localStorage 不含 `sk-e2e`/CSRF/cookie 泄漏；证物文本与 PNG 元数据扫描 0 命中。
 - 局部运行 `--only state-ops-logs-390x844-light` 写 `.artifacts/visual/158-partial/` 并标记 `partial-pass`，未修改完整 `.artifacts/visual/158/`；`--scan-only` 0 命中。
 - 未验证（按 Q13 留发布前补验）：真实 iOS Safari/Android Chrome、真实软键盘/IME/系统返回手势/非零安全区/读屏；Chromium 视口/主题/安全区模拟不作为真机验收。真实 PM2 守护进程与真实付费模型不在验收夹具内（使用隔离合成夹具与真实 Server API 逻辑）。
+
+> AOP-8 最终门禁复跑（含完整视觉脚本、三套 E2E、回退演练与范围核查）记录见 [acceptance.md](acceptance.md)。

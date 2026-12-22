@@ -50,7 +50,6 @@ vi.mock("@/features/memory/api", async (importOriginal) => ({
   restoreGlobalMemory: api.restoreGlobalMemory,
 }));
 
-
 function makeProject(overrides: Partial<ApiProject> = {}): ApiProject {
   const id = overrides.id ?? "prj_1";
   const name = overrides.name ?? (id === "prj_2" ? "Beta" : "Alpha");

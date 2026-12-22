@@ -16,7 +16,6 @@ import {
   setFetchHandler,
 } from "@/test/appShellFixture";
 
-
 const catalog = {
   provider: "deepseek",
   credentialProfileId: "cred_fixture",

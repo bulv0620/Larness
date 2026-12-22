@@ -43,7 +43,6 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   deleteCredential: api.deleteCredential,
 }));
 
-
 const baseCredential: ApiCredential = {
   id: "cred_1",
   provider: "deepseek",

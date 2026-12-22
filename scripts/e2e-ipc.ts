@@ -41,6 +41,36 @@ try {
         }),
       ),
     );
+  } else if (command === "pruneDevices") {
+    if (args.length > 0) {
+      throw new Error("usage: pruneDevices");
+    }
+
+    // Tests each create a fresh virtual authenticator, so passkeys from earlier tests
+    // cannot be used again. Revoking them keeps registration options below Chromium's
+    // 64-entry excludeCredentials limit across the shared E2E server run.
+    const listed = (await client.request("devices.list")) as {
+      devices: Array<{
+        id: string;
+        revokedAt: number | null;
+        credentials: Array<{ id: string; revokedAt: number | null }>;
+      }>;
+    };
+    let revoked = 0;
+
+    for (const device of listed.devices) {
+      if (device.revokedAt !== null) continue;
+      for (const credential of device.credentials) {
+        if (credential.revokedAt !== null) continue;
+        await client.request("devices.revoke", {
+          deviceId: device.id,
+          credentialId: credential.id,
+        });
+        revoked += 1;
+      }
+    }
+
+    console.log(JSON.stringify({ revoked }));
   } else if (command === "devices") {
     console.log(JSON.stringify(await client.request("devices.list")));
   } else if (command === "revoke") {

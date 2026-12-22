@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **158 Web 重构阶段 5：自动化与运维**（分支 `task/158-web-automation-ops`，2026-12-22 开始）：人类负责人正式授权与阶段 4 并行启动并独立完成；按 [spec](specs/158-web-automation-ops/spec.md) / [tasks](specs/158-web-automation-ops/tasks.md) 先审计规格（AOP-1 已完成）后连续实施 AOP-2～AOP-8，测试先行、逐任务提交，全部完成后置 `review` 等待独立验收。阶段 4 资源布局/窗口/Tab/资源模块不在本切片修改；使用隔离端口 3750/3751 与临时数据目录。计划改动：路由/导航、自动化与运维管理页面、旧弹窗清理、真实业务 E2E、视觉矩阵与验收文档。
+- **158 Web 重构阶段 5：自动化与运维**（分支 `task/158-web-automation-ops`，开始 2026-12-22，基线 `e805f28a`）：AOP-1～AOP-8 均 `done`，工程实现、内部 Review 自检与全量门禁完成，保持 **`review`** 等待独立验收（不自行正式收口）。自动化/运维已迁入管理空间正式页面（列表/详情/表单/草稿/运行历史/部署/日志页/人工控制确认），旧 `JobsDialog`/`ServiceOpsDialog` 退场，真实 E2E 与视觉矩阵完成：`pnpm check` 退出 0（Web 141/956，Agent 8/80+1 skip，Server 229/1383+15 skip）、`pnpm build`、Mock E2E 28/28、Auth E2E 71/71、Prod E2E 71/71、`visual-stage5.mjs` 154 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0；回退演练 AOP-1～AOP-7 逆序 revert 精确回到 `e805f28a`。未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未 push/合并 `main`/发布/进入阶段 6。真实设备等 Q13 项保留发布前补验；认证 `excludeCredentials` 64 项上限登记 Q-121。见 [规格](specs/158-web-automation-ops/spec.md)、[验收](specs/158-web-automation-ops/acceptance.md)、[Review](specs/158-web-automation-ops/review.md)。
 
 ## 已就绪
 

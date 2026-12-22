@@ -1574,7 +1574,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | CONV-R13 | 第五轮独立验收纠偏：P1 全入口发送/重试目标校验与 P2 附件托盘重试、审批/问答到期边界、既有终端迟到输入权焦点保护与回归 | CONV-7 | `done` |
 | CONV-R14 | 第五轮纠偏验收记录、Review J 与状态同步（保持 review） | CONV-R13 | `done` |
 
-## 158 Web 重构阶段 5 · 自动化与运维（进行中）
+## 158 Web 重构阶段 5 · 自动化与运维（review 待独立验收）
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](158-web-automation-ops/spec.md) · [计划](158-web-automation-ops/plan.md) · [任务卡](158-web-automation-ops/tasks.md) · [功能审计](158-web-automation-ops/feature-inventory.md) · [视觉验收](158-web-automation-ops/visual-acceptance.md) · [验收](158-web-automation-ops/acceptance.md)
 
@@ -1589,4 +1589,6 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | AOP-5 | [旧入口/弹窗/测试清理、连续性与权限回归](158-web-automation-ops/tasks.md#aop-5-旧入口弹窗测试清理连续性与权限回归) | AOP-4 | `done` |
 | AOP-6 | [真实业务 E2E、隔离夹具与 E2E 更新](158-web-automation-ops/tasks.md#aop-6-真实业务-e2e隔离夹具与-e2e-更新) | AOP-5 | `done` |
 | AOP-7 | [视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正](158-web-automation-ops/tasks.md#aop-7-视觉验收脚本production-build-矩阵原型对照与-review-自检修正) | AOP-6 | `done` |
-| AOP-8 | [全量门禁、前序回归、回退演练、文档与状态收尾](158-web-automation-ops/tasks.md#aop-8-全量门禁前序回归回退演练文档与状态收尾保持-review) | AOP-7 | `todo` |
+| AOP-8 | [全量门禁、前序回归、回退演练、文档与状态收尾](158-web-automation-ops/tasks.md#aop-8-全量门禁前序回归回退演练文档与状态收尾保持-review) | AOP-7 | `done` |
+
+2026-12-22 工程实施与自检完成，保持 **`review`** 等待独立验收：AOP-1～AOP-8 均 `done`；`pnpm check`、`pnpm build`、Mock E2E 28/28、Auth E2E 71/71、Prod E2E 71/71、`visual-stage5.mjs` 154 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0、回退演练（AOP-1～AOP-7 逆序 revert 精确回到 `e805f28a`）与范围核查完成；未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块。失败/复跑、Q-121 与未验证项见 [验收记录](158-web-automation-ops/acceptance.md)。

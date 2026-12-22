@@ -13,7 +13,6 @@ import {
   setFetchHandler,
 } from "@/test/appShellFixture";
 
-
 const MARKER = "INTERNAL_DIAGNOSTIC_156_SECRET";
 
 function authorize(eventsHandler: () => Response | Promise<Response>) {

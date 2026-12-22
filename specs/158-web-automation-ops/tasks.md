@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：`in_progress`（2026-12-22 人类负责人正式授权独立完成阶段 5，自审规格后连续实施、逐任务提交、内部 Review 自检，全部完成后保持 `review` 等待独立验收）。
+> 状态：`review`（工程实现、内部 Review 自检与全量门禁完成，等待独立验收；不自行正式收口）。下方执行记录按任务追加。
 
 ## 状态总表
 
@@ -15,7 +15,7 @@
 | AOP-5 | 旧入口/弹窗/测试清理、连续性与权限回归 | AOP-4 | `done` |
 | AOP-6 | 真实业务 E2E、隔离夹具与 E2E 更新 | AOP-5 | `done` |
 | AOP-7 | 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正 | AOP-6 | `done` |
-| AOP-8 | 全量门禁、前序回归、回退演练、文档与状态收尾（保持 review） | AOP-7 | `todo` |
+| AOP-8 | 全量门禁、前序回归、回退演练、文档与状态收尾（保持 review） | AOP-7 | `done` |
 
 ## 任务卡
 
@@ -109,10 +109,12 @@
 
 ### AOP-8 全量门禁、前序回归、回退演练、文档与状态收尾（保持 review）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22）
 - 依赖：AOP-7
 - 目标：运行并记录 `pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`（3750/3751）、`pnpm test:e2e:prod`（3750/3751）、视觉完整脚本；在隔离 worktree 按任务逆序 revert 到阶段 3 收口树验证；范围核查未改服务端产品/契约/依赖/冻结原型/阶段 4 模块；补齐 acceptance/tasks/ROADMAP/STATUS/specs README；状态置 `review` 等待独立验收。
 - 交付物：`acceptance.md` 完整记录（命令/结果/证据索引/矩阵/对照/差异/未验证项/回退演练/秘密扫描）、tasks/ROADMAP/STATUS/specs README 更新、最终提交。
 - 验收/测试：全部门禁通过或对既有偶发如实记录复跑；回退演练逐级树一致；`git diff --cached`/`check:artifacts`/秘密扫描通过；未推送/未合并/未发布/未改版本/未进阶段 4/6；状态保持 `review` 等待独立验收。
 - 回滚：最终文档/状态提交可单独 revert；功能提交已由前序任务可逆序回退。
 - 提交边界：`test(web): complete phase 5 acceptance and keep review (AOP-8)`。
+
+**AOP-8 执行记录（2026-12-22）**：全量门禁实际运行并记录于 [acceptance.md](acceptance.md) §2：`pnpm check` 最终退出 0（biome 1093 文件 0 error；Web 141/956、Agent 8/80+1、Server 229/1383+15）；`pnpm build` 退出 0；`pnpm test:e2e` 28/28（16.4s）；`LARNESS_E2E_PORT=3750 LARNESS_E2E_PREVIEW_PORT=3751 pnpm test:e2e:auth` 复跑 71/71（13.0m）；`LARNESS_E2E_PORT=3750 pnpm test:e2e:prod` 71/71（6.8m）；`node scripts/visual-stage5.mjs` 154 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0；`--scan-only` 0 命中。失败与处理如实记录：首次 `pnpm check` 修正 AOP-5 删除 mock 残留的 8 个测试文件空行（biome `--write`，无行为变化）；一次 Server `m2-poc` watcher 用例并行负载下 15s 超时，单跑 4/4（1.75s），整仓复跑退出 0；auth E2E 首跑 68/71 因共享 Server 累计 65 个活跃 Passkey 触发 Chromium `excludeCredentials` 64 项上限（3 个失败用例在新 Server 单跑 3/3），按范围不改服务端，测试夹具 `scripts/e2e-ipc.ts` 增加 `pruneDevices`、`e2e-auth/support.ts` 每测试首次注册前清理上一测试设备并登记 Q-121，复跑 71/71。回退演练在隔离 worktree 逆序 revert AOP-1～AOP-7 后树/索引与 `e805f28a` 完全一致（`git diff --quiet` 与 `--cached --quiet` 均 0）；范围核查未改服务端/契约/依赖/冻结原型/阶段 4 模块。补齐 acceptance/tasks/ROADMAP/STATUS/specs README/spec 状态与 Q-121；保持 `review` 等待独立验收，未 push/合并/发布/改版本/进入阶段 6。

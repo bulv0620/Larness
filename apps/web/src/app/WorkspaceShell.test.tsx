@@ -15,7 +15,6 @@ import {
   setFetchHandler,
 } from "@/test/appShellFixture";
 
-
 function authorize() {
   setFetchHandler((path, init, url) => {
     if (path === "/api/bootstrap") {

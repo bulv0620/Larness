@@ -1,6 +1,6 @@
 import { execFileSync as nodeExecFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import { type Page, test } from "@playwright/test";
 
 type Options = Parameters<typeof nodeExecFileSync>[2];
 
@@ -66,8 +66,19 @@ export async function addVirtualAuthenticator(page: Page): Promise<string> {
   return authenticatorId;
 }
 
+let prunedTestId: string | null = null;
+
+function prunePriorTestDevices(): void {
+  const testId = test.info().testId;
+  if (prunedTestId === testId) return;
+  prunedTestId = testId;
+  e2eIpc<{ revoked: number }>("pruneDevices");
+}
+
 /** Register a fresh Passkey against the real Server using the shared isolated E2E data dir. */
 export async function registerPasskey(page: Page): Promise<void> {
+  // Keep the shared server's excludeCredentials list bounded; current-test passkeys stay active.
+  prunePriorTestDevices();
   await addVirtualAuthenticator(page);
   await page.goto("/");
   const register = page.getByRole("button", { name: "注册 Passkey", exact: true });
