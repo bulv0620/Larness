@@ -1591,4 +1591,4 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | AOP-7 | [视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正](158-web-automation-ops/tasks.md#aop-7-视觉验收脚本production-build-矩阵原型对照与-review-自检修正) | AOP-6 | `done` |
 | AOP-8 | [全量门禁、前序回归、回退演练、文档与状态收尾](158-web-automation-ops/tasks.md#aop-8-全量门禁前序回归回退演练文档与状态收尾保持-review) | AOP-7 | `done` |
 
-2026-12-22 工程实施与自检完成，保持 **`review`** 等待独立验收：AOP-1～AOP-8 均 `done`；`pnpm check`、`pnpm build`、Mock E2E 28/28、Auth E2E 71/71、Prod E2E 71/71、`visual-stage5.mjs` 154 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0、回退演练（AOP-1～AOP-7 逆序 revert 精确回到 `e805f28a`）与范围核查完成；未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块。失败/复跑、Q-121 与未验证项见 [验收记录](158-web-automation-ops/acceptance.md)。
+2026-12-22 工程实施、自检与第二轮独立验收纠偏完成，保持 **`review`** 等待复验：AOP-1～AOP-8 均 `done`；`pnpm check`（Web 141/962、Agent 8/80+1 skip、Server 229/1383+15 skip）、`pnpm build`、Mock E2E 28/28、阶段 5 相关 Auth/Prod E2E 各 13/13、`visual-stage5.mjs` 166 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0（纠偏提交 `5a1fc988`）、回退演练（AOP-1～AOP-7 逆序 revert 精确回到 `e805f28a`）与范围核查完成；第二轮纠偏修复 P1 移动端下半部字段校验聚焦可见性、明确单列桌面操作栏仅视口 <900px 吸附并补横屏/短视口/200% 等效视觉状态；未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块。失败/复跑、Q-121 与未验证项见 [验收记录](158-web-automation-ops/acceptance.md)。

@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **158 Web 重构阶段 5：自动化与运维**（分支 `task/158-web-automation-ops`，开始 2026-12-22，基线 `e805f28a`）：AOP-1～AOP-8 均 `done`，工程实现、内部 Review 自检与全量门禁完成，保持 **`review`** 等待独立验收（不自行正式收口）。自动化/运维已迁入管理空间正式页面（列表/详情/表单/草稿/运行历史/部署/日志页/人工控制确认），旧 `JobsDialog`/`ServiceOpsDialog` 退场，真实 E2E 与视觉矩阵完成：`pnpm check` 退出 0（Web 141/956，Agent 8/80+1 skip，Server 229/1383+15 skip）、`pnpm build`、Mock E2E 28/28、Auth E2E 71/71、Prod E2E 71/71、`visual-stage5.mjs` 154 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0；回退演练 AOP-1～AOP-7 逆序 revert 精确回到 `e805f28a`。未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未 push/合并 `main`/发布/进入阶段 6。真实设备等 Q13 项保留发布前补验；认证 `excludeCredentials` 64 项上限登记 Q-121。见 [规格](specs/158-web-automation-ops/spec.md)、[验收](specs/158-web-automation-ops/acceptance.md)、[Review](specs/158-web-automation-ops/review.md)。
+- **158 Web 重构阶段 5：自动化与运维**（分支 `task/158-web-automation-ops`，开始 2026-12-22，基线 `e805f28a`；第二轮独立验收基线 `3a3d23c9`）：AOP-1～AOP-8 均 `done`，工程实现、内部 Review 自检、第一轮非阻塞改进与第二轮独立验收纠偏（P1 移动端校验首错聚焦滚动到固定操作栏上方可见区、P3 单列桌面操作栏策略明确为仅视口 <900px 吸附、P3 视觉矩阵补横屏/短视口/200% 等效 12 状态至 166）完成，保持 **`review`** 等待复验（不自行正式收口）。当前验证：`pnpm check` 退出 0（Web 141/962，Agent 8/80+1 skip，Server 229/1383+15 skip）、`pnpm build`、Mock E2E 28/28、阶段 5 相关 Auth E2E 13/13、阶段 5 相关 Prod E2E 13/13、`visual-stage5.mjs` 166 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0（`manifest.commit=5a1fc988`）；纠偏实现提交 `5a1fc988`。未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未 push/合并 `main`/发布/进入阶段 6。真实设备等 Q13 项保留发布前补验；认证 `excludeCredentials` 64 项上限登记 Q-121。见 [规格](specs/158-web-automation-ops/spec.md)、[验收](specs/158-web-automation-ops/acceptance.md)、[Review](specs/158-web-automation-ops/review.md)。
 
 ## 已就绪
 

@@ -97,3 +97,35 @@
 - 实看本轮重拍截图：移动 `state-auto-create-390x844-light`、`state-auto-edit-390x844-light`、`state-auto-create-320x568-light`（底部吸附栏贴底、安全区内边距、按钮 44px、320 无横向溢出）、桌面 `ops-list-1440x900-light`、`ops-detail-1440x900-light`（PM2 折叠条与左列同宽，不再跨右列）、`state-ops-logs-1440x900-light`（日志页无 PM2 折叠条），以及桌面创建表单保持原内联操作行。
 - 变更范围：`apps/web/src/features/jobs/{AutomationForm,AutomationDetail,AutomationPage.test}.tsx`、`apps/web/src/features/serviceOps/{OpsPage,OpsPage.test}.tsx`、`apps/web/src/features/settings/memory/MemoryPage.test.tsx`（测试等待 only）、`scripts/visual-stage5.mjs`（验收脚本新断言）；文档 `specs/158-web-automation-ops/{tasks,acceptance,review}.md`。未改 `apps/server/**`、`packages/shared/**`、`docs/contracts/**`、`docs/prototypes/**`、依赖/锁文件、阶段 4 资源模块；未新增 API/DB/WS/IPC/配置键。
 - 未验证项延续 Q13（真实 iOS Safari/Android Chrome、真实软键盘/IME/系统返回、非零安全区、读屏等留发布前补验）；视觉安全区为 Chromium CSS 变量模拟，不作为真机验收。
+
+## 8. 第二轮独立验收纠偏（2026-12-22，保持 review）
+
+> 基线 `3a3d23c9`；实现/测试/脚本提交 `5a1fc988 fix(web): keep mobile validation focus visible above action bar (158)`；文档提交见本记录所在提交。只处理第二轮独立验收 P1-01、P3-01、P3-02；切片状态保持 `review`，未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块，未 push/合并 `main`/发布/改版本/进入阶段 6。
+
+### 8.1 问题与处理
+
+| 项 | 第二轮独立验收发现 | 处理 | 验证 |
+|---|---|---|---|
+| P1-01（必改） | 移动端 390×844/320×568 点击底部操作栏提交后，脚本源码等下半部字段首错聚焦只调用 `focus({ preventScroll: false })`，控件与错误被固定操作栏/视口遮挡，页面看起来无反应 | `AutomationForm` 改用 `useLayoutEffect` 在错误 DOM 提交后执行聚焦请求；`focusJobField()` 仅在操作栏实际 `position: fixed`（视口 <900px）时 `preventScroll` 聚焦并按 `manage-scroll` 可见区与固定栏上沿（保留 12px 间距）滚动目标控件 + `aria-describedby` 错误；桌面非固定路径保持原行为。完全自主复选框改用真实动态 id 聚焦并补 `aria-invalid`/`aria-describedby`/错误 `id`；覆盖脚本源码、Agent 提示词、完全自主确认、编辑态 | 先红后绿组件回归 `AutomationPage.test` 31/31（新增 2 项）；新增真实 Server E2E 回归 `jobs.spec` 390/320 通过；视觉 6 个聚焦状态几何实测 active 底部均完整位于操作栏上沿以上、错误文案均在视口内且不被遮挡；390/320 截图实看确认焦点与“请填写脚本源码”可见 |
+| P3-01 | 900–1131px 单列桌面（含 1024）表单操作栏仍为 static、提交按钮在首屏外，与移动吸附行为不一致 | 明确策略：**仅视口 <900px** 使用固定底部吸附操作栏；900–1131px 单列桌面与 ≥1132px 桌面保持表单内联操作行（提交按钮随表单末尾滚动可达，不跨侧栏吸附）。同步 `visual-acceptance.md`、`spec.md`、`acceptance.md`、`review.md` | 视觉既有 `state-auto-edit-1024x768-light` 仍按桌面内联断言通过；文档与脚本 `expectedPosition = width < 900 ? "fixed" : "static"` 一致 |
+| P3-02 | `visual-acceptance.md` / `spec.md` 声明覆盖横屏 844×390、短视口 390×420/320×320、200% 缩放，但脚本 154 状态未包含 | `scripts/visual-stage5.mjs` 新增 `844x390`、`390x420`、`320x320`、`720x450`（1440×900 的 200% 缩放等效 CSS 视口）与 12 个状态（6 响应式：自动化新建/运维列表在横屏、短视口与 200% 等效；6 聚焦：源码 390/320/320×320/编辑 390、Agent 提示词 390、完全自主确认 390）；新增 `focusCheck` 几何断言（activeElement 的 `aria-invalid=true` 且完整位于固定栏上沿以上、错误文案在视口内且位于固定栏上方）；聚焦状态 `keepScroll` 保留滚动位置 | 视觉矩阵 **166 状态**（原 154 + 12），两次采集 166/166 双哈希一致；几何失败 0；聚焦状态全部通过；`--scan-only` `text=3 png=166 hits=0 passed` |
+
+### 8.2 本轮验证命令与结果
+
+| 命令 | 结果 |
+|---|---|
+| `pnpm --filter @larness/web test:file src/features/jobs/AutomationPage.test.tsx` | 31/31 通过（新增 2 项；实现前失败原因分别为 `scrollTop=0` 与焦点落在审批下拉而非复选框） |
+| `pnpm check` | 退出码 0：`check:artifacts` + `check-artifacts.test` + `biome ci`（Checked 1093 files，0 errors，456 warnings/21 infos 为既有）+ `pnpm typecheck` + `pnpm test`；Web 141 文件 / **962** 项通过，Agent 8 文件 / 80 通过 + 1 跳过，Server 229 文件 / 1383 通过 + 15 跳过 |
+| `pnpm build` | 退出码 0（typecheck + server 四入口 + production web；既有 monaco/editor chunk 提示保留） |
+| `pnpm test:e2e` | 退出码 0：**28/28 通过**（15.9s，Vite Mock） |
+| `LARNESS_E2E_PORT=3750 LARNESS_E2E_PREVIEW_PORT=3751 pnpm test:e2e:auth jobs.spec.ts service-ops.spec.ts conversation-workspace.spec.ts settings-navigation.spec.ts` | 退出码 0：**13 passed (2.0m)**（jobs 4、service-ops 3、conversation-workspace 2、settings-navigation 4；含新增 `scrolls mobile lower-field validation errors above the fixed form action bar`） |
+| `LARNESS_E2E_PORT=3750 pnpm test:e2e:prod jobs.spec.ts service-ops.spec.ts conversation-workspace.spec.ts settings-navigation.spec.ts` | 退出码 0：**13 passed (1.0m)**（production build，同 4 个阶段 5 相关 spec） |
+| `node scripts/visual-stage5.mjs` | 退出码 0：production build 后采集 **166 状态**；166/166 双哈希稳定；几何失败 0；对比度 79/79；秘密扫描 3 文本 + 166 PNG 元数据 0 命中；12/12 冻结原型并排生成；矩阵分布 `viewport-theme 72 / system-theme 4 / breakpoints 12 / safe-area 3 / states 58 / responsive 6 / dialogs 7 / regression 4` |
+| `node scripts/visual-stage5.mjs --skip-build` | 退出码 0：166 状态复跑全通过，`manifest.commit=5a1fc988`；新增聚焦几何断言全部通过：active 底部/操作栏上沿为 739/775、463/499、215/251、739/775、739/775、684/775，错误文案底部 763/487/239/763/763/763 均在其上方 |
+| `node scripts/visual-stage5.mjs --scan-only` | 退出码 0：`text=3 png=166 hits=0 conclusion=passed` |
+
+### 8.3 实看与范围
+
+- 实看本轮截图：`state-auto-invalid-source-create-390x844-light`、`state-auto-invalid-source-short-320x320-light`、`state-auto-invalid-approval-390x844-light`（焦点控件与错误文案均显示在固定操作栏上方，操作栏贴底未遮挡）、`state-auto-create-844x390-light`、`state-auto-create-720x450-light`（横屏/200% 等效无横向溢出与操作可达）。
+- 变更范围：`apps/web/src/features/jobs/{AutomationForm.tsx,AutomationPage.test.tsx}`、`e2e-auth/jobs.spec.ts`、`scripts/visual-stage5.mjs`；文档 `specs/158-web-automation-ops/{spec,visual-acceptance,tasks,acceptance,review}.md`、`specs/ROADMAP.md`、`specs/README.md`、`STATUS.md`。未改 `apps/server/**`、`packages/shared/**`、`docs/contracts/**`、`docs/prototypes/**`、依赖/锁文件、阶段 4 资源模块。
+- 未验证项延续 Q13（真实 iOS Safari/Android Chrome、真实软键盘/IME/系统返回、非零安全区、读屏等留发布前补验）；视觉 200% 为 `720×450` CSS 视口等效布局验证，非真实浏览器缩放控件验收。

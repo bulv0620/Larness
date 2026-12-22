@@ -45,3 +45,15 @@
 | `MemoryPage.test.tsx` 并行时序偶发失败 | 仅调整测试等待，未改 `MemoryPage.tsx` 产品行为：`configure({ asyncUtilTimeout: 5_000 })`；pending mutation 后先等待操作按钮 `toBeEnabled()` 再点击；两处固定 `setTimeout(20)` 改为 `act(resolve...)` + 等待 `listProjectMemories` 失效刷新；同套件 `AutomationPage.test` 既有 URL 子串等待改为完整路径匹配 | `MemoryPage.test` 21/21；单文件连续 10/10 通过；与 AutomationPage/OpsPage/ManagementPage 并行混合 5/5 通过（72/72） |
 
 补充验证：`AutomationPage.test.tsx` 29 项、`OpsPage.test.tsx` 16 项、`MemoryPage.test.tsx` 21 项通过；Web typecheck 与 biome 通过；`pnpm check` 通过（Web 141/960，Agent 8/80+1 skip，Server 229/1383+15 skip）；`pnpm build` 通过；真实 auth E2E（3750/3751）`jobs`/`service-ops`/`conversation-workspace`/`settings-navigation` 12/12 通过（1.8m）；`node scripts/visual-stage5.mjs` 154/154 双哈希稳定、0 几何失败、79/79 对比度、0 秘密命中、12/12 原型并排（`manifest.commit=2e0338d6`）；`--scan-only` 为 `text=3 png=154 hits=0 passed`。详见 [acceptance.md §7](acceptance.md#7-独立验收非阻塞改进2026-12-22保持-review)。
+
+## 5. 第二轮独立验收纠偏（2026-12-22，保持 review）
+
+第二轮独立验收发现 1 项阻塞（P1-01）与 2 项一致性（P3-01/P3-02），按先失败测试后最小实现处理并在本地提交 `5a1fc988`（功能/测试/验收脚本）；切片保持 `review`，未改服务端/契约/依赖/冻结原型/阶段 4 模块，未 push/合并/发布。
+
+| 发现 | 处理 | 复验 |
+|---|---|---|
+| 移动端 390×844 / 320×568 下半部字段校验首错被固定操作栏遮挡，点击提交看似无反应 | `AutomationForm` 在错误 DOM 提交后用 `useLayoutEffect` 执行聚焦请求；`focusJobField()` 检测操作栏 `position: fixed` 时 `preventScroll` 聚焦并把目标控件与 `aria-describedby` 错误整体滚动到固定栏上沿以上（保留 12px）；桌面非固定路径保持原行为。完全自主复选框改用真实动态 id 聚焦并补 `aria-invalid`/`aria-describedby`/错误 `id` | 组件测试 `AutomationPage.test` 31/31（新增 2 项，先红后绿）；Auth/Prod E2E 新增移动端真实几何回归；视觉 6 个聚焦状态（源码 390/320/320×320/编辑 390、Agent 提示词 390、完全自主确认 390）的 active 底部均 ≤ 操作栏上沿且错误文案在视口内；实看 390/320 截图确认可见 |
+| 900–1131px 单列桌面（含 1024）表单操作栏为 static、提交按钮首屏外，策略未明确 | 明确为「仅视口 <900px 吸附；900–1131px 单列桌面与 ≥1132px 桌面保持表单内联操作行，提交按钮随表单自然滚动可达，不跨侧栏吸附」，并同步视觉/规格/验收文档 | `visual-stage5.mjs` 桌面内联断言与 `state-auto-edit-1024x768-light` 通过；文档不再与脚本行为矛盾 |
+| 文档声明横屏 844×390、短视口 390×420/320×320、200% 缩放覆盖，但 154 状态矩阵未包含 | 脚本新增 `844x390`/`390x420`/`320x320`/`720x450`（200% 缩放等效）与 12 个状态（6 响应式 + 6 聚焦），新增 `focusCheck` 几何断言；总矩阵 166 状态 | `node scripts/visual-stage5.mjs` 166/166 双哈希稳定、0 几何失败、79/79 对比度、0 秘密命中、12/12 原型并排；`--skip-build` 复跑 `manifest.commit=5a1fc988`；`--scan-only` `text=3 png=166 hits=0` |
+
+补充验证：`pnpm check` 通过（Web 141/962、Agent 8/80+1 skip、Server 229/1383+15 skip；biome 1093 文件 0 error）；`pnpm build` 通过；`pnpm test:e2e` 28/28；阶段 5 相关 Auth/Prod E2E 各 13/13 通过。详见 [acceptance.md §8](acceptance.md#8-第二轮独立验收纠偏2026-12-22保持-review) 与 [tasks.md](tasks.md)。

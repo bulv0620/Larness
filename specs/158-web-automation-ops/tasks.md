@@ -131,3 +131,20 @@
 - 测试（先红后绿）：`AutomationPage.test.tsx` 29/29（新增移动操作栏/安全区/44px/未保存确认与 RATE_LIMITED/CONFLICT 禁用恢复）；`OpsPage.test.tsx` 16/16（新增 PM2 列内和日志隐藏）；`MemoryPage.test.tsx` 21/21（单文件连续 10/10、并行混合 5/5）；`scripts/visual-stage5.mjs` 增加操作栏 position/safe-area/44px/底部预留/最大滚动态 clearance 与 PM2 列宽/日志隐藏几何断言。
 - 验证：`pnpm check` 退出 0（biome 1093 文件 0 error；Web 141/960、Agent 8/80+1、Server 229/1383+15）；`pnpm build` 退出 0；真实 auth E2E `jobs`/`service-ops`/`conversation-workspace`/`settings-navigation` 12/12（1.8m，端口 3750/3751）；`node scripts/visual-stage5.mjs` 154 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0（`manifest.commit=2e0338d6`）；`--scan-only` 0 命中；实看移动创建/编辑、320 创建、桌面运维列表/详情与日志页截图。未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4；未 push/合并/发布/改版本/进入阶段 6。
 - 提交：`2e0338d6 fix(web): address phase 5 acceptance improvements (AOP-8)`；记录见 [acceptance.md §7](acceptance.md#7-独立验收非阻塞改进2026-12-22保持-review) 与 [review.md §4](review.md#4-独立验收非阻塞改进2026-12-22保持-review)。
+
+### 第二轮独立验收纠偏（2026-12-22，保持 review）
+
+- 状态：`done`（只处理第二轮独立验收报告的 P1-01 与 P3-01/P3-02；不新增任务编号，切片整体保持 `review` 等待复验）。
+- 来源：第二轮独立验收报告 P1-01（移动端下半部字段校验首错被固定操作栏/视口遮挡）、P3-01（单列桌面表单操作栏策略待明确）、P3-02（视觉文档额外视口声明未纳入脚本）；基线 `3a3d23c9`。
+- 先红后绿与最小实现：
+  1. **P1-01**：`AutomationForm.tsx` 把首错聚焦改为错误 DOM 提交后的 `useLayoutEffect` 聚焦请求（避免错误文案尚未渲染时计算滚动），`focusJobField()` 仅在操作栏实际 `position: fixed`（视口 <900px）时使用 `preventScroll` 聚焦并计算 `manage-scroll` 可见区，将目标控件与 `aria-describedby` 对应错误整体滚动到固定操作栏上沿以上（保留 12px 间距）；非固定桌面路径保持原 `focus({ preventScroll: false })` 行为不变。完全自主复选框改用真实动态 id 聚焦，并补 `aria-invalid` / `aria-describedby` 与错误 `id`；覆盖脚本源码、Agent 提示词、完全自主确认及编辑态。
+  2. **P3-01**：明确并记录统一策略为「**仅视口 <900px 使用固定底部吸附操作栏**；900–1131px 单列桌面（含 1024）与 ≥1132px 桌面保持表单内联操作行，提交按钮随表单自然滚动可达，不跨侧栏吸附」，同步 `visual-acceptance.md` / `spec.md` / `acceptance.md` / `review.md`。
+  3. **P3-02**：`scripts/visual-stage5.mjs` 新增 4 个额外视口（`844x390`、`390x420`、`320x320`、`720x450`=1440×900 的 200% 缩放等效）与 12 个状态（6 个响应式状态 + 6 个下半部字段聚焦状态：源码 390/320/320×320/编辑 390、Agent 提示词 390、完全自主确认 390），总矩阵 `154 → 166`；`makeState` 支持 `focusCheck`，`collectGeometry`/`validateGeometry` 断言 `activeElement` 的 `aria-invalid=true` 且完整位于操作栏上沿以上、错误文案在视口内且位于操作栏上方；聚焦状态使用 `keepScroll` 保留滚动结果。
+- 测试与验证（实际运行）：
+  - 组件回归（先红后绿）：`AutomationPage.test.tsx` 新增 2 项（脚本源码 390/320、Agent 提示词与完全自主确认 390 的模拟几何断言），先失败（`scrollTop=0` / 聚焦仍落在审批下拉）后实现通过；文件 31/31。
+  - Auth E2E：`e2e-auth/jobs.spec.ts` 新增真实 Server 移动端聚焦可见性回归（390×844 / 320×568，首个任务 4 项）；阶段 5 相关 4 spec `jobs`/`service-ops`/`conversation-workspace`/`settings-navigation` **13/13**（2.0m，端口 3750/3751）。
+  - Prod E2E：同 4 spec production build **13/13**（1.0m，端口 3750）。
+  - 视觉：`node scripts/visual-stage5.mjs` 与 `--skip-build` 复跑均 **166 状态全通过**：166/166 双哈希稳定、0 几何失败、79/79 对比度、0 秘密命中、12/12 原型并排（`manifest.commit=5a1fc988`）；`--scan-only` 为 `text=3 png=166 hits=0 passed`；6 个聚焦状态实测 active 底部（739/463/215/739/739/684）均 ≤ 操作栏上沿（775/499/251/775/775/775），错误文案底部均在操作栏上方。
+  - 全量门禁：`pnpm check` 退出 0（biome 1093 文件 0 error；Web 141/962、Agent 8/80+1 skip、Server 229/1383+15 skip）；`pnpm build` 退出 0；`pnpm test:e2e` 28/28（15.9s）。
+- 范围：未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未 push/合并/发布/改版本/进入阶段 6。
+- 提交：`5a1fc988 fix(web): keep mobile validation focus visible above action bar (158)`；记录见 [acceptance.md §8](acceptance.md#8-第二轮独立验收纠偏2026-12-22保持-review) 与 [review.md §5](review.md#5-第二轮独立验收纠偏2026-12-22保持-review)。
