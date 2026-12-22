@@ -106,6 +106,15 @@ const sessions = new Map<string, ApiSessionDetail>();
 beforeEach(() => {
   vi.resetAllMocks();
   queryClient.clear();
+  queryClient.setQueryData(["workspace"], {
+    projects: ["prj_a", "prj_b", "prj_policy", "prj_default"].map((id) => ({
+      id,
+      kind: id === "prj_default" ? "default" : "project",
+      name: id,
+    })),
+    sessions: [],
+    models: [],
+  });
   sessions.clear();
   useComposerStore.setState({
     draft: "",

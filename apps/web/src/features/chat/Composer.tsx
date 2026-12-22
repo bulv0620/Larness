@@ -40,6 +40,11 @@ import {
   useSnapshot,
   useWebSearchSettings,
 } from "@/lib/queries";
+import {
+  sendTargetIssue,
+  workspaceTrustFromQueryState,
+  workspaceTrustFromSnapshot,
+} from "@/lib/sendTarget";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import {
   type ApiCatalogGroup,
@@ -182,6 +187,8 @@ export function Composer({
   const sessionLoadFailed = useTimelineStore(
     (state) => state.sessionId === sessionId && state.loadError !== null,
   );
+  const timelineSessionId = useTimelineStore((state) => state.sessionId);
+  const timelineLoading = useTimelineStore((state) => state.loading);
   const projectId = useNavigationStore((state) => state.projectId);
   const bucketKey = composerBucketKey(sessionId, projectId);
   const trayItems = useComposerStore((state) => state.trays[bucketKey] ?? EMPTY_TRAY);
@@ -203,6 +210,15 @@ export function Composer({
     (workspaceReady &&
       (scopedProjectId === null ||
         snapshot.data.projects.some((project) => project.id === scopedProjectId)));
+  const targetBlockedReason = sendTargetIssue({
+    mock: USE_MOCKS,
+    sessionId,
+    timelineSessionId,
+    timelineLoading,
+    timelineLoadError: sessionLoadFailed ? "会话加载失败" : null,
+    projectId: scopedProjectId,
+    workspace: workspaceTrustFromSnapshot(snapshot),
+  });
   const sessionDetail = useSessionDetail(hasSession && !isDraftSession ? sessionId : null);
   const sessionReady = USE_MOCKS || isDraftSession || sessionDetail?.id === sessionId;
   const projectDefaultPolicy = useProjectDefaultApprovalPolicy(
@@ -300,12 +316,11 @@ export function Composer({
   const webSearchActive = webSearchEnabled && webSearchConfigured;
   const canSend =
     hasSession &&
-    (USE_MOCKS || (workspaceReady && projectScopeConfirmed)) &&
+    targetBlockedReason === null &&
     model !== undefined &&
     (model.agentSelectable ?? model.contextWindow !== null) &&
     !savingSettings &&
     !isStreaming &&
-    !sessionLoadFailed &&
     pendingSubmission === undefined;
   const files = trayItems.map((item) => item.file);
   const imageAllowed = model?.capabilities?.inputModalities?.includes("image") === true;
@@ -321,25 +336,24 @@ export function Composer({
     );
   const attachmentUnavailableMessage = USE_MOCKS
     ? null
-    : !hasSession
-      ? "当前没有可用会话。"
-      : workspaceLoading
-        ? "正在加载工作区，请稍后添加附件。"
-        : workspaceError || !workspaceReady
-          ? "工作区加载失败，请稍后重试。"
-          : !projectScopeConfirmed
-            ? "目标项目不可用，请重新选择项目。"
-            : sessionLoadFailed
-              ? "会话加载失败，请稍后重试。"
-              : isStreaming
-                ? "正在执行中，暂时不能添加附件。"
-                : pendingSubmission !== undefined
-                  ? "正在发送消息，暂时不能添加附件。"
-                  : null;
+    : targetBlockedReason !== null
+      ? targetBlockedReason
+      : isStreaming
+        ? "正在执行中，暂时不能添加附件。"
+        : pendingSubmission !== undefined
+          ? "正在发送消息，暂时不能添加附件。"
+          : null;
   const trayBusy = trayItems.some(
     (item) => item.status === "uploading" || item.status === "pending",
   );
   const trayFailed = trayItems.some((item) => item.status === "failed");
+  const trayRetryDisabledReason =
+    attachmentUnavailableMessage ??
+    (isStreaming
+      ? "正在执行中，暂时不能重试附件。"
+      : pendingSubmission !== undefined
+        ? "正在发送消息，暂时不能重试附件。"
+        : null);
 
   const transcribeItem = useCallback(
     async (bucket: string, ownerSessionId: string, key: string, attachmentId: string) => {
@@ -467,8 +481,47 @@ export function Composer({
     useComposerStore.getState().removeTrayItem(bucketKey, key);
   };
   const retryItem = (key: string) => {
-    const item = trayItems.find((candidate) => candidate.key === key);
-    if (!item) return;
+    const navigation = useNavigationStore.getState();
+    const timeline = useTimelineStore.getState();
+    const currentBucket = composerBucketKey(navigation.sessionId, navigation.projectId);
+    const queryState = queryClient.getQueryState(["workspace"]);
+    const currentDraft = navigation.draftSession;
+    const currentProjectId =
+      currentDraft?.id === sessionId ? currentDraft.projectId : navigation.projectId;
+    const freshTargetIssue =
+      queryState === undefined
+        ? null
+        : sendTargetIssue({
+            mock: USE_MOCKS,
+            sessionId,
+            timelineSessionId: timeline.sessionId,
+            timelineLoading: timeline.loading,
+            timelineLoadError:
+              timeline.sessionId === sessionId && timeline.loadError !== null
+                ? timeline.loadError
+                : null,
+            projectId: currentProjectId,
+            workspace: workspaceTrustFromQueryState(queryState),
+          });
+    if (
+      !sessionId ||
+      navigation.sessionId !== sessionId ||
+      currentBucket !== bucketKey ||
+      timeline.sessionId !== sessionId ||
+      timeline.loading ||
+      timeline.loadError !== null ||
+      isDraftSession ||
+      trayRetryDisabledReason !== null ||
+      freshTargetIssue !== null
+    ) {
+      const reason = trayRetryDisabledReason ?? freshTargetIssue;
+      if (reason !== null) setToast({ message: reason, tone: "error" });
+      return;
+    }
+    const item = useComposerStore
+      .getState()
+      .trays[bucketKey]?.find((candidate) => candidate.key === key);
+    if (item?.status !== "failed") return;
     const present = useComposerStore.getState().updateTrayItem(bucketKey, key, (candidate) => ({
       ...candidate,
       status: "uploading" as const,
@@ -628,6 +681,7 @@ export function Composer({
   const submit = () => {
     if (
       sendingBuckets.current.has(bucketKey) ||
+      targetBlockedReason !== null ||
       !canSend ||
       !model ||
       !credentialProfileId ||
@@ -680,9 +734,18 @@ export function Composer({
     }
   };
 
+  const retryFailedBlockedReason =
+    targetBlockedReason ??
+    (isStreaming
+      ? "当前正在执行，请等待本轮结束后重试。"
+      : pendingSubmission !== undefined
+        ? "正在发送消息，请稍后重试。"
+        : null);
+
   const retryFailed = () => {
     if (
       failedSubmission === undefined ||
+      retryFailedBlockedReason !== null ||
       sendingBuckets.current.has(bucketKey) ||
       useComposerStore.getState().pendingSubmissions[bucketKey] !== undefined
     )
@@ -729,13 +792,18 @@ export function Composer({
     : isStreaming
       ? "补充要求…（本轮结束后可发送）"
       : "补充要求…";
-  const workspaceBlockedMessage = workspaceLoading
-    ? "正在加载工作区…"
-    : workspaceError
-      ? "工作区加载失败，请稍后重试。"
-      : !projectScopeConfirmed
-        ? "目标项目不可用，请重新选择项目。"
-        : null;
+  const workspaceBlockedMessage =
+    targetBlockedReason === null || !hasSession
+      ? null
+      : workspaceLoading
+        ? "正在加载工作区…"
+        : workspaceError
+          ? "工作区加载失败，请稍后重试。"
+          : !projectScopeConfirmed
+            ? "目标项目不可用，请重新选择项目。"
+            : sessionLoadFailed
+              ? "会话加载失败，请稍后重试。"
+              : targetBlockedReason;
 
   return (
     <>
@@ -764,13 +832,22 @@ export function Composer({
         />
         {showFailedSubmission && failedSubmission !== undefined ? (
           <div role="status" className="ws321-composer-failed">
-            <span>上一条消息发送失败，未发送内容已保留。</span>
+            <span>
+              上一条消息发送失败，未发送内容已保留。
+              {retryFailedBlockedReason === null ? "" : ` ${retryFailedBlockedReason}`}
+            </span>
             {!currentHasDraft ? (
               <button type="button" onClick={recoverFailed} className="ws321-inline-action">
                 恢复上一条
               </button>
             ) : null}
-            <button type="button" onClick={retryFailed} className="ws321-inline-action">
+            <button
+              type="button"
+              onClick={retryFailed}
+              disabled={retryFailedBlockedReason !== null}
+              title={retryFailedBlockedReason ?? undefined}
+              className="ws321-inline-action"
+            >
               重试上一条
             </button>
             <button type="button" onClick={dismissFailed} className="ws321-inline-muted">
@@ -782,7 +859,8 @@ export function Composer({
           <div className="ws321-composer-atts">
             <AttachmentTray
               items={trayItems}
-              disabled={isStreaming || pendingSubmission !== undefined}
+              disabled={trayRetryDisabledReason !== null}
+              retryDisabledReason={trayRetryDisabledReason}
               onRemove={removeItem}
               onRetry={retryItem}
               onPreview={(item) => {
@@ -984,7 +1062,7 @@ export function Composer({
               onClick={submit}
               disabled={!hasContent || sendBlocked}
               aria-label="发送消息"
-              title="发送消息"
+              title={targetBlockedReason ?? "发送消息"}
               className={cn("ws321-comp-action is-send", hasContent && !sendBlocked && "is-ready")}
             >
               <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />

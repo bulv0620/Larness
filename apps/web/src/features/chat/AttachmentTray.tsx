@@ -13,12 +13,14 @@ export interface DraftAttachmentItem {
 export function AttachmentTray({
   items,
   disabled = false,
+  retryDisabledReason,
   onRemove,
   onRetry,
   onPreview,
 }: {
   items: DraftAttachmentItem[];
   disabled?: boolean;
+  retryDisabledReason?: string | null;
   onRemove: (key: string) => void;
   onRetry?: (key: string) => void;
   onPreview?: (item: DraftAttachmentItem) => void;
@@ -66,8 +68,10 @@ export function AttachmentTray({
             {item.status === "failed" && onRetry ? (
               <button
                 type="button"
+                disabled={disabled}
+                title={disabled ? (retryDisabledReason ?? undefined) : undefined}
                 onClick={() => onRetry(item.key)}
-                className="inline-flex min-h-8 items-center rounded-ds-control px-1.5 text-[12px] text-ds-brand hover:underline ds-focus-ring"
+                className="inline-flex min-h-8 items-center rounded-ds-control px-1.5 text-ds-brand text-[12px] enabled:hover:underline disabled:cursor-not-allowed disabled:opacity-45 ds-focus-ring"
               >
                 重试
               </button>

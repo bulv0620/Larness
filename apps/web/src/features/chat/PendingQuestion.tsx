@@ -38,13 +38,25 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const expired = now >= item.expiresAt;
+  const expired = item.expiresAt !== undefined && now >= item.expiresAt;
   const question = item.questions[active];
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(timer);
+    const sync = () => setNow(Date.now());
+    const timer = window.setInterval(sync, 1_000);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
   }, []);
+  const expireIfDue = () => {
+    if (item.expiresAt === undefined || Date.now() < item.expiresAt) return false;
+    setNow(Date.now());
+    return true;
+  };
 
   const answers = useMemo(
     () =>
@@ -90,6 +102,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
 
   const submit = async () => {
     if (busy || expired || syncing) return;
+    if (expireIfDue()) return;
     setBusy(true);
     setError(null);
     try {
@@ -103,6 +116,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
 
   const skip = async () => {
     if (busy || expired || syncing) return;
+    if (expireIfDue()) return;
     if (!confirmSkip) {
       setConfirmSkip(true);
       return;
@@ -128,6 +142,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
   // advances until the last question, where it submits the whole set.
   const primary = () => {
     if (busy || expired || syncing) return;
+    if (expireIfDue()) return;
     if (!last) {
       goTo(active + 1);
       return;

@@ -299,3 +299,81 @@ it("blocks loading, unknown ownership and failed session loads before uploading,
   expect(screen.getByText("existing.txt")).toBeVisible();
   expect(screen.getByLabelText("对话输入")).toHaveValue("保留的草稿");
 });
+
+it("blocks tray retry under every unavailable target, preserves the failed file and uploads once after recovery", async () => {
+  useComposerStore.setState({
+    draft: "保留的草稿",
+    trays: {
+      ses_a: [
+        {
+          key: "failed:retry.txt",
+          file: new File(["retry"], "retry.txt", { type: "text/plain" }),
+          status: "failed",
+        },
+      ],
+    },
+  });
+  const cases: Array<{ reason: RegExp; apply: () => void }> = [
+    {
+      reason: /工作区加载失败/,
+      apply: () => {
+        state.snapshot = { ...state.snapshot, status: "error" };
+      },
+    },
+    {
+      reason: /目标项目不可用/,
+      apply: () => {
+        resetReady();
+        state.snapshot = {
+          ...state.snapshot,
+          data: { ...state.snapshot.data, projects: [] },
+        };
+      },
+    },
+    {
+      reason: /会话加载失败/,
+      apply: () => {
+        resetReady();
+        useTimelineStore.setState({ loadError: "服务暂时不可用，请稍后重试。" });
+      },
+    },
+    {
+      reason: /会话正在加载/,
+      apply: () => {
+        resetReady();
+        useTimelineStore.setState({ sessionId: "ses_b", loadError: null });
+      },
+    },
+  ];
+  const { rerender } = renderComposer();
+  for (const entry of cases) {
+    resetReady();
+    useTimelineStore.setState({ sessionId: "ses_a", loadError: null, loading: false });
+    act(entry.apply);
+    rerender();
+    const retry = screen.getByRole("button", { name: "重试" });
+    expect(retry).toBeDisabled();
+    expect(retry).toHaveAttribute("title", expect.stringMatching(entry.reason));
+    retry.removeAttribute("disabled");
+    fireEvent.click(retry);
+    retry.setAttribute("disabled", "");
+    expect(vi.mocked(uploadAttachment)).not.toHaveBeenCalled();
+    expect(useComposerStore.getState().trays.ses_a?.[0]?.status).toBe("failed");
+    expect(screen.getByLabelText("对话输入")).toHaveValue("保留的草稿");
+  }
+
+  resetReady();
+  useTimelineStore.setState({ sessionId: "ses_a", loadError: null, loading: false });
+  rerender();
+  const recovered = screen.getByRole("button", { name: "重试" });
+  expect(recovered).toBeEnabled();
+  fireEvent.click(recovered);
+  await waitFor(() => expect(vi.mocked(uploadAttachment)).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(uploadAttachment)).toHaveBeenCalledWith(
+    "ses_a",
+    expect.objectContaining({ name: "retry.txt" }),
+  );
+  await waitFor(() => expect(useComposerStore.getState().trays.ses_a?.[0]?.status).toBe("ready"));
+  expect(screen.getByLabelText("对话输入")).toHaveValue("保留的草稿");
+  await waitFor(() => expect(screen.getByText("retry.txt")).toBeVisible());
+});

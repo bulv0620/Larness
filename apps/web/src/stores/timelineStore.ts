@@ -27,6 +27,7 @@ import {
   sessionDetailKey,
   sessionUsageKey,
 } from "@/lib/queries";
+import { sendTargetIssue, workspaceTrustFromQueryState } from "@/lib/sendTarget";
 import { appendAssistantMessage, applyReasoningDelta, applyTurnEvent } from "@/lib/timeline";
 import {
   type ApiSession,
@@ -65,6 +66,10 @@ let completedSyncGeneration = 0;
 let terminalTurnIds = new Set<string>();
 
 const SOCKET_TIMEOUT_MS = 4_000;
+
+function decisionExpired(expiresAt: number | undefined): boolean {
+  return typeof expiresAt === "number" && Date.now() >= expiresAt;
+}
 
 function clearSyncRetry(): void {
   if (syncRetryTimer === null) return;
@@ -905,10 +910,27 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     options,
   ) => {
     const trimmed = text.trim();
-    if ((!trimmed && screenshots.length === 0) || get().turn.phase !== "idle") return;
-    const sessionId = get().sessionId;
-
+    const timelineState = get();
+    if ((!trimmed && screenshots.length === 0) || timelineState.turn.phase !== "idle") return;
+    const sessionId = timelineState.sessionId;
     if (!sessionId) return;
+    const navigationState = useNavigationStore.getState();
+    if (navigationState.sessionId !== sessionId) return;
+    const activeDraft = navigationState.draftSession;
+    const isDraftNow = activeDraft !== null && activeDraft.id === sessionId;
+    const targetProjectId = isDraftNow ? activeDraft.projectId : navigationState.projectId;
+    const targetIssue = sendTargetIssue({
+      mock: USE_MOCKS,
+      sessionId: navigationState.sessionId,
+      timelineSessionId: timelineState.sessionId,
+      timelineLoading: timelineState.loading,
+      timelineLoadError: timelineState.loadError,
+      projectId: targetProjectId,
+      workspace: USE_MOCKS
+        ? { status: "ready", projectIds: [] }
+        : workspaceTrustFromQueryState(queryClient.getQueryState(["workspace"])),
+    });
+    if (targetIssue !== null) return;
 
     set((state) => ({ scrollToLatestNonce: state.scrollToLatestNonce + 1 }));
 
@@ -1139,6 +1161,9 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       (item): item is ApprovalItem => item.kind === "approval" && item.id === approvalId,
     );
     if (approval?.status !== "pending") return;
+    if (decisionExpired(approval.expiresAt)) {
+      throw new SafeMessageError("审批已过期，等待任务更新。");
+    }
     if (get().connection !== "connected") {
       throw new SafeMessageError("正在同步最新状态，请恢复连接后再提交审批。");
     }
@@ -1207,6 +1232,9 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       (item): item is QuestionItem => item.kind === "question" && item.id === inputRequestId,
     );
     if (question?.status !== "pending") return;
+    if (decisionExpired(question.expiresAt)) {
+      throw new SafeMessageError("回答已过期，等待任务更新。");
+    }
     if (get().connection !== "connected") {
       throw new SafeMessageError("正在同步最新状态，请恢复连接后再提交回答。");
     }

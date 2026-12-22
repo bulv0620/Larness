@@ -69,12 +69,15 @@ export function SettleNotice({
   item,
   turnOutcome,
   onRetry,
+  retryDisabledReason,
 }: {
   item: ErrorItem;
   turnOutcome?: SettledOutcome;
   onRetry?: () => void;
+  retryDisabledReason?: string | null;
 }) {
   const notice = describe(item, turnOutcome);
+  const retryBlocked = retryDisabledReason != null && retryDisabledReason.length > 0;
   // A code already owns the second row, so keep the reason there with it; a
   // reason on its own rides along in the sentence instead of doubling the card.
   const inlineReason = notice.code === undefined ? notice.reason : undefined;
@@ -102,11 +105,18 @@ export function SettleNotice({
           <button
             type="button"
             onClick={onRetry}
-            className="ws321-settle-retry ml-2 align-baseline text-[12px] text-ds-accent transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus"
+            disabled={retryBlocked}
+            title={retryBlocked ? retryDisabledReason : undefined}
+            className="ws321-settle-retry ml-2 align-baseline text-[12px] text-ds-accent transition-colors enabled:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-45"
           >
             重试
           </button>
         )}
+        {retryBlocked ? (
+          <span className="ml-2 align-baseline text-[11.5px] text-ds-ink-2">
+            {retryDisabledReason}
+          </span>
+        ) : null}
       </p>
       {notice.code === undefined ? null : (
         <p className="mt-0.5 min-w-0 text-[11.5px] leading-[1.5] text-ds-ink-2 [overflow-wrap:anywhere]">

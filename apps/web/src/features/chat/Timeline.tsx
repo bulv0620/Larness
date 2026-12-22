@@ -221,7 +221,15 @@ function runningToolLabel(tool: ToolItem): string {
   }
 }
 
-function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
+function TurnView({
+  group,
+  active,
+  retryBlockedReason,
+}: {
+  group: TurnGroup;
+  active: boolean;
+  retryBlockedReason: string | null;
+}) {
   const send = useTimelineStore((state) => state.send);
   const items = group.items;
   const user = items.find(isUserMessage);
@@ -520,7 +528,14 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
               key={item.id}
               item={item}
               turnOutcome={stateUser?.turnOutcome}
-              onRetry={input === undefined ? undefined : () => void send(input)}
+              onRetry={
+                input === undefined
+                  ? undefined
+                  : () => {
+                      if (retryBlockedReason === null) void send(input);
+                    }
+              }
+              retryDisabledReason={retryBlockedReason}
             />
           );
         })}
@@ -529,7 +544,7 @@ function TurnView({ group, active }: { group: TurnGroup; active: boolean }) {
   );
 }
 
-export function Timeline() {
+export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: string | null } = {}) {
   const items = useTimelineStore((state) => state.items);
   const loading = useTimelineStore((state) => state.loading);
   const loadError = useTimelineStore((state) => state.loadError);
@@ -636,6 +651,7 @@ export function Timeline() {
                 key={`${sessionId}:${group.id}`}
                 group={group}
                 active={activeGroup === group}
+                retryBlockedReason={sendBlockedReason}
               />
             ))
           )}

@@ -40,6 +40,48 @@ const labels = {
   INTERRUPTED: "已中断",
 };
 
+function isEditableControl(element: HTMLElement): boolean {
+  if (element.isContentEditable) return true;
+  if (element.tagName === "TEXTAREA" || element.tagName === "SELECT") return true;
+  if (element.tagName === "INPUT") {
+    const type = (element as HTMLInputElement).type;
+    return !["button", "submit", "reset", "image"].includes(type);
+  }
+  const role = element.getAttribute("role");
+  return (
+    role === "textbox" ||
+    role === "searchbox" ||
+    role === "combobox" ||
+    role === "checkbox" ||
+    role === "radio" ||
+    role === "switch" ||
+    role === "slider" ||
+    role === "spinbutton"
+  );
+}
+
+/**
+ * A late lease response must not pull focus away from a rename field, an
+ * editor, another modal or a hidden workspace presentation. Plain buttons and
+ * the document body still give way so a freshly created terminal focuses its
+ * xterm input as before.
+ */
+export function shouldFocusTerminalOnLease(container: HTMLElement | null): boolean {
+  if (typeof document === "undefined" || document.hidden) return false;
+  if (!container?.isConnected) return false;
+  if (container.closest("[hidden], [inert], [aria-hidden='true']") !== null) return false;
+  const active = document.activeElement;
+  if (active === null || active === document.body || active === document.documentElement) {
+    return true;
+  }
+  if (!(active instanceof HTMLElement)) return true;
+  if (container.contains(active)) return true;
+  if (isEditableControl(active)) return false;
+  const dialog = active.closest('[role="dialog"], [role="alertdialog"]');
+  if (dialog !== null && !dialog.contains(container)) return false;
+  return true;
+}
+
 export function LiveTerminalView({
   id,
   tabId,
@@ -386,7 +428,7 @@ export function LiveTerminalView({
       setInputReady(true);
       pending = null;
       term.options.disableStdin = false;
-      term.focus();
+      if (shouldFocusTerminalOnLease(container.current)) term.focus();
       resize();
       setError("");
     };

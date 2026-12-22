@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "./navigationStore";
 import { turnState, useTimelineStore } from "./timelineStore";
 
@@ -33,7 +34,18 @@ beforeEach(() => {
   api.uploadAttachments.mockClear();
   api.transcribeAttachment.mockClear();
   api.archiveSession.mockClear();
-  useNavigationStore.setState({ sessionId: "s1", draftSession: null });
+  queryClient.clear();
+  queryClient.setQueryData(["workspace"], {
+    projects: [{ id: "prj_a", kind: "project", name: "项目 A" }],
+    sessions: [],
+    models: [],
+  });
+  useNavigationStore.setState({
+    sessionId: "s1",
+    projectId: null,
+    draftSession: null,
+    draftSessions: {},
+  });
   useTimelineStore.setState({
     sessionId: "s1",
     items: [],

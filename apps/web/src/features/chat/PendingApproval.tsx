@@ -52,12 +52,25 @@ function ApprovalPanel({
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
+    const sync = () => setNow(Date.now());
+    const timer = window.setInterval(sync, 1000);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
   }, []);
   const expired = item.expiresAt !== undefined && now >= item.expiresAt;
+  const expireIfDue = () => {
+    if (item.expiresAt === undefined || Date.now() < item.expiresAt) return false;
+    setNow(Date.now());
+    return true;
+  };
   const decide = async (decision: "approve" | "reject") => {
     if (busy || expired || syncing) return;
+    if (expireIfDue()) return;
     setBusy(true);
     setError(null);
     try {

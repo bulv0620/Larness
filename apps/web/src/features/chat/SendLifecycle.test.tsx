@@ -260,6 +260,15 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.stubGlobal("WebSocket", SilentWebSocket);
   queryClient.clear();
+  queryClient.setQueryData(["workspace"], {
+    projects: ["prj_a", "prj_b", "prj_fixture", "prj_default"].map((id) => ({
+      id,
+      kind: id === "prj_default" ? "default" : "project",
+      name: id,
+    })),
+    sessions: [],
+    models: [],
+  });
   sessions.clear();
   resetStores();
   useAttachmentDropStore.setState({ pending: [] });

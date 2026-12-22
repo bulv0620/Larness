@@ -16,6 +16,7 @@ import { USE_MOCKS } from "@/lib/env";
 import { pendingApprovals } from "@/lib/pendingApprovals";
 import { pendingInputRequests } from "@/lib/pendingInputRequests";
 import { useSessionDetail, useSnapshot } from "@/lib/queries";
+import { sendTargetIssue, workspaceTrustFromSnapshot } from "@/lib/sendTarget";
 import { archiveSession } from "@/lib/workspaceApi";
 import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
 import { useLocalSessionsStore } from "@/stores/localSessionsStore";
@@ -42,8 +43,14 @@ export function ConversationWorkspace() {
   const workspaceError = workspaceStatus === "error";
   const workspaceRefreshError = workspaceReady && snapshot.isRefetchError === true;
   const refetchWorkspace = snapshot.refetch;
-  const { sessionId, resourceCollapsed, toggleResource, setMobileSidebar, draftSession } =
-    useNavigationStore();
+  const {
+    sessionId,
+    projectId,
+    resourceCollapsed,
+    toggleResource,
+    setMobileSidebar,
+    draftSession,
+  } = useNavigationStore();
   const extra = useLocalSessionsStore((state) => state.extra);
   const client = useQueryClient();
   const [renameOpen, setRenameOpen] = useState(false);
@@ -75,6 +82,16 @@ export function ConversationWorkspace() {
   const loadError = useTimelineStore((state) =>
     state.sessionId === sessionId ? state.loadError : null,
   );
+  const timelineSessionId = useTimelineStore((state) => state.sessionId);
+  const sendBlockedReason = sendTargetIssue({
+    mock: USE_MOCKS,
+    sessionId,
+    timelineSessionId,
+    timelineLoading: loading,
+    timelineLoadError: loadError,
+    projectId: draftSession?.id === sessionId ? draftSession.projectId : projectId,
+    workspace: workspaceTrustFromSnapshot(snapshot),
+  });
   const retryConnection = useTimelineStore((state) => state.retryConnection);
   const pendingCount =
     pendingApprovals(timelineItems).length + pendingInputRequests(timelineItems).length;
@@ -308,7 +325,7 @@ export function ConversationWorkspace() {
           </IconButton>
         </div>
       ) : null}
-      {centered ? null : <Timeline />}
+      {centered ? null : <Timeline sendBlockedReason={sendBlockedReason} />}
       <RenameSessionDialog
         session={session ? { id: session.id, title: session.title } : null}
         onClose={() => setRenameOpen(false)}

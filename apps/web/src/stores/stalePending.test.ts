@@ -144,3 +144,83 @@ it("reconciles a 409 question conflict and keeps the effective answer state", as
   expect(useTimelineStore.getState().syncEvents).toHaveBeenCalledTimes(1);
   expect(useTimelineStore.getState().items[1]).toMatchObject({ status: "cancelled" });
 });
+
+it("rejects expired approval and question decisions before any POST or resync", async () => {
+  const sync = vi.fn().mockResolvedValue(undefined);
+  useTimelineStore.setState({
+    connection: "connected",
+    items: [
+      { ...approval, expiresAt: Date.now() - 1 },
+      { ...question, expiresAt: Date.now() - 1 },
+    ],
+    syncEvents: sync,
+  });
+  await expect(
+    useTimelineStore.getState().resolveApproval("apv_stale", "approve"),
+  ).rejects.toBeInstanceOf(SafeMessageError);
+  await expect(
+    useTimelineStore.getState().resolveApproval("apv_stale", "reject"),
+  ).rejects.toBeInstanceOf(SafeMessageError);
+  await expect(
+    useTimelineStore
+      .getState()
+      .answerInput("inp_stale", "answer", [{ questionIndex: 0, selected: ["pnpm"] }]),
+  ).rejects.toBeInstanceOf(SafeMessageError);
+  await expect(
+    useTimelineStore.getState().answerInput("inp_stale", "cancel"),
+  ).rejects.toBeInstanceOf(SafeMessageError);
+  expect(api.decide).not.toHaveBeenCalled();
+  expect(api.answer).not.toHaveBeenCalled();
+  expect(sync).not.toHaveBeenCalled();
+  expect(useTimelineStore.getState().items).toMatchObject([
+    { status: "pending" },
+    { status: "pending" },
+  ]);
+});
+
+it("enforces the exact expiry boundary and preserves legacy approvals without expiresAt", async () => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1_000);
+  try {
+    useTimelineStore.setState({
+      connection: "connected",
+      items: [{ ...approval, id: "apv_exact", expiresAt: 1_000 }],
+    });
+    await expect(
+      useTimelineStore.getState().resolveApproval("apv_exact", "approve"),
+    ).rejects.toBeInstanceOf(SafeMessageError);
+    expect(api.decide).not.toHaveBeenCalled();
+
+    useTimelineStore.setState({
+      connection: "reconnecting",
+      items: [{ ...approval, id: "apv_reconnected", expiresAt: 1_000 }],
+    });
+    await expect(
+      useTimelineStore.getState().resolveApproval("apv_reconnected", "approve"),
+    ).rejects.toBeInstanceOf(SafeMessageError);
+    useTimelineStore.setState({ connection: "connected" });
+    await expect(
+      useTimelineStore.getState().resolveApproval("apv_reconnected", "reject"),
+    ).rejects.toBeInstanceOf(SafeMessageError);
+    expect(api.decide).not.toHaveBeenCalled();
+
+    useTimelineStore.setState({
+      connection: "connected",
+      items: [{ ...approval, id: "apv_before", expiresAt: 1_001 }],
+    });
+    api.decide.mockResolvedValueOnce(undefined);
+    await useTimelineStore.getState().resolveApproval("apv_before", "approve");
+    expect(api.decide).toHaveBeenCalledWith("apv_before", "approve");
+
+    const legacyApproval: ApprovalItem = { ...approval };
+    delete legacyApproval.expiresAt;
+    useTimelineStore.setState({
+      connection: "connected",
+      items: [{ ...legacyApproval, id: "apv_legacy" }],
+    });
+    api.decide.mockResolvedValueOnce(undefined);
+    await useTimelineStore.getState().resolveApproval("apv_legacy", "reject");
+    expect(api.decide).toHaveBeenCalledWith("apv_legacy", "reject");
+  } finally {
+    clock.mockRestore();
+  }
+});

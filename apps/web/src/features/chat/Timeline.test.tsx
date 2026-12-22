@@ -958,6 +958,46 @@ it("retries the interrupted slice's own input", () => {
   expect(send).toHaveBeenCalledWith("跑完测试");
 });
 
+it("blocks historical retry with an explicit reason and retries once after recovery", () => {
+  const send = vi.fn(async () => {});
+  useTimelineStore.setState({
+    send,
+    items: [
+      {
+        id: "user",
+        kind: "message",
+        role: "user",
+        text: "失败前输入",
+        createdAt: 1,
+        turnId: "turn-1",
+        turnOutcome: "failed",
+      },
+      {
+        id: "error_turn-1",
+        kind: "error",
+        turnId: "turn-1",
+        message: "PROVIDER_UNAVAILABLE: provider request timed out",
+        createdAt: 2,
+      },
+    ],
+  });
+
+  const view = render(<Timeline sendBlockedReason="目标项目不可用，请重新选择项目。" />);
+  const retry = screen.getByRole("button", { name: "重试" });
+  expect(retry).toBeDisabled();
+  expect(retry).toHaveAttribute("title", "目标项目不可用，请重新选择项目。");
+  expect(screen.getByText("目标项目不可用，请重新选择项目。")).toBeVisible();
+  fireEvent.click(retry);
+  expect(send).not.toHaveBeenCalled();
+
+  view.rerender(<Timeline sendBlockedReason={null} />);
+  const recoveredRetry = screen.getByRole("button", { name: "重试" });
+  expect(recoveredRetry).toBeEnabled();
+  fireEvent.click(recoveredRetry);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith("失败前输入");
+});
+
 it("presents a manually stopped turn with the failure effect", () => {
   useTimelineStore.setState({
     items: [

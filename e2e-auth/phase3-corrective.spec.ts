@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { registerPasskey } from "./support";
 
 test.setTimeout(180_000);
@@ -24,6 +24,12 @@ function deferred<T>() {
     reject = rej;
   });
   return { promise, resolve, reject };
+}
+
+async function clickElementCenter(page: Page, locator: Locator) {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("element has no bounding box");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
 
 async function createProject(page: Page, name: string): Promise<ProjectFixture> {
@@ -2910,5 +2916,567 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
   } finally {
     await context.close();
     if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+for (const kind of ["missing", "list"] as const) {
+  test(`S5 historical failure retry stays blocked on ${kind} target failure and recovers once`, async ({
+    page,
+  }) => {
+    let fixture: ProjectFixture | null = null;
+    try {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await registerPasskey(page);
+      fixture = await createProject(page, `归属重试S5${kind}`);
+      await page.reload();
+      await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+      await newDraftInProject(page, `归属重试S5${kind}`);
+      const input = page.getByLabel("对话输入");
+      const surface = page.getByTestId("composer-surface");
+      await input.fill("retry once");
+      await surface.getByRole("button", { name: "发送消息" }).click();
+      const card = page.getByTestId("timeline-error");
+      await expect(card).toContainText("PROVIDER_UNAVAILABLE", { timeout: 30_000 });
+      const session = await latestSession(page, fixture.id);
+      if (!session) throw new Error("session missing");
+
+      if (kind === "missing") {
+        await page.route("**/api/projects", async (route) => {
+          const response = await route.fetch();
+          const json = await response.json();
+          json.projects = json.projects.filter(
+            (project: { id: string }) => project.id !== fixture?.id,
+          );
+          await route.fulfill({ response, json });
+        });
+      } else {
+        await page.route("**/api/sessions?limit=100", (route) =>
+          route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "INTERNAL", message: "SYNTH_LIST" } }),
+          }),
+        );
+      }
+      await page.reload();
+      await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+      await expect(card).toContainText("PROVIDER_UNAVAILABLE");
+      const expectedReason = kind === "missing" ? /目标项目不可用/ : /工作区加载失败/;
+      const add = surface.getByRole("button", { name: "添加附件" });
+      await expect(add).toHaveAttribute("title", expectedReason);
+      await input.fill("独立验证草稿");
+      await expect(surface.getByRole("button", { name: "发送消息" })).toBeDisabled();
+      const retry = card.getByRole("button", { name: "重试" });
+      await expect(retry).toBeDisabled();
+      await expect(retry).toHaveAttribute("title", expectedReason);
+      await expect(card).toContainText(kind === "missing" ? "目标项目不可用" : "工作区加载失败");
+
+      const posted: string[] = [];
+      page.on("request", (request) => {
+        if (
+          request.method() === "POST" &&
+          /\/api\/sessions\/[^/]+\/turns$/.test(new URL(request.url()).pathname)
+        ) {
+          posted.push(new URL(request.url()).pathname);
+        }
+      });
+      const unexpected = page
+        .waitForResponse(
+          (response) =>
+            response.request().method() === "POST" &&
+            response.url().includes(`/api/sessions/${session.id}/turns`),
+          { timeout: 800 },
+        )
+        .catch(() => null);
+      await clickElementCenter(page, retry);
+      expect(await unexpected).toBeNull();
+      expect(posted).toEqual([]);
+      await expect(input).toHaveValue("独立验证草稿");
+
+      if (kind === "missing") {
+        await page.unroute("**/api/projects");
+        await page.reload();
+        await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+        await expect(card).toContainText("PROVIDER_UNAVAILABLE");
+      } else {
+        await page.unroute("**/api/sessions?limit=100");
+        await page
+          .getByTestId("workspace-load-error")
+          .getByRole("button", { name: "重试加载" })
+          .click();
+        await expect(page.getByTestId("workspace-home")).toHaveAttribute(
+          "data-workspace-status",
+          "ready",
+        );
+      }
+      await expect(card.getByRole("button", { name: "重试" })).toBeEnabled();
+      if (kind === "list") await expect(input).toHaveValue("独立验证草稿");
+      const retried = page.waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          new URL(response.url()).pathname === `/api/sessions/${session.id}/turns`,
+        { timeout: 15_000 },
+      );
+      await card.getByRole("button", { name: "重试" }).click();
+      expect((await retried).status()).toBe(202);
+      await expect(page.getByText("重试成功。", { exact: true })).toBeVisible({ timeout: 20_000 });
+      expect(posted).toEqual([`/api/sessions/${session.id}/turns`]);
+      if (kind === "list") await expect(input).toHaveValue("独立验证草稿");
+    } finally {
+      if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+    }
+  });
+}
+
+test("S5 failed snapshot retry stays blocked on session load failure across same-titled sessions", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "重试边界turnS5");
+    const session = await createSessionInProject(page, fixture.id, "重试原会话");
+    const duplicate = await createSessionInProject(page, fixture.id, "重试原会话");
+    await patchNav(page, { projectId: fixture.id, sessionId: session.id });
+    const input = page.getByLabel("对话输入");
+    const surface = page.getByTestId("composer-surface");
+    await expect(page.locator(".ws321-conv-title h1")).toHaveText("重试原会话");
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+
+    const path = `/api/sessions/${session.id}/turns`;
+    const release = deferred<void>();
+    const started = deferred<void>();
+    const posted: Array<{ path: string; status: number }> = [];
+    page.on("response", (response) => {
+      if (
+        response.request().method() === "POST" &&
+        /\/api\/sessions\/[^/]+\/turns$/.test(new URL(response.url()).pathname)
+      ) {
+        posted.push({ path: new URL(response.url()).pathname, status: response.status() });
+      }
+    });
+    await page.route(
+      `**${path}`,
+      async (route) => {
+        started.resolve();
+        await release.promise;
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "INTERNAL", message: "SYNTH" } }),
+        });
+      },
+      { times: 1 },
+    );
+    await input.fill("list");
+    await expect(surface.getByRole("button", { name: "发送消息", exact: true })).toBeEnabled();
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    await started.promise;
+    await input.fill("新输入");
+    release.resolve();
+    const retry = surface.getByRole("button", { name: "重试上一条", exact: true });
+    await expect(retry).toBeVisible();
+
+    const sidebar = page.getByRole("complementary", { name: "项目与会话导航" });
+    const originalItem = sidebar.locator(
+      `[data-project-id="${fixture.id}"] [data-session-id="${session.id}"]`,
+    );
+    const duplicateItem = sidebar.locator(
+      `[data-project-id="${fixture.id}"] [data-session-id="${duplicate.id}"]`,
+    );
+    await duplicateItem.click();
+    await expect(page.locator(".ws321-conv-title h1")).toHaveText("重试原会话");
+    await expect(input).toHaveValue("");
+    await expect(surface.getByRole("button", { name: "重试上一条", exact: true })).toHaveCount(0);
+
+    await newDraftInProject(page, "重试边界turnS5");
+    await page.route("**/api/sessions/*/events?**", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "INTERNAL", message: "SYNTH" } }),
+      }),
+    );
+    await originalItem.click();
+    const error = page.getByTestId("session-load-error");
+    await expect(error).toBeVisible();
+    await expect(input).toHaveValue("新输入");
+    await expect(surface.getByRole("button", { name: "添加附件" })).toBeDisabled();
+    await expect(surface.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
+    const blockedRetry = surface.getByRole("button", { name: "重试上一条", exact: true });
+    await expect(blockedRetry).toBeDisabled();
+    await expect(blockedRetry).toHaveAttribute("title", expect.stringContaining("会话加载失败"));
+    await expect(surface.getByText(/上一条消息发送失败/)).toContainText("会话加载失败");
+    const unexpected = page
+      .waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().includes(`/api/sessions/${session.id}/turns`),
+        { timeout: 800 },
+      )
+      .catch(() => null);
+    await clickElementCenter(page, blockedRetry);
+    expect(await unexpected).toBeNull();
+    expect(posted).toEqual([{ path, status: 500 }]);
+    await expect(input).toHaveValue("新输入");
+
+    await page.unroute("**/api/sessions/*/events?**");
+    await error.getByRole("button", { name: "重试加载" }).click();
+    await expect(error).toHaveCount(0, { timeout: 20_000 });
+    await expect(blockedRetry).toBeEnabled();
+    const retried = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" && new URL(response.url()).pathname === path,
+      { timeout: 15_000 },
+    );
+    await blockedRetry.click();
+    expect((await retried).status()).toBe(202);
+    await expect(page.getByText("项目文件已列出。", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    expect(posted).toEqual([
+      { path, status: 500 },
+      { path, status: 202 },
+    ]);
+    await expect(input).toHaveValue("新输入");
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S5 attachment tray retry stays blocked on session load failure and uploads once after recovery", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "重试边界附件S5");
+    const session = await createSessionInProject(page, fixture.id, "重试附件会话");
+    await patchNav(page, { projectId: fixture.id, sessionId: session.id });
+    const input = page.getByLabel("对话输入");
+    const surface = page.getByTestId("composer-surface");
+    await expect(page.locator(".ws321-conv-title h1")).toHaveText("重试附件会话");
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+
+    const path = `/api/sessions/${session.id}/attachments`;
+    const release = deferred<void>();
+    const started = deferred<void>();
+    const posted: Array<{ path: string; status: number }> = [];
+    page.on("response", (response) => {
+      if (
+        response.request().method() === "POST" &&
+        /\/api\/sessions\/[^/]+\/attachments$/.test(new URL(response.url()).pathname)
+      ) {
+        posted.push({ path: new URL(response.url()).pathname, status: response.status() });
+      }
+    });
+    await page.route(
+      `**${path}`,
+      async (route) => {
+        started.resolve();
+        await release.promise;
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: { code: "INTERNAL", message: "SYNTH" } }),
+        });
+      },
+      { times: 1 },
+    );
+    await surface.locator('input[type="file"]').setInputFiles({
+      name: "retry.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("retry"),
+    });
+    await started.promise;
+    await input.fill("新输入");
+    release.resolve();
+    const retry = surface.getByRole("button", { name: "重试", exact: true });
+    await expect(retry).toBeVisible();
+    await expect(surface.getByRole("button", { name: "retry.txt", exact: true })).toBeVisible();
+
+    await newDraftInProject(page, "重试边界附件S5");
+    await page.route("**/api/sessions/*/events?**", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "INTERNAL", message: "SYNTH" } }),
+      }),
+    );
+    const sidebar = page.getByRole("complementary", { name: "项目与会话导航" });
+    await sidebar
+      .locator(`[data-project-id="${fixture.id}"] [data-session-id="${session.id}"]`)
+      .click();
+    const error = page.getByTestId("session-load-error");
+    await expect(error).toBeVisible();
+    await expect(input).toHaveValue("新输入");
+    await expect(surface.getByRole("button", { name: "添加附件" })).toBeDisabled();
+    await expect(surface.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
+    const blockedRetry = surface.getByRole("button", { name: "重试", exact: true });
+    await expect(blockedRetry).toBeDisabled();
+    await expect(blockedRetry).toHaveAttribute("title", expect.stringContaining("会话加载失败"));
+    await expect(surface.getByTestId("composer-workspace-status")).toContainText("会话加载失败");
+    await expect(surface.getByRole("button", { name: "retry.txt", exact: true })).toBeVisible();
+    const unexpected = page
+      .waitForResponse(
+        (response) =>
+          response.request().method() === "POST" &&
+          response.url().includes(`/api/sessions/${session.id}/attachments`),
+        { timeout: 800 },
+      )
+      .catch(() => null);
+    await clickElementCenter(page, blockedRetry);
+    expect(await unexpected).toBeNull();
+    expect(posted).toEqual([{ path, status: 500 }]);
+    await expect(input).toHaveValue("新输入");
+    await expect(surface.getByRole("button", { name: "retry.txt", exact: true })).toBeVisible();
+
+    await page.unroute("**/api/sessions/*/events?**");
+    await error.getByRole("button", { name: "重试加载" }).click();
+    await expect(error).toHaveCount(0, { timeout: 20_000 });
+    await expect(blockedRetry).toBeEnabled();
+    const retried = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" && new URL(response.url()).pathname === path,
+      { timeout: 15_000 },
+    );
+    await blockedRetry.click();
+    expect((await retried).status()).toBe(201);
+    await expect(surface.getByRole("button", { name: "重试", exact: true })).toHaveCount(0, {
+      timeout: 15_000,
+    });
+    expect(posted).toEqual([
+      { path, status: 500 },
+      { path, status: 201 },
+    ]);
+    await expect(surface.getByRole("button", { name: "retry.txt", exact: true })).toBeEnabled();
+    await expect(input).toHaveValue("新输入");
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S5 approval and question decisions at the expiry boundary never post before the next tick", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await registerPasskey(page);
+  for (const kind of ["approval", "question"] as const) {
+    const name = `过期边界S5${kind}`;
+    const fixture = await createProject(page, name);
+    try {
+      await page.reload();
+      await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+      await newDraftInProject(page, name);
+      if (kind === "approval") {
+        await page.getByRole("button", { name: /审批策略：/ }).click();
+        await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
+      }
+      await page.getByLabel("对话输入").fill(kind === "approval" ? "approve" : "question");
+      await page.getByRole("button", { name: "发送消息", exact: true }).click();
+      const card = page.getByRole("region", {
+        name: kind === "approval" ? "待处理审批" : "需要你的选择",
+      });
+      await expect(card).toBeVisible({ timeout: 20_000 });
+
+      let until = 0;
+      const posts: number[] = [];
+      await page.route("**/api/sessions/*/events?**", async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        for (const event of json.items) {
+          if (event.type === (kind === "approval" ? "tool.approval.required" : "input.requested")) {
+            until = Date.now() + 650;
+            event.payload.expiresAt = until;
+          }
+        }
+        await route.fulfill({ response, json });
+      });
+      await page.route(
+        kind === "approval" ? "**/api/approvals/**" : "**/api/input-requests/**",
+        async (route) => {
+          if (route.request().method() === "POST") posts.push(Date.now() - until);
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({ error: { code: "INTERNAL", message: "SYNTH" } }),
+          });
+        },
+      );
+      await page.reload();
+      await expect(card).toBeVisible();
+      if (kind === "question") await card.getByRole("button", { name: /^npm/ }).click();
+      const button = card.getByRole("button", { name: kind === "approval" ? "批准执行" : "提交" });
+      await expect(button).toBeEnabled();
+      expect(until).toBeGreaterThan(Date.now());
+      await page.waitForFunction((target) => Date.now() >= target + 150, until);
+      await expect(button).toBeEnabled();
+      await clickElementCenter(page, button);
+      await expect(button).toBeDisabled();
+      await expect(
+        card.getByText(
+          kind === "approval" ? "审批已过期，等待任务更新。" : "已超时，Agent 将继续。",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      expect(posts).toEqual([]);
+      await page.unroute("**/api/sessions/*/events?**");
+      await page.unroute(kind === "approval" ? "**/api/approvals/**" : "**/api/input-requests/**");
+      await page.getByRole("button", { name: "停止执行" }).click();
+      await expect(card).toHaveCount(0);
+      await expect(page.locator(".ws321-conv-status")).toContainText("已停止", {
+        timeout: 20_000,
+      });
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true });
+    }
+  }
+});
+
+test("S5 terminal late lease preserves rename, editor and hidden workspace focus", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const root = mkdtempSync(path.join(tmpdir(), "larness-focus-s5-"));
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await registerPasskey(page);
+    await page.getByRole("button", { name: "添加项目" }).click();
+    await page.getByLabel("项目目录").fill(root);
+    await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
+    await page.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
+    await page.getByRole("button", { name: "打开终端窗口" }).click();
+    await page.getByRole("button", { name: "新建终端", exact: true }).click();
+    await page.getByRole("button", { name: "确认创建" }).click();
+    const terminal = page.getByTestId("live-terminal");
+    await expect(terminal).toHaveAttribute("data-terminal-id", /^term_/);
+    await expect(terminal).toHaveAttribute("data-input-state", "active");
+    await expect(terminal.locator(".xterm-helper-textarea")).toBeFocused();
+    const id = (await terminal.getAttribute("data-terminal-id")) ?? "";
+    const terminalTab = page.getByRole("tab", { name: `Shell ${id.slice(-6)}`, exact: true });
+
+    const openMenu = async (name: string) => {
+      if (
+        !(await page
+          .getByRole("menu")
+          .isVisible()
+          .catch(() => false))
+      ) {
+        await page.getByRole("button", { name: "终端操作", exact: true }).click();
+      }
+      return page.getByRole("menuitem", { name, exact: true });
+    };
+    const releaseLease = async () => {
+      const released = page.waitForResponse((response) => {
+        if (new URL(response.url()).pathname !== `/api/terminals/${id}/lease`) return false;
+        if (response.request().method() !== "POST") return false;
+        try {
+          return response.request().postDataJSON().action === "release";
+        } catch {
+          return false;
+        }
+      });
+      await (await openMenu("释放输入权")).click();
+      await released;
+      await expect(terminal).not.toHaveAttribute("data-input-state", "active");
+    };
+    const holdNextAcquire = async () => {
+      const seen = deferred<void>();
+      const hold = deferred<void>();
+      await page.route(
+        "**/api/terminals/*/lease",
+        async (route) => {
+          const response = await route.fetch();
+          seen.resolve();
+          await hold.promise;
+          await route.fulfill({ response });
+        },
+        { times: 1 },
+      );
+      return { seen, hold };
+    };
+
+    // Rename field keeps focus and typed text when the manual lease response lands.
+    await releaseLease();
+    const renameLease = await holdNextAcquire();
+    await (await openMenu("获取输入权")).click();
+    await renameLease.seen.promise;
+    await terminalTab.dblclick();
+    const rename = page.getByLabel("终端名称", { exact: true });
+    await expect(rename).toBeFocused();
+    await rename.fill("开发终端 4 · frontend watch");
+    renameLease.hold.resolve();
+    await expect(terminal).toHaveAttribute("data-input-state", "active");
+    expect(await rename.evaluate((element) => element === document.activeElement)).toBe(true);
+    await expect(rename).toHaveValue("开发终端 4 · frontend watch");
+    await expect(terminal.locator(".xterm-helper-textarea")).not.toBeFocused();
+    await rename.press("Enter");
+    await expect(
+      page.getByRole("tab", { name: "开发终端 4 · frontend watch", exact: true }),
+    ).toBeVisible();
+
+    // Another editor control keeps focus as well.
+    await releaseLease();
+    const editorLease = await holdNextAcquire();
+    await (await openMenu("获取输入权")).click();
+    await editorLease.seen.promise;
+    const composerInput = page.getByLabel("对话输入");
+    await composerInput.focus();
+    await expect(composerInput).toBeFocused();
+    editorLease.hold.resolve();
+    await expect(terminal).toHaveAttribute("data-input-state", "active");
+    await expect(composerInput).toBeFocused();
+    await expect(terminal.locator(".xterm-helper-textarea")).not.toBeFocused();
+
+    // A hidden workspace presentation never receives terminal focus.
+    await releaseLease();
+    const hiddenLease = await holdNextAcquire();
+    await (await openMenu("获取输入权")).click();
+    await hiddenLease.seen.promise;
+    await page.getByRole("button", { name: "设置", exact: true }).click({ force: true });
+    await expect(page.getByTestId("manage-shell")).toBeVisible();
+    await expect(page.getByTestId("workspace-home")).toHaveAttribute("hidden", "");
+    const settingsControl = page.getByTestId("manage-side").getByRole("button", {
+      name: "外观",
+      exact: true,
+    });
+    await settingsControl.focus();
+    await expect(settingsControl).toBeFocused();
+    hiddenLease.hold.resolve();
+    await expect(terminal).toHaveAttribute("data-input-state", "active");
+    expect(await settingsControl.evaluate((element) => element === document.activeElement)).toBe(
+      true,
+    );
+    await expect(terminal.locator(".xterm-helper-textarea")).not.toBeFocused();
+  } finally {
+    const cleaned = await page
+      .evaluate(async (rootPath) => {
+        const auth = await (await fetch("/api/auth/session")).json();
+        const headers = { "content-type": "application/json", "x-csrf-token": auth.csrfToken };
+        const projects = await (await fetch("/api/projects")).json();
+        const project = projects.projects.find(
+          (item: { rootPath: string }) => item.rootPath === rootPath,
+        );
+        if (!project) return true;
+        const rows = await (await fetch(`/api/terminals?projectId=${project.id}&limit=200`)).json();
+        for (const row of rows.items) {
+          await fetch(`/api/terminals/${row.id}/terminate`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ confirmed: true }),
+          });
+        }
+        return (await fetch(`/api/projects/${project.id}`, { method: "DELETE", headers })).ok;
+      }, root)
+      .catch(() => false);
+    if (cleaned) rmSync(root, { recursive: true, force: true });
   }
 });

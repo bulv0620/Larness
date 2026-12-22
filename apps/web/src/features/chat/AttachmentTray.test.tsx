@@ -66,4 +66,21 @@ describe("AttachmentTray local draft previews", () => {
     await user.click(screen.getByRole("button", { name: "重试" }));
     expect(onRetry).toHaveBeenCalledWith("bad.txt");
   });
+
+  it("disables failed upload retry while the tray is blocked and exposes why", () => {
+    const onRetry = vi.fn();
+    const failed = new File(["bad"], "bad.txt", { type: "text/plain" });
+    render(
+      <AttachmentTray
+        items={[item(failed, { status: "failed" })]}
+        disabled
+        retryDisabledReason="会话加载失败，请稍后重试。"
+        onRemove={() => {}}
+        onRetry={onRetry}
+      />,
+    );
+    const retry = screen.getByRole("button", { name: "重试" });
+    expect(retry).toBeDisabled();
+    expect(retry).toHaveAttribute("title", "会话加载失败，请稍后重试。");
+  });
 });

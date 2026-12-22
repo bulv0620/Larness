@@ -36,6 +36,7 @@ export function TimelineItemView({
   turnOutcome,
   commentary = false,
   onRetry,
+  retryDisabledReason,
 }: {
   item: TimelineItem;
   turnActive?: boolean;
@@ -43,6 +44,7 @@ export function TimelineItemView({
   turnOutcome?: MessageItem["turnOutcome"];
   commentary?: boolean;
   onRetry?: () => void;
+  retryDisabledReason?: string | null;
 }) {
   switch (item.kind) {
     case "message":
@@ -60,7 +62,14 @@ export function TimelineItemView({
     case "artifact":
       return <ArtifactResult item={item} />;
     case "error":
-      return <SettleNotice item={item} turnOutcome={turnOutcome} onRetry={onRetry} />;
+      return (
+        <SettleNotice
+          item={item}
+          turnOutcome={turnOutcome}
+          onRetry={onRetry}
+          retryDisabledReason={retryDisabledReason}
+        />
+      );
   }
 }
 
