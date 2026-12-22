@@ -60,3 +60,10 @@
 - 新增 9 状态共 152：`sessions-error-1280x800-light`/`sessions-error-390x844-light`、`empty-catalog-390x844-light`、`expired-approval-390x844-light`、`expired-question-390x844-light`、`send-failure-390x844-light`、`redacted-failure-390x844-light`、`touch-844x390-error-light`、`long-input-question-320x320-light`；配套几何断言（长输入高度 cap/pending zone 可见可滚/主按钮与停止命中/触控 44px）。
 - 隔离与负例：局部证据与局部秘密扫描写到独立 `.artifacts/visual/156-partial/`；正式秘密扫描只扫顶部 4 份 JSON + `screens/` + `prototype-side-by-side/`（本轮 4 文本/159 PNG 0 命中）；negative.patch 注入会话列表 500 跑 `mx-conversation-768x1024-light` 必失败（partial-failed 退出 1）；局部运行前后完整正式目录哈希不变。
 - 证据：本地 `.artifacts/visual/156/`（`manifest.json`/`geometry-contrast-report.json`/`regression.json`/`prototype-comparison.json`/`secret-scan.json`/`screens/`/`prototype-side-by-side/`）与 `.artifacts/visual/156-partial/`（局部，不提交）；验收结果见 [acceptance §10](acceptance.md#10-第二轮独立验收纠偏验收2026-12-22)。
+
+
+## 7. 第三轮独立验收纠偏视觉/回归复核（2026-12-22）
+
+- 视觉脚本仅更新几何判定：工具栏项记录 `disabled`，工作区列表失败的 `new-chat` 状态要求“添加附件”禁用且不再要求禁用控件命中中心；其余状态下居中的工具栏控件仍强制中心可命中，人数/尺寸/对比度/业务状态断言与 152 状态清单、既有 v2 清单与历史视觉基线均未改动。
+- 本地新证据另存 `.artifacts/visual/156/review3-corrective/{full,partial,negative}/`（原 `.artifacts/visual/156/` 历史证据保留）：完整模式 152/152 状态双哈希稳定、0 几何失败、84/84 对比度、7/7 冻结原型并排、8/8 阶段 2 回归零像素差、秘密扫描（4 文本 + 159 PNG）0 命中，结论 `passed`（提交 `67cd3865`）；`--scan-only` 0 命中；gate 单测 6/6；局部 `--only long-input-question-320x320-light` 写独立 `.artifacts/visual/156-partial/`（已移动归档）`partial-pass`，完整目录前后 SHA-256 一致；隔离脚本副本注入会话列表 500 跑 `mx-conversation-768x1024-light` 得 `partial-failed` 退出 1，完整目录哈希前后一致。
+- 阶段 1 视觉：`visual-auth.mjs --review-final --round original-ports` 在隔离证据/构建目录重拍 508 图，对第三轮 508 张 PNG 逐字节一致（差异 0/缺失 0/额外 0）；对阶段 1 归档的 22 张 `auth-l3` 顶部差异（y≤172）与第二轮一致。阶段 0 Mock E2E 28/28、阶段 1/2 真实 Auth E2E 58/58 与 Prod E2E 58/58 覆盖前序连续性；未改动既有 `baselines/stage2-155/` 8 张精选基线与 v2 预期状态清单。

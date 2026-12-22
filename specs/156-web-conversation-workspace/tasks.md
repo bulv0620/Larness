@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：`review`（工程实现与自检完成、两轮独立验收纠偏完成，等待第三轮独立审查整体验收；不自行正式收口）。下方执行记录按任务追加。
+> 状态：`review`（工程实现与自检完成、三轮独立验收纠偏完成，等待第四轮独立审查整体验收；不自行正式收口）。下方执行记录按任务追加。
 
 ## 状态总表
 
@@ -21,6 +21,8 @@
 | CONV-R4 | 第二轮独立验收纠偏：P1 S1–S4、P2 Q1–Q2 行为/布局/触控/脱敏与回归 | CONV-7 | `done` |
 | CONV-R5 | 第二轮独立验收纠偏：Q3/P3 视觉业务门禁、局部证据隔离与版本化矩阵清单 | CONV-R4 | `done` |
 | CONV-R6 | 第二轮纠偏验收记录、Review G 与状态同步（保持 review） | CONV-R5 | `done` |
+| CONV-R7 | 第三轮独立验收纠偏：P1 审批/问答 409 校准锁与事件顺序、P2 短屏重连/附件/错误码/回归与偶发根因 | CONV-7 | `done` |
+| CONV-R8 | 第三轮纠偏验收记录、Review H 与状态同步（保持 review） | CONV-R7 | `done` |
 
 ## 任务卡
 
@@ -171,3 +173,25 @@
 - 范围：新增 `review-g.md`；更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`、`STATUS.md`、`specs/ROADMAP.md`、`specs/README.md`。
 - 验证：`git diff --check`、暂存后 `pnpm check:artifacts`、完整目录/秘密扫描/回退演练结果记入 Review G/acceptance §10；确认阶段 3 / CONV-7 保持 `review`，无 push/merge/release/version bump/phase 4/5。
 - 提交边界：`docs(web): record round-2 corrective acceptance and keep review (CONV-R6)`。
+
+
+## 第三轮独立验收纠偏任务（2026-12-22）
+
+> 第三轮独立验收（`.artifacts/reports/156/review3/review.md`，基准 `bbd1eaa0`）不通过：1 项 P1（审批 409 后补拉失败重新开放旧批准并重复 POST，问答同类）与 4 项 P2（短视口重连横幅遮挡导航/会话菜单、工作区失败附件入口静默丢弃、未知大写错误码进入失败卡片、多题断言/同名会话定位/零创建计数与 files/m1 偶发测试可靠性）。按仓库规范登记纠偏，保持阶段 3 / CONV-7 为 `review`，不自行收口、不推送、不合并、不发布、不进入阶段 4/5。
+
+### CONV-R7 第三轮独立验收纠偏：P1 校准锁与事件顺序、P2 短屏重连/附件/错误码/回归与偶发根因
+
+- 状态：`done`（2026-12-22，提交 `67cd3865`）
+- 依赖：CONV-7 第三轮独立验收结论
+- 目标：审批/问答 409 或提交失败立即锁定当前会话并启动新代次权威补拉，排队、失败重试、仍连通 WS、旧代次均不得提前开放，仅最新会话与有效 pending ID 校准后恢复；补拉期间临时增量不得把后发权威消息排到先发消息之前或覆盖落库内容；短视口 320×320/390×420/844×390 重连横幅避开导航/会话菜单/待处理/停止并支持恢复后完整多题提交；附件选择/拖放/粘贴统一就绪与归属判断，禁用或 Toast 提示且保留已接收附件；`turn.failed` 仅合约认可错误码进入卡片，未知大写/非字符串归 `INTERNAL`；修正多题逐题断言、真实失败发送尝试计数、同名会话项目+ID 定位、粘性工具栏点击与 m1 事件顺序偶发根因。
+- 交付：`timelineStore.ts`、`eventReducer.ts`、`Composer.tsx`、`ProjectSidebar.tsx`、`workspace-v321.css`、`scripts/visual-stage3.mjs`；新增 `timelineCalibration.test.ts`、`AttachmentAvailability.test.tsx`；扩展 `failureBackfill.test.ts`、`eventReducer.test.ts`、`timelineSequenceGap.test.ts`、`timelineApproval.test.ts`、`e2e-auth/phase3-corrective.spec.ts`、`e2e-auth/files.spec.ts`。
+- 验证：红前绿后证据保存于 `.artifacts/reports/156/review3-corrective/`（含 confirm/事件顺序/粘性滚动/附件与校准红日志）；`pnpm check`、`pnpm build`、Mock 28/28、Auth 58/58、Prod 58/58、视觉完整 152/152 双哈希稳定/0 几何/84 对比度/7 原型/8 阶段 2 回归/0 秘密、局部 partial-pass、负例 partial-failed 退出 1、auth 视觉 508/508 与第三轮逐字节一致、gate 6/6、回退演练匹配 `bbd1eaa0`。
+- 回滚：单提交独立 revert `67cd3865` 恢复 `bbd1eaa0` 的 Web 行为/测试/视觉门禁；无服务端/契约/依赖/数据/偏好/历史基线改动。
+
+### CONV-R8 第三轮纠偏验收记录、Review H 与状态同步
+
+- 状态：`done`（2026-12-22，文档/状态提交）
+- 依赖：CONV-R7
+- 范围：更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`，新增 `review-h.md`；同步 `STATUS.md`、`specs/ROADMAP.md`。
+- 验证：`git diff --check`、暂存后 `pnpm check:artifacts`、提交列表与回退树核对；确认阶段 3 / CONV-7 保持 `review`，无 push/merge/release/version bump/阶段 4/5。
+- 提交边界：`docs(web): record round-3 corrective acceptance and keep review (CONV-R8)`。

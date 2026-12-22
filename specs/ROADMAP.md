@@ -1548,7 +1548,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](156-web-conversation-workspace/spec.md) · [计划](156-web-conversation-workspace/plan.md) · [任务卡](156-web-conversation-workspace/tasks.md) · [功能审计](156-web-conversation-workspace/feature-inventory.md) · [视觉验收](156-web-conversation-workspace/visual-acceptance.md) · [验收](156-web-conversation-workspace/acceptance.md)
 
-2026-12-21 阶段 2 正式收口后，按总方案 §5 第 3 行启动阶段 3：统一工作区外壳/侧栏/移动抽屉、新会话与 Composer、真实事件时间线、成果/结算、提问/审批与断线状态；保留阶段 0–2 连续性、认证/权限/资源生命周期与业务功能。工程实现与自检已完成（CONV-1～CONV-6 done，CONV-7 保持 `review`）；首次与第二轮独立验收不通过后的全部 P1/P2/P3 纠偏已完成（CONV-R1～R3 done，见 [Review F](156-web-conversation-workspace/review-f.md)；CONV-R4～R6 done，视觉矩阵 152 状态与版本化清单 v2，见 [Review G](156-web-conversation-workspace/review-g.md)），等待第三轮复验决定，不自行收口。
+2026-12-21 阶段 2 正式收口后，按总方案 §5 第 3 行启动阶段 3：统一工作区外壳/侧栏/移动抽屉、新会话与 Composer、真实事件时间线、成果/结算、提问/审批与断线状态；保留阶段 0–2 连续性、认证/权限/资源生命周期与业务功能。工程实现与自检已完成（CONV-1～CONV-6 done，CONV-7 保持 `review`）；首次、第二轮与第三轮独立验收不通过后的全部 P1/P2/P3 纠偏已完成（CONV-R1～R3 done 见 [Review F](156-web-conversation-workspace/review-f.md)；CONV-R4～R6 done 视觉矩阵 152 状态与版本化清单 v2 见 [Review G](156-web-conversation-workspace/review-g.md)；CONV-R7～R8 done 见 [Review H](156-web-conversation-workspace/review-h.md)），等待第四轮复验决定，不自行收口。
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1565,3 +1565,5 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | CONV-R4 | 第二轮独立验收纠偏：P1 S1–S4、P2 Q1–Q2 行为/布局/触控/脱敏与回归 | CONV-7 | `done` |
 | CONV-R5 | 第二轮独立验收纠偏：Q3/P3 视觉业务门禁、局部证据隔离与版本化矩阵清单 | CONV-R4 | `done` |
 | CONV-R6 | 第二轮纠偏验收记录、Review G 与状态同步（保持 review） | CONV-R5 | `done` |
+| CONV-R7 | 第三轮独立验收纠偏：P1 审批/问答 409 校准锁与事件顺序、P2 短屏重连/附件/错误码/回归与偶发根因 | CONV-7 | `done` |
+| CONV-R8 | 第三轮纠偏验收记录、Review H 与状态同步（保持 review） | CONV-R7 | `done` |

@@ -72,3 +72,10 @@
 - 仍仅改 Web 呈现/客户端状态/测试/视觉脚本/文档；服务端 API/WS/DB/配置/依赖/冻结原型/既有基线无差异。
 - 映射：S1 `AttachmentPreview` 复用 Radix Dialog + `useOverlayHistory` + 根 inert/焦点归还/内容层级；S2 `useSnapshot` 状态与 `ProjectSidebar`/`ProjectControl`/`ConversationWorkspace`/`Composer` 归属确认与写保护；S3 `workspace-v321.css` 底部 dock 剩余高度分配/短视口输入 cap/重连横幅避让；S4 `PendingApproval`/`PendingQuestion` 未同步禁用 + `timelineStore` 写守卫与 409 补拉校准；Q1 `eventReducer` `turn.failed` 码映射安全中文（REST/WS/补拉共用）；Q2 `SettleNotice`/预览/粗指针 Coarse 44px；Q3/P3 视觉脚本业务断言/独立局部证据目录/版本化清单 `stage3-expected-states.v2.json`。
 - 既有有效断言保持（未放宽阈值）；新增单测/真实 E2E/视觉状态见 Review G 与 acceptance §10。
+
+
+## 7. 第三轮独立验收纠偏审计（2026-12-22）
+
+- 仍仅改 Web 呈现/客户端状态/测试与文档；服务端产品逻辑、REST/WS/IPC/DB/配置/依赖、契约、冻结原型与历史视觉基线/清单无差异。
+- 映射：P1 审批/问答 409 锁定 → `timelineStore` 代次/会话/epoch 校验与 `syncEvents` 新权威补拉、`lockForAuthoritativeSync`、store 写守卫；补拉与临时增量竞争 → `eventReducer` 临时占位不覆盖落库消息且权威消息按持久化顺序重排 + store 补拉期间不新建临时占位；P2 短屏重连 → `workspace-v321.css` 短视口横幅位于顶栏下方并预留安全区/工具栏高度，压缩 dock 与隐藏非必要提示；P2 附件 → `Composer` 统一就绪/归属原因，入口禁用并对文件选择/拖放/粘贴 Toast 提示，保留托盘；P2 错误码 → `eventReducer` 以共享 `ERROR_CODES` 白名单校验，未知大写/非字符串/非法码归 `INTERNAL`；P2 测试可靠性 → 多题逐题精确断言、真实失败发送尝试计数、项目+会话 ID 定位同名会话、`files.spec.ts` 显式命中等待与真实中心点击避免粘性工具栏被 Playwright 滚回顶部、`m1` 事件顺序根因回归。
+- 新增/扩展测试：`timelineCalibration.test.ts`、`AttachmentAvailability.test.tsx`、`failureBackfill.test.ts`、`eventReducer.test.ts`、`timelineSequenceGap.test.ts`、`timelineApproval.test.ts`、`e2e-auth/phase3-corrective.spec.ts`、`e2e-auth/files.spec.ts`。

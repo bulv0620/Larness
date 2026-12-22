@@ -1,6 +1,6 @@
 # 156 验收记录 · Web 重构阶段 3（对话工作区）
 
-> 状态：**`review`**（工程实现与自检完成，等待独立审查整体验收；首次与第二轮独立验收后的全部 P1/P2/P3 纠偏已完成，见 §9、§10 与 [Review F](review-f.md)、[Review G](review-g.md)；不自行正式收口）。
+> 状态：**`review`**（工程实现与自检完成，等待独立审查整体验收；首次、第二轮与第三轮独立验收后的全部 P1/P2/P3 纠偏已完成，见 §9、§10、§11 与 [Review F](review-f.md)、[Review G](review-g.md)、[Review H](review-h.md)；不自行正式收口）。
 > 分支 `refactor/web-ui`，基线 `7aa15527`。记录任务进度、验证命令/结果、视觉 Review 修正、前序回归、回退演练、未验证项与验收材料索引。
 
 ## 1. 进度
@@ -137,4 +137,36 @@
 ### 10.4 未验证项
 
 - 与 §7/§9.3 一致：真实 iOS Safari / Android Chrome、真实软键盘/输入法候选窗、系统返回手势、真实非零安全区硬件、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台、真实外部 Provider 长任务与正式 PM2 运维/公网预览留发布前补验；Chromium 等效模拟不冒充真机通过。
+- 未 push / 合并 / 发布 / 版本 bump / 进入阶段 4 或 5；阶段 3 与 CONV-7 保持 `review`。
+
+
+## 11. 第三轮独立验收纠偏验收（2026-12-22）
+
+第三轮独立验收（`.artifacts/reports/156/review3/review.md`，基准 `bbd1eaa0`）不通过：1 项 P1（审批 409 后补拉失败旧批准按钮重新开放并可重复 POST，问答同类）与 4 项 P2（短视口重连横幅遮挡导航/会话菜单、工作区失败附件入口静默丢弃、未知大写错误码进入失败卡片、多题断言/同名会话定位/零创建计数与 files/m1 偶发测试可靠性）。已按 [Review H](review-h.md) 全部修正并补回归；阶段 3 / CONV-7 保持 `review`，等待第四轮独立验收。
+
+### 11.1 纠偏任务与提交
+
+- CONV-R7（`67cd3865`）：审批/问答 409 与提交失败立即校准锁 + 新代次权威补拉、排队/重试/旧代次不得提前开放；补拉与 delta 竞争的消息顺序修复（m1 偶发根因）；短视口 320×320/390×420/844×390 重连横幅避让与恢复后完整多题提交；附件选择/拖放/粘贴统一就绪与归属反馈并保留空托盘；`turn.failed` 错误码白名单（未知大写/非字符串归 `INTERNAL`）；多题精确断言、失败发送尝试计数、项目+会话 ID 定位与 files 粘性工具栏滚动测试根因；视觉门禁对故意禁用附件控件的几何适配。
+- CONV-R8（文档/状态提交）：更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`，新增 `review-h.md`，同步 `STATUS.md`、`specs/ROADMAP.md`（本提交）。
+
+### 11.2 关键失败与根因复核
+
+- **m1:261 最终答复缺失**：Prod 100 轮循环在第 5 轮复现并抓包（服务端 seq11/12 已持久化，UI 只有第一段答复且已完成）。根因是补拉未完成时最终步骤 `assistant.delta` 先创建占位消息，后续权威补拉把更早消息追加到占位之后，`assistant.message` 又原地替换占位，导致最终答复在数组顺序上早于第一段答复被归为过程内容；修复后 100/100 轮通过，事件顺序单测与 m1 全量通过。
+- **files:115 滚动为 0**：Prod 重复 10 次出现 3 次失败并记录滚动日志：资源侧栏展开 200ms 宽度过渡未完成时 Playwright 点击的 `scrollIntoViewIfNeeded` 将已滚 180px 的粘性工具栏按布局盒滚回顶部，pointerdown 读到 0；测试等待展开过渡完成并以真实中心点击（轮询命中验证）后 10/10 通过，原断言未放宽。
+- **S3 短屏重连**：红前日志显示 320×320 横幅与 composer 几何交叠来自新会话停靠 290ms 动效未完成时的临时 transform；测试等待动效完成（非固定等待）后四个 viewport/真实点击/多题提交与停止均通过。最终 Auth 首跑 49/58 的失败已定位为测试自身断言（多题实选 `npm`、Q1 卡片分隔符、S3 动效时序导致等待 input 问答占用 TurnQueue 槽位并级联后续测试）；修正测试后完整重跑 58/58，无产品功能回归。
+
+### 11.3 最终门禁（纠偏后候选 `67cd3865`）
+
+- `pnpm check`：通过（`check:artifacts`、`check-artifacts.test.mjs`、biome、typecheck；Web 135 文件 883 项、Agent 8 文件 80 项 + 1 跳过、Server 229 文件 1383 项 + 15 跳过）。
+- `pnpm build`：通过（server 四入口 + web production）。
+- `pnpm test:e2e`（Mock Chromium）：28/28 通过。
+- `pnpm test:e2e:auth`（真实 Server + Vite dev，隔离端口 3760/3761）：完整重跑 58/58 通过。
+- `pnpm test:e2e:prod`（真实 Server + production build，隔离端口 3770/3771）：首跑 58/58 通过（含 files/m1 修复与新增回归）。
+- 视觉：完整 `node scripts/visual-stage3.mjs` 152/152 状态双哈希一致、0 几何失败、84/84 对比度、7/7 冻结原型并排、8/8 阶段 2 回归零像素差、秘密扫描 4 文本 + 159 PNG 0 命中，结论 `passed`；`--scan-only` 0 命中；`node --test scripts/visual-stage3-gate.test.mjs` 6/6；局部 `--only long-input-question-320x320-light` 写独立 `.artifacts/visual/156-partial/`，结论 `partial-pass`，完整目录前后 SHA-256 一致；隔离副本 `negative.patch` 注入列表 500 跑 `mx-conversation-768x1024-light` 得 `partial-failed` 退出 1，完整目录哈希不变。新证据归档 `.artifacts/visual/156/review3-corrective/{full,partial,negative}/`，原 `.artifacts/visual/156/` 保持。
+- 阶段 1 视觉：`--review-final --round original-ports` 重拍 508 张，与第三轮 508/508 逐字节一致；对阶段 1 归档 22 张 `auth-l3` 顶部差异（y≤172）与第二轮一致。
+- 回退：隔离克隆逆序 revert CONV-R8 → CONV-R7 后 `git write-tree` 精确等于基准 `bbd1eaa0` 树；未改服务端产品逻辑、契约/数据库/配置/依赖/冻结原型/历史基线/版本号。
+
+### 11.4 未验证项
+
+- 与 §7/§9.3/§10.4 一致：真实 iOS Safari / Android Chrome、真实软键盘与输入法候选窗、真实系统返回手势、真实非零安全区硬件、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台、真实外部 Provider 长任务与正式 PM2 运维/公网预览留发布前补验；Chromium 等效模拟不冒充真机通过。
 - 未 push / 合并 / 发布 / 版本 bump / 进入阶段 4 或 5；阶段 3 与 CONV-7 保持 `review`。

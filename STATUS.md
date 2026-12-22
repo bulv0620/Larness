@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次独立验收 P1/P2/P3 纠偏（CONV-R1～R3 `done`）与第二轮独立验收全部纠偏（CONV-R4～R6 `done`：预览模态/焦点/返回隔离、工作区快照加载/失败/归属禁写、短视口多行输入/附件/重连/安全区分配、未同步审批问答保护与 409 校准、`turn.failed` 安全映射、触控补齐、视觉业务状态断言与独立局部证据、152 状态矩阵与不可变版本化清单 `stage3-expected-states.v2.json`；Review G 与验收 §10）。等待人类/第三轮独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4/5。见 [验收](specs/156-web-conversation-workspace/acceptance.md)、[Review F](specs/156-web-conversation-workspace/review-f.md)、[Review G](specs/156-web-conversation-workspace/review-g.md)。
+- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次（CONV-R1～R3）、第二轮（CONV-R4～R6）与第三轮独立验收纠偏（CONV-R7～R8 `done`：审批/问答 409 与提交失败立即校准锁/新代次权威补拉、排队/重试/WS 仍连通/旧代次不得提前开放、补拉与临时增量顺序修复（m1 偶发根因）、短视口 320×320/390×420/844×390 重连横幅避让与恢复后完整多题提交、附件选择/拖放/粘贴统一就绪反馈且保留托盘、`turn.failed` 共享错误码白名单、多题精确断言/零创建尝试/项目+会话 ID 定位、files 粘性工具栏滚动测试根因；Review H 与验收 §11）。等待人类/第四轮独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4/5。见 [验收](specs/156-web-conversation-workspace/acceptance.md)、[Review F](specs/156-web-conversation-workspace/review-f.md)、[Review G](specs/156-web-conversation-workspace/review-g.md)、[Review H](specs/156-web-conversation-workspace/review-h.md)。
 
 ## 已就绪
 
