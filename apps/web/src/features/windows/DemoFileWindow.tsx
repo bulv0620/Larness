@@ -17,14 +17,14 @@ function fallbackDocument(path: string): FileDocument {
 export function DemoFileWindow({ tab }: { tab: WindowTab }) {
   const doc = fileContents[tab.resourceId] ?? fallbackDocument(tab.resourceId);
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex h-7 shrink-0 items-center gap-2 border-b border-line bg-surface-2/30 px-3 font-mono text-[9.5px] text-ink-3">
+    <div className="res321-file-window">
+      <div className="res321-file-head res321-file-head-compact">
         <span className="truncate">{doc.path}</span>
-        <span className="ml-auto">{doc.language}</span>
+        <span className="res321-file-meta">{doc.language}</span>
         <span>·</span>
         <span>只读预览</span>
       </div>
-      <div className="min-h-0 flex-1">
+      <div className="res321-file-body">
         <Suspense
           fallback={
             <div className="flex h-full items-center justify-center gap-2 text-[11px] text-ink-3">
@@ -36,7 +36,7 @@ export function DemoFileWindow({ tab }: { tab: WindowTab }) {
           <FileViewer doc={doc} />
         </Suspense>
       </div>
-      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-line bg-surface-2/40 px-3 font-mono text-[9px] text-ink-3">
+      <div className="res321-file-foot">
         <span>Ln 1, Col 1</span>
         <span className="ml-auto">UTF-8</span>
         <span>TypeScript</span>

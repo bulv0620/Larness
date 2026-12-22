@@ -2,6 +2,7 @@ import type { FileAction, FileScope, GatewaySnapshot } from "@larness/shared";
 import { cn, ErrorMessage } from "@larness/ui";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
+  ArrowUpFromLine,
   ChevronDown,
   ChevronRight,
   ChevronsDownUp,
@@ -61,13 +62,28 @@ const childPath = (parent: string, name: string) => (parent === "." ? name : `${
 export function FileTreePanel({
   projectId,
   onQuickOpen,
+  onOpenTransfers,
+  transferActive = 0,
+  onOpenFile,
 }: {
   projectId: string | null;
   onQuickOpen?: () => void;
+  onOpenTransfers?: () => void;
+  transferActive?: number;
+  onOpenFile?: (path: string) => void;
 }) {
   const sessionId = useNavigationStore((state) => state.sessionId);
   const { data } = useSnapshot();
-  if (USE_MOCKS) return <DemoFileTreePanel projectId={projectId} />;
+  if (USE_MOCKS)
+    return (
+      <DemoFileTreePanel
+        projectId={projectId}
+        onQuickOpen={onQuickOpen}
+        onOpenTransfers={onOpenTransfers}
+        transferActive={transferActive}
+        onOpenFile={onOpenFile}
+      />
+    );
   const scope = activeWorkspaceScope(projectId, sessionId, data.sessions);
   return (
     <RealFileTree
@@ -75,6 +91,9 @@ export function FileTreePanel({
       scope={scope}
       label={scopeLabel(scope, sessionId, data)}
       onQuickOpen={onQuickOpen}
+      onOpenTransfers={onOpenTransfers}
+      transferActive={transferActive}
+      onOpenFile={onOpenFile}
     />
   );
 }
@@ -95,10 +114,16 @@ function RealFileTree({
   scope,
   label,
   onQuickOpen,
+  onOpenTransfers,
+  transferActive = 0,
+  onOpenFile,
 }: {
   scope: FileScope;
   label: string;
   onQuickOpen?: () => void;
+  onOpenTransfers?: () => void;
+  transferActive?: number;
+  onOpenFile?: (path: string) => void;
 }) {
   const id = scopeId(scope);
   const treeWidth = useNavigationStore((state) => state.resourceWidth);
@@ -260,9 +285,11 @@ function RealFileTree({
       path,
       "projectId" in scope ? "project" : "workspace" in scope ? "global" : "session",
       { signal, treeWidth },
-    ).catch((error: unknown) => {
-      if (!signal.aborted) setError(fileError(error));
-    });
+    )
+      .then(() => onOpenFile?.(path))
+      .catch((error: unknown) => {
+        if (!signal.aborted) setError(fileError(error));
+      });
   };
 
   const rememberScroll = () => {
@@ -542,18 +569,18 @@ function RealFileTree({
   const scopeTitle = selectedPath ?? label;
 
   return (
-    <div className="p-1.5 text-[11px] text-ink-2">
+    <div className="res321-tree-wrap">
       <div
         role="toolbar"
         aria-label="文件操作"
         data-testid="file-tree-header"
-        className="file-tree-toolbar sticky top-0 isolate z-10 -mt-1.5 -mr-1.5 -ml-1.5 mb-1 flex min-h-8 items-center gap-1 px-1.5"
+        className="file-tree-toolbar res321-tree-toolbar sticky top-0 isolate z-10 mb-1 flex min-h-8 items-center gap-1 px-1.5"
       >
         {/* Left-aligned so the sticky row is not an empty strip above the tree. */}
         <span
           data-testid="file-tree-scope"
           title={scopeTitle}
-          className="min-w-0 flex-1 truncate pl-1.5 text-[10.5px] text-ink-3"
+          className="res321-tree-scope min-w-0 flex-1 truncate pl-1.5"
         >
           {selectedPath ? shortenPath(selectedPath) : label}
         </span>
@@ -563,33 +590,49 @@ function RealFileTree({
             aria-label="新建文件"
             title="新建文件"
             disabled={busy}
-            className="rounded p-1.5 hover:bg-surface-2"
+            className="res321-tree-tool"
             onPointerDown={rememberScroll}
             onClick={() => startCreate("createFile")}
           >
-            <FilePlus2 size={13} />
+            <FilePlus2 size={14} aria-hidden="true" />
           </button>
           <button
             type="button"
             aria-label="新建目录"
             title="新建目录"
             disabled={busy}
-            className="rounded p-1.5 hover:bg-surface-2"
+            className="res321-tree-tool"
             onPointerDown={rememberScroll}
             onClick={() => startCreate("createDirectory")}
           >
-            <FolderPlus size={13} />
+            <FolderPlus size={14} aria-hidden="true" />
           </button>
+          {onOpenTransfers ? (
+            <button
+              type="button"
+              aria-label={transferActive > 0 ? `文件传输，${transferActive} 项进行中` : "文件传输"}
+              title="文件传输"
+              className="res321-tree-tool res321-tree-transfer"
+              onClick={onOpenTransfers}
+            >
+              <ArrowUpFromLine size={14} aria-hidden="true" />
+              {transferActive > 0 ? (
+                <span className="res321-tree-badge" aria-hidden="true">
+                  {transferActive}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
           {onQuickOpen ? (
             <button
               type="button"
               aria-label="快速打开文件"
               aria-keyshortcuts="Meta+P Control+P"
               title="快速打开文件（⌘P / Ctrl+P）"
-              className="rounded p-1.5 hover:bg-surface-2"
+              className="res321-tree-tool"
               onClick={onQuickOpen}
             >
-              <Search size={13} />
+              <Search size={14} aria-hidden="true" />
             </button>
           ) : null}
           <button
@@ -601,7 +644,7 @@ function RealFileTree({
                 ? "隐藏默认忽略的目录与文件"
                 : "显示默认忽略的目录与文件（.git、node_modules、dist 等）"
             }
-            className="rounded p-1.5 hover:bg-surface-2"
+            className="res321-tree-tool"
             onClick={() => {
               if (showIgnored && selected) setSelected(null);
               useNavigationStore.getState().toggleIgnoredFiles();
@@ -614,7 +657,7 @@ function RealFileTree({
             aria-label="全部折叠"
             title="全部折叠"
             disabled={expanded.length === 1}
-            className="rounded p-1.5 hover:bg-surface-2 disabled:opacity-40"
+            className="res321-tree-tool disabled:opacity-40"
             onClick={() => {
               if (selected?.includes("/")) setSelected(null);
               useNavigationStore.getState().setExpandedFileDirectories(id, root);
@@ -838,30 +881,31 @@ function Directory(props: DirectoryProps) {
             aria-label={directory ? `目录 ${entry.name}` : `打开文件 ${entry.name}`}
             aria-expanded={directory ? isExpanded : undefined}
             aria-current={selected === entry.path ? true : undefined}
+            data-selected={selected === entry.path ? "true" : undefined}
+            data-drag-source={
+              dragSource === entry.path ||
+              (dragSource !== null && entry.path.startsWith(`${dragSource}/`))
+                ? "true"
+                : undefined
+            }
+            data-drop-target={
+              directory && (dropTarget === entry.path || dragTarget === entry.path)
+                ? "true"
+                : undefined
+            }
+            data-drag-state={
+              directory && dragTarget === entry.path && dragPhase === "move"
+                ? "move"
+                : directory && dragTarget === entry.path && dragPhase === "invalid"
+                  ? "invalid"
+                  : !directory && dragHover === entry.path && dragPhase === "move"
+                    ? "hover"
+                    : undefined
+            }
             className={cn(
-              "flex h-[26px] w-full items-center gap-1.5 rounded-md px-1.5 text-left transition-colors",
-              selected === entry.path
-                ? "bg-accent-soft font-medium text-ink"
-                : "text-ink-2 hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05]",
-              directory && dropTarget === entry.path && "ring-1 ring-inset ring-accent/60",
-              // The folder that would receive the entry gets the whole row, not a
-              // hairline: it is the only element telling you where it will land.
-              directory &&
-                dragTarget === entry.path &&
-                dragPhase === "move" &&
-                "bg-accent-soft text-ink ring-1 ring-inset ring-accent/60 hover:bg-accent-soft",
-              directory &&
-                dragTarget === entry.path &&
-                dragPhase === "invalid" &&
-                "ring-1 ring-inset ring-danger/60",
-              // A file row drops into its parent, which is tinted above; outline
-              // the row under the pointer so the gesture still tracks it.
-              !directory &&
-                dragHover === entry.path &&
-                dragPhase === "move" &&
-                "ring-1 ring-inset ring-accent/40",
-              dragSource === entry.path && "opacity-40",
-              dragSource !== null && entry.path.startsWith(`${dragSource}/`) && "opacity-40",
+              "res321-tree-row",
+              selected === entry.path && "is-selected",
+              directory ? "is-directory" : "is-file",
             )}
             style={{ paddingLeft: 6 + depth * 12 }}
             onFocus={() => select(entry.path)}

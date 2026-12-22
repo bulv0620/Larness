@@ -96,10 +96,11 @@ export function ResourceWorkspace({
       const tab = resourceTabForWindowKind(first.kind);
       if (tab === "git" && !repositoryRef.current) return;
       revealTab(tab);
+      if (tab === "files" && nextFocused.tabs.length > 0) setFileView("editor");
       if (layoutRef.current === "mobile") openMobileWorkspace(tab);
     });
     return unsubscribe;
-  }, [scope, revealTab, openMobileWorkspace]);
+  }, [scope, revealTab, openMobileWorkspace, setFileView]);
 
   // Resizing out of mobile closes the mobile route guard the same way the drawer does.
   useEffect(() => {

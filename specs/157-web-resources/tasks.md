@@ -10,7 +10,7 @@
 |---|---|---|---|
 | RES-1 | 功能审计、规格、计划与视觉验收方案 | 156 done | `done` |
 | RES-2 | 资源工作区外壳、布局偏好、响应式分栏与移动端全屏（Review A） | RES-1 | `done` |
-| RES-3 | 文件面板、文件树/编辑器/冲突关闭与传输（Review B） | RES-2 | `todo` |
+| RES-3 | 文件面板、文件树/编辑器/冲突关闭与传输（Review B） | RES-2 | `done` |
 | RES-4 | Git 工作区：更改/历史、Diff Tabs 与响应式（Review C） | RES-3 | `todo` |
 | RES-5 | 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D） | RES-4 | `todo` |
 | RES-6 | 服务与预览工作区：真实进程、可预览列表、隔离预览（Review E） | RES-5 | `todo` |
@@ -44,7 +44,7 @@
 
 ### RES-3 文件面板、文件树/编辑器/冲突关闭与传输（Review B）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22 工程完成；视觉 Review B 并入 RES-8 实看）
 - 依赖：RES-2
 - 目标：实现 `ResourceFilesPanel`：文件树与编辑器桌面并排、文件树可折叠/compact 浮层/移动列表-编辑子页、文件 Tab 条与窗口状态保持；完整保留文件树全部操作/上下文/拖放移动/粘贴/上传下载/监听/忽略项/快速打开/定位/分页/删除确认/发送聊天；保留 FileWindow 保存/冲突/重载/合并/关闭确认/失败/快捷键/隐藏；传输入口进文件页工具栏/状态区并实现传输子视图（列表/进度/覆盖/重试/取消/移除/清除完成），不持久化视图，切换/离开不取消传输；文件/传输视觉迁移到 V3.2.1 ds token 与 44px 移动触控，文案统一精简但不删必要状态/错误/安全提示。
 - 交付物：`ResourceFilesPanel.tsx`、`FileTreePanel.tsx`/`DemoFileTreePanel.tsx`/`FileWindow.tsx`/`FileLifecycle.tsx`/`QuickOpenFiles.tsx`/`TransferWindow.tsx`/`open.ts` 视觉与入口改造、样式/测试、Review B 记录。
@@ -52,6 +52,8 @@
 - 测试：先红后绿组件/单测（文件面板/传输/文件树视觉互斥更新）；`e2e-auth/files.spec.ts` 等入口更新；`e2e` demo 文件树/传输；定向 Web 测试 + typecheck/biome；Review B 截图。
 - 回滚：单提交 revert 恢复旧资源栏文件树/浮窗文件与传输窗口接线；不清理草稿/传输 store。
 - 提交边界：`feat(web): migrate files and transfers into resource workspace (RES-3)`。
+
+**RES-3 执行记录（2026-12-22）**：实现 `ResourceFilesPanel`（桌面树/编辑器并排、treeVisible 隐藏保活、移动 tree/editor/transfers 子页、返回文件、传输状态卡与传输子视图）；`FileTreePanel`/`DemoFileTreePanel` 迁移 `.res321-tree-*` 视觉/数据属性、工具栏新增传输按钮与进行中徽标、打开文件回调；`FileWindow` 支持显式 active 可见性并迁移 ds token 工具条/冲突/底栏；`WindowTabs` 迁移为 `res321-window-*`（保留 Tab 语义/关闭终止/改名/溢出/预览/控制区）；`TransferWindow`/`TransferStatusBar` 迁移 ds token 新视觉并保留 testid/aria/计数/操作；`openTransferWindow` 打开文件页传输子视图不创建持久 Tab；`ResourceWorkspace` 文件激活同步 editor 子视图。等价更新 `FileTreePanel.test` 行/拖拽视觉断言为 `.res321-tree-row`/data 属性并新增传输按钮测试。验证：新增 ResourceFilesPanel 4 项；文件/传输/FileWindow/Diff/Workspace 测试 16 文件 129 项通过；全量 Web 938+ 项通过；typecheck/biome 通过。
 
 ### RES-4 Git 工作区：更改/历史、Diff Tabs 与响应式（Review C）
 

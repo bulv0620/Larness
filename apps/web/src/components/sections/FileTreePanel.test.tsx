@@ -45,6 +45,22 @@ function tree(projectId: string | null, onQuickOpen?: () => void) {
   );
 }
 
+it("opens the transfers view from the file toolbar and shows active count", async () => {
+  vi.mocked(api.listDirectory).mockResolvedValue({ revision, items: [], nextCursor: null });
+  const open = vi.fn();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <div data-file-tree-scroll>
+        <FileTreePanel projectId="p1" onOpenTransfers={open} transferActive={2} />
+      </div>
+    </QueryClientProvider>,
+  );
+  const button = await screen.findByRole("button", { name: "文件传输，2 项进行中" });
+  expect(button).toHaveTextContent("2");
+  fireEvent.click(button);
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
 it("labels the toolbar with the scope and the selected path", async () => {
   const deep = {
     path: "apps/web/src/components/sections/FileTreePanel.tsx",
@@ -385,13 +401,13 @@ it("mirrors the sidebar hover and selection treatment on tree rows", async () =>
   });
   render(tree("p1"));
   const row = await screen.findByRole("button", { name: "打开文件 note.txt" });
-  expect(row.className).toContain("hover:bg-black/[.035]");
-  expect(row.className).not.toContain("hover:bg-accent-soft");
+  expect(row).toHaveClass("res321-tree-row");
+  expect(row).not.toHaveAttribute("data-selected");
 
   fireEvent.click(row);
-  expect(row.className).toContain("bg-accent-soft");
-  expect(row.className).toContain("font-medium");
-  expect(row.className).not.toContain("text-accent");
+  expect(row).toHaveAttribute("data-selected", "true");
+  expect(row).toHaveClass("is-selected");
+  expect(row).not.toHaveClass("text-accent");
 });
 
 it("shows default-ignored entries only while the toolbar toggle is on", async () => {
@@ -547,10 +563,10 @@ it("moves a file into the folder it is dropped on", async () => {
   expect(card.firstElementChild).toHaveAttribute("aria-hidden", "true");
   expect(card.lastElementChild).toHaveTextContent("root.txt");
   expect(target).toHaveAttribute("data-drag-target", "move");
-  expect(target.className).toContain("ring-accent/60");
-  expect(target.className).toContain("bg-accent-soft");
+  expect(target).toHaveAttribute("data-drop-target", "true");
+  expect(target).toHaveAttribute("data-drag-state", "move");
   expect(target.querySelector("svg.lucide-folder-input")).not.toBeNull();
-  expect(source.className).toContain("opacity-40");
+  expect(source).toHaveAttribute("data-drag-source", "true");
   expect(document.documentElement.dataset.fileDrag).toBe("move");
   expect(screen.getByTestId("file-drag-status")).toHaveTextContent("移动到 folder");
 
@@ -716,7 +732,7 @@ it("refuses to drop a folder into its own subtree and swallows the click", async
   dragTo(child);
 
   expect(row).toHaveAttribute("data-drag-target", "invalid");
-  expect(row.className).toContain("ring-danger/60");
+  expect(row).toHaveAttribute("data-drag-state", "invalid");
   expect(document.documentElement.dataset.fileDrag).toBe("no-drop");
   expect(screen.getByTestId("file-drag-status")).toHaveTextContent("不能放在这里");
 

@@ -1,5 +1,12 @@
 import { cn } from "@larness/ui";
-import { ChevronDown, ChevronRight, FileCode2, FileText, Folder } from "lucide-react";
+import {
+  ArrowUpFromLine,
+  ChevronDown,
+  ChevronRight,
+  FileCode2,
+  FileText,
+  Folder,
+} from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { useDeselectOnBlank } from "@/features/files/useDeselectOnBlank";
 import { fileTree, projects as projectFixtures } from "@/mocks/fixtures";
@@ -11,7 +18,17 @@ function iconFor(path: string) {
 }
 
 /** Same header the real tree uses, so the demo keeps the same rhythm. */
-function DemoTreeHeader({ projectId }: { projectId: string | null }) {
+function DemoTreeHeader({
+  projectId,
+  onQuickOpen,
+  onOpenTransfers,
+  transferActive = 0,
+}: {
+  projectId: string | null;
+  onQuickOpen?: () => void;
+  onOpenTransfers?: () => void;
+  transferActive?: number;
+}) {
   const name = projectFixtures.find((project) => project.id === projectId)?.name ?? "";
   return (
     <div
@@ -21,15 +38,56 @@ function DemoTreeHeader({ projectId }: { projectId: string | null }) {
       <span
         data-testid="file-tree-scope"
         title={name}
-        className="min-w-0 flex-1 truncate pl-1.5 text-[10.5px] text-ink-3"
+        className="res321-tree-scope min-w-0 flex-1 truncate pl-1.5"
       >
         {name}
       </span>
+      <div className="flex shrink-0 items-center gap-0.5">
+        {onOpenTransfers ? (
+          <button
+            type="button"
+            aria-label={transferActive > 0 ? `文件传输，${transferActive} 项进行中` : "文件传输"}
+            title="文件传输"
+            className="res321-tree-tool res321-tree-transfer"
+            onClick={onOpenTransfers}
+          >
+            <ArrowUpFromLine size={14} aria-hidden="true" />
+            {transferActive > 0 ? (
+              <span className="res321-tree-badge" aria-hidden="true">
+                {transferActive}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
+        {onQuickOpen ? (
+          <button
+            type="button"
+            aria-label="快速打开文件"
+            title="快速打开文件"
+            className="res321-tree-tool"
+            onClick={onQuickOpen}
+          >
+            <FileText size={14} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
 
-export function DemoFileTreePanel({ projectId }: { projectId: string | null }) {
+export function DemoFileTreePanel({
+  projectId,
+  onQuickOpen,
+  onOpenTransfers,
+  transferActive = 0,
+  onOpenFile,
+}: {
+  projectId: string | null;
+  onQuickOpen?: () => void;
+  onOpenTransfers?: () => void;
+  transferActive?: number;
+  onOpenFile?: (path: string) => void;
+}) {
   const open = useWindowStore((state) => state.open);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [selected, setSelected] = useState<string | null>(null);
@@ -52,17 +110,27 @@ export function DemoFileTreePanel({ projectId }: { projectId: string | null }) {
 
   if (projectId !== "prj_larness") {
     return (
-      <div ref={panel} className="p-1.5 text-[11px] text-ink-2">
-        <DemoTreeHeader projectId={projectId} />
-        <p className="px-2 py-3 text-[10.5px] text-ink-3">当前项目暂无文件</p>
+      <div ref={panel} className="res321-tree-wrap">
+        <DemoTreeHeader
+          projectId={projectId}
+          onQuickOpen={onQuickOpen}
+          onOpenTransfers={onOpenTransfers}
+          transferActive={transferActive}
+        />
+        <p className="res321-tree-empty">当前项目暂无文件</p>
       </div>
     );
   }
 
   return (
-    <div ref={panel} className="p-1.5 text-[11px] text-ink-2">
-      <DemoTreeHeader projectId={projectId} />
-      <div className="space-y-px">
+    <div ref={panel} className="res321-tree-wrap">
+      <DemoTreeHeader
+        projectId={projectId}
+        onQuickOpen={onQuickOpen}
+        onOpenTransfers={onOpenTransfers}
+        transferActive={transferActive}
+      />
+      <div>
         {visible.map((node) => {
           const Icon = node.type === "directory" ? Folder : iconFor(node.path);
           return (
@@ -83,12 +151,12 @@ export function DemoFileTreePanel({ projectId }: { projectId: string | null }) {
                   projectId,
                   source: "project",
                 });
+                onOpenFile?.(node.path);
               }}
               className={cn(
-                "flex h-[26px] w-full items-center gap-1.5 rounded-md px-1.5 text-left text-[11.5px] transition-colors",
-                selected === node.path
-                  ? "bg-accent-soft font-medium text-ink"
-                  : "text-ink-2 hover:bg-black/[.035] hover:text-ink dark:hover:bg-white/[.05]",
+                "res321-tree-row",
+                selected === node.path && "is-selected",
+                node.type === "directory" ? "is-directory" : "is-file",
               )}
               style={{ paddingLeft: 6 + node.depth * 12 }}
             >

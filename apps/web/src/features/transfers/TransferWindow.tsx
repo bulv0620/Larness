@@ -31,30 +31,27 @@ export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
   const current = active.find((item) => item.status === "running") ?? active[0] ?? null;
 
   return (
-    <div className="shrink-0 px-3 pb-3">
+    <div className="res321-transfer-status">
       <button
         type="button"
         data-testid="transfer-status"
         aria-label={`查看传输详情：共 ${transfers.length} 项，上传 ${uploads}，下载 ${downloads}`}
         title="查看传输详情"
         onClick={openTransferWindow}
-        className="group flex min-h-11 w-full items-center gap-2.5 rounded-xl border border-line bg-surface/90 px-2.5 py-1.5 text-left text-[11px] text-ink-3 shadow-[var(--shadow-card)] backdrop-blur-xl transition-colors hover:border-accent/30 hover:bg-surface"
+        className="res321-transfer-status-btn group"
       >
         <ProgressRing percent={overallPercent(transfers)} idle={active.length === 0} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-tight">
-          <span className="truncate font-medium text-ink">{current?.name ?? "队列已空闲"}</span>
-          <span className="flex items-center gap-1.5 text-[10px]">
+          <span className="res321-transfer-status-name">{current?.name ?? "队列已空闲"}</span>
+          <span className="res321-transfer-status-meta">
             <span className="flex items-center gap-1">
               共{" "}
-              <span
-                data-testid="transfer-total-count"
-                className="min-w-[1.5ch] font-medium tabular-nums text-ink-2"
-              >
+              <span data-testid="transfer-total-count" className="res321-transfer-count">
                 {transfers.length}
               </span>{" "}
               项
             </span>
-            <span aria-hidden className="h-3 w-px shrink-0 bg-line/70" />
+            <span aria-hidden className="res321-transfer-sep" />
             <DirectionCount direction="upload" count={uploads} testId="transfer-upload-count" />
             <DirectionCount
               direction="download"
@@ -65,7 +62,7 @@ export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
               <span
                 data-testid="transfer-issue-count"
                 title={`${issues} 项需处理`}
-                className="shrink-0 rounded bg-danger/15 px-1 text-[10px] font-medium tabular-nums text-danger"
+                className="res321-transfer-issue"
               >
                 {issues}
               </span>
@@ -73,10 +70,10 @@ export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
           </span>
         </span>
         <ChevronRight
-          size={11}
-          strokeWidth={1.7}
+          size={13}
+          strokeWidth={1.75}
           aria-hidden
-          className="shrink-0 text-ink-3/70 transition-transform group-hover:translate-x-0.5"
+          className="res321-transfer-chevron"
         />
       </button>
     </div>
@@ -112,7 +109,14 @@ function ProgressRing({ percent, idle }: { percent: number; idle: boolean }) {
       className="relative grid size-5 shrink-0 place-items-center"
     >
       <svg viewBox="0 0 20 20" aria-hidden className="size-5 -rotate-90">
-        <circle cx="10" cy="10" r={radius} fill="none" strokeWidth="2.2" className="stroke-line" />
+        <circle
+          cx="10"
+          cy="10"
+          r={radius}
+          fill="none"
+          strokeWidth="2.2"
+          className="res321-transfer-ring-track"
+        />
         <circle
           cx="10"
           cy="10"
@@ -122,10 +126,7 @@ function ProgressRing({ percent, idle }: { percent: number; idle: boolean }) {
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - shown / 100)}
-          className={cn(
-            "transition-[stroke-dashoffset] duration-300",
-            idle ? "stroke-ink-3/40" : "stroke-accent",
-          )}
+          className={cn("res321-transfer-ring-value", idle && "is-idle")}
         />
       </svg>
     </span>
@@ -150,7 +151,7 @@ function DirectionCount({
     <span
       data-testid={`${testId}-group`}
       data-active={count > 0 ? "true" : "false"}
-      className={cn("flex items-center gap-0.5", count > 0 ? "text-accent" : "text-ink-3/50")}
+      className={cn("res321-transfer-direction", count > 0 && "is-active")}
     >
       <Icon size={12} strokeWidth={1.7} aria-hidden className="shrink-0" />
       <span data-testid={testId} className="min-w-[1.5ch] font-medium tabular-nums">
@@ -181,15 +182,15 @@ export function TransferWindow() {
   ).length;
 
   return (
-    <div className="flex h-full min-h-0 flex-col text-[11px] text-ink-2">
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line/60 px-3">
+    <div className="res321-transfer-window">
+      <div className="res321-transfer-head">
         <span className="text-ink">
           {active ? `${active} 项进行中` : transfers.length ? "没有进行中的传输" : "暂无传输"}
         </span>
         <span className="text-ink-3">共 {transfers.length} 项</span>
         <button
           type="button"
-          className="ml-auto rounded px-1.5 py-1 text-[10.5px] text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-40"
+          className="res321-transfer-clear"
           disabled={
             !transfers.some(
               (item) =>
@@ -202,45 +203,41 @@ export function TransferWindow() {
         </button>
       </div>
       {transfers.length ? (
-        <ul className="min-h-0 flex-1 overflow-y-auto p-1.5">
+        <ul className="res321-transfer-list">
           {transfers.map((transfer) => {
             const Icon = transfer.direction === "upload" ? ArrowUpFromLine : ArrowDownToLine;
             const percent = transferPercent(transfer);
             return (
-              <li
-                key={transfer.id}
-                data-testid="transfer-row"
-                className="flex items-center gap-2 rounded px-1.5 py-1.5 hover:bg-surface-2/60"
-              >
+              <li key={transfer.id} data-testid="transfer-row" className="res321-transfer-row">
                 <Icon
                   size={13}
                   strokeWidth={1.8}
                   className={cn(
-                    "shrink-0",
+                    "res321-transfer-row-icon",
                     transfer.status === "failed"
-                      ? "text-danger"
+                      ? "is-danger"
                       : transfer.status === "done"
-                        ? "text-success"
+                        ? "is-success"
                         : transfer.status === "conflict"
-                          ? "text-warning"
-                          : "text-accent",
+                          ? "is-warning"
+                          : "is-accent",
                   )}
                 />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-2">
-                    <span className="truncate text-ink" title={transfer.path}>
+                <div className="res321-transfer-row-main">
+                  <div className="res321-transfer-row-top">
+                    <span className="res321-transfer-name" title={transfer.path}>
                       {transfer.name}
                     </span>
-                    <span className="ml-auto shrink-0 tabular-nums text-[10px] text-ink-3">
+                    <span className="res321-transfer-state">
                       {transfer.status === "running" && percent !== null
                         ? `${percent}%`
                         : labels[transfer.status]}
                     </span>
                   </div>
                   {transfer.status === "running" ? (
-                    <div className="mt-1 h-0.5 overflow-hidden rounded bg-surface-3">
+                    <div className="res321-transfer-progress">
                       <div
-                        className="h-full bg-accent transition-[width]"
+                        className="res321-transfer-progress-bar"
                         style={{ width: `${percent ?? 0}%` }}
                       />
                     </div>
@@ -248,24 +245,24 @@ export function TransferWindow() {
                   {transfer.error ? (
                     <p
                       className={cn(
-                        "mt-0.5 truncate text-[10px]",
-                        transfer.status === "failed" ? "text-danger" : "text-warning",
+                        "res321-transfer-error",
+                        transfer.status === "failed" ? "is-danger" : "is-warning",
                       )}
                       title={transfer.error}
                     >
                       {transfer.error}
                     </p>
                   ) : transfer.path !== transfer.name ? (
-                    <p className="mt-0.5 truncate text-[10px] text-ink-3" title={transfer.path}>
+                    <p className="res321-transfer-path" title={transfer.path}>
                       {transfer.path}
                     </p>
                   ) : null}
                 </div>
-                <div className="flex shrink-0 items-center gap-0.5">
+                <div className="res321-transfer-actions">
                   {transfer.status === "conflict" ? (
                     <button
                       type="button"
-                      className="rounded px-1.5 py-0.5 text-[10px] text-warning hover:bg-warning/10"
+                      className="res321-transfer-overwrite"
                       onClick={() => overwrite(transfer.id)}
                     >
                       覆盖
@@ -276,7 +273,7 @@ export function TransferWindow() {
                       type="button"
                       aria-label={`重试 ${transfer.name}`}
                       title="重试"
-                      className="rounded p-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
+                      className="res321-transfer-icon"
                       onClick={() => retry(transfer.id)}
                     >
                       <RotateCw size={11} />
@@ -287,7 +284,7 @@ export function TransferWindow() {
                       type="button"
                       aria-label={`取消 ${transfer.name}`}
                       title="取消"
-                      className="rounded p-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
+                      className="res321-transfer-icon"
                       onClick={() => cancel(transfer.id)}
                     >
                       <X size={11} />
@@ -297,7 +294,7 @@ export function TransferWindow() {
                       type="button"
                       aria-label={`移除 ${transfer.name}`}
                       title="移除"
-                      className="rounded p-1 text-ink-3 hover:bg-surface-2 hover:text-ink"
+                      className="res321-transfer-icon"
                       onClick={() => remove(transfer.id)}
                     >
                       <X size={11} />
@@ -309,9 +306,7 @@ export function TransferWindow() {
           })}
         </ul>
       ) : (
-        <div className="flex flex-1 items-center justify-center text-[11px] text-ink-3">
-          拖入或粘贴文件即可上传
-        </div>
+        <div className="res321-transfer-empty">拖入或粘贴文件即可上传</div>
       )}
     </div>
   );

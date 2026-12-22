@@ -12,17 +12,23 @@ import { useWindowStore } from "@/stores/windowStore";
 import { DemoFileWindow } from "./DemoFileWindow";
 
 const FileEditor = lazy(() => import("@/features/files/FileEditor"));
-export function FileWindow({ tab }: { tab: WindowTab }) {
+export function FileWindow({ tab, active }: { tab: WindowTab; active?: boolean }) {
   if (USE_MOCKS) return <DemoFileWindow tab={tab} />;
   if (!tab.file)
     return (
-      <div className="p-5 text-sm text-ink-3">
-        从右侧文件树打开文件。旧的预览 Tab 请关闭后重新打开。
-      </div>
+      <div className="res321-file-missing">从文件树打开文件。旧的预览 Tab 请关闭后重新打开。</div>
     );
-  return <EditableFile key={tab.id} tab={tab} target={tab.file} />;
+  return <EditableFile key={tab.id} tab={tab} target={tab.file} active={active} />;
 }
-function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<WindowTab["file"]> }) {
+function EditableFile({
+  tab,
+  target,
+  active,
+}: {
+  tab: WindowTab;
+  target: NonNullable<WindowTab["file"]>;
+  active?: boolean;
+}) {
   const query = useQuery({
     queryKey: fileKey(target.scope, target.path),
     queryFn: () => readFile(target.scope, target.path),
@@ -35,6 +41,7 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
   const [diff, setDiff] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const tabActive = useWindowStore((state) => {
+    if (active !== undefined) return active;
     const owner = state.windows.find((win) => win.tabs.some((item) => item.id === tab.id));
     if (!owner) return true;
     if (owner.minimized) return false;
@@ -71,16 +78,16 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
     return () => window.removeEventListener("keydown", keydown);
   }, [saving, query.isError, conflict, tab, tabActive]);
   return (
-    <div ref={rootRef} className="flex h-full flex-col text-[11px] text-ink-2">
-      <div className="flex shrink-0 items-center gap-3 border-b border-line p-2">
-        <span className="min-w-0 flex-1 truncate font-mono" title={target.path}>
+    <div ref={rootRef} className="res321-file-window">
+      <div className="res321-file-head">
+        <span className="res321-file-path" title={target.path}>
           {target.path}
           {draft ? " ●" : ""}
         </span>
         <button
           type="button"
           title="在文件树中定位"
-          className="hidden xl:inline"
+          className="res321-file-action"
           onClick={() =>
             useNavigationStore.getState().revealFile(scopeId(target.scope), target.path)
           }
@@ -90,6 +97,7 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
         <button
           type="button"
           aria-label="刷新文件"
+          className="res321-file-action"
           disabled={saving}
           onClick={() => {
             setError(null);
@@ -101,6 +109,7 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
         <button
           type="button"
           aria-label="保存文件"
+          className="res321-file-action is-primary"
           disabled={!draft || saving || conflict || query.isError}
           onClick={save}
         >
@@ -112,14 +121,15 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
         onDismiss={query.isError ? undefined : () => setError(null)}
       />
       {conflict ? (
-        <div className="shrink-0 space-y-2 border-b border-line bg-warning/10 p-2">
+        <div className="res321-file-conflict">
           <p role="status">磁盘文件已变化，草稿已保留。</p>
-          <div className="flex gap-4">
-            <button type="button" onClick={() => setDiff(!diff)}>
+          <div className="res321-file-conflict-actions">
+            <button type="button" className="res321-file-action" onClick={() => setDiff(!diff)}>
               {diff ? "返回编辑" : "查看差异"}
             </button>
             <button
               type="button"
+              className="res321-file-action"
               onClick={() => {
                 useFileDraftStore.getState().discard(tab.resourceId);
                 setDiff(false);
@@ -130,6 +140,7 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
             </button>
             <button
               type="button"
+              className="res321-file-action is-primary"
               onClick={() => {
                 if (doc && draft)
                   useFileDraftStore.getState().edit(tab.resourceId, draft.text, doc.version);
@@ -140,16 +151,16 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
               手工合并
             </button>
           </div>
-          <p className="text-ink-3">
+          <p className="res321-file-conflict-hint">
             {diff
               ? "磁盘版本 → 本地草稿"
               : "重载将放弃草稿；手工合并保留草稿，编辑后按当前磁盘版本保存。"}
           </p>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1">
+      <div className="res321-file-body">
         {text !== undefined ? (
-          <Suspense fallback={<p className="p-4">正在加载编辑器…</p>}>
+          <Suspense fallback={<p className="res321-file-loading">正在加载编辑器…</p>}>
             <FileEditor
               key={`${tab.resourceId}:${diff}`}
               identity={tab.resourceId}
@@ -161,10 +172,12 @@ function EditableFile({ tab, target }: { tab: WindowTab; target: NonNullable<Win
             />
           </Suspense>
         ) : (
-          <p className="p-4">{query.isPending ? "正在读取完整文件…" : "文件不可用"}</p>
+          <p className="res321-file-loading">
+            {query.isPending ? "正在读取完整文件…" : "文件不可用"}
+          </p>
         )}
       </div>
-      <div className="shrink-0 border-t border-line px-3 py-1 text-ink-3">
+      <div className="res321-file-foot">
         UTF-8 · {draft ? "未保存" : "已同步"}
         {query.isFetching ? " · 正在刷新" : ""} · {monitoring ?? "正在连接文件监听…"}
       </div>

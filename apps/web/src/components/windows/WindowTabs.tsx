@@ -71,16 +71,16 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
   }, [win.tabs, activeTabId]);
 
   return (
-    <div className="relative flex h-8 shrink-0 items-stretch border-b border-line bg-surface-2/35">
+    <div className="res321-window-tabs" data-kind={kind}>
       <ErrorMessage message={terminalError} onDismiss={() => setTerminalError("")} />
       {overflow ? (
         <button
           type="button"
           aria-label="向左滚动 Tab"
-          className="shrink-0 px-1 text-ink-3 hover:text-ink"
+          className="res321-window-tab-scroll"
           onClick={() => tabsRef.current?.scrollBy({ left: -180, behavior: "smooth" })}
         >
-          <ChevronLeft size={13} />
+          <ChevronLeft size={13} aria-hidden="true" />
         </button>
       ) : null}
       <div
@@ -107,7 +107,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
           setActiveTab(win.id, next.id);
           tabsRef.current?.querySelector<HTMLElement>(`[data-tab-id="${next.id}"]`)?.focus();
         }}
-        className="window-tabs-scroll flex h-8 min-w-0 flex-1 items-end gap-0.5 overflow-x-auto overflow-y-hidden px-2"
+        className="window-tabs-scroll res321-window-tablist"
         onWheel={(event) => {
           if (tabsRef.current && Math.abs(event.deltaY) > Math.abs(event.deltaX))
             tabsRef.current.scrollLeft += event.deltaY;
@@ -119,13 +119,12 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
 
           const label = projectLabel(tab.projectId, tab.originType, project?.name);
           return (
-            <div key={tab.id} className="flex shrink-0 items-end">
+            <div key={tab.id} className="res321-window-tab-wrap">
               <div
                 className={cn(
-                  "group flex h-7 max-w-[220px] shrink-0 items-center gap-1.5 rounded-t-[8px] border border-b-0 px-2.5 text-[10.5px] transition-colors",
-                  active
-                    ? "border-line bg-surface text-ink"
-                    : "border-transparent text-ink-3 hover:bg-black/[.03] hover:text-ink-2 dark:hover:bg-white/[.04]",
+                  "res321-window-tab group",
+                  active && "is-active",
+                  tab.preview && "is-preview",
                 )}
               >
                 {rename?.id === tab.id ? (
@@ -175,10 +174,10 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                     }}
                     onClick={() => setActiveTab(win.id, tab.id)}
                     title={`${label} · ${tab.title}${tab.kind === "terminal" ? " · 双击或 F2 改名" : tab.preview ? " · 预览，双击保留" : ""}`}
-                    className="flex min-w-0 flex-1 items-center gap-1.5 focus-visible:outline-none"
+                    className="res321-window-tab-main"
                   >
                     <TabIcon kind={tab.kind} path={tab.file?.path ?? tab.title} />
-                    <span className={cn("truncate", tab.preview && "italic")}>
+                    <span className={cn("res321-window-tab-title", tab.preview && "is-preview")}>
                       {tab.title}
                       {drafts[tab.resourceId] ? " ●" : ""}
                     </span>
@@ -217,7 +216,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                       });
                     else closeTab(win.id, tab.id);
                   }}
-                  className="window-no-drag rounded p-0.5 text-ink-3 opacity-70 transition-opacity hover:bg-black/[.06] hover:text-ink group-hover:opacity-100 dark:hover:bg-white/[.08]"
+                  className="window-no-drag res321-window-tab-close"
                 >
                   <X size={10} />
                 </button>
@@ -231,18 +230,18 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
         <button
           type="button"
           aria-label="向右滚动 Tab"
-          className="shrink-0 px-1 text-ink-3 hover:text-ink"
+          className="res321-window-tab-scroll"
           onClick={() => tabsRef.current?.scrollBy({ left: 180, behavior: "smooth" })}
         >
-          <ChevronRight size={13} />
+          <ChevronRight size={13} aria-hidden="true" />
         </button>
       ) : null}
       {kind === "terminal" ? (
         <>
-          <div id={`terminal-controls-${activeTabId}`} className="flex shrink-0" />
+          <div id={`terminal-controls-${activeTabId}`} className="res321-terminal-controls" />
           <CreateTerminalButton
             label="新建终端 Tab"
-            className="flex w-8 shrink-0 items-center justify-center text-ink-3 hover:bg-surface-2 hover:text-ink"
+            className="res321-window-tab-add"
             scope={
               win.tabs[0]?.projectId
                 ? { projectId: win.tabs[0].projectId }
@@ -251,7 +250,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                   : { workspace: "default" }
             }
           >
-            <Plus size={14} />
+            <Plus size={14} aria-hidden="true" />
           </CreateTerminalButton>
         </>
       ) : null}
