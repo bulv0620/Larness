@@ -48,6 +48,9 @@ vi.mock("@/features/files/actions", () => ({
 vi.mock("@/components/sections/FileTreePanel", () => ({
   FileTreePanel: () => <div data-testid="fake-file-tree">tree</div>,
 }));
+vi.mock("@/features/windows/TerminalWindow", () => ({
+  TerminalWindow: () => <div data-testid="fake-terminal-window" />,
+}));
 vi.mock("@/features/transfers/TransferWindow", () => ({
   TransferStatusBar: () => null,
   TransferWindow: () => <div>transfers</div>,

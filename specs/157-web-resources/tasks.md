@@ -12,7 +12,7 @@
 | RES-2 | 资源工作区外壳、布局偏好、响应式分栏与移动端全屏（Review A） | RES-1 | `done` |
 | RES-3 | 文件面板、文件树/编辑器/冲突关闭与传输（Review B） | RES-2 | `done` |
 | RES-4 | Git 工作区：更改/历史、Diff Tabs 与响应式（Review C） | RES-3 | `done` |
-| RES-5 | 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D） | RES-4 | `todo` |
+| RES-5 | 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D） | RES-4 | `done` |
 | RES-6 | 服务与预览工作区：真实进程、可预览列表、隔离预览（Review E） | RES-5 | `todo` |
 | RES-7 | 旧入口清理、选择器等价迁移与真实业务 E2E（Review F） | RES-6 | `todo` |
 | RES-8 | 视觉全矩阵、前序回归、全量门禁、回退演练与验收材料（Review G） | RES-7 | `todo` |
@@ -70,7 +70,7 @@
 
 ### RES-5 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22 工程完成；视觉 Review D 并入 RES-8 实看）
 - 依赖：RES-4
 - 目标：实现 `ResourceTerminalPanel`：终端主 Tab 恢复/新建确认/重命名/关闭终止确认/终态核对/输入租约与菜单/队列/断线重连/输出缺口/退出状态；隐藏/折叠/窄对话/移动返回/路由/尺寸变化不终止 PTY，隐藏释放连接/租约保留 DOM，恢复补读并 fit；`WindowTabs`/`LiveTerminalView`/`TerminalPicker`/`TerminalWindow` 视觉与深色终端区迁移；移动/粗指针可点按修饰键/Ctrl 组合/方向键/复制/粘贴（经同一租约队列与禁用状态），保留焦点保护 `shouldFocusTerminalOnLease`。
 - 交付物：`ResourceTerminalPanel.tsx`、终端相关组件/样式/测试、Review D 记录。
@@ -78,6 +78,8 @@
 - 测试：先红后绿 `ResourceTerminalPanel`/隐藏可见性/移动键/焦点/关闭终止组件测试与旧 `Terminal*` 测试互斥断言更新；`e2e-auth/terminals.spec.ts`/`default-workspace`/`phase3-corrective` 终端部分更新并跑真实终端；定向 Web + typecheck/biome；Review D 截图。
 - 回滚：单提交 revert 恢复旧浮窗终端与 `ResourceDock` 终端入口；不关闭/终止任何 PTY。
 - 提交边界：`feat(web): migrate terminal workspace with hidden replay and mobile keys (RES-5)`。
+
+**RES-5 执行记录（2026-12-22）**：新增 `ResourceTerminalPanel`（无终端视图时仅打开 `terminal:empty` 占位走恢复/新建确认不启动 PTY；有终端视图渲染 WindowTabs+TerminalWindow 并在隐藏时保持挂载、传递 visible=false 断开/恢复）；`LiveTerminalView` 增加深色 V3.2.1 样式、状态/错误横幅、移动/粗指针快捷栏 `TerminalQuickKeys`（Esc/Tab/Ctrl+C/D/L/方向键/复制/粘贴）经现有 onData 租约队列与 canInput 守卫；新增 `TerminalQuickKeys` 组件与测试，`TerminalPicker`/`DemoTerminalWindow` 迁移 ds token/深色样式；ResourcePanel 隐藏面板增加 inert/aria-hidden。保留输入租约/焦点保护/关闭终止/多客户端/回放逻辑与测试。验证：新增/更新 3 测试文件（TerminalQuickKeys、ResourceTerminalPanel、ResourceMobileTabs），终端相关 5 文件 27 项及 Workspace 测试通过；typecheck/biome 通过。
 
 ### RES-6 服务与预览工作区：真实进程、可预览列表、隔离预览（Review E）
 

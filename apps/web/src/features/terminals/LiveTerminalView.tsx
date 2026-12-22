@@ -28,6 +28,7 @@ import {
   terminalKey,
   terminalTitle,
 } from "./api";
+import { TerminalQuickKeys } from "./TerminalQuickKeys";
 import { createTerminalScreen, useTerminalScreens } from "./TerminalScreens";
 import "@xterm/xterm/css/xterm.css";
 
@@ -134,6 +135,7 @@ export function LiveTerminalView({
     acquire: () => Promise<void>;
     takeover: () => Promise<void>;
     release: () => Promise<void>;
+    sendInput: (data: string) => void;
   } | null>(null);
   const initialAcquire = useRef(false);
   const [menuHost, setMenuHost] = useState<HTMLElement | null>(null);
@@ -252,7 +254,7 @@ export function LiveTerminalView({
         }),
       );
     };
-    const input = term.onData((data) => {
+    const sendInput = (data: string) => {
       if (!canInput()) return;
       const size = new TextEncoder().encode(data).length;
       if (size > 8192 || queueBytes + size > 32768) {
@@ -262,6 +264,9 @@ export function LiveTerminalView({
       queue.push(data);
       queueBytes += size;
       drain();
+    };
+    const input = term.onData((data) => {
+      sendInput(data);
     });
     const finishReplay = () => {
       if (screen.ready) return;
@@ -433,6 +438,7 @@ export function LiveTerminalView({
       setError("");
     };
     control.current = {
+      sendInput,
       acquire: async () => {
         if (!cid) throw new Error("Disconnected");
         const expected = cid;
@@ -557,7 +563,7 @@ export function LiveTerminalView({
       data-testid="live-terminal"
       data-terminal-id={id}
       data-input-state={ours ? "active" : aiControlled ? "agent" : "inactive"}
-      className="flex h-full min-h-0 flex-col bg-[#0f1115] text-white/80"
+      className="res321-terminal-view"
     >
       {menuHost
         ? createPortal(
@@ -567,7 +573,7 @@ export function LiveTerminalView({
                   type="button"
                   aria-label="终端操作"
                   title="终端操作"
-                  className="flex w-7 items-center justify-center text-ink-3 hover:bg-surface-2 hover:text-ink"
+                  className="res321-term-menu-trigger"
                 >
                   <MoreHorizontal size={14} />
                 </button>
@@ -608,23 +614,23 @@ export function LiveTerminalView({
           )
         : null}
       {query.data && query.data.status !== "RUNNING" ? (
-        <p role="status" className="px-2 text-xs">
+        <p role="status" className="res321-term-banner is-idle">
           {labels[query.data.status]}
         </p>
       ) : null}
       {query.data?.reasonCode ? (
-        <p className="px-2 text-xs">状态原因：{query.data.reasonCode}</p>
+        <p className="res321-term-meta">状态原因：{query.data.reasonCode}</p>
       ) : null}
       {query.data?.exitCode !== null && query.data?.exitCode !== undefined ? (
-        <p className="px-2 text-xs">退出码 {query.data.exitCode}</p>
+        <p className="res321-term-meta">退出码 {query.data.exitCode}</p>
       ) : null}
       {!terminalEnded && gap ? (
-        <p role="status" className="px-2 text-xs text-amber-300">
+        <p role="status" className="res321-term-banner is-warn">
           部分历史输出已过期或缺失，当前回放不完整。
         </p>
       ) : null}
       {query.isError || (!terminalEnded && error) ? (
-        <p role="alert" className="px-2 text-xs text-red-300">
+        <p role="alert" className="res321-term-banner is-danger">
           {(!terminalEnded && error) || "终端不可用，请刷新核对；不会自动重建。"}
         </p>
       ) : null}
@@ -635,7 +641,7 @@ export function LiveTerminalView({
       {showTerminal ? (
         <>
           {replaying ? (
-            <p role="status" className="px-2 pt-2 text-xs text-white/60">
+            <p role="status" className="res321-term-replaying">
               正在恢复终端输出…
             </p>
           ) : null}
@@ -643,7 +649,7 @@ export function LiveTerminalView({
             ref={container}
             role="application"
             aria-label="交互终端"
-            className={cn("min-h-0 flex-1 p-2", replaying && "invisible")}
+            className={cn("res321-term-screen", replaying && "invisible")}
             onPointerDown={() => {
               if (
                 !held &&
@@ -661,6 +667,37 @@ export function LiveTerminalView({
           <pre role="log" aria-label="终端输出" aria-live="off" className="sr-only">
             {log}
           </pre>
+          <TerminalQuickKeys
+            inputDisabled={!ours || busy || replaying}
+            copyDisabled={replaying}
+            onSend={(data) => {
+              if (!ours) return;
+              control.current?.sendInput(data);
+              container.current
+                ?.querySelector<HTMLTextAreaElement>(".xterm-helper-textarea")
+                ?.focus();
+            }}
+            onCopy={() => {
+              const selection = screenRef.current?.terminal.getSelection() ?? "";
+              if (!selection) {
+                setActionError("没有选中的终端文本。");
+                return;
+              }
+              void navigator.clipboard
+                .writeText(selection)
+                .then(() => setActionError(""))
+                .catch(() => setActionError("复制失败，请检查剪贴板权限。"));
+            }}
+            onPaste={() => {
+              if (!ours) return;
+              void navigator.clipboard
+                .readText()
+                .then((text) => {
+                  if (text) control.current?.sendInput(text);
+                })
+                .catch(() => setActionError("粘贴失败，请检查剪贴板权限。"));
+            }}
+          />
         </>
       ) : null}
     </div>

@@ -25,15 +25,15 @@ function DemoTerminalWindow({ tab }: { tab: WindowTab }) {
     data.terminals.find((item) => item.id === tab.resourceId) ?? data.terminals[0];
 
   return (
-    <div className="flex h-full flex-col bg-[#0f1115]">
-      <div className="flex h-7 shrink-0 items-center gap-2 border-b border-white/[.06] px-3 font-mono text-[9.5px] text-white/45">
+    <div className="res321-terminal-view">
+      <div className="res321-term-meta-bar">
         <span className="truncate">{terminal?.cwd ?? "~"}</span>
-        <span className="ml-auto flex items-center gap-1.5 text-success/80">
-          <span className="h-1.5 w-1.5 rounded-full bg-success" />
+        <span className="res321-term-running">
+          <span className="res321-term-running-dot" aria-hidden="true" />
           running
         </span>
       </div>
-      <div className="min-h-0 flex-1 p-2">
+      <div className="res321-term-demo-body">
         <TerminalView terminal={terminal} />
       </div>
     </div>

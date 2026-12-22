@@ -9,6 +9,7 @@
 - RES-2：`done`（2026-12-22，资源工作区外壳/布局偏好/响应式分栏/移动端全屏；新增 4 测试文件 23 项、全量 Web 145 文件 938 项与 typecheck 通过；视觉 Review A 并入 RES-8 实看）。
 - RES-3：`done`（2026-12-22，文件面板/文件树/编辑器/传输子视图与视觉迁移；新增 4 项、文件/传输/FileWindow/Workspace 16 文件 129 项通过；视觉 Review B 并入 RES-8 实看）。
 - RES-4：`done`（2026-12-22，Git 主 Tab/分段/Diff Tabs/响应式与视觉迁移；新增 4 项、Git/Diff/Workspace 9 文件 59 项通过；视觉 Review C 并入 RES-8 实看）。
+- RES-5：`done`（2026-12-22，终端主 Tab/隐藏保活/移动快捷栏与视觉迁移；新增 3 测试文件、终端相关 5 文件 27 项通过；视觉 Review D 并入 RES-8 实看）。
 
 ## 2. 环境与验证基线
 

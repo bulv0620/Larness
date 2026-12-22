@@ -72,29 +72,30 @@ export function TerminalPicker({
   }, [data, isFetchedAfterMount, isError, isFetching, visible]);
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-3 text-[12px] text-ink">
+    <div className="res321-terminal-picker">
       {isError && !isFetching ? (
         <>
-          <p role="alert" className="text-ink-3">
+          <p role="alert" className="res321-terminal-picker-status">
             无法恢复终端，请重试。
           </p>
-          <button type="button" className="text-accent" onClick={() => void refetch()}>
+          <button
+            type="button"
+            className="res321-terminal-picker-btn is-primary"
+            onClick={() => void refetch()}
+          >
             重试
           </button>
-          <CreateTerminalButton scope={scope} className="text-accent" />
+          <CreateTerminalButton scope={scope} className="res321-terminal-picker-btn" />
         </>
       ) : !isFetchedAfterMount || isFetching || data ? (
-        <p role="status" className="text-ink-3">
+        <p role="status" className="res321-terminal-picker-status">
           正在读取终端…
         </p>
       ) : (
         <>
-          <SquareTerminal size={24} aria-hidden="true" className="text-ink-3/50" />
-          <p className="text-ink-3">暂无运行中的终端</p>
-          <CreateTerminalButton
-            scope={scope}
-            className="rounded-lg bg-accent px-3 py-1.5 text-white"
-          />
+          <SquareTerminal size={24} aria-hidden="true" className="res321-terminal-picker-icon" />
+          <p className="res321-terminal-picker-status">暂无运行中的终端</p>
+          <CreateTerminalButton scope={scope} className="res321-terminal-picker-btn is-primary" />
         </>
       )}
     </div>

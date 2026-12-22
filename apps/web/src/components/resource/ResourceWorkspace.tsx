@@ -440,6 +440,8 @@ function ResourcePanel({
       data-testid={`resource-panel-${tab}`}
       data-resource-active={active ? "true" : "false"}
       hidden={hidden}
+      inert={hidden ? true : undefined}
+      aria-hidden={hidden ? true : undefined}
       className="res321-panel"
     >
       {children}
