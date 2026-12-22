@@ -86,3 +86,10 @@
 - 仍仅改 Web 客户端状态/测试/视觉门禁脚本/文档；服务端产品逻辑、REST/WS/IPC/DB/配置/依赖、契约、冻结原型与历史视觉基线/清单无差异。
 - 映射：P1 换 WS 同序号绕过校准锁 → `timelineStore` `subscribed` 处理与 `syncEvents` 恢复路径共用 `requiredSyncGeneration`/`completedSyncGeneration` 判断，`load`/`disconnect` 重置代次；P2 延迟 409 污染草稿/新会话 → `lockForAuthoritativeSync` 与审批/问答失败/成功回调校验原 `sessionId` 与 `loadToken`，`syncEvents`/重试/排队/收尾同样校验加载代次并排除 `draft_`；P2 视觉禁用豁免过宽 → `visual-stage3-gate.mjs` `composerToolbarIssues` 仅豁免明确列表失败 `new-chat` 的附件禁用，正向断言正常附件入口存在/可用/命中，gate 单测与隔离脚本变异负例覆盖。
 - 新增/扩展测试：`timelineCalibration.test.ts`（+3）、`timelineSwitchIsolation.test.ts`（4）、`phase3-corrective.spec.ts`（+3）、`visual-stage3-gate.test.mjs`（+1）。
+
+
+## 9. 第五轮独立验收纠偏审计（2026-12-22）
+
+- 仍仅改 Web 客户端状态/交互/测试与文档；服务端产品逻辑、REST/WS/IPC/DB/配置/依赖、契约、冻结原型与历史视觉基线/清单无差异。
+- 映射：P1 禁止发送时重试仍可创建 Turn → 新增共享 `lib/sendTarget.ts`（`sendTargetIssue` 统一校验导航会话/时间线加载结果/会话加载失败/工作区可信状态/项目归属；`workspaceTrustFromQueryState` 让 store 读取已确认 Query 缓存并在后台刷新失败时保留可信语义）；`Composer` 普通发送/快捷键/失败快照重试、`ConversationWorkspace`/`Timeline` 历史失败重试与 `timelineStore.send` 全部共用；禁止时在工作区状态、结算卡、失败快照区和按钮 `title` 明确原因，保留草稿/原失败快照/附件/幂等键，恢复后仅向原会话提交一次；P2 附件托盘重试 → `AttachmentTray` 重试按钮接入 disabled/title，`Composer.retryItem` 复核当前会话桶、时间线加载、当前 Query 目标与会话归属，禁止时保留失败文件/草稿，恢复后手动上传一次；P2 审批/问答到期边界 → `PendingApproval`/`PendingQuestion` 点击时 `Date.now()` 复核、过期即刷新禁用并监听 visibilitychange/focus，`resolveApproval`/`answerInput` 在请求前拒绝过期决策且无锁/补拉副作用，保留无 `expiresAt` 审批兼容；R-16 既有 P1 终端焦点 → `LiveTerminalView.shouldFocusTerminalOnLease` 保护可见性/隐藏与 inert/编辑控件/外部模态，正常创建仍自动聚焦。
+- 新增/扩展测试：`sendTarget.test.ts` 5、`sendTargetGuard.test.ts` 4、`SendTargetUi.test.tsx` 2、`PendingDecisionExpiry.test.tsx` 5、`terminalFocus.test.ts` 4、`Timeline.test.tsx` +1、`AttachmentAvailability.test.tsx` +1、`AttachmentTray.test.tsx` +1、`stalePending.test.ts` +2 与 `e2e-auth/phase3-corrective.spec.ts` +6 项真实 E2E；详见 [Review J](review-j.md)。

@@ -74,3 +74,9 @@
 - 视觉门禁收紧：工具栏禁用控件不再统一跳过中心命中。共享判定 `composerToolbarIssues` 仅对明确预期的列表失败 `new-chat` 状态“添加附件”允许禁用并豁免命中；其余居中 `new-chat` 状态正向检查“添加附件”存在、可用且中心命中；列表失败仍保留 `添加附件` 禁用断言；其余工具栏禁用项（如发送）仍在具备命中几何时检查中心命中。
 - 回归与负例：`scripts/visual-stage3-gate.test.mjs` 新增 1 项（共 7 项）覆盖正常附件命中、就绪态被置 `disabled=true` 的变异必须报告 `unexpectedly disabled` + `not hit-testable`、列表失败禁用豁免与缺失/误启用；隔离脚本副本在 `mx-new-chat-390x844-light` 确认附件原本可用后再设置 `disabled=true`，运行结果 `partial-failed` 退出 1（本地日志与报告见 `.artifacts/reports/156/review4-corrective/` 与 `.artifacts/visual/156/review4-corrective/partial-disabled-negative/`）；正常局部运行 `partial-pass`。
 - 完整视觉最终结果、矩阵/基线完整性与原 `.artifacts/visual/156/` 保护见 Review I 与 [acceptance §12](acceptance.md#12-第四轮独立验收纠偏验收2026-12-22)；未新增/重命名任何状态，152 状态清单与既有 v2/阶段 2 基线保持只读。
+
+
+## 9. 第五轮独立验收纠偏视觉/回归复核（2026-12-22）
+
+- 本轮未新增/重命名/删除视觉矩阵状态，未修改 `scripts/visual-stage3*.mjs`、视觉矩阵 v2 清单、阶段 1/2 归档与 `baselines/stage2-155/`；阻止发送/重试时的原因文案与禁用态仅在对应失败/权限条件出现，正常失败/停止结算态的视觉与既有 152 状态断言保持。
+- 完整视觉结果、矩阵/基线完整性、gate 单测与扫描结果见 [Review J](review-j.md) 与 [acceptance §13](acceptance.md#13-第五轮独立验收纠偏验收2026-12-22)；原 `.artifacts/visual/156/` 历史证据按既有归档/恢复口径保护。

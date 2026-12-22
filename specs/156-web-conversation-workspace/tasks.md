@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：`review`（工程实现与自检完成、四轮独立验收纠偏完成，等待第五轮独立审查整体验收；不自行正式收口）。下方执行记录按任务追加。
+> 状态：`review`（工程实现与自检完成、五轮独立验收纠偏完成，等待第六轮独立审查整体验收；不自行正式收口）。下方执行记录按任务追加。
 
 ## 状态总表
 
@@ -27,6 +27,8 @@
 | CONV-R10 | 第四轮独立验收纠偏：P2 延迟 409 在草稿/会话切换与认证清理后的隔离与回归 | CONV-R9 | `done` |
 | CONV-R11 | 第四轮独立验收纠偏：P2 视觉门禁禁用控件豁免收敛、正向附件断言与变异负例 | CONV-R10 | `done` |
 | CONV-R12 | 第四轮纠偏验收记录、Review I 与状态同步（保持 review） | CONV-R11 | `done` |
+| CONV-R13 | 第五轮独立验收纠偏：P1 全入口发送/重试目标校验与 P2 附件托盘重试、审批/问答到期边界、既有终端迟到输入权焦点保护与回归 | CONV-7 | `done` |
+| CONV-R14 | 第五轮纠偏验收记录、Review J 与状态同步（保持 review） | CONV-R13 | `done` |
 
 ## 任务卡
 
@@ -239,3 +241,29 @@
 - 范围：新增 `review-i.md`；更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`；同步 `STATUS.md`、`specs/ROADMAP.md`。
 - 验证：`git diff --check`、暂存后 `pnpm check:artifacts`、提交列表与回退树核对；确认阶段 3 / CONV-7 保持 `review`，无 push/merge/release/version bump/阶段 4/5。
 - 提交边界：`docs(web): record round-4 corrective acceptance and keep review (CONV-R12)`。
+
+
+## 第五轮独立验收纠偏任务（2026-12-22）
+
+> 第五轮独立验收（`.artifacts/reports/156/review5/review.md`，基准 `47fe0f6f`）不通过：1 项 P1（页面禁止发送时历史失败卡片重试与失败快照“重试上一条”仍能创建 Turn，共 6 个反例）与 2 项 P2（附件托盘重试在会话加载失败时仍上传；审批/问答到期后、倒计时刷新前仍可提交），另有 1 项既有 P1（终端新建后迟到输入权确认抢走改名框焦点，属 R-16 连续性复验）。按仓库规范登记纠偏，保持阶段 3 / CONV-7 为 `review`，不自行收口、不推送、不合并、不发布、不进入阶段 4/5。
+
+### CONV-R13 第五轮 P1/P2：统一发送与重试目标校验、失败托盘重试可用性、到期边界与终端焦点保护
+
+- 状态：`done`（2026-12-22，提交 `87e932af`）
+- 依赖：CONV-7 第五轮独立验收结论
+- 目标：
+  - 普通发送、快捷键、历史失败卡片重试与失败快照重试共用目标校验：核对当前导航会话与已加载时间线、工作区可信状态/项目归属、会话加载/失败；确认缓存数据在后台刷新失败时仍可信；禁止时明确原因，保留新草稿、原失败快照、附件与幂等键；恢复后只向原目标会话提交一次，覆盖同名会话与切换。
+  - 附件托盘失败重试与选择器/拖放/粘贴共享可用性判断；按钮禁用并显示原因，回调复核当前会话桶、时间线加载、当前工作区查询与会话归属；禁止时保留失败文件与草稿，恢复后手动重试上传一次。
+  - 审批/问答在批准、拒绝、提交、跳过二次确认与下一步点击时按当前 `Date.now()` 复核到期边界，后台恢复（visibilitychange/focus）刷新；store 在发起请求前拒绝过期决策且不锁定/补拉；保留无到期字段的审批兼容。
+  - 终端迟到输入权响应只对文档/容器可见、焦点不在其他编辑控件或外部模态时自动聚焦 `xterm`；改名框、草稿编辑控件与隐藏后台工作区不被抢焦点，正常创建仍自动聚焦，不给 PTY 发送额外输入。
+- 交付：`apps/web/src/lib/sendTarget.ts`、`Composer.tsx`、`ConversationWorkspace.tsx`、`Timeline.tsx`、`TimelineItemView.tsx`、`SettleNotice.tsx`、`AttachmentTray.tsx`、`PendingApproval.tsx`、`PendingQuestion.tsx`、`LiveTerminalView.tsx`、`stores/timelineStore.ts`；新增 `sendTarget.test.ts`、`sendTargetGuard.test.ts`、`SendTargetUi.test.tsx`、`PendingDecisionExpiry.test.tsx`、`terminalFocus.test.ts`；扩展 `Timeline.test.tsx`、`AttachmentAvailability.test.tsx`、`AttachmentTray.test.tsx`、`stalePending.test.ts` 与 `e2e-auth/phase3-corrective.spec.ts`（6 项真实 E2E：缺失项目/列表失败历史重试、加载失败失败快照同名会话、附件托盘重试、审批/问答到期边界、终端迟到输入权焦点）。
+- 验证：红前/独立验收证据见 `.artifacts/reports/156/review5/{timeline,retry,expiry,focus}.log` 与 `reproduction.md`；本机绿后日志见 `.artifacts/reports/156/review5-corrective/`；最终门禁见 [Review J](review-j.md) 与 acceptance §13。
+- 回滚：独立 revert `87e932af` 恢复基准 `47fe0f6f` 的 Web 行为/测试；无服务端/契约/依赖/数据库/配置/偏好/冻结原型/历史基线改动。
+
+### CONV-R14 第五轮纠偏验收记录、Review J 与状态同步
+
+- 状态：`done`（2026-12-22，文档/状态提交）
+- 依赖：CONV-R13
+- 范围：新增 `review-j.md`；更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`；同步 `STATUS.md`、`specs/ROADMAP.md`。
+- 验证：`git diff --check`、暂存后 `pnpm check:artifacts`、提交列表与回退树核对；确认阶段 3 / CONV-7 保持 `review`，无 push/merge/release/version bump/阶段 4/5。
+- 提交边界：`docs(web): record round-5 corrective acceptance and keep review (CONV-R14)`。

@@ -213,3 +213,40 @@
 
 - 与 §7/§9.3/§10.4/§11.4 一致：真实 iOS Safari / Android Chrome、真实软键盘与输入法候选窗、真实系统返回手势、真实非零安全区硬件、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台、真实外部 Provider 长任务与正式 PM2 运维/公网预览留发布前补验；Chromium 等效模拟不冒充真机通过。
 - 未 push / 合并 / 发布 / 版本 bump / 进入阶段 4 或 5；阶段 3 与 CONV-7 保持 `review`。
+
+
+## 13. 第五轮独立验收纠偏验收（2026-12-22）
+
+第五轮独立验收（`.artifacts/reports/156/review5/review.md`，基准 `47fe0f6f`）不通过：1 项 P1（页面禁止发送时历史失败卡片重试与失败快照“重试上一条”仍能创建 Turn，共 6 个反例），2 项 P2（附件托盘重试在会话加载失败时仍上传；审批/问答到期后、倒计时刷新前仍可提交），以及既有 1 项 P1（终端新建后迟到的输入权确认抢走改名框焦点，R-16 连续性复验）。已按 [Review J](review-j.md) 全部修正并补回归；阶段 3 / CONV-7 保持 `review`，等待第六轮独立验收。
+
+### 13.1 纠偏任务与提交
+
+- CONV-R13（`87e932af`）：新增共享 `sendTargetIssue`/工作区可信缓存判定，普通发送、快捷键、历史失败重试、失败快照重试与 store 统一目标校验，禁止时明确原因并保留草稿/失败快照/附件/幂等键，恢复后仅向原目标提交一次；附件失败托盘按钮与回调复核可用性/归属并保留失败文件；审批/问答点击与 store 前置到期检查、后台恢复/重连与无到期字段兼容；终端迟到输入权保护改名/编辑/隐藏工作区焦点并保留正常自动聚焦。新增 5 个单测文件、扩展 8 个既有单测（含既有目标缓存夹具种子）与 6 项真实 E2E。
+- CONV-R14（文档/状态提交）：更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`，新增 `review-j.md`；同步 `STATUS.md`、`specs/ROADMAP.md`。
+
+### 13.2 关键失败与根因复核
+
+- **P1 禁止发送时重试**：`Timeline.tsx` 历史失败重试直接调用 `send(input)`，`Composer.retryFailed` 绕过 `canSend`，`timelineStore.send` 未检查工作区/项目/会话加载，导致缺失项目、列表 500、事件加载失败时仍可 POST 同会话 Turn。修复后统一校验目标并阻止在修改草稿/快照/附件/幂等键之前执行；恢复只向原会话成功提交一次，保持已确认 Query 缓存的信任语义。
+- **P2 附件托盘重试**：`Composer.retryItem` 与 `AttachmentTray` 重试按钮未接入可用性判断；修复后在按钮与回调双重复核并保留失败文件，恢复后手动重试一次上传。
+- **P2 到期边界**：审批/问答仅依赖每秒 `now`，点击到下一次刷新之间仍可提交；修复后点击与 store 都按当前时间拦截，过期立即刷新，后台恢复/重连后仍保持禁用，无到期字段审批兼容。
+- **既有 P1 终端焦点**：`LiveTerminalView.applyLease` 无条件 `term.focus()` 抢占改名框；修复后只对可见容器、非编辑焦点、非外部模态允许自动聚焦，正常创建/手动接管仍自动聚焦。
+
+### 13.3 最终门禁（纠偏后候选 `87e932af`）
+
+- `pnpm check`：通过（`check:artifacts`、`check-artifacts.test.mjs`、biome ci、typecheck；Web 141 文件 915 项、Agent 8 文件 80 项 + 1 跳过、Server 229 文件 1383 项 + 15 跳过）。
+- `pnpm build`：通过（server 四入口 + web production）。
+- `pnpm test:e2e`（Mock Chromium）：28/28 通过。
+- `pnpm test:e2e:auth`（真实 Server + Vite dev，隔离端口 3780/3781）：67/67 通过（11.3m；含 6 项新增 S5 真实回归与既有终端/连续性回归）。
+- `pnpm test:e2e:prod`（真实 Server + production build，隔离端口 3790/3791）：67/67 通过（6.0m；含 6 项新增 S5 回归）。
+- 视觉：完整 `node scripts/visual-stage3.mjs`（提交 `87e932af`，production build，默认端口 3220）152/152 状态双哈希稳定、0 几何失败、84/84 对比度通过、7/7 冻结原型并排、8/8 阶段 2 回归零像素差、秘密扫描 4 文本 + 159 PNG 0 命中，结论 `passed`；版本化清单 `stage3-expected-states.v2.json`（152）与 `stage2-155` 基线匹配；新证据归档 `.artifacts/visual/156/review5-corrective/full/`，原完整目录历史证据备份恢复保持（`screens/` 152 文件与顶层 5 份 JSON SHA-256 一致）；`node scripts/visual-stage3.mjs --scan-only` 文本 4 / PNG 159 0 命中；`node --test scripts/visual-stage3-gate.test.mjs` 7/7 通过。
+- 原始日志保存在本地 `.artifacts/reports/156/review5-corrective/`（不提交）；未修改视觉脚本、152 状态清单、阶段 2 基线或冻结原型。
+
+### 13.4 回退演练与范围核查
+
+- 在隔离本地克隆（本地 `.artifacts/reports/156/review5-corrective/` 临时目录，不改主工作树）从最终 HEAD 逆序 `git revert --no-commit` CONV-R14 → CONV-R13（`87e932af`）后 `git write-tree` 为 `93bc6092…`，与基准 `47fe0f6f` 树精确一致；`git diff --name-only 47fe0f6f..HEAD` 仅 34 个 Web 代码/测试/规格与状态文档文件，`apps/server`/`packages`/`docs/contracts`/`docs/adr`/`docs/prototypes`/根与 Web `package.json`/`pnpm-lock.yaml` 零差异。
+- `check:artifacts`、暂存 `git diff --cached --check` 通过；确认阶段 3 / CONV-7 保持 `review`，无 push/merge/release/version bump/阶段 4/5。
+
+### 13.5 未验证项
+
+- 与 §7/§9.3/§10.4/§11.4/§12.5 一致：真实 iOS Safari / Android Chrome、真实软键盘与输入法候选窗、真实系统返回手势、真实非零安全区硬件、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台、真实外部 Provider 长任务与正式 PM2 运维/公网预览留发布前补验；Chromium 等效模拟不冒充真机通过。
+- 未 push / 合并 / 发布 / 版本 bump / 进入阶段 4 或 5；阶段 3 与 CONV-7 保持 `review`，等待第六轮独立验收。

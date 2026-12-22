@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次（CONV-R1～R3）、第二轮（CONV-R4～R6）、第三轮（CONV-R7～R8）与第四轮独立验收纠偏（CONV-R9～R12 `done`：换 WS 同序号/前进重连仍受 409 校准锁约束且覆盖重试耗尽/停止/认证失效；延迟 409 切草稿/会话/A→B→A/认证清理后隔离且草稿不补拉；视觉门禁仅豁免列表失败明确禁用附件并正向断言正常附件存在/可用/命中，禁用变异负例 `partial-failed`；Review I 与验收 §12）。等待人类/第五轮独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4/5。见 [验收](specs/156-web-conversation-workspace/acceptance.md)、[Review F](specs/156-web-conversation-workspace/review-f.md)、[Review G](specs/156-web-conversation-workspace/review-g.md)、[Review H](specs/156-web-conversation-workspace/review-h.md)、[Review I](specs/156-web-conversation-workspace/review-i.md)。
+- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次（CONV-R1～R3）、第二轮（CONV-R4～R6）、第三轮（CONV-R7～R8）、第四轮（CONV-R9～R12）与第五轮独立验收纠偏（CONV-R13～R14 `done`：共享 `sendTargetIssue` 统一普通发送/快捷键/历史失败重试/失败快照重试及 store 的目标/项目/工作区/加载校验，禁止时明确原因并保留草稿/失败快照/附件/幂等键，恢复仅向原目标提交一次；附件托盘失败重试按钮与回调同源复核并保留失败文件；审批/问答点击与 store 到期边界复核支持后台恢复/重连且兼容无到期字段审批；终端迟到输入权不抢改名框/编辑控件/隐藏工作区焦点并保留正常自动聚焦；Review J 与验收 §13）。等待人类/第六轮独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4/5。见 [验收](specs/156-web-conversation-workspace/acceptance.md)、[Review F](specs/156-web-conversation-workspace/review-f.md)、[Review G](specs/156-web-conversation-workspace/review-g.md)、[Review H](specs/156-web-conversation-workspace/review-h.md)、[Review I](specs/156-web-conversation-workspace/review-i.md)、[Review J](specs/156-web-conversation-workspace/review-j.md)。
 
 ## 已就绪
 
