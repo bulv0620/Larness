@@ -67,3 +67,10 @@
 - 视觉脚本仅更新几何判定：工具栏项记录 `disabled`，工作区列表失败的 `new-chat` 状态要求“添加附件”禁用且不再要求禁用控件命中中心；其余状态下居中的工具栏控件仍强制中心可命中，人数/尺寸/对比度/业务状态断言与 152 状态清单、既有 v2 清单与历史视觉基线均未改动。
 - 本地新证据另存 `.artifacts/visual/156/review3-corrective/{full,partial,negative}/`（原 `.artifacts/visual/156/` 历史证据保留）：完整模式 152/152 状态双哈希稳定、0 几何失败、84/84 对比度、7/7 冻结原型并排、8/8 阶段 2 回归零像素差、秘密扫描（4 文本 + 159 PNG）0 命中，结论 `passed`（提交 `67cd3865`）；`--scan-only` 0 命中；gate 单测 6/6；局部 `--only long-input-question-320x320-light` 写独立 `.artifacts/visual/156-partial/`（已移动归档）`partial-pass`，完整目录前后 SHA-256 一致；隔离脚本副本注入会话列表 500 跑 `mx-conversation-768x1024-light` 得 `partial-failed` 退出 1，完整目录哈希前后一致。
 - 阶段 1 视觉：`visual-auth.mjs --review-final --round original-ports` 在隔离证据/构建目录重拍 508 图，对第三轮 508 张 PNG 逐字节一致（差异 0/缺失 0/额外 0）；对阶段 1 归档的 22 张 `auth-l3` 顶部差异（y≤172）与第二轮一致。阶段 0 Mock E2E 28/28、阶段 1/2 真实 Auth E2E 58/58 与 Prod E2E 58/58 覆盖前序连续性；未改动既有 `baselines/stage2-155/` 8 张精选基线与 v2 预期状态清单。
+
+
+## 8. 第四轮独立验收纠偏视觉/回归复核（2026-12-22）
+
+- 视觉门禁收紧：工具栏禁用控件不再统一跳过中心命中。共享判定 `composerToolbarIssues` 仅对明确预期的列表失败 `new-chat` 状态“添加附件”允许禁用并豁免命中；其余居中 `new-chat` 状态正向检查“添加附件”存在、可用且中心命中；列表失败仍保留 `添加附件` 禁用断言；其余工具栏禁用项（如发送）仍在具备命中几何时检查中心命中。
+- 回归与负例：`scripts/visual-stage3-gate.test.mjs` 新增 1 项（共 7 项）覆盖正常附件命中、就绪态被置 `disabled=true` 的变异必须报告 `unexpectedly disabled` + `not hit-testable`、列表失败禁用豁免与缺失/误启用；隔离脚本副本在 `mx-new-chat-390x844-light` 确认附件原本可用后再设置 `disabled=true`，运行结果 `partial-failed` 退出 1（本地日志与报告见 `.artifacts/reports/156/review4-corrective/` 与 `.artifacts/visual/156/review4-corrective/partial-disabled-negative/`）；正常局部运行 `partial-pass`。
+- 完整视觉最终结果、矩阵/基线完整性与原 `.artifacts/visual/156/` 保护见 Review I 与 [acceptance §12](acceptance.md#12-第四轮独立验收纠偏验收2026-12-22)；未新增/重命名任何状态，152 状态清单与既有 v2/阶段 2 基线保持只读。

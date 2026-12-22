@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：`review`（工程实现与自检完成、三轮独立验收纠偏完成，等待第四轮独立审查整体验收；不自行正式收口）。下方执行记录按任务追加。
+> 状态：`review`（工程实现与自检完成、四轮独立验收纠偏完成，等待第五轮独立审查整体验收；不自行正式收口）。下方执行记录按任务追加。
 
 ## 状态总表
 
@@ -23,6 +23,10 @@
 | CONV-R6 | 第二轮纠偏验收记录、Review G 与状态同步（保持 review） | CONV-R5 | `done` |
 | CONV-R7 | 第三轮独立验收纠偏：P1 审批/问答 409 校准锁与事件顺序、P2 短屏重连/附件/错误码/回归与偶发根因 | CONV-7 | `done` |
 | CONV-R8 | 第三轮纠偏验收记录、Review H 与状态同步（保持 review） | CONV-R7 | `done` |
+| CONV-R9 | 第四轮独立验收纠偏：P1 换 WS 重连校准锁（同序号/前进、重试耗尽、停止、认证失效）与回归 | CONV-7 | `done` |
+| CONV-R10 | 第四轮独立验收纠偏：P2 延迟 409 在草稿/会话切换与认证清理后的隔离与回归 | CONV-R9 | `done` |
+| CONV-R11 | 第四轮独立验收纠偏：P2 视觉门禁禁用控件豁免收敛、正向附件断言与变异负例 | CONV-R10 | `done` |
+| CONV-R12 | 第四轮纠偏验收记录、Review I 与状态同步（保持 review） | CONV-R11 | `done` |
 
 ## 任务卡
 
@@ -195,3 +199,43 @@
 - 范围：更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`，新增 `review-h.md`；同步 `STATUS.md`、`specs/ROADMAP.md`。
 - 验证：`git diff --check`、暂存后 `pnpm check:artifacts`、提交列表与回退树核对；确认阶段 3 / CONV-7 保持 `review`，无 push/merge/release/version bump/阶段 4/5。
 - 提交边界：`docs(web): record round-3 corrective acceptance and keep review (CONV-R8)`。
+
+
+## 第四轮独立验收纠偏任务（2026-12-22）
+
+> 第四轮独立验收（`.artifacts/reports/156/review4/review.md`，基准 `afef26fa`）不通过：1 项 P1（换 WS 后同序号订阅确认绕过失败校准锁与重复 POST 风险）与 2 项 P2（延迟 409 污染新草稿/会话并触发错误目标补拉；视觉门禁对所有 disabled 工具栏控件豁免中心命中）。按仓库规范登记纠偏，保持阶段 3 / CONV-7 为 `review`，不自行收口、不推送、不合并、不发布、不进入阶段 4/5。
+
+### CONV-R9 第四轮 P1：换 WS 重连校准锁（同序号/前进、重试耗尽、停止、认证失效）
+
+- 状态：`done`（2026-12-22，提交 `2846edaf`；测试收尾修正 `95c8c6ac`）
+- 依赖：CONV-7 第四轮独立验收结论
+- 目标：所有恢复 `connected` 的路径共用会话/代次判断；有未完成 409/提交失败校准锁时，即使重连 `subscribed.currentSequence` 与 `lastSeq` 相同也必须进入 `subscribed_syncing` 等待新的权威补拉成功，不得提前开放旧 pending 操作；前进序号、重试耗尽、停止与 1008 认证失效保持正确语义；load/disconnect 清理代次避免跨会话污染。
+- 交付：`apps/web/src/stores/timelineStore.ts`；扩展 `apps/web/src/stores/timelineCalibration.test.ts`（同序号审批重连、前进序号问答重连、补拉耗尽/停止/认证失效）；扩展 `e2e-auth/phase3-corrective.spec.ts`（真实 Server 换 WS 同序号后仍禁用且零第二笔 POST；收尾真实拒绝释放共享 Server 调度槽）。
+- 验证：红前 `.artifacts/reports/156/review4-corrective/unit-calibration-p1-red.log`（同序号重连错误恢复 `connected`）；绿后同目录 `unit-calibration-p1-green.log` 6/6、定向真实 E2E 通过；最终串行门禁见 review-i/acceptance §12。
+- 回滚：独立 revert `2846edaf` 恢复换 WS 前行为；无服务端/契约/依赖/数据/偏好/历史基线改动。
+
+### CONV-R10 第四轮 P2：延迟 409 与草稿/会话切换隔离
+
+- 状态：`done`（2026-12-22，提交 `e4094f3f`）
+- 依赖：CONV-R9
+- 目标：审批/问答失败回调先校验原会话与加载代次（`loadToken`），离开到新草稿、B、A→B→A 或认证清理后不得修改当前锁/连接、不得发起或写入错误目标补拉；成功响应同样按加载代次丢弃迟到结果；`syncEvents` 入口排除 `draft_` 且重试/排队/收尾均校验加载代次。
+- 交付：`apps/web/src/stores/timelineStore.ts`；新增 `apps/web/src/stores/timelineSwitchIsolation.test.ts`（A→草稿、A→B、A→B→A、认证清理 + 草稿补拉）；扩展 `e2e-auth/phase3-corrective.spec.ts`（真实延迟 409 审批/问答切新草稿后零 draft 事件请求、无 banner/错误、草稿居中保留）。
+- 验证：红前 `.artifacts/reports/156/review4-corrective/unit-switch-isolation-red.log` 4/4 失败（draft 补拉/错误目标锁定）；绿后 `unit-switch-isolation-green.log` 4/4、定向真实 E2E 通过；最终串行门禁见 review-i/acceptance §12。
+- 回滚：独立 revert `e4094f3f` 恢复切换隔离前行为；无服务端/契约/依赖/数据/偏好/历史基线改动。
+
+### CONV-R11 第四轮 P2：视觉门禁禁用控件豁免收敛与变异回归
+
+- 状态：`done`（2026-12-22，提交 `98ed3d6d`）
+- 依赖：CONV-R10
+- 目标：仅对明确预期的列表失败 `new-chat` 状态“添加附件”豁免中心命中；其余居中新会话工具栏控件（含附件）必须存在、可用、中心命中；列表失败仍断言附件禁用；把正常状态临时 `disabled=true` 的变异纳入单元回归与隔离实跑负例（必须 `partial-failed` 退出 1）。
+- 交付：`scripts/visual-stage3-gate.mjs`（`composerToolbarIssues`）、`scripts/visual-stage3.mjs`（接入共享判定）、`scripts/visual-stage3-gate.test.mjs`（新增禁用变异/失败态豁免/缺失/错态断言）。
+- 验证：红前 `.artifacts/reports/156/review4-corrective/unit-visual-gate-red.log`（缺导出/判定未实现）；绿后 `unit-visual-gate-green.log` 7/7；正常局部 `visual-partial-normal.log` 为 `partial-pass`；隔离脚本仅将就绪附件置 `disabled=true` 的负例 `visual-partial-disabled-negative.log` 为 `partial-failed` 退出 1 且报告 `attachment control unexpectedly disabled` / `attachment control center not hit-testable`；完整视觉最终结果见 review-i/acceptance §12。
+- 回滚：独立 revert `98ed3d6d` 恢复第三轮视觉豁免规则；152 状态清单、`stage2-155` 基线、冻结原型与历史证据未改。
+
+### CONV-R12 第四轮纠偏验收记录、Review I 与状态同步
+
+- 状态：`done`（2026-12-22，文档/状态提交）
+- 依赖：CONV-R11
+- 范围：新增 `review-i.md`；更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`；同步 `STATUS.md`、`specs/ROADMAP.md`。
+- 验证：`git diff --check`、暂存后 `pnpm check:artifacts`、提交列表与回退树核对；确认阶段 3 / CONV-7 保持 `review`，无 push/merge/release/version bump/阶段 4/5。
+- 提交边界：`docs(web): record round-4 corrective acceptance and keep review (CONV-R12)`。

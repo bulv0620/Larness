@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次（CONV-R1～R3）、第二轮（CONV-R4～R6）与第三轮独立验收纠偏（CONV-R7～R8 `done`：审批/问答 409 与提交失败立即校准锁/新代次权威补拉、排队/重试/WS 仍连通/旧代次不得提前开放、补拉与临时增量顺序修复（m1 偶发根因）、短视口 320×320/390×420/844×390 重连横幅避让与恢复后完整多题提交、附件选择/拖放/粘贴统一就绪反馈且保留托盘、`turn.failed` 共享错误码白名单、多题精确断言/零创建尝试/项目+会话 ID 定位、files 粘性工具栏滚动测试根因；Review H 与验收 §11）。等待人类/第四轮独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4/5。见 [验收](specs/156-web-conversation-workspace/acceptance.md)、[Review F](specs/156-web-conversation-workspace/review-f.md)、[Review G](specs/156-web-conversation-workspace/review-g.md)、[Review H](specs/156-web-conversation-workspace/review-h.md)。
+- **156 Web 重构阶段 3：对话工作区**（分支 `refactor/web-ui`，开始 2026-12-21，基准 `7aa15527`）：CONV-1～CONV-6 `done`；CONV-7 保持 **`review`**。首次（CONV-R1～R3）、第二轮（CONV-R4～R6）、第三轮（CONV-R7～R8）与第四轮独立验收纠偏（CONV-R9～R12 `done`：换 WS 同序号/前进重连仍受 409 校准锁约束且覆盖重试耗尽/停止/认证失效；延迟 409 切草稿/会话/A→B→A/认证清理后隔离且草稿不补拉；视觉门禁仅豁免列表失败明确禁用附件并正向断言正常附件存在/可用/命中，禁用变异负例 `partial-failed`；Review I 与验收 §12）。等待人类/第五轮独立复验决定是否收口，不自行正式收口；未 push/合并/发布/进入阶段 4/5。见 [验收](specs/156-web-conversation-workspace/acceptance.md)、[Review F](specs/156-web-conversation-workspace/review-f.md)、[Review G](specs/156-web-conversation-workspace/review-g.md)、[Review H](specs/156-web-conversation-workspace/review-h.md)、[Review I](specs/156-web-conversation-workspace/review-i.md)。
 
 ## 已就绪
 

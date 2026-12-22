@@ -79,3 +79,10 @@
 - 仍仅改 Web 呈现/客户端状态/测试与文档；服务端产品逻辑、REST/WS/IPC/DB/配置/依赖、契约、冻结原型与历史视觉基线/清单无差异。
 - 映射：P1 审批/问答 409 锁定 → `timelineStore` 代次/会话/epoch 校验与 `syncEvents` 新权威补拉、`lockForAuthoritativeSync`、store 写守卫；补拉与临时增量竞争 → `eventReducer` 临时占位不覆盖落库消息且权威消息按持久化顺序重排 + store 补拉期间不新建临时占位；P2 短屏重连 → `workspace-v321.css` 短视口横幅位于顶栏下方并预留安全区/工具栏高度，压缩 dock 与隐藏非必要提示；P2 附件 → `Composer` 统一就绪/归属原因，入口禁用并对文件选择/拖放/粘贴 Toast 提示，保留托盘；P2 错误码 → `eventReducer` 以共享 `ERROR_CODES` 白名单校验，未知大写/非字符串/非法码归 `INTERNAL`；P2 测试可靠性 → 多题逐题精确断言、真实失败发送尝试计数、项目+会话 ID 定位同名会话、`files.spec.ts` 显式命中等待与真实中心点击避免粘性工具栏被 Playwright 滚回顶部、`m1` 事件顺序根因回归。
 - 新增/扩展测试：`timelineCalibration.test.ts`、`AttachmentAvailability.test.tsx`、`failureBackfill.test.ts`、`eventReducer.test.ts`、`timelineSequenceGap.test.ts`、`timelineApproval.test.ts`、`e2e-auth/phase3-corrective.spec.ts`、`e2e-auth/files.spec.ts`。
+
+
+## 8. 第四轮独立验收纠偏审计（2026-12-22）
+
+- 仍仅改 Web 客户端状态/测试/视觉门禁脚本/文档；服务端产品逻辑、REST/WS/IPC/DB/配置/依赖、契约、冻结原型与历史视觉基线/清单无差异。
+- 映射：P1 换 WS 同序号绕过校准锁 → `timelineStore` `subscribed` 处理与 `syncEvents` 恢复路径共用 `requiredSyncGeneration`/`completedSyncGeneration` 判断，`load`/`disconnect` 重置代次；P2 延迟 409 污染草稿/新会话 → `lockForAuthoritativeSync` 与审批/问答失败/成功回调校验原 `sessionId` 与 `loadToken`，`syncEvents`/重试/排队/收尾同样校验加载代次并排除 `draft_`；P2 视觉禁用豁免过宽 → `visual-stage3-gate.mjs` `composerToolbarIssues` 仅豁免明确列表失败 `new-chat` 的附件禁用，正向断言正常附件入口存在/可用/命中，gate 单测与隔离脚本变异负例覆盖。
+- 新增/扩展测试：`timelineCalibration.test.ts`（+3）、`timelineSwitchIsolation.test.ts`（4）、`phase3-corrective.spec.ts`（+3）、`visual-stage3-gate.test.mjs`（+1）。

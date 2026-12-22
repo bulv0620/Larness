@@ -1,6 +1,6 @@
 # 156 验收记录 · Web 重构阶段 3（对话工作区）
 
-> 状态：**`review`**（工程实现与自检完成，等待独立审查整体验收；首次、第二轮与第三轮独立验收后的全部 P1/P2/P3 纠偏已完成，见 §9、§10、§11 与 [Review F](review-f.md)、[Review G](review-g.md)、[Review H](review-h.md)；不自行正式收口）。
+> 状态：**`review`**（工程实现与自检完成，等待独立审查整体验收；首次、第二轮、第三轮与第四轮独立验收后的全部 P1/P2/P3 纠偏已完成，见 §9、§10、§11、§12 与 [Review F](review-f.md)、[Review G](review-g.md)、[Review H](review-h.md)、[Review I](review-i.md)；不自行正式收口）。
 > 分支 `refactor/web-ui`，基线 `7aa15527`。记录任务进度、验证命令/结果、视觉 Review 修正、前序回归、回退演练、未验证项与验收材料索引。
 
 ## 1. 进度
@@ -64,7 +64,7 @@
 ## 8. 验收材料路径
 
 - 规格：[spec.md](spec.md) · 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 功能审计：[feature-inventory.md](feature-inventory.md) · 视觉方案：[visual-acceptance.md](visual-acceptance.md)
-- Review 记录：[review-a.md](review-a.md) · [review-b.md](review-b.md) · [review-c.md](review-c.md) · [review-d.md](review-d.md) · [review-e.md](review-e.md) · [review-f.md](review-f.md)
+- Review 记录：[review-a.md](review-a.md) · [review-b.md](review-b.md) · [review-c.md](review-c.md) · [review-d.md](review-d.md) · [review-e.md](review-e.md) · [review-f.md](review-f.md) · [review-g.md](review-g.md) · [review-h.md](review-h.md) · [review-i.md](review-i.md)
 - 视觉脚本：[scripts/visual-stage3.mjs](../../scripts/visual-stage3.mjs)；本地证据：`.artifacts/visual/156/`（不提交）
 - 真实业务流程：[e2e-auth/conversation-workspace.spec.ts](../../e2e-auth/conversation-workspace.spec.ts) · [e2e-auth/phase3-corrective.spec.ts](../../e2e-auth/phase3-corrective.spec.ts)；E2E 夹具：[scripts/e2e-server.ts](../../scripts/e2e-server.ts)
 - 纠偏视觉门禁：[scripts/visual-stage3-gate.mjs](../../scripts/visual-stage3-gate.mjs) · [stage3-expected-states.json](baselines/stage3-expected-states.json) · [stage2-155 基线](baselines/stage2-155/README.md)
@@ -169,4 +169,47 @@
 ### 11.4 未验证项
 
 - 与 §7/§9.3/§10.4 一致：真实 iOS Safari / Android Chrome、真实软键盘与输入法候选窗、真实系统返回手势、真实非零安全区硬件、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台、真实外部 Provider 长任务与正式 PM2 运维/公网预览留发布前补验；Chromium 等效模拟不冒充真机通过。
+- 未 push / 合并 / 发布 / 版本 bump / 进入阶段 4 或 5；阶段 3 与 CONV-7 保持 `review`。
+
+
+## 12. 第四轮独立验收纠偏验收（2026-12-22）
+
+第四轮独立验收（`.artifacts/reports/156/review4/review.md`，基准 `afef26fa`）不通过：1 项 P1（换 WS 后同序号订阅确认绕过 409/提交失败校准锁并存在重复 POST 风险）与 2 项 P2（延迟 409 污染新草稿/会话并触发错误目标补拉；视觉门禁对所有 disabled 工具栏控件统一豁免中心命中）。已按 [Review I](review-i.md) 全部修正并补回归；阶段 3 / CONV-7 保持 `review`，等待第五轮独立验收。
+
+### 12.1 纠偏任务与提交
+
+- CONV-R9（`2846edaf`）：`subscribed` 恢复路径与 `syncEvents` 共用会话/代次判断，未满足校准锁时同序号或前进重连都进入 `subscribed_syncing` 并等待新的权威补拉；`load`/`disconnect` 清理代次；定时器/失败错误写入限定原会话。新增 3 项校准单测与 1 项真实 E2E（换 WS 同序号）。
+- CONV-R10（`e4094f3f`）：审批/问答提交前捕获原 `sessionId` + `loadToken`，失败回调仅在原会话/原加载代次仍当前时锁定并补拉，成功迟到结果同样丢弃；`syncEvents` 与 `lockForAuthoritativeSync` 校验加载代次并排除 `draft_`。新增 `timelineSwitchIsolation.test.ts` 4 项与 2 项真实延迟 409 切草稿 E2E。
+- CONV-R11（`98ed3d6d`）：`scripts/visual-stage3-gate.mjs` 新增 `composerToolbarIssues`，仅豁免列表失败 `new-chat` 的“添加附件”，其余居中新会话正向断言附件存在/启用/中心命中并保留列表失败禁用断言；gate 单测 +1（共 7 项）覆盖禁用变异，隔离脚本变异负例 `partial-failed` 退出 1。
+- 辅助格式整理：`074cc4d3`（仅 Biome 格式化 R9/R10 测试文件）；测试收尾 `95c8c6ac`（R9 新增 E2E 用真实拒绝结束原 Turn，避免共享 auth Server 调度槽被挂起审批占用；无产品逻辑改动）。
+- CONV-R12（文档/状态提交）：更新 `spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md`，新增 `review-i.md`；同步 `STATUS.md`、`specs/ROADMAP.md`。
+
+### 12.2 关键失败与根因复核
+
+- **P1 同序号重连**：`connectSocket` 的 `subscribed` 分支只用 `currentSequence > lastSeq` 判断是否补拉；409/提交失败校准锁产生后若补拉失败进入 `sync_failed`，换 WS 重连同序号（`lastSeq` 已包含该序号）直接 `connected`，按钮重新开放并可再次 POST。修复后把 `requiredSyncGeneration > completedSyncGeneration` 并入订阅确认条件；同序号重连也必须走新权威补拉，失败保持 `sync_failed`，成功后才解锁并应用有效 pending ID 状态。
+- **P2 延迟 409**：失败 catch 无条件 `lockForAuthoritativeSync(sessionId)` 递增全局代次并调用 `get().syncEvents()`，后者读取当前会话；切到新草稿后对 `draft_…/events` 请求 404 ×3，并因 `sync_failed` 显示重连 banner/错误项而重试仍作用于草稿。修复后失败处理先比对原会话与加载代次，不匹配时仅抛出错误不作副作用；`syncEvents` 入口与后续周期全面校验加载代次并排除草稿；成功路径也拒绝旧代次结果。
+- **P2 视觉豁免**：工具栏命中循环以 `item.disabled !== true` 跳过所有禁用控件，导致正常状态在采集前临时 `disabled=true` 也能通过。修复后由共享纯函数判定：仅列表失败 `new-chat` 的“添加附件”可禁用且不要求命中，其余正常状态必须存在、启用且中心命中；该变异纳入 gate 单测与隔离实跑负例。
+
+### 12.3 最终门禁（纠偏后候选）
+
+- 红前证据：`.artifacts/reports/156/review4-corrective/` 保存 `unit-calibration-p1-red.log`、`unit-switch-isolation-red.log`、`unit-visual-gate-red.log`。
+- `pnpm check`：通过（`check:artifacts`、`check-artifacts.test.mjs`、biome ci 0 error、typecheck；Web 136 文件 890 项、Agent 8 文件 80 项 + 1 跳过、Server 229 文件 1383 项 + 15 跳过）。
+- `pnpm build`：通过（server 四入口 + web production；保留包体积提示）。
+- `pnpm test:e2e`（Mock Chromium，5179）：28/28 通过。
+- `pnpm test:e2e:auth`（真实 Server + Vite dev，3760/3761）：首跑 53/61（新增 R9 E2E 遗留等待审批 Turn 占用共享 Server 调度槽级联后续 8 项超时，属测试夹具收尾问题；修正测试收尾后定向 4/4 通过），完整重跑 61/61 通过（10.2m；含 3 项新增回归）
+- `pnpm test:e2e:prod`（真实 Server + production build，3770/3771）：61/61 通过（5.5m；含 3 项新增回归）
+- 视觉：完整 `node scripts/visual-stage3.mjs`（默认端口 3220，production build，提交 `95c8c6ac`）152/152 状态双哈希稳定、0 几何失败、84/84 对比度通过、7/7 冻结原型并排、8/8 阶段 2 回归零像素差、秘密扫描 4 文本 + 159 PNG 0 命中、结论 `passed`；版本化清单 `stage3-expected-states.v2.json`（152）与 `stage2-155` 基线匹配；新证据归档 `.artifacts/visual/156/review4-corrective/full/`，原完整目录历史证据备份恢复保持。
+- 门禁负例与证据保护：正常局部（`--only mx-new-chat-390x844-light`）`partial-pass`；隔离脚本在正常就绪后确认“添加附件”可用再置 `disabled=true`，同状态运行得 `partial-failed` 退出 1，报告 `attachment control unexpectedly disabled` 与 `attachment control center not hit-testable`；均写独立 `.artifacts/visual/156-partial/` 并归档于 `.artifacts/visual/156/review4-corrective/{partial-normal,partial-disabled-negative}/`，未改正式完整证据与历史基线。
+- `node scripts/visual-stage3.mjs --scan-only`：文本 4、PNG 159 元数据，0 命中。
+- `node --test scripts/visual-stage3-gate.test.mjs`：7/7 通过。
+- 回退演练：隔离本地克隆逆序 `git revert --no-commit` `95c8c6ac` → `074cc4d3` → `98ed3d6d` → `e4094f3f` → `2846edaf` 后 `git write-tree` 为 `62b72f2c…`，与基准 `afef26fa` 树精确一致；R12 文档提交仅改规格/状态文档。
+- 原始红/绿/门禁/视觉/负例日志保存在本地 `.artifacts/reports/156/review4-corrective/` 与 `.artifacts/visual/156/review4-corrective/`（不提交）。
+
+### 12.4 回退演练与范围核查
+
+- 提交范围 7 个代码/测试/脚本文件（`timelineStore.ts`、`timelineCalibration.test.ts`、`timelineSwitchIsolation.test.ts`、`phase3-corrective.spec.ts`、`visual-stage3-gate.mjs`、`visual-stage3-gate.test.mjs`、`visual-stage3.mjs`）+ R12 文档；`apps/server`/`packages/shared`/`docs/contracts`/`docs/adr`/`docs/prototypes`/依赖/版本号/数据库/历史基线/清单零差异；`check:artifacts` 与 `git diff --cached --check` 通过，确认阶段 3 / CONV-7 保持 `review`，无 push/merge/release/version bump/阶段 4/5。
+
+### 12.5 未验证项
+
+- 与 §7/§9.3/§10.4/§11.4 一致：真实 iOS Safari / Android Chrome、真实软键盘与输入法候选窗、真实系统返回手势、真实非零安全区硬件、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台、真实外部 Provider 长任务与正式 PM2 运维/公网预览留发布前补验；Chromium 等效模拟不冒充真机通过。
 - 未 push / 合并 / 发布 / 版本 bump / 进入阶段 4 或 5；阶段 3 与 CONV-7 保持 `review`。
