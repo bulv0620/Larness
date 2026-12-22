@@ -20,7 +20,6 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   listModelPresets: api.listModelPresets,
 }));
 
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 
 const credential: ApiCredential = {
   id: "cred_1",

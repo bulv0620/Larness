@@ -23,21 +23,8 @@ vi.mock("@/features/jobs/AutomationPage", () => ({
   AutomationPage: () => <div data-testid="automation-page-mock" />,
 }));
 
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({
-  ServiceOpsDialog: ({
-    open,
-    onOpenChange,
-  }: {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-  }) =>
-    open ? (
-      <div data-testid="ops-compat">
-        <button type="button" onClick={() => onOpenChange(false)}>
-          关闭兼容运维
-        </button>
-      </div>
-    ) : null,
+vi.mock("@/features/serviceOps/OpsPage", () => ({
+  OpsPage: () => <div data-testid="ops-page-mock" />,
 }));
 
 function ManagementHarness() {
@@ -176,7 +163,7 @@ describe("ManagementPage shell and sidebar", () => {
     expect(screen.getAllByRole("heading", { level: 1, name: "外观" })).toHaveLength(1);
   });
 
-  it("navigates automation into the management shell and keeps ops compatible until its page task", async () => {
+  it("navigates automation and ops routes inside the persistent management shell", async () => {
     renderManagement("/?view=settings");
     const sidebar = screen.getByTestId("manage-side");
     fireEvent.click(within(sidebar).getByRole("button", { name: "自动化" }));
@@ -188,9 +175,16 @@ describe("ManagementPage shell and sidebar", () => {
     );
     expect(screen.getByTestId("manage-side")).toBe(sidebar);
     fireEvent.click(within(sidebar).getByRole("button", { name: "运维" }));
-    expect(await screen.findByTestId("ops-compat")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "关闭兼容运维" }));
-    expect(screen.queryByTestId("ops-compat")).toBeNull();
+    expect(await screen.findByTestId("ops-page-mock")).toBeInTheDocument();
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=ops");
+    expect(within(sidebar).getByRole("button", { name: "运维" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(sidebar).getByRole("button", { name: "自动化" })).not.toHaveAttribute(
+      "aria-current",
+    );
+    expect(screen.getByTestId("manage-side")).toBe(sidebar);
 
     fireEvent.click(within(sidebar).getByRole("button", { name: "返回工作空间" }));
     expect(screen.getByTestId("url")).toHaveTextContent("/");
@@ -254,7 +248,6 @@ describe("ManagementShell container breakpoint", () => {
               project: null,
               memory: null,
             }}
-            onOpenServiceOps={() => undefined}
           >
             <LayoutProbe />
           </ManagementShell>

@@ -50,7 +50,6 @@ vi.mock("@/features/memory/api", async (importOriginal) => ({
   restoreGlobalMemory: api.restoreGlobalMemory,
 }));
 
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 
 function makeProject(overrides: Partial<ApiProject> = {}): ApiProject {
   const id = overrides.id ?? "prj_1";

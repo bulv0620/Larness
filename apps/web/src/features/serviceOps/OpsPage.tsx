@@ -1,0 +1,292 @@
+import { Button, CompactNavigation, EmptyState, Toast } from "@larness/ui";
+import { useQuery } from "@tanstack/react-query";
+import { Server } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  MANAGEMENT_CONTENT_CLASS,
+  ManagementErrorBlock,
+} from "@/features/management/ManagementPrimitives";
+import { useManagementLayout } from "@/features/management/ManagementShell";
+import { buildOpsUrl } from "@/navigation/appRoute";
+import { useAppNavigation } from "@/navigation/useAppNavigation";
+import { useComposerStore } from "@/stores/composerStore";
+import { useNavigationStore } from "@/stores/navigationStore";
+import { listFormalServices, serviceOpsServicesKey } from "./api";
+import { OpsDetail } from "./OpsDetail";
+import { OpsList } from "./OpsList";
+import { OpsLogs } from "./OpsLogs";
+import { pm2QueryCommand } from "./opsHelpers";
+
+export interface OpsNotice {
+  message: string;
+  tone: "success" | "info" | "error";
+}
+
+export type OpsNotify = (notice: OpsNotice) => void;
+
+export function OpsPage() {
+  const nav = useAppNavigation();
+  const { isSplit } = useManagementLayout();
+  const route = nav.route;
+  const isOps = route.view === "ops";
+  const appId = isOps ? route.app : null;
+  const logsMode = isOps && route.mode === "logs";
+  const [notice, setNotice] = useState<OpsNotice | null>(null);
+  const [followState, setFollowState] = useState<{ appId: string | null; follow: boolean }>({
+    appId,
+    follow: true,
+  });
+  const follow = followState.appId === appId ? followState.follow : true;
+  const setFollow = (next: boolean) => setFollowState({ appId, follow: next });
+
+  const servicesQuery = useQuery({
+    queryKey: serviceOpsServicesKey,
+    queryFn: listFormalServices,
+    enabled: isOps,
+    staleTime: 0,
+    retry: false,
+    refetchInterval: 3_000,
+  });
+
+  const notify: OpsNotify = (next) => setNotice(next);
+  const items = servicesQuery.data?.items ?? [];
+  const selected = appId === null ? undefined : items.find((service) => service.targetId === appId);
+  const hasData = servicesQuery.data !== undefined;
+  const loading = servicesQuery.isPending;
+  const parentLabel = nav.meta?.parent?.label ?? "工作空间";
+
+  const savedListScrollRef = useRef(0);
+  const lastServiceRef = useRef<string | null>(null);
+  const previousViewRef = useRef<"list" | "detail">(appId === null ? "list" : "detail");
+
+  useEffect(() => {
+    const container = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+    const view = appId === null ? "list" : "detail";
+    const previous = previousViewRef.current;
+    if (previous === "list" && view !== "list") {
+      savedListScrollRef.current = container?.scrollTop ?? 0;
+      if (appId !== null) lastServiceRef.current = appId;
+    }
+    if (view === "detail" && appId !== null) lastServiceRef.current = appId;
+    if (previous !== "list" && view === "list" && container) {
+      const top = savedListScrollRef.current;
+      const focusId = lastServiceRef.current;
+      const frame = window.requestAnimationFrame(() => {
+        container.scrollTop = top;
+        if (focusId !== null) {
+          const row = Array.from(
+            container.querySelectorAll<HTMLElement>("[data-service-row]"),
+          ).find((element) => element.getAttribute("data-service-row") === focusId);
+          row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+        }
+      });
+      previousViewRef.current = view;
+      return () => window.cancelAnimationFrame(frame);
+    }
+    previousViewRef.current = view;
+  }, [appId]);
+
+  if (!isOps) return null;
+
+  const backToList = () => {
+    nav.goBack();
+  };
+
+  const openService = (id: string) => {
+    if (route.view === "ops" && route.app !== null) {
+      nav.navigateOps({ app: id }, { mode: "replace" });
+    } else {
+      nav.navigateOps({ app: id });
+    }
+  };
+
+  const openLogs = () => {
+    if (appId !== null) nav.navigateOpsLogs(appId);
+  };
+
+  const backToDetail = () => {
+    if (appId !== null) nav.goBack(buildOpsUrl({ app: appId }));
+  };
+
+  const returnToList = () => {
+    nav.goBack("/?view=ops");
+  };
+
+  const openProject = (service: NonNullable<typeof selected>) => {
+    const navigation = useNavigationStore.getState();
+    if (navigation.projectId !== service.projectId || !navigation.sessionId) {
+      navigation.startDraft(service.projectId);
+    }
+    const composer = useComposerStore.getState();
+    if (!composer.draft.trim()) {
+      composer.setDraft(`请检查 PM2 服务 ${service.pm2Name} 的状态和日志。`);
+    }
+    navigation.focusComposer();
+    nav.goBackToWorkspace();
+  };
+
+  const list = (
+    <OpsList
+      items={items}
+      unassociated={servicesQuery.data?.unassociated ?? []}
+      loading={loading}
+      error={servicesQuery.isError}
+      hasData={hasData}
+      onRetry={() => void servicesQuery.refetch()}
+      onOpen={openService}
+      selectedId={appId}
+      isSplit={isSplit}
+      parentLabel={parentLabel}
+      onBack={backToList}
+    />
+  );
+
+  const detailState = (() => {
+    if (appId === null) return null;
+    if (selected !== undefined) {
+      return (
+        <OpsDetail
+          key={selected.targetId}
+          service={selected}
+          isSplit={isSplit && !logsMode}
+          servicesError={servicesQuery.isError}
+          notify={notify}
+          onBack={returnToList}
+          onOpenProject={openProject}
+          onOpenLogs={openLogs}
+        />
+      );
+    }
+    if (loading) {
+      return (
+        <div className="min-w-0">
+          {!isSplit || logsMode ? (
+            <CompactNavigation
+              title={logsMode ? "日志" : "应用详情"}
+              back={{
+                label: logsMode ? "详情" : "运维",
+                onClick: logsMode ? backToDetail : backToList,
+              }}
+            />
+          ) : null}
+          <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
+            正在读取服务…
+          </p>
+        </div>
+      );
+    }
+    if (servicesQuery.isError && !hasData) {
+      return (
+        <div className="min-w-0">
+          {!isSplit || logsMode ? (
+            <CompactNavigation
+              title={logsMode ? "日志" : "应用详情"}
+              back={{
+                label: logsMode ? "详情" : "运维",
+                onClick: logsMode ? backToDetail : backToList,
+              }}
+            />
+          ) : null}
+          <div role="alert">
+            <ManagementErrorBlock
+              title="服务加载失败，请重试。"
+              onRetry={() => void servicesQuery.refetch()}
+            />
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="min-w-0">
+        {!isSplit || logsMode ? (
+          <CompactNavigation
+            title={logsMode ? "日志" : "应用详情"}
+            back={{
+              label: logsMode ? "详情" : "运维",
+              onClick: logsMode ? backToDetail : backToList,
+            }}
+          />
+        ) : null}
+        <EmptyState
+          icon={<Server />}
+          title="找不到该服务"
+          description="服务不存在或已被移除。"
+          action={
+            <Button appearance="v321" variant="primary" size="sm" onClick={returnToList}>
+              返回服务列表
+            </Button>
+          }
+        />
+      </div>
+    );
+  })();
+
+  const pm2Details = servicesQuery.data?.pm2Home ? (
+    <details
+      data-testid="pm2-command"
+      className="mt-4 rounded-ds-group bg-ds-content px-4 py-3 font-ds text-[12.5px] leading-[18px] text-ds-ink-2"
+    >
+      <summary className="cursor-pointer select-none font-medium text-ds-ink">
+        本机 PM2 查询命令
+      </summary>
+      <p className="mb-0 mt-2">终端查询时使用此实例目录，与页面保持一致。</p>
+      <code className="mt-1 block select-all break-all font-ds-mono text-ds-ink">
+        {pm2QueryCommand(servicesQuery.data.pm2Home)}
+      </code>
+    </details>
+  ) : null;
+
+  return (
+    <>
+      {logsMode && appId !== null ? (
+        <div data-testid="ops-page" className={MANAGEMENT_CONTENT_CLASS}>
+          {selected ? (
+            <OpsLogs
+              service={selected}
+              follow={follow}
+              onFollowChange={setFollow}
+              notify={notify}
+              onBack={backToDetail}
+            />
+          ) : (
+            detailState
+          )}
+        </div>
+      ) : (
+        <div
+          data-testid="ops-workspace"
+          data-layout={isSplit ? "split" : "stacked"}
+          className={MANAGEMENT_CONTENT_CLASS}
+        >
+          {isSplit ? (
+            <div className="grid grid-cols-[minmax(300px,350px)_minmax(0,1fr)] items-start gap-8">
+              <div className="min-w-0">{list}</div>
+              <div className="min-w-0">
+                {appId !== null ? (
+                  detailState
+                ) : (
+                  <div className="px-1 py-2 font-ds text-ds-ink-2">
+                    <p className="m-0 text-[15px] leading-[22px] [font-weight:450]">
+                      选择一个正式应用
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : appId !== null ? (
+            detailState
+          ) : (
+            list
+          )}
+        </div>
+      )}
+      {pm2Details}
+      <Toast
+        appearance="v321"
+        message={notice?.message ?? null}
+        tone={notice?.tone ?? "info"}
+        onDismiss={() => setNotice(null)}
+      />
+    </>
+  );
+}

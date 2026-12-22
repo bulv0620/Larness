@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { useNavigationStore } from "@/stores/navigationStore";
 import {
   authBootstrapData,
@@ -13,8 +13,6 @@ import {
   sessionData,
   setFetchHandler,
 } from "@/test/appShellFixture";
-
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 
 beforeEach(() => {
   installAppShellFixture();

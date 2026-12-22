@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { useNavigationStore } from "@/stores/navigationStore";
 import {
   authBootstrapData,
@@ -16,7 +16,6 @@ import {
   setFetchHandler,
 } from "@/test/appShellFixture";
 
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 
 const catalog = {
   provider: "deepseek",

@@ -41,7 +41,6 @@ vi.mock("@/features/jobs/api", async (importOriginal) => {
   return { ...actual, getJobsSummary: mocks.getJobsSummary };
 });
 
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 vi.mock("@/features/projects/ProjectDialog", () => ({ ProjectDialog: () => null }));
 vi.mock("@/features/projects/RenameProjectDialog", () => ({ RenameProjectDialog: () => null }));
 vi.mock("@/features/chat/RenameSessionDialog", () => ({ RenameSessionDialog: () => null }));

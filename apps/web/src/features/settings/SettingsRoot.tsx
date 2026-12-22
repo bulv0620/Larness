@@ -26,7 +26,7 @@ const THEME_LABEL = {
   system: "跟随系统",
 } as const;
 
-export function SettingsRoot({ onOpenServiceOps }: { onOpenServiceOps: () => void }) {
+export function SettingsRoot() {
   const nav = useAppNavigation();
   const { theme } = useTheme();
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -154,7 +154,7 @@ export function SettingsRoot({ onOpenServiceOps }: { onOpenServiceOps: () => voi
               icon={OPS_ICON}
               tone={MANAGEMENT_SECTION_TONES["web-search"]}
               title="运维"
-              onClick={onOpenServiceOps}
+              onClick={() => nav.navigateOps({})}
             />
           </GroupedList>
         </section>

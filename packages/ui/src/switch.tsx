@@ -9,6 +9,7 @@ export interface SwitchProps {
   disabled?: boolean;
   id?: string;
   appearance?: "v321";
+  size?: "md" | "sm";
   className?: string;
 }
 
@@ -20,18 +21,21 @@ export function Switch({
   disabled = false,
   id,
   appearance = "v321",
+  size = "md",
   className,
 }: SwitchProps) {
   void appearance;
+  const compact = size === "sm";
   return (
     <button
       type="button"
       id={id}
       role="switch"
       aria-checked={checked}
-      aria-label={label === undefined ? ariaLabel : undefined}
+      aria-label={ariaLabel}
       disabled={disabled}
       data-state={checked ? "checked" : "unchecked"}
+      data-size={size}
       onClick={(event) => {
         event.stopPropagation();
         if (!disabled) onCheckedChange?.(!checked);
@@ -46,15 +50,17 @@ export function Switch({
         data-switch-track=""
         aria-hidden="true"
         className={cn(
-          "relative inline-flex h-7 w-[46px] shrink-0 items-center rounded-full transition-colors duration-[var(--ds-duration-toggle)] motion-reduce:transition-none",
+          "relative inline-flex shrink-0 items-center rounded-full transition-colors duration-[var(--ds-duration-toggle)] motion-reduce:transition-none",
+          compact ? "h-[23px] w-[38px]" : "h-7 w-[46px]",
           disabled ? "bg-ds-control" : checked ? "bg-ds-accent" : "bg-ds-interactive",
         )}
       >
         <span
           data-switch-thumb=""
           className={cn(
-            "absolute left-0.5 top-0.5 size-6 rounded-full bg-ds-content shadow-[0_1px_3px_rgba(0,0,0,0.22)] transition-transform duration-[var(--ds-duration-toggle)] motion-reduce:transition-none",
-            checked && "translate-x-[18px]",
+            "absolute rounded-full bg-ds-content shadow-[0_1px_3px_rgba(0,0,0,0.22)] transition-transform duration-[var(--ds-duration-toggle)] motion-reduce:transition-none",
+            compact ? "left-[2px] top-[2px] size-[19px]" : "left-0.5 top-0.5 size-6",
+            checked && (compact ? "translate-x-[15px]" : "translate-x-[18px]"),
           )}
         />
       </span>

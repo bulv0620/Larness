@@ -15,7 +15,6 @@ import {
   setFetchHandler,
 } from "@/test/appShellFixture";
 
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 
 function authorize() {
   setFetchHandler((path, init, url) => {

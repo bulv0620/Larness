@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { AutomationPage } from "@/features/jobs/AutomationPage";
 import { ManagementShell } from "@/features/management/ManagementShell";
-import { ServiceOpsDialog } from "@/features/serviceOps/ServiceOpsDialog";
+import { OpsPage } from "@/features/serviceOps/OpsPage";
 import { AboutPage } from "@/features/settings/account/AboutPage";
 import { LoginPage } from "@/features/settings/account/LoginPage";
 import { AppearancePage, AppearanceSheet } from "@/features/settings/appearance/AppearancePage";
@@ -23,7 +23,6 @@ function focusAppearanceRow(): void {
 
 export function ManagementPage({ route, version }: { route: AppRoute; version?: string }) {
   const nav = useAppNavigation();
-  const [serviceOpsOpen, setServiceOpsOpen] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 900px)");
 
   const section = route.view === "settings" ? route.section : null;
@@ -43,23 +42,21 @@ export function ManagementPage({ route, version }: { route: AppRoute; version?: 
   };
 
   return (
-    <>
-      <ManagementShell route={route} onOpenServiceOps={() => setServiceOpsOpen(true)}>
-        {showRoot ? <SettingsRoot onOpenServiceOps={() => setServiceOpsOpen(true)} /> : null}
-        {route.view === "settings" && section === "appearance" && !isDesktop ? (
-          <AppearanceSheet onClose={closeAppearance} />
-        ) : null}
-        {route.view === "settings" && section === "appearance" && isDesktop ? (
-          <AppearancePage />
-        ) : null}
-        {route.view === "settings" && section === "login" ? <LoginPage /> : null}
-        {route.view === "settings" && section === "about" ? <AboutPage version={version} /> : null}
-        {route.view === "settings" && section === "models" ? <ModelsPage /> : null}
-        {route.view === "settings" && section === "web-search" ? <WebSearchPage /> : null}
-        {route.view === "settings" && section === "memory" ? <MemoryPage /> : null}
-        {route.view === "automation" ? <AutomationPage /> : null}
-      </ManagementShell>
-      <ServiceOpsDialog open={serviceOpsOpen} onOpenChange={setServiceOpsOpen} />
-    </>
+    <ManagementShell route={route}>
+      {showRoot ? <SettingsRoot /> : null}
+      {route.view === "settings" && section === "appearance" && !isDesktop ? (
+        <AppearanceSheet onClose={closeAppearance} />
+      ) : null}
+      {route.view === "settings" && section === "appearance" && isDesktop ? (
+        <AppearancePage />
+      ) : null}
+      {route.view === "settings" && section === "login" ? <LoginPage /> : null}
+      {route.view === "settings" && section === "about" ? <AboutPage version={version} /> : null}
+      {route.view === "settings" && section === "models" ? <ModelsPage /> : null}
+      {route.view === "settings" && section === "web-search" ? <WebSearchPage /> : null}
+      {route.view === "settings" && section === "memory" ? <MemoryPage /> : null}
+      {route.view === "automation" ? <AutomationPage /> : null}
+      {route.view === "ops" ? <OpsPage /> : null}
+    </ManagementShell>
   );
 }

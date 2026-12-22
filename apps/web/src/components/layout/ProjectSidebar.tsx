@@ -32,7 +32,6 @@ import { getJobsSummary, jobsSummaryKey } from "@/features/jobs/api";
 import { listProcesses, processesKey } from "@/features/processes/api";
 import { ProjectDialog } from "@/features/projects/ProjectDialog";
 import { RenameProjectDialog } from "@/features/projects/RenameProjectDialog";
-import { ServiceOpsDialog } from "@/features/serviceOps/ServiceOpsDialog";
 import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { relativeTime } from "@/lib/format";
@@ -122,7 +121,6 @@ export function ProjectSidebar({
   const [expandedSessionPages, setExpandedSessionPages] = useState<Record<string, number>>({});
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const nav = useAppNavigation();
-  const [serviceOpsOpen, setServiceOpsOpen] = useState(false);
   const [jobsSeenFailures, setJobsSeenFailures] = useState(0);
   const jobsSummary = useQuery({
     queryKey: jobsSummaryKey,
@@ -265,6 +263,16 @@ export function ProjectSidebar({
     }
     setMobileSidebar(false);
     nav.navigateAutomation({});
+  };
+
+  const navigateToOps = (): void => {
+    if (mobile) {
+      closeMobileForNavigation("replace");
+      nav.navigateOps({}, { mode: "replace" });
+      return;
+    }
+    setMobileSidebar(false);
+    nav.navigateOps({});
   };
 
   const handleLogout = (): void => {
@@ -572,7 +580,7 @@ export function ProjectSidebar({
               type="button"
               aria-label="运维"
               title="运维"
-              onClick={() => setServiceOpsOpen(true)}
+              onClick={navigateToOps}
               className="ws321-rail-btn"
             >
               <Server size={18} />
@@ -688,12 +696,7 @@ export function ProjectSidebar({
                 </span>
               ) : null}
             </button>
-            <button
-              type="button"
-              onClick={() => setServiceOpsOpen(true)}
-              aria-label="运维"
-              className="ws321-row"
-            >
+            <button type="button" onClick={navigateToOps} aria-label="运维" className="ws321-row">
               <Server size={18} aria-hidden="true" />
               <span>运维</span>
             </button>
@@ -1146,7 +1149,6 @@ export function ProjectSidebar({
       />
 
       <ProjectDialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen} />
-      <ServiceOpsDialog open={serviceOpsOpen} onOpenChange={setServiceOpsOpen} />
     </aside>
   );
 }

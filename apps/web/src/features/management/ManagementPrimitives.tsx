@@ -132,12 +132,14 @@ export function ManagementAddButton({ label, onClick }: { label: string; onClick
 }
 
 export function ManagementLogSurface({
+  id,
   label,
   children,
   full = false,
   className,
   tabIndex,
 }: {
+  id?: string;
   label: string;
   children: ReactNode;
   full?: boolean;
@@ -146,6 +148,7 @@ export function ManagementLogSurface({
 }) {
   return (
     <section
+      id={id}
       aria-label={label}
       tabIndex={tabIndex}
       className={cn(

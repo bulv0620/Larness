@@ -11,7 +11,7 @@
 | AOP-1 | 功能审计、规格、计划、任务与视觉验收方案 | 156 done | `done` |
 | AOP-2 | 路由解析、URL 构建、父级回退与导航历史扩展 | AOP-1 | `done` |
 | AOP-3 | 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换 | AOP-2 | `done` |
-| AOP-4 | 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换 | AOP-3 | `todo` |
+| AOP-4 | 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换 | AOP-3 | `done` |
 | AOP-5 | 旧入口/弹窗/测试清理、连续性与权限回归 | AOP-4 | `todo` |
 | AOP-6 | 真实业务 E2E、隔离夹具与 E2E 更新 | AOP-5 | `todo` |
 | AOP-7 | 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正 | AOP-6 | `todo` |
@@ -57,7 +57,7 @@
 
 ### AOP-4 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22）
 - 依赖：AOP-3
 - 目标：按 V3.2.1 实现运维列表/详情/主从、真实字段/状态/告警、部署历史、控制确认/失败/禁用、项目会话入口、未关联/PM2 命令与独立日志页（跟随/暂停/回到最新/截断/错误重试）；接通管理路由与入口；删除 `ServiceOpsDialog` 并等价迁移测试/清理 mock。
 - 交付物：`features/serviceOps/{OpsPage,OpsList,OpsDetail,OpsLogs,opsHelpers}.tsx/ts`、管理/入口接线、测试；删除 `ServiceOpsDialog.tsx`/`ServiceOpsDialog.test.tsx`；保留 `api.test.ts`。
@@ -65,6 +65,8 @@
 - 失败路径：列表/日志/部署/控制失败不假成功、不显示旧服务数据；命名空间不一致/PM2_MISSING 不掩盖；不新增控制命令。
 - 回滚：前端单提交 revert 恢复旧 ServiceOpsDialog/入口；不清理用户数据。
 - 提交边界：`feat(web): migrate service ops to management pages (AOP-4)`。
+
+**AOP-4 执行记录（2026-12-22）**：先写 `OpsPage.test.tsx`（15 项）再实现；新增 `features/serviceOps/{OpsPage,OpsList,OpsDetail,OpsLogs,opsHelpers}`：真实服务列表/主从布局/加载错误空与重试/未关联服务/安全转义 PM2 查询命令；详情真实字段（项目、PM2 名、版本、来源、命名空间、PID、健康检查、最近观察，不显示 DTO 不存在的端口/运行时长/重启次数/内存/CPU/命令）、命名空间不一致与 PM2_MISSING 等稳定告警、部署历史（加载/错误重试/空）、受控日志预览（错误重试/截断/空）、人工控制（start 直接 mutation；stop/restart `ConfirmDialog` 核对名称/项目/PM2 名、取消不发请求、`expectedPm2Name`/`confirmed:true`/随机 `requestKey`/CSRF、pending/禁用、失败 Toast 与刷新）、项目会话入口与草稿保护、独立日志页（`?view=ops&app=...&mode=logs`、跟随/暂停/自动滚底/回到最新/截断/错误重试、返回详情保持选中与跟随状态、切换 app 重置跟随）。`Switch` 仅新增可选 `size="sm"`（38×23 日志跟随）并保留默认 46×28；`ManagementPage`/`ManagementShell`/`ManagementSidebar`/`SettingsRoot`/`ProjectSidebar` 运维入口切换到新路由，删除 `ServiceOpsDialog`/独占测试并清理全部旧 mock。验证：`OpsPage.test` 15/15、相关 15 文件 136 项通过、typecheck/biome 通过。未改服务端/契约/依赖/冻结原型；E2E 旧弹窗步骤在 AOP-6 更新。
 
 ### AOP-5 旧入口/弹窗/测试清理、连续性与权限回归
 
