@@ -16,6 +16,16 @@ interface ProjectFixture {
   root: string;
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
 async function createProject(page: Page, name: string): Promise<ProjectFixture> {
   const root = mkdtempSync(path.join(tmpdir(), "larness-corr-"));
   writeFileSync(path.join(root, "note.txt"), "seed\n");
@@ -2329,6 +2339,184 @@ test("S4 calibration lock survives same-sequence socket replacement after failed
     await expect(banner).toHaveCount(0, { timeout: 15_000 });
     await expect(submit).toBeEnabled();
     expect(approvalPosts).toBe(1);
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S4 delayed approval 409 after switching to a new draft does not lock or fetch the draft", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "延迟审批隔离工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "延迟审批隔离工作区");
+    await page.getByRole("button", { name: /审批策略：/ }).click();
+    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
+    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await page.getByLabel("对话输入").fill("approve");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const approval = page.getByRole("region", { name: "待处理审批" });
+    await expect(approval).toBeVisible({ timeout: 20_000 });
+    const session = await latestSession(page, fixture.id);
+    if (!session) throw new Error("session missing");
+
+    let dropEvents = false;
+    await page.routeWebSocket("**/ws", (socket) => {
+      const server = socket.connectToServer();
+      server.onMessage((message) => {
+        if (dropEvents && String(message).includes('"kind":"event"')) return;
+        socket.send(message);
+      });
+    });
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(approval).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+    dropEvents = true;
+    const second = await page.context().newPage();
+    try {
+      await second.setViewportSize({ width: 1280, height: 800 });
+      await second.addInitScript(
+        (nav) => localStorage.setItem("larness.nav.v1", JSON.stringify({ state: nav, version: 1 })),
+        { projectId: fixture.id, sessionId: session.id },
+      );
+      await second.goto("/");
+      const secondApproval = second.getByRole("region", { name: "待处理审批" });
+      await expect(secondApproval).toBeVisible({ timeout: 20_000 });
+      await secondApproval.getByRole("button", { name: "拒绝", exact: true }).click();
+      await expect(second.getByText("审批已拒绝，note.txt 未修改。", { exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
+    } finally {
+      await second.close();
+    }
+    expect(readFileSync(path.join(fixture.root, "note.txt"), "utf8")).toBe("seed\n");
+    await expect(approval).toBeVisible();
+
+    const gotStatus = deferred<number>();
+    const release = deferred<void>();
+    await page.route("**/api/approvals/**", async (route) => {
+      const response = await route.fetch();
+      gotStatus.resolve(response.status());
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    const draftEventRequests: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/sessions/draft_") && request.url().includes("/events?")) {
+        draftEventRequests.push(request.url());
+      }
+    });
+    await approval.getByRole("button", { name: "批准执行" }).click();
+    expect(await gotStatus.promise).toBe(409);
+
+    await newDraftInProject(page, "延迟审批隔离工作区");
+    const input = page.getByLabel("对话输入");
+    await input.fill("新的草稿");
+    release.resolve();
+    await expect.poll(() => draftEventRequests, { timeout: 2_000 }).toEqual([]);
+    await page.waitForTimeout(2_000);
+    expect(draftEventRequests).toEqual([]);
+    await expect(input).toHaveValue("新的草稿");
+    await expect(page.getByTestId("composer-dock")).toHaveAttribute("data-placement", "center");
+    await expect(page.getByTestId("reconnect-banner")).toHaveCount(0);
+    await expect(page.getByTestId("timeline-error")).toHaveCount(0);
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S4 delayed question 409 after switching to a new draft does not lock or fetch the draft", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "延迟问答隔离工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "延迟问答隔离工作区");
+    await page.getByLabel("对话输入").fill("question");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const question = page.getByRole("region", { name: "需要你的选择" });
+    await expect(question).toBeVisible({ timeout: 20_000 });
+    const session = await latestSession(page, fixture.id);
+    if (!session) throw new Error("session missing");
+
+    let dropEvents = false;
+    await page.routeWebSocket("**/ws", (socket) => {
+      const server = socket.connectToServer();
+      server.onMessage((message) => {
+        if (dropEvents && String(message).includes('"kind":"event"')) return;
+        socket.send(message);
+      });
+    });
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(question).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+    dropEvents = true;
+    const second = await page.context().newPage();
+    try {
+      await second.setViewportSize({ width: 1280, height: 800 });
+      await second.addInitScript(
+        (nav) => localStorage.setItem("larness.nav.v1", JSON.stringify({ state: nav, version: 1 })),
+        { projectId: fixture.id, sessionId: session.id },
+      );
+      await second.goto("/");
+      const secondQuestion = second.getByRole("region", { name: "需要你的选择" });
+      await expect(secondQuestion).toBeVisible({ timeout: 20_000 });
+      await secondQuestion.getByRole("button", { name: /pnpm/ }).click();
+      await secondQuestion.getByRole("button", { name: "提交" }).click();
+      await expect(second.getByText("已按选择继续。", { exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
+    } finally {
+      await second.close();
+    }
+    await expect(question).toBeVisible();
+
+    const gotStatus = deferred<number>();
+    const release = deferred<void>();
+    await page.route("**/api/input-requests/**", async (route) => {
+      const response = await route.fetch();
+      gotStatus.resolve(response.status());
+      await release.promise;
+      await route.fulfill({ response });
+    });
+    const draftEventRequests: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/sessions/draft_") && request.url().includes("/events?")) {
+        draftEventRequests.push(request.url());
+      }
+    });
+    await question.getByRole("button", { name: /^npm/ }).click();
+    await question.getByRole("button", { name: "提交" }).click();
+    expect(await gotStatus.promise).toBe(409);
+
+    await newDraftInProject(page, "延迟问答隔离工作区");
+    const input = page.getByLabel("对话输入");
+    await input.fill("新的草稿");
+    release.resolve();
+    await expect.poll(() => draftEventRequests, { timeout: 2_000 }).toEqual([]);
+    await page.waitForTimeout(2_000);
+    expect(draftEventRequests).toEqual([]);
+    await expect(input).toHaveValue("新的草稿");
+    await expect(page.getByTestId("composer-dock")).toHaveAttribute("data-placement", "center");
+    await expect(page.getByTestId("reconnect-banner")).toHaveCount(0);
+    await expect(page.getByTestId("timeline-error")).toHaveCount(0);
   } finally {
     if (fixture) rmSync(fixture.root, { recursive: true, force: true });
   }

@@ -94,7 +94,10 @@ function setConnectionFor(sessionId: string, connection: TimelineConnection): vo
  * on an already-running backfill: lock the session immediately and require a
  * fresh authoritative HTTP pass that starts after this request.
  */
-function lockForAuthoritativeSync(sessionId: string): void {
+function lockForAuthoritativeSync(sessionId: string, expectedLoadToken: number): void {
+  if (loadToken !== expectedLoadToken) return;
+  const current = useTimelineStore.getState();
+  if (current.sessionId !== sessionId) return;
   requiredSyncGeneration += 1;
   useTimelineStore.setState((state) =>
     state.sessionId === sessionId && state.connection === "connected"
@@ -767,8 +770,9 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
 
   syncEvents: async () => {
     const sessionId = get().sessionId;
-    if (!sessionId || USE_MOCKS) return;
+    if (!sessionId || sessionId.startsWith("draft_") || USE_MOCKS) return;
     const epoch = connectionEpoch;
+    const loadGeneration = loadToken;
     if (
       activeSync !== null &&
       activeSync.sessionId === sessionId &&
@@ -783,7 +787,10 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     const token = ++nextSyncToken;
     activeSync = { token, sessionId, epoch };
     const stillCurrent = (): boolean =>
-      activeSync?.token === token && get().sessionId === sessionId && connectionEpoch === epoch;
+      activeSync?.token === token &&
+      get().sessionId === sessionId &&
+      connectionEpoch === epoch &&
+      loadToken === loadGeneration;
     clearSyncRetry();
 
     try {
@@ -823,7 +830,12 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
         const delayMs = 500 * syncRetryAttempts;
         syncRetryTimer = window.setTimeout(() => {
           syncRetryTimer = null;
-          if (get().sessionId === sessionId && connectionEpoch === epoch && activeSync === null) {
+          if (
+            get().sessionId === sessionId &&
+            connectionEpoch === epoch &&
+            loadToken === loadGeneration &&
+            activeSync === null
+          ) {
             void get().syncEvents();
           }
         }, delayMs);
@@ -846,7 +858,11 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
           // The queued call may target a session that replaced the one this pass
           // was reading; start a fresh pass for the current session.
           syncQueued = false;
-          if (get().sessionId === sessionId && connectionEpoch === epoch) {
+          if (
+            get().sessionId === sessionId &&
+            connectionEpoch === epoch &&
+            loadToken === loadGeneration
+          ) {
             void get().syncEvents();
           }
         }
@@ -1128,6 +1144,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     }
 
     const sessionId = get().sessionId;
+    const loadGeneration = loadToken;
     if (USE_MOCKS) {
       await gateway.resolveApproval(approvalId, decision);
       if (get().sessionId !== sessionId) return;
@@ -1158,13 +1175,15 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     try {
       await decideApproval(approvalId, decision);
     } catch (error) {
-      lockForAuthoritativeSync(sessionId);
-      await get()
-        .syncEvents()
-        .catch(() => undefined);
+      if (loadToken === loadGeneration && get().sessionId === sessionId) {
+        lockForAuthoritativeSync(sessionId, loadGeneration);
+        await get()
+          .syncEvents()
+          .catch(() => undefined);
+      }
       throw error;
     }
-    if (get().sessionId !== sessionId) return;
+    if (get().sessionId !== sessionId || loadToken !== loadGeneration) return;
     update(status);
     await get().syncEvents();
   },
@@ -1193,6 +1212,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     }
 
     const sessionId = get().sessionId;
+    const loadGeneration = loadToken;
 
     if (USE_MOCKS) {
       update(action === "answer" ? "answered" : "cancelled");
@@ -1203,14 +1223,18 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       await answerInputRequest(inputRequestId, action, answers);
     } catch (error) {
       // Another client may have answered first: refresh so the 409 is explained
-      // by the effective answer instead of a stale pending card.
-      lockForAuthoritativeSync(sessionId);
-      await get()
-        .syncEvents()
-        .catch(() => undefined);
+      // by the effective answer instead of a stale pending card. Only the same
+      // loaded session may be locked or backfilled; a late response after a
+      // session/draft switch or auth cleanup must have no effect.
+      if (loadToken === loadGeneration && get().sessionId === sessionId) {
+        lockForAuthoritativeSync(sessionId, loadGeneration);
+        await get()
+          .syncEvents()
+          .catch(() => undefined);
+      }
       throw error;
     }
-    if (get().sessionId !== sessionId) return;
+    if (get().sessionId !== sessionId || loadToken !== loadGeneration) return;
     update(action === "answer" ? "answered" : "cancelled");
     await get().syncEvents();
   },
