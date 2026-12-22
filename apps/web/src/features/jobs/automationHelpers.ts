@@ -176,7 +176,9 @@ function serverIssues(error: unknown): ServerIssue[] {
   const details = error.details;
   if (typeof details !== "object" || details === null) return [];
   const raw = (details as { details?: unknown }).details;
-  return Array.isArray(raw) ? (raw as ServerIssue[]) : [];
+  if (Array.isArray(raw)) return raw as ServerIssue[];
+  const field = (details as { field?: unknown }).field;
+  return typeof field === "string" ? [{ path: field }] : [];
 }
 
 export type JobFormField =

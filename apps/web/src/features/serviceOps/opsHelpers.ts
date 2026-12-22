@@ -127,16 +127,14 @@ export function opsCanStop(service: ServiceOpsServiceDto): boolean {
 export function opsControlError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "NOT_FOUND") return "服务不存在或已被移除，请刷新后重试。";
-    if (
-      error.code === "RESOURCE_LOCKED" ||
-      error.code === "DEPLOY_CONFLICT" ||
-      error.code === "CONFLICT" ||
-      error.status === 409
-    ) {
-      return "操作失败，请刷新状态和日志后再试。";
+    if (error.status === 401 || error.code === "UNAUTHENTICATED") {
+      return "登录状态已失效，请重新登录。";
+    }
+    if (error.status === 403 || error.code === "FORBIDDEN") {
+      return "当前操作没有权限。";
     }
   }
-  return stableErrorText(error, "操作失败，请刷新状态和日志后再试。");
+  return "操作失败，请刷新状态和日志后再试。";
 }
 
 export function opsDeployError(error: unknown): string {

@@ -187,11 +187,13 @@ test("phase 3 mobile drawer keeps drafts across settings, opens ops and unmounts
 
     await page.getByRole("button", { name: "打开导航" }).click();
     await page.getByRole("dialog", { name: "导航" }).getByRole("button", { name: "运维" }).click();
-    const ops = page.getByTestId("service-ops-dialog");
-    await expect(ops).toBeVisible();
-    await expect(ops.getByRole("heading", { name: "服务运维", exact: true })).toBeVisible();
-    await ops.getByRole("button", { name: "关闭服务运维" }).click();
-    await expect(ops).toBeHidden();
+    await expect(page).toHaveURL(/\/\?view=ops$/);
+    await expect(page.getByTestId("manage-shell")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "运维", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "工作空间", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await expect(page.getByTestId("manage-shell")).toHaveCount(0);
     await expect(input).toHaveValue("移动端未发送草稿");
 
     await page.evaluate(async () => {

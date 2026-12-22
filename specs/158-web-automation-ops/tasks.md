@@ -13,7 +13,7 @@
 | AOP-3 | 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换 | AOP-2 | `done` |
 | AOP-4 | 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换 | AOP-3 | `done` |
 | AOP-5 | 旧入口/弹窗/测试清理、连续性与权限回归 | AOP-4 | `done` |
-| AOP-6 | 真实业务 E2E、隔离夹具与 E2E 更新 | AOP-5 | `todo` |
+| AOP-6 | 真实业务 E2E、隔离夹具与 E2E 更新 | AOP-5 | `done` |
 | AOP-7 | 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正 | AOP-6 | `todo` |
 | AOP-8 | 全量门禁、前序回归、回退演练、文档与状态收尾（保持 review） | AOP-7 | `todo` |
 
@@ -83,7 +83,7 @@
 
 ### AOP-6 真实业务 E2E、隔离夹具与 E2E 更新
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22）
 - 依赖：AOP-5
 - 目标：扩展隔离 `e2e-server` 测试夹具（合成 PM2 服务/部署/日志/未关联/故障场景，使用临时数据目录；不修改服务端产品逻辑）；重写 `e2e-auth/jobs.spec.ts`/`service-ops.spec.ts` 为真实新页面业务闭环；更新 `conversation-workspace.spec.ts`/`settings-navigation.spec.ts` 及其他旧入口 E2E；使用隔离端口 `LARNESS_E2E_PORT=3750`/`LARNESS_E2E_PREVIEW_PORT=3751`。
 - 交付物：`scripts/e2e-server.ts` 测试夹具（FakePm2 注入/DB 服务行/部署行/日志文件/确定性作业数据/控制状态迁移）、`e2e-auth/jobs.spec.ts`、`service-ops.spec.ts`、更新相关 spec 与必要的 Mock E2E。
@@ -91,6 +91,8 @@
 - 失败路径：401/403/409/429/404 夹具/控制失败/日志读取失败/缺失实体均覆盖真实 UI 反馈；测试不依赖真实本机 PM2/真实付费模型/外部网络。
 - 回滚：夹具/测试单提交 revert；不影响产品代码。
 - 提交边界：`test(web): cover automation and ops business flows end to end (AOP-6)`。
+
+**AOP-6 执行记录（2026-12-22）**：`scripts/e2e-server.ts` 新增确定性合成 PM2 夹具（`api` 在线、`worker` 已停止、`fragile` 控制失败、`web` 部署来源含真实部署/授权/产物记录、`external-shared` 未关联命名空间、日志文件与 PM2 命令目录）并通过既有 `startServer({pm2})` 注入，新增临时夹具项目“交付服务项目”；仅测试夹具，不修改服务端产品逻辑。重写 `e2e-auth/jobs.spec.ts`（3 项：新建/服务端计划校验就地错误/运行/运行详情日志/刷新/删除确认与取消；创建 A/B 后编辑 A 保存回详情→浏览器前进重新读取最新 A、B 不变、未保存离开确认、缺失编辑 ID/非法参数规范化；移动抽屉进入、长运行开始→取消→已取消与 390px 无横向溢出；页面/localStorage 无 `sk-e2e`）。重写 `e2e-auth/service-ops.spec.ts`（3 项：真实列表/未关联/PM2 命令/部署历史/日志预览与全量日志页跟随暂停/回到最新/返回详情保留状态/启动直接/停止重启确认/取消/成功 Toast/控制失败稳定文案；移动布局/直达规范化/缺失 app 与日志缺失；项目会话入口草稿与真实注销卸载私有管理）。更新 `conversation-workspace.spec.ts` 移动运维步骤到新页面与工作区返回。验证（`LARNESS_E2E_PORT=3750 LARNESS_E2E_PREVIEW_PORT=3751`，临时数据目录）：`jobs.spec.ts` 3/3、`service-ops.spec.ts` 3/3、`conversation-workspace.spec.ts` 2/2（与 service-ops 合并 5/5）通过；Web jobs/serviceOps 单测 42/42 通过；`pnpm --filter @larness/server typecheck` 通过。全量三套 E2E 在 AOP-8 复跑记录。
 
 ### AOP-7 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正
 

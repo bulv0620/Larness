@@ -1587,6 +1587,6 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | AOP-3 | [自动化完整页面与入口切换](158-web-automation-ops/tasks.md#aop-3-自动化完整页面列表详情运行历史表单草稿动作与入口切换) | AOP-2 | `done` |
 | AOP-4 | [运维完整页面与入口切换](158-web-automation-ops/tasks.md#aop-4-运维完整页面列表详情部署历史控制日志页与入口切换) | AOP-3 | `done` |
 | AOP-5 | [旧入口/弹窗/测试清理、连续性与权限回归](158-web-automation-ops/tasks.md#aop-5-旧入口弹窗测试清理连续性与权限回归) | AOP-4 | `done` |
-| AOP-6 | [真实业务 E2E、隔离夹具与 E2E 更新](158-web-automation-ops/tasks.md#aop-6-真实业务-e2e隔离夹具与-e2e-更新) | AOP-5 | `todo` |
+| AOP-6 | [真实业务 E2E、隔离夹具与 E2E 更新](158-web-automation-ops/tasks.md#aop-6-真实业务-e2e隔离夹具与-e2e-更新) | AOP-5 | `done` |
 | AOP-7 | [视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正](158-web-automation-ops/tasks.md#aop-7-视觉验收脚本production-build-矩阵原型对照与-review-自检修正) | AOP-6 | `todo` |
 | AOP-8 | [全量门禁、前序回归、回退演练、文档与状态收尾](158-web-automation-ops/tasks.md#aop-8-全量门禁前序回归回退演练文档与状态收尾保持-review) | AOP-7 | `todo` |

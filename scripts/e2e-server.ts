@@ -9,6 +9,7 @@ import type { ProviderResolver } from "../apps/server/src/modules/agent/turnRunn
 import { refreshModelCatalog } from "../apps/server/src/modules/models/catalog.js";
 import { createCredential } from "../apps/server/src/modules/models/service.js";
 import { getProjectById } from "../apps/server/src/modules/projects/repository.js";
+import { createProject } from "../apps/server/src/modules/projects/service.js";
 import { WebSearchService } from "../apps/server/src/modules/web-search/service.js";
 import { RateLimiter } from "../apps/server/src/security/rate-limit.js";
 import { SecretStore } from "../apps/server/src/security/secretStore.js";
@@ -550,8 +551,274 @@ class E2eRateLimiter extends RateLimiter {
   }
 }
 
+interface FakePm2Process {
+  id: number;
+  status: string;
+  name: string;
+  namespace: string;
+  entry: string;
+  cwd: string;
+  args: string[];
+  log: string;
+  interpreter: string;
+  pid?: number;
+}
+
+const fakePm2Apps = new Map<string, FakePm2Process>();
+let fakePm2NextPid = 6000;
+
+/** Deterministic PM2 fixture for service-ops UI/E2E verification (no real daemon). */
+const fakePm2 = {
+  async list(): Promise<FakePm2Process[]> {
+    return [...fakePm2Apps.values()].map((app) => ({ ...app }));
+  },
+  async find(name: string): Promise<FakePm2Process | "missing" | "unknown"> {
+    const app = fakePm2Apps.get(name);
+    return app ? { ...app } : "missing";
+  },
+  async start(_configPath: string, name: string): Promise<boolean> {
+    const app = fakePm2Apps.get(name);
+    if (!app) return false;
+    app.status = "online";
+    app.pid = ++fakePm2NextPid;
+    return true;
+  },
+  async stop(name: string): Promise<boolean> {
+    const app = fakePm2Apps.get(name);
+    if (!app) return false;
+    if (name.endsWith(":fragile")) return false;
+    app.status = "stopped";
+    app.pid = undefined;
+    return true;
+  },
+  async restart(name: string): Promise<boolean> {
+    const app = fakePm2Apps.get(name);
+    if (!app) return false;
+    if (name.endsWith(":fragile")) return false;
+    app.status = "online";
+    app.pid = ++fakePm2NextPid;
+    return true;
+  },
+  async logPath(): Promise<string | null> {
+    return null;
+  },
+  async close(): Promise<void> {},
+};
+
+let opsProjectDir: string | null = null;
+
+async function seedOpsFixture(runningServer: {
+  db: Parameters<typeof createProject>[0]["db"];
+  dataDir: string;
+  sqlite: { prepare(sql: string): { run(...args: unknown[]): unknown } };
+}): Promise<void> {
+  opsProjectDir = mkdtempSync(path.join(tmpdir(), "larness-e2e-ops-"));
+  const opsProject = await createProject(
+    { db: runningServer.db, dataDir: runningServer.dataDir },
+    { name: "交付服务项目", rootPath: opsProjectDir },
+  );
+  const logsDir = path.join(runningServer.dataDir, "logs");
+  const deployLogsDir = path.join(logsDir, "deploy");
+  mkdirSync(deployLogsDir, { recursive: true, mode: 0o700 });
+  const apiLog = path.join(logsDir, "ops-api.log");
+  const workerLog = path.join(logsDir, "ops-worker.log");
+  const fragileLog = path.join(logsDir, "ops-fragile.log");
+  writeFileSync(apiLog, "api listening on 127.0.0.1:4100\napi ready\n", { mode: 0o600 });
+  writeFileSync(workerLog, "worker stopped log\n", { mode: 0o600 });
+  writeFileSync(fragileLog, "fragile service log\n", { mode: 0o600 });
+
+  const base = {
+    namespace: "larness",
+    cwd: opsProjectDir,
+    args: [],
+    interpreter: process.execPath,
+  };
+  fakePm2Apps.set(`larness:${opsProject.id}:api`, {
+    ...base,
+    id: 1,
+    status: "online",
+    name: `larness:${opsProject.id}:api`,
+    entry: "/fixture/api.mjs",
+    log: apiLog,
+    pid: 4321,
+  });
+  fakePm2Apps.set(`larness:${opsProject.id}:worker`, {
+    ...base,
+    id: 2,
+    status: "stopped",
+    name: `larness:${opsProject.id}:worker`,
+    entry: "/fixture/worker.mjs",
+    log: workerLog,
+  });
+  fakePm2Apps.set(`larness:${opsProject.id}:fragile`, {
+    ...base,
+    id: 3,
+    status: "online",
+    name: `larness:${opsProject.id}:fragile`,
+    entry: "/fixture/fragile.mjs",
+    log: fragileLog,
+    pid: 4400,
+  });
+  fakePm2Apps.set("external-shared", {
+    ...base,
+    id: 4,
+    status: "online",
+    namespace: "external",
+    name: "external-shared",
+    entry: "/fixture/external.mjs",
+    cwd: opsProjectDir,
+    log: apiLog,
+    pid: 4500,
+  });
+
+  const now = Date.now();
+  const hex = (char: string) => char.repeat(64);
+  const targetId = `tgt_${randomUUID()}`;
+  const buildId = `bld_${randomUUID()}`;
+  const artifactId = `art_${randomUUID()}`;
+  const planId = `plan_${randomUUID()}`;
+  const authorizationId = `dauth_${randomUUID()}`;
+  const deploymentId = `dep_${randomUUID()}`;
+  const pm2Name = `larness-${targetId}`;
+  const deployLog = path.join(deployLogsDir, `${targetId}.log`);
+  writeFileSync(deployLog, "deployment started\ndeployment healthy\n", { mode: 0o600 });
+  fakePm2Apps.set(pm2Name, {
+    ...base,
+    id: 5,
+    status: "online",
+    name: pm2Name,
+    entry: "/fixture/web.mjs",
+    log: deployLog,
+    pid: 5555,
+  });
+
+  const sqlite = runningServer.sqlite;
+  sqlite
+    .prepare(
+      "INSERT INTO deployment_targets (id, project_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
+    )
+    .run(targetId, opsProject.id, "web", now - 200_000, now - 100_000);
+  sqlite
+    .prepare(
+      "INSERT INTO deployment_builds (id, target_id, project_id, request_key, requested_by, status, spec_json, spec_hash, log_ref, started_at, ended_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(
+      buildId,
+      targetId,
+      opsProject.id,
+      `fixture-build-${buildId}`,
+      "fixture",
+      "SUCCEEDED",
+      "{}",
+      hex("b"),
+      `logs/deploy/${buildId}.log`,
+      now - 200_000,
+      now - 180_000,
+      now - 200_000,
+    );
+  sqlite
+    .prepare(
+      "INSERT INTO deployment_artifacts (id, build_id, target_id, project_id, version, artifact_hash, artifact_path, size_bytes, file_count, spec_json, spec_hash, source_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(
+      artifactId,
+      buildId,
+      targetId,
+      opsProject.id,
+      "2.1.0",
+      hex("a"),
+      `bundle/${artifactId}`,
+      128,
+      2,
+      "{}",
+      hex("c"),
+      "{}",
+      now - 180_000,
+    );
+  sqlite
+    .prepare(
+      "UPDATE deployment_targets SET current_artifact_id = ?, current_version = ? WHERE id = ?",
+    )
+    .run(artifactId, "2.1.0", targetId);
+  sqlite
+    .prepare(
+      "INSERT INTO deployment_plans (id, target_id, project_id, artifact_id, version, plan_json, plan_hash, status, expires_at, request_key, requested_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(
+      planId,
+      targetId,
+      opsProject.id,
+      artifactId,
+      "2.1.0",
+      "{}",
+      hex("d"),
+      "SUCCEEDED",
+      now + 600_000,
+      `fixture-plan-${planId}`,
+      "fixture",
+      now - 190_000,
+    );
+  sqlite
+    .prepare(
+      "INSERT INTO deployment_authorizations (id, plan_id, target_id, project_id, action, actor_type, actor_id, policy, policy_snapshot_id, status, plan_hash, artifact_hash, scope_json, scope_hash, request_key, expires_at, created_at) VALUES (?, ?, ?, ?, 'apply', 'human', ?, 'standard', ?, 'CONSUMED', ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(
+      authorizationId,
+      planId,
+      targetId,
+      opsProject.id,
+      "fixture",
+      "psnap_fixture",
+      hex("d"),
+      hex("a"),
+      "{}",
+      hex("e"),
+      `fixture-auth-${authorizationId}`,
+      now + 600_000,
+      now - 185_000,
+    );
+  sqlite
+    .prepare(
+      "INSERT INTO service_ops_deployments (id, target_id, project_id, plan_id, authorization_id, artifact_id, version, status, plan_hash, artifact_hash, actor_type, actor_id, policy, policy_snapshot_id, started_at, ended_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'SUCCEEDED', ?, ?, 'human', ?, 'standard', ?, ?, ?, ?)",
+    )
+    .run(
+      deploymentId,
+      targetId,
+      opsProject.id,
+      planId,
+      authorizationId,
+      artifactId,
+      "2.1.0",
+      hex("d"),
+      hex("a"),
+      "fixture",
+      "psnap_fixture",
+      now - 180_000,
+      now - 160_000,
+      now - 180_000,
+    );
+  sqlite
+    .prepare(
+      "INSERT INTO service_ops_services (target_id, project_id, name, namespace, pm2_name, desired_state, observed_state, current_artifact_id, current_version, config_json, pid, last_health_at, reason_code, created_at, updated_at) VALUES (?, ?, ?, 'larness', ?, 'running', 'running', ?, ?, ?, ?, ?, NULL, ?, ?)",
+    )
+    .run(
+      targetId,
+      opsProject.id,
+      "web",
+      pm2Name,
+      artifactId,
+      "2.1.0",
+      "{}",
+      5555,
+      now - 30_000,
+      now - 200_000,
+      now - 10_000,
+    );
+}
+
 try {
   running = await startServer({
+    pm2: fakePm2 as never,
     rateLimiter: new E2eRateLimiter(),
     ...(vite === undefined ? {} : { devWeb: { generation, host: "127.0.0.1", port: vite.port } }),
     env: {
@@ -587,6 +854,7 @@ try {
 }
 
 const e2eSecretStore = await SecretStore.open(dataDir);
+await seedOpsFixture(running);
 createCredential(
   { db: running.db, secretStore: e2eSecretStore },
   { provider: "deepseek", label: "E2E Key", apiKey: "sk-e2e" },
@@ -645,6 +913,7 @@ const shutdown = async (): Promise<void> => {
       await vite?.server.close();
     } finally {
       rmSync(dataDir, { recursive: true, force: true });
+      if (opsProjectDir) rmSync(opsProjectDir, { recursive: true, force: true });
       process.exit(0);
     }
   }
