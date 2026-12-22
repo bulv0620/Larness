@@ -11,7 +11,7 @@
 | RES-1 | 功能审计、规格、计划与视觉验收方案 | 156 done | `done` |
 | RES-2 | 资源工作区外壳、布局偏好、响应式分栏与移动端全屏（Review A） | RES-1 | `done` |
 | RES-3 | 文件面板、文件树/编辑器/冲突关闭与传输（Review B） | RES-2 | `done` |
-| RES-4 | Git 工作区：更改/历史、Diff Tabs 与响应式（Review C） | RES-3 | `todo` |
+| RES-4 | Git 工作区：更改/历史、Diff Tabs 与响应式（Review C） | RES-3 | `done` |
 | RES-5 | 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D） | RES-4 | `todo` |
 | RES-6 | 服务与预览工作区：真实进程、可预览列表、隔离预览（Review E） | RES-5 | `todo` |
 | RES-7 | 旧入口清理、选择器等价迁移与真实业务 E2E（Review F） | RES-6 | `todo` |
@@ -57,7 +57,7 @@
 
 ### RES-4 Git 工作区：更改/历史、Diff Tabs 与响应式（Review C）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22 工程完成；视觉 Review C 并入 RES-8 实看）
 - 依赖：RES-3
 - 目标：实现 `ResourceGitPanel`：Git 主 Tab（非仓库隐藏/不轮询）、更改/历史分段保留挂载与 active 轮询优化、提交/暂存/取消暂存/放弃确认/分支切换与创建/刷新/推拉/错误映射；差异区域复用 git-diff Tab（同路径多版本、去重、消息/键盘/关闭）并提供宽列表+差异并排与窄/移动差异返回列表；`GitChangesPanel`/`GitChangeTree`/`GitHistoryPanel`/`GitHistoryList`/`DiffView` 视觉迁移到 ds token/触控/文案原则，保留全部业务语义与既有测试等价覆盖。
 - 交付物：`ResourceGitPanel.tsx`、Git 组件/样式/测试、Review C 记录。
@@ -65,6 +65,8 @@
 - 测试：先红后绿 `ResourceGitPanel`/Git 组件/历史/差异测试与互斥视觉断言更新；`e2e-auth/git.spec.ts` 更新并新增真实工作区 Tab/Diff 断言；定向 Web + typecheck/biome；Review C 截图。
 - 回滚：单提交 revert 恢复旧资源栏 Git 分段/浮窗 Diff；不清理 Git 输入/仓库。
 - 提交边界：`feat(web): migrate git workspace with diff tabs and responsive panes (RES-4)`。
+
+**RES-4 执行记录（2026-12-22）**：新增 `ResourceGitPanel`（Git 视图 `更改/历史` segmented tabs 保持两面板挂载与 active 轮询、桌面列表+Diff 并排、移动列表↔差异返回更改/历史、无活动 Diff 回落列表）；`ResourceWorkspace` 在激活 git-diff 窗口时切到 `gitView="diff"`；`GitChangesPanel`/`GitChangeTree`/`GitHistoryPanel`/`GitHistoryList`/`DiffView` 迁移 ds token 与 `.res321-git-*`/`.res321-diff-*` 样式，保留全部 API/锁/错误/确认/分支/历史/多版本 Diff/键盘与 aria。等价更新 `GitHistoryList.test` 历史行视觉断言并新增 ResourceGitPanel 4 项；Git/Diff/Workspace 9 文件 59 项通过；typecheck/biome 通过。
 
 ### RES-5 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D）
 

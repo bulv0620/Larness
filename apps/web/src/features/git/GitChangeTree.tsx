@@ -74,7 +74,7 @@ function FolderAction({
       aria-label={`${label}目录 ${path}`}
       title={title}
       onClick={() => onApply(paths)}
-      className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-3 opacity-0 transition-opacity hover:bg-surface group-hover/folder-row:opacity-100 group-focus-within/folder-row:opacity-100 focus:opacity-100 disabled:opacity-30 [@media(hover:none)]:opacity-100"
+      className="res321-git-tree-action group-hover/folder-row:opacity-100 group-focus-within/folder-row:opacity-100"
     >
       <Icon size={13} />
     </button>
@@ -123,7 +123,7 @@ export function GitChangeTree({
               <div key={name}>
                 <div
                   style={{ paddingLeft: 8 + depth * 12 }}
-                  className="group/folder-row flex min-h-6 min-w-0 items-center gap-1.5 rounded-md pr-5 text-[11px] text-ink-2 hover:bg-surface-2 focus-within:bg-surface-2"
+                  className="res321-git-tree-row is-folder group/folder-row"
                 >
                   <button
                     type="button"
@@ -143,7 +143,7 @@ export function GitChangeTree({
                       size={11}
                       className={`shrink-0 transition-transform motion-reduce:transition-none ${closed ? "" : "rotate-90"}`}
                     />
-                    <Folder size={13} className="shrink-0 text-warning" />
+                    <Folder size={13} className="shrink-0 text-ds-warning" />
                     <span className="truncate">{label}</span>
                   </button>
                   <FolderAction
@@ -171,16 +171,16 @@ export function GitChangeTree({
             <div
               key={change.path}
               style={{ paddingLeft: 8 + depth * 12 }}
-              className="group flex min-w-0 items-center gap-1 rounded-md pr-1 hover:bg-surface-2 focus-within:bg-surface-2"
+              className="res321-git-tree-row is-file group"
             >
               <button
                 type="button"
                 title={change.origPath ? `${change.origPath} → ${change.path}` : change.path}
                 aria-label={`查看差异 ${change.path}${change.staged ? "（已暂存）" : ""}`}
                 onClick={() => onOpen(change)}
-                className={`${rowLabelClass} py-1 text-[11px] text-ink-2`}
+                className={`${rowLabelClass} res321-git-tree-label py-1`}
               >
-                <FileCode2 size={13} className="col-start-2 text-accent" />
+                <FileCode2 size={13} className="col-start-2 text-ds-accent" />
                 <span className="truncate">{change.path.split("/").at(-1)}</span>
               </button>
               {!change.staged && change.status !== "conflicted" ? (
@@ -190,7 +190,7 @@ export function GitChangeTree({
                   aria-label={`暂存 ${change.path}`}
                   title="暂存更改"
                   onClick={() => onStage(change.path)}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-3 opacity-0 transition-opacity hover:bg-surface group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 disabled:opacity-30 [@media(hover:none)]:opacity-100"
+                  className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
                 >
                   <Plus size={13} />
                 </button>
@@ -202,7 +202,7 @@ export function GitChangeTree({
                   aria-label={`取消暂存 ${change.path}`}
                   title="取消暂存（保留工作区修改）"
                   onClick={() => onUnstage(change.path)}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-3 opacity-0 transition-opacity hover:bg-surface group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 disabled:opacity-30 [@media(hover:none)]:opacity-100"
+                  className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
                 >
                   <Minus size={13} />
                 </button>
@@ -215,14 +215,15 @@ export function GitChangeTree({
                     change.status === "untracked" ? "放弃更改（删除未跟踪文件）" : "放弃未暂存更改"
                   }
                   onClick={() => onDiscard(change)}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-3 opacity-0 transition-opacity hover:bg-danger/10 hover:text-danger group-hover:opacity-100 group-focus-within:opacity-100 focus:opacity-100 disabled:opacity-30 [@media(hover:none)]:opacity-100"
+                  className="res321-git-tree-action is-danger group-hover:opacity-100 group-focus-within:opacity-100"
                 >
                   <Undo2 size={13} />
                 </button>
               ) : null}
               <span
                 title={change.status}
-                className={`w-4 shrink-0 text-center font-mono text-[10px] ${change.status === "deleted" || change.status === "conflicted" ? "text-danger" : change.status === "untracked" || change.status === "added" ? "text-success" : "text-warning"}`}
+                data-status={change.status}
+                className={`res321-git-tree-status is-${change.status === "deleted" || change.status === "conflicted" ? "danger" : change.status === "untracked" || change.status === "added" ? "success" : "warning"}`}
               >
                 {letters[change.status] ?? change.status.slice(0, 1).toUpperCase()}
               </span>

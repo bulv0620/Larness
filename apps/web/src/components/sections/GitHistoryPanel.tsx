@@ -13,7 +13,7 @@ export function GitHistoryPanel({
 }) {
   if (USE_MOCKS) {
     return (
-      <div data-testid="git-history-panel" className="px-2 py-3">
+      <div data-testid="git-history-panel" className="res321-git-history-empty">
         <p className="text-[10.5px] leading-5 text-ink-3">示例模式不提供提交历史</p>
       </div>
     );
@@ -40,16 +40,15 @@ function RealGitHistoryPanel({ projectId, active }: { projectId: string | null; 
       },
     });
 
-  if (projectId === null)
-    return <p className="px-2 py-3 text-[10.5px] text-ink-3">暂无 Git 仓库</p>;
-  if (status.isPending) return <p className="px-2 py-3 text-[10.5px] text-ink-3">读取 Git 状态…</p>;
+  if (projectId === null) return <p className="res321-git-history-empty">暂无 Git 仓库</p>;
+  if (status.isPending) return <p className="res321-git-history-empty">读取 Git 状态…</p>;
   if (status.isError && !status.data)
-    return <p className="px-2 py-3 text-[10.5px] text-ink-3">Git 暂不可用</p>;
+    return <p className="res321-git-history-empty">Git 暂不可用</p>;
   const data = status.data;
   if (!data) return null;
 
   return (
-    <div data-testid="git-history-panel" className="h-full min-h-0 overflow-auto px-0.5">
+    <div data-testid="git-history-panel" className="res321-git-history-panel">
       <GitHistoryList
         projectId={projectId}
         head={data.head}

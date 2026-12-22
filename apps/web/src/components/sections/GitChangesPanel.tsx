@@ -202,9 +202,9 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
       void runL1({ action: "commit", message: message.trim() });
   };
   const branchText = (
-    <span className="flex min-w-0 flex-col text-left leading-tight">
-      <span className="truncate font-medium text-ink">{data.branch}</span>
-      <span className="truncate text-[9px]">{data.upstream ?? "未设置上游"}</span>
+    <span className="res321-git-branch-text">
+      <span className="res321-git-branch-name">{data.branch}</span>
+      <span className="res321-git-branch-upstream">{data.upstream ?? "未设置上游"}</span>
     </span>
   );
   const branchButton = (
@@ -215,16 +215,13 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
       title={data.upstream ?? "未设置上游"}
       onClick={() => setBranchOpen((value) => !value)}
       aria-expanded={branchOpen}
-      className="flex min-w-0 flex-1 items-center rounded-lg px-1.5 py-1 text-[10.5px] hover:bg-surface-2 disabled:opacity-40"
+      className="res321-git-branch-btn"
     >
       {branchText}
     </button>
   );
   const syncChip = (
-    <span
-      className="shrink-0 rounded-full bg-surface-2 px-1.5 py-[1px] font-mono text-[9px] tabular-nums"
-      title="传入 / 传出提交"
-    >
+    <span className="res321-git-sync-chip" title="传入 / 传出提交">
       ↓{data.behind} ↑{data.ahead}
     </span>
   );
@@ -237,7 +234,7 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
         aria-busy={pending === "pull"}
         title={data.upstream ? `从 ${data.upstream} 拉取（仅快进）` : "当前分支未设置上游"}
         onClick={() => void runRemote("pull")}
-        className="rounded-md p-1.5 hover:bg-surface-2 disabled:opacity-40"
+        className="res321-git-tool-btn"
       >
         {pending === "pull" ? (
           <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
@@ -252,7 +249,7 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
         aria-busy={pending === "push"}
         title={data.upstream ? `推送到 ${data.upstream}` : "当前分支未设置上游"}
         onClick={() => void runRemote("push")}
-        className="rounded-md p-1.5 hover:bg-surface-2 disabled:opacity-40"
+        className="res321-git-tool-btn"
       >
         {pending === "push" ? (
           <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
@@ -267,7 +264,7 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
         aria-busy={pending === "local"}
         title="刷新 Git"
         onClick={() => void run(async () => {})}
-        className="rounded-md p-1.5 hover:bg-surface-2 disabled:opacity-40"
+        className="res321-git-tool-btn"
       >
         <RefreshCw
           size={12}
@@ -277,8 +274,8 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
     </>
   );
   return (
-    <div data-testid="git-panel" className="relative flex h-full min-h-0 flex-col px-1 pb-1">
-      <div className="shrink-0 px-1 pb-2">
+    <div data-testid="git-panel" className="res321-git-changes">
+      <div className="res321-git-commit">
         <div className="relative">
           <Textarea
             aria-label="提交信息"
@@ -293,7 +290,7 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
             }}
             rows={2}
             placeholder="提交信息（⌘ / Ctrl + Enter）"
-            className="block resize-none border-line-strong bg-surface pt-2 pb-10 text-[11px]"
+            className="res321-git-commit-input"
           />
           <button
             type="button"
@@ -301,25 +298,23 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
             aria-label={`提交已暂存 (${staged.length})`}
             disabled={disabled || !message.trim() || !staged.length}
             onClick={commit}
-            className="absolute right-2 bottom-2 grid size-7 place-items-center rounded-full bg-accent text-white transition-opacity enabled:hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-40"
+            className="res321-git-commit-button"
           >
             <Check size={14} />
           </button>
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="res321-git-scroll">
         {(
           [
             { title: "已暂存", rows: staged },
             { title: "更改", rows: worktree },
           ] as const
         ).map((group) => (
-          <details key={group.title} open hidden={!group.rows.length} className="mb-1">
-            <summary className="flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[11px] font-medium text-ink-2">
+          <details key={group.title} open hidden={!group.rows.length} className="res321-git-group">
+            <summary className="res321-git-group-summary">
               <span>{group.title}</span>
-              <span className="ml-auto rounded-full bg-accent-soft px-1.5 text-[10px] text-accent">
-                {group.rows.length}
-              </span>
+              <span className="res321-git-group-count">{group.rows.length}</span>
             </summary>
             <GitChangeTree
               changes={group.rows}
@@ -348,29 +343,19 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
             />
           </details>
         ))}
-        {!changes.length ? <p className="px-2 py-3 text-[11px] text-ink-3">工作区干净</p> : null}
+        {!changes.length ? <p className="res321-git-empty">工作区干净</p> : null}
       </div>
-      <div
-        className="relative mt-1.5 flex min-h-11 w-full shrink-0 items-center rounded-xl border border-line bg-surface/90 px-2.5 py-1.5 text-[11px] text-ink-3 shadow-[var(--shadow-card)] backdrop-blur-xl"
-        role="toolbar"
-        aria-label="Git 操作"
-      >
-        <span
-          aria-hidden
-          className="grid size-5 shrink-0 place-items-center rounded-full bg-accent-soft text-accent"
-        >
+      <div className="res321-git-toolbar" role="toolbar" aria-label="Git 操作">
+        <span aria-hidden className="res321-git-toolbar-icon">
           <GitBranch size={11} />
         </span>
         {branchButton}
-        <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
+        <span aria-hidden className="res321-git-toolbar-sep" />
         {syncChip}
         {actions}
         {branchOpen ? (
-          <section
-            aria-label="分支管理"
-            className="absolute bottom-full left-0 right-0 z-10 mb-2 space-y-2 rounded-xl border border-line bg-surface p-3 shadow-lg"
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium text-ink-2">
+          <section aria-label="分支管理" className="res321-git-branch-popover">
+            <div className="res321-git-branch-title">
               分支
               <button type="button" aria-label="关闭分支管理" onClick={() => setBranchOpen(false)}>
                 <X size={12} />
@@ -402,14 +387,14 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
                 value={branchName}
                 onChange={(event) => setBranchName(event.target.value)}
                 placeholder="新分支名"
-                className="min-w-0 flex-1 py-1 text-[11px]"
+                className="res321-git-branch-input"
               />
               <button
                 type="submit"
                 aria-label="创建分支"
                 title="创建分支"
                 disabled={disabled || !branchName.trim()}
-                className="rounded border border-line px-2 disabled:opacity-40"
+                className="res321-git-branch-add"
               >
                 <Plus size={13} />
               </button>
@@ -438,9 +423,7 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
             void runL1({ action: "discard", path: discardTarget.path, confirmed: true });
         }}
       >
-        <p className="break-all rounded bg-surface-2 p-2 font-mono text-xs">
-          {discardTarget?.path}
-        </p>
+        <p className="res321-git-discard-path">{discardTarget?.path}</p>
       </ConfirmDialog>
       {discardTarget === null ? (
         <ErrorMessage
@@ -473,15 +456,13 @@ function DemoGitChangesPanel({ projectId }: { projectId: string | null }) {
   }
 
   return (
-    <div className="px-1.5">
-      <div className="mb-1 flex items-center gap-2 rounded-lg px-2 py-1.5">
+    <div className="res321-git-changes res321-git-demo">
+      <div className="res321-git-demo-head">
         <GitBranch size={13} className="text-ink-3" />
         <span className="font-mono text-[10.5px] text-ink-2">{project.branch}</span>
-        <span className="ml-auto rounded-full bg-success/10 px-1.5 py-[1px] text-[9.5px] font-medium text-success">
-          clean tree
-        </span>
+        <span className="res321-git-demo-clean">clean tree</span>
       </div>
-      <div className="mb-1 flex items-center gap-2 px-2 text-[10px] text-ink-3">
+      <div className="res321-git-demo-sub">
         <GitCommitHorizontal size={11} />
         <span>{changes.length} 个文件改动</span>
         <span className="ml-auto flex items-center gap-1 text-accent">
@@ -503,7 +484,7 @@ function DemoGitChangesPanel({ projectId }: { projectId: string | null }) {
                 source: "project",
               })
             }
-            className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors hover:bg-black/[.035] dark:hover:bg-white/[.05]"
+            className="res321-git-demo-row"
           >
             <StatusDot tone={statusTone[change.status]} />
             <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-ink-2">

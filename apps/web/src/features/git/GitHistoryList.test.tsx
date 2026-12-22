@@ -487,17 +487,15 @@ it("mirrors the sidebar hover and open treatment on commit and file rows", async
   );
   renderList();
   const row = await screen.findByRole("button", { name: /align with the sidebar/ });
-  expect(row.className).toContain("hover:bg-black/[.035]");
-  expect(row.className).toContain("rounded-md");
-  expect(row.className).not.toContain("hover:bg-surface-2");
+  expect(row).toHaveClass("res321-git-history-row");
+  expect(row).not.toHaveClass("is-open");
 
   fireEvent.click(row);
-  expect(row.className).toContain("bg-accent-soft");
-  expect(within(row).getByText("align with the sidebar").className).toContain("font-medium");
+  expect(row).toHaveClass("is-open");
+  expect(within(row).getByText("align with the sidebar")).toHaveClass("is-open");
   // The open commit no longer paints a 2px accent rail in the gutter.
   expect(row.querySelector("span.absolute")).toBeNull();
 
   const fileRow = await screen.findByRole("button", { name: /src\/a\.ts/ });
-  expect(fileRow.className).toContain("hover:bg-black/[.035]");
-  expect(fileRow.className).not.toContain("hover:bg-surface-2");
+  expect(fileRow).toHaveClass("res321-git-history-file-row");
 });

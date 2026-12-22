@@ -109,16 +109,14 @@ export function GitHistoryList({
                 type="button"
                 aria-expanded={open}
                 onClick={() => toggle(item.hash)}
-                className={`flex w-full items-stretch gap-1 rounded-md px-1.5 text-left transition-colors ${
-                  open ? "bg-accent-soft" : "hover:bg-black/[.035] dark:hover:bg-white/[.05]"
-                }`}
+                className={`res321-git-history-row ${open ? "is-open" : ""}`}
               >
                 {open ? (
                   <ChevronDown size={10} className="mt-2 shrink-0 text-ink-3" />
                 ) : (
                   <ChevronRight size={10} className="mt-2 shrink-0 text-ink-3" />
                 )}
-                <span className="min-w-0 flex-1 py-1.5">
+                <span className="res321-git-history-main">
                   {/* The graph, one chip and a merge icon frame the subject. */}
                   <span className="flex min-w-0 items-center gap-1">
                     {merge ? (
@@ -132,7 +130,7 @@ export function GitHistoryList({
                       </span>
                     ) : null}
                     <span
-                      className={`min-w-0 flex-1 truncate text-[11px] text-ink ${open ? "font-medium" : ""}`}
+                      className={`res321-git-history-subject ${open ? "is-open" : ""}`}
                       title={item.subject}
                     >
                       {item.subject}
@@ -142,9 +140,7 @@ export function GitHistoryList({
                         key={ref}
                         title={ref}
                         className={
-                          ref.startsWith("HEAD -> ")
-                            ? "max-w-[88px] shrink-0 truncate rounded bg-accent-soft px-1 text-[9px] text-accent"
-                            : "max-w-[88px] shrink-0 truncate rounded border border-line px-1 text-[9px] text-ink-3"
+                          ref.startsWith("HEAD -> ") ? "res321-git-ref is-head" : "res321-git-ref"
                         }
                       >
                         {ref}
@@ -163,10 +159,7 @@ export function GitHistoryList({
                     ) : null}
                   </span>
                   {/* Metadata is quiet: hash, author, time. Nothing here needs a badge. */}
-                  <span
-                    data-testid="commit-meta"
-                    className="flex min-w-0 items-center gap-1 text-[10.5px] text-ink-3"
-                  >
+                  <span data-testid="commit-meta" className="res321-git-history-meta">
                     <span className="shrink-0 font-mono">{item.shortHash}</span>
                     <span aria-hidden="true" className="shrink-0">
                       ·
@@ -201,12 +194,12 @@ export function GitHistoryList({
           onClick={() => void history.fetchNextPage()}
           disabled={history.isFetchingNextPage}
           aria-busy={history.isFetchingNextPage}
-          className="mt-1 w-full rounded px-2 py-1 text-[10.5px] text-ink-3 transition-colors hover:bg-black/[.035] hover:text-ink disabled:opacity-50 dark:hover:bg-white/[.05]"
+          className="res321-git-history-more"
         >
           {history.isFetchingNextPage ? "加载中…" : "加载更多"}
         </button>
       ) : (
-        <p className="px-2 py-1 text-center text-[10px] text-ink-3">没有更多</p>
+        <p className="res321-git-history-end">没有更多</p>
       )}
       {history.isError ? (
         <ErrorMessage
@@ -284,12 +277,12 @@ function CommitFiles({
                 })
               }
               style={{ paddingLeft: indent }}
-              className="flex w-full items-center gap-2 rounded-md py-0.5 pr-2 text-left transition-colors hover:bg-black/[.035] hover:text-ink disabled:hover:bg-transparent dark:hover:bg-white/[.05]"
+              className="res321-git-history-file-row"
             >
               <span className="w-8 shrink-0 text-[9px] text-ink-3">
                 {FILE_STATUS_LABEL[file.status]}
               </span>
-              <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-ink-2">
+              <span className="res321-git-history-file-path">
                 {file.origPath ? `${file.origPath} → ${file.path}` : file.path}
               </span>
             </button>
