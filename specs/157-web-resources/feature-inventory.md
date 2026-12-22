@@ -62,3 +62,17 @@
 - 阶段 4 可复用现有 API/Query/store 与全部领域逻辑，无服务端/数据/协议/依赖变更；主要工作在 Web 资源呈现、客户端布局/Tab UI 状态、样式迁移、组件拆分/复用与测试/视觉/E2E 等价迁移。
 - 主要风险：旧浮窗/旧资源栏大量测试与 E2E 互斥；隐藏时资源生命周期/终端 DOM/预览签票；移动/窄容器布局与安全区/触控；切项目作用域隔离；与并行阶段 5 共享文件（AppShell/ConversationWorkspace/ROADMAP/STATUS 等）的冲突控制。通过新独立目录/store/样式、保留逻辑层、先红后绿与等价覆盖、真实 E2E/视觉矩阵/回退演练控制。
 - 阶段 5 模块（自动化/运维页面、JobsDialog、ServiceOpsDialog、features/jobs、features/serviceOps）不在本切片修改；阶段 4 仅复用现有兼容入口与占位不改变其行为。
+
+
+## 5. RES-7 等价迁移与清理结果（2026-12-22）
+
+| 旧路径/测试 | 处理 | 等价覆盖 |
+|---|---|---|
+| `components/layout/ProjectResourceSidebar.tsx` + `.test.tsx` | 删除（无生产引用） | `ResourceWorkspace.test`（主 Tab/面板常驻/非 Git 隐藏 Git/启用态 inert）、`ResourceGitPanel.test`（更改/历史分段挂载）、`resourceGit.integration.test`（Git 状态按活动分段/分段切换保留草稿和展开历史/空态/轮询/非 Git 不请求/仓库出现与消失/探测失败） |
+| `features/git/resourceTabs.test.tsx` | 删除并迁移为 `components/resource/resourceGit.integration.test.tsx` | 真实 GitChangesPanel/GitHistoryPanel 接入 `ResourceWorkspace`，覆盖原 8 组 Git 状态/轮询/非仓库/草稿保持断言；主机选择器改为主 Tab `Git` + 分段 `更改/历史` |
+| `components/windows/WindowLayer.tsx` + `.test.tsx`、`WindowFrame.tsx`、`WindowContent.tsx`、`useWindowTitle.ts` | 删除（无生产引用） | 隐藏工作区用 `hidden/inert/aria-hidden` 的指针/键盘隔离由 `ResourceWorkspace.test`、`WorkspaceShell`/`WorkspaceContinuity` 与 E2E 覆盖；终端隐藏恢复/租约由 `ResourceTerminalPanel.test`、`terminals.spec` 覆盖；`WindowCloseDialog`/`WindowClose.test` 保留关闭确认/草稿/终端最小化 store 语义 |
+| `components/windows/ResourceDock.tsx` | 删除（无生产引用） | 终端/服务由主 Tab 进入；传输由文件工具栏/状态条进入传输子视图；结果卡/文件链接通过 `windowStore.open` 唤起资源工作区（`ResourcePreviewPanel.isolation`、`phase4-resources.spec`、`file-links.spec`、`m1.spec`） |
+| `mocks/fixtures.ts` 与旧样式引用 | 更新 mock AppShell 示例/变更清单路径；移除 `.window-shadow`/`.window-drag` 与旧 Dock 选择器死规则；保留 `WindowTabs` 仍需的 `.window-tabs-scroll` | 无生产引用残留；`windowStore`/`windowGeometry`/`minimizeWindow` 仍被 store 兼容字段使用，留阶段 6 清理 |
+| `e2e/demo.spec.ts`、`e2e/panel-resize.spec.ts`、`e2e/conversation-theme.spec.ts`、`e2e/new-chat.spec.ts` | 更新到新资源工作区/分隔条/无旧浮窗与 Dock；居中新会话默认全宽与阶段 3 高度保持 | Mock E2E 27 项通过（隔离端口 3740） |
+| `e2e-auth/files.spec.ts`、`git.spec.ts`、`terminals.spec.ts`、`default-workspace.spec.ts`、`settings-navigation.spec.ts`、`m1.spec.ts`、`conversation-workspace.spec.ts`、`phase3-corrective.spec.ts` 等 | 逐项替换旧 `打开终端窗口/隐藏窗口/恢复 …/关闭窗口/三段资源栏` 选择器；文件隐藏改为折叠工作区/切换主 Tab；Git Diff 改为面板内差异区；传输改为子视图；保留全部业务/失败/生命周期/权限断言 | 全套 Auth E2E 通过（隔离 3741/3740，见 acceptance 记录）；新增 `e2e-auth/phase4-resources.spec.ts` 覆盖真实布局持久化/文件编辑/传输/Git 可见性/真实进程服务与隔离预览/移动资源页与系统返回/跨项目隔离与设置连续性 |
+| 阶段 0–3 融合/视觉基线 | 不修改历史基线或冻结原型；阶段 4 新视觉脚本与清单独立维护（RES-8） | 阶段 1–3 代表回归在工作区外区域保持；资源栏/浮窗外观变化属于 ADR-085 允许差异 |

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { registerPasskey } from "./support";
+import { registerPasskey, selectResourceTab } from "./support";
 
 test.setTimeout(180_000);
 test.beforeEach(({ page }) => {
@@ -3353,7 +3353,7 @@ test("S5 terminal late lease preserves rename, editor and hidden workspace focus
     await page.getByLabel("项目目录").fill(root);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
     await page.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
-    await page.getByRole("button", { name: "打开终端窗口" }).click();
+    await selectResourceTab(page, "终端");
     await page.getByRole("button", { name: "新建终端", exact: true }).click();
     await page.getByRole("button", { name: "确认创建" }).click();
     const terminal = page.getByTestId("live-terminal");

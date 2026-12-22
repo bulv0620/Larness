@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { registerPasskey } from "./support";
+import { hideResourceWorkspace, registerPasskey, showResourceWorkspace } from "./support";
 
 test.setTimeout(120_000);
 
@@ -87,7 +87,7 @@ test("keeps draft, attachment, file draft and running task across settings", asy
       .getByRole("button", { name: "fixture.png", exact: true });
     await expect(draftChip).toBeVisible();
 
-    const resources = page.getByLabel("项目资源", { exact: true });
+    const resources = await showResourceWorkspace(page);
     await resources.getByRole("button", { name: "打开文件 note.txt", exact: true }).dblclick();
     const editor = page.getByRole("textbox", { name: "文件内容", exact: true });
     await expect(editor).toBeVisible({ timeout: 30_000 });
@@ -117,12 +117,12 @@ test("keeps draft, attachment, file draft and running task across settings", asy
     await expect(page.getByTestId("workspace-home")).toBeVisible();
     await expect(input).toHaveValue("保留的设置草稿");
     await expect(draftChip).toBeVisible();
-    await expect(page.getByRole("button", { name: "恢复 note.txt" })).toBeVisible();
-    await page.getByRole("button", { name: "恢复 note.txt" }).click();
     await expect(page.getByRole("tab", { name: /note\.txt/ })).toBeVisible();
     await expect(page.locator(".view-lines").first()).toContainText("settings draft");
-    await page.getByRole("button", { name: "隐藏窗口", exact: true }).click();
-    await expect(page.getByRole("button", { name: "恢复 note.txt" })).toBeVisible();
+    await hideResourceWorkspace(page);
+    await showResourceWorkspace(page);
+    await expect(page.getByRole("tab", { name: /note\.txt/ })).toBeVisible();
+    await expect(page.locator(".view-lines").first()).toContainText("settings draft");
 
     await page.getByRole("button", { name: "移除 fixture.png" }).click();
     await input.fill("conversation plan cancel");
@@ -135,7 +135,7 @@ test("keeps draft, attachment, file draft and running task across settings", asy
     await expect(page.getByRole("heading", { name: "关于 Larness" })).toBeVisible();
     await page.getByTestId("manage-side").getByRole("button", { name: "返回工作空间" }).click();
     await expect(page.getByRole("button", { name: "停止执行" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "恢复 note.txt" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: /note\.txt/ })).toBeVisible();
     await page.getByRole("button", { name: "停止执行" }).click();
     await expect(page.getByText("已停止当前执行。")).toBeVisible({ timeout: 20_000 });
     expect(pageErrors).toEqual([]);

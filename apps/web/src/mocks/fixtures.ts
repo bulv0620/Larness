@@ -203,7 +203,7 @@ export const gitChanges: GitFileChange[] = [
     deletions: 1,
   },
   {
-    path: "apps/web/src/components/windows/WindowLayer.tsx",
+    path: "apps/web/src/components/resource/ResourceWorkspace.tsx",
     status: "added",
     staged: false,
     additions: 74,
@@ -252,9 +252,8 @@ export const fileTree: FileNode[] = [
 ];
 
 const appShell = `import { ConversationWorkspace } from "@/features/chat/ConversationWorkspace";
+import { ResourceWorkspace } from "@/components/resource/ResourceWorkspace";
 import { ProjectSidebar } from "@/components/layout/ProjectSidebar";
-import { ProjectResourceSidebar } from "@/components/layout/ProjectResourceSidebar";
-import { WindowLayer } from "@/components/windows/WindowLayer";
 
 export function AppShell() {
   return (
@@ -263,8 +262,7 @@ export function AppShell() {
       <div className="ws321-main">
         <div className="ws321-panel">
           <ConversationWorkspace />
-          <ProjectResourceSidebar />
-          <WindowLayer />
+          <ResourceWorkspace layout="split" />
         </div>
       </div>
     </div>

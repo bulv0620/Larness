@@ -266,7 +266,13 @@ function ProcessDetail({
   return (
     <div className="res321-service-panel">
       <div className="res321-service-head">
-        <IconButton appearance="v321" size="sm" label="返回服务列表" onClick={onBack}>
+        <IconButton
+          appearance="v321"
+          size="sm"
+          className="res321-service-back"
+          label="返回服务列表"
+          onClick={onBack}
+        >
           <ArrowLeft size={15} />
         </IconButton>
         <span className="res321-service-head-title">{process?.name ?? "服务详情"}</span>

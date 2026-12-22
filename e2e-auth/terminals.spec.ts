@@ -2,7 +2,12 @@ import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { registerPasskey } from "./support";
+import {
+  hideResourceWorkspace,
+  registerPasskey,
+  selectResourceTab,
+  showResourceWorkspace,
+} from "./support";
 
 async function pair(page: Page) {
   await registerPasskey(page);
@@ -69,11 +74,8 @@ test("M2 terminals: two authenticated observers, exclusive input, replay and exp
     await pair(page);
     await pair(other);
     root = await prepareProject(page, other);
-    await page.getByRole("button", { name: "打开终端窗口" }).click();
-    await page
-      .getByRole("dialog", { name: "终端", exact: true })
-      .getByRole("button", { name: "新建终端", exact: true })
-      .click();
+    await selectResourceTab(page, "终端");
+    await page.getByRole("button", { name: "新建终端", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "创建终端确认" })).toContainText(
       "终端以本机账户权限运行，可访问项目外文件。",
     );
@@ -81,7 +83,7 @@ test("M2 terminals: two authenticated observers, exclusive input, replay and exp
     const terminal = page.getByTestId("live-terminal");
     await expect(terminal).toHaveAttribute("data-terminal-id", /^term_/);
     const id = (await terminal.getAttribute("data-terminal-id")) ?? "";
-    await other.getByRole("button", { name: "打开终端窗口" }).click();
+    await selectResourceTab(other, "终端");
     await expect(other.getByTestId("live-terminal")).toHaveAttribute("data-terminal-id", id);
     await expect(terminal).toHaveAttribute("data-input-state", "active");
     await expect(other.getByTestId("live-terminal")).toHaveAttribute(
@@ -107,7 +109,7 @@ test("M2 terminals: two authenticated observers, exclusive input, replay and exp
     await observer.locator(".xterm").evaluate((element) => {
       element.setAttribute("data-restored-screen", "original");
     });
-    await other.getByRole("button", { name: "隐藏窗口", exact: true }).click();
+    await hideResourceWorkspace(other);
     await expect(observer).toBeHidden();
     await expect(observer.locator(".xterm")).toHaveAttribute("data-restored-screen", "original");
     const restoredCursors: string[] = [];
@@ -124,7 +126,7 @@ test("M2 terminals: two authenticated observers, exclusive input, replay and exp
     await terminal.locator(".xterm-helper-textarea").press("Enter");
     await expect(terminal.getByRole("log")).toContainText("WHILE_hidden");
 
-    await other.getByRole("button", { name: "打开终端窗口" }).click();
+    await showResourceWorkspace(other);
     await expect(observer.locator(".xterm")).toHaveAttribute("data-restored-screen", "original");
     await expect(observer.getByRole("log")).toContainText("REAL_PTY_shared");
     await expect(observer.getByRole("log")).toContainText("WHILE_hidden");
@@ -210,16 +212,13 @@ test("M2 terminal lease failures, expiry and logout preserve the PTY and permit 
     await pair(page);
     await pair(other);
     root = await prepareProject(page, other);
-    await page.getByRole("button", { name: "打开终端窗口" }).click();
-    await page
-      .getByRole("dialog", { name: "终端", exact: true })
-      .getByRole("button", { name: "新建终端", exact: true })
-      .click();
+    await selectResourceTab(page, "终端");
+    await page.getByRole("button", { name: "新建终端", exact: true }).click();
     await page.getByRole("button", { name: "确认创建" }).click();
     const terminal = page.getByTestId("live-terminal");
     await expect(terminal).toHaveAttribute("data-terminal-id", /^term_/);
     const id = (await terminal.getAttribute("data-terminal-id")) ?? "";
-    await other.getByRole("button", { name: "打开终端窗口" }).click();
+    await selectResourceTab(other, "终端");
     await expect(other.getByTestId("live-terminal")).toHaveAttribute("data-terminal-id", id);
     await page.route(`**/api/terminals/${id}/lease`, (route) => {
       if (route.request().postDataJSON().action === "renew")
@@ -260,10 +259,10 @@ test("M2 terminal lease failures, expiry and logout preserve the PTY and permit 
       );
     await terminal.locator(".xterm-helper-textarea").press("Enter");
     await expect(terminal.getByRole("log")).toContainText("HANDOFF_alive");
-    await page.getByRole("button", { name: "关闭窗口", exact: true }).click();
+    await hideResourceWorkspace(page);
     await expect(terminal).toBeHidden();
     await expect(terminal).toHaveCount(1);
-    await page.getByRole("button", { name: "打开终端窗口" }).click();
+    await showResourceWorkspace(page);
     await expect(terminal).toHaveAttribute("data-terminal-id", id);
     await expect(terminal.getByRole("log")).toContainText("HANDOFF_alive");
     await expect(terminal).toHaveAttribute("data-input-state", "active");
@@ -296,10 +295,11 @@ test("M2-9 project terminal rename, tab overflow and dock restoration", async ({
     await expect(page.locator("header").getByRole("button", { name: "打开终端窗口" })).toHaveCount(
       0,
     );
+    const resources = await showResourceWorkspace(page);
     await expect(
-      page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: "终端" }),
-    ).toHaveCount(0);
-    await page.getByRole("button", { name: "打开终端窗口" }).click();
+      resources.getByRole("tablist", { name: "工作空间视图" }).getByRole("tab", { name: "终端" }),
+    ).toBeVisible();
+    await selectResourceTab(page, "终端");
     await page.getByRole("button", { name: "新建终端", exact: true }).click();
     await page.getByRole("button", { name: "确认创建" }).click();
     const terminal = page.getByTestId("live-terminal");
@@ -320,8 +320,8 @@ test("M2-9 project terminal rename, tab overflow and dock restoration", async ({
     await terminal.locator(".xterm-helper-textarea").press("Enter");
     await expect(terminal.getByRole("log")).toContainText(realpathSync(root));
     await (await controlMenu(page, "释放输入权")).click();
-    await page.getByRole("button", { name: "关闭窗口", exact: true }).click();
-    await page.getByRole("button", { name: "打开终端窗口" }).click();
+    await hideResourceWorkspace(page);
+    await showResourceWorkspace(page);
     await expect(terminal).toHaveAttribute("data-terminal-id", id);
     await page.reload();
     await expect(page.getByRole("tab", { name: "我的开发终端", exact: true })).toBeVisible();
@@ -356,7 +356,7 @@ test("M2-9 project terminal rename, tab overflow and dock restoration", async ({
       scroll: getComputedStyle(el).scrollbarWidth,
       overflow: el.scrollWidth > el.clientWidth,
     }));
-    expect(geometry).toEqual({ height: 32, innerHeight: 32, scroll: "none", overflow: true });
+    expect(geometry).toEqual({ height: 46, innerHeight: 46, scroll: "none", overflow: true });
     await tabs.evaluate((el) => {
       el.scrollLeft = 0;
     });
@@ -373,7 +373,7 @@ test("M2-9 project terminal rename, tab overflow and dock restoration", async ({
         id,
       ),
     ).toBe("TERMINATED");
-    await page.getByRole("button", { name: "隐藏窗口", exact: true }).click();
+    await hideResourceWorkspace(page);
     await page.screenshot({ path: path.join(tmpdir(), "larness-m2-9-dock.png") });
   } finally {
     const cleaned = await page

@@ -570,101 +570,106 @@ function RealFileTree({
 
   return (
     <div className="res321-tree-wrap">
-      <div
-        role="toolbar"
-        aria-label="文件操作"
-        data-testid="file-tree-header"
-        className="file-tree-toolbar res321-tree-toolbar sticky top-0 isolate z-10 mb-1 flex min-h-8 items-center gap-1 px-1.5"
-      >
-        {/* Left-aligned so the sticky row is not an empty strip above the tree. */}
-        <span
-          data-testid="file-tree-scope"
-          title={scopeTitle}
-          className="res321-tree-scope min-w-0 flex-1 truncate pl-1.5"
+      <div className="res321-tree-head">
+        <div className="res321-tree-scope-row">
+          <span
+            data-testid="file-tree-scope"
+            title={scopeTitle}
+            className="res321-tree-scope min-w-0 flex-1 truncate pl-1.5"
+          >
+            {selectedPath ? shortenPath(selectedPath) : label}
+          </span>
+        </div>
+        <div
+          role="toolbar"
+          aria-label="文件操作"
+          data-testid="file-tree-header"
+          className="file-tree-toolbar res321-tree-toolbar sticky top-0 isolate z-10 mb-1 flex min-h-8 items-center gap-1 px-1.5"
         >
-          {selectedPath ? shortenPath(selectedPath) : label}
-        </span>
-        <div className="flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            aria-label="新建文件"
-            title="新建文件"
-            disabled={busy}
-            className="res321-tree-tool"
-            onPointerDown={rememberScroll}
-            onClick={() => startCreate("createFile")}
-          >
-            <FilePlus2 size={14} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label="新建目录"
-            title="新建目录"
-            disabled={busy}
-            className="res321-tree-tool"
-            onPointerDown={rememberScroll}
-            onClick={() => startCreate("createDirectory")}
-          >
-            <FolderPlus size={14} aria-hidden="true" />
-          </button>
-          {onOpenTransfers ? (
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
-              aria-label={transferActive > 0 ? `文件传输，${transferActive} 项进行中` : "文件传输"}
-              title="文件传输"
-              className="res321-tree-tool res321-tree-transfer"
-              onClick={onOpenTransfers}
-            >
-              <ArrowUpFromLine size={14} aria-hidden="true" />
-              {transferActive > 0 ? (
-                <span className="res321-tree-badge" aria-hidden="true">
-                  {transferActive}
-                </span>
-              ) : null}
-            </button>
-          ) : null}
-          {onQuickOpen ? (
-            <button
-              type="button"
-              aria-label="快速打开文件"
-              aria-keyshortcuts="Meta+P Control+P"
-              title="快速打开文件（⌘P / Ctrl+P）"
+              aria-label="新建文件"
+              title="新建文件"
+              disabled={busy}
               className="res321-tree-tool"
-              onClick={onQuickOpen}
+              onPointerDown={rememberScroll}
+              onClick={() => startCreate("createFile")}
             >
-              <Search size={14} aria-hidden="true" />
+              <FilePlus2 size={14} aria-hidden="true" />
             </button>
-          ) : null}
-          <button
-            type="button"
-            aria-label={showIgnored ? "隐藏忽略项" : "显示忽略项"}
-            aria-pressed={showIgnored}
-            title={
-              showIgnored
-                ? "隐藏默认忽略的目录与文件"
-                : "显示默认忽略的目录与文件（.git、node_modules、dist 等）"
-            }
-            className="res321-tree-tool"
-            onClick={() => {
-              if (showIgnored && selected) setSelected(null);
-              useNavigationStore.getState().toggleIgnoredFiles();
-            }}
-          >
-            {showIgnored ? <FunnelX size={13} /> : <Funnel size={13} />}
-          </button>
-          <button
-            type="button"
-            aria-label="全部折叠"
-            title="全部折叠"
-            disabled={expanded.length === 1}
-            className="res321-tree-tool disabled:opacity-40"
-            onClick={() => {
-              if (selected?.includes("/")) setSelected(null);
-              useNavigationStore.getState().setExpandedFileDirectories(id, root);
-            }}
-          >
-            <ChevronsDownUp size={13} />
-          </button>
+            <button
+              type="button"
+              aria-label="新建目录"
+              title="新建目录"
+              disabled={busy}
+              className="res321-tree-tool"
+              onPointerDown={rememberScroll}
+              onClick={() => startCreate("createDirectory")}
+            >
+              <FolderPlus size={14} aria-hidden="true" />
+            </button>
+            {onOpenTransfers ? (
+              <button
+                type="button"
+                aria-label={
+                  transferActive > 0 ? `文件传输，${transferActive} 项进行中` : "文件传输"
+                }
+                title="文件传输"
+                className="res321-tree-tool res321-tree-transfer"
+                onClick={onOpenTransfers}
+              >
+                <ArrowUpFromLine size={14} aria-hidden="true" />
+                {transferActive > 0 ? (
+                  <span className="res321-tree-badge" aria-hidden="true">
+                    {transferActive}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
+            {onQuickOpen ? (
+              <button
+                type="button"
+                aria-label="快速打开文件"
+                aria-keyshortcuts="Meta+P Control+P"
+                title="快速打开文件（⌘P / Ctrl+P）"
+                className="res321-tree-tool"
+                onClick={onQuickOpen}
+              >
+                <Search size={14} aria-hidden="true" />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              aria-label={showIgnored ? "隐藏忽略项" : "显示忽略项"}
+              aria-pressed={showIgnored}
+              title={
+                showIgnored
+                  ? "隐藏默认忽略的目录与文件"
+                  : "显示默认忽略的目录与文件（.git、node_modules、dist 等）"
+              }
+              className="res321-tree-tool"
+              onClick={() => {
+                if (showIgnored && selected) setSelected(null);
+                useNavigationStore.getState().toggleIgnoredFiles();
+              }}
+            >
+              {showIgnored ? <FunnelX size={13} /> : <Funnel size={13} />}
+            </button>
+            <button
+              type="button"
+              aria-label="全部折叠"
+              title="全部折叠"
+              disabled={expanded.length === 1}
+              className="res321-tree-tool disabled:opacity-40"
+              onClick={() => {
+                if (selected?.includes("/")) setSelected(null);
+                useNavigationStore.getState().setExpandedFileDirectories(id, root);
+              }}
+            >
+              <ChevronsDownUp size={13} />
+            </button>
+          </div>
         </div>
       </div>
       <ErrorMessage

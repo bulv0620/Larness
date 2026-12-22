@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { WindowTabs } from "@/components/windows/WindowTabs";
 import { TerminalWindow } from "@/features/windows/TerminalWindow";
+import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { activeWindowTab } from "@/lib/windowFilters";
 import { activeWindowScope, activeWorkspaceScope } from "@/lib/workspaceScope";
@@ -29,15 +30,18 @@ export function ResourceTerminalPanel({
   useEffect(() => {
     if (!visible || terminalWindow) return;
     const workspace = activeWorkspaceScope(projectId, sessionId, data.sessions);
+    const mockTerminal = USE_MOCKS
+      ? (data.terminals.find((item) => item.projectId === projectId) ?? data.terminals[0])
+      : undefined;
     useWindowStore.getState().open({
       kind: "terminal",
-      resourceId: "terminal:empty",
-      title: "终端",
+      resourceId: mockTerminal?.id ?? "terminal:empty",
+      title: mockTerminal?.title ?? "终端",
       projectId: "projectId" in workspace ? workspace.projectId : null,
       sessionId: sessionIdValue(workspace),
       source: projectId ? "project" : "sessionId" in workspace ? "session" : "global",
     });
-  }, [data.sessions, projectId, sessionId, terminalWindow, visible]);
+  }, [data.sessions, data.terminals, projectId, sessionId, terminalWindow, visible]);
 
   return (
     <div

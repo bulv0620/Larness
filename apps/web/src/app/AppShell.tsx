@@ -31,6 +31,7 @@ import {
   useResourceLayoutStore,
 } from "@/stores/resourceLayoutStore";
 import { useResourceWorkspaceStore } from "@/stores/resourceWorkspaceStore";
+import { useTimelineStore } from "@/stores/timelineStore";
 import { WorkspaceRuntime } from "./WorkspaceRuntime";
 import "@/styles/workspace-v321.css";
 import "@/styles/resource-v321.css";
@@ -73,24 +74,47 @@ function WorkspacePresentation({ version }: { version?: string }) {
   const setNarrowView = useResourceWorkspaceStore((state) => state.setNarrowView);
   const mobileWorkspaceOpen = useResourceWorkspaceStore((state) => state.mobileWorkspaceOpen);
   const closeMobileWorkspace = useResourceWorkspaceStore((state) => state.closeMobileWorkspace);
+  const centeredWorkspaceOpen = useResourceWorkspaceStore((state) => state.centeredWorkspaceOpen);
+  const setCenteredWorkspaceOpen = useResourceWorkspaceStore(
+    (state) => state.setCenteredWorkspaceOpen,
+  );
+  const draftSession = useNavigationStore((state) => state.draftSession);
+  const centeredDraft = useTimelineStore(
+    (state) =>
+      state.sessionId === sessionId &&
+      !state.loading &&
+      state.turn.phase === "idle" &&
+      state.items.length === 0 &&
+      (sessionId.startsWith("draft_") ||
+        sessionId.startsWith("ses_local_") ||
+        draftSession?.id === sessionId),
+  );
+  const wasCenteredDraft = useRef(centeredDraft);
+  useEffect(() => {
+    if (wasCenteredDraft.current && !centeredDraft) setCenteredWorkspaceOpen(false);
+    wasCenteredDraft.current = centeredDraft;
+  }, [centeredDraft, setCenteredWorkspaceOpen]);
+  const singlePage = desktopMode !== "split";
+  const effectiveWorkspaceCollapsed =
+    workspaceCollapsed || (centeredDraft && !centeredWorkspaceOpen);
 
   const resourceVisible = isMobile
     ? mobileWorkspaceOpen
-    : desktopMode === "narrow"
+    : singlePage
       ? narrowView === "workspace"
-      : workspaceExpanded || !workspaceCollapsed;
+      : workspaceExpanded || !effectiveWorkspaceCollapsed;
   const conversationVisible = isMobile
     ? !mobileWorkspaceOpen
-    : desktopMode === "narrow"
+    : singlePage
       ? narrowView !== "workspace"
       : !workspaceExpanded;
 
   const splitVisible =
     !isMobile &&
-    desktopMode !== "narrow" &&
+    !singlePage &&
     conversationVisible &&
     resourceVisible &&
-    !workspaceCollapsed &&
+    !effectiveWorkspaceCollapsed &&
     !workspaceExpanded;
   const splitMin = Math.min(340, Math.round(panelWidth * 0.5));
   const splitMax = Math.max(splitMin, Math.floor(panelWidth * 0.58));
@@ -174,7 +198,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
       }
 
       if (event.key === "Escape" && !modifier) {
-        if (!isMobile && desktopMode === "narrow" && narrowView === "workspace") {
+        if (!isMobile && singlePage && narrowView === "workspace") {
           event.preventDefault();
           setNarrowView("conversation");
           return;
@@ -190,7 +214,6 @@ function WorkspacePresentation({ version }: { version?: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     closeMobileWorkspace,
-    desktopMode,
     isMobile,
     mobileWorkspaceOpen,
     narrowView,
@@ -198,6 +221,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
     openQuickSearch,
     quickOpen,
     setNarrowView,
+    singlePage,
     toggleSidebar,
   ]);
 

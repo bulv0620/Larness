@@ -1,6 +1,19 @@
 # 资源、项目窗口与 Tab 归属契约
 
-> 状态：accepted，2026-11-02 按 [ADR-030](../adr/ADR-030-resource-lifecycle-and-services.md) 修订。适用于 M2 及后续真实资源；S0 旧 Demo 尚未按本修订实现，不回写历史验收结论。
+> 状态：accepted，2026-11-02 按 [ADR-030](../adr/ADR-030-resource-lifecycle-and-services.md) 修订。适用于 M2 及后续真实资源；S0 旧 Demo 尚未按本修订实现，不回写历史验收结论。2026-12-22 按 [ADR-085](../adr/ADR-085-web-presentation.md) D2 与 157 阶段 4 补充现行展示规则；下文历史窗口 / 资源栏 / 浮栏展示规则与本节冲突处由本节取代，资源身份、作用域、生命周期、输入租约、后端授权与审计约束保持不变。
+
+## 2026-12-22 现行展示规则（ADR-085 D2 / 157 阶段 4）
+
+- 桌面主面板在阶段 3 外壳内由对话与资源工作区分栏组成：主面板实测宽度 ≥960px 为 `split`（对话默认约 40%，最小 340px、最大 58%，分隔条 `role=separator` “调整对话与工作空间宽度”，指针拖拽、方向键 16px / Shift 64px、Home/End、双击复位）；760–959px 与 <760px 为单页切换（compact / narrow，通过“展开项目资源 / 返回对话”在对话与资源工作区之间切换）；工作空间全宽隐藏对话并保留资源区，返回分栏恢复。居中新建草稿保持阶段 3 全宽与 104px 级 Composer，工作空间默认收起，可通过“展开项目资源”临时打开；打开已有文件/终端/预览等资源或结果卡时自动露出工作空间。
+- 资源工作区是唯一资源入口：主 Tab 为 `文件 / Git / 终端 / 预览 / 服务`，Git 仅当前项目为仓库时显示并在非仓库/探测确认不存在时回落文件；面板按 `activeWindowScope` 隔离并全部保持挂载，以 `hidden + inert + aria-hidden` 隐藏不活跃面板；切换主 Tab、折叠、路由或尺寸变化不卸载面板、不终止 PTY、不停止服务、不重置预览会话。`windowStore`（`larness.windows.v2` 版本 5）仍是唯一打开/Tab 记录与 `viewKey`/Git 目标身份来源；不新增第二套 Tab store。
+- 布局偏好独立保存在 `larness.resource-layout.v1`（version 1）：`workspaceCollapsed`、`workspaceExpanded`、`conversationWidth`、`treeVisible`；损坏/越界值回落默认；首次仅在新键缺失时只读旧 `larness.nav.v1` 的 `resourceCollapsed` 作为初始折叠；旧 `resourceWidth` 不映射为新分栏比例；新交互不回写旧导航/窗口键，不清理旧偏好。居中草稿打开工作空间属于内存 UI 状态，不持久化。
+- 文件面板：桌面文件树与编辑器并排，文件 Tab 条复用 `WindowTabs`（关闭脏文件确认、预览语义、dirty 标记、键盘/溢出保持）；传输是文件面板的子视图（工具条/状态区进入，不创建持久 Tab、不持久化传输视图），切换主 Tab/折叠/离开不取消队列；关闭文件 Tab 不删除文件，保存失败保留草稿与 Tab。文件树工具栏/行样式迁移到 ds token，保留既有快速打开、忽略项、拖放移动、行内重命名/新建、删除确认、复制路径、发送聊天与文件监听语义。
+- Git 面板：主 Tab 内保留“更改 / 历史”挂载分段（仅活动分段且列表可见时读取/轮询；桌面列表与 Diff 并排时保持读取，移动 Diff 页隐藏列表时暂停）；工作区/修订 Diff 以 Git Tab 组身份在宽资源区与列表并排展示，窄/移动为 Diff 页并提供返回当前分段；同路径不同版本 Diff 身份并存且重复打开去重；非仓库不显示 Git 主 Tab 且不读取 Git 状态。提交、分支、推拉、放弃、锁/冲突/错误映射沿用原契约。
+- 终端面板：主 Tab 内显示终端窗口 Tab 条与活动终端内容；无终端视图时打开 `terminal:empty` 占位走恢复/新建确认，不自动创建 PTY；隐藏（折叠、单页返回、切主 Tab、移动返回、设置隐藏根）传 `visible=false` 断开 WS/释放租约但保留 xterm DOM，恢复时补读原游标并 fit；隐藏不触发 terminate；主动关闭终端 Tab 继续经 terminate 确认终态后移除。移动/粗指针提供 `Esc/Tab/Ctrl+C/Ctrl+D/Ctrl+L/↑↓←→/复制/粘贴` 快捷栏，经现有输入租约队列/守卫，不持有输入权或忙时禁用，复制/粘贴失败给出稳定提示；不新增模拟重启或假输入命令栏。
+- 服务面板：只读当前项目真实 `/api/processes` 列表/详情/输出轮询/停止确认（失败后保留详情与稳定错误并刷新真实状态）/进程预览/空错无项目状态；不新增启动、登记、PM2 控制，不伪造端口或地址。停用面板停止轮询并保留已选详情。正式服务运维仍由 M4 服务运维界面负责。
+- 预览面板：列表仅来自真实可预览进程（或显式 mock 快照服务）；只有点击后打开 Browser Tab 并首次可见时才向 `/api/previews/resolve` 请求一次性 ticket；POST 表单提交到独立来源 iframe，保留 `sandbox="allow-scripts allow-forms allow-same-origin"`、`referrerPolicy="no-referrer"`、地址栏只读显示 `origin + path`、外部打开 POST 弹窗并清理 `opener`/表单、刷新重新签票、错误只显示“无法访问”+刷新等稳定文案、不暴露底层错误/配置、不提供任意 URL/端口输入、不降级同源 iframe。隐藏/切主 Tab/折叠/返回列表不重复签票、不抢焦点、清空隐藏表单中的 ticket；关闭预览 Tab 不停止源服务。Browser Tab 按自身 `tab.id` 隔离 iframe 名称，避免跨 Tab 复用浏览上下文导致导航到错误目标。
+- 移动端（<768px）：对话顶栏胶囊增加“工作空间”入口（44px）；全屏资源页具有 52px+safe-top 顶栏（返回对话 / 标题与会话名 / 已打开视图）、底部浮动 58px 资源 Tab 栏（安全区与底部净空）、URL 保持应用内状态且浏览器/系统返回优先关闭已打开视图浮层再返回对话；文件、Git、终端、服务、预览提供移动子页与 ≥44px 触控热区；草稿、打开文件、终端屏幕与已打开视图在往返/浮层/设置切换后保留。历史叠加浮层在浏览器返回时只关闭最内层浮层（读取 React Router 包装后的路由 state）。
+- 阶段 4 已移除旧 `ProjectResourceSidebar` 三段资源栏、`WindowLayer`/`WindowFrame` 自由浮窗与 `ResourceDock` 浮栏的生产渲染；`WindowCloseDialog`/关闭确认与 `WindowTabs`/`WindowTabs` 相关关闭/终止逻辑保留并复用。旧 `windowStore` 最小化/几何字段、`minimizeWindow`/`windowGeometry` 工具仍被 store 持久化与兼容测试引用，留阶段 6 审计清理。旧历史展示条款（M2-9 浮窗/浮栏、M3-7 窗口层级、M3-11 浮窗最小化、UI-F13 右侧三段资源区等）仅作为历史记录，不再代表现行界面。
 
 ## 2026-11-04 当前展示规则（ADR-031 / M2-9）
 

@@ -165,10 +165,6 @@
     -webkit-backdrop-filter: blur(22px) saturate(1.4);
   }
 
-  .window-shadow {
-    box-shadow: var(--shadow-window);
-  }
-
   .pop-shadow {
     box-shadow: var(--shadow-pop);
   }
@@ -241,10 +237,6 @@
     background-clip: text;
     -webkit-text-fill-color: transparent;
     animation: process-status-shimmer 1.6s linear infinite;
-  }
-
-  .window-drag {
-    -webkit-app-region: drag;
   }
 
   /* File-tree drags own the cursor for the whole gesture, including over rows

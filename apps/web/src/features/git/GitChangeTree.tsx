@@ -129,7 +129,7 @@ export function GitChangeTree({
                     type="button"
                     aria-expanded={!closed}
                     title={folderPath}
-                    className={rowLabelClass}
+                    className={`${rowLabelClass} res321-git-tree-label`}
                     onClick={() =>
                       setCollapsed((previous) => {
                         const next = new Set(previous);

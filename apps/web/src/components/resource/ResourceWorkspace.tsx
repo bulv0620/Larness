@@ -2,6 +2,7 @@ import { BottomSheet, cn, IconButton } from "@larness/ui";
 import { ChevronLeft, FileCode2, FolderTree, Layers, Maximize2, Minimize2 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useGitPresence } from "@/features/git/useGitPresence";
+import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { activeWindowScope } from "@/lib/workspaceScope";
 import { useOverlayHistory } from "@/navigation/useOverlayHistory";
@@ -37,7 +38,7 @@ export function ResourceWorkspace({
   const projectId = useNavigationStore((state) => state.projectId);
   const sessionId = useNavigationStore((state) => state.sessionId);
   const scope = activeWindowScope(projectId, sessionId, data.sessions);
-  const { repository } = useGitPresence(projectId);
+  const { repository, confirmedAbsent } = useGitPresence(projectId);
   const activeTab = useResourceWorkspaceStore((state) => state.activeTab);
   const initialized = useResourceWorkspaceStore((state) => state.initialized);
   const mobileWorkspaceOpen = useResourceWorkspaceStore((state) => state.mobileWorkspaceOpen);
@@ -50,6 +51,9 @@ export function ResourceWorkspace({
   const setFileView = useResourceWorkspaceStore((state) => state.setFileView);
   const setGitView = useResourceWorkspaceStore((state) => state.setGitView);
   const setPreviewView = useResourceWorkspaceStore((state) => state.setPreviewView);
+  const setCenteredWorkspaceOpen = useResourceWorkspaceStore(
+    (state) => state.setCenteredWorkspaceOpen,
+  );
   const treeVisible = useResourceLayoutStore((state) => state.treeVisible);
   const workspaceExpanded = useResourceLayoutStore((state) => state.workspaceExpanded);
   const toggleTree = useResourceLayoutStore((state) => state.toggleTree);
@@ -71,12 +75,35 @@ export function ResourceWorkspace({
     initializedTab.current = true;
     const state = useWindowStore.getState();
     const derived = deriveInitialResourceTab(state.windows, state.focusedId, scope);
-    initializeTab(derived === "git" && !repository ? "files" : derived);
-  }, [initialized, scope, repository, initializeTab]);
+    const initial = derived === "git" && confirmedAbsent ? "files" : derived;
+    initializeTab(initial);
+    const scoped = state.windows.filter((win) => windowScopeKeyMatches(win, scope));
+    if (
+      initial === "git" &&
+      scoped.some((win) => win.tabs[0]?.kind === "git-diff" && win.tabs.length > 0)
+    ) {
+      setGitView("diff");
+    }
+    if (
+      initial === "preview" &&
+      scoped.some((win) => win.tabs[0]?.kind === "browser" && win.tabs.length > 0)
+    ) {
+      setPreviewView("browser");
+    }
+    if (scoped.some((win) => win.tabs.length > 0)) setCenteredWorkspaceOpen(true);
+  }, [
+    initialized,
+    scope,
+    confirmedAbsent,
+    initializeTab,
+    setGitView,
+    setPreviewView,
+    setCenteredWorkspaceOpen,
+  ]);
 
   useEffect(() => {
-    if (activeTab === "git" && !repository) setActiveTab("files");
-  }, [activeTab, repository, setActiveTab]);
+    if (activeTab === "git" && confirmedAbsent) setActiveTab("files");
+  }, [activeTab, confirmedAbsent, setActiveTab]);
 
   // Any explicit activation in windowStore reveals the matching primary tab.
   useEffect(() => {
@@ -101,10 +128,23 @@ export function ResourceWorkspace({
       if (tab === "files" && nextFocused.tabs.length > 0) setFileView("editor");
       if (tab === "git" && first.kind === "git-diff") setGitView("diff");
       if (tab === "preview" && first.kind === "browser") setPreviewView("browser");
-      if (layoutRef.current === "mobile") openMobileWorkspace(tab);
+      if (layoutRef.current === "mobile") {
+        openMobileWorkspace(tab);
+      } else {
+        useResourceLayoutStore.getState().setWorkspaceCollapsed(false);
+        setCenteredWorkspaceOpen(true);
+      }
     });
     return unsubscribe;
-  }, [scope, revealTab, openMobileWorkspace, setFileView, setGitView, setPreviewView]);
+  }, [
+    scope,
+    revealTab,
+    openMobileWorkspace,
+    setFileView,
+    setGitView,
+    setPreviewView,
+    setCenteredWorkspaceOpen,
+  ]);
 
   // Resizing out of mobile closes the mobile route guard the same way the drawer does.
   useEffect(() => {
@@ -131,10 +171,13 @@ export function ResourceWorkspace({
     }
     if (tab === "terminal") {
       const workspace = activeScope(projectId, sessionId, data.sessions);
+      const mockTerminal = USE_MOCKS
+        ? (data.terminals.find((item) => item.projectId === projectId) ?? data.terminals[0])
+        : undefined;
       state.open({
         kind: "terminal",
-        resourceId: "terminal:empty",
-        title: "终端",
+        resourceId: mockTerminal?.id ?? "terminal:empty",
+        title: mockTerminal?.title ?? "终端",
         projectId: "projectId" in workspace ? workspace.projectId : null,
         sessionId: "sessionId" in workspace ? workspace.sessionId : null,
         source: projectId ? "project" : "sessionId" in workspace ? "session" : "global",
@@ -209,7 +252,7 @@ export function ResourceWorkspace({
               variant="desktop"
             />
             <div className="res321-head-actions">
-              {layout === "narrow" ? (
+              {layout === "narrow" || layout === "compact" ? (
                 <button
                   type="button"
                   className="res321-header-action res321-back-action"
@@ -231,7 +274,7 @@ export function ResourceWorkspace({
                 </IconButton>
               ) : null}
               {closeActiveFile}
-              {layout !== "narrow" ? (
+              {layout !== "narrow" && layout !== "compact" ? (
                 <IconButton
                   appearance="v321"
                   size="sm"

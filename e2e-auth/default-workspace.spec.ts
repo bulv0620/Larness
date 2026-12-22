@@ -2,7 +2,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { registerPasskey } from "./support";
+import {
+  hideResourceWorkspace,
+  registerPasskey,
+  selectResourceTab,
+  showResourceWorkspace,
+} from "./support";
 
 test("M2-10 default workspace shares files, sessions and terminal views across project switching and refresh", async ({
   page,
@@ -30,14 +35,15 @@ test("M2-10 default workspace shares files, sessions and terminal views across p
     await defaultProject.getByRole("button", { name: "在 默认工作区 中新建会话" }).click();
     await expect(page.getByRole("button", { name: "目标项目：默认工作区" })).toBeVisible();
     await expect(page.getByLabel("对话输入")).toBeEnabled();
-    const resources = page.getByLabel("项目资源", { exact: true });
-    // A plain directory has no Git segments, so the sidebar drops the tab row
-    // and shows the file tree only (114/115).
-    await expect(resources.getByRole("tablist")).toHaveCount(0);
+    const resources = await showResourceWorkspace(page);
+    // A plain directory has no Git tab; the primary workspace tabs remain.
+    const workspaceTabs = resources.getByRole("tablist", { name: "工作空间视图" });
+    await expect(workspaceTabs.getByRole("tab")).toHaveCount(4);
+    await expect(workspaceTabs.getByRole("tab", { name: "Git" })).toHaveCount(0);
     await expect(resources.getByRole("button", { name: "刷新文件树" })).toHaveCount(0);
     await expect(resources.getByText("当前工作区暂无文件", { exact: true })).toBeVisible();
     await page.screenshot({ path: path.join(tmpdir(), "larness-m2-12-empty-sidebar.png") });
-    await page.getByRole("button", { name: "打开终端窗口" }).click();
+    await selectResourceTab(page, "终端");
     await page.getByRole("button", { name: "新建终端", exact: true }).click();
     await page.getByRole("button", { name: "确认创建" }).click();
     const terminal = page.getByTestId("live-terminal");
@@ -52,13 +58,20 @@ test("M2-10 default workspace shares files, sessions and terminal views across p
           : "printf 'seed\\n' > default-note.txt",
       );
     await terminal.locator(".xterm-helper-textarea").press("Enter");
-    await expect(
-      page.getByRole("button", { name: "打开文件 default-note.txt", exact: true }),
-    ).toBeVisible();
+    // The hidden files panel stays mounted with its watcher, so the row is in
+    // the DOM before switching back to the files tab.
+    await expect(resources.locator('[data-file-path="default-note.txt"]')).toBeAttached({
+      timeout: 10_000,
+    });
     await page.getByRole("button", { name: "终端操作" }).click();
     await page.getByRole("menuitem", { name: "释放输入权" }).click();
-    await page.getByRole("button", { name: "隐藏窗口", exact: true }).click();
-    await page.getByRole("button", { name: "打开文件 default-note.txt", exact: true }).dblclick();
+    await selectResourceTab(page, "文件");
+    const defaultNoteRow = page.getByRole("button", {
+      name: "打开文件 default-note.txt",
+      exact: true,
+    });
+    await expect(defaultNoteRow).toBeVisible();
+    await defaultNoteRow.dblclick();
     const editor = page.locator(".monaco-editor");
     await expect(editor).toBeVisible();
     await expect(page.locator(".view-lines").first()).toContainText("seed");
@@ -76,9 +89,6 @@ test("M2-10 default workspace shares files, sessions and terminal views across p
     await page.getByRole("button", { name: "保存文件", exact: true }).click();
     expect((await saveResponse).status()).toBe(200);
     await expect(page.getByText(/UTF-8 · 已同步/)).toBeVisible();
-    await page.getByRole("button", { name: "隐藏窗口", exact: true }).click();
-    const restoreFile = page.getByRole("button", { name: "恢复 default-note.txt", exact: true });
-    await expect(restoreFile).toBeVisible();
     const createA = page.waitForResponse(
       (response) =>
         new URL(response.url()).pathname === "/api/sessions" &&
@@ -105,14 +115,14 @@ test("M2-10 default workspace shares files, sessions and terminal views across p
     await expect(
       defaultProject.getByRole("button", { name: "默认工作区", exact: true }),
     ).toBeVisible();
-    await restoreFile.click();
     await expect(editor).toBeVisible();
     await expect(page.locator(".view-lines").first()).toContainText("shared saved");
-    await page.getByRole("button", { name: "隐藏窗口", exact: true }).click();
     await page.getByRole("button", { name: "添加项目", exact: true }).click();
     await page.getByLabel("项目目录").fill(root);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目", exact: true }).click();
     await page.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
+    await showResourceWorkspace(page);
+    await expect(resources.getByRole("tab", { name: /default-note\.txt/ })).toHaveCount(0);
     const ordinaryProject = page
       .locator("[data-project-id]")
       .filter({ has: page.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }) });
@@ -123,15 +133,12 @@ test("M2-10 default workspace shares files, sessions and terminal views across p
       .getByRole("button", { name: "默认工作区", exact: true })
       .click({ button: "right" });
     await expect(page.getByRole("menu", { name: "会话或项目操作" })).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "恢复 default-note.txt", exact: true }),
-    ).toHaveCount(0);
     await defaultProject.getByRole("button", { name: "在 默认工作区 中新建会话" }).click();
-    await page.getByRole("button", { name: "打开终端窗口" }).click();
+    await selectResourceTab(page, "终端");
     await expect(terminal).toHaveAttribute("data-terminal-id", terminalId);
     await expect(terminal).toHaveAttribute("data-input-state", "active");
     await page.screenshot({ path: path.join(tmpdir(), "larness-m2-10-default-terminal.png") });
-    await page.getByRole("button", { name: "隐藏窗口", exact: true }).click();
+    await hideResourceWorkspace(page);
     await page.screenshot({ path: path.join(tmpdir(), "larness-m2-10-default-workspace.png") });
     projectId = await page.evaluate(
       async (rootPath) =>

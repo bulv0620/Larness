@@ -1,6 +1,6 @@
 import { execFileSync as nodeExecFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 type Options = Parameters<typeof nodeExecFileSync>[2];
 
@@ -86,4 +86,43 @@ export async function registerPasskey(page: Page): Promise<void> {
   await create.waitFor({ state: "visible", timeout: 20_000 });
   await create.click();
   await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+}
+
+/** Opens the resource workspace if the current desktop layout hides it. */
+export async function showResourceWorkspace(page: Page) {
+  const aside = page.getByLabel("项目资源", { exact: true });
+  if (!(await aside.isVisible())) {
+    const expand = page.getByRole("button", { name: "展开项目资源" }).first();
+    if (await expand.isVisible()) await expand.click();
+  }
+  await expect(aside).toBeVisible();
+  return aside;
+}
+
+/** Collapses the resource workspace while keeping its panels mounted. */
+export async function hideResourceWorkspace(page: Page) {
+  const aside = page.getByLabel("项目资源", { exact: true });
+  if (await aside.isVisible()) {
+    await page
+      .getByRole("button", { name: "折叠项目资源" })
+      .filter({ visible: true })
+      .first()
+      .click();
+  }
+  await expect(aside).toBeHidden();
+}
+
+export async function selectResourceTab(
+  page: Page,
+  name: "文件" | "Git" | "终端" | "预览" | "服务",
+) {
+  const aside = await showResourceWorkspace(page);
+  await aside.getByRole("tablist", { name: "工作空间视图" }).getByRole("tab", { name }).click();
+  return aside;
+}
+
+export async function selectGitSegment(page: Page, name: "更改" | "历史") {
+  const aside = await showResourceWorkspace(page);
+  await aside.getByRole("tablist", { name: "Git 视图" }).getByRole("tab", { name }).click();
+  return aside;
 }

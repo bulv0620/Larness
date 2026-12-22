@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSy
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { registerPasskey } from "./support";
+import { hideResourceWorkspace, registerPasskey, showResourceWorkspace } from "./support";
 
 test.setTimeout(120_000);
 
@@ -221,18 +221,16 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
   try {
     await registerPasskey(page);
 
-    const resources = page.getByRole("complementary", { name: "项目资源" });
-    await expect(resources).toBeVisible();
-    // No project is selected yet, so there is no repository and no segment row:
-    // the sidebar shows the file tree only (114/115). Tab semantics for a real
-    // repository are covered by git.spec.ts.
-    await expect(resources.getByRole("tablist")).toHaveCount(0);
+    const resources = await showResourceWorkspace(page);
+    // No project is selected yet, so there is no repository and no Git tab.
+    const workspaceTabs = resources.getByRole("tablist", { name: "工作空间视图" });
+    await expect(workspaceTabs.getByRole("tab", { name: "Git" })).toHaveCount(0);
     await expect(resources.locator("[data-file-tree-scroll]")).toBeVisible();
 
     await page.getByRole("main").getByRole("button", { name: "折叠项目资源" }).click();
-    await expect(resources).toHaveCount(0);
+    await expect(resources).toBeHidden();
     await page.getByRole("main").getByRole("button", { name: "展开项目资源" }).click();
-    await expect(page.getByRole("complementary", { name: "项目资源" })).toBeVisible();
+    await expect(resources).toBeVisible();
 
     await page.getByRole("button", { name: "添加项目" }).click();
     const projectDialog = page.getByRole("dialog");
@@ -299,11 +297,11 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(page.getByRole("textbox", { name: "文件内容", exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await page.getByRole("button", { name: "关闭窗口", exact: true }).click();
+    await hideResourceWorkspace(page);
     await fileCard.click();
     await expect(page.getByRole("button", { name: "关闭 note.txt", exact: true })).toHaveCount(1);
     expect(readFileSync(noteFile, "utf8")).toBe("seed\napproved\n");
-    await page.getByRole("button", { name: "关闭窗口", exact: true }).click();
+    await hideResourceWorkspace(page);
 
     await page.reload();
     await expect(page.getByTestId("workspace-home")).toBeVisible({ timeout: 15_000 });

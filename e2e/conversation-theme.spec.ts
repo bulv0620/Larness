@@ -56,9 +56,8 @@ test("conversation actions follow the outer light/dark theme without expanding t
     expect(
       approvalBox && inputBox && approvalBox.y + approvalBox.height <= inputBox.y,
     ).toBeTruthy();
-    expect(
-      (await page.getByLabel("项目窗口", { exact: true }).boundingBox())?.height,
-    ).toBeLessThanOrEqual(32);
+    await expect(page.getByLabel("项目窗口", { exact: true })).toHaveCount(0);
+    await expect(page.getByRole("tablist", { name: "工作空间视图" })).toBeVisible();
     await page.screenshot({
       path: path.join(tmpdir(), `larness-m2-16-${theme === "浅色" ? "light" : "dark"}.png`),
     });

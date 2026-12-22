@@ -2,7 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { execFileSync, registerPasskey } from "./support";
+import {
+  execFileSync,
+  registerPasskey,
+  selectGitSegment,
+  selectResourceTab,
+  showResourceWorkspace,
+} from "./support";
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync("git", args, {
@@ -42,20 +48,20 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     await page.getByLabel("项目目录").fill(repo);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
     await page.getByRole("button", { name: "在 repo 中新建会话" }).click();
-    // A repository keeps the three-segment row; a plain directory drops it
-    // (114/115), so this is the e2e home for the tab semantics.
-    const resources = page.getByLabel("项目资源", { exact: true });
-    await expect(resources.getByRole("tablist")).toHaveCount(1);
-    await expect(resources.getByRole("tab")).toHaveCount(3);
-    await expect(resources.getByRole("tab", { name: /^文件/ })).toHaveAttribute(
+    // A repository exposes the Git primary tab; its changes/history segments
+    // keep their own tab semantics (also covered by resourceGit.integration).
+    const resources = await showResourceWorkspace(page);
+    const workspaceTabs = resources.getByRole("tablist", { name: "工作空间视图" });
+    await expect(workspaceTabs.getByRole("tab")).toHaveCount(5);
+    await expect(workspaceTabs.getByRole("tab", { name: "文件" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await resources.getByRole("tab", { name: /^更改/ }).click();
-    await expect(resources.getByRole("tab", { name: /^更改/ })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    await workspaceTabs.getByRole("tab", { name: "Git" }).click();
+    await selectGitSegment(page, "更改");
+    await expect(
+      resources.getByRole("tablist", { name: "Git 视图" }).getByRole("tab", { name: "更改" }),
+    ).toHaveAttribute("aria-selected", "true");
     await expect.poll(() => page.getByText("main").count(), { timeout: 15000 }).toBeGreaterThan(0);
     const gitPanel = page.getByTestId("git-panel");
     await expect(gitPanel.getByText("a.txt").first()).toBeVisible();
@@ -92,19 +98,16 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     );
 
     await gitPanel.getByText("a.txt").first().click();
-    const diffWindow = page.getByRole("dialog", { name: "a.txt", exact: true });
-    await expect(diffWindow).toContainText("+changed in ui", { timeout: 15000 });
-    await diffWindow.getByRole("button", { name: "打开工作区文件" }).click();
+    const diffPane = page.locator(".res321-git-diff-pane");
+    await expect(diffPane).toContainText("+changed in ui", { timeout: 15000 });
+    await diffPane.getByRole("button", { name: "打开工作区文件" }).click();
     const editor = page.getByRole("textbox", { name: "文件内容" });
     await expect(editor).toBeVisible();
     await expect(page.locator(".view-lines")).toContainText("changed in ui");
-    await page
-      .getByRole("dialog")
-      .filter({ has: editor })
-      .getByRole("button", { name: "关闭 a.txt" })
-      .click();
-    await diffWindow.getByRole("button", { name: "隐藏窗口" }).click();
-    await expect(diffWindow).toHaveCount(0);
+    await page.getByRole("button", { name: "关闭 a.txt", exact: true }).click();
+    await selectResourceTab(page, "Git");
+    await selectGitSegment(page, "更改");
+    await expect(diffPane).toContainText("+changed in ui", { timeout: 15000 });
 
     const stage = gitPanel.getByRole("button", { name: "暂存 a.txt" });
     const stagePosition = await stage.boundingBox();
@@ -234,11 +237,12 @@ test("browses read-only history and opens a revision diff beside the worktree di
     await page.getByLabel("项目目录").fill(repo);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
     await page.getByRole("button", { name: "在 repo 中新建会话" }).click();
-    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: /^更改/ }).click();
+    await selectResourceTab(page, "Git");
+    await selectGitSegment(page, "更改");
     const gitPanel = page.getByTestId("git-panel");
     await expect(gitPanel.getByText("a.txt").first()).toBeVisible({ timeout: 15000 });
 
-    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: /^历史/ }).click();
+    await selectGitSegment(page, "历史");
     const historyPanel = page.getByTestId("git-history-panel");
     const history = historyPanel.getByRole("list", { name: "提交历史" });
     await expect(history.getByText("Merge branch 'feat'")).toBeVisible({ timeout: 15000 });
@@ -267,30 +271,24 @@ test("browses read-only history and opens a revision diff beside the worktree di
     await expect(history.getByTestId("git-graph")).toHaveCount(0);
     await expect(history.getByTestId("git-graph-rail")).toHaveCount(0);
 
+    const diffPane = page.locator(".res321-git-diff-pane");
     await historyPanel.getByRole("button", { name: /b\.txt/ }).click();
-    let diffWindow = page.getByRole("dialog", { name: /b\.txt @/ });
-    await expect(diffWindow).toContainText("+feature file", { timeout: 15000 });
-    await diffWindow.getByRole("button", { name: "隐藏窗口" }).click();
-    await expect(diffWindow).toHaveCount(0);
+    await expect(diffPane).toContainText("+feature file", { timeout: 15000 });
 
     const mainRow = history.getByRole("button", { name: /main changes a/ });
     await mainRow.click();
     await historyPanel.getByRole("button", { name: /a\.txt/ }).click();
-    diffWindow = page.getByRole("dialog", { name: /a\.txt @/ });
-    await expect(diffWindow).toContainText("+two", { timeout: 15000 });
-    await diffWindow.getByRole("button", { name: "隐藏窗口" }).click();
-    await expect(diffWindow).toHaveCount(0);
+    await expect(diffPane).toContainText("+two", { timeout: 15000 });
 
-    await page.getByLabel("项目资源", { exact: true }).getByRole("tab", { name: /^更改/ }).click();
+    await selectGitSegment(page, "更改");
     await gitPanel.getByText("a.txt").first().click();
-    diffWindow = page.getByRole("dialog").filter({ hasText: "工作区" });
-    await expect(diffWindow).toContainText("+three", { timeout: 15000 });
-    const tabs = diffWindow.getByRole("tablist", { name: "窗口 Tab" }).getByRole("tab");
+    await expect(diffPane).toContainText("+three", { timeout: 15000 });
+    const tabs = diffPane.getByRole("tablist", { name: "窗口 Tab" }).getByRole("tab");
     await expect(tabs).toHaveCount(3);
     await expect(tabs.nth(0)).toContainText("@");
 
     await page.reload();
-    const restored = page.getByRole("dialog").filter({ hasText: "工作区" });
+    const restored = page.locator(".res321-git-diff-pane");
     await expect(restored).toContainText("+three", { timeout: 15000 });
     await expect(restored.getByRole("tablist", { name: "窗口 Tab" }).getByRole("tab")).toHaveCount(
       3,

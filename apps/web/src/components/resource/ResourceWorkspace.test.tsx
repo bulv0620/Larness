@@ -112,6 +112,31 @@ describe("ResourceWorkspace desktop shell", () => {
     expect(region.querySelector('[data-testid="resource-panel-files"]')).not.toBeVisible();
   });
 
+  it("moves across the primary resource tabs with the keyboard", () => {
+    renderWorkspace("split");
+    const filesTab = screen.getByRole("tab", { name: "文件" });
+    filesTab.focus();
+    fireEvent.keyDown(filesTab, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: "Git" })).toHaveAttribute("aria-selected", "true");
+    expect(useResourceWorkspaceStore.getState().activeTab).toBe("git");
+    fireEvent.keyDown(screen.getByRole("tab", { name: "Git" }), { key: "End" });
+    expect(screen.getByRole("tab", { name: "服务" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("hides inactive panels from assistive technology and pointer interaction", () => {
+    renderWorkspace("split");
+    const filesPanel = screen.getByTestId("resource-panel-files");
+    const gitPanel = screen.getByTestId("resource-panel-git");
+    expect(filesPanel).not.toHaveAttribute("inert");
+    expect(gitPanel).toHaveAttribute("hidden");
+    expect(gitPanel).toHaveAttribute("inert");
+    expect(gitPanel).toHaveAttribute("aria-hidden", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "终端" }));
+    expect(filesPanel).toHaveAttribute("hidden");
+    expect(filesPanel).toHaveAttribute("inert");
+    expect(filesPanel).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("hides Git for non-repositories and falls back to files", () => {
     presence.repository = false;
     useResourceWorkspaceStore.setState({ activeTab: "git", initialized: true });
@@ -171,6 +196,43 @@ describe("ResourceWorkspace desktop shell", () => {
       within(screen.getByLabelText("项目资源")).getByRole("tab", { name: "终端" }),
     ).toHaveAttribute("aria-selected", "true");
     expect(useResourceWorkspaceStore.getState().activeTab).toBe("terminal");
+  });
+  it("restores git view and preview browser view from persisted scoped windows", () => {
+    useWindowStore.getState().open({
+      kind: "git-diff",
+      resourceId: "diff:prj_a:a.txt",
+      title: "a.txt",
+      projectId: "prj_a",
+      source: "project",
+      git: { kind: "worktree", path: "a.txt", staged: false },
+    });
+    useResourceWorkspaceStore.setState({
+      ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+      activeTab: "files",
+      initialized: false,
+    });
+    const view = renderWorkspace("split");
+    expect(useResourceWorkspaceStore.getState().activeTab).toBe("git");
+    expect(useResourceWorkspaceStore.getState().gitView).toBe("diff");
+    expect(useResourceWorkspaceStore.getState().centeredWorkspaceOpen).toBe(true);
+    view.unmount();
+    useWindowStore.setState({ windows: [], focusedId: null, closeRequest: null });
+    useWindowStore.getState().open({
+      kind: "browser",
+      resourceId: "browser:svc_1:/",
+      title: "预览 web",
+      projectId: "prj_a",
+      source: "project",
+      browser: { serviceId: "svc_1", path: "/" },
+    });
+    useResourceWorkspaceStore.setState({
+      ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+      activeTab: "files",
+      initialized: false,
+    });
+    renderWorkspace("split");
+    expect(useResourceWorkspaceStore.getState().activeTab).toBe("preview");
+    expect(useResourceWorkspaceStore.getState().previewView).toBe("browser");
   });
 });
 

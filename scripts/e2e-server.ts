@@ -123,6 +123,47 @@ const fakeProviderResolver: ProviderResolver = async (session, turn) => {
     };
   }
 
+  if (input.startsWith("process serve ") || input.startsWith("process hold ")) {
+    const hold = input.startsWith("process hold ");
+    const portText = input.split(" ").at(-1) ?? "";
+    const port = Number(portText);
+    if (!Number.isInteger(port) || port < 1 || port > 65535)
+      return {
+        adapter: createFakeProvider([textStep("invalid process port")]),
+        model: turn.model ?? "deepseek-flash",
+        contextWindow: 1_048_576,
+      };
+    const code = hold
+      ? "process.stdout.write('WORKER_READY\\n');setInterval(()=>{},1000);"
+      : `const http=require("node:http");const server=http.createServer((request,response)=>{response.setHeader("content-type","text/html; charset=utf-8");response.end("<!doctype html><html><body><h1>Preview Fixture</h1><p>isolated preview ready</p></body></html>");});server.listen(${port},"127.0.0.1",()=>process.stdout.write("SERVICE_READY\\n"));`;
+    return {
+      adapter: createFakeProvider([
+        {
+          chunks: [
+            {
+              type: "tool-call",
+              toolCall: {
+                id: `process-${hold ? "hold" : "serve"}`,
+                name: "start_process",
+                args: {
+                  executable: process.execPath,
+                  args: ["-e", code],
+                  name: hold ? "worker-fixture" : "web-fixture",
+                  port,
+                  healthPath: "/",
+                },
+              },
+            },
+            { type: "finish", finishReason: "tool-calls" },
+          ],
+        },
+        textStep("后台进程已启动。"),
+      ]),
+      model: turn.model ?? "deepseek-flash",
+      contextWindow: 1_048_576,
+    };
+  }
+
   if (input.startsWith("dev ")) {
     return {
       adapter: createFakeProvider([

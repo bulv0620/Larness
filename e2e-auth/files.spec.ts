@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, type Route, test } from "@playwright/test";
-import { registerPasskey } from "./support";
+import { hideResourceWorkspace, registerPasskey, showResourceWorkspace } from "./support";
 
 test.setTimeout(120_000);
 async function replaceEditor(page: Page, text: string) {
@@ -44,14 +44,20 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await page.getByLabel("项目目录").fill(root);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
     await page.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
-    const resources = page.getByLabel("项目资源", { exact: true });
-    // A plain directory has no Git segments, so only the file tree renders
-    // (114/115). Git states are covered by git.spec.ts on a real repository.
-    await expect(resources.getByRole("tablist")).toHaveCount(0);
+    const resources = await showResourceWorkspace(page);
+    // A plain directory has no Git tab; the primary workspace tabs remain.
+    // Git states are covered by git.spec.ts on a real repository.
+    const workspaceTabs = resources.getByRole("tablist", { name: "工作空间视图" });
+    await expect(workspaceTabs.getByRole("tab")).toHaveCount(4);
+    await expect(workspaceTabs.getByRole("tab", { name: "Git" })).toHaveCount(0);
+    await expect(workspaceTabs.getByRole("tab", { name: "文件" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(resources.getByRole("button", { name: "刷新文件树" })).toHaveCount(0);
     await expect(resources.getByText(/文件监听|正在连接文件/)).toHaveCount(0);
     await page.screenshot({ path: path.join(tmpdir(), "larness-m2-12-resource-sidebar.png") });
-    await page.getByRole("button", { name: "折叠项目资源" }).click();
+    await hideResourceWorkspace(page);
     const composer = page.getByRole("textbox", { name: "对话输入" });
     await composer.fill("保留对话草稿");
     await composer.press("Meta+p");
@@ -75,20 +81,9 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await expect(page.getByRole("tab", { name: "child.txt", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "关闭 child.txt" }).click();
     await composer.fill("");
-    await page.getByRole("button", { name: "展开项目资源" }).click();
-    // The collapsible sidebar animates its width; wait for that layout
-    // transition to finish instead of racing its clipped intermediate frames.
-    await page.waitForFunction(() => {
-      const aside = document.querySelector("[data-project-resources]");
-      const outer = aside?.parentElement?.parentElement;
-      return (
-        outer instanceof HTMLElement &&
-        outer.getBoundingClientRect().width >= 339 &&
-        outer.getAnimations().every((animation) => animation.playState === "finished")
-      );
-    });
-    // Without segments the tree is not wrapped in tabpanel semantics, so the
-    // scroll container is the stable handle for the file panel.
+    // Opening a resource from the centered draft reveals the workspace split.
+    await expect(resources).toBeVisible();
+    await expect.poll(async () => (await resources.boundingBox())?.width ?? 0).toBeGreaterThan(300);
     const filePanel = resources.locator("[data-file-tree-scroll]");
     await expect(filePanel).toBeVisible();
     const tools = filePanel.getByRole("toolbar", { name: "文件操作" });
@@ -106,10 +101,17 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     );
     expect(blur).toContain("blur(");
     const toolbarBounds = await tools.boundingBox();
-    const panelBounds = await filePanel.boundingBox();
-    // 120: the toolbar spans the panel — scope label on the left, actions on the
-    // right — instead of hugging the buttons to the edge.
-    expect(toolbarBounds?.width).toBeGreaterThan((panelBounds?.width ?? 0) * 0.9);
+    const panelContentWidth = await filePanel.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return (
+        element.clientWidth -
+        Number.parseFloat(style.paddingLeft) -
+        Number.parseFloat(style.paddingRight)
+      );
+    });
+    // 120: the toolbar spans the tree content — scope label on the left, actions
+    // on the right — instead of hugging the buttons to the edge.
+    expect(toolbarBounds?.width).toBeGreaterThan(panelContentWidth * 0.9);
     expect(
       await tools.evaluate((element) => getComputedStyle(element, "::before").background),
     ).toMatch(/^rgba\(0, 0, 0, 0\) /);
@@ -201,9 +203,9 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await noteRow.click();
     await expect(page.getByRole("tab", { name: /^note\.txt/ })).toHaveCount(0);
     await expect(noteRow).toHaveAttribute("aria-current", "true");
-    // 128: clicking the tree's blank padding clears the selected row without
-    // opening it; x=12 is inside the panel but outside the resize separator.
-    await filePanel.click({ position: { x: 12, y: 200 } });
+    // 128: clicking the tree's blank top padding clears the selected row
+    // without opening it; x=12 avoids the adjacent splitter hit band.
+    await filePanel.click({ position: { x: 12, y: 4 } });
     await expect(noteRow).not.toHaveAttribute("aria-current");
     await noteRow.dblclick();
     const noteTab = page.getByRole("tab", { name: /^note\.txt/ });
@@ -252,9 +254,9 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await saveButton.click();
     await expect.poll(() => readFileSync(file, "utf8")).toBe("mine\r\n");
     await replaceEditor(page, "unsaved draft\r\n");
-    await page.getByRole("button", { name: "隐藏窗口", exact: true }).click();
-    await expect(editor).toHaveCount(0);
-    await page.getByRole("button", { name: "恢复 note.txt", exact: true }).click();
+    await hideResourceWorkspace(page);
+    await expect(editor).toBeHidden();
+    await showResourceWorkspace(page);
     await expect(editor).toBeVisible();
     await expect(page.locator(".view-lines").first()).toContainText("unsaved draft");
     let injectedConflict = false;
@@ -307,7 +309,6 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
         return event.defaultPrevented;
       }),
     ).toBe(true);
-    await page.getByRole("button", { name: "隐藏窗口", exact: true }).click();
     await page.getByRole("button", { name: "目录 sub", exact: true }).click();
     await page.getByRole("button", { name: "打开文件 child.txt", exact: true }).dblclick();
     await expect(editor).toBeVisible();
@@ -395,6 +396,7 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
       const observer = await observerContext.newPage();
       await registerPasskey(observer);
       await observer.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
+      await showResourceWorkspace(observer);
       await expect(observer.getByRole("button", { name: "目录 sub" })).toBeVisible();
       await resources.getByRole("button", { name: "目录 sub" }).focus();
       await resources.getByRole("button", { name: "新建目录" }).click();
@@ -538,7 +540,7 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
     await page.getByLabel("项目目录").fill(root);
     await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
     await page.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
-    const resources = page.getByLabel("项目资源", { exact: true });
+    const resources = await showResourceWorkspace(page);
     const filePanel = resources.locator("[data-file-tree-scroll]");
     await expect(filePanel).toBeVisible();
 
@@ -552,8 +554,7 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
     expect(readFileSync((await file.path()) ?? "", "utf8")).toBe("seed");
 
     // The footer summary is the record total plus how many uploads and
-    // downloads still run, and opens the red-light window; yellow sends the
-    // window to the dock.
+    // downloads still run, and opens the transfer sub-view in the files panel.
     const status = resources.getByTestId("transfer-status");
     const expectFile = (target: string, body: string) =>
       expect.poll(() => (existsSync(target) ? readFileSync(target, "utf8") : "")).toBe(body);
@@ -569,18 +570,19 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
     expect((statusBox?.x ?? 0) - (sidebarBox?.x ?? 0)).toBeGreaterThanOrEqual(12);
     await expectCounts(1, 0, 0);
     await status.click();
-    const transferWindow = page.getByRole("dialog", { name: "传输" });
+    const transferPane = resources.locator(".res321-transfers-pane");
     const transferRow = (name: string) =>
-      transferWindow.getByTestId("transfer-row").filter({ hasText: name });
-    await expect(transferWindow).toBeVisible();
+      transferPane.getByTestId("transfer-row").filter({ hasText: name });
+    await expect(transferPane).toBeVisible();
     await expect(transferRow("note.txt")).toContainText("已完成");
-    await expect(transferWindow.getByRole("tab")).toHaveCount(0);
-    await transferWindow.getByRole("button", { name: "隐藏窗口" }).click();
-    await expect(transferWindow).toBeHidden();
-    await page.getByRole("button", { name: "打开传输窗口" }).click();
-    await expect(transferWindow).toBeVisible();
-    await transferWindow.getByRole("button", { name: "关闭窗口" }).click();
-    await expect(transferWindow).toBeHidden();
+    await expect(transferPane.getByRole("tab")).toHaveCount(0);
+    await transferPane.getByRole("button", { name: "返回文件" }).click();
+    await expect(transferPane).toBeHidden();
+    await resources.getByRole("button", { name: /^文件传输/ }).click();
+    await expect(transferPane).toBeVisible();
+    await transferPane.getByRole("button", { name: "返回文件" }).click();
+    await expect(transferPane).toBeHidden();
+    await expect(filePanel).toBeVisible();
 
     // Upload into a folder through the row menu and the real file chooser.
     const subRow = resources.getByRole("button", { name: "目录 sub", exact: true });
@@ -621,10 +623,12 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
     expect(readFileSync(path.join(root, "note.txt"), "utf8")).toBe("seed");
     await status.click();
     await expect(
-      transferWindow.getByTestId("transfer-row").filter({ hasText: "目标文件已存在。" }),
+      transferPane.getByTestId("transfer-row").filter({ hasText: "目标文件已存在。" }),
     ).toContainText("note.txt");
-    await transferWindow.getByRole("button", { name: "覆盖" }).click();
+    await transferPane.getByRole("button", { name: "覆盖" }).click();
     await expectFile(path.join(root, "note.txt"), "dropped");
+    await transferPane.getByRole("button", { name: "返回文件" }).click();
+    await expect(filePanel).toBeVisible();
 
     // Dropping on a directory row targets that directory.
     const folderedDrop = await dragFile("dropped.txt", "in-sub");
@@ -668,8 +672,6 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
     await paste("rooted.txt", "rooted");
     await expectFile(path.join(root, "rooted.txt"), "rooted");
     await expectCounts(8, 0, 0);
-
-    await transferWindow.getByRole("button", { name: "关闭窗口" }).click();
     expect(errors).toEqual([]);
   } finally {
     rmSync(root, { recursive: true, force: true });

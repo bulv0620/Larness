@@ -69,8 +69,8 @@ test("M2-15 real plan updates, replay, compact composer, reading position and re
   await expect(page.getByRole("button", { name: "回到最新消息" })).toBeVisible();
   await page.getByRole("button", { name: "回到最新消息" }).click();
   await expect(page.getByText("项目文件已列出。", { exact: true })).toBeVisible();
-  const dock = page.getByLabel("项目窗口", { exact: true });
-  expect((await dock.boundingBox())?.height).toBeLessThanOrEqual(32);
+  await expect(page.getByLabel("项目窗口", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tablist", { name: "工作空间视图" })).toBeVisible();
   await expect(page.getByText(/正在执行，可先编辑|工作区上下文|Shift \+ Enter/)).toHaveCount(0);
   await setThemeThroughSettings(page, "深色");
   await page.screenshot({ path: path.join(tmpdir(), "larness-m2-15-dark.png") });
@@ -81,8 +81,12 @@ test("M2-15 real plan updates, replay, compact composer, reading position and re
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       ),
     ).toBeLessThanOrEqual(1);
-    const box = await input.boundingBox();
-    expect(box && box.x >= 0 && box.x + box.width <= width).toBeTruthy();
+    await expect
+      .poll(async () => {
+        const box = await input.boundingBox();
+        return Boolean(box && box.x >= 0 && box.x + box.width <= width);
+      })
+      .toBe(true);
   }
   await page.screenshot({ path: path.join(tmpdir(), "larness-m2-15-mobile.png") });
 

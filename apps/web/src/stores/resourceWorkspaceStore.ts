@@ -48,6 +48,8 @@ export interface ResourceWorkspaceState {
   transfersOpen: boolean;
   gitView: ResourceGitView;
   previewView: ResourcePreviewView;
+  /** In-memory opt-in to show the workspace beside a centered new chat. */
+  centeredWorkspaceOpen: boolean;
   initializeTab: (tab: ResourceTab) => void;
   setActiveTab: (tab: ResourceTab) => void;
   revealTab: (tab: ResourceTab) => void;
@@ -60,6 +62,8 @@ export interface ResourceWorkspaceState {
   closeTransfers: () => void;
   setGitView: (view: ResourceGitView) => void;
   setPreviewView: (view: ResourcePreviewView) => void;
+  setCenteredWorkspaceOpen: (open: boolean) => void;
+  toggleCenteredWorkspaceOpen: () => void;
 }
 
 export const DEFAULT_RESOURCE_WORKSPACE_STATE: Omit<
@@ -76,6 +80,8 @@ export const DEFAULT_RESOURCE_WORKSPACE_STATE: Omit<
   | "closeTransfers"
   | "setGitView"
   | "setPreviewView"
+  | "setCenteredWorkspaceOpen"
+  | "toggleCenteredWorkspaceOpen"
 > = {
   activeTab: "files",
   initialized: false,
@@ -85,6 +91,7 @@ export const DEFAULT_RESOURCE_WORKSPACE_STATE: Omit<
   transfersOpen: false,
   gitView: "list",
   previewView: "list",
+  centeredWorkspaceOpen: false,
 };
 
 /** In-memory UI state for the resource workspace; never persisted. */
@@ -114,4 +121,7 @@ export const useResourceWorkspaceStore = create<ResourceWorkspaceState>()((set) 
   closeTransfers: () => set({ transfersOpen: false }),
   setGitView: (gitView) => set({ gitView }),
   setPreviewView: (previewView) => set({ previewView }),
+  setCenteredWorkspaceOpen: (centeredWorkspaceOpen) => set({ centeredWorkspaceOpen }),
+  toggleCenteredWorkspaceOpen: () =>
+    set((state) => ({ centeredWorkspaceOpen: !state.centeredWorkspaceOpen })),
 }));

@@ -42,6 +42,7 @@
 
 .res321-desktop {
   flex: 1 1 0;
+  container-type: inline-size;
 }
 
 .res321-desktop[data-resource-visible="false"] {
@@ -224,6 +225,24 @@
   }
 
   .res321-desktop[data-resource-layout="compact"] .res321-tab {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+}
+
+/* Narrow panels keep all five resource tabs reachable without clipping labels. */
+@container (max-width: 620px) {
+  .res321-desktop .res321-head {
+    gap: 4px;
+    padding: 0 6px 0 8px;
+  }
+
+  .res321-desktop .res321-tab-label {
+    display: none;
+  }
+
+  .res321-desktop .res321-tab {
     width: 36px;
     height: 36px;
     padding: 0;
@@ -462,6 +481,21 @@
   color: var(--ds-text-secondary);
   font-size: 12px;
   line-height: 18px;
+}
+
+.res321-tree-head {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--ds-bg-content);
+}
+
+.res321-tree-scope-row {
+  display: flex;
+  min-height: 18px;
+  align-items: center;
+  margin: 0 0 2px;
+  padding: 0 2px;
 }
 
 .res321-tree-toolbar {
@@ -1231,7 +1265,13 @@
 
 .res321-mobile .res321-tree-scroll {
   padding: 4px 16px 12px;
-  scroll-padding-top: 52px;
+  scroll-padding-top: 72px;
+}
+
+.res321-mobile .res321-tree-scope-row {
+  min-height: 22px;
+  margin-bottom: 4px;
+  padding: 0;
 }
 
 .res321-mobile .res321-tree-toolbar {
@@ -1271,17 +1311,17 @@
 }
 
 .res321-mobile .res321-window-tabs {
-  height: 46px;
+  height: 48px;
 }
 
 .res321-mobile .res321-window-tab {
-  height: 40px;
+  height: 44px;
   font-size: 13px;
 }
 
 .res321-mobile .res321-window-tab-close {
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
 }
 
 .res321-mobile .res321-window-tab-title {
@@ -2175,7 +2215,7 @@
 }
 
 .res321-mobile .res321-seg-btn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   font-size: 14px;
 }
@@ -2201,14 +2241,26 @@
 }
 
 .res321-mobile .res321-git-tree-row .res321-git-tree-label {
-  min-height: 40px;
+  min-height: 44px;
   font-size: 14px;
 }
 
 .res321-mobile .res321-git-tree-action {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   opacity: 1;
+}
+
+.res321-mobile .res321-git-branch-btn {
+  min-height: 44px;
+  padding: 6px;
+}
+
+.res321-mobile .res321-diff-open-file {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 12px;
 }
 
 .res321-mobile .res321-git-toolbar {
@@ -2553,8 +2605,8 @@
   }
 
   .res321-mobile .res321-window-tab-close {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
 
   .res321-mobile .res321-window-tab-scroll,
@@ -3276,6 +3328,16 @@
 
 .res321-mobile .res321-service-stop-btn,
 .res321-mobile .res321-preview-refresh {
+  min-height: 44px;
+}
+
+.res321-mobile .res321-service-refresh,
+.res321-mobile .res321-service-back {
+  width: 44px;
+  height: 44px;
+}
+
+.res321-mobile .res321-service-head-actions button {
   min-height: 44px;
 }
 

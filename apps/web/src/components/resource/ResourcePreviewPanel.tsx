@@ -253,7 +253,11 @@ export function ResourcePreviewPanel({
           </div>
           {activeBrowserTab ? (
             <div className="res321-preview-browser-body">
-              <BrowserView tab={activeBrowserTab} visible={visible && showBrowser} />
+              <BrowserView
+                key={activeBrowserTab.id}
+                tab={activeBrowserTab}
+                visible={visible && showBrowser}
+              />
             </div>
           ) : null}
         </div>

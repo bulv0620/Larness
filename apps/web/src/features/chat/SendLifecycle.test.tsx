@@ -24,6 +24,7 @@ const api = vi.hoisted(() => ({
   uploadAttachments: vi.fn(),
   transcribeAttachment: vi.fn(),
   archiveSession: vi.fn(),
+  cancelTurn: vi.fn(),
   fetchAllEvents: vi.fn(),
   getWebSearchSettings: vi.fn(),
 }));
@@ -299,6 +300,7 @@ beforeEach(() => {
   });
   api.createSession.mockResolvedValue({ ...session("ses_new"), projectId: "prj_a" });
   api.createTurn.mockResolvedValue({ turnId: "turn_1", status: "QUEUED", sessionId: "ses_new" });
+  api.cancelTurn.mockResolvedValue({ turnId: "turn_1", status: "CANCELLING" });
   api.archiveSession.mockResolvedValue(undefined);
   api.uploadAttachment.mockImplementation(async (sessionId: string, file: File) => ({
     attachment: attachment(file.name, file.type || "text/plain", sessionId),
@@ -1318,4 +1320,24 @@ it("sanitizes raw API errors on send failure while keeping the draft and recover
   expect(useComposerStore.getState().failedSubmissions[draftId]?.message).not.toContain(marker);
   expect(document.body.textContent).not.toContain(marker);
   expect(textarea).toHaveValue("发送失败保留");
+});
+
+it("cancels a pending turn after the turn is created when stop is clicked while submitting", async () => {
+  const user = userEvent.setup();
+  await openSession("ses_a", "prj_a");
+  const pendingCreate = deferred<CreateTurnResponse>();
+  api.createTurn.mockImplementationOnce(() => pendingCreate.promise as never);
+  renderComposer();
+  const textarea = await screen.findByRole("textbox", { name: "对话输入" });
+  await user.type(textarea, "稍后停止");
+  await user.click(screen.getByRole("button", { name: "发送消息" }));
+  await waitFor(() => expect(api.createTurn).toHaveBeenCalledTimes(1));
+  await user.click(screen.getByRole("button", { name: "停止执行" }));
+  expect(api.cancelTurn).not.toHaveBeenCalled();
+  act(() => {
+    pendingCreate.resolve({ turnId: "turn_pending", status: "QUEUED", sessionId: "ses_a" });
+  });
+  await waitFor(() => expect(api.cancelTurn).toHaveBeenCalledWith("turn_pending"));
+  await waitSettled("ses_a");
+  expect(useTimelineStore.getState().turn.id).toBe("turn_pending");
 });

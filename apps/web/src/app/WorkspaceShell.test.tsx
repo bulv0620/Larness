@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNavigationStore } from "@/stores/navigationStore";
+import { useResourceWorkspaceStore } from "@/stores/resourceWorkspaceStore";
 import { useTimelineStore } from "@/stores/timelineStore";
 import {
   authBootstrapData,
@@ -65,9 +66,13 @@ describe("V3.2.1 workspace shell", () => {
     expect(screen.queryByTestId("welcome-backdrop")).toBeNull();
     expect(screen.getByTestId("composer-surface")).toHaveAttribute("data-layout", "centered");
     expect(screen.getAllByRole("button", { name: "目标项目：fixture-project" })).toHaveLength(2);
-    // The legacy TopBar used to own the resource toggle; the centered layout
-    // keeps it reachable while the full conversation header stays hidden.
+    // Centered new chats stay full-width like the V3.2.1 home; the toggle is
+    // still reachable and opts into the split workspace for this draft.
+    const toggle = screen.getByRole("button", { name: "展开项目资源" });
+    expect(toggle).toBeVisible();
+    fireEvent.click(toggle);
     expect(screen.getByRole("button", { name: "折叠项目资源" })).toBeVisible();
+    expect(useResourceWorkspaceStore.getState().centeredWorkspaceOpen).toBe(true);
   });
 
   it("collapses via Cmd+B into the 64px rail while keeping the workspace mounted", async () => {

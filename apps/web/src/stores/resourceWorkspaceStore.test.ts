@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ManagedWindow, WindowTab } from "@/lib/windowTypes";
 import {
+  DEFAULT_RESOURCE_WORKSPACE_STATE,
   deriveInitialResourceTab,
   resourceTabForWindowKind,
   useResourceWorkspaceStore,
-  DEFAULT_RESOURCE_WORKSPACE_STATE,
 } from "./resourceWorkspaceStore";
 
 function tab(partial: Partial<WindowTab> & Pick<WindowTab, "id" | "kind">): WindowTab {

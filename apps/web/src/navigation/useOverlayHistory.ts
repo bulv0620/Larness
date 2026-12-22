@@ -39,7 +39,12 @@ function handleOverlayPopstate(event: PopStateEvent): void {
     }
     return;
   }
-  if (isOverlayState(event.state)) {
+  // React Router wraps state as { usr, key, idx }; accept direct state as well
+  // so callers/tests that push guard entries manually keep working.
+  const native = event.state as { usr?: unknown } | null;
+  const routeState =
+    native !== null && typeof native === "object" && "usr" in native ? native.usr : event.state;
+  if (isOverlayState(routeState)) {
     // One overlay guard entry was consumed by browser/system back: close only
     // the topmost overlay, leaving lower stacked overlays (drawer + dialog) open.
     const top = overlays.pop();

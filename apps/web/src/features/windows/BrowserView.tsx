@@ -157,7 +157,11 @@ function PreviewBrowser({ tab, visible }: { tab: WindowTab; visible: boolean }) 
         <div className="res321-preview-url">
           <ShieldCheck size={13} className="res321-preview-url-icon" aria-hidden="true" />
           <span title="预览地址">
-            {session ? `${session.origin}${browser?.path ?? "/"}` : "解析预览来源…"}
+            {error
+              ? "预览不可用"
+              : session
+                ? `${session.origin}${browser?.path ?? "/"}`
+                : "解析预览来源…"}
           </span>
           {loading ? <Loader2 size={12} className="animate-spin" /> : null}
         </div>

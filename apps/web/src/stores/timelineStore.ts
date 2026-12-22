@@ -49,6 +49,7 @@ import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 
 let mockController: AbortController | null = null;
+let pendingStopSession: string | null = null;
 let socket: WebSocket | null = null;
 let reconnectTimer: number | null = null;
 let socketSessionId: string | null = null;
@@ -1085,6 +1086,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
           pending.idempotencyKey,
         );
       } catch (error) {
+        if (pendingStopSession === sessionId) pendingStopSession = null;
         const message = stableErrorText(error, "请重试。");
         const away =
           useNavigationStore.getState().sessionId !== sessionId || get().sessionId !== sessionId;
@@ -1107,14 +1109,29 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
           .catch(() => undefined);
         return;
       }
+      const cancelPending = pendingStopSession === sessionId;
+      if (cancelPending) pendingStopSession = null;
       useComposerStore.getState().acceptSubmission({ bucketId: sessionId, submissionId });
       onAccepted?.();
       void queryClient.invalidateQueries({ queryKey: sessionDetailKey(sessionId) });
-      if (get().sessionId !== sessionId) return;
+      const stillCurrent = get().sessionId === sessionId;
       const currentTurn = get().turn;
-      if (currentTurn.id === null) {
+      if (stillCurrent && currentTurn.id === null) {
         set({ turn: { ...currentTurn, id: created.turnId } });
       }
+      if (cancelPending) {
+        try {
+          await cancelTurn(created.turnId);
+        } catch (error) {
+          if (get().sessionId === sessionId) {
+            const message = stableErrorText(error, "请重试。");
+            useTimelineStore.setState((state) => ({
+              items: [...state.items, errorItem(`停止失败：${message}`)],
+            }));
+          }
+        }
+      }
+      if (!stillCurrent) return;
       await queryClient.invalidateQueries({ queryKey: ["workspace"] });
       if (get().sessionId === sessionId) await get().syncEvents();
     } finally {
@@ -1134,10 +1151,13 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     }
 
     const activeTurnId = get().turn.id;
+    const phase = get().turn.phase;
 
     if (activeTurnId === null) {
+      if (phase === "pending") pendingStopSession = sessionId;
       return;
     }
+    pendingStopSession = null;
 
     void cancelTurn(activeTurnId).catch((error: unknown) => {
       if (get().sessionId !== sessionId) return;

@@ -18,32 +18,53 @@ async function probeHit(page: Page, x: number, y: number) {
   );
 }
 
-test("keeps the sidebar resize hit band off the scrollbar gutters", async ({ page }) => {
+test("keeps resize hit bands off the scrollbar gutters", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
 
-  const cases = [
-    { label: "调整项目侧栏宽度", leftPane: "项目与会话导航", rightPane: "main" },
-    { label: "调整资源侧栏宽度", leftPane: "main", rightPane: "项目资源" },
-  ];
+  const sidebarHandle = page.getByRole("separator", { name: "调整项目侧栏宽度" });
+  await expect(sidebarHandle).toBeVisible();
+  const box = await sidebarHandle.boundingBox();
+  if (!box) throw new Error("Missing bounds for sidebar handle");
+  expect(box.width).toBeCloseTo(1, 1);
+  const y = Math.round(box.y + box.height / 2);
+  const leftEdge = Math.round(box.x);
+  const rightEdge = Math.round(box.x + box.width);
+  expect(await probeHit(page, leftEdge - 1, y)).toEqual({
+    separator: "调整项目侧栏宽度",
+    pane: null,
+  });
+  expect(await probeHit(page, rightEdge + 1, y)).toEqual({
+    separator: "调整项目侧栏宽度",
+    pane: null,
+  });
+  expect(await probeHit(page, leftEdge - 3, y)).toEqual({
+    separator: null,
+    pane: "项目与会话导航",
+  });
+  expect(await probeHit(page, rightEdge + 3, y)).toEqual({ separator: null, pane: "main" });
 
-  for (const { label, leftPane, rightPane } of cases) {
-    const handle = page.getByRole("separator", { name: label });
-    await expect(handle).toBeVisible();
-    const box = await handle.boundingBox();
-    if (!box) throw new Error(`Missing bounds for ${label}`);
-    expect(box.width).toBeCloseTo(1, 1);
-    const y = Math.round(box.y + box.height / 2);
-    const leftEdge = Math.round(box.x);
-    const rightEdge = Math.round(box.x + box.width);
-
-    // The 1px line still has a grab band: a point 1px outside each edge drags the splitter.
-    expect(await probeHit(page, leftEdge - 1, y)).toEqual({ separator: label, pane: null });
-    expect(await probeHit(page, rightEdge + 1, y)).toEqual({ separator: label, pane: null });
-
-    // ...but 3px out is the neighbouring pane. Both neighbours keep a 10px scrollbar
-    // gutter on the shared edge, and its thumb starts 3px in, so the band must stop here.
-    expect(await probeHit(page, leftEdge - 3, y)).toEqual({ separator: null, pane: leftPane });
-    expect(await probeHit(page, rightEdge + 3, y)).toEqual({ separator: null, pane: rightPane });
-  }
+  const splitter = page.getByRole("separator", { name: "调整对话与工作空间宽度" });
+  await expect(splitter).toBeVisible();
+  const splitBox = await splitter.boundingBox();
+  if (!splitBox) throw new Error("Missing bounds for workspace splitter");
+  expect(splitBox.width).toBeCloseTo(1, 1);
+  const splitY = Math.round(splitBox.y + splitBox.height / 2);
+  const splitLeft = Math.round(splitBox.x);
+  const splitRight = Math.round(splitBox.x + splitBox.width);
+  // Visible line is 1px with an 8px+ grab band on both sides.
+  expect(await probeHit(page, splitLeft - 3, splitY)).toEqual({
+    separator: "调整对话与工作空间宽度",
+    pane: null,
+  });
+  expect(await probeHit(page, splitRight + 3, splitY)).toEqual({
+    separator: "调整对话与工作空间宽度",
+    pane: null,
+  });
+  // Outside the grab band the neighbouring panes receive the pointer.
+  expect(await probeHit(page, splitLeft - 6, splitY)).toEqual({ separator: null, pane: "main" });
+  expect(await probeHit(page, splitRight + 6, splitY)).toEqual({
+    separator: null,
+    pane: "项目资源",
+  });
 });

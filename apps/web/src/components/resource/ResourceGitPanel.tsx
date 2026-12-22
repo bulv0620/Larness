@@ -39,7 +39,7 @@ export function ResourceGitPanel({
   const mobile = layout === "mobile";
   const diffOpen = gitView === "diff" && activeDiffTab !== undefined;
   const panelActive = visible && active;
-  const segmentActive = panelActive && !diffOpen;
+  const listActive = panelActive && !(mobile && diffOpen);
   const segmentLabel = segment === "changes" ? "更改" : "历史";
   const selectSegment = (next: GitSegment) => {
     setSegment(next);
@@ -85,10 +85,7 @@ export function ResourceGitPanel({
             className="res321-git-segment"
             hidden={segment !== "changes"}
           >
-            <GitChangesPanel
-              projectId={projectId}
-              active={segmentActive && segment === "changes"}
-            />
+            <GitChangesPanel projectId={projectId} active={listActive && segment === "changes"} />
           </div>
           <div
             role="tabpanel"
@@ -97,10 +94,7 @@ export function ResourceGitPanel({
             className="res321-git-segment"
             hidden={segment !== "history"}
           >
-            <GitHistoryPanel
-              projectId={projectId}
-              active={segmentActive && segment === "history"}
-            />
+            <GitHistoryPanel projectId={projectId} active={listActive && segment === "history"} />
           </div>
         </div>
         {diffOpen ? (

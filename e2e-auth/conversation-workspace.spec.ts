@@ -71,7 +71,7 @@ test("phase 3 real workspace: sidebar, centered new chat, question, approval, st
     await expect(targetButton).toBeVisible();
     await expect(page.getByTestId("composer-surface")).toHaveCSS("border-radius", "24px");
     await expect(
-      page.getByRole("main").getByRole("button", { name: "折叠项目资源" }),
+      page.getByRole("main").getByRole("button", { name: "展开项目资源" }),
     ).toBeVisible();
 
     await targetButton.click();
@@ -114,7 +114,7 @@ test("phase 3 real workspace: sidebar, centered new chat, question, approval, st
     await expect(page.getByRole("textbox", { name: "文件内容", exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await page.getByRole("button", { name: "关闭窗口", exact: true }).click();
+    await page.getByRole("button", { name: "关闭 note.txt", exact: true }).click();
 
     await input.fill("cancel");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();

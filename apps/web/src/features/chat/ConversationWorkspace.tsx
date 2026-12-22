@@ -66,16 +66,10 @@ export function ConversationWorkspace({
   const narrowView = useResourceWorkspaceStore((state) => state.narrowView);
   const setNarrowView = useResourceWorkspaceStore((state) => state.setNarrowView);
   const openMobileWorkspace = useResourceWorkspaceStore((state) => state.openMobileWorkspace);
-  const desktopResourceHidden =
-    resourceLayout === "narrow" ? narrowView !== "workspace" : workspaceCollapsed;
-  const resourceToggleLabel = desktopResourceHidden ? "展开项目资源" : "折叠项目资源";
-  const onResourceToggle = () => {
-    if (resourceLayout === "narrow") {
-      setNarrowView(narrowView === "workspace" ? "conversation" : "workspace");
-      return;
-    }
-    toggleWorkspaceCollapsed();
-  };
+  const centeredWorkspaceOpen = useResourceWorkspaceStore((state) => state.centeredWorkspaceOpen);
+  const toggleCenteredWorkspaceOpen = useResourceWorkspaceStore(
+    (state) => state.toggleCenteredWorkspaceOpen,
+  );
   const extra = useLocalSessionsStore((state) => state.extra);
   const client = useQueryClient();
   const [renameOpen, setRenameOpen] = useState(false);
@@ -92,6 +86,25 @@ export function ConversationWorkspace({
     draftSession?.id === sessionId;
   const sessionDetail = useSessionDetail(draftLike ? null : sessionId || null);
   const centered = emptyTimeline && draftLike;
+  const singlePage = resourceLayout === "narrow" || resourceLayout === "compact";
+  const desktopResourceHidden = singlePage
+    ? narrowView !== "workspace"
+    : centered && resourceLayout !== "mobile"
+      ? !centeredWorkspaceOpen
+      : workspaceCollapsed;
+  const resourceToggleLabel = desktopResourceHidden ? "展开项目资源" : "折叠项目资源";
+  const onResourceToggle = () => {
+    if (singlePage) {
+      setNarrowView(narrowView === "workspace" ? "conversation" : "workspace");
+      return;
+    }
+    if (centered && resourceLayout !== "mobile") {
+      if (!centeredWorkspaceOpen && workspaceCollapsed) toggleWorkspaceCollapsed();
+      toggleCenteredWorkspaceOpen();
+      return;
+    }
+    toggleWorkspaceCollapsed();
+  };
   const timelineItems = useTimelineStore((state) =>
     state.sessionId === sessionId ? state.items : EMPTY_TIMELINE_ITEMS,
   );
@@ -243,7 +256,7 @@ export function ConversationWorkspace({
                 <PanelRight size={16} />
               </IconButton>
             )}
-            {centered || resourceLayout === "narrow" ? null : (
+            {centered || singlePage ? null : (
               <IconButton
                 label={workspaceExpanded ? "返回分栏" : "工作空间全宽"}
                 className="hidden md:inline-flex"
@@ -371,25 +384,22 @@ export function ConversationWorkspace({
         data-placement={centered ? "center" : "bottom"}
         className={cn("ws321-dock relative", centered ? "is-centered" : "is-bottom")}
       >
-        {centered ? (
-          <div className="ws321-newchat">
-            <h1 className="ws321-newchat-title">今天想做什么？</h1>
-            <ProjectControl variant="chip" className="ws321-newchat-project" />
-            <div ref={composerRef} data-composer-motion className="relative z-10 min-w-0">
-              <Composer centered onSubmit={captureComposerPosition} />
+        <div className={centered ? "ws321-newchat" : "ws321-dock-inner"}>
+          {centered ? (
+            <div className="ws321-newchat-head">
+              <h1 className="ws321-newchat-title">今天想做什么？</h1>
+              <ProjectControl variant="chip" className="ws321-newchat-project" />
             </div>
-          </div>
-        ) : (
-          <div className="ws321-dock-inner">
+          ) : (
             <div data-testid="pending-zone" tabIndex={-1} className="ws321-pending-zone">
               <PendingApproval />
               <PendingQuestion />
             </div>
-            <div ref={composerRef} data-composer-motion className="relative z-10 min-w-0">
-              <Composer onSubmit={captureComposerPosition} />
-            </div>
+          )}
+          <div ref={composerRef} data-composer-motion className="relative z-10 min-w-0">
+            <Composer centered={centered} onSubmit={captureComposerPosition} />
           </div>
-        )}
+        </div>
       </div>
       {fileDrop.active ? <ConversationDropOverlay /> : null}
     </main>

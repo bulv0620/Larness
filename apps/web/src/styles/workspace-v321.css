@@ -1733,14 +1733,8 @@
   max-width: 780px;
   min-height: 0;
   margin: 0 auto;
-  overflow: hidden;
-}
-
-.ws321-dock-inner > [data-window-dock],
-.ws321-dock-inner > [data-resource-dock] {
-  flex: 0 100 auto;
-  min-height: 0;
-  overflow: hidden;
+  /* The model popover opens upward above the composer and must not be clipped. */
+  overflow: visible;
 }
 
 .ws321-dock-inner > [data-composer-motion] {
@@ -1779,12 +1773,16 @@
 }
 
 @media (max-width: 767px) {
-  /* Match the prototype's 42% vertical distribution while the legacy
-     ResourceDock stays below the Composer until stage 4. */
+  /* Match the prototype's 42% vertical distribution for the centered
+     new-chat composer. */
   .ws321-newchat {
     margin-top: max(52px, calc((100dvh - var(--ds-safe-top) - 208px) * 0.42));
     margin-bottom: auto;
   }
+}
+
+.ws321-newchat-head {
+  display: contents;
 }
 
 .ws321-newchat-title {

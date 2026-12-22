@@ -120,7 +120,8 @@ describe("ResourceGitPanel", () => {
     expect(screen.getByTestId("fake-git-changes")).toBeVisible();
     expect(screen.getByTestId("fake-diff-tabs")).toHaveTextContent("a.txt");
     expect(screen.getByTestId("fake-diff-view")).toHaveTextContent("a.txt");
-    expect(activeCalls.changes.at(-1)).toBe(false);
+    // The desktop list stays visible beside the diff, so it keeps reading Git.
+    expect(activeCalls.changes.at(-1)).toBe(true);
     expect(panelElement()).toHaveAttribute("data-diff-open", "true");
   });
 
@@ -131,6 +132,7 @@ describe("ResourceGitPanel", () => {
     const panel = screen.getByTestId("resource-panel-git");
     expect(screen.getByTestId("fake-diff-view")).toBeVisible();
     expect(screen.getByTestId("fake-git-changes")).not.toBeVisible();
+    expect(activeCalls.changes.at(-1)).toBe(false);
 
     fireEvent.click(within(panel).getByRole("button", { name: "返回更改" }));
     expect(useResourceWorkspaceStore.getState().gitView).toBe("list");

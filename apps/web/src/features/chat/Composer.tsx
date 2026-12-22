@@ -163,7 +163,6 @@ export function Composer({
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   const previewOriginRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const sendingBuckets = useRef(new Map<string, symbol>());
   const [autonomousSession, setAutonomousSession] = useState<string | null>(null);
   const [switchNotice, setSwitchNotice] = useState<{ sessionId: string; message: string } | null>(
     null,
@@ -179,6 +178,7 @@ export function Composer({
   const isStreaming = useTimelineStore(selectIsStreaming);
   const activeTurnId = useTimelineStore(selectActiveTurnId);
   const send = useTimelineStore((state) => state.send);
+  const sendingBuckets = useRef(new Map<string, symbol>());
   const stop = useTimelineStore((state) => state.stop);
   const focusNonce = useNavigationStore((state) => state.focusComposerNonce);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -718,7 +718,7 @@ export function Composer({
         initialProfile,
         initialWebSearch,
         files,
-        undefined,
+        release,
         imageAllowed,
       ).finally(release);
     }
@@ -763,7 +763,7 @@ export function Composer({
       failedSubmission.draftProfile,
       failedSubmission.draftWebSearch,
       failedSubmission.attachments.map((item) => item.file),
-      undefined,
+      release,
       failedSubmission.acceptsImages,
       {
         idempotencyKey: failedSubmission.idempotencyKey,
