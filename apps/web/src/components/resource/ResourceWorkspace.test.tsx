@@ -1,0 +1,217 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { queryClient } from "@/lib/queries";
+import { useNavigationStore } from "@/stores/navigationStore";
+import { DEFAULT_RESOURCE_LAYOUT, useResourceLayoutStore } from "@/stores/resourceLayoutStore";
+import {
+  DEFAULT_RESOURCE_WORKSPACE_STATE,
+  useResourceWorkspaceStore,
+} from "@/stores/resourceWorkspaceStore";
+import { useWindowStore } from "@/stores/windowStore";
+import { ResourceWorkspace } from "./ResourceWorkspace";
+
+vi.mock("@/lib/queries", async (original) => ({
+  ...(await original<typeof import("@/lib/queries")>()),
+  useSnapshot: () => ({
+    data: {
+      projects: [{ id: "prj_a", name: "alpha", git: true }],
+      sessions: [{ id: "ses_a", title: "资源会话", projectId: "prj_a", workspaceKind: "project" }],
+      host: {
+        cpuPercent: 0,
+        memoryUsedBytes: 0,
+        memoryTotalBytes: 0,
+        diskUsedBytes: 0,
+        diskTotalBytes: 0,
+        sampledAt: 0,
+      },
+      services: [],
+      terminals: [],
+      gitChanges: [],
+    },
+    status: "ready",
+  }),
+}));
+
+const presence = vi.hoisted(() => ({ repository: true }));
+vi.mock("@/features/git/useGitPresence", () => ({
+  useGitPresence: () => ({
+    available: true,
+    repository: presence.repository,
+    confirmedAbsent: !presence.repository,
+  }),
+}));
+vi.mock("@/features/files/actions", () => ({
+  openFile: vi.fn(),
+}));
+vi.mock("@/components/sections/FileTreePanel", () => ({
+  FileTreePanel: () => <div data-testid="fake-file-tree">tree</div>,
+}));
+vi.mock("@/features/transfers/TransferWindow", () => ({
+  TransferStatusBar: () => null,
+  TransferWindow: () => <div>transfers</div>,
+}));
+
+function renderWorkspace(layout: "split" | "compact" | "narrow" | "mobile", visible = true) {
+  return render(
+    <MemoryRouter initialEntries={["/"]}>
+      <QueryClientProvider client={queryClient}>
+        <ResourceWorkspace layout={layout} visible={visible} />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  queryClient.clear();
+  localStorage.clear();
+  presence.repository = true;
+  useNavigationStore.setState({
+    projectId: "prj_a",
+    sessionId: "ses_a",
+    sidebarCollapsed: false,
+  });
+  useResourceLayoutStore.setState({ ...DEFAULT_RESOURCE_LAYOUT });
+  useResourceWorkspaceStore.setState({ ...DEFAULT_RESOURCE_WORKSPACE_STATE });
+  useWindowStore.setState({ windows: [], focusedId: null, closeRequest: null });
+});
+
+describe("ResourceWorkspace desktop shell", () => {
+  it("renders primary resource tabs and keeps all panels mounted", () => {
+    renderWorkspace("split");
+    const region = screen.getByLabelText("项目资源");
+    expect(region).toBeVisible();
+    const tabs = within(region).getAllByRole("tab");
+    expect(tabs.map((tab) => tab.getAttribute("aria-label") ?? tab.textContent)).toEqual([
+      "文件",
+      "Git",
+      "终端",
+      "预览",
+      "服务",
+    ]);
+    expect(within(region).getByRole("tab", { name: "文件" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    for (const id of ["files", "git", "terminal", "preview", "services"]) {
+      expect(region.querySelector(`[data-testid="resource-panel-${id}"]`)).toBeInTheDocument();
+    }
+    expect(region.querySelector('[data-testid="resource-panel-files"]')).toBeVisible();
+    expect(region.querySelector('[data-testid="resource-panel-git"]')).not.toBeVisible();
+
+    fireEvent.click(within(region).getByRole("tab", { name: "终端" }));
+    expect(within(region).getByRole("tab", { name: "终端" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(region.querySelector('[data-testid="resource-panel-terminal"]')).toBeVisible();
+    expect(region.querySelector('[data-testid="resource-panel-files"]')).not.toBeVisible();
+  });
+
+  it("hides Git for non-repositories and falls back to files", () => {
+    presence.repository = false;
+    useResourceWorkspaceStore.setState({ activeTab: "git", initialized: true });
+    renderWorkspace("split");
+    const region = screen.getByLabelText("项目资源");
+    expect(within(region).queryByRole("tab", { name: "Git" })).toBeNull();
+    expect(within(region).getByRole("tab", { name: "文件" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(useResourceWorkspaceStore.getState().activeTab).toBe("files");
+  });
+
+  it("keeps the workspace mounted but inert when hidden", () => {
+    renderWorkspace("split", false);
+    const region = screen.getByLabelText("项目资源");
+    expect(region).toHaveAttribute("hidden");
+    expect(region).toHaveAttribute("inert");
+    expect(region).toHaveAttribute("aria-hidden", "true");
+    expect(region.querySelector('[data-testid="resource-panel-files"]')).toBeInTheDocument();
+  });
+
+  it("toggles file tree visibility and workspace full width from the workspace header", () => {
+    renderWorkspace("split");
+    const treeToggle = screen.getByRole("button", { name: "隐藏文件树" });
+    fireEvent.click(treeToggle);
+    expect(useResourceLayoutStore.getState().treeVisible).toBe(false);
+    expect(screen.getByRole("button", { name: "显示文件树" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "工作空间全宽" }));
+    expect(useResourceLayoutStore.getState().workspaceExpanded).toBe(true);
+    expect(screen.getByRole("button", { name: "返回分栏" })).toBeInTheDocument();
+  });
+
+  it("shows a back-to-conversation action in narrow layout", () => {
+    useResourceWorkspaceStore.setState({ narrowView: "workspace" });
+    renderWorkspace("narrow");
+    fireEvent.click(screen.getByRole("button", { name: "返回对话" }));
+    expect(useResourceWorkspaceStore.getState().narrowView).toBe("conversation");
+  });
+
+  it("derives the initial tab from the legacy active window once", () => {
+    useWindowStore.getState().open({
+      kind: "terminal",
+      resourceId: "term_1",
+      title: "shell",
+      projectId: "prj_a",
+      source: "project",
+    });
+    useResourceWorkspaceStore.setState({
+      ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+      activeTab: "files",
+      initialized: false,
+    });
+    renderWorkspace("split");
+    expect(
+      within(screen.getByLabelText("项目资源")).getByRole("tab", { name: "终端" }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(useResourceWorkspaceStore.getState().activeTab).toBe("terminal");
+  });
+});
+
+describe("ResourceWorkspace mobile full-screen page", () => {
+  it("renders the mobile bar, bottom tab bar and returns to conversation", () => {
+    useResourceWorkspaceStore.setState({
+      ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+      initialized: true,
+      mobileWorkspaceOpen: true,
+    });
+    renderWorkspace("mobile");
+    const region = screen.getByLabelText("项目资源");
+    expect(within(region).getByRole("button", { name: "返回对话" })).toBeVisible();
+    expect(within(region).getByRole("heading", { level: 1, name: "文件" })).toBeVisible();
+    expect(within(region).getByText("Larness · 资源会话")).toBeVisible();
+    const nav = within(region).getByRole("navigation", { name: "工作空间资源" });
+    expect(within(nav).getAllByRole("tab")).toHaveLength(5);
+    expect(within(nav).getByRole("tab", { name: "文件" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(within(nav).getByRole("tab", { name: "服务" }));
+    expect(useResourceWorkspaceStore.getState().activeTab).toBe("services");
+    fireEvent.click(within(region).getByRole("button", { name: "返回对话" }));
+    expect(useResourceWorkspaceStore.getState().mobileWorkspaceOpen).toBe(false);
+  });
+
+  it("opens the open-views sheet with current files and resource tabs", () => {
+    useWindowStore.getState().open({
+      kind: "files",
+      resourceId: "/prj_a/a.txt",
+      title: "a.txt",
+      projectId: "prj_a",
+      source: "project",
+      file: { scope: { projectId: "prj_a" }, path: "a.txt" },
+    });
+    useResourceWorkspaceStore.setState({
+      ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+      initialized: true,
+      mobileWorkspaceOpen: true,
+    });
+    renderWorkspace("mobile");
+    fireEvent.click(screen.getByRole("button", { name: "已打开的视图" }));
+    const dialog = screen.getByRole("dialog", { name: "已打开的视图" });
+    expect(within(dialog).getByRole("button", { name: /a\.txt/ })).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: /服务/ })).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: /服务/ }));
+    expect(useResourceWorkspaceStore.getState().activeTab).toBe("services");
+  });
+});

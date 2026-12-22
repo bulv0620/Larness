@@ -9,7 +9,7 @@
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
 | RES-1 | 功能审计、规格、计划与视觉验收方案 | 156 done | `done` |
-| RES-2 | 资源工作区外壳、布局偏好、响应式分栏与移动端全屏（Review A） | RES-1 | `todo` |
+| RES-2 | 资源工作区外壳、布局偏好、响应式分栏与移动端全屏（Review A） | RES-1 | `done` |
 | RES-3 | 文件面板、文件树/编辑器/冲突关闭与传输（Review B） | RES-2 | `todo` |
 | RES-4 | Git 工作区：更改/历史、Diff Tabs 与响应式（Review C） | RES-3 | `todo` |
 | RES-5 | 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D） | RES-4 | `todo` |
@@ -31,7 +31,7 @@
 
 ### RES-2 资源工作区外壳、布局偏好、响应式分栏与移动端全屏（Review A）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22 工程完成；视觉 Review A 在 RES-8 全矩阵中实看并记录）
 - 依赖：RES-1
 - 目标：按 V3.2.1 替换旧资源栏/浮窗/Dock 为统一资源工作区：`windowStore` 唯一 Tab 记录、主 Tab（文件/Git/终端/预览/服务，非 Git 隐藏 Git）、独立布局偏好 `larness.resource-layout.v1`（校验/旧键只读兼容/不回写旧键）、桌面 `split/compact/narrow` 响应式（分隔条、全宽/返回分栏、折叠/展开、文件树开关、隐藏保活）、移动端顶栏 `工作空间` 入口与全屏资源页（返回对话、标题/会话名、已打开视图 BottomSheet、底部浮动 Tab 栏、安全区、浮层/系统返回）、对话头集成与移除 `ResourceDock`/`WindowLayer` 渲染；保持阶段 3 侧栏/Composer/抽屉/快捷键/隐藏连续性。
 - 交付物：`resourceLayoutStore.ts`、`resourceWorkspaceStore.ts`、`components/resource/ResourceWorkspace.tsx`、`ResourceWorkspaceTabs.tsx`、`ResourceHeader.tsx`、`ResourceMobileBar.tsx`、`ResourceSplitter.tsx`、`styles/resource-v321.css`、`AppShell.tsx`/`ConversationWorkspace.tsx` 接线、相关测试与 Review A 记录；面板占位/空态初版（后续任务填充）。
@@ -39,6 +39,8 @@
 - 测试：新增 layout/workspace/移动组件测试 + 更新 `WorkspaceShell`/`AppShell.baseline`/`WorkspaceContinuity` 互斥断言；Mock E2E 资源布局/移动入口/panel-resize 初版；`pnpm --filter @larness/web test`/typecheck/biome 定向 + `pnpm check`；Review A 截图。
 - 回滚：单提交 revert 恢复阶段 3 外壳与旧资源栏/浮窗接线；不清理新旧偏好。
 - 提交边界：`feat(web): rebuild resource workspace shell with responsive split and mobile page (RES-2)`。
+
+**RES-2 执行记录（2026-12-22）**：新增 `resourceLayoutStore`（`larness.resource-layout.v1` v1，校验/默认/旧 `resourceCollapsed` 只读兼容且不回写旧键）、`resourceWorkspaceStore`（主 Tab/窄单页/移动全屏/文件/传输/Git/预览 UI 状态，内存态）与 `components/resource` 外壳（ResourceWorkspace/ResourceWorkspaceTabs/ResourceSplitter/占位面板）；AppShell 改为 `.ws321-panel` 内对话+可调分栏+资源工作区（阈值 760/960、分隔条/全宽/折叠/隐藏 inert 保活、移动 768 以下 absolute 全屏页与安全区、返回/已打开视图 BottomSheet/overlay history），移除旧资源栏/WindowLayer/ResourceDock 生产渲染；ConversationWorkspace 移除 ResourceDock、桌面新增折叠/全宽动作、移动顶栏胶囊新增“工作空间”按钮；新增 `resource-v321.css` 限定 `.res321-*`。验证：新增 4 个测试文件 23 项先失败后通过；全量 Web 145 文件 938 项通过；typecheck 通过；未改服务端/契约/依赖/冻结原型。
 
 ### RES-3 文件面板、文件树/编辑器/冲突关闭与传输（Review B）
 

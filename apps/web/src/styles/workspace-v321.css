@@ -1009,8 +1009,7 @@
 }
 
 .ws321-mtopbar-capsule.is-placeholder {
-  width: 44px;
-  background: transparent;
+  background: var(--ds-bg-secondary);
 }
 
 .ws321-mtopbar-capsule button {

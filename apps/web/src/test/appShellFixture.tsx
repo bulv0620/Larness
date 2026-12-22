@@ -12,6 +12,11 @@ import { queryClient } from "@/lib/queries";
 import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
+import { DEFAULT_RESOURCE_LAYOUT, useResourceLayoutStore } from "@/stores/resourceLayoutStore";
+import {
+  DEFAULT_RESOURCE_WORKSPACE_STATE,
+  useResourceWorkspaceStore,
+} from "@/stores/resourceWorkspaceStore";
 import { useTimelineStore } from "@/stores/timelineStore";
 import { useWindowStore } from "@/stores/windowStore";
 
@@ -348,6 +353,8 @@ export function resetStores(): void {
     zCounter: 10,
     lastFilters: {},
   });
+  useResourceLayoutStore.setState({ ...DEFAULT_RESOURCE_LAYOUT });
+  useResourceWorkspaceStore.setState({ ...DEFAULT_RESOURCE_WORKSPACE_STATE });
   useComposerStore.setState({
     draft: "",
     drafts: {},

@@ -125,7 +125,7 @@ Then 9 视口 × 浅/深/系统主题与资源状态矩阵（文件树/编辑器
 | ID | 级别 | 需求 |
 |---|---|---|
 | R-1 | MUST | `windowStore` 保持唯一打开记录；`larness.windows.v2` 版本 5 格式与迁移保持；按 `activeWindowScope`/`activeWorkspaceScope` 过滤；首次从旧活动窗口推导主 Tab，失效回落；不新增第二套 Tab 状态 |
-| R-2 | MUST | 新增独立持久偏好 `larness.resource-layout.v1`（version 1）只存布局（工作空间折叠/全宽、对话宽度或比例、文件树显隐）；不写入旧 `larness.nav.v1`/窗口几何；读取损坏/越界值回落；首次兼容读取旧 `resourceCollapsed`/`resourceWidth` 只读不覆盖 |
+| R-2 | MUST | 新增独立持久偏好 `larness.resource-layout.v1`（version 1）只存布局（工作空间折叠/全宽、对话宽度或比例、文件树显隐）；不写入旧 `larness.nav.v1`/窗口几何；读取损坏/越界值回落；首次兼容读取旧 `resourceCollapsed` 作为初始折叠；旧 `resourceWidth` 不映射为新分栏比例 |
 | R-3 | MUST | 桌面响应式资源分栏：按主面板实测宽度 `split≥960`、`compact 760–959`、`narrow<760`；分隔条可拖/键盘/双击复位；`工作空间全宽/返回分栏`、`折叠/展开项目资源`、文件树显隐；`compact` 文件树浮层/压缩工具栏；`narrow` 单页切换；隐藏用 hidden/inert 保活不卸载 |
 | R-4 | MUST | 移动端（<768）保持对话与抽屉，顶栏胶囊增加 `工作空间` 入口；全屏资源页含返回对话、居中标题/会话名、已打开视图 BottomSheet、底部浮动 Tab 栏与安全区公式；系统返回/浮层返回优先；320–430 与横屏/短视口无横向溢出、热区 44px |
 | R-5 | MUST | 资源主 Tab `文件/Git/终端/预览/服务`；非 Git 隐藏 `Git` 并回落 `文件`；切换 Tab 保留各面板挂载、滚动/输入/文件监听/终端屏幕/预览会话/服务详情；切项目按作用域切换；不双挂旧资源栏/浮窗/Dock |
@@ -149,7 +149,7 @@ Then 9 视口 × 浅/深/系统主题与资源状态矩阵（文件树/编辑器
 ## 8. 数据与迁移
 
 - 新表/列/迁移：无。
-- 本地偏好：`larness.resource-layout.v1` 新键；首次加载无新键时可只读借鉴旧 `larness.nav.v1.resourceCollapsed/resourceWidth` 作为初始折叠/宽度（不修改旧键），新交互只写新键。损坏 JSON/越界数值/缺失字段回落默认（展开分栏、对话宽度默认比例、文件树显示）。
+- 本地偏好：`larness.resource-layout.v1` 新键；首次加载无新键时只读旧 `larness.nav.v1.resourceCollapsed` 作为初始折叠，旧 `resourceWidth` 不映射为新分栏比例（不修改旧键），新交互只写新键。损坏 JSON/越界数值/缺失字段回落默认（展开分栏、对话宽度默认比例、文件树显示）。
 - 旧窗口布局：继续按 `larness.windows.v2` v5 读取窗口/标签/几何；新界面忽略几何/最小化动画但保留字段，标签按作用域在资源工作区呈现；关闭最后一个 Tab 沿用 `closeTab` 删除窗口；回滚旧前端仍可读取原布局。
 - 回滚：每个任务独立前端提交可逆序 revert；回退不清理用户主题/导航/窗口/新布局偏好，不重放写操作，不重启/终止服务端 PTY 或服务；旧界面按实时 Query/事件恢复。
 

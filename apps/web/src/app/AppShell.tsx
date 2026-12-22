@@ -1,12 +1,14 @@
-import type { GatewaySnapshot } from "@larness/shared";
 import { ErrorMessage } from "@larness/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CollapsibleSidebar } from "@/components/layout/CollapsibleSidebar";
-import { ProjectResourceSidebar } from "@/components/layout/ProjectResourceSidebar";
 import { ProjectSidebar } from "@/components/layout/ProjectSidebar";
 import { SidebarResizeHandle } from "@/components/layout/SidebarResizeHandle";
 import { WorkspaceMobileDrawer } from "@/components/layout/WorkspaceMobileDrawer";
-import { WindowLayer } from "@/components/windows/WindowLayer";
+import { ResourceSplitter } from "@/components/resource/ResourceSplitter";
+import {
+  ResourceWorkspace,
+  type ResourceWorkspaceLayout,
+} from "@/components/resource/ResourceWorkspace";
+import { WindowCloseDialog } from "@/components/windows/WindowCloseDialog";
 import { ConversationWorkspace } from "@/features/chat/ConversationWorkspace";
 import { openFile } from "@/features/files/actions";
 import { scopeId } from "@/features/files/api";
@@ -16,14 +18,22 @@ import { QuickOpenFiles } from "@/features/files/QuickOpenFiles";
 import { ManagementPage } from "@/features/management/ManagementPage";
 import { USE_MOCKS } from "@/lib/env";
 import { canHandleInteractionTarget } from "@/lib/interactionScope";
-import { queryClient, useSnapshot } from "@/lib/queries";
+import { useSnapshot } from "@/lib/queries";
+import { useElementWidth } from "@/lib/useElementWidth";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useNewSession } from "@/lib/useNewSession";
-import { activeWindowScope, activeWorkspaceScope } from "@/lib/workspaceScope";
+import { activeWorkspaceScope } from "@/lib/workspaceScope";
 import { useNormalizedAppRoute } from "@/navigation/useAppNavigation";
 import { useNavigationStore } from "@/stores/navigationStore";
-import { useWindowStore, windowScopeKey } from "@/stores/windowStore";
+import {
+  clampConversationWidth,
+  resourceLayoutMode,
+  useResourceLayoutStore,
+} from "@/stores/resourceLayoutStore";
+import { useResourceWorkspaceStore } from "@/stores/resourceWorkspaceStore";
 import { WorkspaceRuntime } from "./WorkspaceRuntime";
 import "@/styles/workspace-v321.css";
+import "@/styles/resource-v321.css";
 
 export function AppShell({ version }: { version?: string }) {
   return (
@@ -42,13 +52,59 @@ function WorkspacePresentation({ version }: { version?: string }) {
   const sessionId = useNavigationStore((state) => state.sessionId);
   const sidebarCollapsed = useNavigationStore((state) => state.sidebarCollapsed);
   const sidebarWidth = useNavigationStore((state) => state.sidebarWidth);
-  const resourceWidth = useNavigationStore((state) => state.resourceWidth);
-  const resourceCollapsed = useNavigationStore((state) => state.resourceCollapsed);
   const setSidebarWidth = useNavigationStore((state) => state.setSidebarWidth);
-  const setResourceWidth = useNavigationStore((state) => state.setResourceWidth);
   const mobileSidebarOpen = useNavigationStore((state) => state.mobileSidebarOpen);
   const toggleSidebar = useNavigationStore((state) => state.toggleSidebar);
   const setMobileSidebar = useNavigationStore((state) => state.setMobileSidebar);
+
+  const isMobile = useMediaQuery("(max-width: 767px)");
+  const panelRef = useRef<HTMLDivElement>(null);
+  const measuredWidth = useElementWidth(panelRef);
+  const fallbackWidth = typeof window === "undefined" ? 1280 : window.innerWidth;
+  const panelWidth = measuredWidth > 0 ? measuredWidth : fallbackWidth;
+  const desktopMode = resourceLayoutMode(panelWidth);
+  const layout: ResourceWorkspaceLayout = isMobile ? "mobile" : desktopMode;
+
+  const workspaceCollapsed = useResourceLayoutStore((state) => state.workspaceCollapsed);
+  const workspaceExpanded = useResourceLayoutStore((state) => state.workspaceExpanded);
+  const conversationWidthPref = useResourceLayoutStore((state) => state.conversationWidth);
+  const setConversationWidth = useResourceLayoutStore((state) => state.setConversationWidth);
+  const narrowView = useResourceWorkspaceStore((state) => state.narrowView);
+  const setNarrowView = useResourceWorkspaceStore((state) => state.setNarrowView);
+  const mobileWorkspaceOpen = useResourceWorkspaceStore((state) => state.mobileWorkspaceOpen);
+  const closeMobileWorkspace = useResourceWorkspaceStore((state) => state.closeMobileWorkspace);
+
+  const resourceVisible = isMobile
+    ? mobileWorkspaceOpen
+    : desktopMode === "narrow"
+      ? narrowView === "workspace"
+      : workspaceExpanded || !workspaceCollapsed;
+  const conversationVisible = isMobile
+    ? !mobileWorkspaceOpen
+    : desktopMode === "narrow"
+      ? narrowView !== "workspace"
+      : !workspaceExpanded;
+
+  const splitVisible =
+    !isMobile &&
+    desktopMode !== "narrow" &&
+    conversationVisible &&
+    resourceVisible &&
+    !workspaceCollapsed &&
+    !workspaceExpanded;
+  const splitMin = Math.min(340, Math.round(panelWidth * 0.5));
+  const splitMax = Math.max(splitMin, Math.floor(panelWidth * 0.58));
+  const conversationWidth = clampConversationWidth(panelWidth, conversationWidthPref);
+  const conversationStyle =
+    splitVisible && !isMobile
+      ? {
+          width: `${conversationWidth}px`,
+          flexBasis: `${conversationWidth}px`,
+          flexGrow: 0,
+          flexShrink: 0,
+        }
+      : undefined;
+
   const newSession = useNewSession();
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
   const [quickOpenScope, setQuickOpenScope] = useState<string | null>(null);
@@ -56,18 +112,17 @@ function WorkspacePresentation({ version }: { version?: string }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const scope = activeWorkspaceScope(projectId, sessionId, data.sessions);
   const fileScopeId = scopeId(scope);
-  const fileTreeWidth = resourceCollapsed || window.innerWidth < 1280 ? undefined : resourceWidth;
   const quickOpen = quickOpenScope === fileScopeId;
   const openLinkedFile = useCallback(
     (path: string) => {
       const target = activeWorkspaceScope(projectId, sessionId, data.sessions);
-      void openFile(target, path, "agent", { treeWidth: fileTreeWidth }).catch((error: unknown) => {
+      void openFile(target, path, "agent").catch((error: unknown) => {
         window.dispatchEvent(
           new CustomEvent("larness:workspace-error", { detail: fileLinkError(error) }),
         );
       });
     },
-    [projectId, sessionId, data.sessions, fileTreeWidth],
+    [projectId, sessionId, data.sessions],
   );
   if (quickOpenScope !== null && !quickOpen) setQuickOpenScope(null);
   const openQuickSearch = useCallback(() => {
@@ -119,23 +174,32 @@ function WorkspacePresentation({ version }: { version?: string }) {
       }
 
       if (event.key === "Escape" && !modifier) {
-        const state = useWindowStore.getState();
-        const nav = useNavigationStore.getState();
-        const sessions = queryClient.getQueryData<GatewaySnapshot>(["workspace"])?.sessions ?? [];
-        const scope = activeWindowScope(nav.projectId, nav.sessionId, sessions);
-        const top = state.windows
-          .filter((win) => !win.minimized && windowScopeKey(win) === scope)
-          .sort((a, b) => b.z - a.z)[0];
-        if (top) {
+        if (!isMobile && desktopMode === "narrow" && narrowView === "workspace") {
           event.preventDefault();
-          state.hide(top.id);
+          setNarrowView("conversation");
+          return;
+        }
+        if (isMobile && mobileWorkspaceOpen) {
+          event.preventDefault();
+          closeMobileWorkspace();
         }
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [newSession, openQuickSearch, quickOpen, toggleSidebar]);
+  }, [
+    closeMobileWorkspace,
+    desktopMode,
+    isMobile,
+    mobileWorkspaceOpen,
+    narrowView,
+    newSession,
+    openQuickSearch,
+    quickOpen,
+    setNarrowView,
+    toggleSidebar,
+  ]);
 
   return (
     <div className="h-screen overflow-hidden bg-ds-page font-ds text-ds-ink">
@@ -162,50 +226,54 @@ function WorkspacePresentation({ version }: { version?: string }) {
             className="ws321-left-resize hidden md:block"
           />
           <div className="ws321-main">
-            <div className="ws321-panel">
-              <FileLinkProvider onOpen={USE_MOCKS ? null : openLinkedFile}>
-                <ConversationWorkspace />
-              </FileLinkProvider>
-              <SidebarResizeHandle
-                side="right"
-                label="调整资源侧栏宽度"
-                value={resourceWidth}
-                min={280}
-                max={460}
-                defaultValue={340}
-                onChange={setResourceWidth}
-                collapsed={resourceCollapsed}
-                className="hidden xl:block"
-              />
-              <CollapsibleSidebar
-                collapsed={resourceCollapsed}
-                width={resourceWidth}
-                side="right"
-                className="hidden xl:flex"
+            <div
+              ref={panelRef}
+              className="ws321-panel res321-shell-panel"
+              data-resource-layout={layout}
+              data-resource-mode={resourceVisible ? "workspace" : "conversation"}
+            >
+              <div
+                className="ws321-conv-pane"
+                data-conversation-pane
+                hidden={!conversationVisible}
+                inert={!conversationVisible ? true : undefined}
+                aria-hidden={!conversationVisible ? true : undefined}
+                style={conversationStyle}
               >
-                <ProjectResourceSidebar onQuickOpen={openQuickSearch} />
-              </CollapsibleSidebar>
+                <FileLinkProvider onOpen={USE_MOCKS ? null : openLinkedFile}>
+                  <ConversationWorkspace resourceLayout={layout} />
+                </FileLinkProvider>
+              </div>
+              {splitVisible ? (
+                <ResourceSplitter
+                  value={conversationWidth}
+                  min={splitMin}
+                  max={splitMax}
+                  defaultValue={clampConversationWidth(panelWidth, null)}
+                  onChange={setConversationWidth}
+                />
+              ) : null}
+              <ResourceWorkspace
+                layout={layout}
+                visible={resourceVisible}
+                onQuickOpen={openQuickSearch}
+              />
+              {!USE_MOCKS ? (
+                <QuickOpenFiles
+                  scope={scope}
+                  open={quickOpen}
+                  close={() => setQuickOpenScope(null)}
+                  restoreFocus={() => {
+                    const origin = quickOpenOrigin.current;
+                    if (origin?.isConnected) origin.focus({ preventScroll: true });
+                    quickOpenOrigin.current = null;
+                  }}
+                />
+              ) : null}
+              <WindowCloseDialog />
+              <ErrorMessage message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
             </div>
           </div>
-          {/* The window layer keeps the original viewport-based containing
-              block so persisted/default bounds still fit beside the resource
-              panel until the stage 4 window migration. */}
-          <WindowLayer />
-
-          {!USE_MOCKS ? (
-            <QuickOpenFiles
-              scope={scope}
-              treeWidth={fileTreeWidth}
-              open={quickOpen}
-              close={() => setQuickOpenScope(null)}
-              restoreFocus={() => {
-                const origin = quickOpenOrigin.current;
-                if (origin?.isConnected) origin.focus({ preventScroll: true });
-                quickOpenOrigin.current = null;
-              }}
-            />
-          ) : null}
-          <ErrorMessage message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
 
           {mobileSidebarOpen ? (
             <WorkspaceMobileDrawer onClose={() => setMobileSidebar(false)}>

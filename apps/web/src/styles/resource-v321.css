@@ -1,0 +1,413 @@
+/*
+ * V3.2.1 resource workspace presentation (phase 4).
+ * All resource rules are scoped to .res321-* and the workspace shell panel.
+ * Only --ds-* design tokens are used; legacy pages keep their own tokens.
+ */
+
+.res321-shell-panel {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+  min-height: 0;
+}
+
+.res321-shell-panel [hidden] {
+  display: none !important;
+}
+
+.ws321-conv-pane {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ws321-conv-pane > .ws321-conv {
+  flex: 1;
+}
+
+.res321-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ds-bg-content);
+  color: var(--ds-text-primary);
+  font-family: var(--ds-font-sans);
+}
+
+.res321-desktop {
+  flex: 1 1 0;
+}
+
+.res321-desktop[data-resource-visible="false"] {
+  display: none !important;
+}
+
+.res321-mobile {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  width: 100%;
+  height: 100%;
+  background: var(--ds-bg-content);
+}
+
+/* ------------------------------- Splitter -------------------------------- */
+
+.res321-splitter {
+  position: relative;
+  z-index: 30;
+  flex: none;
+  width: 1px;
+  background: var(--ds-divider);
+  cursor: col-resize;
+  outline: none;
+}
+
+.res321-splitter-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  right: -4px;
+}
+
+.res321-splitter:hover .res321-splitter-hit,
+.res321-splitter:focus-visible .res321-splitter-hit {
+  background: var(--ds-accent-soft);
+}
+
+.res321-splitter:focus-visible .res321-splitter-hit {
+  box-shadow: 0 0 0 2px var(--ds-focus-ring);
+}
+
+/* --------------------------- Desktop workspace --------------------------- */
+
+.res321-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 54px;
+  min-width: 0;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--ds-divider);
+  background: var(--ds-bg-content);
+}
+
+.res321-tabs {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--ds-radius-control);
+  background: var(--ds-bg-secondary);
+}
+
+.res321-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  color: var(--ds-text-secondary);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--ds-duration-hover) ease,
+    color var(--ds-duration-hover) ease;
+}
+
+.res321-tab:hover {
+  color: var(--ds-text-primary);
+}
+
+.res321-tab.is-active {
+  background: var(--ds-bg-content);
+  color: var(--ds-text-primary);
+  font-weight: 600;
+  box-shadow: var(--ds-shadow-soft);
+}
+
+.res321-tab:focus-visible,
+.res321-mobile-tab:focus-visible,
+.res321-mobile-back:focus-visible,
+.res321-mobile-open-views:focus-visible,
+.res321-header-action:focus-visible,
+.res321-sheet-row:focus-visible {
+  outline: var(--ds-focus-ring-width) solid var(--ds-focus-ring);
+  outline-offset: var(--ds-focus-ring-offset);
+}
+
+.res321-head-actions {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.res321-header-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 9px;
+  background: var(--ds-bg-secondary);
+  color: var(--ds-text-primary);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.res321-header-action:hover {
+  background: var(--ds-bg-hover);
+}
+
+.res321-header-action:disabled {
+  color: var(--ds-text-disabled);
+}
+
+.res321-body {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.res321-panel {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.res321-panel-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--ds-text-secondary);
+  font-size: 13px;
+}
+
+/* Compact workspace header keeps controls reachable without overflow. */
+.res321-desktop[data-resource-layout="compact"] .res321-head {
+  gap: 4px;
+  padding: 0 6px 0 8px;
+}
+
+.res321-desktop[data-resource-layout="compact"] .res321-tab {
+  padding: 0 8px;
+}
+
+@media (max-width: 1199px) {
+  .res321-desktop[data-resource-layout="compact"] .res321-tab-label {
+    display: none;
+  }
+
+  .res321-desktop[data-resource-layout="compact"] .res321-tab {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+}
+
+/* --------------------------- Mobile workspace ---------------------------- */
+
+.res321-mobile-bar {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: calc(52px + var(--ds-safe-top));
+  padding: var(--ds-safe-top) calc(8px + var(--ds-safe-right)) 0 calc(8px + var(--ds-safe-left));
+  background: var(--ds-bg-content);
+}
+
+.res321-mobile-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 64px;
+  height: 44px;
+  padding: 0 8px 0 2px;
+  border-radius: var(--ds-radius-button);
+  color: var(--ds-brand-text);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+
+.res321-mobile-back:hover {
+  background: var(--ds-accent-soft);
+}
+
+.res321-mobile-title {
+  min-width: 0;
+  text-align: center;
+}
+
+.res321-mobile-title h1 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ds-text-primary);
+  font-size: 15.5px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.res321-mobile-title p {
+  margin: 1px 0 0;
+  overflow: hidden;
+  color: var(--ds-text-secondary);
+  font-size: 11.5px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.res321-mobile-open-views {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: 2px;
+  border-radius: 50%;
+  color: var(--ds-text-secondary);
+}
+
+.res321-mobile-open-views:hover {
+  background: var(--ds-bg-hover);
+  color: var(--ds-text-primary);
+}
+
+.res321-mobile-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.res321-mobile [data-testid^="resource-panel-"] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.res321-mobile .res321-panel:not([data-testid="resource-panel-terminal"]) {
+  padding-bottom: calc(58px + 8px + var(--ds-safe-bottom) + 28px);
+}
+
+.res321-mobile[data-resource-tab="terminal"] .res321-mobile-body {
+  background: #0f1115;
+}
+
+.res321-mobile[data-resource-tab="terminal"] .res321-panel[data-testid="resource-panel-terminal"] {
+  padding-bottom: calc(58px + 8px + var(--ds-safe-bottom) + 20px);
+}
+
+.res321-mobile-tabbar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(8px + var(--ds-safe-bottom));
+  z-index: 30;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: 58px;
+  padding: 5px;
+  border: 1px solid var(--ds-divider);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--ds-bg-content) 88%, transparent);
+  box-shadow: var(--ds-shadow-card);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+
+.res321-mobile-tab {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: 17px;
+  color: var(--ds-text-secondary);
+  font-size: 10.5px;
+  line-height: 13px;
+  font-weight: 500;
+  transition:
+    background-color var(--ds-duration-hover) ease,
+    color var(--ds-duration-hover) ease;
+}
+
+.res321-mobile-tab.is-active {
+  background: color-mix(in srgb, var(--ds-bg-selected) 80%, transparent);
+  color: var(--ds-brand-text);
+  font-weight: 600;
+}
+
+.res321-mobile-tab-icon {
+  display: inline-flex;
+}
+
+/* ---------------------------- Open views sheet --------------------------- */
+
+.res321-sheet-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.res321-sheet-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 2px;
+  border-bottom: 1px solid var(--ds-divider);
+  color: var(--ds-text-primary);
+  font-size: 15px;
+  text-align: left;
+}
+
+.res321-sheet-row:hover {
+  background: var(--ds-bg-hover);
+}
+
+.res321-sheet-row svg {
+  flex: none;
+  color: var(--ds-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .res321-tab,
+  .res321-mobile-tab {
+    transition: none;
+  }
+}

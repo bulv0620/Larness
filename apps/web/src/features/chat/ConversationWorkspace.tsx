@@ -8,9 +8,16 @@ import {
   IconButton,
 } from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Menu, MoreHorizontal, PanelRight } from "lucide-react";
+import {
+  AlertTriangle,
+  Maximize2,
+  Menu,
+  Minimize2,
+  MoreHorizontal,
+  PanelRight,
+} from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ResourceDock } from "@/components/windows/ResourceDock";
+import type { ResourceWorkspaceLayout } from "@/components/resource/ResourceWorkspace";
 import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { pendingApprovals } from "@/lib/pendingApprovals";
@@ -21,6 +28,8 @@ import { archiveSession } from "@/lib/workspaceApi";
 import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
 import { useLocalSessionsStore } from "@/stores/localSessionsStore";
 import { useNavigationStore } from "@/stores/navigationStore";
+import { useResourceLayoutStore } from "@/stores/resourceLayoutStore";
+import { useResourceWorkspaceStore } from "@/stores/resourceWorkspaceStore";
 import { selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
 import { Composer } from "./Composer";
 import { ConversationDropOverlay } from "./ConversationDropOverlay";
@@ -34,7 +43,11 @@ import { useConversationFileDrop } from "./useConversationFileDrop";
 
 const EMPTY_TIMELINE_ITEMS: import("@larness/shared").TimelineItem[] = [];
 
-export function ConversationWorkspace() {
+export function ConversationWorkspace({
+  resourceLayout = "split",
+}: {
+  resourceLayout?: ResourceWorkspaceLayout;
+}) {
   const snapshot = useSnapshot();
   const { data } = snapshot;
   const workspaceStatus = snapshot.status ?? "ready";
@@ -43,14 +56,26 @@ export function ConversationWorkspace() {
   const workspaceError = workspaceStatus === "error";
   const workspaceRefreshError = workspaceReady && snapshot.isRefetchError === true;
   const refetchWorkspace = snapshot.refetch;
-  const {
-    sessionId,
-    projectId,
-    resourceCollapsed,
-    toggleResource,
-    setMobileSidebar,
-    draftSession,
-  } = useNavigationStore();
+  const { sessionId, projectId, setMobileSidebar, draftSession } = useNavigationStore();
+  const workspaceCollapsed = useResourceLayoutStore((state) => state.workspaceCollapsed);
+  const workspaceExpanded = useResourceLayoutStore((state) => state.workspaceExpanded);
+  const toggleWorkspaceCollapsed = useResourceLayoutStore(
+    (state) => state.toggleWorkspaceCollapsed,
+  );
+  const setWorkspaceExpanded = useResourceLayoutStore((state) => state.setWorkspaceExpanded);
+  const narrowView = useResourceWorkspaceStore((state) => state.narrowView);
+  const setNarrowView = useResourceWorkspaceStore((state) => state.setNarrowView);
+  const openMobileWorkspace = useResourceWorkspaceStore((state) => state.openMobileWorkspace);
+  const desktopResourceHidden =
+    resourceLayout === "narrow" ? narrowView !== "workspace" : workspaceCollapsed;
+  const resourceToggleLabel = desktopResourceHidden ? "展开项目资源" : "折叠项目资源";
+  const onResourceToggle = () => {
+    if (resourceLayout === "narrow") {
+      setNarrowView(narrowView === "workspace" ? "conversation" : "workspace");
+      return;
+    }
+    toggleWorkspaceCollapsed();
+  };
   const extra = useLocalSessionsStore((state) => state.extra);
   const client = useQueryClient();
   const [renameOpen, setRenameOpen] = useState(false);
@@ -211,11 +236,20 @@ export function ConversationWorkspace() {
           <div className="ws321-conv-actions">
             {centered ? null : (
               <IconButton
-                label={resourceCollapsed ? "展开项目资源" : "折叠项目资源"}
-                className="hidden xl:inline-flex"
-                onClick={toggleResource}
+                label={resourceToggleLabel}
+                className="hidden md:inline-flex"
+                onClick={onResourceToggle}
               >
                 <PanelRight size={16} />
+              </IconButton>
+            )}
+            {centered || resourceLayout === "narrow" ? null : (
+              <IconButton
+                label={workspaceExpanded ? "返回分栏" : "工作空间全宽"}
+                className="hidden md:inline-flex"
+                onClick={() => setWorkspaceExpanded(!workspaceExpanded)}
+              >
+                {workspaceExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
               </IconButton>
             )}
             {hasSessionActions ? (
@@ -261,8 +295,11 @@ export function ConversationWorkspace() {
             )}
           </div>
           <div className="ws321-mtopbar-right">
-            {hasSessionActions ? (
-              <div className="ws321-mtopbar-capsule">
+            <div className={cn("ws321-mtopbar-capsule", !hasSessionActions && "is-placeholder")}>
+              <IconButton label="工作空间" onClick={() => openMobileWorkspace()}>
+                <PanelRight size={18} />
+              </IconButton>
+              {hasSessionActions ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <IconButton label="会话操作">
@@ -273,10 +310,8 @@ export function ConversationWorkspace() {
                     {renderSessionMenu()}
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </div>
-            ) : (
-              <div aria-hidden="true" className="ws321-mtopbar-capsule is-placeholder" />
-            )}
+              ) : null}
+            </div>
           </div>
         </div>
       </header>
@@ -317,9 +352,9 @@ export function ConversationWorkspace() {
       {centered ? (
         <div className="ws321-conv-float-actions hidden md:flex">
           <IconButton
-            label={resourceCollapsed ? "展开项目资源" : "折叠项目资源"}
-            className="hidden xl:inline-flex"
-            onClick={toggleResource}
+            label={resourceToggleLabel}
+            className="hidden md:inline-flex"
+            onClick={onResourceToggle}
           >
             <PanelRight size={16} />
           </IconButton>
@@ -343,13 +378,9 @@ export function ConversationWorkspace() {
             <div ref={composerRef} data-composer-motion className="relative z-10 min-w-0">
               <Composer centered onSubmit={captureComposerPosition} />
             </div>
-            <div className="ws321-newchat-resources">
-              <ResourceDock />
-            </div>
           </div>
         ) : (
           <div className="ws321-dock-inner">
-            <ResourceDock />
             <div data-testid="pending-zone" tabIndex={-1} className="ws321-pending-zone">
               <PendingApproval />
               <PendingQuestion />
