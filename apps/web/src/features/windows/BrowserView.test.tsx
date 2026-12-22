@@ -64,10 +64,11 @@ it("shows a generic unreachable state with refresh when the service is gone", as
   vi.mocked(resolvePreview).mockRejectedValue(
     new ApiError(401, "PREVIEW_UNAVAILABLE", "Service is not available for preview"),
   );
-  const { findByText, queryByText } = render(<BrowserView tab={tab} />);
+  const { container, findByText, queryByText } = render(<BrowserView tab={tab} />);
   expect(await findByText("无法访问")).toBeTruthy();
   expect(await findByText("刷新")).toBeTruthy();
   expect(queryByText(/preview\.enabled/)).toBeNull();
+  expect(container.innerHTML).not.toContain("Service is not available for preview");
 });
 
 it("keeps the same unreachable state when the gateway is disabled", async () => {

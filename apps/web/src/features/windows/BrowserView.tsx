@@ -14,28 +14,41 @@ import { ApiError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import type { WindowTab } from "@/lib/windowTypes";
 
-export function BrowserView({ tab }: { tab: WindowTab }) {
-  if (!USE_MOCKS && tab.browser) return <PreviewBrowser tab={tab} />;
+export function BrowserView({ tab, visible = true }: { tab: WindowTab; visible?: boolean }) {
+  if (!USE_MOCKS && tab.browser) return <PreviewBrowser tab={tab} visible={visible} />;
   return <MockBrowser tab={tab} />;
 }
 
 function previewError(cause: unknown): string {
-  if (cause instanceof ApiError) return cause.message;
-  return cause instanceof Error ? cause.message : "预览不可用";
+  if (cause instanceof ApiError) {
+    if (cause.code === "PREVIEW_DISABLED") return "预览服务未启用。";
+    if (cause.code === "PREVIEW_UNAVAILABLE") return "预览服务不可用，请确认服务仍在运行。";
+    return "无法访问，请稍后重试。";
+  }
+  if (cause instanceof Error && cause.message === "浏览器阻止了新窗口") {
+    return "浏览器阻止了新窗口，请允许弹出窗口后重试。";
+  }
+  return "无法访问，请稍后重试。";
 }
 
-function PreviewBrowser({ tab }: { tab: WindowTab }) {
+function PreviewBrowser({ tab, visible }: { tab: WindowTab; visible: boolean }) {
   const browser = tab.browser;
   const [session, setSession] = useState<PreviewSession | null>(null);
+  const [activated, setActivated] = useState(visible);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [nonce, setNonce] = useState(0);
   const [openingExternal, setOpeningExternal] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const submittedTicket = useRef<string | null>(null);
   const frameName = `preview-${tab.id.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
 
   useEffect(() => {
-    if (!browser) return;
+    if (visible) setActivated(true);
+  }, [visible]);
+
+  useEffect(() => {
+    if (!browser || !activated) return;
     let cancelled = false;
     const attempt = nonce;
     setLoading(true);
@@ -61,11 +74,13 @@ function PreviewBrowser({ tab }: { tab: WindowTab }) {
     return () => {
       cancelled = true;
     };
-  }, [browser, nonce, tab.projectId]);
+  }, [browser, nonce, tab.projectId, activated]);
 
   useEffect(() => {
-    if (session) formRef.current?.submit();
-  }, [session]);
+    if (!session || !visible || submittedTicket.current === session.ticket) return;
+    submittedTicket.current = session.ticket;
+    formRef.current?.submit();
+  }, [session, visible]);
 
   const openExternal = async () => {
     if (!browser || openingExternal) return;
@@ -110,50 +125,63 @@ function PreviewBrowser({ tab }: { tab: WindowTab }) {
   };
 
   return (
-    <div className="flex h-full flex-col bg-surface">
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line bg-surface-2/45 px-2">
-        <IconButton label="后退" disabled className="h-6 w-6">
-          <ArrowLeft size={13} />
-        </IconButton>
-        <IconButton label="前进" disabled className="h-6 w-6">
-          <ArrowRight size={13} />
+    <div className="res321-preview-browser" data-preview-visible={visible ? "true" : "false"}>
+      <div className="res321-preview-chrome">
+        <IconButton
+          appearance="v321"
+          size="sm"
+          label="后退"
+          disabled
+          className="res321-preview-nav"
+        >
+          <ArrowLeft size={14} />
         </IconButton>
         <IconButton
+          appearance="v321"
+          size="sm"
+          label="前进"
+          disabled
+          className="res321-preview-nav"
+        >
+          <ArrowRight size={14} />
+        </IconButton>
+        <IconButton
+          appearance="v321"
+          size="sm"
           label="刷新预览"
           onClick={() => setNonce((value) => value + 1)}
-          className="h-6 w-6"
+          className="res321-preview-nav"
         >
-          <RefreshCw size={12} className={loading ? "animate-spin" : undefined} />
+          <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
         </IconButton>
-        <div className="mx-1 flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-line bg-surface px-2">
-          <ShieldCheck size={11} className="shrink-0 text-success" />
-          <span
-            title="预览地址"
-            className="h-full min-w-0 flex-1 truncate font-mono text-[10.5px] leading-7 text-ink-2"
-          >
+        <div className="res321-preview-url">
+          <ShieldCheck size={13} className="res321-preview-url-icon" aria-hidden="true" />
+          <span title="预览地址">
             {session ? `${session.origin}${browser?.path ?? "/"}` : "解析预览来源…"}
           </span>
-          {loading ? <Loader2 size={11} className="animate-spin text-ink-3" /> : null}
+          {loading ? <Loader2 size={12} className="animate-spin" /> : null}
         </div>
         <IconButton
+          appearance="v321"
+          size="sm"
           label="在独立来源打开"
           onClick={() => void openExternal()}
           disabled={openingExternal}
-          className="h-6 w-6"
+          className="res321-preview-nav"
         >
-          <ExternalLink size={12} />
+          <ExternalLink size={14} />
         </IconButton>
       </div>
 
-      <div className="relative min-h-0 flex-1 bg-white">
+      <div className="res321-preview-stage">
         {error ? (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-surface text-center">
-            <p role="alert" title={error} className="max-w-[360px] px-4 text-[12px] text-ink-2">
+          <div className="res321-preview-error-state">
+            <p role="alert" title={error}>
               无法访问
             </p>
             <button
               type="button"
-              className="text-[11px] text-accent underline"
+              className="res321-preview-error-btn"
               onClick={() => setNonce((value) => value + 1)}
             >
               刷新
@@ -167,7 +195,12 @@ function PreviewBrowser({ tab }: { tab: WindowTab }) {
           target={frameName}
           hidden
         >
-          <input type="hidden" name="ticket" value={session?.ticket ?? ""} readOnly />
+          <input
+            type="hidden"
+            name="ticket"
+            value={visible ? (session?.ticket ?? "") : ""}
+            readOnly
+          />
         </form>
         <iframe
           name={frameName}
@@ -176,17 +209,13 @@ function PreviewBrowser({ tab }: { tab: WindowTab }) {
           src="about:blank"
           sandbox="allow-scripts allow-forms allow-same-origin"
           referrerPolicy="no-referrer"
-          className="h-full w-full border-0 bg-white"
+          className="res321-preview-frame"
         />
-        {loading ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-surface/60 text-[11px] text-ink-3">
-            正在建立隔离预览…
-          </div>
-        ) : null}
+        {loading ? <div className="res321-preview-loading">正在建立隔离预览…</div> : null}
       </div>
 
-      <div className="flex h-6 shrink-0 items-center gap-1.5 border-t border-line bg-surface-2/50 px-2 font-mono text-[9px] text-ink-3">
-        <Globe2 size={10} className="shrink-0" />
+      <div className="res321-preview-foot">
+        <Globe2 size={11} className="shrink-0" aria-hidden="true" />
         <span className="whitespace-nowrap">独立来源</span>
       </div>
     </div>
@@ -205,8 +234,8 @@ function MockBrowser({ tab }: { tab: WindowTab }) {
   };
 
   return (
-    <div className="flex h-full flex-col bg-surface">
-      <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line bg-surface-2/45 px-2">
+    <div className="res321-preview-browser">
+      <div className="res321-preview-chrome">
         <IconButton label="后退" disabled className="h-6 w-6">
           <ArrowLeft size={13} />
         </IconButton>
@@ -217,7 +246,7 @@ function MockBrowser({ tab }: { tab: WindowTab }) {
           <RefreshCw size={12} className={loading ? "animate-spin" : undefined} />
         </IconButton>
         <form
-          className="mx-1 flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-lg border border-line bg-surface px-2"
+          className="res321-preview-url"
           onSubmit={(event) => {
             event.preventDefault();
             refresh();
@@ -229,18 +258,18 @@ function MockBrowser({ tab }: { tab: WindowTab }) {
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             aria-label="预览地址"
-            className="h-full min-w-0 flex-1 bg-transparent font-mono text-[10.5px] text-ink-2 outline-none"
+            className="res321-preview-url-input"
           />
           {loading ? <Loader2 size={11} className="animate-spin text-ink-3" /> : null}
         </form>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto bg-[#f7f8fa]">
+      <div className="res321-preview-mock-stage">
         <MockSite address={address} />
       </div>
 
-      <div className="flex h-6 shrink-0 items-center gap-1.5 border-t border-line bg-surface-2/50 px-2 font-mono text-[9px] text-ink-3">
-        <Globe2 size={10} className="shrink-0" />
+      <div className="res321-preview-foot">
+        <Globe2 size={11} className="shrink-0" aria-hidden="true" />
         <span className="whitespace-nowrap">演示预览</span>
       </div>
     </div>

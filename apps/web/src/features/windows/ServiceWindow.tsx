@@ -1,5 +1,5 @@
 import type { ProcessDto } from "@larness/shared";
-import { Button, ConfirmDialog, cn, ErrorMessage, IconButton } from "@larness/ui";
+import { Button, ConfirmDialog, ErrorMessage, IconButton } from "@larness/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ExternalLink, RefreshCw, Server, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -36,53 +36,62 @@ function statusLabel(status: ProcessDto["status"]) {
 
 function statusTone(status: ProcessDto["status"]) {
   return status === "RUNNING"
-    ? "border-success/20 bg-success/10 text-success"
+    ? "is-ok"
     : status === "FAILED"
-      ? "border-danger/20 bg-danger/10 text-danger"
-      : "border-line bg-surface-2 text-ink-3";
+      ? "is-danger"
+      : status === "STARTING" || status === "STOPPING"
+        ? "is-warn"
+        : "is-idle";
 }
 
 function MockServiceWindow({ tab }: { tab: WindowTab }) {
   const { data } = useSnapshot();
   const services = data.services.filter((service) => service.projectId === tab.projectId);
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
-        <Server size={14} className="text-ink-3" />
-        <span className="text-[12px] font-semibold text-ink">服务</span>
-        <span className="rounded-full bg-surface-2 px-1.5 text-[10px] text-ink-3">
-          {services.length}
+    <div className="res321-service-panel">
+      <div className="res321-service-head">
+        <span className="res321-service-head-icon" aria-hidden="true">
+          <Server size={16} />
         </span>
+        <span className="res321-service-head-title">服务</span>
+        <span className="res321-service-head-count">{services.length}</span>
       </div>
-      <div className="space-y-1 p-3">
+      <div className="res321-service-body">
         {services.length === 0 ? (
-          <p className="text-[11px] text-ink-3">当前项目暂无后台服务</p>
+          <p className="res321-service-empty">当前项目暂无后台服务</p>
         ) : (
-          services.map((service) => (
-            <div key={service.id} className="rounded-lg border border-line p-2 text-[11px]">
-              {service.name}
-            </div>
-          ))
+          <ul className="res321-service-list">
+            {services.map((service) => (
+              <li key={service.id} className="res321-service-item">
+                <span className="res321-service-icon" aria-hidden="true">
+                  <Server size={17} />
+                </span>
+                <span className="res321-service-info">
+                  <strong>{service.name}</strong>
+                  <small>
+                    {service.status === "running" ? "运行中" : service.status} · {service.port}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>
   );
 }
 
-export function ServiceWindow({ tab }: { tab: WindowTab }) {
+export function ServiceWindow({ tab, active = true }: { tab: WindowTab; active?: boolean }) {
   if (USE_MOCKS) return <MockServiceWindow tab={tab} />;
   const projectId = tab.projectId;
   if (!projectId) {
-    return (
-      <div className="flex h-full items-center justify-center text-xs text-ink-3">
-        选择一个项目后查看服务
-      </div>
-    );
+    return <div className="res321-service-empty-state">选择一个项目后查看服务</div>;
   }
   return (
     <ProcessServiceWindow
       projectId={projectId}
       initialId={tab.resourceId.startsWith("prc_") ? tab.resourceId : null}
+      active={active}
     />
   );
 }
@@ -90,22 +99,26 @@ export function ServiceWindow({ tab }: { tab: WindowTab }) {
 function ProcessServiceWindow({
   projectId,
   initialId,
+  active,
 }: {
   projectId: string;
   initialId: string | null;
+  active: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(initialId);
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: processesKey(projectId),
     queryFn: () => listProcesses(projectId),
-    refetchInterval: 2_000,
+    enabled: active,
+    refetchInterval: active ? 2_000 : false,
   });
   if (selectedId) {
     return (
       <ProcessDetail
         id={selectedId}
         projectId={projectId}
+        active={active}
         onBack={() => setSelectedId(null)}
         onStopped={() => {
           void queryClient.invalidateQueries({ queryKey: processesKey(projectId) });
@@ -117,69 +130,74 @@ function ProcessServiceWindow({
   const processes = query.data ?? [];
   const running = processes.filter((process) => process.status === "RUNNING").length;
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
-        <Server size={14} className="text-ink-3" />
-        <span className="text-[12px] font-semibold text-ink">服务</span>
-        <span className="rounded-full bg-surface-2 px-1.5 text-[10px] text-ink-3">
+    <div className="res321-service-panel">
+      <div className="res321-service-head">
+        <span className="res321-service-head-icon" aria-hidden="true">
+          <Server size={16} />
+        </span>
+        <span className="res321-service-head-title">服务</span>
+        <span className="res321-service-head-count">
           {running}/{processes.length}
         </span>
         <IconButton
-          className="ml-auto h-6 w-6"
+          appearance="v321"
+          size="sm"
+          className="res321-service-refresh"
           label="刷新服务"
           onClick={() => void query.refetch()}
           disabled={query.isFetching}
         >
-          <RefreshCw size={12} className={query.isFetching ? "animate-spin" : undefined} />
+          <RefreshCw size={15} className={query.isFetching ? "animate-spin" : undefined} />
         </IconButton>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto p-3">
+      <div className="res321-service-body">
         <ErrorMessage message={query.isError ? "服务读取失败，请刷新重试。" : null} />
         {processes.length === 0 && !query.isError ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-            <Server size={22} className="text-ink-3" />
-            <p className="text-[12px] font-medium text-ink">当前项目暂无后台服务</p>
-            <p className="max-w-[340px] text-[11px] text-ink-3">
-              在项目会话中让 Agent 启动开发服务器或常驻任务，启动后即可在这里查看和预览。
-            </p>
+          <div className="res321-service-empty">
+            <span className="res321-service-empty-icon" aria-hidden="true">
+              <Server size={24} />
+            </span>
+            <p>当前项目暂无后台服务</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <ul className="res321-service-list">
             {processes.map((process) => (
-              <button
-                key={process.id}
-                type="button"
-                onClick={() => setSelectedId(process.id)}
-                className="rounded-lg border border-line bg-surface p-2.5 text-left transition-colors hover:bg-surface-2"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-[12px] font-medium text-ink">
-                    {process.name ?? process.executable}
+              <li key={process.id}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(process.id)}
+                  className="res321-service-row"
+                >
+                  <span className="res321-service-icon" aria-hidden="true">
+                    <Server size={17} />
                   </span>
-                  <span
-                    className={cn(
-                      "rounded-full border px-1.5 py-[1px] text-[9px]",
-                      statusTone(process.status),
-                    )}
-                  >
-                    {statusLabel(process.status)}
+                  <span className="res321-service-info">
+                    <strong>{process.name ?? process.executable}</strong>
+                    <small>
+                      <span
+                        className={`res321-status-dot ${statusTone(process.status)}`}
+                        aria-hidden="true"
+                      />
+                      {statusLabel(process.status)}
+                      {process.port ? (
+                        <>
+                          {" · "}
+                          <span>{`127.0.0.1:${process.port}`}</span>
+                        </>
+                      ) : null}
+                    </small>
+                    <span className="res321-service-meta">
+                      {process.pid ? `PID ${process.pid} · ` : ""}
+                      {process.cwd}
+                    </span>
                   </span>
                   {process.previewEligible ? (
-                    <span className="ml-auto rounded bg-accent-soft px-1 text-[9px] text-accent">
-                      可预览
-                    </span>
+                    <span className="res321-service-flag">可预览</span>
                   ) : null}
-                </div>
-                <div className="mt-1 truncate font-mono text-[10px] text-ink-3">
-                  {process.port ? `127.0.0.1:${process.port}` : process.executable}
-                </div>
-                <div className="mt-0.5 truncate text-[9.5px] text-ink-3">
-                  {process.pid ? `PID ${process.pid} · ` : ""}
-                  {process.cwd}
-                </div>
-              </button>
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>
@@ -189,11 +207,13 @@ function ProcessServiceWindow({
 function ProcessDetail({
   id,
   projectId,
+  active,
   onBack,
   onStopped,
 }: {
   id: string;
   projectId: string;
+  active: boolean;
   onBack: () => void;
   onStopped: () => void;
 }) {
@@ -207,12 +227,14 @@ function ProcessDetail({
   const processQuery = useQuery({
     queryKey: processKey(id),
     queryFn: () => readProcess(id),
-    refetchInterval: 2_000,
+    enabled: active,
+    refetchInterval: active ? 2_000 : false,
   });
   const outputQuery = useQuery({
     queryKey: ["processes", "output", id, cursor],
     queryFn: () => readProcessOutput(id, cursor, 200),
-    refetchInterval: 1_500,
+    enabled: active,
+    refetchInterval: active ? 1_500 : false,
   });
   useEffect(() => {
     const page = outputQuery.data;
@@ -236,84 +258,88 @@ function ProcessDetail({
     } catch (cause) {
       setError(operationError(cause, "停止服务失败，请重试。"));
       setConfirmStop(false);
+      await queryClient.invalidateQueries({ queryKey: processKey(id) });
+      await queryClient.invalidateQueries({ queryKey: ["processes"] });
+      onStopped();
     }
   };
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
-        <IconButton className="h-6 w-6" label="返回服务列表" onClick={onBack}>
-          <ArrowLeft size={13} />
+    <div className="res321-service-panel">
+      <div className="res321-service-head">
+        <IconButton appearance="v321" size="sm" label="返回服务列表" onClick={onBack}>
+          <ArrowLeft size={15} />
         </IconButton>
-        <span className="truncate text-[12px] font-semibold text-ink">
-          {process?.name ?? "服务详情"}
-        </span>
+        <span className="res321-service-head-title">{process?.name ?? "服务详情"}</span>
         {process ? (
-          <span
-            className={cn(
-              "rounded-full border px-1.5 py-[1px] text-[9px]",
-              statusTone(process.status),
-            )}
-          >
+          <span className="res321-service-status">
+            <span
+              className={`res321-status-dot ${statusTone(process.status)}`}
+              aria-hidden="true"
+            />
             {statusLabel(process.status)}
           </span>
         ) : null}
-        {process?.previewEligible ? (
-          <Button
-            className="ml-auto"
-            size="sm"
-            variant="secondary"
-            leading={<ExternalLink size={11} />}
-            onClick={() =>
-              openWindow({
-                kind: "browser",
-                resourceId: `browser:${process.id}:/`,
-                browser: { serviceId: process.id, path: "/", targetKind: "process" },
-                title: `预览 ${process.name ?? process.executable}`,
-                projectId,
-                source: "project",
-              })
-            }
-          >
-            预览
-          </Button>
-        ) : null}
-        {process?.status === "RUNNING" || process?.status === "STARTING" ? (
-          <Button
-            className={process.previewEligible ? "" : "ml-auto"}
-            size="sm"
-            variant="secondary"
-            leading={<Square size={11} />}
-            onClick={() => setConfirmStop(true)}
-          >
-            停止
-          </Button>
-        ) : null}
+        <div className="res321-service-head-actions">
+          {process?.previewEligible ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              leading={<ExternalLink size={12} />}
+              onClick={() =>
+                openWindow({
+                  kind: "browser",
+                  resourceId: `browser:${process.id}:/`,
+                  browser: { serviceId: process.id, path: "/", targetKind: "process" },
+                  title: `预览 ${process.name ?? process.executable}`,
+                  projectId,
+                  source: "project",
+                })
+              }
+            >
+              预览
+            </Button>
+          ) : null}
+          {process?.status === "RUNNING" || process?.status === "STARTING" ? (
+            <button
+              type="button"
+              className="res321-service-stop-btn"
+              onClick={() => setConfirmStop(true)}
+            >
+              <Square size={12} aria-hidden="true" />
+              停止
+            </button>
+          ) : null}
+        </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto p-3">
+      <div className="res321-service-body">
         <ErrorMessage message={error ?? (processQuery.isError ? "服务读取失败" : null)} />
         {process ? (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px]">
-            <dt className="text-ink-3">命令</dt>
-            <dd className="truncate font-mono text-ink-2">{process.executable}</dd>
-            <dt className="text-ink-3">目录</dt>
-            <dd className="truncate font-mono text-ink-2">{process.cwd}</dd>
-            <dt className="text-ink-3">端口</dt>
-            <dd className="font-mono text-ink-2">
-              {process.port ? `127.0.0.1:${process.port}` : "未声明"}
-            </dd>
-            <dt className="text-ink-3">PID</dt>
-            <dd className="font-mono text-ink-2">{process.pid ?? "—"}</dd>
-            <dt className="text-ink-3">开始</dt>
-            <dd className="text-ink-2">
-              {process.startedAt ? new Date(process.startedAt).toLocaleString("zh-CN") : "—"}
-            </dd>
+          <dl className="res321-service-detail-list">
+            <div>
+              <dt>命令</dt>
+              <dd>{process.executable}</dd>
+            </div>
+            <div>
+              <dt>目录</dt>
+              <dd>{process.cwd}</dd>
+            </div>
+            <div>
+              <dt>端口</dt>
+              <dd>{process.port ? `127.0.0.1:${process.port}` : "未声明"}</dd>
+            </div>
+            <div>
+              <dt>PID</dt>
+              <dd>{process.pid ?? "—"}</dd>
+            </div>
+            <div>
+              <dt>开始</dt>
+              <dd>
+                {process.startedAt ? new Date(process.startedAt).toLocaleString("zh-CN") : "—"}
+              </dd>
+            </div>
           </dl>
         ) : null}
-        <pre
-          role="log"
-          aria-label="服务输出"
-          className="mt-3 max-h-[calc(100dvh-16rem)] min-h-32 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-line bg-surface-2 p-2 font-mono text-[10.5px] text-ink-2"
-        >
+        <pre role="log" aria-label="服务输出" className="res321-service-log">
           {output.length > 0 ? output.join("") : "等待服务输出…"}
         </pre>
       </div>

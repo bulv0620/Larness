@@ -49,6 +49,7 @@ export function ResourceWorkspace({
   const setNarrowView = useResourceWorkspaceStore((state) => state.setNarrowView);
   const setFileView = useResourceWorkspaceStore((state) => state.setFileView);
   const setGitView = useResourceWorkspaceStore((state) => state.setGitView);
+  const setPreviewView = useResourceWorkspaceStore((state) => state.setPreviewView);
   const treeVisible = useResourceLayoutStore((state) => state.treeVisible);
   const workspaceExpanded = useResourceLayoutStore((state) => state.workspaceExpanded);
   const toggleTree = useResourceLayoutStore((state) => state.toggleTree);
@@ -99,10 +100,11 @@ export function ResourceWorkspace({
       revealTab(tab);
       if (tab === "files" && nextFocused.tabs.length > 0) setFileView("editor");
       if (tab === "git" && first.kind === "git-diff") setGitView("diff");
+      if (tab === "preview" && first.kind === "browser") setPreviewView("browser");
       if (layoutRef.current === "mobile") openMobileWorkspace(tab);
     });
     return unsubscribe;
-  }, [scope, revealTab, openMobileWorkspace, setFileView, setGitView]);
+  }, [scope, revealTab, openMobileWorkspace, setFileView, setGitView, setPreviewView]);
 
   // Resizing out of mobile closes the mobile route guard the same way the drawer does.
   useEffect(() => {

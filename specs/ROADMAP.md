@@ -1587,6 +1587,6 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | RES-3 | [文件面板、文件树/编辑器/冲突关闭与传输（Review B）](157-web-resources/tasks.md#res-3-文件面板文件树编辑器冲突关闭与传输review-b) | RES-2 | `done` |
 | RES-4 | [Git 工作区：更改/历史、Diff Tabs 与响应式（Review C）](157-web-resources/tasks.md#res-4-git-工作区更改历史diff-tabs-与响应式review-c) | RES-3 | `done` |
 | RES-5 | [终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D）](157-web-resources/tasks.md#res-5-终端工作区tab租约隐藏恢复与移动修饰键review-d) | RES-4 | `done` |
-| RES-6 | [服务与预览工作区：真实进程、可预览列表、隔离预览（Review E）](157-web-resources/tasks.md#res-6-服务与预览工作区真实进程可预览列表隔离预览review-e) | RES-5 | `todo` |
+| RES-6 | [服务与预览工作区：真实进程、可预览列表、隔离预览（Review E）](157-web-resources/tasks.md#res-6-服务与预览工作区真实进程可预览列表隔离预览review-e) | RES-5 | `done` |
 | RES-7 | [旧入口清理、选择器等价迁移与真实业务 E2E（Review F）](157-web-resources/tasks.md#res-7-旧入口清理选择器等价迁移与真实业务-e2ereview-f) | RES-6 | `todo` |
 | RES-8 | [视觉全矩阵、前序回归、全量门禁、回退演练与验收材料（Review G）](157-web-resources/tasks.md#res-8-视觉全矩阵前序回归全量门禁回退演练与验收材料review-g) | RES-7 | `todo` |

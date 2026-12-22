@@ -108,6 +108,45 @@ it("confirms before stopping the process group", async () => {
   await waitFor(() => expect(stopProcess).toHaveBeenCalledWith(processId));
 });
 
+it("keeps the detail with a stable error and refreshes real state when stopping fails", async () => {
+  const { stopProcess } = await import("@/features/processes/api");
+  const { ApiError } = await import("@/lib/api");
+  vi.mocked(stopProcess).mockRejectedValueOnce(
+    new ApiError(500, "INTERNAL", "database exploded at /tmp/secret"),
+  );
+  renderWindow();
+  fireEvent.click(await screen.findByRole("button", { name: /web/ }));
+  await screen.findByText("127.0.0.1:5173");
+  const processCalls = vi.mocked(readProcess).mock.calls.length;
+  const listCalls = vi.mocked(listProcesses).mock.calls.length;
+  fireEvent.click(await screen.findByRole("button", { name: "停止" }));
+  fireEvent.click(await screen.findByRole("button", { name: "确认停止" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("停止服务失败，请重试。");
+  expect(screen.queryByText(/database exploded/)).toBeNull();
+  expect(screen.getByText("127.0.0.1:5173")).toBeTruthy();
+  await waitFor(() =>
+    expect(vi.mocked(readProcess).mock.calls.length).toBeGreaterThan(processCalls),
+  );
+  await waitFor(() =>
+    expect(vi.mocked(listProcesses).mock.calls.length).toBeGreaterThan(listCalls),
+  );
+});
+
+it("does not poll while the services workspace is inactive", async () => {
+  const { QueryClient: Client, QueryClientProvider: Provider } = await import(
+    "@tanstack/react-query"
+  );
+  const client = new Client({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  render(
+    <Provider client={client}>
+      <ServiceWindow tab={tab} active={false} />
+    </Provider>,
+  );
+  expect(listProcesses).not.toHaveBeenCalled();
+});
+
 it("shows an empty state without any manual registration entry", async () => {
   vi.mocked(listProcesses).mockResolvedValue([]);
   renderWindow();

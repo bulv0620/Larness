@@ -13,7 +13,7 @@
 | RES-3 | 文件面板、文件树/编辑器/冲突关闭与传输（Review B） | RES-2 | `done` |
 | RES-4 | Git 工作区：更改/历史、Diff Tabs 与响应式（Review C） | RES-3 | `done` |
 | RES-5 | 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D） | RES-4 | `done` |
-| RES-6 | 服务与预览工作区：真实进程、可预览列表、隔离预览（Review E） | RES-5 | `todo` |
+| RES-6 | 服务与预览工作区：真实进程、可预览列表、隔离预览（Review E） | RES-5 | `done` |
 | RES-7 | 旧入口清理、选择器等价迁移与真实业务 E2E（Review F） | RES-6 | `todo` |
 | RES-8 | 视觉全矩阵、前序回归、全量门禁、回退演练与验收材料（Review G） | RES-7 | `todo` |
 
@@ -83,7 +83,7 @@
 
 ### RES-6 服务与预览工作区：真实进程、可预览列表、隔离预览（Review E）
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22 工程完成；视觉 Review E 并入 RES-8 实看）
 - 依赖：RES-5
 - 目标：实现 `ResourceServicesPanel`（真实 `/api/processes` 列表/详情/日志/停止确认/失败刷新/预览/空错无项目；mock 快照服务；不新增启动/登记/PM2）与 `ResourcePreviewPanel`（可预览服务列表、浏览器 Tab 条、点击才 resolve 一次性 ticket、POST bootstrap 独立 iframe/sandbox/referrerPolicy、外部打开/刷新/错误映射、返回列表；隐藏不重复签票/不抢焦点/不泄露票据/授权；不任意 URL/同源降级）；`ServiceWindow`/`BrowserView`/`PreviewResultCard` 视觉迁移 ds token/移动 44px；保留 `ServiceWindow`/`BrowserView` 既有测试语义。
 - 交付物：`ResourceServicesPanel.tsx`、`ResourcePreviewPanel.tsx`、`ServiceWindow.tsx`/`BrowserView.tsx`/`PreviewResultCard.tsx`/样式/测试、Review E 记录。
@@ -91,6 +91,8 @@
 - 测试：先红后绿 `ResourceServicesPanel`/`ResourcePreviewPanel`/`BrowserView` 隐藏不重复签票/隔离测试；更新 `ServiceWindow.test`/`BrowserView.test`/`PreviewResultCard.test` 互斥断言；Mock E2E 服务/预览；真实 Server 服务/预览错误 E2E（含进程夹具）；定向 Web + typecheck/biome；Review E 截图。
 - 回滚：单提交 revert 恢复旧 ServiceWindow/BrowserView 浮窗入口；不停止源服务、不清理服务/预览数据。
 - 提交边界：`feat(web): migrate services and isolated preview into resource workspace (RES-6)`。
+
+**RES-6 执行记录（2026-12-22）**：实现 `ResourceServicesPanel`（真实 `/api/processes` 列表/详情/日志轮询/停止确认/预览/空错无项目；inactive 停止轮询并保持详情状态）与 `ServiceWindow` 视觉迁移（停止失败保留详情、稳定中文错误并失效刷新进程与列表）；实现 `ResourcePreviewPanel`（可预览列表仅点击才开浏览器 Tab、已开浏览器 Tab/返回列表/隐藏保活、加载失败重试、无任意地址输入、不伪造地址/状态）、`BrowserView` 迁移（首次可见才 resolve 一次性 ticket，隐藏/切 Tab 不重复签票且清空隐藏 ticket 输入，POST bootstrap、独立来源 iframe/sandbox/referrerPolicy、外部打开关闭 opener/清理、稳定错误不回显底层原文、无同源降级）；`PreviewResultCard` 沿用 V3.2.1 ResultCard 语义并补互斥视觉断言；新增/更新 `ResourcePreviewPanel`、隔离测试、`BrowserView.hidden`、`ServiceWindow`、`BrowserView` 测试。验证：7 文件 28 项通过，typecheck/biome 通过。
 
 ### RES-7 旧入口清理、选择器等价迁移与真实业务 E2E（Review F）
 

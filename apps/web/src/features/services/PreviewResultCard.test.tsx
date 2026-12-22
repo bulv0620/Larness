@@ -15,7 +15,9 @@ it("opens a deduplicated browser tab from an agent preview target", () => {
     path: "/dashboard",
   };
   render(<PreviewResultCard target={target} />);
-  fireEvent.click(screen.getByRole("button", { name: "打开预览 · /dashboard" }));
+  const button = screen.getByRole("button", { name: "打开预览 · /dashboard" });
+  expect(button).toHaveClass("ws321-result-card");
+  fireEvent.click(button);
   const tab = useWindowStore.getState().windows[0]?.tabs[0];
   expect(tab).toMatchObject({
     kind: "browser",

@@ -1,11 +1,29 @@
+import { ServiceWindow } from "@/features/windows/ServiceWindow";
+import { useNavigationStore } from "@/stores/navigationStore";
 import type { ResourceWorkspaceLayout } from "./ResourceWorkspace";
 
 export function ResourceServicesPanel({
-  layout: _layout,
-  active: _active,
+  layout,
+  active,
 }: {
   layout: ResourceWorkspaceLayout;
   active: boolean;
 }) {
-  return <div className="res321-panel-empty">服务</div>;
+  const projectId = useNavigationStore((state) => state.projectId);
+  return (
+    <div className="res321-services-panel" data-layout={layout}>
+      <ServiceWindow
+        active={active}
+        tab={{
+          id: "resource-services",
+          kind: "services",
+          resourceId: "services:empty",
+          title: "服务",
+          projectId,
+          sourceSessionId: null,
+          originType: "project",
+        }}
+      />
+    </div>
+  );
 }
