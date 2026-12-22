@@ -10,7 +10,7 @@
 |---|---|---|---|
 | AOP-1 | 功能审计、规格、计划、任务与视觉验收方案 | 156 done | `done` |
 | AOP-2 | 路由解析、URL 构建、父级回退与导航历史扩展 | AOP-1 | `done` |
-| AOP-3 | 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换 | AOP-2 | `todo` |
+| AOP-3 | 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换 | AOP-2 | `done` |
 | AOP-4 | 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换 | AOP-3 | `todo` |
 | AOP-5 | 旧入口/弹窗/测试清理、连续性与权限回归 | AOP-4 | `todo` |
 | AOP-6 | 真实业务 E2E、隔离夹具与 E2E 更新 | AOP-5 | `todo` |
@@ -44,7 +44,7 @@
 
 ### AOP-3 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22）
 - 依赖：AOP-2
 - 目标：按 V3.2.1 实现自动化列表/详情/主从/运行历史分页/运行详情/操作/删除确认与独立创建/编辑表单；实现草稿 `mode+taskId` 绑定、缺失/冲突错误、保存/取消/前进后退/未保存离开保护；接通 `AppShell`/`ManagementPage`/管理侧栏/设置管理组/工作区侧栏入口；删除 `JobsDialog` 并等价迁移测试/清理 mock。
 - 交付物：`features/jobs/{AutomationPage,AutomationList,AutomationDetail,AutomationForm,automationHelpers}.tsx/ts`、`api.ts`（`getJobRun` 如需）、管理/入口接线共享文件最小修改、测试；删除 `JobsDialog.tsx`/`JobsDialog.test.tsx`；必要时共享管理原语/`Switch` 最小扩展。
@@ -52,6 +52,8 @@
 - 失败路径：实体缺失/草稿不一致/保存/运行/取消/删除失败不假成功；不覆盖其他任务；错误稳定中文；加载失败不误空。
 - 回滚：前端单提交 revert 恢复旧 JobsDialog/入口；不清理用户数据。
 - 提交边界：`feat(web): migrate automation jobs to management pages (AOP-3)`。
+
+**AOP-3 执行记录（2026-12-22）**：先写 `AutomationPage.test.tsx`（26 项）再实现；新增 `features/jobs/{AutomationPage,AutomationList,AutomationDetail,AutomationForm,automationHelpers}` 与 `ManagementPrimitives`，`api.ts` 补 `getJobRun`（既有 GET `/api/job-runs/:id`）。实现列表（真实加载/错误/空/重试、独立 Switch 暂停启用、失败警告、选中态与分割线）、详情（真实字段/计划/运行/任务管理，宽容器双栏 + 桌面 1024/移动单列紧凑导航，任务信息/脚本权限提示/Agent 配置与任务会话/执行计划/最近运行/立即运行/取消/游标分页/运行选中 replace/缺失 run/失败重新运行/输出日志/删除确认与失败恢复）、独立新建/编辑表单（全部既有字段与共享显式约束、模型目录失败仍可默认、自主确认、字段错误就地+聚焦、服务端 VALIDATION_ERROR 映射、防重复、保存失败 Toast 保留输入、草稿 mode+taskId 绑定与缺失任务错误、直达/保存/取消/前进重新读取最新、A→B 隔离、未保存离开确认、正文不入 URL）与最小 `PageHeader`/`Transition` 样式。`AppShell` 将 automation 纳入管理隐藏保活；`ManagementPage`/`ManagementShell`/`ManagementSidebar`/`SettingsRoot`/`ProjectSidebar` 自动化入口切换到 `?view=automation`，删除 `JobsDialog` 及独占测试并清理全部旧 mock；保留 `ServiceOpsDialog` 到 AOP-4。验证：`AutomationPage.test` 26/26、`pnpm --filter @larness/web test` 全量 141 文件 942 项通过、typecheck/biome 通过。未改服务端/契约/依赖/冻结原型；E2E 旧弹窗步骤在 AOP-6 更新。
 
 ### AOP-4 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换
 

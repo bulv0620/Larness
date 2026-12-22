@@ -41,7 +41,6 @@ vi.mock("@/features/jobs/api", async (importOriginal) => {
   return { ...actual, getJobsSummary: mocks.getJobsSummary };
 });
 
-vi.mock("@/features/jobs/JobsDialog", () => ({ JobsDialog: () => null }));
 vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 vi.mock("@/features/projects/ProjectDialog", () => ({ ProjectDialog: () => null }));
 vi.mock("@/features/projects/RenameProjectDialog", () => ({ RenameProjectDialog: () => null }));
@@ -353,6 +352,12 @@ describe("ProjectSidebar project ordering", () => {
       "/?view=settings&section=memory&scope=project&project=prj_alpha",
     );
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("navigates the automation entry into the management route", () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "自动化" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=automation");
   });
 
   it("counts pending items for the current session in the pending entry", async () => {

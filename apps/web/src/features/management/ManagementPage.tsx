@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { JobsDialog } from "@/features/jobs/JobsDialog";
+import { AutomationPage } from "@/features/jobs/AutomationPage";
 import { ManagementShell } from "@/features/management/ManagementShell";
 import { ServiceOpsDialog } from "@/features/serviceOps/ServiceOpsDialog";
 import { AboutPage } from "@/features/settings/account/AboutPage";
@@ -23,13 +23,12 @@ function focusAppearanceRow(): void {
 
 export function ManagementPage({ route, version }: { route: AppRoute; version?: string }) {
   const nav = useAppNavigation();
-  const [jobsOpen, setJobsOpen] = useState(false);
   const [serviceOpsOpen, setServiceOpsOpen] = useState(false);
   const isDesktop = useMediaQuery("(min-width: 900px)");
 
   const section = route.view === "settings" ? route.section : null;
   const isMobileAppearance = section === "appearance" && !isDesktop;
-  const showRoot = section === null || isMobileAppearance;
+  const showRoot = route.view === "settings" && (section === null || isMobileAppearance);
   const wasMobileAppearance = useRef(false);
 
   useEffect(() => {
@@ -45,28 +44,21 @@ export function ManagementPage({ route, version }: { route: AppRoute; version?: 
 
   return (
     <>
-      <ManagementShell
-        route={route}
-        onOpenJobs={() => setJobsOpen(true)}
-        onOpenServiceOps={() => setServiceOpsOpen(true)}
-      >
-        {showRoot ? (
-          <SettingsRoot
-            onOpenJobs={() => setJobsOpen(true)}
-            onOpenServiceOps={() => setServiceOpsOpen(true)}
-          />
-        ) : null}
-        {section === "appearance" && !isDesktop ? (
+      <ManagementShell route={route} onOpenServiceOps={() => setServiceOpsOpen(true)}>
+        {showRoot ? <SettingsRoot onOpenServiceOps={() => setServiceOpsOpen(true)} /> : null}
+        {route.view === "settings" && section === "appearance" && !isDesktop ? (
           <AppearanceSheet onClose={closeAppearance} />
         ) : null}
-        {section === "appearance" && isDesktop ? <AppearancePage /> : null}
-        {section === "login" ? <LoginPage /> : null}
-        {section === "about" ? <AboutPage version={version} /> : null}
-        {section === "models" ? <ModelsPage /> : null}
-        {section === "web-search" ? <WebSearchPage /> : null}
-        {section === "memory" ? <MemoryPage /> : null}
+        {route.view === "settings" && section === "appearance" && isDesktop ? (
+          <AppearancePage />
+        ) : null}
+        {route.view === "settings" && section === "login" ? <LoginPage /> : null}
+        {route.view === "settings" && section === "about" ? <AboutPage version={version} /> : null}
+        {route.view === "settings" && section === "models" ? <ModelsPage /> : null}
+        {route.view === "settings" && section === "web-search" ? <WebSearchPage /> : null}
+        {route.view === "settings" && section === "memory" ? <MemoryPage /> : null}
+        {route.view === "automation" ? <AutomationPage /> : null}
       </ManagementShell>
-      <JobsDialog open={jobsOpen} onOpenChange={setJobsOpen} />
       <ServiceOpsDialog open={serviceOpsOpen} onOpenChange={setServiceOpsOpen} />
     </>
   );

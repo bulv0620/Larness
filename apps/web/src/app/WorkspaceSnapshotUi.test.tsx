@@ -16,7 +16,6 @@ import {
   setFetchHandler,
 } from "@/test/appShellFixture";
 
-vi.mock("@/features/jobs/JobsDialog", () => ({ JobsDialog: () => null }));
 vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 
 const catalog = {

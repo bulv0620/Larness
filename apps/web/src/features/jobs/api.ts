@@ -55,6 +55,10 @@ export async function listJobRuns(id: string, cursor?: string): Promise<JobRunLi
   return apiFetch<JobRunListDto>(`/api/jobs/${encodeURIComponent(id)}/runs?${query.toString()}`);
 }
 
+export async function getJobRun(id: string): Promise<ScheduledJobRunDto> {
+  return apiFetch<ScheduledJobRunDto>(`/api/job-runs/${encodeURIComponent(id)}`);
+}
+
 export async function cancelJobRun(id: string): Promise<ScheduledJobRunDto> {
   return apiFetch<ScheduledJobRunDto>(`/api/job-runs/${encodeURIComponent(id)}/cancel`, {
     method: "POST",

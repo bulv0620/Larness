@@ -26,13 +26,7 @@ const THEME_LABEL = {
   system: "跟随系统",
 } as const;
 
-export function SettingsRoot({
-  onOpenJobs,
-  onOpenServiceOps,
-}: {
-  onOpenJobs: () => void;
-  onOpenServiceOps: () => void;
-}) {
+export function SettingsRoot({ onOpenServiceOps }: { onOpenServiceOps: () => void }) {
   const nav = useAppNavigation();
   const { theme } = useTheme();
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -154,7 +148,7 @@ export function SettingsRoot({
               icon={AUTOMATION_ICON}
               tone={MANAGEMENT_SECTION_TONES.models}
               title="自动化"
-              onClick={onOpenJobs}
+              onClick={() => nav.navigateAutomation({})}
             />
             <ManagementNavRow
               icon={OPS_ICON}

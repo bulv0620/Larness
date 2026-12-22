@@ -32,7 +32,6 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   testModelConnection: api.testModelConnection,
 }));
 
-vi.mock("@/features/jobs/JobsDialog", () => ({ JobsDialog: () => null }));
 vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 
 const baseCredential: ApiCredential = {

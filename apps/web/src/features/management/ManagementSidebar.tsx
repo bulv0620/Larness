@@ -21,17 +21,17 @@ interface SidebarEntry {
 }
 
 function activeSection(route: AppRoute): SettingsSection | "automation" | "ops" | null {
+  if (route.view === "automation") return "automation";
+  if (route.view === "ops") return "ops";
   if (route.view !== "settings") return null;
   return route.section;
 }
 
 export function ManagementSidebar({
   route,
-  onOpenJobs,
   onOpenServiceOps,
 }: {
   route: AppRoute;
-  onOpenJobs: () => void;
   onOpenServiceOps: () => void;
 }) {
   const nav = useAppNavigation();
@@ -66,7 +66,7 @@ export function ManagementSidebar({
           icon: AUTOMATION_ICON,
           tone: "blue",
           active: active === "automation",
-          onClick: onOpenJobs,
+          onClick: () => nav.navigateAutomation({}, { mode: "replace" }),
         },
         {
           key: "ops",
@@ -116,9 +116,7 @@ export function ManagementSidebar({
                     key={entry.key}
                     type="button"
                     aria-current={entry.active ? "page" : undefined}
-                    aria-haspopup={
-                      entry.key === "automation" || entry.key === "ops" ? "dialog" : undefined
-                    }
+                    aria-haspopup={entry.key === "ops" ? "dialog" : undefined}
                     onClick={entry.onClick}
                     className={cn(
                       "flex min-h-11 w-full items-center gap-3 rounded-ds-control px-2 py-1.5 text-left font-ds text-[15px] leading-[22px] font-medium transition-colors ds-focus-ring-inset",

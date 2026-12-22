@@ -22,12 +22,10 @@ export function useManagementLayout(): ManagementLayoutValue {
 
 export function ManagementShell({
   route,
-  onOpenJobs,
   onOpenServiceOps,
   children,
 }: {
   route: AppRoute;
-  onOpenJobs: () => void;
   onOpenServiceOps: () => void;
   children: ReactNode;
 }) {
@@ -42,14 +40,10 @@ export function ManagementShell({
   return (
     <div
       data-testid="manage-shell"
-      data-module="settings"
+      data-module={route.view === "settings" ? "settings" : route.view}
       className="flex h-full min-h-0 w-full overflow-hidden bg-ds-page font-ds text-ds-ink"
     >
-      <ManagementSidebar
-        route={route}
-        onOpenJobs={onOpenJobs}
-        onOpenServiceOps={onOpenServiceOps}
-      />
+      <ManagementSidebar route={route} onOpenServiceOps={onOpenServiceOps} />
       <div ref={mainRef} data-testid="manage-main" className="relative min-h-0 min-w-0 flex-1">
         <div
           data-testid="manage-scroll"
