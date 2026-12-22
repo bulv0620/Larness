@@ -1,0 +1,106 @@
+# 任务卡 · Web 重构阶段 4（资源工作区）
+
+[规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
+
+> 状态：`active`。2026-12-22 正式授权启动并完整连续执行；全部完成后保持 `review` 等待独立验收。每个任务独立测试先行、验证并提交，不推送/合并/发布/进入阶段 6。
+
+## 状态总表
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| RES-1 | 功能审计、规格、计划与视觉验收方案 | 156 done | `done` |
+| RES-2 | 资源工作区外壳、布局偏好、响应式分栏与移动端全屏（Review A） | RES-1 | `todo` |
+| RES-3 | 文件面板、文件树/编辑器/冲突关闭与传输（Review B） | RES-2 | `todo` |
+| RES-4 | Git 工作区：更改/历史、Diff Tabs 与响应式（Review C） | RES-3 | `todo` |
+| RES-5 | 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D） | RES-4 | `todo` |
+| RES-6 | 服务与预览工作区：真实进程、可预览列表、隔离预览（Review E） | RES-5 | `todo` |
+| RES-7 | 旧入口清理、选择器等价迁移与真实业务 E2E（Review F） | RES-6 | `todo` |
+| RES-8 | 视觉全矩阵、前序回归、全量门禁、回退演练与验收材料（Review G） | RES-7 | `todo` |
+
+## 任务卡
+
+### RES-1 功能审计、规格、计划与视觉验收方案
+
+- 状态：`done`（2026-12-22）
+- 依赖：阶段 3 正式收口
+- 目标：独立审计仓库状态、冻结原型 V3.2.1、阶段 0–3 规范、现有资源入口/组件/API/测试与旧浮窗行为，明确阶段 4 范围、非目标、任务拆分、持久化与视觉验收方案；不改业务代码。
+- 交付物：`spec.md`、`plan.md`、`tasks.md`、`feature-inventory.md`、`visual-acceptance.md`、`acceptance.md` 初稿；更新 `specs/README.md`、`specs/ROADMAP.md`、`STATUS.md`。
+- 验收：规格状态/依赖/门禁/非目标/失败路径齐全；任务拆分为可独立提交粒度；冻结原型/阶段 5 模块未改；端口/数据目录隔离与回滚方案明确。
+- 测试：文档审阅；`git diff --check`；`pnpm check:artifacts`（无产物）。
+- 提交边界：`docs(web): establish phase 4 resources workspace specification (RES-1)`。
+
+### RES-2 资源工作区外壳、布局偏好、响应式分栏与移动端全屏（Review A）
+
+- 状态：`todo`
+- 依赖：RES-1
+- 目标：按 V3.2.1 替换旧资源栏/浮窗/Dock 为统一资源工作区：`windowStore` 唯一 Tab 记录、主 Tab（文件/Git/终端/预览/服务，非 Git 隐藏 Git）、独立布局偏好 `larness.resource-layout.v1`（校验/旧键只读兼容/不回写旧键）、桌面 `split/compact/narrow` 响应式（分隔条、全宽/返回分栏、折叠/展开、文件树开关、隐藏保活）、移动端顶栏 `工作空间` 入口与全屏资源页（返回对话、标题/会话名、已打开视图 BottomSheet、底部浮动 Tab 栏、安全区、浮层/系统返回）、对话头集成与移除 `ResourceDock`/`WindowLayer` 渲染；保持阶段 3 侧栏/Composer/抽屉/快捷键/隐藏连续性。
+- 交付物：`resourceLayoutStore.ts`、`resourceWorkspaceStore.ts`、`components/resource/ResourceWorkspace.tsx`、`ResourceWorkspaceTabs.tsx`、`ResourceHeader.tsx`、`ResourceMobileBar.tsx`、`ResourceSplitter.tsx`、`styles/resource-v321.css`、`AppShell.tsx`/`ConversationWorkspace.tsx` 接线、相关测试与 Review A 记录；面板占位/空态初版（后续任务填充）。
+- 验收：桌面 1440/1280/1024/768/移动 390/320 分栏/单页/全屏模式正确；分隔条鼠标/键盘/双击与 aria 属性；折叠/全宽/返回/文件树偏好在刷新恢复；旧 `larness.nav.v1`/`larness.windows.v2` 未被新交互改写；旧键兼容读取仅初始化；移动入口/返回/系统返回/已打开视图/安全区/44px 无横向溢出；隐藏面板不接收指针/快捷键，切换不卸载；无旧浮窗/Dock/旧三栏残留；组件测试先红后绿；Review A 实拍并修正。
+- 测试：新增 layout/workspace/移动组件测试 + 更新 `WorkspaceShell`/`AppShell.baseline`/`WorkspaceContinuity` 互斥断言；Mock E2E 资源布局/移动入口/panel-resize 初版；`pnpm --filter @larness/web test`/typecheck/biome 定向 + `pnpm check`；Review A 截图。
+- 回滚：单提交 revert 恢复阶段 3 外壳与旧资源栏/浮窗接线；不清理新旧偏好。
+- 提交边界：`feat(web): rebuild resource workspace shell with responsive split and mobile page (RES-2)`。
+
+### RES-3 文件面板、文件树/编辑器/冲突关闭与传输（Review B）
+
+- 状态：`todo`
+- 依赖：RES-2
+- 目标：实现 `ResourceFilesPanel`：文件树与编辑器桌面并排、文件树可折叠/compact 浮层/移动列表-编辑子页、文件 Tab 条与窗口状态保持；完整保留文件树全部操作/上下文/拖放移动/粘贴/上传下载/监听/忽略项/快速打开/定位/分页/删除确认/发送聊天；保留 FileWindow 保存/冲突/重载/合并/关闭确认/失败/快捷键/隐藏；传输入口进文件页工具栏/状态区并实现传输子视图（列表/进度/覆盖/重试/取消/移除/清除完成），不持久化视图，切换/离开不取消传输；文件/传输视觉迁移到 V3.2.1 ds token 与 44px 移动触控，文案统一精简但不删必要状态/错误/安全提示。
+- 交付物：`ResourceFilesPanel.tsx`、`FileTreePanel.tsx`/`DemoFileTreePanel.tsx`/`FileWindow.tsx`/`FileLifecycle.tsx`/`QuickOpenFiles.tsx`/`TransferWindow.tsx`/`open.ts` 视觉与入口改造、样式/测试、Review B 记录。
+- 验收：文件树/编辑器/传输全部既有行为与失败路径测试/E2E 通过；移动文件列表→编辑/传输返回、脏稿关闭、冲突比较、保存失败保留、大文件不可编辑、BOM/CRLF、外部修改刷新、多客户端移动/重命名/删除/粘贴/拖放/上传下载；传输状态计数/进行中指示/冲突/重试/取消/移除/清除完成；隐藏/折叠/切 Tab 不丢草稿/不卸载树与监听/不取消传输；Monaco 隐藏后恢复尺寸；无旧浮窗关闭按钮依赖；Review B 实拍修正。
+- 测试：先红后绿组件/单测（文件面板/传输/文件树视觉互斥更新）；`e2e-auth/files.spec.ts` 等入口更新；`e2e` demo 文件树/传输；定向 Web 测试 + typecheck/biome；Review B 截图。
+- 回滚：单提交 revert 恢复旧资源栏文件树/浮窗文件与传输窗口接线；不清理草稿/传输 store。
+- 提交边界：`feat(web): migrate files and transfers into resource workspace (RES-3)`。
+
+### RES-4 Git 工作区：更改/历史、Diff Tabs 与响应式（Review C）
+
+- 状态：`todo`
+- 依赖：RES-3
+- 目标：实现 `ResourceGitPanel`：Git 主 Tab（非仓库隐藏/不轮询）、更改/历史分段保留挂载与 active 轮询优化、提交/暂存/取消暂存/放弃确认/分支切换与创建/刷新/推拉/错误映射；差异区域复用 git-diff Tab（同路径多版本、去重、消息/键盘/关闭）并提供宽列表+差异并排与窄/移动差异返回列表；`GitChangesPanel`/`GitChangeTree`/`GitHistoryPanel`/`GitHistoryList`/`DiffView` 视觉迁移到 ds token/触控/文案原则，保留全部业务语义与既有测试等价覆盖。
+- 交付物：`ResourceGitPanel.tsx`、Git 组件/样式/测试、Review C 记录。
+- 验收：Git 全部动作/审批锁冲突/错误/历史分页/合并标记/ref/文件展开/提交 Diff/工作区 Diff/分支/推拉保持；同路径两个提交/工作区并存且去重；宽并排/窄返回/移动无横向溢出；非仓库不请求 Git 且回落文件；切项目不串 Git 输入/错误/历史；提交输入框背景/按钮几何按新视觉调整并验证；Review C 实拍修正。
+- 测试：先红后绿 `ResourceGitPanel`/Git 组件/历史/差异测试与互斥视觉断言更新；`e2e-auth/git.spec.ts` 更新并新增真实工作区 Tab/Diff 断言；定向 Web + typecheck/biome；Review C 截图。
+- 回滚：单提交 revert 恢复旧资源栏 Git 分段/浮窗 Diff；不清理 Git 输入/仓库。
+- 提交边界：`feat(web): migrate git workspace with diff tabs and responsive panes (RES-4)`。
+
+### RES-5 终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D）
+
+- 状态：`todo`
+- 依赖：RES-4
+- 目标：实现 `ResourceTerminalPanel`：终端主 Tab 恢复/新建确认/重命名/关闭终止确认/终态核对/输入租约与菜单/队列/断线重连/输出缺口/退出状态；隐藏/折叠/窄对话/移动返回/路由/尺寸变化不终止 PTY，隐藏释放连接/租约保留 DOM，恢复补读并 fit；`WindowTabs`/`LiveTerminalView`/`TerminalPicker`/`TerminalWindow` 视觉与深色终端区迁移；移动/粗指针可点按修饰键/Ctrl 组合/方向键/复制/粘贴（经同一租约队列与禁用状态），保留焦点保护 `shouldFocusTerminalOnLease`。
+- 交付物：`ResourceTerminalPanel.tsx`、终端相关组件/样式/测试、Review D 记录。
+- 验收：多客户端观察/独占输入/交接/续期失败/过期/终止失败保留/另一客户端 ended/不重建资源/恢复最新运行终端/显式创建不重复；隐藏与返回 xterm DOM 保留、从游标补读、断开续租；移动快捷栏只在可输入态可用且不绕过租约；无终止请求来自隐藏/尺寸/Tab 切换/路由；Review D 实拍修正。
+- 测试：先红后绿 `ResourceTerminalPanel`/隐藏可见性/移动键/焦点/关闭终止组件测试与旧 `Terminal*` 测试互斥断言更新；`e2e-auth/terminals.spec.ts`/`default-workspace`/`phase3-corrective` 终端部分更新并跑真实终端；定向 Web + typecheck/biome；Review D 截图。
+- 回滚：单提交 revert 恢复旧浮窗终端与 `ResourceDock` 终端入口；不关闭/终止任何 PTY。
+- 提交边界：`feat(web): migrate terminal workspace with hidden replay and mobile keys (RES-5)`。
+
+### RES-6 服务与预览工作区：真实进程、可预览列表、隔离预览（Review E）
+
+- 状态：`todo`
+- 依赖：RES-5
+- 目标：实现 `ResourceServicesPanel`（真实 `/api/processes` 列表/详情/日志/停止确认/失败刷新/预览/空错无项目；mock 快照服务；不新增启动/登记/PM2）与 `ResourcePreviewPanel`（可预览服务列表、浏览器 Tab 条、点击才 resolve 一次性 ticket、POST bootstrap 独立 iframe/sandbox/referrerPolicy、外部打开/刷新/错误映射、返回列表；隐藏不重复签票/不抢焦点/不泄露票据/授权；不任意 URL/同源降级）；`ServiceWindow`/`BrowserView`/`PreviewResultCard` 视觉迁移 ds token/移动 44px；保留 `ServiceWindow`/`BrowserView` 既有测试语义。
+- 交付物：`ResourceServicesPanel.tsx`、`ResourcePreviewPanel.tsx`、`ServiceWindow.tsx`/`BrowserView.tsx`/`PreviewResultCard.tsx`/样式/测试、Review E 记录。
+- 验收：服务列表/详情/PID/端口/命令/输出轮询/停止确认/失败提示/空错态/无项目状态正确且不伪造端口/地址；预览列表仅真实可预览目标、点击前不签票、隐藏/切 Tab 不重复请求、错误不泄露底层原文、iframe 独立来源与 ticket 仅在 POST 表单内、外部打开关闭 opener/清理、预览不可用/禁用稳定错误、不降级同源、不拼任意地址；关闭不停止源服务；Review E 实拍修正。
+- 测试：先红后绿 `ResourceServicesPanel`/`ResourcePreviewPanel`/`BrowserView` 隐藏不重复签票/隔离测试；更新 `ServiceWindow.test`/`BrowserView.test`/`PreviewResultCard.test` 互斥断言；Mock E2E 服务/预览；真实 Server 服务/预览错误 E2E（含进程夹具）；定向 Web + typecheck/biome；Review E 截图。
+- 回滚：单提交 revert 恢复旧 ServiceWindow/BrowserView 浮窗入口；不停止源服务、不清理服务/预览数据。
+- 提交边界：`feat(web): migrate services and isolated preview into resource workspace (RES-6)`。
+
+### RES-7 旧入口清理、选择器等价迁移与真实业务 E2E（Review F）
+
+- 状态：`todo`
+- 依赖：RES-6
+- 目标：移除旧 `ProjectResourceSidebar`/`ResourceDock`/`WindowLayer`/`WindowFrame` 等无引用生产路径与死样式/死代码（保留 store/关闭确认等复用逻辑；阶段 6 未清扫项登记）；逐项迁移旧组件/E2E 互斥断言并记录等价覆盖；新增真实 Server 阶段 4 业务 E2E 覆盖桌面分栏/全宽/折叠/偏好持久化、文件编辑/冲突/关闭/传输、Git 提交/分支/历史 Diff、终端跨客户端/隐藏恢复/终止、服务/预览、移动全屏/已打开视图/快捷栏、跨项目隔离/设置连续性/认证清理/秘密扫描；使用隔离端口 3740/3741 与临时数据；完整跑三套 E2E 并记录偶发。
+- 交付物：旧入口清理补丁、更新后的 `e2e`/`e2e-auth` 测试、新增 `e2e-auth/phase4-resources.spec.ts`、`feature-inventory.md` 等价覆盖更新、Review F 记录。
+- 验收：无旧浮窗/Dock/旧资源栏生产引用；Mock E2E 全部通过；真实 Auth/Prod E2E 全部通过（隔离端口/临时目录，偶发复跑记录）；真实业务闭环覆盖成功/失败/权限/生命周期/跨作用域/移动/连续性/秘密扫描 0 命中；`pnpm check`/`pnpm build` 通过；不修改服务端/契约/依赖/冻结原型。
+- 测试：三套 E2E（`LARNESS_E2E_WEB_PORT=3740 pnpm test:e2e`、`LARNESS_E2E_PORT=3741 LARNESS_E2E_PREVIEW_PORT=3740 pnpm test:e2e:auth`、同上 `pnpm test:e2e:prod`）、`pnpm check`、`pnpm build`；定向秘密扫描/og 校验。
+- 回滚：清理/E2E 更新逐提交可回退；不清理用户数据/偏好；不触碰阶段 5 模块。
+- 提交边界：`refactor(web): retire legacy resource windows and verify phase 4 flows (RES-7)`。
+
+### RES-8 视觉全矩阵、前序回归、全量门禁、回退演练与验收材料（Review G）
+
+- 状态：`todo`
+- 依赖：RES-7
+- 目标：建立 `scripts/visual-stage4.mjs` 与 gate/清单并采集 production build 全矩阵（9 视口×浅/深/系统主题、资源状态：分栏/窄/全宽/折叠/文件树/文件编辑/冲突/传输/Git 更改/历史/Diff/终端运行/退出/断线/服务/预览/错误/移动资源页/已打开视图/安全区/横屏/短视口；双哈希稳定、几何/触控/对比度/秘密扫描、冻结原型并排、阶段 1–3 代表回归）；实际查看并修正；全量门禁（含三套 E2E 隔离端口 3740/3741）、秘密扫描、回退演练；补齐 acceptance/契约/ROADMAP/STATUS 文档，记录所有验证结果/偶发/未验证项；完成后保持 `review` 等待独立验收。
+- 交付物：视觉脚本/gate/单测/预期状态清单/精选基线、本地 `.artifacts/visual/157/` 证据、Review A–G 记录/acceptance、契约与状态文档、回退演练记录。
+- 验收：完整视觉矩阵稳定/几何/触控/对比度/秘密 0 失败；实际逐张查看并记录修正；前序代表回归通过；`pnpm check`、`pnpm build`、三套 E2E 通过；回退演练通过；范围核查无服务端/契约/依赖/冻结原型/历史基线改动；未 push/合并/发布/改版本/进入阶段 6；保持 `review`。
+- 测试：`node scripts/visual-stage4.mjs`、gate 单测、全量门禁、回退演练、秘密扫描。
+- 提交边界：`test(web): complete phase 4 resources workspace acceptance (RES-8)`（后续独立验收/人类确认单独提交，不自行收口）。

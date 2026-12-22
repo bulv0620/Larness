@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-无。
+- **157 Web 重构阶段 4：资源工作区**（分支 `task/157-web-resources`，基线 `e805f28a`）：2026-12-22 正式授权启动，RES-1 功能审计/规格/计划/任务/视觉验收方案已建立；按 [spec](specs/157-web-resources/spec.md) · [plan](specs/157-web-resources/plan.md) · [tasks](specs/157-web-resources/tasks.md) 连续实施，测试使用隔离端口 3740/3741 与临时数据目录，不修改并行阶段 5 模块；完成后保持 `review` 等待独立验收。
 
 ## 已就绪
 

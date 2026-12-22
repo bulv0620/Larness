@@ -1573,3 +1573,20 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | CONV-R12 | 第四轮纠偏验收记录、Review I 与状态同步（保持 review） | CONV-R11 | `done` |
 | CONV-R13 | 第五轮独立验收纠偏：P1 全入口发送/重试目标校验与 P2 附件托盘重试、审批/问答到期边界、既有终端迟到输入权焦点保护与回归 | CONV-7 | `done` |
 | CONV-R14 | 第五轮纠偏验收记录、Review J 与状态同步（保持 review） | CONV-R13 | `done` |
+
+## 157 Web 重构阶段 4 · 资源工作区（active / review）
+
+[总方案](../docs/architecture/web-ui-migration.md) · [规格](157-web-resources/spec.md) · [计划](157-web-resources/plan.md) · [任务卡](157-web-resources/tasks.md) · [功能审计](157-web-resources/feature-inventory.md) · [视觉验收](157-web-resources/visual-acceptance.md) · [验收](157-web-resources/acceptance.md)
+
+2026-12-22 阶段 3 收口后，人类负责人正式授权启动并独立完成阶段 4（157）：资源工作区，包括文件与传输、Git、终端、服务与预览、资源分栏、Tab 及移动端布局迁移；遵循 AGENTS/CONSTITUTION/ADR-085/总方案与冻结原型 V3.2.1，测试先行、逐任务提交，使用隔离测试端口 3740/3741 与临时数据目录，不修改并行阶段 5 模块。完成后保持 `review` 等待独立验收，不推送/合并/发布/进入阶段 6。
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| RES-1 | [功能审计、规格、计划与视觉验收方案](157-web-resources/tasks.md#res-1-功能审计规格计划与视觉验收方案) | 156 done | `done` |
+| RES-2 | [资源工作区外壳、布局偏好、响应式分栏与移动端全屏（Review A）](157-web-resources/tasks.md#res-2-资源工作区外壳布局偏好响应式分栏与移动端全屏review-a) | RES-1 | `todo` |
+| RES-3 | [文件面板、文件树/编辑器/冲突关闭与传输（Review B）](157-web-resources/tasks.md#res-3-文件面板文件树编辑器冲突关闭与传输review-b) | RES-2 | `todo` |
+| RES-4 | [Git 工作区：更改/历史、Diff Tabs 与响应式（Review C）](157-web-resources/tasks.md#res-4-git-工作区更改历史diff-tabs-与响应式review-c) | RES-3 | `todo` |
+| RES-5 | [终端工作区：Tab/租约/隐藏恢复与移动修饰键（Review D）](157-web-resources/tasks.md#res-5-终端工作区tab租约隐藏恢复与移动修饰键review-d) | RES-4 | `todo` |
+| RES-6 | [服务与预览工作区：真实进程、可预览列表、隔离预览（Review E）](157-web-resources/tasks.md#res-6-服务与预览工作区真实进程可预览列表隔离预览review-e) | RES-5 | `todo` |
+| RES-7 | [旧入口清理、选择器等价迁移与真实业务 E2E（Review F）](157-web-resources/tasks.md#res-7-旧入口清理选择器等价迁移与真实业务-e2ereview-f) | RES-6 | `todo` |
+| RES-8 | [视觉全矩阵、前序回归、全量门禁、回退演练与验收材料（Review G）](157-web-resources/tasks.md#res-8-视觉全矩阵前序回归全量门禁回退演练与验收材料review-g) | RES-7 | `todo` |
