@@ -2340,6 +2340,16 @@ test("S4 calibration lock survives same-sequence socket replacement after failed
     await expect(banner).toHaveCount(0, { timeout: 15_000 });
     await expect(submit).toBeEnabled();
     expect(approvalPosts).toBe(1);
+
+    // Finish the real turn so later tests in the shared auth server do not
+    // leave a waiting approval occupying a scheduler slot.
+    await page.unroute("**/api/approvals/**");
+    await approval.getByRole("button", { name: "拒绝", exact: true }).click();
+    await expect(page.getByText("审批已拒绝，note.txt 未修改。", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(approval).toHaveCount(0);
+    expect(approvalPosts).toBe(1);
   } finally {
     if (fixture) rmSync(fixture.root, { recursive: true, force: true });
   }
