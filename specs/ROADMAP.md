@@ -1573,3 +1573,20 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | CONV-R12 | 第四轮纠偏验收记录、Review I 与状态同步（保持 review） | CONV-R11 | `done` |
 | CONV-R13 | 第五轮独立验收纠偏：P1 全入口发送/重试目标校验与 P2 附件托盘重试、审批/问答到期边界、既有终端迟到输入权焦点保护与回归 | CONV-7 | `done` |
 | CONV-R14 | 第五轮纠偏验收记录、Review J 与状态同步（保持 review） | CONV-R13 | `done` |
+
+## 158 Web 重构阶段 5 · 自动化与运维（进行中）
+
+[总方案](../docs/architecture/web-ui-migration.md) · [规格](158-web-automation-ops/spec.md) · [计划](158-web-automation-ops/plan.md) · [任务卡](158-web-automation-ops/tasks.md) · [功能审计](158-web-automation-ops/feature-inventory.md) · [视觉验收](158-web-automation-ops/visual-acceptance.md) · [验收](158-web-automation-ops/acceptance.md)
+
+2026-12-22 人类负责人正式授权与阶段 4 并行启动并独立完成阶段 5：审计现有功能、建立规格/计划/任务/验收、自审规格后连续实施、测试先行、逐任务提交，全部完成后保持 `review` 等待独立验收；不推送、不合并 `main`、不发布、不进入阶段 6。阶段 4 在独立 worktree 开发，本切片不修改其资源布局、窗口、Tab 与资源业务模块；E2E/视觉使用隔离端口 3750/3751 与临时数据目录。
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| AOP-1 | [功能审计、规格、计划、任务与视觉验收方案](158-web-automation-ops/tasks.md#aop-1-功能审计规格计划任务与视觉验收方案) | 156 done | `done` |
+| AOP-2 | [路由解析、URL 构建、父级回退与导航历史扩展](158-web-automation-ops/tasks.md#aop-2-路由解析url-构建父级回退与导航历史扩展) | AOP-1 | `todo` |
+| AOP-3 | [自动化完整页面与入口切换](158-web-automation-ops/tasks.md#aop-3-自动化完整页面列表详情运行历史表单草稿动作与入口切换) | AOP-2 | `todo` |
+| AOP-4 | [运维完整页面与入口切换](158-web-automation-ops/tasks.md#aop-4-运维完整页面列表详情部署历史控制日志页与入口切换) | AOP-3 | `todo` |
+| AOP-5 | [旧入口/弹窗/测试清理、连续性与权限回归](158-web-automation-ops/tasks.md#aop-5-旧入口弹窗测试清理连续性与权限回归) | AOP-4 | `todo` |
+| AOP-6 | [真实业务 E2E、隔离夹具与 E2E 更新](158-web-automation-ops/tasks.md#aop-6-真实业务-e2e隔离夹具与-e2e-更新) | AOP-5 | `todo` |
+| AOP-7 | [视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正](158-web-automation-ops/tasks.md#aop-7-视觉验收脚本production-build-矩阵原型对照与-review-自检修正) | AOP-6 | `todo` |
+| AOP-8 | [全量门禁、前序回归、回退演练、文档与状态收尾](158-web-automation-ops/tasks.md#aop-8-全量门禁前序回归回退演练文档与状态收尾保持-review) | AOP-7 | `todo` |

@@ -1,0 +1,106 @@
+# 任务卡 · Web 重构阶段 5（自动化与运维）
+
+[规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
+
+> 状态：`in_progress`（2026-12-22 人类负责人正式授权独立完成阶段 5，自审规格后连续实施、逐任务提交、内部 Review 自检，全部完成后保持 `review` 等待独立验收）。
+
+## 状态总表
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| AOP-1 | 功能审计、规格、计划、任务与视觉验收方案 | 156 done | `done` |
+| AOP-2 | 路由解析、URL 构建、父级回退与导航历史扩展 | AOP-1 | `todo` |
+| AOP-3 | 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换 | AOP-2 | `todo` |
+| AOP-4 | 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换 | AOP-3 | `todo` |
+| AOP-5 | 旧入口/弹窗/测试清理、连续性与权限回归 | AOP-4 | `todo` |
+| AOP-6 | 真实业务 E2E、隔离夹具与 E2E 更新 | AOP-5 | `todo` |
+| AOP-7 | 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正 | AOP-6 | `todo` |
+| AOP-8 | 全量门禁、前序回归、回退演练、文档与状态收尾（保持 review） | AOP-7 | `todo` |
+
+## 任务卡
+
+### AOP-1 功能审计、规格、计划、任务与视觉验收方案
+
+- 状态：`done`（2026-12-22）
+- 依赖：156 done
+- 目标：核对仓库真实入口/旧弹窗/API/测试/冻结原型，明确阶段 5 目标/非目标/验收场景/失败与安全边界/测试与视觉门禁；登记 ROADMAP/README/STATUS；不改业务代码。
+- 交付物：`specs/158-web-automation-ops/{spec,plan,tasks,feature-inventory,visual-acceptance,acceptance}.md`；`specs/ROADMAP.md`/`specs/README.md`/`STATUS.md` 注册。
+- 验收：规格含目标/非目标/用户故事/Given-When-Then/需求/接口与安全/失败路径/测试计划/完成定义；任务粒度与依赖清晰；原型与真实 DTO 差异已登记；无新增 API/DB/依赖/原型修改；不影响阶段 4 模块。
+- 测试：文档审阅、`git diff --check`、`git status` 范围核对。
+- 提交边界：`docs(web): establish phase 5 automation and ops specification (AOP-1)`。
+
+### AOP-2 路由解析、URL 构建、父级回退与导航历史扩展
+
+- 状态：`todo`
+- 依赖：AOP-1
+- 目标：`appRoute.ts` 支持 `view=automation`（`task`/`run`/`mode=create|edit`）与 `view=ops`（`app`/`mode=logs`）的白名单解析/规范化/URL 构建/父级回退；`useAppNavigation` 提供自动化/运维导航 helpers 与无来源回退；保持阶段 2 设置行为与历史 meta 不变。
+- 交付物：`apps/web/src/navigation/appRoute.ts`、`useAppNavigation.ts` 与测试（`appRoute.test.ts`、`navigation.test.tsx`）。
+- 验收/测试（先红后绿）：合法/非法/越界参数、顺序/规范化 replace、mode/detail/create/edit/logs 组合、未知 view 仍 → workspace、ID 校验；URL builders 语义；direct fallback 链（detail→list、edit→detail、create→list、logs→detail→list、一级→workspace）；push/replace/depth/meta/来源不回归；导航 helpers push/replace 正确；敏感正文不进 URL。
+- 失败路径：非法/缺参数安全规范化或保留为缺失实体错误路由；不抛异常；不静默打开未知实体；不改变旧 `view=settings` 解析。
+- 回滚：纯前端路由模块/测试单提交 revert。
+- 提交边界：`feat(web): extend app routes for automation and ops (AOP-2)`。
+
+### AOP-3 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换
+
+- 状态：`todo`
+- 依赖：AOP-2
+- 目标：按 V3.2.1 实现自动化列表/详情/主从/运行历史分页/运行详情/操作/删除确认与独立创建/编辑表单；实现草稿 `mode+taskId` 绑定、缺失/冲突错误、保存/取消/前进后退/未保存离开保护；接通 `AppShell`/`ManagementPage`/管理侧栏/设置管理组/工作区侧栏入口；删除 `JobsDialog` 并等价迁移测试/清理 mock。
+- 交付物：`features/jobs/{AutomationPage,AutomationList,AutomationDetail,AutomationForm,automationHelpers}.tsx/ts`、`api.ts`（`getJobRun` 如需）、管理/入口接线共享文件最小修改、测试；删除 `JobsDialog.tsx`/`JobsDialog.test.tsx`；必要时共享管理原语/`Switch` 最小扩展。
+- 验收/测试（先红后绿）：旧 `JobsDialog.test` 7 项全部等价；新增列表开关/详情字段/立即运行/取消/重新运行/分页加载更多/选中 run/缺失 run/删除确认失败成功/加载错误空/主从容器 899↔900/移动紧凑导航/表单全部字段与校验/自主确认/模型目录/服务端错误/防重复/保存失败保留/草稿绑定/缺失任务/直达/保存新建 replace/编辑回前进最新/A→B 隔离/浏览器历史未保存保护/会话跳转/正文不入 URL；组件测试与相关 `ManagementPage`/`ProjectSidebar` 测试通过；typecheck/biome 通过。
+- 失败路径：实体缺失/草稿不一致/保存/运行/取消/删除失败不假成功；不覆盖其他任务；错误稳定中文；加载失败不误空。
+- 回滚：前端单提交 revert 恢复旧 JobsDialog/入口；不清理用户数据。
+- 提交边界：`feat(web): migrate automation jobs to management pages (AOP-3)`。
+
+### AOP-4 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换
+
+- 状态：`todo`
+- 依赖：AOP-3
+- 目标：按 V3.2.1 实现运维列表/详情/主从、真实字段/状态/告警、部署历史、控制确认/失败/禁用、项目会话入口、未关联/PM2 命令与独立日志页（跟随/暂停/回到最新/截断/错误重试）；接通管理路由与入口；删除 `ServiceOpsDialog` 并等价迁移测试/清理 mock。
+- 交付物：`features/serviceOps/{OpsPage,OpsList,OpsDetail,OpsLogs,opsHelpers}.tsx/ts`、管理/入口接线、测试；删除 `ServiceOpsDialog.tsx`/`ServiceOpsDialog.test.tsx`；保留 `api.test.ts`。
+- 验收/测试（先红后绿）：旧 `ServiceOpsDialog.test` 4 项全部等价；新增真实字段/状态/命名空间告警/PM2_MISSING/部署历史加载错误空/启动直接/停止重启确认请求体与取消/控制失败 Toast 与刷新/按钮禁用/busy/所选服务消失/列表空与错误/主从 899↔900/移动导航/日志预览与日志页跟随暂停回最新截断错误/返回保留应用与跟随/项目会话草稿与空/非空 draft/直达与缺失 app/秘密不进入 DOM；相关测试通过；typecheck/biome 通过。
+- 失败路径：列表/日志/部署/控制失败不假成功、不显示旧服务数据；命名空间不一致/PM2_MISSING 不掩盖；不新增控制命令。
+- 回滚：前端单提交 revert 恢复旧 ServiceOpsDialog/入口；不清理用户数据。
+- 提交边界：`feat(web): migrate service ops to management pages (AOP-4)`。
+
+### AOP-5 旧入口/弹窗/测试清理、连续性与权限回归
+
+- 状态：`todo`
+- 依赖：AOP-4
+- 目标：清理所有旧弹窗/旧入口/旧 mock/死引用与视觉脚本中旧弹窗断言；确认设置/工作区入口均到新页面；补工作区连续性（草稿/附件/文件/终端/预览/运行任务）跨自动化/运维、管理侧栏 DOM 持久、滚动/焦点恢复、认证失效卸载、历史/直达/前进后退与 `workspace` 返回回归测试。
+- 交付物：引用清理补丁、`WorkspaceContinuity`/`ManagementPage`/`ProjectSidebar`/`SettingsRoot` 等测试更新、`scripts/visual-stage2.mjs` 旧兼容状态更新说明（不改历史基线）、E2E 入口步骤更新（与 AOP-6 边界避免重复）；秘密扫描检查。
+- 验收/测试：`rg` 检索无 `JobsDialog`/`ServiceOpsDialog`/`jobs-dialog`/`service-ops-dialog` 活动引用（历史文档/说明除外）；所有旧测试等价覆盖记录完整；连续性/权限/退出测试通过；旧 mock 移除后相关测试全绿。
+- 失败路径：认证失效/退出优先清理，不因未保存守卫/页面状态阻塞；旧 URL/直接访问正确降级。
+- 回滚：清理/测试变更单提交 revert（可能需恢复旧组件文件，记录）。
+- 提交边界：`refactor(web): retire legacy automation and ops dialogs (AOP-5)`。
+
+### AOP-6 真实业务 E2E、隔离夹具与 E2E 更新
+
+- 状态：`todo`
+- 依赖：AOP-5
+- 目标：扩展隔离 `e2e-server` 测试夹具（合成 PM2 服务/部署/日志/未关联/故障场景，使用临时数据目录；不修改服务端产品逻辑）；重写 `e2e-auth/jobs.spec.ts`/`service-ops.spec.ts` 为真实新页面业务闭环；更新 `conversation-workspace.spec.ts`/`settings-navigation.spec.ts` 及其他旧入口 E2E；使用隔离端口 `LARNESS_E2E_PORT=3750`/`LARNESS_E2E_PREVIEW_PORT=3751`。
+- 交付物：`scripts/e2e-server.ts` 测试夹具（FakePm2 注入/DB 服务行/部署行/日志文件/确定性作业数据/控制状态迁移）、`e2e-auth/jobs.spec.ts`、`service-ops.spec.ts`、更新相关 spec 与必要的 Mock E2E。
+- 验收/测试：自动化真实闭环（创建 Cron/间隔校验错误、保存/刷新、立即运行/取消/历史分页/重新运行、编辑 A→保存→前进→再编辑、B 不变、删除确认/失败路径、缺失/非法 URL、直达/刷新/历史、秘密扫描）；运维真实闭环（列表/未关联/PM2 命令、详情/部署、启动/停止/重启确认取消与请求、失败/禁用、日志页跟随暂停回到最新/错误、项目会话入口、直达/缺失/刷新）；工作区/设置连续性、认证失效清理、移动抽屉/设置管理组；现有三套 E2E 全绿并记录偶发。
+- 失败路径：401/403/409/429/404 夹具/控制失败/日志读取失败/缺失实体均覆盖真实 UI 反馈；测试不依赖真实本机 PM2/真实付费模型/外部网络。
+- 回滚：夹具/测试单提交 revert；不影响产品代码。
+- 提交边界：`test(web): cover automation and ops business flows end to end (AOP-6)`。
+
+### AOP-7 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正
+
+- 状态：`todo`
+- 依赖：AOP-6
+- 目标：新增 `scripts/visual-stage5.mjs`（默认端口 3750/3751、隔离数据目录、production build、双哈希、几何/对比度/秘密扫描、冻结原型并排、前序回归、局部证据隔离、`--skip-build/--only/--list/--scan-only`）；采集并实际逐张查看关键截图/并排图，记录 Review 发现并修正；运行视觉完整模式通过。
+- 交付物：`scripts/visual-stage5.mjs`（及必要 helper/测试）、本地 `.artifacts/visual/158/` 证据（不提交）、`specs/158-web-automation-ops/review.md`（或 evidence/review 文档）、必要视觉修正代码/测试。
+- 验收/测试：完整矩阵两次 SHA-256 稳定；几何/对比度/溢出/对比度 0 失败；视觉业务目标/状态/数据真实；秘密扫描 0 命中；原型并排图逐张查看记录差异/修正；代表阶段 1–3 回归无意外差异；局部失败/负例验证门禁有效；修正后相关单测/组件测试复跑通过。
+- 失败路径：发现视觉/交互缺陷先记录复现→修正→复跑；门禁失败不得跳过/放宽断言。
+- 回滚：视觉脚本/文档/修正逐提交可回退；不得以新采集覆盖历史基线。
+- 提交边界：`test(web): complete phase 5 automation and ops visual acceptance (AOP-7)`；仅验收脚本/必要修正/Review 记录，不新增产品能力。
+
+### AOP-8 全量门禁、前序回归、回退演练、文档与状态收尾（保持 review）
+
+- 状态：`todo`
+- 依赖：AOP-7
+- 目标：运行并记录 `pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`（3750/3751）、`pnpm test:e2e:prod`（3750/3751）、视觉完整脚本；在隔离 worktree 按任务逆序 revert 到阶段 3 收口树验证；范围核查未改服务端产品/契约/依赖/冻结原型/阶段 4 模块；补齐 acceptance/tasks/ROADMAP/STATUS/specs README；状态置 `review` 等待独立验收。
+- 交付物：`acceptance.md` 完整记录（命令/结果/证据索引/矩阵/对照/差异/未验证项/回退演练/秘密扫描）、tasks/ROADMAP/STATUS/specs README 更新、最终提交。
+- 验收/测试：全部门禁通过或对既有偶发如实记录复跑；回退演练逐级树一致；`git diff --cached`/`check:artifacts`/秘密扫描通过；未推送/未合并/未发布/未改版本/未进阶段 4/6；状态保持 `review` 等待独立验收。
+- 回滚：最终文档/状态提交可单独 revert；功能提交已由前序任务可逆序回退。
+- 提交边界：`test(web): complete phase 5 acceptance and keep review (AOP-8)`。
