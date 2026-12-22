@@ -5,6 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   acceptanceConclusion,
+  composerToolbarIssues,
   evidenceScope,
   matrixChangeRecovery,
   sha256File,
@@ -85,4 +86,45 @@ test("partial evidence and secret scan stay outside the complete evidence direct
   assert.equal(partial.isolatedFromFull, true);
   assert.notEqual(partial.secretScanPath, full.secretScanPath);
   assert.equal(partial.secretScanPath.startsWith(`${STAGE3_FULL_EVIDENCE_DIR}/`), false);
+});
+
+test("normal new-chat attachment control must exist, be enabled and hit-testable", () => {
+  const state = {
+    kind: "new-chat",
+    expectDialog: null,
+    expectedWorkspaceStatus: "ready",
+  };
+  const toolbar = [
+    { label: "添加附件", disabled: false, hit: true },
+    { label: "模型与思考：DeepSeek Chat", disabled: false, hit: true },
+    { label: "发送消息", disabled: true, hit: true },
+  ];
+  assert.deepEqual(composerToolbarIssues(state, toolbar), []);
+
+  // A mutated normal state that merely disables the attachment button before
+  // capture must fail both the enabled check and the center hit check.
+  const disabledMutation = toolbar.map((item) =>
+    item.label === "添加附件" ? { ...item, disabled: true, hit: false } : item,
+  );
+  const mutated = composerToolbarIssues(state, disabledMutation);
+  assert.ok(mutated.some((line) => line.includes("unexpectedly disabled")));
+  assert.ok(mutated.some((line) => line.includes("attachment control center")));
+
+  // The only allowed disabled exemption is the explicit sessions-list failure state.
+  const failedWorkspace = { ...state, expectedWorkspaceStatus: "error" };
+  const failedToolbar = toolbar.map((item) =>
+    item.label === "添加附件" ? { ...item, disabled: true, hit: false } : item,
+  );
+  assert.deepEqual(composerToolbarIssues(failedWorkspace, failedToolbar), []);
+  const failedButEnabled = toolbar.map((item) =>
+    item.label === "添加附件" ? { ...item, disabled: false, hit: false } : item,
+  );
+  assert.deepEqual(
+    composerToolbarIssues(failedWorkspace, failedButEnabled),
+    ["attachment control should be disabled while workspace failed"],
+  );
+  assert.deepEqual(
+    composerToolbarIssues(failedWorkspace, toolbar.filter((item) => item.label !== "添加附件")),
+    ["composer attachment control missing"],
+  );
 });

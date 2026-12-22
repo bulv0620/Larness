@@ -36,6 +36,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import {
   acceptanceConclusion,
+  composerToolbarIssues,
   evidenceScope,
   EXPECTED_STATE_ID_PATTERN,
   findMissingFiles,
@@ -2960,6 +2961,7 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
       }
       const toolbarItems = g.composer.toolbarItems ?? [];
       if (g.composer.surface) {
+        issues.push(...composerToolbarIssues(state, toolbarItems));
         for (const item of toolbarItems) {
           if (
             item.x < g.composer.surface.left - 1 ||
@@ -2968,22 +2970,6 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
             item.bottom > g.composer.surface.bottom + 1
           ) {
             issues.push(`composer toolbar item outside surface: ${item.label}`);
-          }
-          if (
-            state.expectDialog === null &&
-            state.kind === "new-chat" &&
-            item.hit === false &&
-            item.disabled !== true
-          ) {
-            issues.push(`composer toolbar item center not hit-testable: ${item.label}`);
-          }
-          if (
-            state.kind === "new-chat" &&
-            state.expectedWorkspaceStatus === "error" &&
-            item.label === "添加附件" &&
-            item.disabled !== true
-          ) {
-            issues.push("attachment control should be disabled while workspace failed");
           }
         }
       }

@@ -135,3 +135,38 @@ export function acceptanceConclusion({ partial, failures, contrastFailures, secr
     !regressionComplete;
   return failed ? "failed" : "passed";
 }
+
+/**
+ * Only the explicit workspace-list failure new-chat state may disable the
+ * attachment control and skip its center hit test. Every other centered
+ * new-chat state must expose an enabled attachment button whose center hits.
+ */
+export function composerToolbarIssues(state, toolbarItems) {
+  const issues = [];
+  if (state.kind !== "new-chat" || state.expectDialog !== null) return issues;
+  const items = toolbarItems ?? [];
+  for (const item of items) {
+    if (item.label === "添加附件") continue;
+    if (item.hit === false) {
+      issues.push(`composer toolbar item center not hit-testable: ${item.label}`);
+    }
+  }
+  const attachment = items.find((item) => item.label === "添加附件");
+  if (!attachment) {
+    issues.push("composer attachment control missing");
+    return issues;
+  }
+  if (state.expectedWorkspaceStatus === "error") {
+    if (attachment.disabled !== true) {
+      issues.push("attachment control should be disabled while workspace failed");
+    }
+    return issues;
+  }
+  if (attachment.disabled === true) {
+    issues.push("attachment control unexpectedly disabled");
+  }
+  if (attachment.hit !== true) {
+    issues.push("attachment control center not hit-testable");
+  }
+  return issues;
+}
