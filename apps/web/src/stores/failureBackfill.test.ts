@@ -11,7 +11,8 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
 }));
 
 const marker = "INTERNAL_DIAGNOSTIC_156_SECRET";
-function failedEvent(errorCode = "INTERNAL", message = marker): ServerEvent {
+const unknownCode = "AUDIT_PRIVATE_DIAGNOSTIC";
+function failedEvent(errorCode: unknown = "INTERNAL", message: unknown = marker): ServerEvent {
   return {
     kind: "event",
     protocolVersion: 1,
@@ -38,6 +39,12 @@ it("redacts provider and internal failure detail for replay and live events whil
   expect(safeTurnFailureMessage("bad code with spaces", marker)).toBe(
     "INTERNAL: 执行失败，请稍后重试。",
   );
+  expect(safeTurnFailureMessage("AUDIT_PRIVATE_DIAGNOSTIC", marker)).toBe(
+    "INTERNAL: 执行失败，请稍后重试。",
+  );
+  expect(safeTurnFailureMessage(unknownCode, marker)).toBe("INTERNAL: 执行失败，请稍后重试。");
+  expect(safeTurnFailureMessage(42, marker)).toBe("INTERNAL: 执行失败，请稍后重试。");
+  expect(safeTurnFailureMessage(null, marker)).toBe("INTERNAL: 执行失败，请稍后重试。");
 
   const replay = eventsToTimeline([failedEvent()]);
   const live = applyServerEvent([], failedEvent());
@@ -51,6 +58,19 @@ it("redacts provider and internal failure detail for replay and live events whil
   expect(JSON.stringify(provider)).not.toContain(marker);
   expect(JSON.stringify(provider)).toContain("PROVIDER_UNAVAILABLE");
   expect(JSON.stringify(provider)).toContain("模型服务暂时不可用");
+
+  // Only error codes declared by the shared contract may enter the card.
+  for (const code of [unknownCode, 42, null, { code: unknownCode }]) {
+    const replayUnknown = eventsToTimeline([failedEvent(code)]);
+    const liveUnknown = applyServerEvent([], failedEvent(code));
+    for (const items of [replayUnknown, liveUnknown]) {
+      const serialized = JSON.stringify(items);
+      expect(serialized).not.toContain(marker);
+      expect(serialized).not.toContain(unknownCode);
+      expect(serialized).toContain("INTERNAL");
+      expect(serialized).toContain("执行失败，请稍后重试。");
+    }
+  }
 });
 
 it("keeps legitimate messages and structured file details next to the redacted failure", () => {
@@ -123,4 +143,69 @@ it("redacts backfilled failure events through syncEvents", async () => {
   expect(JSON.stringify(items)).not.toContain(marker);
   expect(JSON.stringify(items)).toContain("INTERNAL");
   expect(JSON.stringify(items)).toContain("执行失败，请稍后重试。");
+});
+
+it("redacts an unknown uppercase code arriving through backfill and keeps a normal message intact", async () => {
+  useTimelineStore.setState({
+    sessionId: "ses_a",
+    items: [
+      {
+        id: "msg_ok",
+        kind: "message",
+        role: "assistant",
+        text: "正常说明保持原样",
+        createdAt: 1,
+      },
+      {
+        id: "msg_user",
+        kind: "message",
+        role: "user",
+        text: "失败请求",
+        turnId: "trn_1",
+        createdAt: 1,
+      },
+    ],
+    lastSeq: 0,
+    connection: "subscribed_syncing",
+    loadError: null,
+    turn: { id: null, phase: "idle", startedAt: null },
+    contextTokens: 0,
+    contextNotice: null,
+    modelUsage: {},
+    scrollToLatestNonce: 0,
+  });
+  api.fetchAllEvents.mockResolvedValueOnce([
+    failedEvent(unknownCode, marker),
+    {
+      ...failedEvent(),
+      eventId: "evt_done",
+      sequence: 3,
+      type: "turn.completed",
+      payload: {
+        turnId: "trn_1",
+        status: "COMPLETED",
+        fileResults: [
+          {
+            path: "note.txt",
+            changeType: "modified",
+            version: "v2",
+            existed: true,
+            category: "deliverable",
+          },
+        ],
+      },
+    },
+  ]);
+  await useTimelineStore.getState().syncEvents();
+  const items = useTimelineStore.getState().items;
+  const serialized = JSON.stringify(items);
+  expect(serialized).not.toContain(marker);
+  expect(serialized).not.toContain(unknownCode);
+  expect(serialized).toContain("INTERNAL: 执行失败，请稍后重试。");
+  expect(items.some((item) => item.kind === "message" && item.text === "正常说明保持原样")).toBe(
+    true,
+  );
+  expect(
+    items.some((item) => item.kind === "message" && item.fileResults?.[0]?.path === "note.txt"),
+  ).toBe(true);
 });

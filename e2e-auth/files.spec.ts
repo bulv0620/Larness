@@ -76,6 +76,17 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await page.getByRole("button", { name: "关闭 child.txt" }).click();
     await composer.fill("");
     await page.getByRole("button", { name: "展开项目资源" }).click();
+    // The collapsible sidebar animates its width; wait for that layout
+    // transition to finish instead of racing its clipped intermediate frames.
+    await page.waitForFunction(() => {
+      const aside = document.querySelector("[data-project-resources]");
+      const outer = aside?.parentElement?.parentElement;
+      return (
+        outer instanceof HTMLElement &&
+        outer.getBoundingClientRect().width >= 339 &&
+        outer.getAnimations().every((animation) => animation.playState === "finished")
+      );
+    });
     // Without segments the tree is not wrapped in tabpanel semantics, so the
     // scroll container is the stable handle for the file panel.
     const filePanel = resources.locator("[data-file-tree-scroll]");
@@ -106,7 +117,28 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     const newFolderButton = tools.getByRole("button", { name: "新建目录" });
     // A raw coordinate click skipped actionability checks, so a momentary
     // overlay silently swallowed it and the inline input never appeared.
-    await newFolderButton.click();
+    const newFolderPoint = async () => {
+      const box = await newFolderButton.boundingBox();
+      if (!box) throw new Error("new folder button missing");
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    // Wait for the resource sidebar's width transition to expose the real
+    // hit target; then click the sticky toolbar center directly. Playwright's
+    // locator click runs scrollIntoViewIfNeeded first, which scrolls a scrolled
+    // sticky button's layout box to the top before pointerdown and loses the
+    // offset this test is verifying.
+    await expect
+      .poll(async () => {
+        const point = await newFolderPoint();
+        return page.evaluate(
+          ({ x, y }) =>
+            document.elementFromPoint(x, y)?.closest('button[aria-label="新建目录"]') !== null,
+          point,
+        );
+      })
+      .toBe(true);
+    const newFolderClick = await newFolderPoint();
+    await page.mouse.click(newFolderClick.x, newFolderClick.y);
     const scrollFolder = resources.getByRole("textbox", { name: "新目录名" });
     await scrollFolder.fill("zz-scroll-folder");
     await scrollFolder.press("Enter");

@@ -900,6 +900,7 @@ export function ProjectSidebar({
                               visibleSessions.map((session) => (
                                 <SessionRow
                                   key={session.id}
+                                  sessionId={session.id}
                                   title={session.title}
                                   active={session.id === sessionId}
                                   running={isRunning(session)}
@@ -954,6 +955,7 @@ export function ProjectSidebar({
                     {standaloneSessions.map((session) => (
                       <SessionRow
                         key={`standalone_${session.id}`}
+                        sessionId={session.id}
                         title={session.title}
                         active={session.id === sessionId}
                         running={isRunning(session)}
@@ -1144,6 +1146,7 @@ export function ProjectSidebar({
 
 function SessionRow({
   title,
+  sessionId,
   active,
   running,
   draft = false,
@@ -1152,6 +1155,7 @@ function SessionRow({
   onContextMenu,
 }: {
   title: string;
+  sessionId?: string;
   active: boolean;
   running: boolean;
   draft?: boolean;
@@ -1162,6 +1166,7 @@ function SessionRow({
   return (
     <button
       type="button"
+      data-session-id={sessionId}
       onClick={onClick}
       onContextMenu={onContextMenu}
       aria-current={active ? "true" : undefined}

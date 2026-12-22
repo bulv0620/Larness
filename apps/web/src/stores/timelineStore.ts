@@ -60,6 +60,8 @@ let nextSyncToken = 0;
 let syncQueued = false;
 let syncRetryAttempts = 0;
 let syncRetryTimer: number | null = null;
+let requiredSyncGeneration = 0;
+let completedSyncGeneration = 0;
 let terminalTurnIds = new Set<string>();
 
 const SOCKET_TIMEOUT_MS = 4_000;
@@ -85,6 +87,20 @@ function clearSocketTimeout(): void {
 function setConnectionFor(sessionId: string, connection: TimelineConnection): void {
   if (useTimelineStore.getState().sessionId !== sessionId) return;
   useTimelineStore.setState({ connection });
+}
+
+/**
+ * A rejected pending-action submit cannot keep relying on the live socket or
+ * on an already-running backfill: lock the session immediately and require a
+ * fresh authoritative HTTP pass that starts after this request.
+ */
+function lockForAuthoritativeSync(sessionId: string): void {
+  requiredSyncGeneration += 1;
+  useTimelineStore.setState((state) =>
+    state.sessionId === sessionId && state.connection === "connected"
+      ? { connection: "subscribed_syncing" as const }
+      : {},
+  );
 }
 
 function scheduleReconnect(sessionId: string): void {
@@ -398,6 +414,12 @@ function applyDeltaToState(event: AssistantDeltaEvent): void {
   if (state.turn.phase === "idle") return;
   if (state.turn.id !== null && event.turnId !== state.turn.id) return;
   if (terminalTurnIds.has(event.turnId)) return;
+  const existing = state.items.some(
+    (item) => item.kind === "message" && item.id === event.messageId,
+  );
+  // While authoritative events are still catching up, a brand-new delta
+  // placeholder would land before the earlier messages it follows on disk.
+  if (!existing && state.connection !== "connected") return;
 
   useTimelineStore.setState({
     items: applyAssistantDelta(state.items, {
@@ -419,10 +441,15 @@ function applyReasoningDeltaToState(event: AssistantReasoningDeltaEvent): void {
   if (state.turn.phase === "idle") return;
   if (state.turn.id !== null && event.turnId !== state.turn.id) return;
   if (terminalTurnIds.has(event.turnId)) return;
+  const reasoningId = `reasoning_${event.turnId}`;
+  const existingReasoning = state.items.some(
+    (item) => item.kind === "reasoning" && item.id === reasoningId,
+  );
+  if (!existingReasoning && state.connection !== "connected") return;
 
   useTimelineStore.setState({
     items: applyReasoningDelta(state.items, {
-      id: `reasoning_${event.turnId}`,
+      id: reasoningId,
       turnId: event.turnId,
       text: event.text,
       createdAt: event.timestamp,
@@ -757,11 +784,15 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     try {
       do {
         syncQueued = false;
+        const passGeneration = requiredSyncGeneration;
         const events = await fetchAllEvents(sessionId, get().lastSeq);
         if (!stillCurrent()) return;
 
         for (const event of events) {
           applyEventToState(event, false, true);
+        }
+        if (passGeneration > completedSyncGeneration) {
+          completedSyncGeneration = passGeneration;
         }
       } while (syncQueued && stillCurrent());
       syncRetryAttempts = 0;
@@ -771,8 +802,11 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
         socket.readyState === 1 &&
         socketState === "subscribed" &&
         socketSessionId === sessionId;
-      // HTTP backfill alone never proves the live subscription recovered.
-      if (subscribedOpen) set({ connection: "connected" });
+      // HTTP backfill alone never proves the live subscription recovered, and
+      // an older pass cannot satisfy a newer conflict calibration request.
+      if (subscribedOpen && completedSyncGeneration >= requiredSyncGeneration) {
+        set({ connection: "connected" });
+      }
     } catch {
       if (!stillCurrent()) return;
 
@@ -1115,6 +1149,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     try {
       await decideApproval(approvalId, decision);
     } catch (error) {
+      lockForAuthoritativeSync(sessionId);
       await get()
         .syncEvents()
         .catch(() => undefined);
@@ -1160,6 +1195,7 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     } catch (error) {
       // Another client may have answered first: refresh so the 409 is explained
       // by the effective answer instead of a stale pending card.
+      lockForAuthoritativeSync(sessionId);
       await get()
         .syncEvents()
         .catch(() => undefined);

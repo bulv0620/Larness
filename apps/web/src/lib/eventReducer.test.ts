@@ -590,4 +590,68 @@ describe("turn file results", () => {
     items = applyServerEvent(items, event("turn.cancelled", { turnId: "trn_1", reason: "user" }));
     expect(items[0]).toMatchObject({ kind: "question", status: "cancelled" });
   });
+
+  it("orders an authoritative assistant message after a delta kept from a backfill race", () => {
+    const user = applyServerEvent([], event("user.message", { turnId: "trn_1", text: "list" }))[0];
+    if (!user) throw new Error("missing user message");
+    // A live delta for the final step arrived while an earlier backfill pass
+    // was still loading; its placeholder must not precede earlier messages.
+    let items = applyAssistantDelta([user], {
+      messageId: "msg_final",
+      text: "项目文件已列出。",
+      createdAt: 3,
+      turnId: "trn_1",
+    });
+    items = applyServerEvent(
+      items,
+      event("assistant.message", {
+        turnId: "trn_1",
+        messageId: "msg_first",
+        text: "我先看一下。",
+      }),
+    );
+    items = applyServerEvent(
+      items,
+      event("tool.requested", {
+        turnId: "trn_1",
+        toolCallId: "call_list",
+        name: "list_files",
+        argsSummary: "list .",
+      }),
+    );
+    items = applyServerEvent(
+      items,
+      event("assistant.message", {
+        turnId: "trn_1",
+        messageId: "msg_final",
+        text: "项目文件已列出。",
+      }),
+    );
+    items = applyServerEvent(
+      items,
+      event("turn.completed", { turnId: "trn_1", status: "COMPLETED" }),
+    );
+
+    expect(items.map((item) => (item.kind === "message" ? item.id : item.kind))).toEqual([
+      "msg_trn_1_user",
+      "msg_first",
+      "tool",
+      "msg_final",
+    ]);
+    const final = items.find((item) => item.kind === "message" && item.id === "msg_final");
+    expect(final).toMatchObject({ role: "assistant", text: "项目文件已列出。" });
+    expect(final).not.toHaveProperty("streaming", true);
+
+    const afterLateDelta = applyAssistantDelta(items, {
+      messageId: "msg_final",
+      text: "项目文件已列出。",
+      createdAt: 4,
+      turnId: "trn_1",
+    });
+    const lateFinal = afterLateDelta.find(
+      (item) => item.kind === "message" && item.id === "msg_final",
+    );
+    expect(lateFinal).toMatchObject({ text: "项目文件已列出。" });
+    expect(afterLateDelta).toHaveLength(items.length);
+  });
 });

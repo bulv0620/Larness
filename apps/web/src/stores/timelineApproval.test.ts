@@ -21,6 +21,7 @@ beforeEach(() => {
   useTimelineStore.setState({
     sessionId: "s1",
     items: [approval],
+    connection: "connected",
     resolveApproval: resolve,
     syncEvents: vi.fn().mockResolvedValue(undefined),
   });

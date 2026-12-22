@@ -35,6 +35,26 @@ async function createProject(page: Page, name: string): Promise<ProjectFixture> 
   return { id, root };
 }
 
+async function createSessionInProject(
+  page: Page,
+  projectId: string,
+  title: string,
+): Promise<{ id: string; title: string }> {
+  return page.evaluate(
+    async ({ projectId, title }) => {
+      const session = await (await fetch("/api/auth/session")).json();
+      const response = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-csrf-token": session.csrfToken },
+        body: JSON.stringify({ projectId, title }),
+      });
+      if (!response.ok) throw new Error(`session create failed: ${response.status}`);
+      return (await response.json()) as { id: string; title: string };
+    },
+    { projectId, title },
+  );
+}
+
 async function patchNav(page: Page, patch: Record<string, unknown>) {
   await page.evaluate((next) => {
     const raw = localStorage.getItem("larness.nav.v1");
@@ -453,8 +473,10 @@ test("P1-02 short viewports keep pending cards, stop and history reachable", asy
     });
     const events = await apiEvents(page, session.id);
     const answered = events.find((event) => event.type === "input.resolved");
-    expect(JSON.stringify(answered?.payload ?? {})).toContain("npm");
-    expect(JSON.stringify(answered?.payload ?? {})).toContain("api");
+    expect(answered?.payload.answers).toEqual([
+      { questionIndex: 0, selected: ["npm"] },
+      { questionIndex: 1, selected: ["api"] },
+    ]);
     await expect(page.locator(".ws321-conv-status")).toContainText("已完成");
 
     // Short viewport stop: start a long turn and stop it with a real click.
@@ -647,6 +669,7 @@ test("P2-01 load failure is sanitized and retry loads the session without losing
   page,
 }) => {
   let fixture: ProjectFixture | null = null;
+  let duplicateFixture: ProjectFixture | null = null;
   const marker = "INTERNAL_DIAGNOSTIC_156";
   try {
     await page.setViewportSize({ width: 1280, height: 800 });
@@ -662,6 +685,10 @@ test("P2-01 load failure is sanitized and retry loads the session without losing
     });
     const session = await latestSession(page, fixture.id);
     if (!session) throw new Error("session missing");
+    // Keep an identically titled session in another project so only the exact
+    // project + session identity can select the target.
+    duplicateFixture = await createProject(page, "同名会话干扰项目");
+    await createSessionInProject(page, duplicateFixture.id, session.title);
     await page.getByLabel("对话输入").fill("失败时保留的草稿");
     const fileInput = page.locator('[data-testid="composer-surface"] input[type="file"]');
     await fileInput.setInputFiles({
@@ -681,7 +708,11 @@ test("P2-01 load failure is sanitized and retry loads the session without losing
       });
     });
     const sidebar = page.getByRole("complementary", { name: "项目与会话导航" });
-    await sidebar.getByRole("button", { name: session.title, exact: true }).first().click();
+    const target = sidebar
+      .locator(`[data-project-id="${fixture.id}"]`)
+      .locator(`[data-session-id="${session.id}"]`);
+    await expect(target).toHaveCount(1);
+    await target.click();
     await expect(page.getByTestId("session-load-error")).toContainText(
       "服务暂时不可用，请稍后重试。",
     );
@@ -708,6 +739,7 @@ test("P2-01 load failure is sanitized and retry loads the session without losing
     await expect(page.getByLabel("对话输入")).toHaveValue("失败时保留的草稿");
     await expect(page.getByRole("button", { name: "keep-draft.txt", exact: true })).toBeVisible();
   } finally {
+    if (duplicateFixture) rmSync(duplicateFixture.root, { recursive: true, force: true });
     if (fixture) rmSync(fixture.root, { recursive: true, force: true });
   }
 });
@@ -1336,12 +1368,26 @@ test("S2 workspace snapshot failure blocks wrong target/send, retries and recove
     await input.fill("恢复后仍保留的草稿");
     await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
     let createsWhileFailed = 0;
+    let uploadsWhileFailed = 0;
+    let turnsWhileFailed = 0;
     page.on("request", (request) => {
-      if (request.method() === "POST" && request.url().endsWith("/api/sessions")) {
-        createsWhileFailed += 1;
-      }
+      if (request.method() !== "POST") return;
+      const path = new URL(request.url()).pathname;
+      if (path.endsWith("/api/sessions")) createsWhileFailed += 1;
+      if (/\/api\/sessions\/[^/]+\/attachments$/.test(path)) uploadsWhileFailed += 1;
+      if (/\/api\/sessions\/[^/]+\/turns$/.test(path)) turnsWhileFailed += 1;
     });
+    await input.press("Enter");
+    await page.locator('[data-testid="composer-surface"] input[type="file"]').setInputFiles({
+      name: "blocked-while-failed.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("blocked"),
+    });
+    await expect(page.getByRole("button", { name: "添加附件" })).toBeDisabled();
     expect(createsWhileFailed).toBe(0);
+    expect(uploadsWhileFailed).toBe(0);
+    expect(turnsWhileFailed).toBe(0);
+    await expect(input).toHaveValue("恢复后仍保留的草稿");
 
     await page.unroute("**/api/sessions?limit=100");
     await page
@@ -1447,6 +1493,119 @@ test("S2 existing session keeps its real title and blocks send under list failur
     expect(turns).toBe(0);
   } finally {
     if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S2 workspace failure disables attachments, keeps drafts and restores files without crossing projects", async ({
+  page,
+}) => {
+  let fixtureA: ProjectFixture | null = null;
+  let fixtureB: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixtureA = await createProject(page, "附件目标项目");
+    fixtureB = await createProject(page, "附件另一项目");
+    const session = await createSessionInProject(page, fixtureA.id, "已有附件会话");
+    await page.evaluate(
+      ({ projectId, sessionId }) => {
+        localStorage.setItem(
+          "larness.nav.v1",
+          JSON.stringify({ state: { projectId, sessionId }, version: 1 }),
+        );
+      },
+      { projectId: fixtureA.id, sessionId: session.id },
+    );
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(page.locator(".ws321-conv-title h1")).toHaveText("已有附件会话");
+
+    await page.route("**/api/sessions?limit=100", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "INTERNAL", message: "LIST_FAIL_MARKER" } }),
+      }),
+    );
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(page.getByTestId("workspace-home")).toHaveAttribute(
+      "data-workspace-status",
+      "error",
+    );
+    await expect(page.locator(".ws321-conv-title h1")).toHaveText("已有附件会话");
+    const uploads: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (request.method() === "POST" && /\/api\/sessions\/[^/]+\/attachments$/.test(path)) {
+        uploads.push(path);
+      }
+    });
+    const attach = page.getByRole("button", { name: "添加附件" });
+    await expect(attach).toBeDisabled();
+    await expect(attach).toHaveAttribute("title", expect.stringContaining("工作区加载失败"));
+    const input = page.getByLabel("对话输入");
+    await input.fill("恢复后保留的草稿");
+    await page.locator('[data-testid="composer-surface"] input[type="file"]').setInputFiles({
+      name: "blocked-attach.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("blocked"),
+    });
+    await expect(page.locator("[data-larness-toast-layer]").getByRole("alert")).toContainText(
+      "工作区加载失败",
+    );
+    expect(uploads).toEqual([]);
+    await expect(page.getByRole("button", { name: "blocked-attach.txt", exact: true })).toHaveCount(
+      0,
+    );
+    await expect(input).toHaveValue("恢复后保留的草稿");
+
+    await page.unroute("**/api/sessions?limit=100");
+    await page
+      .getByTestId("workspace-load-error")
+      .getByRole("button", { name: "重试加载" })
+      .click();
+    await expect(page.getByTestId("workspace-home")).toHaveAttribute(
+      "data-workspace-status",
+      "ready",
+    );
+    await expect(input).toHaveValue("恢复后保留的草稿");
+    await expect(attach).toBeEnabled();
+    await page.locator('[data-testid="composer-surface"] input[type="file"]').setInputFiles({
+      name: "recovered.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("recovered"),
+    });
+    await expect(page.getByRole("button", { name: "recovered.txt", exact: true })).toBeVisible();
+    await expect.poll(() => uploads).toEqual([`/api/sessions/${session.id}/attachments`]);
+
+    const sidebar = page.getByRole("complementary", { name: "项目与会话导航" });
+    await sidebar
+      .locator(`[data-project-id="${fixtureB.id}"]`)
+      .getByRole("button", { name: "在 附件另一项目 中新建会话" })
+      .click();
+    await expect(page.getByTestId("composer-dock")).toHaveAttribute("data-placement", "center");
+    await expect(input).toHaveValue("");
+    await expect(page.getByRole("button", { name: "recovered.txt", exact: true })).toHaveCount(0);
+    await page.locator('[data-testid="composer-surface"] input[type="file"]').setInputFiles({
+      name: "b-draft.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("b"),
+    });
+    await expect(page.getByRole("button", { name: "b-draft.txt", exact: true })).toBeVisible();
+    await input.fill("项目B草稿");
+
+    await sidebar
+      .locator(`[data-project-id="${fixtureA.id}"]`)
+      .locator(`[data-session-id="${session.id}"]`)
+      .click();
+    await expect(input).toHaveValue("恢复后保留的草稿");
+    await expect(page.getByRole("button", { name: "recovered.txt", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "b-draft.txt", exact: true })).toHaveCount(0);
+    expect(uploads).toEqual([`/api/sessions/${session.id}/attachments`]);
+  } finally {
+    if (fixtureA) rmSync(fixtureA.root, { recursive: true, force: true });
+    if (fixtureB) rmSync(fixtureB.root, { recursive: true, force: true });
   }
 });
 
@@ -1657,6 +1816,281 @@ test("S4 approval 409 race refreshes to the effective rejection instead of retry
   }
 });
 
+test("S4 approval 409 stays locked through failed backfill retries and sends no second POST", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "审批补拉失败工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "审批补拉失败工作区");
+    await page.getByRole("button", { name: /审批策略：/ }).click();
+    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
+    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await page.getByLabel("对话输入").fill("approve");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const approval = page.getByRole("region", { name: "待处理审批" });
+    await expect(approval).toBeVisible({ timeout: 20_000 });
+    const session = await latestSession(page, fixture.id);
+    if (!session) throw new Error("session missing");
+
+    let dropEvents = false;
+    await page.routeWebSocket("**/ws", (socket) => {
+      const server = socket.connectToServer();
+      server.onMessage((message) => {
+        if (dropEvents && String(message).includes('"kind":"event"')) return;
+        socket.send(message);
+      });
+    });
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(approval).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+    dropEvents = true;
+
+    const second = await page.context().newPage();
+    try {
+      await second.setViewportSize({ width: 1280, height: 800 });
+      await second.addInitScript(
+        (nav) => localStorage.setItem("larness.nav.v1", JSON.stringify({ state: nav, version: 1 })),
+        { projectId: fixture.id, sessionId: session.id },
+      );
+      await second.goto("/");
+      const secondApproval = second.getByRole("region", { name: "待处理审批" });
+      await expect(secondApproval).toBeVisible({ timeout: 20_000 });
+      await secondApproval.getByRole("button", { name: "拒绝", exact: true }).click();
+      await expect(second.getByText("审批已拒绝，note.txt 未修改。", { exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
+    } finally {
+      await second.close();
+    }
+    expect(readFileSync(path.join(fixture.root, "note.txt"), "utf8")).toBe("seed\n");
+    await expect(approval).toBeVisible();
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+
+    let approvalPosts = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && /\/api\/approvals\//.test(request.url())) {
+        approvalPosts += 1;
+      }
+    });
+    let failEvents = true;
+    let eventRequests = 0;
+    let releaseSecondBackfill: (() => void) | null = null;
+    let signalSecondBackfill!: () => void;
+    const secondBackfillStarted = new Promise<void>((resolve) => {
+      signalSecondBackfill = resolve;
+    });
+    await page.route("**/api/sessions/*/events?**", async (route) => {
+      if (!failEvents) {
+        await route.continue();
+        return;
+      }
+      eventRequests += 1;
+      if (eventRequests === 2) {
+        signalSecondBackfill();
+        await new Promise<void>((resolve) => {
+          releaseSecondBackfill = resolve;
+        });
+      }
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "INTERNAL", message: "BACKFILL_FAIL_156" } }),
+      });
+    });
+
+    await approval.getByRole("button", { name: "批准执行" }).click();
+    await expect(page.locator("[data-larness-toast-layer]")).toContainText("操作已过期或未获批准");
+    await secondBackfillStarted;
+    await expect(approval.getByRole("button", { name: "批准执行" })).toBeDisabled();
+    await expect(approval.getByRole("button", { name: "拒绝", exact: true })).toBeDisabled();
+    await approval
+      .getByRole("button", { name: "批准执行" })
+      .evaluate((element) => (element as HTMLButtonElement).click());
+    expect(approvalPosts).toBe(1);
+    expect(eventRequests).toBeGreaterThanOrEqual(2);
+
+    releaseSecondBackfill?.();
+    releaseSecondBackfill = null;
+    const banner = page.getByTestId("reconnect-banner");
+    await expect(banner).toHaveAttribute("data-connection", "sync_failed", { timeout: 10_000 });
+    await expect(approval.getByRole("button", { name: "批准执行" })).toBeDisabled();
+    await approval
+      .getByRole("button", { name: "批准执行" })
+      .evaluate((element) => (element as HTMLButtonElement).click());
+    expect(approvalPosts).toBe(1);
+    expect(readFileSync(path.join(fixture.root, "note.txt"), "utf8")).toBe("seed\n");
+
+    failEvents = false;
+    await banner.getByRole("button", { name: "重试" }).click();
+    await expect(banner).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByText("审批已拒绝，note.txt 未修改。", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(approval).toHaveCount(0);
+    expect(approvalPosts).toBe(1);
+    expect(readFileSync(path.join(fixture.root, "note.txt"), "utf8")).toBe("seed\n");
+    const events = await apiEvents(page, session.id);
+    const resolved = events.find((event) => event.type === "tool.approval.resolved");
+    expect(resolved?.payload.decision).toBe("denied");
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("S4 question 409 stays locked through failed backfill retries and preserves editable input", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "问答补拉失败工作区");
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "问答补拉失败工作区");
+    await page.getByLabel("对话输入").fill("question");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const question = page.getByRole("region", { name: "需要你的选择" });
+    await expect(question).toBeVisible({ timeout: 20_000 });
+    const session = await latestSession(page, fixture.id);
+    if (!session) throw new Error("session missing");
+
+    let dropEvents = false;
+    await page.routeWebSocket("**/ws", (socket) => {
+      const server = socket.connectToServer();
+      server.onMessage((message) => {
+        if (dropEvents && String(message).includes('"kind":"event"')) return;
+        socket.send(message);
+      });
+    });
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await expect(question).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+    dropEvents = true;
+
+    const second = await page.context().newPage();
+    try {
+      await second.setViewportSize({ width: 1280, height: 800 });
+      await second.addInitScript(
+        (nav) => localStorage.setItem("larness.nav.v1", JSON.stringify({ state: nav, version: 1 })),
+        { projectId: fixture.id, sessionId: session.id },
+      );
+      await second.goto("/");
+      const secondQuestion = second.getByRole("region", { name: "需要你的选择" });
+      await expect(secondQuestion).toBeVisible({ timeout: 20_000 });
+      await secondQuestion.getByRole("button", { name: /pnpm/ }).click();
+      await secondQuestion.getByRole("button", { name: "提交" }).click();
+      await expect(second.getByText("已按选择继续。", { exact: true })).toBeVisible({
+        timeout: 20_000,
+      });
+    } finally {
+      await second.close();
+    }
+    await expect(question).toBeVisible();
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+
+    let questionPosts = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && /\/api\/input-requests\//.test(request.url())) {
+        questionPosts += 1;
+      }
+    });
+    let failEvents = true;
+    let eventRequests = 0;
+    let releaseSecondBackfill: (() => void) | null = null;
+    let signalSecondBackfill!: () => void;
+    const secondBackfillStarted = new Promise<void>((resolve) => {
+      signalSecondBackfill = resolve;
+    });
+    await page.route("**/api/sessions/*/events?**", async (route) => {
+      if (!failEvents) {
+        await route.continue();
+        return;
+      }
+      eventRequests += 1;
+      if (eventRequests === 2) {
+        signalSecondBackfill();
+        await new Promise<void>((resolve) => {
+          releaseSecondBackfill = resolve;
+        });
+      }
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "INTERNAL", message: "BACKFILL_FAIL_156" } }),
+      });
+    });
+
+    await question.getByRole("button", { name: /^npm/ }).click();
+    await expect(question.getByRole("button", { name: /^npm/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await question.getByRole("button", { name: "提交" }).click();
+    await expect(page.locator("[data-larness-toast-layer]")).toContainText("提交回答失败");
+    await secondBackfillStarted;
+    await expect(question.getByRole("button", { name: "提交" })).toBeDisabled();
+    await expect(question.getByRole("button", { name: "跳过" })).toBeDisabled();
+    await expect(question.getByRole("button", { name: /^npm/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await question
+      .getByRole("button", { name: "提交" })
+      .evaluate((element) => (element as HTMLButtonElement).click());
+    expect(questionPosts).toBe(1);
+
+    releaseSecondBackfill?.();
+    releaseSecondBackfill = null;
+    const banner = page.getByTestId("reconnect-banner");
+    await expect(banner).toHaveAttribute("data-connection", "sync_failed", { timeout: 10_000 });
+    await expect(question.getByRole("button", { name: "提交" })).toBeDisabled();
+    await question.getByRole("button", { name: /^npm/ }).click();
+    await expect(question.getByRole("button", { name: /^npm/ })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+    await question.getByRole("button", { name: /^npm/ }).click();
+    await question
+      .getByRole("button", { name: "提交" })
+      .evaluate((element) => (element as HTMLButtonElement).click());
+    expect(questionPosts).toBe(1);
+
+    failEvents = false;
+    await banner.getByRole("button", { name: "重试" }).click();
+    await expect(banner).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByText("已按选择继续。", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(question).toHaveCount(0);
+    expect(questionPosts).toBe(1);
+    const events = await apiEvents(page, session.id);
+    const resolved = events.find((event) => event.type === "input.resolved");
+    expect(resolved?.payload.answers).toEqual([{ questionIndex: 0, selected: ["pnpm"] }]);
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
 test("Q1 turn.failed redacts internal/provider detail for live, replay and backfill paths", async ({
   page,
 }) => {
@@ -1679,7 +2113,9 @@ test("Q1 turn.failed redacts internal/provider detail for live, replay and backf
     const session = await latestSession(page, fixture.id);
     if (!session) throw new Error("session missing");
 
-    // REST replay with synthetic internal diagnostic must stay sanitized.
+    // REST replay with a synthetic unknown uppercase code and internal
+    // diagnostic must fall back to INTERNAL and stay sanitized.
+    const unknownCode = "AUDIT_PRIVATE_DIAGNOSTIC";
     await page.route("**/api/sessions/*/events?**", async (route) => {
       const response = await route.fetch();
       const body = (await response.json()) as {
@@ -1687,7 +2123,7 @@ test("Q1 turn.failed redacts internal/provider detail for live, replay and backf
       };
       for (const event of body.items ?? []) {
         if (event.type === "turn.failed" && event.payload) {
-          event.payload.errorCode = "INTERNAL";
+          event.payload.errorCode = unknownCode;
           event.payload.message = marker;
         }
       }
@@ -1697,12 +2133,17 @@ test("Q1 turn.failed redacts internal/provider detail for live, replay and backf
     await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
     await expect(settle).toBeVisible({ timeout: 20_000 });
     await expect(settle).toContainText("INTERNAL");
-    await expect(settle).toContainText("执行失败");
+    await expect(settle).toContainText("执行失败，请稍后重试。");
+    await expect(settle).not.toContainText(unknownCode);
     const bodyText = (await page.locator("body").textContent()) ?? "";
     expect(bodyText).not.toContain(marker);
+    expect(bodyText).not.toContain(unknownCode);
     expect(
       (await page.locator("[data-larness-toast-layer]").allTextContents()).join(" "),
     ).not.toContain(marker);
+    expect(
+      (await page.locator("[data-larness-toast-layer]").allTextContents()).join(" "),
+    ).not.toContain(unknownCode);
     const storage = await page.evaluate(() => ({
       local: Object.values(localStorage).join("\n"),
       session: JSON.stringify(Object.values(sessionStorage)),
@@ -1864,6 +2305,15 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const question = page.getByRole("region", { name: "需要你的选择" });
     await expect(question).toBeVisible({ timeout: 20_000 });
+    await page.waitForFunction(() => {
+      const composer = document.querySelector<HTMLElement>("[data-composer-motion]");
+      return (
+        composer === null ||
+        composer.getAnimations().every((animation) => animation.playState === "finished")
+      );
+    });
+    const session = await latestSession(page, fixture.id);
+    if (!session) throw new Error("session missing");
     await page.getByLabel("对话输入").fill("行\n".repeat(8));
 
     let blockWebSocket = true;
@@ -1935,6 +2385,34 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
         };
       });
 
+    const scrollPendingToBottom = async () =>
+      page.evaluate(async () => {
+        const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
+        const card = document.querySelector<HTMLElement>(".ws321-pending-card");
+        for (let pass = 0; pass < 2; pass += 1) {
+          if (zone) zone.scrollTop = zone.scrollHeight;
+          if (card) card.scrollTop = card.scrollHeight;
+          await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+        }
+      });
+    const clickCenter = async (locator: ReturnType<Page["locator"]>) => {
+      const box = await locator.boundingBox();
+      if (!box) throw new Error("control is not visible");
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    const expectCenterHit = async (
+      locator: ReturnType<Page["locator"]>,
+      label: string,
+      min = 44,
+    ) => {
+      const metrics = await visibleMetrics(locator);
+      expect(metrics.width, `${label} width`).toBeGreaterThanOrEqual(min);
+      expect(metrics.height, `${label} height`).toBeGreaterThanOrEqual(min);
+      expect(metrics.visibleWidth, `${label} visible width`).toBeGreaterThanOrEqual(min);
+      expect(metrics.visibleHeight, `${label} visible height`).toBeGreaterThanOrEqual(min);
+      expect(metrics.centerHit, `${label} center hit`).toBe(true);
+    };
+
     const scenarios: Array<[number, number, boolean]> = [
       [320, 320, true],
       [390, 420, true],
@@ -1951,6 +2429,31 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
         const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
         const surface = document.querySelector<HTMLElement>('[data-testid="composer-surface"]');
         const bannerBox = document.querySelector<HTMLElement>('[data-testid="reconnect-banner"]');
+        const isVisible = (element: Element) => {
+          const rect = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          return (
+            rect.width > 0 &&
+            rect.height > 0 &&
+            style.display !== "none" &&
+            style.visibility !== "hidden"
+          );
+        };
+        const overlaps = (a: DOMRect, b: DOMRect) =>
+          a.left < b.right - 0.5 &&
+          a.right > b.left + 0.5 &&
+          a.top < b.bottom - 0.5 &&
+          a.bottom > b.top + 0.5;
+        const bannerRect = bannerBox?.getBoundingClientRect() ?? null;
+        const avoidRect = (selector: string) => {
+          const elements = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(
+            isVisible,
+          );
+          return elements.some((element) => {
+            const rect = element.getBoundingClientRect();
+            return bannerRect !== null && overlaps(bannerRect, rect);
+          });
+        };
         return {
           logHeight: log?.getBoundingClientRect().height ?? 0,
           inputHeight: input?.getBoundingClientRect().height ?? 0,
@@ -1959,8 +2462,16 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
           zoneHeight: zone?.getBoundingClientRect().height ?? 0,
           zoneScrollable: zone ? zone.scrollHeight > zone.clientHeight : false,
           surfaceBottom: surface?.getBoundingClientRect().bottom ?? 0,
+          surfaceTop: surface?.getBoundingClientRect().top ?? 0,
+          surfaceHeight: surface?.getBoundingClientRect().height ?? 0,
           bannerBottom: bannerBox?.getBoundingClientRect().bottom ?? 0,
+          bannerTop: bannerBox?.getBoundingClientRect().top ?? 0,
           zoneTop: zone?.getBoundingClientRect().top ?? 0,
+          zoneBottom: zone?.getBoundingClientRect().bottom ?? 0,
+          bannerOverlapsNav: avoidRect('button[aria-label="打开导航"]'),
+          bannerOverlapsMenu: avoidRect('button[aria-label="会话操作"]'),
+          bannerOverlapsPending: avoidRect('[data-testid="pending-zone"]'),
+          bannerOverlapsComposer: avoidRect('[data-testid="composer-surface"]'),
         };
       });
       expect(layout.logHeight, `${width}x${height} timeline`).toBeGreaterThan(0);
@@ -1978,30 +2489,30 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
       expect(layout.bannerBottom, `${width}x${height} banner clear of pending`).toBeLessThanOrEqual(
         layout.zoneTop + 1,
       );
+      expect(layout.bannerOverlapsNav, `${width}x${height} banner overlaps nav`).toBe(false);
+      expect(layout.bannerOverlapsMenu, `${width}x${height} banner overlaps menu`).toBe(false);
+      expect(layout.bannerOverlapsPending, `${width}x${height} banner overlaps pending`).toBe(
+        false,
+      );
+      expect(
+        layout.bannerOverlapsComposer,
+        `${width}x${height} banner overlaps composer ${JSON.stringify(layout)}`,
+      ).toBe(false);
 
+      const retry = banner.getByRole("button", { name: "重试" });
+      await expectCenterHit(retry, `${width}x${height} banner retry`);
+      const sessionMenu = page.getByRole("button", { name: "会话操作" });
+      await expectCenterHit(sessionMenu, `${width}x${height} session menu`, width < 768 ? 44 : 36);
+      if (width < 768) {
+        await expectCenterHit(
+          page.getByRole("button", { name: "打开导航" }),
+          `${width}x${height} open nav`,
+        );
+      }
       const stop = page.getByRole("button", { name: "停止执行" });
-      const stopMetrics = await visibleMetrics(stop);
-      expect(stopMetrics.width, `${width}x${height} stop width`).toBeGreaterThanOrEqual(44);
-      expect(stopMetrics.height, `${width}x${height} stop height`).toBeGreaterThanOrEqual(44);
-      expect(
-        stopMetrics.visibleWidth,
-        `${width}x${height} stop visible width`,
-      ).toBeGreaterThanOrEqual(44);
-      expect(
-        stopMetrics.visibleHeight,
-        `${width}x${height} stop visible height`,
-      ).toBeGreaterThanOrEqual(44);
-      expect(stopMetrics.centerHit, `${width}x${height} stop center hit`).toBe(true);
+      await expectCenterHit(stop, `${width}x${height} stop`);
 
-      await page.evaluate(async () => {
-        const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
-        const card = document.querySelector<HTMLElement>(".ws321-pending-card");
-        for (let pass = 0; pass < 2; pass += 1) {
-          if (zone) zone.scrollTop = zone.scrollHeight;
-          if (card) card.scrollTop = card.scrollHeight;
-          await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-        }
-      });
+      await scrollPendingToBottom();
       const primary = question.getByRole("button", { name: "下一个" });
       const primaryMetrics = await visibleMetrics(primary);
       expect(
@@ -2013,34 +2524,73 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
         `${width}x${height} primary visible height`,
       ).toBeGreaterThan(0);
       expect(primaryMetrics.centerHit, `${width}x${height} primary center hit`).toBe(true);
+
+      if (width === 320) {
+        await clickCenter(page.getByRole("button", { name: "打开导航" }));
+        const drawer = page.getByRole("dialog", { name: "导航" });
+        await expect(drawer).toBeVisible();
+        await drawer.getByRole("button", { name: "关闭导航" }).click();
+        await expect(drawer).toHaveCount(0);
+        await expect(page.getByLabel("对话输入")).toHaveValue("行\n".repeat(8));
+      } else if (width === 390) {
+        await clickCenter(sessionMenu);
+        const menu = page.getByRole("menu");
+        await expect(menu).toBeVisible();
+        await expect(menu.getByRole("menuitem", { name: "重命名会话" })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(menu).toHaveCount(0);
+      } else {
+        await clickCenter(retry);
+        await expect(banner).toBeVisible();
+      }
     }
 
+    // Recover at the landscape short viewport with the same safe area, then
+    // complete the whole multi-question flow with real center clicks.
     await page.setViewportSize({ width: 844, height: 390 });
-    await setSafeArea(false);
+    await setSafeArea(true);
     blockWebSocket = false;
-    await banner.getByRole("button", { name: "重试" }).click();
+    const retry = banner.getByRole("button", { name: "重试" });
+    await expectCenterHit(retry, "844x390 recovery retry");
+    await clickCenter(retry);
     await expect(banner).toHaveCount(0, { timeout: 15_000 });
-    await page.evaluate(async () => {
-      const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
-      const card = document.querySelector<HTMLElement>(".ws321-pending-card");
-      for (let pass = 0; pass < 2; pass += 1) {
-        if (zone) zone.scrollTop = zone.scrollHeight;
-        if (card) card.scrollTop = card.scrollHeight;
-        await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-      }
-    });
-    const primary = question.getByRole("button", { name: "下一个" });
-    const primaryBox = await primary.boundingBox();
-    if (!primaryBox) throw new Error("primary button missing");
-    await page.mouse.click(
-      primaryBox.x + primaryBox.width / 2,
-      primaryBox.y + primaryBox.height / 2,
-    );
+    await expect(page.getByRole("button", { name: "停止执行" })).toBeVisible();
+    const pnpm = question.getByRole("button", { name: /pnpm/ });
+    await pnpm.scrollIntoViewIfNeeded();
+    await pnpm.click();
+    await scrollPendingToBottom();
+    const next = question.getByRole("button", { name: "下一个" });
+    await expectCenterHit(next, "844x390 next");
+    await clickCenter(next);
     await expect(question.getByText("还要改哪些？")).toBeVisible();
+    const api = question.getByRole("button", { name: "api", exact: true });
+    await api.scrollIntoViewIfNeeded();
+    await api.click();
+    await expect(api).toHaveAttribute("aria-pressed", "true");
+    await scrollPendingToBottom();
+    const submit = question.getByRole("button", { name: "提交" });
+    await expectCenterHit(submit, "844x390 submit");
+    await clickCenter(submit);
+    await expect(page.getByText("已按选择继续。", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page.locator(".ws321-conv-status")).toContainText("已完成");
+    const answeredEvents = await apiEvents(page, session.id);
+    const answered = answeredEvents.find((event) => event.type === "input.resolved");
+    expect(answered?.payload.answers).toEqual([
+      { questionIndex: 0, selected: ["pnpm"] },
+      { questionIndex: 1, selected: ["api"] },
+    ]);
+
+    const input = page.getByLabel("对话输入");
+    await input.fill("cancel");
+    const sendAction = page.getByRole("button", { name: "发送消息", exact: true });
+    await expectCenterHit(sendAction, "844x390 send");
+    await clickCenter(sendAction);
     const stop = page.getByRole("button", { name: "停止执行" });
-    const stopBox = await stop.boundingBox();
-    if (!stopBox) throw new Error("stop button missing");
-    await page.mouse.click(stopBox.x + stopBox.width / 2, stopBox.y + stopBox.height / 2);
+    await expect(stop).toBeVisible({ timeout: 20_000 });
+    await expectCenterHit(stop, "844x390 stop before cancel");
+    await clickCenter(stop);
     await expect(page.locator(".ws321-conv-status")).toContainText("已停止", { timeout: 20_000 });
 
     // Attachment tray + long input in the bottom dock at the tightest safe area.
@@ -2058,8 +2608,8 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
     const trayMetrics = await visibleMetrics(trayAttachment);
     expect(trayMetrics.visibleHeight).toBeGreaterThanOrEqual(44);
     expect(trayMetrics.centerHit).toBe(true);
-    const sendAction = page.getByRole("button", { name: "发送消息", exact: true });
-    const sendMetrics = await visibleMetrics(sendAction);
+    const sendActionAfterTray = page.getByRole("button", { name: "发送消息", exact: true });
+    const sendMetrics = await visibleMetrics(sendActionAfterTray);
     expect(sendMetrics.width).toBeGreaterThanOrEqual(44);
     expect(sendMetrics.height).toBeGreaterThanOrEqual(44);
     expect(sendMetrics.visibleHeight).toBeGreaterThanOrEqual(44);

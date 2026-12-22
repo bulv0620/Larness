@@ -239,3 +239,75 @@ it("reruns a queued sync when another gap arrives during an in-flight fetch", as
     expect(selectIsStreaming(useTimelineStore.getState())).toBe(false);
   });
 });
+
+it("does not place a backfill-time delta before earlier messages on disk", async () => {
+  vi.mocked(fetchAllEvents).mockResolvedValue([running]);
+  await useTimelineStore.getState().load("s");
+  useTimelineStore.setState({
+    connection: "subscribed_syncing",
+    lastSeq: 1,
+    items: [
+      {
+        id: "msg_t1_user",
+        kind: "message",
+        role: "user",
+        text: "list",
+        turnId: "t1",
+        createdAt: 1,
+      },
+    ],
+    turn: turnState("running", "t1", 1),
+  });
+  socket.dispatchEvent(
+    new MessageEvent("message", {
+      data: JSON.stringify({
+        kind: "assistant.delta",
+        protocolVersion: 1,
+        topic: "agent",
+        streamId: "s",
+        sessionId: "s",
+        turnId: "t1",
+        messageId: "msg_final",
+        text: "项目文件已列出。",
+        timestamp: 2,
+      }),
+    }),
+  );
+  expect(
+    useTimelineStore
+      .getState()
+      .items.some((item) => item.kind === "message" && item.id === "msg_final"),
+  ).toBe(false);
+
+  vi.mocked(fetchAllEvents).mockResolvedValue([
+    event(2, "assistant.message", {
+      turnId: "t1",
+      messageId: "msg_first",
+      text: "我先看一下。",
+    }),
+    event(3, "tool.requested", {
+      turnId: "t1",
+      toolCallId: "call_list",
+      name: "list_files",
+    }),
+    event(4, "assistant.message", {
+      turnId: "t1",
+      messageId: "msg_final",
+      text: "项目文件已列出。",
+    }),
+    event(5, "turn.completed", { turnId: "t1", status: "COMPLETED" }),
+  ]);
+  await useTimelineStore.getState().syncEvents();
+  const items = useTimelineStore.getState().items;
+  expect(items.map((item) => (item.kind === "message" ? item.id : item.kind))).toEqual([
+    "msg_t1_user",
+    "msg_first",
+    "tool",
+    "msg_final",
+  ]);
+  expect(items.at(-1)).toMatchObject({
+    kind: "message",
+    role: "assistant",
+    text: "项目文件已列出。",
+  });
+});

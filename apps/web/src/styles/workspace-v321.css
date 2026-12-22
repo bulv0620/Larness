@@ -2911,10 +2911,13 @@
   }
 
   .ws321-reconnect-banner {
-    top: 4px;
     min-height: 44px;
-    padding: 4px 8px 4px 10px;
+    padding: 0 8px 0 10px;
     font-size: 12px;
+  }
+
+  .ws321-conv.has-reconnect .ws321-dock.is-bottom {
+    max-height: min(78%, 600px, calc(100% - 110px));
   }
 }
 
@@ -2923,8 +2926,20 @@
     max-height: min(78%, 600px, calc(100% - 52px - var(--ds-safe-top) - 8px));
   }
 
-  .ws321-reconnect-banner {
-    top: calc(var(--ds-safe-top) + 4px);
+  .ws321-conv.has-reconnect .ws321-reconnect-banner {
+    top: calc(var(--ds-safe-top) + 56px);
+  }
+
+  .ws321-conv.has-reconnect .ws321-dock.is-bottom {
+    max-height: min(78%, 600px, calc(100% - var(--ds-safe-top) - 104px));
+  }
+
+  .ws321-conv.has-reconnect .ws321-composer-hint {
+    display: none;
+  }
+
+  .ws321-conv.has-reconnect .ws321-timeline-scroll {
+    padding-top: calc(64px + var(--ds-safe-top));
   }
 }
 

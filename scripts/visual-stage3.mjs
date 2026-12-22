@@ -2555,6 +2555,9 @@ async function collectGeometry(page, state) {
                     box.width > 0 && box.height > 0
                       ? document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
                       : null;
+                  const control = element.matches("button")
+                    ? element
+                    : element.querySelector("button");
                   return {
                     label:
                       element.getAttribute("aria-label") ??
@@ -2567,6 +2570,7 @@ async function collectGeometry(page, state) {
                     bottom: Number(box.bottom.toFixed(2)),
                     width: Number(box.width.toFixed(2)),
                     height: Number(box.height.toFixed(2)),
+                    disabled: control?.hasAttribute("disabled") ?? false,
                     hit:
                       hit !== null &&
                       (hit === element ||
@@ -2968,9 +2972,18 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
           if (
             state.expectDialog === null &&
             state.kind === "new-chat" &&
-            item.hit === false
+            item.hit === false &&
+            item.disabled !== true
           ) {
             issues.push(`composer toolbar item center not hit-testable: ${item.label}`);
+          }
+          if (
+            state.kind === "new-chat" &&
+            state.expectedWorkspaceStatus === "error" &&
+            item.label === "添加附件" &&
+            item.disabled !== true
+          ) {
+            issues.push("attachment control should be disabled while workspace failed");
           }
         }
       }

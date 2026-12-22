@@ -319,6 +319,23 @@ export function Composer({
         item.attachment?.method !== "ocr" &&
         item.attachment?.method !== "vision",
     );
+  const attachmentUnavailableMessage = USE_MOCKS
+    ? null
+    : !hasSession
+      ? "当前没有可用会话。"
+      : workspaceLoading
+        ? "正在加载工作区，请稍后添加附件。"
+        : workspaceError || !workspaceReady
+          ? "工作区加载失败，请稍后重试。"
+          : !projectScopeConfirmed
+            ? "目标项目不可用，请重新选择项目。"
+            : sessionLoadFailed
+              ? "会话加载失败，请稍后重试。"
+              : isStreaming
+                ? "正在执行中，暂时不能添加附件。"
+                : pendingSubmission !== undefined
+                  ? "正在发送消息，暂时不能添加附件。"
+                  : null;
   const trayBusy = trayItems.some(
     (item) => item.status === "uploading" || item.status === "pending",
   );
@@ -391,18 +408,15 @@ export function Composer({
     }
   };
   const addFiles = (incoming: File[]) => {
-    if (
-      USE_MOCKS ||
-      !hasSession ||
-      !sessionId ||
-      !workspaceReady ||
-      !projectScopeConfirmed ||
-      isStreaming ||
-      pendingSubmission !== undefined ||
-      useComposerStore.getState().pendingSubmissions[bucketKey] !== undefined ||
-      incoming.length === 0
-    )
+    if (incoming.length === 0 || USE_MOCKS) return;
+    if (attachmentUnavailableMessage !== null) {
+      setToast({ message: attachmentUnavailableMessage, tone: "error" });
       return;
+    }
+    if (useComposerStore.getState().pendingSubmissions[bucketKey] !== undefined || !sessionId) {
+      setToast({ message: "正在发送消息，暂时不能添加附件。", tone: "error" });
+      return;
+    }
     const current = useComposerStore.getState().trays[bucketKey] ?? [];
     const room = 8 - current.length;
     if (room <= 0) {
@@ -865,10 +879,8 @@ export function Composer({
           {centered ? <ProjectControl className="ws321-comp-project" /> : null}
           <IconButton
             label="添加附件"
-            title="添加 PDF、Office、文本或图片（最大 20 MiB）"
-            disabled={
-              !hasSession || isStreaming || pendingSubmission !== undefined || sessionLoadFailed
-            }
+            title={attachmentUnavailableMessage ?? "添加 PDF、Office、文本或图片（最大 20 MiB）"}
+            disabled={attachmentUnavailableMessage !== null}
             onClick={() => fileInputRef.current?.click()}
             className="ws321-comp-btn ws321-comp-plus"
           >

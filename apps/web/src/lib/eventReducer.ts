@@ -2,6 +2,7 @@ import {
   type ApprovalItem,
   type ArtifactItem,
   CommandParamsSchema,
+  ERROR_CODES,
   type ErrorItem,
   type InputAnswer,
   InputAnswerSchema,
@@ -82,9 +83,11 @@ const TURN_FAILURE_COPY: Record<string, string> = {
   INTERNAL: "执行失败，请稍后重试。",
 };
 
+const CONTRACT_ERROR_CODES = new Set<string>(Object.values(ERROR_CODES));
+
 export function safeTurnFailureMessage(codeValue: unknown, _detail?: unknown): string {
   const raw = typeof codeValue === "string" ? codeValue : "";
-  const code = /^[A-Z][A-Z0-9_]{1,63}$/.test(raw) ? raw : "INTERNAL";
+  const code = CONTRACT_ERROR_CODES.has(raw) ? raw : "INTERNAL";
   const reason = TURN_FAILURE_COPY[code] ?? "执行失败，请稍后重试。";
   return `${code}: ${reason}`;
 }
@@ -154,6 +157,9 @@ export function applyAssistantDelta(
   const existing = items.find(
     (item): item is MessageItem => item.kind === "message" && item.id === delta.messageId,
   );
+  // An authoritative persisted message is complete; a delayed ephemeral delta
+  // must not append to it again or turn it back into a streaming placeholder.
+  if (existing !== undefined && existing.streaming !== true) return items;
 
   return upsert(items, {
     id: delta.messageId,
@@ -245,6 +251,14 @@ function reduceServerEvent(items: TimelineItem[], event: ServerEvent): TimelineI
         createdAt: event.timestamp,
         turnId,
       };
+      const existingIndex = items.findIndex((item) => item.id === messageId);
+      const existing = existingIndex === -1 ? undefined : items[existingIndex];
+      // A delta placeholder can have arrived while an earlier backfill was
+      // still loading. Move the authoritative message to its persisted
+      // position so it stays after earlier messages and tools.
+      if (existing?.kind === "message" && existing.streaming === true) {
+        return [...items.filter((_, index) => index !== existingIndex), message];
+      }
       return upsert(items, message);
     }
     case "assistant.delta": {
