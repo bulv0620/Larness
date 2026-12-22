@@ -12,7 +12,7 @@ import {
 } from "@larness/ui";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clock, Pause, Play, Trash2, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ManagementActionRow,
   ManagementErrorBlock,
@@ -62,6 +62,12 @@ export type AutomationNotify = (notice: {
 
 const AUTOMATION_ROOT_URL = "/?view=automation";
 
+type RunBlockCode = "CONFLICT" | "RATE_LIMITED";
+
+function isRunBlockError(error: unknown): error is ApiError & { code: RunBlockCode } {
+  return error instanceof ApiError && (error.code === "CONFLICT" || error.code === "RATE_LIMITED");
+}
+
 function DetailRowDivider() {
   return (
     <span
@@ -92,6 +98,10 @@ export function AutomationDetail({
   const queryClient = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [runBlock, setRunBlock] = useState<{
+    code: RunBlockCode;
+    version: string;
+  } | null>(null);
 
   const detail = useQuery({
     queryKey: jobKey(jobId),
@@ -145,6 +155,17 @@ export function AutomationDetail({
     job !== undefined && isJobFailureStatus(job.lastStatus)
       ? runItems.find((item) => isJobFailureStatus(item.status))
       : undefined;
+  const activeRun = runItems.some((item) => item.status === "queued" || item.status === "running");
+  const serverVersionRef = useRef("");
+  const serverVersion = `${detail.dataUpdatedAt}:${runs.dataUpdatedAt}`;
+  serverVersionRef.current = serverVersion;
+
+  useEffect(() => {
+    if (runBlock === null) return;
+    if (serverVersion === runBlock.version) return;
+    if (runBlock.code === "CONFLICT" && activeRun) return;
+    setRunBlock(null);
+  }, [activeRun, runBlock, serverVersion]);
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: jobsKey });
@@ -157,12 +178,21 @@ export function AutomationDetail({
     mutationFn: () => runJobNow(jobId),
     retry: false,
     onSuccess: () => {
+      setRunBlock(null);
       notify({ tone: "success", message: "已开始运行" });
     },
     onError: (error) => {
+      if (isRunBlockError(error)) {
+        setRunBlock({ code: error.code, version: serverVersionRef.current });
+      }
       notify({ tone: "error", message: jobErrorText(error, "执行失败，请重试。", "run") });
     },
-    onSettled: refresh,
+    onSettled: (_data, error) => {
+      // RATE_LIMITED has no server-provided cooldown; stay disabled until the
+      // next regular detail/runs poll refreshes the server snapshot.
+      if (error instanceof ApiError && error.code === "RATE_LIMITED") return;
+      refresh();
+    },
   });
 
   const cancel = useMutation({
@@ -412,7 +442,7 @@ export function AutomationDetail({
             <button
               type="button"
               onClick={() => runNow.mutate()}
-              disabled={runNow.isPending}
+              disabled={runNow.isPending || runBlock !== null}
               className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] leading-[18px] font-medium text-ds-brand ds-focus-ring disabled:cursor-not-allowed disabled:text-ds-disabled"
             >
               {runNow.isPending ? "运行中…" : "立即运行"}
@@ -581,6 +611,7 @@ export function AutomationDetail({
                 selectedRun.status === "interrupted"
               }
               rerunning={runNow.isPending}
+              runBlocked={runBlock !== null}
               onRerun={() => runNow.mutate()}
               onOpenSession={openSession}
             />
@@ -642,12 +673,14 @@ function RunDetail({
   run,
   canReRun,
   rerunning,
+  runBlocked,
   onRerun,
   onOpenSession,
 }: {
   run: ScheduledJobRunDto;
   canReRun: boolean;
   rerunning: boolean;
+  runBlocked: boolean;
   onRerun: () => void;
   onOpenSession: (sessionId: string) => void;
 }) {
@@ -759,6 +792,7 @@ function RunDetail({
             variant="primary"
             size="sm"
             loading={rerunning}
+            disabled={runBlocked}
             onClick={onRerun}
           >
             重新运行

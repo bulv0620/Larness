@@ -1467,6 +1467,7 @@ async function collectGeometry(page, state) {
         overflowY: style.overflowY,
         paddingLeft: style.paddingLeft,
         paddingRight: style.paddingRight,
+        paddingBottom: style.paddingBottom,
       };
     };
     const h1s = Array.from(document.querySelectorAll("h1")).map((element) => ({
@@ -1507,6 +1508,9 @@ async function collectGeometry(page, state) {
     const formCard = form?.querySelector("form") ?? null;
     const nameInput = document.querySelector("#auto-name");
     const submitButton = form?.querySelector('button[type="submit"]') ?? null;
+    const formActions = form?.querySelector('[data-testid="automation-form-actions"]') ?? null;
+    const pm2Command = document.querySelector('[data-testid="pm2-command"]');
+    const opsListColumn = document.querySelector('[data-testid="ops-list-column"]');
     const compactBack =
       Array.from(
         document.querySelectorAll(
@@ -1521,6 +1525,30 @@ async function collectGeometry(page, state) {
     );
     const automationWorkspace = document.querySelector('[data-testid="automation-workspace"]');
     const opsWorkspace = document.querySelector('[data-testid="ops-workspace"]');
+    const scroller = document.querySelector('[data-testid="manage-scroll"]');
+    let formBottomClearance = null;
+    if (
+      form !== null &&
+      formActions !== null &&
+      scroller instanceof HTMLElement &&
+      window.innerWidth < 900
+    ) {
+      const previousScrollTop = scroller.scrollTop;
+      scroller.scrollTop = scroller.scrollHeight;
+      const barTop = formActions.getBoundingClientRect().top;
+      const controls = Array.from(
+        form.querySelectorAll('input, textarea, select, button, [role="switch"]'),
+      ).filter((element) => {
+        if (formActions.contains(element)) return false;
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      });
+      const lowestControlBottom = Math.max(
+        ...controls.map((element) => element.getBoundingClientRect().bottom),
+      );
+      formBottomClearance = Math.round((barTop - lowestControlBottom) * 10) / 10;
+      scroller.scrollTop = previousScrollTop;
+    }
     return {
       viewport: { width: window.innerWidth, height: window.innerHeight },
       documentOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -1564,6 +1592,18 @@ async function collectGeometry(page, state) {
               submit: submitButton === null ? null : { rect: rectOf(submitButton) },
               overflow: form.scrollWidth - form.clientWidth,
             },
+      formActions:
+        formActions === null
+          ? null
+          : {
+              rect: rectOf(formActions),
+              position: getComputedStyle(formActions).position,
+              paddingBottom: getComputedStyle(formActions).paddingBottom,
+              buttons: Array.from(formActions.querySelectorAll("button")).map(rectOf),
+              clearanceAtBottom: formBottomClearance,
+            },
+      pm2Command: pm2Command === null ? null : { rect: rectOf(pm2Command) },
+      opsListColumn: opsListColumn === null ? null : { rect: rectOf(opsListColumn) },
       compactBack: compactBack === null ? null : { rect: rectOf(compactBack) },
       logFollowSwitch: logFollowSwitch === null ? null : { rect: rectOf(logFollowSwitch) },
       layout:
@@ -1730,6 +1770,78 @@ function validateGeometry(state, geometry) {
     }
     if (width < 900 && geometry.form.submit !== null && geometry.form.submit.rect.height < 43) {
       issues.push(`mobile form submit too short: ${geometry.form.submit.rect.height}`);
+    }
+  }
+  if (geometry.formActions !== null) {
+    const actions = geometry.formActions;
+    const expectedPosition = width < 900 ? "fixed" : "static";
+    if (actions.position !== expectedPosition) {
+      issues.push(
+        `form actions position expected ${expectedPosition}, got ${actions.position}`,
+      );
+    }
+    if (actions.rect === null || actions.rect.x < -1 || actions.rect.right > width + 1) {
+      issues.push("form actions outside viewport");
+    } else if (width >= 900 && actions.rect.width > 761) {
+      issues.push(`form actions too wide: ${actions.rect.width}`);
+    }
+    if (
+      width < 900 &&
+      actions.rect !== null &&
+      Math.abs(actions.rect.bottom - geometry.viewport.height) > 1.5
+    ) {
+      issues.push(
+        `mobile form actions not anchored to viewport bottom: ${actions.rect.bottom} vs ${geometry.viewport.height}`,
+      );
+    }
+    for (const button of actions.buttons) {
+      if ((button?.height ?? 0) < 43) {
+        issues.push(`form action button too short: ${button?.height}`);
+      }
+    }
+    if (width < 900 && Number.parseFloat(actions.paddingBottom) < 11) {
+      issues.push(`form actions missing bottom safe-area padding: ${actions.paddingBottom}`);
+    }
+    if (
+      width < 900 &&
+      typeof actions.clearanceAtBottom === "number" &&
+      actions.clearanceAtBottom < 0
+    ) {
+      issues.push(
+        `mobile form actions cover the last field at max scroll: ${actions.clearanceAtBottom}px`,
+      );
+    }
+    if (
+      width < 900 &&
+      geometry.form?.card !== null &&
+      geometry.form?.card !== undefined &&
+      Number.parseFloat(geometry.form.card.style?.paddingBottom ?? "0") < 31
+    ) {
+      issues.push(
+        `mobile form lacks reserved bottom space for action bar: ${geometry.form.card.style?.paddingBottom}`,
+      );
+    }
+  }
+  if (state.page === "ops-logs" && geometry.pm2Command !== null) {
+    issues.push("PM2 command must stay hidden on the logs page");
+  }
+  if (geometry.pm2Command !== null) {
+    const command = geometry.pm2Command.rect;
+    const column = geometry.opsListColumn?.rect ?? null;
+    if (column !== null && command !== null) {
+      if (command.x < column.x - 1 || command.right > column.right + 1) {
+        issues.push("PM2 command escapes the ops list column");
+      }
+    }
+    if (geometry.layout === "split") {
+      if (column === null) {
+        issues.push("ops list column missing in split layout");
+      } else if (command !== null && command.width > column.width + 1) {
+        issues.push(`PM2 command wider than list column: ${command.width} > ${column.width}`);
+      }
+      if (command !== null && command.width > 351) {
+        issues.push(`PM2 command wider than 350px list column: ${command.width}`);
+      }
     }
   }
   if (geometry.compactBack !== null && width < 900) {

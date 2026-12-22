@@ -1,7 +1,7 @@
 import type { ScheduledJobDto, ScheduledJobRunDto } from "@larness/shared";
 import { ToastHost, TooltipProvider } from "@larness/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -14,6 +14,8 @@ import {
   deleteJob,
   getJob,
   getJobRun,
+  jobKey,
+  jobRunsKey,
   listJobRuns,
   listJobs,
   runJobNow,
@@ -136,6 +138,9 @@ function Harness() {
 }
 
 function renderAt(initialEntry: string, width = 1440) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   const original = HTMLElement.prototype.getBoundingClientRect;
   HTMLElement.prototype.getBoundingClientRect = function patchedRect() {
     if (this.getAttribute("data-testid") === "manage-main") {
@@ -154,10 +159,8 @@ function renderAt(initialEntry: string, width = 1440) {
     return original.call(this);
   };
   try {
-    return render(
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
+    const result = render(
+      <QueryClientProvider client={client}>
         <TooltipProvider>
           <ToastHost>
             <MemoryRouter initialEntries={[initialEntry]}>
@@ -167,6 +170,7 @@ function renderAt(initialEntry: string, width = 1440) {
         </TooltipProvider>
       </QueryClientProvider>,
     );
+    return { ...result, client };
   } finally {
     HTMLElement.prototype.getBoundingClientRect = original;
   }
@@ -557,7 +561,7 @@ it("replaces direct edit history with the detail after saving", async () => {
   fireEvent.click(screen.getByRole("button", { name: "保存更改" }));
   await waitFor(() => expect(updateJob).toHaveBeenCalledWith("job_1", expect.any(Object)));
   await waitFor(() =>
-    expect(screen.getByTestId("test-url")).toHaveTextContent("/?view=automation&task=job_1"),
+    expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=automation&task=job_1$/),
   );
   expect(screen.getByTestId("test-url")).not.toHaveTextContent("mode=edit");
   expect(await screen.findByRole("heading", { name: "直达编辑保存" })).toBeVisible();
@@ -595,4 +599,138 @@ it("opens a task session in the workspace from an Agent job", async () => {
   await waitFor(() => expect(useNavigationStore.getState().sessionId).toBe("ses_job_agent"));
   expect(useNavigationStore.getState().pinnedSessionId).toBe("ses_job_agent");
   expect(await screen.findByTestId("workspace-stub")).toBeVisible();
+});
+
+it("uses a reachable sticky action bar with safe area and 44px controls on mobile forms", async () => {
+  const create = renderAt("/?view=automation&mode=create", 390);
+  const createActions = await screen.findByTestId("automation-form-actions");
+  expect(screen.getByRole("group", { name: "表单操作" })).toBe(createActions);
+  expect(createActions.className).toContain("fixed");
+  expect(createActions.className).toContain("inset-x-0");
+  expect(createActions.className).toContain("bottom-0");
+  expect(createActions.className).toContain("pb-[calc(var(--ds-safe-bottom)+12px)]");
+  expect(createActions.className).toContain("min-[900px]:static");
+  expect(screen.getByTestId("automation-form").querySelector("form")?.className).toContain(
+    "max-[899px]:pb-8",
+  );
+  const createButton = within(createActions).getByRole("button", { name: "创建任务" });
+  const cancelCreate = within(createActions).getByRole("button", { name: "取消" });
+  expect(createButton.className).toContain("min-h-11");
+  expect(cancelCreate.className).toContain("min-h-11");
+  create.unmount();
+
+  renderAt("/?view=automation&task=job_1&mode=edit", 390);
+  await screen.findByLabelText("任务名称");
+  const editActions = screen.getByTestId("automation-form-actions");
+  expect(editActions.className).toContain("fixed");
+  expect(editActions.className).toContain("bottom-0");
+  expect(within(editActions).getByRole("button", { name: "保存更改" }).className).toContain(
+    "min-h-11",
+  );
+  expect(within(editActions).getByRole("button", { name: "取消" }).className).toContain("min-h-11");
+
+  fireEvent.change(screen.getByLabelText("任务名称"), { target: { value: "移动草稿" } });
+  fireEvent.click(within(editActions).getByRole("button", { name: "取消" }));
+  const leave = await screen.findByRole("alertdialog", { name: "放弃未保存的更改？" });
+  fireEvent.click(within(leave).getByRole("button", { name: "取消" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(screen.getByLabelText("任务名称")).toHaveValue("移动草稿");
+});
+
+it("keeps immediate run and rerun disabled after RATE_LIMITED and recovers on a fresh read", async () => {
+  const failedRun = makeRun({
+    id: "run_failed",
+    status: "failed",
+    exitCode: 1,
+    output: "check failed",
+    errorCode: "JOB_SCRIPT_FAILED",
+    errorMessage: "脚本以退出码 1 结束",
+  });
+  vi.mocked(listJobRuns).mockResolvedValue({ items: [failedRun], nextCursor: null });
+  vi.mocked(runJobNow).mockRejectedValueOnce(
+    new ApiError(429, "RATE_LIMITED", "Manual run is rate limited"),
+  );
+  const view = renderAt("/?view=automation&task=job_1&run=run_failed");
+  await screen.findByText("check failed");
+
+  fireEvent.click(screen.getByRole("button", { name: "立即运行" }));
+  expect(await screen.findByText("操作过于频繁，请稍后重试。")).toBeVisible();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "立即运行" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "重新运行" })).toBeDisabled();
+  });
+  expect(runJobNow).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("button", { name: "立即运行" }).textContent).toBe("立即运行");
+  expect(screen.getByRole("button", { name: "重新运行" }).textContent).toBe("重新运行");
+
+  await act(async () => {
+    await view.client.invalidateQueries({ queryKey: jobKey("job_1") });
+  });
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "立即运行" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "重新运行" })).toBeEnabled();
+  });
+  expect(runJobNow).toHaveBeenCalledTimes(1);
+});
+
+it("keeps conflict-blocked run actions disabled until a fresh read shows no active run", async () => {
+  const failedRun = makeRun({
+    id: "run_failed",
+    status: "failed",
+    exitCode: 1,
+    output: "check failed",
+    errorCode: "JOB_SCRIPT_FAILED",
+    errorMessage: "脚本以退出码 1 结束",
+  });
+  const activeRun = makeRun({
+    id: "run_live",
+    status: "running",
+    startedAt: now,
+    endedAt: null,
+    durationMs: null,
+    exitCode: null,
+    output: null,
+    errorCode: null,
+    errorMessage: null,
+  });
+  let runs = [failedRun, activeRun];
+  vi.mocked(listJobRuns).mockImplementation(async () => ({ items: runs, nextCursor: null }));
+  vi.mocked(runJobNow).mockRejectedValueOnce(
+    new ApiError(409, "CONFLICT", "Job is already running"),
+  );
+  const view = renderAt("/?view=automation&task=job_1&run=run_failed");
+  await screen.findByText("check failed");
+
+  fireEvent.click(screen.getByRole("button", { name: "重新运行" }));
+  expect(await screen.findByText("任务正在运行，请等待本次运行结束。")).toBeVisible();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "立即运行" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "重新运行" })).toBeDisabled();
+  });
+
+  await act(async () => {
+    await view.client.invalidateQueries({ queryKey: jobRunsKey("job_1") });
+  });
+  expect(screen.getByRole("button", { name: "立即运行" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "重新运行" })).toBeDisabled();
+
+  runs = [
+    failedRun,
+    {
+      ...activeRun,
+      status: "succeeded",
+      endedAt: now,
+      durationMs: 1_000,
+      exitCode: 0,
+      output: "ok",
+    },
+  ];
+  await act(async () => {
+    await view.client.invalidateQueries({ queryKey: jobRunsKey("job_1") });
+  });
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "立即运行" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "重新运行" })).toBeEnabled();
+  });
+  expect(runJobNow).toHaveBeenCalledTimes(1);
 });

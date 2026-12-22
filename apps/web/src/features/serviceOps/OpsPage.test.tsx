@@ -198,6 +198,20 @@ it("shows the empty state with unassociated services and the safe PM2 command", 
   expect(screen.getByText("PM2_HOME='/runtime/larness/pm2' pm2 list")).toBeVisible();
 });
 
+it("keeps the PM2 command inside the list column and hides it on the logs page", async () => {
+  const split = renderOps(`/?view=ops&app=${targetId}`, 1440);
+  await screen.findByRole("heading", { name: "api" });
+  const column = screen.getByTestId("ops-list-column");
+  expect(column).toContainElement(screen.getByTestId("pm2-command"));
+  expect(column.parentElement).toHaveClass("grid-cols-[minmax(300px,350px)_minmax(0,1fr)]");
+  expect(screen.getByTestId("ops-detail")).not.toBe(column);
+  split.unmount();
+
+  renderOps(`/?view=ops&app=${targetId}&mode=logs`, 1440);
+  expect(await screen.findByRole("heading", { name: "日志" })).toBeVisible();
+  expect(screen.queryByTestId("pm2-command")).toBeNull();
+});
+
 it("renders the split list/detail with real fields, deployments and log preview", async () => {
   const view = renderOps(`/?view=ops&app=${targetId}`, 900);
   expect(await screen.findByRole("heading", { name: "api" })).toBeVisible();

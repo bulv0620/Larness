@@ -1,7 +1,7 @@
 import type { MemoryBudget, MemoryDto } from "@larness/shared";
 import { TooltipProvider } from "@larness/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BrowserRouter, MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,8 @@ import type { ApiProject } from "@/lib/workspaceApi";
 import { resetLeaveGuardForTests } from "@/navigation/unsavedGuard";
 import { useAppNavigation, useNormalizedAppRoute } from "@/navigation/useAppNavigation";
 import { useNavigationStore } from "@/stores/navigationStore";
+
+configure({ asyncUtilTimeout: 5_000 });
 
 const api = vi.hoisted(() => ({
   listProjects: vi.fn(),
@@ -695,6 +697,7 @@ describe("MemoryPage create flow", () => {
     expect(within(create).getByLabelText("内容")).toHaveValue("pnpm build");
     expect(screen.getByTestId("url")).toHaveTextContent("memory=new");
 
+    await waitFor(() => expect(within(create).getByRole("button", { name: "保存" })).toBeEnabled());
     await user.click(within(create).getByRole("button", { name: "保存" }));
     await waitFor(() =>
       expect(api.createProjectMemory).toHaveBeenCalledWith("prj_1", {
@@ -804,6 +807,7 @@ describe("MemoryPage detail editing and unsaved protection", () => {
     expect(within(detail).getByLabelText("标题")).toHaveValue("冲突草稿");
     expect(within(detail).getByLabelText("内容")).toHaveValue("pnpm test --run");
 
+    await waitFor(() => expect(within(detail).getByRole("button", { name: "取消" })).toBeEnabled());
     await user.click(within(detail).getByRole("button", { name: "取消" }));
     expect(within(detail).getByLabelText("标题")).toHaveValue("项目命令 更新");
     expect(within(detail).getByLabelText("内容")).toHaveValue("pnpm test --run");
@@ -1159,8 +1163,13 @@ describe("MemoryPage detail editing and unsaved protection", () => {
     await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_2"));
     const second = await screen.findByTestId("memory-detail");
     expect(within(second).getByLabelText("标题")).toHaveValue("第二条记忆");
-    resolvePin({ ...makeMemory({ updatedAt: 3_000 }), pinned: true });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    const pinListCalls = api.listProjectMemories.mock.calls.length;
+    await act(async () => {
+      resolvePin({ ...makeMemory({ updatedAt: 3_000 }), pinned: true });
+    });
+    await waitFor(() =>
+      expect(api.listProjectMemories.mock.calls.length).toBeGreaterThan(pinListCalls),
+    );
     expect(
       within(screen.getByTestId("memory-detail")).getByRole("button", { name: "固定" }),
     ).toBeVisible();
@@ -1184,8 +1193,13 @@ describe("MemoryPage detail editing and unsaved protection", () => {
     await waitFor(() => expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_1"));
     const backToFirst = await screen.findByTestId("memory-detail");
     expect(within(backToFirst).getByLabelText("标题")).toHaveValue("项目命令");
-    resolveSave({ ...makeMemory(), title: "乙已保存", updatedAt: 5_000 });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    const saveListCalls = api.listProjectMemories.mock.calls.length;
+    await act(async () => {
+      resolveSave({ ...makeMemory(), title: "乙已保存", updatedAt: 5_000 });
+    });
+    await waitFor(() =>
+      expect(api.listProjectMemories.mock.calls.length).toBeGreaterThan(saveListCalls),
+    );
     expect(within(screen.getByTestId("memory-detail")).getByLabelText("标题")).toHaveValue(
       "项目命令",
     );
@@ -1215,6 +1229,7 @@ describe("MemoryPage detail editing and unsaved protection", () => {
     );
     expect(await screen.findByText("已拒绝记忆")).toBeVisible();
     await waitFor(() => expect(within(detail).queryByRole("button", { name: "接受" })).toBeNull());
+    await waitFor(() => expect(within(detail).getByRole("button", { name: "固定" })).toBeEnabled());
 
     await user.click(within(detail).getByRole("button", { name: "固定" }));
     await waitFor(() =>
@@ -1224,6 +1239,7 @@ describe("MemoryPage detail editing and unsaved protection", () => {
       }),
     );
     expect(await within(detail).findByRole("button", { name: "取消固定" })).toBeVisible();
+    await waitFor(() => expect(within(detail).getByRole("button", { name: "忘记" })).toBeEnabled());
 
     api.forgetProjectMemory.mockRejectedValueOnce(new Error("down"));
     await user.click(within(detail).getByRole("button", { name: "忘记" }));
@@ -1233,6 +1249,7 @@ describe("MemoryPage detail editing and unsaved protection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("忘记记忆失败");
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(screen.getByTestId("url")).toHaveTextContent("memory=mem_review");
+    await waitFor(() => expect(within(detail).getByRole("button", { name: "忘记" })).toBeEnabled());
 
     await user.click(within(detail).getByRole("button", { name: "忘记" }));
     confirm = await screen.findByRole("alertdialog", { name: "忘记这条记忆？" });
@@ -1279,6 +1296,7 @@ describe("MemoryPage detail editing and unsaved protection", () => {
       }),
     );
     expect(await screen.findByText("记忆已保存")).toBeVisible();
+    await waitFor(() => expect(within(detail).getByRole("button", { name: "固定" })).toBeEnabled());
 
     await user.click(within(detail).getByRole("button", { name: "固定" }));
     await waitFor(() =>
@@ -1287,6 +1305,8 @@ describe("MemoryPage detail editing and unsaved protection", () => {
         expectedUpdatedAt: 3_000,
       }),
     );
+    expect(await within(detail).findByRole("button", { name: "取消固定" })).toBeVisible();
+    await waitFor(() => expect(within(detail).getByRole("button", { name: "忘记" })).toBeEnabled());
 
     await user.click(within(detail).getByRole("button", { name: "忘记" }));
     const confirm = await screen.findByRole("alertdialog", { name: "忘记这条记忆？" });

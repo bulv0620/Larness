@@ -374,7 +374,7 @@ export function AutomationForm({
           event.preventDefault();
           void submit();
         }}
-        className="rounded-ds-group bg-ds-content p-4 font-ds min-[900px]:p-5"
+        className="rounded-ds-group bg-ds-content max-[899px]:p-4 max-[899px]:pb-8 min-[900px]:p-5 font-ds"
       >
         <div className="flex flex-col gap-4">
           <Field label="任务名称" htmlFor="auto-name" error={errors.name}>
@@ -606,7 +606,11 @@ export function AutomationForm({
             </p>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <fieldset
+            aria-label="表单操作"
+            data-testid="automation-form-actions"
+            className="fixed inset-x-0 bottom-0 z-[var(--ds-z-sticky)] flex min-w-0 flex-wrap items-center gap-3 border-t border-ds-divider bg-ds-content pt-3 pr-[calc(var(--ds-safe-right)+16px)] pb-[calc(var(--ds-safe-bottom)+12px)] pl-[calc(var(--ds-safe-left)+16px)] min-[900px]:static min-[900px]:z-auto min-[900px]:border-t-0 min-[900px]:bg-transparent min-[900px]:p-0"
+          >
             <Button
               appearance="v321"
               variant="primary"
@@ -628,7 +632,7 @@ export function AutomationForm({
             >
               取消
             </Button>
-          </div>
+          </fieldset>
         </div>
       </form>
       {dirty ? <span data-dirty="true" className="sr-only" aria-live="polite" /> : null}

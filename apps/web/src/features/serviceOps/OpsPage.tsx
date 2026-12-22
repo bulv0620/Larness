@@ -125,6 +125,21 @@ export function OpsPage() {
     nav.goBackToWorkspace();
   };
 
+  const pm2Details = servicesQuery.data?.pm2Home ? (
+    <details
+      data-testid="pm2-command"
+      className="mt-4 rounded-ds-group bg-ds-content px-4 py-3 font-ds text-[12.5px] leading-[18px] text-ds-ink-2"
+    >
+      <summary className="cursor-pointer select-none font-medium text-ds-ink">
+        本机 PM2 查询命令
+      </summary>
+      <p className="mb-0 mt-2">终端查询时使用此实例目录，与页面保持一致。</p>
+      <code className="mt-1 block select-all break-all font-ds-mono text-ds-ink">
+        {pm2QueryCommand(servicesQuery.data.pm2Home)}
+      </code>
+    </details>
+  ) : null;
+
   const list = (
     <OpsList
       items={items}
@@ -221,21 +236,6 @@ export function OpsPage() {
     );
   })();
 
-  const pm2Details = servicesQuery.data?.pm2Home ? (
-    <details
-      data-testid="pm2-command"
-      className="mt-4 rounded-ds-group bg-ds-content px-4 py-3 font-ds text-[12.5px] leading-[18px] text-ds-ink-2"
-    >
-      <summary className="cursor-pointer select-none font-medium text-ds-ink">
-        本机 PM2 查询命令
-      </summary>
-      <p className="mb-0 mt-2">终端查询时使用此实例目录，与页面保持一致。</p>
-      <code className="mt-1 block select-all break-all font-ds-mono text-ds-ink">
-        {pm2QueryCommand(servicesQuery.data.pm2Home)}
-      </code>
-    </details>
-  ) : null;
-
   return (
     <>
       {logsMode && appId !== null ? (
@@ -260,7 +260,10 @@ export function OpsPage() {
         >
           {isSplit ? (
             <div className="grid grid-cols-[minmax(300px,350px)_minmax(0,1fr)] items-start gap-8">
-              <div className="min-w-0">{list}</div>
+              <div data-testid="ops-list-column" className="min-w-0">
+                {list}
+                {pm2Details}
+              </div>
               <div className="min-w-0">
                 {appId !== null ? (
                   detailState
@@ -274,13 +277,18 @@ export function OpsPage() {
               </div>
             </div>
           ) : appId !== null ? (
-            detailState
+            <div className="min-w-0">
+              {detailState}
+              {pm2Details}
+            </div>
           ) : (
-            list
+            <div data-testid="ops-list-column" className="min-w-0">
+              {list}
+              {pm2Details}
+            </div>
           )}
         </div>
       )}
-      {!logsMode ? pm2Details : null}
       <Toast
         appearance="v321"
         message={notice?.message ?? null}
