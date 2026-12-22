@@ -554,6 +554,8 @@ async function seedFixture(page) {
     holdPort,
     webProcessId: webProcess.id,
     workerProcessId: workerProcess.id,
+    webProcessPid: webProcess.pid ?? null,
+    workerProcessPid: workerProcess.pid ?? null,
     storageState,
     async cleanup() {
       try {
@@ -1434,38 +1436,59 @@ async function prepareState(page, state, fixture, context) {
   void context;
 }
 
-async function sanitizeVisibleFixtureData(page) {
-  await page.evaluate(() => {
-    const hostName = document.querySelector('[data-testid="server-host-name"]');
-    if (hostName) {
-      hostName.textContent = "dev-machine";
-      hostName.setAttribute("title", "dev-machine");
-    }
-    const avatar = document.querySelector('[data-testid="server-host-avatar"]');
-    if (avatar) avatar.textContent = "D";
-    for (const span of document.querySelectorAll(".xterm-rows span")) {
-      if (span.childElementCount !== 0) continue;
-      const value = span.textContent ?? "";
-      if (value.includes("@")) span.textContent = value.replace(/[^\s]+@[^\s]+/g, "dev@larness");
-    }
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) {
-      const node = walker.currentNode;
-      const text = node.nodeValue ?? "";
-      const next = text
-        .replace(/\/Users\/[^/\s]+/g, "/home/dev")
-        .replace(/\b2026\/12\/22 \d{2}:\d{2}:\d{2}\b/g, "2026/12/22 18:00:00");
-      if (next !== text) node.nodeValue = next;
-    }
-    const conversation = document.querySelector("[data-conversation-pane]");
-    if (conversation) {
-      const timeWalker = document.createTreeWalker(conversation, NodeFilter.SHOW_TEXT);
-      while (timeWalker.nextNode()) {
-        const node = timeWalker.currentNode;
-        if (/^\d{2}:\d{2}$/.test(node.nodeValue ?? "")) node.nodeValue = "18:00";
+async function sanitizeVisibleFixtureData(page, fixture) {
+  await page.evaluate(
+    ({ servePort, holdPort, fixtureRoot, projectDir, webProcessPid, workerProcessPid }) => {
+      const hostName = document.querySelector('[data-testid="server-host-name"]');
+      if (hostName) {
+        hostName.textContent = "dev-machine";
+        hostName.setAttribute("title", "dev-machine");
       }
-    }
-  });
+      const avatar = document.querySelector('[data-testid="server-host-avatar"]');
+      if (avatar) avatar.textContent = "D";
+      for (const span of document.querySelectorAll(".xterm-rows span")) {
+        if (span.childElementCount !== 0) continue;
+        const value = span.textContent ?? "";
+        if (value.includes("@")) span.textContent = value.replace(/[^\s]+@[^\s]+/g, "dev@larness");
+      }
+      const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const text = node.nodeValue ?? "";
+        const next = text
+          .replaceAll(projectDir, "/home/dev/project")
+          .replaceAll(fixtureRoot, "/home/dev")
+          .replace(/\/Users\/[^/\s]+/g, "/home/dev")
+          .replaceAll(`127.0.0.1:${servePort}`, "127.0.0.1:5173")
+          .replaceAll(`127.0.0.1:${holdPort}`, "127.0.0.1:5174")
+          .replace(/\bPID \d+\b/g, "PID 4321")
+          .replace(/\b2026\/12\/22 \d{2}:\d{2}:\d{2}\b/g, "2026/12/22 18:00:00");
+        const sanitized =
+          webProcessPid !== null && text.trim() === String(webProcessPid)
+            ? "4321"
+            : workerProcessPid !== null && text.trim() === String(workerProcessPid)
+              ? "4322"
+              : next;
+        if (sanitized !== text) node.nodeValue = sanitized;
+      }
+      const conversation = document.querySelector("[data-conversation-pane]");
+      if (conversation) {
+        const timeWalker = document.createTreeWalker(conversation, NodeFilter.SHOW_TEXT);
+        while (timeWalker.nextNode()) {
+          const node = timeWalker.currentNode;
+          if (/^\d{2}:\d{2}$/.test(node.nodeValue ?? "")) node.nodeValue = "18:00";
+        }
+      }
+    },
+    {
+      servePort: fixture.servePort,
+      holdPort: fixture.holdPort,
+      fixtureRoot: fixture.fixtureRoot,
+      projectDir: fixture.projectDir,
+      webProcessPid: fixture.webProcessPid,
+      workerProcessPid: fixture.workerProcessPid,
+    },
+  );
 }
 
 async function collectGeometry(page, state) {
@@ -1837,7 +1860,7 @@ async function captureOnce(browser, state, fixture) {
       writeFileSync(path.join(fixture.projectDir, state.conflictFile), "seed\n");
     }
     await prepareState(page, state, fixture, context);
-    await sanitizeVisibleFixtureData(page);
+    await sanitizeVisibleFixtureData(page, fixture);
     const geometry = await collectGeometry(page, state);
     const buffer = await page.screenshot({ animations: "disabled", caret: "hide" });
     if (pageErrors.length > 0) throw new Error(`page errors: ${pageErrors.join("; ")}`);

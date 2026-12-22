@@ -24,7 +24,7 @@
   - `pnpm test:e2e`（Mock Chromium，`LARNESS_E2E_WEB_PORT=3740`）：27/27 通过（16.3s）
   - `pnpm test:e2e:auth`（真实 Server + Vite dev，`LARNESS_E2E_PORT=3741 LARNESS_E2E_PREVIEW_PORT=3740`）：71/71 通过（11.8m；最终干净全量）
   - `pnpm test:e2e:prod`（真实 Server + production build，同隔离端口）：71/71 通过（6.3m；首次全量 70/71 为 S3 停止竞态，修复 `timelineStore` 提交中停止意图后最终全量通过）
-  - `node scripts/visual-stage4.mjs`（production build，完整模式）：`FULL conclusion=passed`：77/77 状态稳定（两次 SHA-256 一致）、0 状态失败/0 expectedErrors、71/71 对比度检查、冻结原型 9/9、阶段 4 精选 22 基线 + 历史阶段 2 基线哈希完整（regression passed）、秘密扫描 4 文本 + 86 PNG 元数据 0 命中
+  - `node scripts/visual-stage4.mjs`（production build，完整模式）：`FULL conclusion=passed`：77/77 状态稳定（两次 SHA-256 一致）、0 状态失败/0 expectedErrors、71/71 对比度检查、冻结原型 9/9、阶段 4 精选 22 基线（`baselines/stage4-v2/`，含 provenance/sourceCommit 校验）+ 历史阶段 2 基线哈希完整（regression passed）、秘密扫描 4 文本 + 86 PNG 元数据 0 命中
   - `node --test scripts/visual-stage4-gate.test.mjs`：9/9 通过（状态集合缺失/重复/非法/多余、预期 manifest、基线缺失/哈希变化、partial 不得冒充完整通过、对比度、触控、预览隔离等 gate 负例）。
   - `node scripts/visual-stage4.mjs --scan-only`：`text=4 png=86 hits=0`（通过）
   - `pnpm check:artifacts`、`git diff --check`：均通过（暂存后复核无生成产物/秘密/历史基线改动；`git diff --check` 无输出）
@@ -33,7 +33,7 @@
   - 首轮 Mock E2E 的 `conversation-theme.spec.ts` 停止按钮点击被禁用拦截，已随 Composer 停止逻辑修复并通过；后续隔离端口全量通过。
   - 既有阶段 3 记录的 `files.spec.ts` 目录滚动/右键偶然时序与 `m1.spec.ts` 流式到达偶发不在本切片新增，必要时单跑核对，未弱化断言；本轮最终全量结果见上。
   - 最终提交后原样复跑 `pnpm check` 的一次运行在 Web 测试阶段出现 `Tests 958 passed (959)` / `Errors 1 error`（无断言失败明细，疑似既有 happy-dom 测试环境偶发）；未改测试或代码，立即原样复跑退出码 0（Web 151 文件/959 项、Agent 8 文件/80 项+1 跳过、Server 229 文件/1383 项+15 跳过）。
-- 视觉证据（本地，不提交）：`.artifacts/visual/157/` — `manifest.json`（77 状态与双哈希）、`geometry-contrast-report.json`（77/77 stable、0 状态失败、71 项对比度检查 0 失败）、`prototype-comparison.json` + `prototype-side-by-side/`（9/9 冻结原型并排）、`regression.json`（22 个阶段 4 精选基线哈希 + 8 个历史阶段 2 回归样本哈希完整）、`secret-scan.json`（4 文本 + 86 PNG 元数据 0 命中）、`screens/` 77 张。仓库精选基线见 `specs/157-web-resources/baselines/stage4/`（22 PNG + `manifest.json` + `README.md`）；预期状态清单 `baselines/stage4-expected-states.json`（count=77）。
+- 视觉证据（本地，不提交）：`.artifacts/visual/157/` — `manifest.json`（77 状态与双哈希）、`geometry-contrast-report.json`（77/77 stable、0 状态失败、71 项对比度检查 0 失败）、`prototype-comparison.json` + `prototype-side-by-side/`（9/9 冻结原型并排）、`regression.json`（22 个阶段 4 精选基线哈希 + 8 个历史阶段 2 回归样本哈希完整）、`secret-scan.json`（4 文本 + 86 PNG 元数据 0 命中）、`screens/` 77 张。当前仓库精选基线见 `specs/157-web-resources/baselines/stage4-v2/`（22 PNG + `manifest.json` + `README.md`，provenance 指向 clean commit `6493e072`；旧 `baselines/stage4/` 作为 v1 只读保留）；预期状态清单 `baselines/stage4-expected-states.json`（count=77）。
 
 ## 3. 验收场景结果（A1–A8）
 
@@ -125,7 +125,7 @@
 
 - 规格：[spec.md](spec.md) · 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 功能审计：[feature-inventory.md](feature-inventory.md) · 视觉方案：[visual-acceptance.md](visual-acceptance.md)
 - 视觉脚本：[`scripts/visual-stage4.mjs`](../../scripts/visual-stage4.mjs) · gate：[`scripts/visual-stage4-gate.mjs`](../../scripts/visual-stage4-gate.mjs) · gate 单测：[`scripts/visual-stage4-gate.test.mjs`](../../scripts/visual-stage4-gate.test.mjs)
-- 预期状态清单：[`baselines/stage4-expected-states.json`](baselines/stage4-expected-states.json) · 精选基线：[`baselines/stage4/README.md`](baselines/stage4/README.md) / [`manifest.json`](baselines/stage4/manifest.json)
+- 预期状态清单：[`baselines/stage4-expected-states.json`](baselines/stage4-expected-states.json) · 当前精选基线：[`baselines/stage4-v2/README.md`](baselines/stage4-v2/README.md) / [`manifest.json`](baselines/stage4-v2/manifest.json)（旧 [`baselines/stage4/`](baselines/stage4/README.md) 只读保留）
 - 本地视觉证据（不提交）：`.artifacts/visual/157/`（截图、manifest、几何/对比度、秘密扫描、原型并排、回归报告）；局部运行只写 `.artifacts/visual/157-partial/`。
 - 真实业务 E2E：[`e2e-auth/phase4-resources.spec.ts`](../../e2e-auth/phase4-resources.spec.ts) 及更新后的 `files/git/terminals/default-workspace/settings-navigation/m1/conversation-workspace/phase3-corrective` 等；E2E 夹具：[`scripts/e2e-server.ts`](../../scripts/e2e-server.ts)。
 - 资源视图契约：[`docs/contracts/resource-views.md`](../../docs/contracts/resource-views.md)。

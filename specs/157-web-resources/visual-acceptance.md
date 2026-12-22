@@ -43,7 +43,7 @@
 
 ## 5. 自动化与证据要求
 
-- 视觉脚本：`scripts/visual-stage4.mjs` + `scripts/visual-stage4-gate.mjs` + `scripts/visual-stage4-gate.test.mjs`（production build + 隔离真实 `e2e-server.ts`/合成夹具，端口 `LARNESS_STAGE4_PORT=3741`、`LARNESS_STAGE4_PREVIEW_PORT=3740`，临时数据目录；固定 locale/timezone/DPR/时间/主题/禁用动画；双 SHA-256 稳定性；DOM 几何/触控/对比度/秘密扫描；冻结原型并排；阶段 1–3 代表回归样本；`--only`/`--skip-composite` 等局部模式写入独立 `.artifacts/visual/157-partial/` 并标记 `partial-*`，不修改完整目录；完整模式验证精确预期状态集合 `specs/157-web-resources/baselines/stage4-expected-states.json` 与精选基线哈希）。
+- 视觉脚本：`scripts/visual-stage4.mjs` + `scripts/visual-stage4-gate.mjs` + `scripts/visual-stage4-gate.test.mjs`（production build + 隔离真实 `e2e-server.ts`/合成夹具，端口 `LARNESS_STAGE4_PORT=3741`、`LARNESS_STAGE4_PREVIEW_PORT=3740`，临时数据目录；固定 locale/timezone/DPR/时间/主题/禁用动画；双 SHA-256 稳定性；DOM 几何/触控/对比度/秘密扫描；冻结原型并排；阶段 1–3 代表回归样本；`--only`/`--skip-composite` 等局部模式写入独立 `.artifacts/visual/157-partial/` 并标记 `partial-*`，不修改完整目录；完整模式验证精确预期状态集合 `specs/157-web-resources/baselines/stage4-expected-states.json`、当前精选基线 `specs/157-web-resources/baselines/stage4-v2/` 的哈希与 provenance（旧 `baselines/stage4/` 只读保留））。
 - 证据输出 `.artifacts/visual/157/`（不提交）；仓库只提交脚本、摘要/验收文档与 `specs/157-web-resources/baselines/` 中必要精选基线/预期状态清单/README。既有阶段 1–3 基线/清单只读，不覆盖。
 - 每个 Review（A–G）实际打开关键截图与并排图，记录发现/修正/复验；失败/偶发/未验证如实记录。负例/部分运行单测验证 gate 真失败，不声称部分通过为完整通过。
 - 未验证（与 Q13 一致，留发布前补验）：真实 iOS Safari/Android Chrome、真实软键盘/输入法候选窗/系统返回手势/非零安全区硬件/读屏/200% 缩放/其他浏览器平台、真实 Provider/外部网络/PM2 服务；Chromium 模拟不冒充真机通过。
