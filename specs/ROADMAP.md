@@ -1583,7 +1583,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
 | AOP-1 | [功能审计、规格、计划、任务与视觉验收方案](158-web-automation-ops/tasks.md#aop-1-功能审计规格计划任务与视觉验收方案) | 156 done | `done` |
-| AOP-2 | [路由解析、URL 构建、父级回退与导航历史扩展](158-web-automation-ops/tasks.md#aop-2-路由解析url-构建父级回退与导航历史扩展) | AOP-1 | `todo` |
+| AOP-2 | [路由解析、URL 构建、父级回退与导航历史扩展](158-web-automation-ops/tasks.md#aop-2-路由解析url-构建父级回退与导航历史扩展) | AOP-1 | `done` |
 | AOP-3 | [自动化完整页面与入口切换](158-web-automation-ops/tasks.md#aop-3-自动化完整页面列表详情运行历史表单草稿动作与入口切换) | AOP-2 | `todo` |
 | AOP-4 | [运维完整页面与入口切换](158-web-automation-ops/tasks.md#aop-4-运维完整页面列表详情部署历史控制日志页与入口切换) | AOP-3 | `todo` |
 | AOP-5 | [旧入口/弹窗/测试清理、连续性与权限回归](158-web-automation-ops/tasks.md#aop-5-旧入口弹窗测试清理连续性与权限回归) | AOP-4 | `todo` |

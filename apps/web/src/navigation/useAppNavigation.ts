@@ -2,13 +2,18 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
   type AppRoute,
+  type AutomationTarget,
+  buildAutomationUrl,
+  buildOpsUrl,
   buildSettingsUrl,
+  isManagementRoute,
+  type OpsTarget,
   parseAppRoute,
+  routeParentFallback,
+  routeParentLabel,
   SETTINGS_ROOT_URL,
-  type SettingsRoute,
   type SettingsSection,
   type SettingsTarget,
-  settingsParentFallback,
   WORKSPACE_URL,
 } from "./appRoute";
 import {
@@ -25,20 +30,7 @@ import {
 } from "./historyState";
 import { guardNavigation, runHistoryTraversal } from "./unsavedGuard";
 
-export const SETTINGS_SECTION_LABELS: Record<SettingsSection, string> = {
-  appearance: "外观",
-  models: "模型与凭据",
-  "web-search": "联网搜索",
-  memory: "记忆与偏好",
-  login: "当前登录",
-  about: "关于 Larness",
-};
-
-export function routeParentLabel(route: AppRoute): string {
-  if (route.view === "workspace") return "工作空间";
-  if (route.section === null) return "设置";
-  return SETTINGS_SECTION_LABELS[route.section];
-}
+export { routeParentLabel };
 
 export interface NavigationModeOptions {
   mode?: "push" | "replace";
@@ -51,6 +43,12 @@ export interface AppNavigation {
   navigateSettings: (target?: SettingsTarget, options?: NavigationModeOptions) => void;
   navigateSection: (section: SettingsSection, options?: NavigationModeOptions) => void;
   navigateConnection: (connection: string | null, options?: NavigationModeOptions) => void;
+  navigateAutomation: (target?: AutomationTarget, options?: NavigationModeOptions) => void;
+  navigateJob: (id: string, options?: NavigationModeOptions & { run?: string | null }) => void;
+  navigateJobCreate: (options?: NavigationModeOptions) => void;
+  navigateJobEdit: (id: string, options?: NavigationModeOptions) => void;
+  navigateOps: (target?: OpsTarget, options?: NavigationModeOptions) => void;
+  navigateOpsLogs: (appId: string, options?: NavigationModeOptions) => void;
   replaceCurrentUrl: (target: SettingsTarget, options?: { keepState?: boolean }) => void;
   goBack: (fallbackUrl?: string) => void;
   goBackToWorkspace: () => void;
@@ -81,23 +79,22 @@ export function useAppNavigation(): AppNavigation {
   );
 
   const nextReplaceState = useCallback(() => {
-    if (route.view === "settings") {
+    if (isManagementRoute(route)) {
       return withNavMeta(location.state, replaceNavMeta(meta));
     }
     if (isOverlayState(location.state)) {
       // Replacing an overlay guard entry (for example a mobile drawer) with a
-      // settings page must drop the overlay marker and keep back-to-workspace.
+      // management page must drop the overlay marker and keep back-to-workspace.
       return withNavMeta(withoutOverlayMarker(location.state), {
         ...createWorkspaceEntryMeta(),
         parent: { to: currentUrl, label: "工作空间" },
       });
     }
     return withNavMeta(location.state, createDirectMeta());
-  }, [currentUrl, location.state, meta, route.view]);
+  }, [currentUrl, location.state, meta, route]);
 
-  const navigateSettings = useCallback(
-    (target: SettingsTarget = {}, options: NavigationModeOptions = {}) => {
-      const url = buildSettingsUrl(target);
+  const navigateManagementUrl = useCallback(
+    (url: string, options: NavigationModeOptions = {}) => {
       const mode = options.mode ?? "push";
       guardNavigation(() => {
         if (mode === "replace") {
@@ -108,6 +105,13 @@ export function useAppNavigation(): AppNavigation {
       });
     },
     [navigate, nextPushState, nextReplaceState],
+  );
+
+  const navigateSettings = useCallback(
+    (target: SettingsTarget = {}, options: NavigationModeOptions = {}) => {
+      navigateManagementUrl(buildSettingsUrl(target), options);
+    },
+    [navigateManagementUrl],
   );
 
   const navigateSection = useCallback(
@@ -124,6 +128,48 @@ export function useAppNavigation(): AppNavigation {
       navigateSettings(target, options);
     },
     [navigateSettings],
+  );
+
+  const navigateAutomation = useCallback(
+    (target: AutomationTarget = {}, options: NavigationModeOptions = {}) => {
+      navigateManagementUrl(buildAutomationUrl(target), options);
+    },
+    [navigateManagementUrl],
+  );
+
+  const navigateJob = useCallback(
+    (id: string, options: NavigationModeOptions & { run?: string | null } = {}) => {
+      navigateAutomation({ task: id, run: options.run ?? null }, options);
+    },
+    [navigateAutomation],
+  );
+
+  const navigateJobCreate = useCallback(
+    (options: NavigationModeOptions = {}) => {
+      navigateAutomation({ mode: "create" }, options);
+    },
+    [navigateAutomation],
+  );
+
+  const navigateJobEdit = useCallback(
+    (id: string, options: NavigationModeOptions = {}) => {
+      navigateAutomation({ task: id, mode: "edit" }, options);
+    },
+    [navigateAutomation],
+  );
+
+  const navigateOps = useCallback(
+    (target: OpsTarget = {}, options: NavigationModeOptions = {}) => {
+      navigateManagementUrl(buildOpsUrl(target), options);
+    },
+    [navigateManagementUrl],
+  );
+
+  const navigateOpsLogs = useCallback(
+    (appId: string, options: NavigationModeOptions = {}) => {
+      navigateManagementUrl(buildOpsUrl({ app: appId, mode: "logs" }), options);
+    },
+    [navigateManagementUrl],
   );
 
   const replaceCurrentUrl = useCallback(
@@ -148,9 +194,7 @@ export function useAppNavigation(): AppNavigation {
           runHistoryTraversal(-1, () => navigate(-1));
           return;
         }
-        const fallback =
-          fallbackUrl ??
-          (route.view === "settings" ? settingsParentFallback(route as SettingsRoute) : "/");
+        const fallback = fallbackUrl ?? routeParentFallback(route);
         navigate(fallback, { replace: true });
       });
     },
@@ -184,6 +228,12 @@ export function useAppNavigation(): AppNavigation {
     navigateSettings,
     navigateSection,
     navigateConnection,
+    navigateAutomation,
+    navigateJob,
+    navigateJobCreate,
+    navigateJobEdit,
+    navigateOps,
+    navigateOpsLogs,
     replaceCurrentUrl,
     goBack,
     goBackToWorkspace,

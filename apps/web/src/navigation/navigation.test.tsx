@@ -39,6 +39,33 @@ function NavHarness() {
       <button type="button" onClick={() => nav.navigateConnection("cred_2", { mode: "replace" })}>
         connection-replace
       </button>
+      <button type="button" onClick={() => nav.navigateAutomation({})}>
+        automation-root
+      </button>
+      <button type="button" onClick={() => nav.navigateAutomation({ task: "job_1" })}>
+        job-detail
+      </button>
+      <button
+        type="button"
+        onClick={() => nav.navigateAutomation({ task: "job_1", run: "run_1" }, { mode: "replace" })}
+      >
+        job-run
+      </button>
+      <button type="button" onClick={() => nav.navigateAutomation({ mode: "create" })}>
+        job-create
+      </button>
+      <button type="button" onClick={() => nav.navigateAutomation({ task: "job_1", mode: "edit" })}>
+        job-edit
+      </button>
+      <button type="button" onClick={() => nav.navigateOps({})}>
+        ops-root
+      </button>
+      <button type="button" onClick={() => nav.navigateOps({ app: "tgt_1" })}>
+        ops-detail
+      </button>
+      <button type="button" onClick={() => nav.navigateOps({ app: "tgt_1", mode: "logs" })}>
+        ops-logs
+      </button>
       <button type="button" onClick={() => nav.goBack()}>
         back
       </button>
@@ -137,6 +164,93 @@ describe("useAppNavigation", () => {
     expect(screen.getByTestId("url")).toHaveTextContent("/");
   });
 
+  it("navigates automation/ops levels with push, sibling replace and parent metadata", () => {
+    renderNav("/");
+    fireEvent.click(screen.getByRole("button", { name: "automation-root" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=automation");
+    expect(JSON.parse(screen.getByTestId("meta").textContent ?? "null")).toEqual({
+      origin: "workspace",
+      depth: 0,
+      parent: { to: "/", label: "工作空间" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "job-detail" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=automation&task=job_1");
+    expect(JSON.parse(screen.getByTestId("meta").textContent ?? "null")).toEqual({
+      origin: "workspace",
+      depth: 1,
+      parent: { to: "/?view=automation", label: "自动化" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "job-run" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=automation&task=job_1&run=run_1");
+    expect(JSON.parse(screen.getByTestId("meta").textContent ?? "null")).toEqual({
+      origin: "workspace",
+      depth: 1,
+      parent: { to: "/?view=automation", label: "自动化" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "job-edit" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=automation&task=job_1&mode=edit");
+    expect(JSON.parse(screen.getByTestId("meta").textContent ?? "null")).toMatchObject({
+      origin: "workspace",
+      depth: 2,
+      parent: { label: "任务详情" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "ops-root" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=ops");
+    fireEvent.click(screen.getByRole("button", { name: "ops-detail" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=ops&app=tgt_1");
+    fireEvent.click(screen.getByRole("button", { name: "ops-logs" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=ops&app=tgt_1&mode=logs");
+    expect(JSON.parse(screen.getByTestId("meta").textContent ?? "null")).toMatchObject({
+      parent: { label: "详情", to: "/?view=ops&app=tgt_1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "workspace" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/");
+  });
+
+  it("falls back through automation/ops parents when opened directly", () => {
+    const edit = renderNav("/?view=automation&task=job_1&mode=edit");
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=automation&task=job_1");
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=automation");
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/");
+    edit.unmount();
+
+    const logs = renderNav("/?view=ops&app=tgt_1&mode=logs");
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=ops&app=tgt_1");
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=ops");
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/");
+    logs.unmount();
+
+    renderNav("/?view=automation&mode=edit");
+    fireEvent.click(screen.getByRole("button", { name: "back" }));
+    expect(screen.getByTestId("url")).toHaveTextContent("/?view=automation");
+  });
+
+  it("normalizes direct automation/ops routes to their canonical URLs", () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/?view=automation&run=run_1&task=job_1&extra=1&mode=create"]}>
+        <NormalizedHarness />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("normalized-url")).toHaveTextContent("/?view=automation&mode=create");
+    expect(screen.getByTestId("normalized-route")).toHaveTextContent("automation:create::");
+    unmount();
+    render(
+      <MemoryRouter initialEntries={["/?view=ops&mode=logs&app=tgt_1&junk=1"]}>
+        <NormalizedHarness />
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId("normalized-url")).toHaveTextContent(
+      "/?view=ops&app=tgt_1&mode=logs",
+    );
+    expect(screen.getByTestId("normalized-route")).toHaveTextContent("ops:tgt_1:logs");
+  });
+
   it("defers guarded navigation until the user confirms discarding changes", () => {
     renderNav("/?view=settings");
     const cleanup = registerLeaveGuard(() => true);
@@ -185,7 +299,11 @@ function NormalizedHarness() {
       <output data-testid="normalized-route">
         {route.view === "settings"
           ? `settings:${route.section ?? "root"}:${route.connection ?? ""}`
-          : "workspace"}
+          : route.view === "automation"
+            ? `automation:${route.mode ?? "detail"}:${route.task ?? ""}:${route.run ?? ""}`
+            : route.view === "ops"
+              ? `ops:${route.app ?? ""}:${route.mode ?? ""}`
+              : "workspace"}
       </output>
     </div>
   );

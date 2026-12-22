@@ -9,7 +9,7 @@
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
 | AOP-1 | 功能审计、规格、计划、任务与视觉验收方案 | 156 done | `done` |
-| AOP-2 | 路由解析、URL 构建、父级回退与导航历史扩展 | AOP-1 | `todo` |
+| AOP-2 | 路由解析、URL 构建、父级回退与导航历史扩展 | AOP-1 | `done` |
 | AOP-3 | 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换 | AOP-2 | `todo` |
 | AOP-4 | 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换 | AOP-3 | `todo` |
 | AOP-5 | 旧入口/弹窗/测试清理、连续性与权限回归 | AOP-4 | `todo` |
@@ -31,7 +31,7 @@
 
 ### AOP-2 路由解析、URL 构建、父级回退与导航历史扩展
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22）
 - 依赖：AOP-1
 - 目标：`appRoute.ts` 支持 `view=automation`（`task`/`run`/`mode=create|edit`）与 `view=ops`（`app`/`mode=logs`）的白名单解析/规范化/URL 构建/父级回退；`useAppNavigation` 提供自动化/运维导航 helpers 与无来源回退；保持阶段 2 设置行为与历史 meta 不变。
 - 交付物：`apps/web/src/navigation/appRoute.ts`、`useAppNavigation.ts` 与测试（`appRoute.test.ts`、`navigation.test.tsx`）。
@@ -39,6 +39,8 @@
 - 失败路径：非法/缺参数安全规范化或保留为缺失实体错误路由；不抛异常；不静默打开未知实体；不改变旧 `view=settings` 解析。
 - 回滚：纯前端路由模块/测试单提交 revert。
 - 提交边界：`feat(web): extend app routes for automation and ops (AOP-2)`。
+
+**AOP-2 执行记录（2026-12-22）**：先补失败测试，再扩展 `appRoute.ts`：新增 `AutomationRoute`/`OpsRoute`/`ManagementRoute`、`buildAutomationUrl`/`buildOpsUrl`、`parseAppRoute` 分支与严格白名单（`task/run/mode=create|edit`、`app/mode=logs`）、未知/越界参数规范化丢弃、`create` 清 task/run、`run` 仅随 detail、`mode=edit` 无 task 保留为缺失错误路由；新增 `routeParentFallback`/`routeParentLabel`/`isManagementRoute`。`useAppNavigation.ts` 增加 `navigateAutomation`/`navigateJob`/`navigateJobCreate`/`navigateJobEdit`/`navigateOps`/`navigateOpsLogs`，管理路由 replace 保留 meta、`goBack` 使用统一父级 fallback，保持 settings/workspace 行为。测试新增 8 项（路由白名单/不规范/URL 构建/父级/导航 push-replace-meta/直达回退/规范化），navigation 两文件 28/28 通过，`src/navigation`+`src/features/management` 39/39 通过；typecheck/biome 通过。未改 UI 入口/服务端/契约/依赖/原型。
 
 ### AOP-3 自动化完整页面（列表/详情/运行历史/表单/草稿/动作）与入口切换
 
