@@ -19,21 +19,24 @@
 - 日期：2026-12-22；本机 macOS arm64，Node v24.22.2，pnpm 10.34.9，Playwright 1.65.0（bundled Chromium；视觉固定 locale zh-CN / timezone Asia/Shanghai / DPR 1 / reduced-motion / 固定客户端时间 `2026-12-22T10:00:00.000Z`）。
 - 隔离与数据安全：Mock E2E web 端口 3740；Auth/Prod E2E server 端口 3741、preview 3740；视觉脚本 server 3741 / preview 3740；`e2e-server.ts` 与视觉夹具分别创建临时数据目录/临时项目仓库，不写入真实用户数据目录；不运行同端口并发套件。
 - 最终门禁（候选工作树，最新代码与文档）：
-  - `pnpm check`：退出码 0（`check:artifacts`、`check-artifacts.test`、`biome ci .`、typecheck 与全量测试通过；Web 151 文件/959 项、Agent 8 文件/80 项+1 跳过、Server 229 文件/1383 项+15 跳过）
+  - `pnpm check`：退出码 0（`check:artifacts`、`check-artifacts.test`、`biome ci .`、typecheck 与全量测试通过；Web 151 文件/966 项、Agent 8 文件/80 项+1 跳过、Server 229 文件/1384 项+15 跳过）
   - `pnpm build`：退出码 0（`pnpm typecheck` + server 四入口 + web production build；保留既有 >500KB chunk 体积提示）
-  - `pnpm test:e2e`（Mock Chromium，`LARNESS_E2E_WEB_PORT=3740`）：27/27 通过（16.3s）
-  - `pnpm test:e2e:auth`（真实 Server + Vite dev，`LARNESS_E2E_PORT=3741 LARNESS_E2E_PREVIEW_PORT=3740`）：71/71 通过（11.8m；最终干净全量）
-  - `pnpm test:e2e:prod`（真实 Server + production build，同隔离端口）：71/71 通过（6.3m；首次全量 70/71 为 S3 停止竞态，修复 `timelineStore` 提交中停止意图后最终全量通过）
+  - `pnpm test:e2e`（Mock Chromium，`LARNESS_E2E_WEB_PORT=3740`）：27/27 通过（15.0s）
+  - `pnpm test:e2e:auth`（真实 Server + Vite dev，`LARNESS_E2E_PORT=3741 LARNESS_E2E_PREVIEW_PORT=3740`）：71/71 通过（12.0m；含纠偏后的 phase3-corrective S5、phase4-resources 桌面/服务/移动/跨项目回归）
+  - `pnpm test:e2e:prod`（真实 Server + production build，同隔离端口）：71/71 通过（6.5m；纠偏后干净全量）
   - `node scripts/visual-stage4.mjs`（production build，完整模式）：`FULL conclusion=passed`：77/77 状态稳定（两次 SHA-256 一致）、0 状态失败/0 expectedErrors、71/71 对比度检查、冻结原型 9/9、阶段 4 精选 22 基线（`baselines/stage4-v2/`，含 provenance/sourceCommit 校验）+ 历史阶段 2 基线哈希完整（regression passed）、秘密扫描 4 文本 + 86 PNG 元数据 0 命中
-  - `node --test scripts/visual-stage4-gate.test.mjs`：9/9 通过（状态集合缺失/重复/非法/多余、预期 manifest、基线缺失/哈希变化、partial 不得冒充完整通过、对比度、触控、预览隔离等 gate 负例）。
+  - `node --test scripts/visual-stage4-gate.test.mjs`：10/10 通过（状态集合缺失/重复/非法/多余、预期 manifest、基线缺失/哈希变化、partial 不得冒充完整通过、对比度、触控、预览隔离、基线 provenance 正反例等 gate 负例）。
   - `node scripts/visual-stage4.mjs --scan-only`：`text=4 png=86 hits=0`（通过）
   - `pnpm check:artifacts`、`git diff --check`：均通过（暂存后复核无生成产物/秘密/历史基线改动；`git diff --check` 无输出）
 - 偶发与复跑记录：
-  - Auth 全量首跑因 RES-7 收尾阶段已发现的夹具/真实时序问题失败：`files.spec.ts` 文件树新增 scope 行后原空白点击坐标落在行/分隔条命中带（改为顶部空白 padding x=12,y=4 并验证 sticky 工具栏 y 不跳变）；`conversation.spec.ts` 视口缩窄后立即取 boundingBox 的既有布局竞态（改为 `expect.poll` 保留视口边界断言）；`phase3-corrective.spec.ts` S3 停止竞态（提交中 `turn.id` 尚未返回；最终改为在 `timelineStore` 记录 pending 停止意图并在 `createTurn` 返回后立即取消，Composer 停止按钮恢复可点，见 Review F 修正；首次回退禁用按钮的方案已废弃）；以及终段 `terminals`/`web-search` 的 `registerPasskey` 超时（根因：全量套件累计 Passkey 超过 Chromium `excludeCredentials` 64 条上限，`phase4-resources.spec.ts` 新增测试在 `afterEach` 只回收本测试新建 Passkey，不改产品/服务端；单文件与串行复跑均通过）。最终干净全量结果见上。
-  - 首轮 Mock E2E 的 `conversation-theme.spec.ts` 停止按钮点击被禁用拦截，已随 Composer 停止逻辑修复并通过；后续隔离端口全量通过。
-  - 既有阶段 3 记录的 `files.spec.ts` 目录滚动/右键偶然时序与 `m1.spec.ts` 流式到达偶发不在本切片新增，必要时单跑核对，未弱化断言；本轮最终全量结果见上。
-  - 最终提交后原样复跑 `pnpm check` 的一次运行在 Web 测试阶段出现 `Tests 958 passed (959)` / `Errors 1 error`（无断言失败明细，疑似既有 happy-dom 测试环境偶发）；未改测试或代码，立即原样复跑退出码 0（Web 151 文件/959 项、Agent 8 文件/80 项+1 跳过、Server 229 文件/1383 项+15 跳过）。
-- 视觉证据（本地，不提交）：`.artifacts/visual/157/` — `manifest.json`（77 状态与双哈希）、`geometry-contrast-report.json`（77/77 stable、0 状态失败、71 项对比度检查 0 失败）、`prototype-comparison.json` + `prototype-side-by-side/`（9/9 冻结原型并排）、`regression.json`（22 个阶段 4 精选基线哈希 + 8 个历史阶段 2 回归样本哈希完整）、`secret-scan.json`（4 文本 + 86 PNG 元数据 0 命中）、`screens/` 77 张。当前仓库精选基线见 `specs/157-web-resources/baselines/stage4-v2/`（22 PNG + `manifest.json` + `README.md`，provenance 指向 clean commit `6493e072`；旧 `baselines/stage4/` 作为 v1 只读保留）；预期状态清单 `baselines/stage4-expected-states.json`（count=77）。
+  - 历史记录：Auth 全量首跑因 RES-7 收尾阶段已发现的夹具/真实时序问题失败：`files.spec.ts` 文件树新增 scope 行后原空白点击坐标落在行/分隔条命中带（改为顶部空白 padding x=12,y=4 并验证 sticky 工具栏 y 不跳变）；`conversation.spec.ts` 视口缩窄后立即取 boundingBox 的既有布局竞态（改为 `expect.poll` 保留视口边界断言）；`phase3-corrective.spec.ts` S3 停止竞态（提交中 `turn.id` 尚未返回；最终改为在 `timelineStore` 记录 pending 停止意图并在 `createTurn` 返回后立即取消，Composer 停止按钮恢复可点，见 Review F 修正；首次回退禁用按钮的方案已废弃）；以及终段 `terminals`/`web-search` 的 `registerPasskey` 超时（根因：全量套件累计 Passkey 超过 Chromium `excludeCredentials` 64 条上限，`phase4-resources.spec.ts` 新增测试在 `afterEach` 只回收本测试新建 Passkey，不改产品/服务端；单文件与串行复跑均通过）。最终干净全量结果见上。
+  - 历史记录：首轮 Mock E2E 的 `conversation-theme.spec.ts` 停止按钮点击被禁用拦截，已随 Composer 停止逻辑修复并通过；后续隔离端口全量通过。
+  - 历史记录：既有阶段 3 记录的 `files.spec.ts` 目录滚动/右键偶然时序与 `m1.spec.ts` 流式到达偶发不在本切片新增，必要时单跑核对，未弱化断言；本轮最终全量结果见上。
+  - 独立验收门禁偶发复现与复验（2026-12-22）：
+    - Web happy-dom worker OOM：用旧 Web 配置（`maxWorkers: 4`、无显式 `execArgv`）在受限堆 `NODE_OPTIONS=--max-old-space-size=64 pnpm --filter @larness/web exec vitest run --config vitest-old.tmp.config.ts src/components/sections/FileTreePanel.test.tsx` 复现 `Worker exited unexpectedly with signal SIGABRT`（`FileTreePanel.test.tsx` 0 test）；改为显式 `pool: "forks"`、`maxWorkers: 2`、`execArgv: ["--max-old-space-size=4096"]` 后同一命令（同 64MB `NODE_OPTIONS`）`FileTreePanel.test.tsx` 22/22 通过，全量 Web 151 文件/966 项通过。保留全部业务断言，未改测试代码。
+    - Server FSEvents/m2-poc：根因是 `waitFor` 先判 wall-clock deadline 再检查条件，worker 被调度饥饿跨过 15s deadline 时即使事件已观察也会抛 `PoC timeout`；改为先检查条件再判 deadline，保留“必须收到事件”的全部业务断言，并新增 `waitFor(() => true, ..., -1)` deadline 回归用例；`m2-poc.test.ts` 5/5 通过，全量 Server 229 文件/1384 项+15 跳过通过。
+    - 此前记录：最终提交后原样复跑 `pnpm check` 的一次运行在 Web 测试阶段出现 `Tests 958 passed (959)` / `Errors 1 error`（无断言失败明细，疑似既有 happy-dom 测试环境偶发）；未改测试或代码，立即原样复跑退出码 0（Web 151 文件/966 项、Agent 8 文件/80 项+1 跳过、Server 229 文件/1384 项+15 跳过）。
+- 视觉证据（本地，不提交）：`.artifacts/visual/157/` — `manifest.json`（77 状态与双哈希）、`geometry-contrast-report.json`（77/77 stable、0 状态失败、71 项对比度检查 0 失败）、`prototype-comparison.json` + `prototype-side-by-side/`（9/9 冻结原型并排）、`regression.json`（22 个阶段 4 精选基线哈希 + 8 个历史阶段 2 回归样本哈希完整）、`secret-scan.json`（4 文本 + 86 PNG 元数据 0 命中）、`screens/` 77 张。当前仓库精选基线见 `specs/157-web-resources/baselines/stage4-v2/`（22 PNG + `manifest.json` + `README.md`，provenance 指向 clean commit `e8fa474d`；旧 `baselines/stage4/` 作为 v1 只读保留）；预期状态清单 `baselines/stage4-expected-states.json`（count=77）。
 
 ## 3. 验收场景结果（A1–A8）
 
@@ -42,9 +45,9 @@
 - **A3 文件、草稿与传输**：`FileTreePanel.test`、`ResourceFilesPanel.test`、`FileWindow.interaction.test`、`FileLifecycle.test`、`TransferWindow.test`、`store.test` 与 `e2e-auth/files.spec.ts`（真实字节/冲突比较/关闭确认/本地视图/下载上传拖放粘贴/窄容器/QuickOpen/图标/文件树定位与空白取消）、`phase4-resources.spec.ts` 文件编辑与传输子视图通过；视觉 `files-tree`/`files-editor`/`conflict`/`transfers` 双主题通过；实际查看并修正文件树 scope 标签被工具栏挤压截断为“资…”（独立 sticky scope 行 + 工具栏保持 32px 与毛玻璃、移动树布局）。
 - **A4 Git 工作区**：`ResourceGitPanel.test`、`resourceGit.integration.test`、`GitChangeTree.test`、`GitHistoryPanel/List.test`、`DiffView.test`、`e2e-auth/git.spec.ts` 与 `phase4-resources.spec.ts` Git 可见性/分段通过；视觉 `git-changes/history/diff` 浅深通过；实际查看并修正桌面 Diff 打开时左侧更改列表因 `active=false` 停在“读取 Git 状态…”（桌面并排时列表保持读取/轮询，移动隐藏 Diff 页时暂停），Harness 等待 Git 列表加载后再截图。
 - **A5 终端生命周期与输入控制**：`ResourceTerminalPanel.test`、`TerminalQuickKeys.test`、`LiveTerminalView`/`TerminalLifecycle`/`TerminalEntry`/`Close` 现有测试、`e2e-auth/terminals.spec.ts`（双观察者/独占租约/隐藏恢复/终止失败/终态/重命名）、`phase4-resources.spec.ts` 移动终端快捷栏/隐藏恢复通过；视觉 `terminal-running/ended/unavailable/disconnected` 与 `mobile-terminal` 通过；Review D/F 修正移动 Tab 关闭热区 36→44px、终端 Tab 44px，视觉夹具对终端名做确定性命名并脱敏真实 hostname/用户名。
-- **A6 服务与预览隔离**：`ServiceWindow.test`、`ResourcePreviewPanel.test`/`.isolation.test`、`BrowserView.hidden.test`、`PreviewResultCard.test`、`e2e-auth/phase4-resources.spec.ts`（真实 `process serve/hold` 夹具、停止确认、预览一次性票据/POST bootstrap/独立来源/错误刷新/不重复签票）通过；视觉 `services-list/detail`、`preview-list/live/error`、`mobile-*` 通过；Review E 修正预览错误态地址栏停在“解析预览来源…”→“预览不可用”，移动服务刷新/返回/预览按钮 ≥44px；夹具脱敏本机路径/时间，显示地址栏掩码随机预览 origin，iframe sandbox/referrerPolicy/ticket 断言通过且秘密扫描 0 命中。
-- **A7 跨作用域、连续性、权限与失败边界**：`phase4-resources.spec.ts` 跨项目隔离/切换设置保持草稿/已打开视图；`default-workspace.spec.ts`、`conversation-workspace.spec.ts`、`settings-navigation.spec.ts`、`m1.spec.ts`、`phase3-corrective.spec.ts` 覆盖设置隐藏、认证失效清理、草稿/终端/预览连续性；`ResourceWorkspace`/`resourceLayoutStore` 覆盖损坏偏好回落、失效目标回落、非仓库隐藏 Git、隐藏面板 inert/aria-hidden；认证流程与全流程秘密扫描（页面文本/localStorage/URL 无 `sk-e2e`）通过；视觉秘密扫描 0 命中，未改服务端授权/契约/预览隔离策略。
-- **A8 视觉、回归、构建与门禁**：完整 `node scripts/visual-stage4.mjs` 77 状态双哈希稳定、0 几何/触控/对比度失败、9/9 冻结原型并排、22 精选基线 + 8 历史基线哈希完整、秘密扫描 0；`pnpm check`、`pnpm build`、Mock/Auth/Prod 三套 E2E 通过并记录；回退演练通过；无服务端/协议契约/依赖/冻结原型/历史基线改动；未 push/merge/release/改版本/进入阶段 5–6（详见 §2、§6）。
+- **A6 服务与预览隔离**：`ServiceWindow.test`、`ResourcePreviewPanel.test`/`.isolation.test`、`BrowserView.hidden.test`、`PreviewResultCard.test`、`e2e-auth/phase4-resources.spec.ts`（真实 `process serve/hold` 夹具、停止确认、预览一次性票据/POST bootstrap/独立来源/错误刷新/不重复签票）通过；视觉 `services-list/detail`、`preview-list/live/error`、`mobile-*` 通过；Review E 修正预览错误态地址栏停在“解析预览来源…”→“预览不可用”，移动服务刷新/返回/预览按钮 ≥44px；夹具脱敏本机路径/临时夹具路径/服务端口与 PID/时间，显示地址栏掩码随机预览 origin，iframe sandbox/referrerPolicy/ticket 断言通过且秘密扫描 0 命中；独立验收后补服务面板跨项目重置与设置隐藏轮询停止回归。
+- **A7 跨作用域、连续性、权限与失败边界**：`phase4-resources.spec.ts` 跨项目隔离/切换设置保持草稿/已打开视图；`default-workspace.spec.ts`、`conversation-workspace.spec.ts`、`settings-navigation.spec.ts`、`m1.spec.ts`、`phase3-corrective.spec.ts` 覆盖设置隐藏、认证失效清理、草稿/终端/预览连续性；`ResourceWorkspace`/`resourceLayoutStore` 覆盖损坏偏好回落、失效目标回落、非仓库隐藏 Git、隐藏面板 inert/aria-hidden；`WorkspaceContinuity` 覆盖设置隐藏时资源工作区/终端/预览 `visible/active=false` 与 ticket 输入清空；`WorkspaceShell` 覆盖移动 Escape 经 overlay history 清理 guard；认证流程与全流程秘密扫描（页面文本/localStorage/URL 无 `sk-e2e`）通过；视觉秘密扫描 0 命中，未改服务端授权/契约/预览隔离策略。
+- **A8 视觉、回归、构建与门禁**：完整 `node scripts/visual-stage4.mjs` 77 状态双哈希稳定、0 几何/触控/对比度失败、9/9 冻结原型并排、22 精选基线（`stage4-v2`，含 provenance 校验）+ 8 历史基线哈希完整、秘密扫描 0；`pnpm check`、`pnpm build`、Mock/Auth/Prod 三套 E2E 通过并记录；回退演练通过；无服务端产品/协议契约/依赖/冻结原型/历史基线改动（仅 m2-poc 测试夹具修正 waitFor deadline 竞态）；未 push/merge/release/改版本/进入阶段 5–6（详见 §2、§6）。
 
 ## 3.1 独立验收纠偏与真实偏差（2026-12-22，保持 `review`）
 
@@ -92,13 +95,13 @@
 ### 4.2 冻结原型并排与接受差异
 
 - 并排图：`.artifacts/visual/157/prototype-side-by-side/` 9 组（collab 1024/1280/1440 浅深/1920 深，mobile files 390 浅深，mobile services 390 浅深），左侧为未修改的 `docs/prototypes/ui-redesign/v3.2.1/` 截图，右侧为 production build；全部实际打开对照，布局层级、主 Tab、圆角面板、分栏边界、文件树/编辑器、Git 分栏、深色终端、移动顶栏/底栏/安全区/服务列表与原型一致。
-- 接受差异：侧栏保持阶段 3 的 272/64 语义（不采用原型自动收起）；compact/narrow 阈值按实测主面板宽度（759↔760、959↔960）；原型示例含模拟服务/假重启/演示文件，本实现使用真实隔离夹具（文件树仅含合成文件、真实 PTY/进程 PID 与临时端口会随运行变化，但同次双捕获稳定）；移动标题/会话名使用验收夹具标题；预览 iframe 内容为隔离 fixture 页面；视觉证据中的 hostname/路径/时间/终端标题做确定性脱敏，不改变生产行为。
+- 接受差异：侧栏保持阶段 3 的 272/64 语义（不采用原型自动收起）；compact/narrow 阈值按实测主面板宽度（759↔760、959↔960）；原型示例含模拟服务/假重启/演示文件，本实现使用真实隔离夹具（文件树仅含合成文件、真实 PTY/进程）；视觉证据中的 hostname/路径/临时夹具路径/时间/终端标题/服务夹具端口与 PID 做确定性脱敏，不改变生产行为。
 
 ## 5. 功能与连续性回归
 
 - 阶段 1–3 代表视觉回归：`reg-login`、`reg-appearance`、`reg-models`、`reg-new-chat`、`reg-mobile-settings` 五状态通过；历史阶段 2 回归基线（`specs/156-web-conversation-workspace/baselines/stage2-155/` 8 样本）哈希完整未改；本次只新增阶段 4 自有的 22 张精选基线，不覆盖任何历史基线。
-- 阶段 0–3 单元与 E2E 回归：全仓 `pnpm check` 1383 项通过（另 15 跳过）；Mock 27/27；Auth/Prod 全量 71 项通过（见 §2）。旧浮窗/Dock/旧三栏测试按 `feature-inventory.md` §3/§5 等价替换为资源工作区 Shell/主 Tab/常驻隐藏/Vite+真实 Server E2E，保留业务/安全/失败/生命周期断言。
-- 范围核查：`apps/server`、`packages/shared`、依赖/lockfile、`docs/prototypes/ui-redesign/v3.2.1/`、历史基线 `specs/156-web-conversation-workspace/baselines/` 零改动；`docs/contracts/resource-views.md` 仅更新现行展示规则文档，无 REST/WS/IPC/DB/配置契约变更；阶段 5 模块（`features/jobs`、`features/serviceOps`、`JobsDialog`、`ServiceOpsDialog` 等）未改；秘密扫描（视觉证据 + E2E 页面文本/localStorage/URL）0 命中。
+- 阶段 0–3 单元与 E2E 回归：全仓 `pnpm check` 通过（Web 966 项、Agent 80 项+1 跳过、Server 1384 项+15 跳过）；Mock 27/27；Auth/Prod 全量 71 项通过（见 §2）。旧浮窗/Dock/旧三栏测试按 `feature-inventory.md` §3/§5 等价替换为资源工作区 Shell/主 Tab/常驻隐藏/Vite+真实 Server E2E，保留业务/安全/失败/生命周期断言。
+- 范围核查：`apps/server` 产品源码/迁移/契约、`packages/shared`、依赖/lockfile、`docs/prototypes/ui-redesign/v3.2.1/`、历史基线 `specs/156-web-conversation-workspace/baselines/` 与旧 `specs/157-web-resources/baselines/stage4/` 零改动；独立验收第 6 项仅修改测试夹具 `apps/server/scripts/m2-poc/system.ts` 与 `apps/server/test/resources/m2-poc.test.ts`（`waitFor` deadline 竞态与回归用例），不改服务端产品逻辑；`docs/contracts/resource-views.md` 仅更新现行展示规则文档，无 REST/WS/IPC/DB/配置契约变更；阶段 5 模块（`features/jobs`、`features/serviceOps`、`JobsDialog`、`ServiceOpsDialog` 等）未改；秘密扫描（视觉证据 + E2E 页面文本/localStorage/URL）0 命中。
 
 ## 6. 回退演练
 
@@ -114,6 +117,8 @@
 - RES-1 `6f2d7ba4` → 阶段 3 基线 `e805f28a`：树 `bd011fc0c0f4f54775a56a09182967777b962768`，与 `e805f28a^{tree}` 精确一致，无未跟踪/未暂存文件。
 
 回退后 `apps/server`、`packages/shared`、`docs/prototypes/ui-redesign/v3.2.1/`、历史基线 `specs/156-web-conversation-workspace/baselines/` 与基线零差异；逆序 diff 中没有清理 `larness.nav.v1` / `larness.windows.v2` / `larness.resource-layout.v1` 偏好的操作，不重放写操作、不触碰资源/PTY/服务/真实用户数据；隔离 worktree 已移除，主工作区保持干净。
+
+> 2026-12-22 独立验收纠偏提交（`6493e072`、`e8fa474d` 及版本化基线 `stage4-v2/` 提交）位于 RES-8 提交之后；上述逆序回退演练仍针对 RES-1～RES-8 阶段实现树，未重新执行包含纠偏提交的完整回退演练。纠偏为前端修复/测试、视觉脚本与版本化基线新增，不触碰服务端产品逻辑、契约、依赖、冻结原型或历史基线。
 
 ## 7. 未验证项（按 Q13/环境边界）
 

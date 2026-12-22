@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "kind": "stage4-curated-baselines",
+  "baselineVersion": "stage4-v2",
+  "supersedes": "specs/157-web-resources/baselines/stage4 (v1, read-only historical)",
+  "samples": 22,
+  "source": "Stage 4 (157) production-build visual archive .artifacts/visual/157/screens; curated subset covering layouts, files/conflict, Git, terminal, services, preview, mobile and stage 1-3 regression states",
+  "provenance": {
+    "sourceCommit": "e8fa474de30bcf2c452bf055c3795c146978348b",
+    "sourceBranch": "task/157-web-resources",
+    "sourceWorktree": {
+      "clean": true,
+      "statusSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "capturedAt": "2026-12-22T13:44:26.431Z",
+    "sourceEvidence": ".artifacts/visual/157/screens (local, Git-ignored; full 77-state matrix captured from the clean sourceCommit)",
+    "environment": {
+      "os": "darwin",
+      "arch": "arm64",
+      "node": "v24.22.2",
+      "pnpm": "10.34.9",
+      "playwright": "Version 1.65.0",
+      "chromium": "Playwright bundled Chromium",
+      "locale": "zh-CN",
+      "timezone": "Asia/Shanghai",
+      "deviceScaleFactor": 1,
+      "reducedMotion": "reduce",
+      "fixedTime": "2026-12-22T10:00:00.000Z"
+    }
+  },
+  "expectedStatesManifest": "specs/157-web-resources/baselines/stage4-expected-states.json",
+  "reproduce": "Checkout provenance.sourceCommit in a clean worktree, install dependencies, run pnpm build, then run node scripts/visual-stage4.mjs with isolated ports (LARNESS_STAGE4_PORT=3741 LARNESS_STAGE4_PREVIEW_PORT=3740). Copy the selected state PNGs into this versioned directory and regenerate hashes/manifest only as a new versioned baseline update.",
+  "updatePolicy": "Committed baselines are read-only. Never overwrite this directory or the historical stage4/ directory in place; create a new versioned directory/manifest, record the new clean commit/worktree/environment, and update the gate constant and documentation together.",
+  "files": [
+    {
+      "id": "layout-1440x900-light",
+      "file": "layout-1440x900-light.png",
+      "sha256": "682065677226d79e3ca959c85e143c35fd6737f1c242aa21178f6910e6dc04e7",
+      "bytes": 83813
+    },
+    {
+      "id": "layout-1440x900-dark",
+      "file": "layout-1440x900-dark.png",
+      "sha256": "529497df8dd099941fa02f94d80b4f2410e6dc15099990d1b877f364537f112b",
+      "bytes": 87568
+    },
+    {
+      "id": "layout-1024x768-light",
+      "file": "layout-1024x768-light.png",
+      "sha256": "be9f3da5401e99c029ae82b9fd1edbf9a6dc7f63d54677886d570596330645ca",
+      "bytes": 56445
+    },
+    {
+      "id": "layout-768x1024-light",
+      "file": "layout-768x1024-light.png",
+      "sha256": "f6b0f3b41a2a6163e42b52f50a1aedfbcf60e64f08d468a4490123d6aee46206",
+      "bytes": 53247
+    },
+    {
+      "id": "layout-fullwidth-1440x900-dark",
+      "file": "layout-fullwidth-1440x900-dark.png",
+      "sha256": "1b42a0f32b5562c2c73c9937fe41effa904221f6c9c4b9c4a15fc1edc4e6b1d9",
+      "bytes": 60884
+    },
+    {
+      "id": "files-editor-1440x900-light",
+      "file": "files-editor-1440x900-light.png",
+      "sha256": "af46267bdea9efd7fcd872448a49f62b6bc11c85c11985000d4d76a267291034",
+      "bytes": 91849
+    },
+    {
+      "id": "conflict-1440x900-light",
+      "file": "conflict-1440x900-light.png",
+      "sha256": "e3f3fc0eea8f2d58df2ccef3bd88908eaa8997e1b903d5bd67222d3a74f0f4ba",
+      "bytes": 112130
+    },
+    {
+      "id": "git-diff-1440x900-light",
+      "file": "git-diff-1440x900-light.png",
+      "sha256": "fbb64ea9e8f1895f9ec1e90dd300d5d82e91db07c296ca8e0780bdd734973b6c",
+      "bytes": 107173
+    },
+    {
+      "id": "git-history-1440x900-dark",
+      "file": "git-history-1440x900-dark.png",
+      "sha256": "c29bc6936572b1c796b4eff54c50e8188dae0cc406e8cc1282c3f20d078b5394",
+      "bytes": 96397
+    },
+    {
+      "id": "terminal-running-1440x900-dark",
+      "file": "terminal-running-1440x900-dark.png",
+      "sha256": "a42a817467bd5ae78079ea3f6169ff1cf1f8b5a4447abf24313564d2239384f2",
+      "bytes": 80396
+    },
+    {
+      "id": "services-list-1440x900-light",
+      "file": "services-list-1440x900-light.png",
+      "sha256": "43282758210e9ccbf552d3d93206dc28fc95999af5b37464fea5e502a208b082",
+      "bytes": 86230
+    },
+    {
+      "id": "preview-live-1440x900-light",
+      "file": "preview-live-1440x900-light.png",
+      "sha256": "47fc0d4b6fee0fc4e8381ce1fd9191f9beff9d035ef374a1210af425e4f1e230",
+      "bytes": 88035
+    },
+    {
+      "id": "preview-error-1440x900-light",
+      "file": "preview-error-1440x900-light.png",
+      "sha256": "bcbbaec83d770e9661e05c9f67e843b3f8111ed6bffaf9fc8c4f3336c682d0f1",
+      "bytes": 81939
+    },
+    {
+      "id": "layout-390x844-light",
+      "file": "layout-390x844-light.png",
+      "sha256": "8b5fbdf9185bf19374cae03112fa5684d24ec809c251b5c9e2f931cb8c3304c0",
+      "bytes": 26794
+    },
+    {
+      "id": "layout-390x844-dark",
+      "file": "layout-390x844-dark.png",
+      "sha256": "3f4772bdbbe681c01e465796e7630d5d4ea24cd526bcb357f58e42a5d63444ef",
+      "bytes": 28107
+    },
+    {
+      "id": "mobile-git-changes-390x844-light",
+      "file": "mobile-git-changes-390x844-light.png",
+      "sha256": "88d199672ed43cd82f3bcd393511c33fcb52ae637742ddaf9859140c75dbf9d6",
+      "bytes": 37386
+    },
+    {
+      "id": "mobile-terminal-390x844-dark",
+      "file": "mobile-terminal-390x844-dark.png",
+      "sha256": "b369a569261eb0f54efe161954ce2aacb3d504667c60ce8cf89d0a147f65b1ef",
+      "bytes": 27490
+    },
+    {
+      "id": "mobile-services-390x844-dark",
+      "file": "mobile-services-390x844-dark.png",
+      "sha256": "e63ab47c712dbd1073553567ff79774f748961fd823076221600aaa934aa4423",
+      "bytes": 32674
+    },
+    {
+      "id": "mobile-open-views-390x844-light",
+      "file": "mobile-open-views-390x844-light.png",
+      "sha256": "6e8f5c5e6296ae4da4b42111303bdf96421efadbb7fda3381fa556e316047585",
+      "bytes": 35710
+    },
+    {
+      "id": "mobile-safe-area-390x844-light",
+      "file": "mobile-safe-area-390x844-light.png",
+      "sha256": "f48f58d1f8e1a16bab69041cd667311a4e404b37fc9274956169fe6aace83eaf",
+      "bytes": 27229
+    },
+    {
+      "id": "reg-new-chat-1440x900-light",
+      "file": "reg-new-chat-1440x900-light.png",
+      "sha256": "4278d1b1b893c77b3e158e9069e691b3ff8ed2c4101b23bfd5cfa78e8a4731ad",
+      "bytes": 62942
+    },
+    {
+      "id": "reg-mobile-settings-390x844-light",
+      "file": "reg-mobile-settings-390x844-light.png",
+      "sha256": "1e88b8281aa3c0e8145ffad8872bf362f3f5569ffd9afe97d40dbe95e200accc",
+      "bytes": 37991
+    }
+  ]
+}

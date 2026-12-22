@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **157 Web 重构阶段 4：资源工作区（review 待独立验收）**（分支 `task/157-web-resources`，基线 `e805f28a`）：2026-12-22 完成 RES-1～RES-7（文档/审计、资源工作区外壳、文件与传输、Git、终端、服务与预览、旧入口清理与真实 E2E）及 RES-8 视觉全矩阵、前序回归、门禁、回退演练与验收材料；RES-8 保持 `review`，按 [spec](specs/157-web-resources/spec.md) · [plan](specs/157-web-resources/plan.md) · [tasks](specs/157-web-resources/tasks.md) · [acceptance](specs/157-web-resources/acceptance.md) 等待独立验收与人类确认，不自行收口、不推送/合并/发布/进入阶段 6，不触碰并行阶段 5 模块。
+- **157 Web 重构阶段 4：资源工作区（review 待独立验收复验）**（分支 `task/157-web-resources`，基线 `e805f28a`）：2026-12-22 完成 RES-1～RES-7（文档/审计、资源工作区外壳、文件与传输、Git、终端、服务与预览、旧入口清理与真实 E2E）及 RES-8 视觉全矩阵、前序回归、门禁、回退演练与验收材料；独立验收发现的 7 项问题（头部关闭脏稿确认、设置隐藏面板失活/终端释放租约与轮询停止、服务切项目详情隔离、移动 Escape overlay history、视觉基线 provenance 与版本化 `stage4-v2`、Web happy-dom 内存与 m2-poc waitFor deadline 偶发、store 死代码与文档偏差）已修复并补测试/证据；RES-8 保持 `review`，按 [spec](specs/157-web-resources/spec.md) · [plan](specs/157-web-resources/plan.md) · [tasks](specs/157-web-resources/tasks.md) · [acceptance](specs/157-web-resources/acceptance.md) 等待独立验收复验与人类确认，不自行收口、不推送/合并/发布/进入阶段 6，不触碰并行阶段 5 模块。
 
 ## 已就绪
 
