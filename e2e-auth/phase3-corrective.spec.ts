@@ -2241,6 +2241,99 @@ test("Q2 touch targets cover failed retry, local preview close and coarse-pointe
   }
 });
 
+test("S4 calibration lock survives same-sequence socket replacement after failed approval retries", async ({
+  page,
+}) => {
+  let fixture: ProjectFixture | null = null;
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await registerPasskey(page);
+    fixture = await createProject(page, "换连接校准工作区");
+    let agentSocket: { close: (options?: { code?: number; reason?: string }) => Promise<void> } | null =
+      null;
+    const subscribedSequences: number[] = [];
+    await page.routeWebSocket("**/ws", (socket) => {
+      const server = socket.connectToServer();
+      server.onMessage((message) => {
+        const text = String(message);
+        if (text.includes('"kind":"subscribed"') && text.includes('"topic":"agent"')) {
+          agentSocket = socket;
+          const parsed = JSON.parse(text) as { currentSequence?: number };
+          if (typeof parsed.currentSequence === "number") {
+            subscribedSequences.push(parsed.currentSequence);
+          }
+        }
+        socket.send(message);
+      });
+    });
+    await page.reload();
+    await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
+    await newDraftInProject(page, "换连接校准工作区");
+    await page.getByRole("button", { name: /审批策略：/ }).click();
+    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
+    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await page.getByLabel("对话输入").fill("approve");
+    await page.getByRole("button", { name: "发送消息", exact: true }).click();
+    const approval = page.getByRole("region", { name: "待处理审批" });
+    await expect(approval).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+
+    let approvalPosts = 0;
+    let eventReads = 0;
+    await page.route("**/api/approvals/**", (route) => {
+      approvalPosts += 1;
+      return route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "INTERNAL", message: "APPROVAL_FAIL_156" } }),
+      });
+    });
+    await page.route("**/api/sessions/*/events?**", (route) => {
+      eventReads += 1;
+      return route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "INTERNAL", message: "BACKFILL_FAIL_156" } }),
+      });
+    });
+    const submit = approval.getByRole("button", { name: "批准执行" });
+    await submit.click();
+    const banner = page.getByTestId("reconnect-banner");
+    await expect(banner).toHaveAttribute("data-connection", "sync_failed", { timeout: 10_000 });
+    await expect(submit).toBeDisabled();
+    await expect(approval.getByRole("button", { name: "拒绝", exact: true })).toBeDisabled();
+    expect(approvalPosts).toBe(1);
+    expect(eventReads).toBeGreaterThanOrEqual(3);
+
+    const previousSocket = agentSocket;
+    expect(previousSocket).not.toBeNull();
+    const sequenceBefore = subscribedSequences.at(-1);
+    const sequenceCountBefore = subscribedSequences.length;
+    await previousSocket?.close({ code: 4004, reason: "test replace" });
+    await expect
+      .poll(() => subscribedSequences.length, { timeout: 10_000 })
+      .toBeGreaterThan(sequenceCountBefore);
+    expect(subscribedSequences.at(-1)).toBe(sequenceBefore);
+    await expect.poll(() => eventReads, { timeout: 10_000 }).toBeGreaterThanOrEqual(6);
+    await expect(banner).toHaveAttribute("data-connection", "sync_failed", { timeout: 10_000 });
+    await expect(submit).toBeDisabled();
+    await submit.evaluate((element) => (element as HTMLButtonElement).click());
+    expect(approvalPosts).toBe(1);
+    expect(readFileSync(path.join(fixture.root, "note.txt"), "utf8")).toBe("seed\n");
+
+    await page.unroute("**/api/sessions/*/events?**");
+    await banner.getByRole("button", { name: "重试" }).click();
+    await expect(banner).toHaveCount(0, { timeout: 15_000 });
+    await expect(submit).toBeEnabled();
+    expect(approvalPosts).toBe(1);
+  } finally {
+    if (fixture) rmSync(fixture.root, { recursive: true, force: true });
+  }
+});
+
 test("S3 long input, attachment, safe area and reconnect keep pending actions and stop reachable", async ({
   browser,
 }) => {

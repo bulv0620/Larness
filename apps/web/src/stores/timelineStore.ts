@@ -591,7 +591,8 @@ function connectSocket(sessionId: string): void {
       socketState = "subscribed";
       clearSocketTimeout();
       const sequence = typeof value.currentSequence === "number" ? value.currentSequence : 0;
-      if (sequence > useTimelineStore.getState().lastSeq) {
+      const calibrationPending = requiredSyncGeneration > completedSyncGeneration;
+      if (sequence > useTimelineStore.getState().lastSeq || calibrationPending) {
         setConnectionFor(sessionId, "subscribed_syncing");
         void useTimelineStore.getState().syncEvents();
       } else {
@@ -658,6 +659,8 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
   load: async (sessionId) => {
     const token = ++loadToken;
     closeSocket();
+    requiredSyncGeneration = 0;
+    completedSyncGeneration = 0;
     terminalTurnIds = new Set();
     mockController?.abort();
     mockController = null;
@@ -757,6 +760,8 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
     // overwrite state after the view/session was released.
     loadToken += 1;
     closeSocket();
+    requiredSyncGeneration = 0;
+    completedSyncGeneration = 0;
     set({ connection: "connected" });
   },
 
@@ -826,10 +831,14 @@ export const useTimelineStore = create<TimelineState>((set, get) => ({
       }
 
       syncRetryAttempts = 0;
-      set((state) => ({
-        ...(state.sessionId === sessionId ? { connection: "sync_failed" as const } : {}),
-        items: [...state.items, errorItem("事件补拉失败，请重试。")],
-      }));
+      set((state) =>
+        state.sessionId === sessionId
+          ? {
+              connection: "sync_failed" as const,
+              items: [...state.items, errorItem("事件补拉失败，请重试。")],
+            }
+          : {},
+      );
     } finally {
       if (activeSync?.token === token) {
         activeSync = null;

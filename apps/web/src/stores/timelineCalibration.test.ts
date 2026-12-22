@@ -6,6 +6,7 @@ import { turnState, useTimelineStore } from "./timelineStore";
 const api = vi.hoisted(() => ({
   decide: vi.fn(),
   answer: vi.fn(),
+  cancel: vi.fn(),
   fetchAllEvents: vi.fn(),
   getSession: vi.fn(),
 }));
@@ -15,6 +16,7 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/workspaceApi")>()),
   decideApproval: api.decide,
   answerInputRequest: api.answer,
+  cancelTurn: api.cancel,
   fetchAllEvents: api.fetchAllEvents,
   getSession: api.getSession,
 }));
@@ -48,6 +50,15 @@ class FakeWebSocket extends EventTarget {
 
   serverMessage(data: unknown): void {
     this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(data) }));
+  }
+
+  serverClose(code: number, reason = ""): void {
+    if (this.readyState === FakeWebSocket.CLOSED) return;
+    this.readyState = FakeWebSocket.CLOSED;
+    const event = new Event("close") as Event & { code: number; reason: string };
+    event.code = code;
+    event.reason = reason;
+    this.dispatchEvent(event);
   }
 }
 
@@ -287,4 +298,149 @@ it("keeps an exhausted backfill locked until a manual retry lands authoritative 
   expect(useTimelineStore.getState().connection).toBe("connected");
   expect(useTimelineStore.getState().items[0]).toMatchObject({ status: "rejected" });
   expect(api.decide).toHaveBeenCalledTimes(1);
+});
+
+it("keeps approval calibration locked across a same-sequence socket reconnect after retry exhaustion", async () => {
+  vi.useFakeTimers();
+  await setupSubscribedSession();
+  useTimelineStore.setState({
+    items: [{ ...approval }, { ...question }],
+    lastSeq: 5,
+  });
+  api.decide.mockRejectedValueOnce(new ApiError(409, "APPROVAL_INVALID", "MARKER_409"));
+  const reconnectFetch = deferred<ServerEvent[]>();
+  api.fetchAllEvents
+    .mockRejectedValueOnce(new Error("backfill down"))
+    .mockRejectedValueOnce(new Error("backfill down"))
+    .mockRejectedValueOnce(new Error("backfill down"))
+    .mockImplementationOnce(() => reconnectFetch.promise);
+
+  await expect(
+    useTimelineStore.getState().resolveApproval("apv_cal", "approve"),
+  ).rejects.toMatchObject({ code: "APPROVAL_INVALID" });
+  await vi.advanceTimersByTimeAsync(500);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(useTimelineStore.getState().connection).toBe("sync_failed");
+  expect(api.fetchAllEvents).toHaveBeenCalledTimes(3);
+
+  const firstSocket = latestSocket();
+  firstSocket.serverClose(4004, "test outage");
+  expect(useTimelineStore.getState().connection).toBe("reconnecting");
+  await vi.advanceTimersByTimeAsync(1_000);
+  const secondSocket = latestSocket();
+  expect(secondSocket).not.toBe(firstSocket);
+  secondSocket.serverOpen();
+  secondSocket.serverMessage({ kind: "subscribed", currentSequence: 5 });
+
+  // The subscription still reports the same durable sequence as lastSeq. The
+  // failed 409 calibration must not be bypassed by reconnecting the socket.
+  expect(useTimelineStore.getState().connection).toBe("subscribed_syncing");
+  expect(api.fetchAllEvents).toHaveBeenCalledTimes(4);
+  await expect(
+    useTimelineStore.getState().resolveApproval("apv_cal", "approve"),
+  ).rejects.toBeInstanceOf(SafeMessageError);
+  expect(api.decide).toHaveBeenCalledTimes(1);
+  expect(useTimelineStore.getState().items[0]).toMatchObject({ status: "pending" });
+
+  reconnectFetch.resolve([rejected]);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(useTimelineStore.getState().connection).toBe("connected");
+  expect(useTimelineStore.getState().items[0]).toMatchObject({ status: "rejected" });
+  expect(api.decide).toHaveBeenCalledTimes(1);
+});
+
+it("keeps question calibration locked when a reconnected socket advances past lastSeq", async () => {
+  vi.useFakeTimers();
+  await setupSubscribedSession();
+  useTimelineStore.setState({
+    items: [{ ...approval }, { ...question }],
+    lastSeq: 5,
+  });
+  api.answer.mockRejectedValueOnce(
+    new ApiError(409, "INPUT_REQUEST_INVALID", "MARKER_409"),
+  );
+  const reconnectFetch = deferred<ServerEvent[]>();
+  api.fetchAllEvents
+    .mockRejectedValueOnce(new Error("backfill down"))
+    .mockRejectedValueOnce(new Error("backfill down"))
+    .mockRejectedValueOnce(new Error("backfill down"))
+    .mockImplementationOnce(() => reconnectFetch.promise);
+
+  await expect(
+    useTimelineStore
+      .getState()
+      .answerInput("inp_cal", "answer", [{ questionIndex: 0, selected: ["npm"] }]),
+  ).rejects.toMatchObject({ code: "INPUT_REQUEST_INVALID" });
+  await vi.advanceTimersByTimeAsync(500);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(useTimelineStore.getState().connection).toBe("sync_failed");
+
+  latestSocket().serverClose(4004, "test outage");
+  await vi.advanceTimersByTimeAsync(1_000);
+  const secondSocket = latestSocket();
+  secondSocket.serverOpen();
+  secondSocket.serverMessage({ kind: "subscribed", currentSequence: 8 });
+
+  expect(useTimelineStore.getState().connection).toBe("subscribed_syncing");
+  expect(api.fetchAllEvents).toHaveBeenCalledTimes(4);
+  await expect(
+    useTimelineStore
+      .getState()
+      .answerInput("inp_cal", "answer", [{ questionIndex: 0, selected: ["npm"] }]),
+  ).rejects.toBeInstanceOf(SafeMessageError);
+  expect(api.answer).toHaveBeenCalledTimes(1);
+
+  reconnectFetch.resolve([answered]);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(useTimelineStore.getState().connection).toBe("connected");
+  expect(useTimelineStore.getState().items[1]).toMatchObject({
+    status: "answered",
+    answers: [{ questionIndex: 0, selected: ["npm"] }],
+  });
+  expect(api.answer).toHaveBeenCalledTimes(1);
+});
+
+it("keeps stop available while calibration is locked and auth close still clears without reconnect", async () => {
+  vi.useFakeTimers();
+  const unauth = vi.fn();
+  window.addEventListener("larness:unauthenticated", unauth);
+  try {
+    await setupSubscribedSession();
+    useTimelineStore.setState({
+      items: [{ ...approval }, { ...question }],
+      lastSeq: 5,
+      turn: turnState("running", "t1", 1),
+    });
+    api.answer.mockRejectedValueOnce(
+      new ApiError(409, "INPUT_REQUEST_INVALID", "MARKER_409"),
+    );
+    api.fetchAllEvents
+      .mockRejectedValueOnce(new Error("backfill down"))
+      .mockRejectedValueOnce(new Error("backfill down"))
+      .mockRejectedValueOnce(new Error("backfill down"));
+    api.cancel.mockResolvedValueOnce({ turnId: "t1", status: "CANCELLING" });
+
+    await expect(
+      useTimelineStore
+        .getState()
+        .answerInput("inp_cal", "answer", [{ questionIndex: 0, selected: ["npm"] }]),
+    ).rejects.toMatchObject({ code: "INPUT_REQUEST_INVALID" });
+    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(useTimelineStore.getState().connection).toBe("sync_failed");
+
+    useTimelineStore.getState().stop();
+    expect(api.cancel).toHaveBeenCalledWith("t1");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useTimelineStore.getState().connection).toBe("sync_failed");
+
+    latestSocket().serverClose(1008, "device revoked");
+    expect(unauth).toHaveBeenCalledTimes(1);
+    const socketCount = FakeWebSocket.instances.length;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(FakeWebSocket.instances).toHaveLength(socketCount);
+    expect(useTimelineStore.getState().connection).toBe("sync_failed");
+  } finally {
+    window.removeEventListener("larness:unauthenticated", unauth);
+  }
 });
