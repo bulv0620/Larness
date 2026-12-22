@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **158 Web 重构阶段 5：自动化与运维**（分支 `task/158-web-automation-ops`，开始 2026-12-22，基线 `e805f28a`；第二轮独立验收基线 `3a3d23c9`）：AOP-1～AOP-8 均 `done`，工程实现、内部 Review 自检、第一轮非阻塞改进与第二轮独立验收纠偏（P1 移动端校验首错聚焦滚动到固定操作栏上方可见区、P3 单列桌面操作栏策略明确为仅视口 <900px 吸附、P3 视觉矩阵补横屏/短视口/200% 等效 12 状态至 166）完成，保持 **`review`** 等待复验（不自行正式收口）。当前验证：`pnpm check` 退出 0（Web 141/962，Agent 8/80+1 skip，Server 229/1383+15 skip）、`pnpm build`、Mock E2E 28/28、阶段 5 相关 Auth E2E 13/13、阶段 5 相关 Prod E2E 13/13、`visual-stage5.mjs` 166 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0（`manifest.commit=5a1fc988`）；纠偏实现提交 `5a1fc988`。未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未 push/合并 `main`/发布/进入阶段 6。真实设备等 Q13 项保留发布前补验；认证 `excludeCredentials` 64 项上限登记 Q-121。见 [规格](specs/158-web-automation-ops/spec.md)、[验收](specs/158-web-automation-ops/acceptance.md)、[Review](specs/158-web-automation-ops/review.md)。
+无。
 
 ## 已就绪
 
@@ -25,6 +25,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-22 | 158 AOP-8 阶段 5 自动化与运维正式收口 | 第二轮纠偏独立复验通过，人类负责人确认收口；全量门禁/166 状态视觉/相关 E2E 通过 | [最终验收](specs/158-web-automation-ops/acceptance.md#9-最终验收) |
 | 2026-12-22 | 156 CONV-7 阶段 3 对话工作区收口 | 五轮纠偏完成，独立复验通过，人类负责人确认收口 | [最终验收](specs/156-web-conversation-workspace/acceptance.md#14-最终验收) |
 | 2026-12-21 | REPO-1 验收产物治理 | 154/155 精简历史已核验，保留 106 张回归基线，产物检查接入整仓门禁 | [规范](specs/README.md#验收产物) |
 | 2026-12-21 | 155 NAV-10 阶段 2 正式收口 | 人类负责人确认验收通过，浏览器历史未保存保护已修复 | [155](specs/155-web-navigation-settings/acceptance.md) |
@@ -34,7 +35,6 @@
 | 2026-12-21 | 155 NAV-6c 模型完整能力迁移与菜单联动 | 默认/显隐/能力覆盖/登记/移除/逐模型测试/搜索；Composer 共享目录与直达链接；删除旧模型弹窗/行/settingsStore；修复断点重挂载与 overlay 历史；check 通过、m1 5/5 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-6b 模型连接新建、编辑与凭据管理 | 添加页/预设与兼容字段/凭据脱敏/改名/端点/删除确认/刷新/测试连接/ResponsiveOverlay/A→B 隔离；新增 11 项测试通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-6a 模型与凭据列表、连接详情与响应式主从 | Query/按 Key 列表/只读详情/899↔900 主从/无效实体与目录失败降级；14 项测试通过 | [155](specs/155-web-navigation-settings/tasks.md) |
-| 2026-12-21 | 155 NAV-5 当前登录、实例/主机与关于 | 真实会话/宿主/版本/指标/服务状态；TopBar 迁移；Review B 修复移动返回截断；9 图实看 | [155](specs/155-web-navigation-settings/tasks.md) |
 
 > 更早的收口记录见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志。
 

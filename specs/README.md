@@ -152,7 +152,7 @@
 - [154 Web 重构阶段 1：设计系统、公共组件与认证页面](154-web-design-system-auth/spec.md)（done）
 - [155 Web 重构阶段 2：导航体系、管理空间与设置模块](155-web-navigation-settings/spec.md)（done）
 - [156 Web 重构阶段 3：对话工作区](156-web-conversation-workspace/spec.md)（done）
-- [158 Web 重构阶段 5：自动化与运维](158-web-automation-ops/spec.md)（review，第二轮独立验收纠偏完成，等待复验）
+- [158 Web 重构阶段 5：自动化与运维](158-web-automation-ops/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 

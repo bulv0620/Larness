@@ -2,7 +2,7 @@
 
 [规格](spec.md) · [计划](plan.md) · [功能审计](feature-inventory.md) · [视觉验收](visual-acceptance.md) · [验收](acceptance.md) · [路线图](../ROADMAP.md)
 
-> 状态：`review`（工程实现、内部 Review 自检与全量门禁完成，等待独立验收；不自行正式收口）。下方执行记录按任务追加。
+> 状态：`done`。2026-12-22 人类负责人确认阶段 5 收口，见[最终验收](acceptance.md#9-最终验收)。各轮执行记录保留当时的审查状态。
 
 ## 状态总表
 
@@ -148,3 +148,10 @@
   - 全量门禁：`pnpm check` 退出 0（biome 1093 文件 0 error；Web 141/962、Agent 8/80+1 skip、Server 229/1383+15 skip）；`pnpm build` 退出 0；`pnpm test:e2e` 28/28（15.9s）。
 - 范围：未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未 push/合并/发布/改版本/进入阶段 6。
 - 提交：`5a1fc988 fix(web): keep mobile validation focus visible above action bar (158)`；记录见 [acceptance.md §8](acceptance.md#8-第二轮独立验收纠偏2026-12-22保持-review) 与 [review.md §5](review.md#5-第二轮独立验收纠偏2026-12-22保持-review)。
+
+### 第三轮独立验收复验与收口（2026-12-22）
+
+- 状态：`done`（第三轮独立验收复验通过，人类负责人确认阶段 5 收口）。
+- 复验：第二轮 P1-01/P3-01/P3-02 全部通过；独立真实浏览器手工 16/16（390/320/320×320 聚焦可见性、编辑态与 Agent 提示词/完全自主确认、中段时区对照、桌面 1440 焦点、390/899 `fixed` 与 900–1280 `static` 策略）；`pnpm check` 退出 0（Web 141/962、Agent 8/80+1 skip、Server 229/1383+15 skip）、`pnpm build`、Mock E2E 28/28、阶段 5 相关 Auth/Prod E2E 各 13/13、`visual-stage5.mjs` 166 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0（`manifest.commit=ed89e302`）。详见 [acceptance.md §9](acceptance.md#9-最终验收)。
+- 非阻塞观察：既有 `m2-poc` native watcher 并行偶发超时、阶段 3 `conversation-workspace` 8s 停止竞态偶发超时，均单跑/合并复跑通过；移动端聚焦脚本源码错误时，错误下方的脚本权限提示行可继续下滑完整阅读，记为可选视觉润色。
+- 范围：未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未 push/合并 `main`/发布/改版本/进入阶段 6。收口提交仅更新文档。

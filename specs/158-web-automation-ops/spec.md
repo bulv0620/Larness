@@ -2,7 +2,7 @@
 id: 158-web-automation-ops
 title: Web 重构阶段 5：自动化与运维
 milestone: 发布后 Web 重构
-status: active
+status: done
 depends_on: [154-web-design-system-auth, 155-web-navigation-settings, 156-web-conversation-workspace]
 owners: [human]
 created: 2026-12-22
@@ -15,7 +15,7 @@ updated: 2026-12-22
 视觉基准：冻结原型 `docs/prototypes/ui-redesign/v3.2.1/`（Design Frozen，未修改）<br>
 冻结决策：[ADR-085 Web 呈现](../../docs/adr/ADR-085-web-presentation.md)（D1–D4）<br>
 前置阶段：[153 连续性](../153-web-shell-continuity/acceptance.md)、[154 阶段 1](../154-web-design-system-auth/acceptance.md)、[155 阶段 2](../155-web-navigation-settings/acceptance.md)、[156 阶段 3](../156-web-conversation-workspace/acceptance.md) 均 `done`；阶段 4 在独立 worktree 并行开发，本切片不修改其资源布局、窗口、Tab 与资源业务模块。<br>
-状态：**review**。2026-12-22 人类负责人正式授权独立完成阶段 5 实施、内部审查、验证与本地提交；AOP-1～AOP-8 均 `done`，工程实现、自检与全量门禁完成（见[验收记录](acceptance.md)），等待独立验收；不自行正式收口，未推送/合并 `main`/发布/进入阶段 6。front matter 保持 `active` 以符合 specs 状态取值。
+状态：**done**。2026-12-22 第三轮独立验收复验通过，人类负责人确认阶段 5 收口。验收范围与发布前补验项见[最终验收](acceptance.md#9-最终验收)。
 
 ## 1. 背景与问题
 
@@ -34,7 +34,7 @@ updated: 2026-12-22
 - **G-4 自动化创建与编辑**：独立表单页支持脚本/Agent、项目（编辑不可变）、类型（编辑不可变）、Cron 五字段/固定间隔 60–604800 秒、IANA 时区、60–3600 秒超时、错过触发、脚本源码/提示词/模型（来自共享模型目录）/审批策略与完全自主风险确认、启用状态；客户端编辑与共享约束一致，服务端校验错误稳定呈现；草稿显式绑定 `mode + taskId`，保存前校验路由/草稿/目标实体一致，缺失任务显示错误页与返回列表；保存从详情进入返回原详情、直达/新建 replace 到详情；A 任务编辑保存不影响 B；未保存离开（浏览器返回/前进、侧栏、取消）经共享确认保护，保存/取消/离开后旧草稿失效。
 - **G-5 运维完整业务**：正式服务列表/详情/主从选择、真实状态、项目、PM2 名称、版本、来源、命名空间与不一致告警、PID、健康检查、最近观察、未关联 PM2 服务、本机 PM2 查询命令；部署历史分组（状态/版本/原因/时间）；登记日志预览与独立日志页（跟随/暂停、自动滚动、回到最新、截断提示、错误重试）；启动直接执行、停止/重启统一确认并在确认中核对服务名/项目/PM2 名称与不可用影响；请求复用既有 `control` 接口（`requestKey`、`expectedPm2Name`、`confirmed: true`、CSRF）与失败反馈；保留“在项目会话中处理”真实跳转；不新增发布或控制命令，不混同开发服务。
 - **G-6 安全、失败与连续性**：沿用既有认证、CSRF、Origin、授权与审计；不泄露异常原文、密钥、Token、日志凭据；所有接口失败、缺失实体、空/加载/错误/重试、禁用与并发操作有确定 UI；工作区隐藏保活，草稿/附件/运行任务/文件/终端/预览/窗口与设置/管理空间连续性保持；明确认证失效仍优先卸载私有页面。
-- **G-7 视觉与工程验收**：production build 实拍自动化/运维矩阵（9 视口、浅/深/系统、主从/单列、容器断点、空/加载/错误/长文本/危险确认/日志/表单校验/缺失实体/320 横向溢出）并逐张对照冻结原型；视觉产物写入本地 `.artifacts/visual/158/`；`pnpm check`、`pnpm build`、三套 E2E、真实业务 E2E（隔离端口 3750/3751 与隔离数据目录）、回退演练、秘密扫描与文档更新完成；完成后保持 `review`，不推送/合并/发布/进入阶段 6。
+- **G-7 视觉与工程验收**：production build 实拍自动化/运维矩阵（9 视口、浅/深/系统、主从/单列、容器断点、空/加载/错误/长文本/危险确认/日志/表单校验/缺失实体/320 横向溢出）并逐张对照冻结原型；视觉产物写入本地 `.artifacts/visual/158/`；`pnpm check`、`pnpm build`、三套 E2E、真实业务 E2E（隔离端口 3750/3751 与隔离数据目录）、回退演练、秘密扫描与文档更新完成；工程完成后先进入 `review`，独立复验通过并经人类确认后收口；不推送/合并/发布/进入阶段 6。
 
 ## 3. 非目标
 
@@ -167,7 +167,7 @@ And `pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`、`pnpm
 | R-15 | MUST | 运维日志：详情预览与独立日志页（`mode=logs`）；读取 `/logs` 真实 text/cursor/truncated；跟随/暂停开关、自动滚底、暂停后回到最新、截断提示、加载/错误/重试；返回详情保留应用与跟随设置；不访问未登记日志或绕过受控读取 |
 | R-16 | MUST | 项目会话入口：沿用既有行为切到服务项目、空草稿写提示并聚焦；离开管理空间返回工作区；不重复创建会话；自动化任务会话打开同一真实会话 |
 | R-17 | MUST | 连续性与安全：工作区隐藏保活/快捷键隔离/认证失效清理保持；管理页不破坏阶段 0–3 设置/对话/资源功能；所有写操作沿用鉴权/CSRF/权限/审计/项目锁；不记录/展示秘密或异常原文；不新增 API/DB/WS/IPC/配置/依赖 |
-| R-18 | MUST | 文档与验收：维护 spec/plan/tasks/feature-inventory/visual-acceptance/acceptance；更新 ROADMAP/STATUS/specs README；实际运行 production build、视觉矩阵与并排对照、真实业务 E2E、三套 E2E、全量 check/build、回退演练、秘密扫描；完成后保持 `review` 等待独立验收 |
+| R-18 | MUST | 文档与验收：维护 spec/plan/tasks/feature-inventory/visual-acceptance/acceptance；更新 ROADMAP/STATUS/specs README；实际运行 production build、视觉矩阵与并排对照、真实业务 E2E、三套 E2E、全量 check/build、回退演练、秘密扫描；工程完成后先进入 `review`，独立复验通过并经人类确认后收口 |
 
 ## 7. 接口与契约变更
 
@@ -232,9 +232,9 @@ And `pnpm check`、`pnpm build`、`pnpm test:e2e`、`pnpm test:e2e:auth`、`pnpm
 
 ## 14. 完成定义
 
-- [ ] A1–A9 验收场景通过（自动化 + 实际视觉查看 + 前序回归）；
-- [ ] 自动化/运维完整业务、路由/历史/草稿、权限/安全边界与失败路径全部实现并测试；
-- [ ] `pnpm check`、`pnpm build`、三套 E2E、真实业务 E2E 与视觉门禁通过并记录；
-- [ ] 旧弹窗/入口/测试等价迁移与清理完成，契约/文档/ROADMAP/STATUS/specs README 已更新；
-- [ ] 成功/失败/状态提示遵循统一消息反馈与文案原则，无新增行内提示条；
-- [ ] 验收材料、回退演练、未验证项记录完整；保持 `review` 等待独立验收；未推送/合并 `main`/发布/进入阶段 6。
+- [x] A1–A9 验收场景通过（自动化 + 实际视觉查看 + 前序回归）；
+- [x] 自动化/运维完整业务、路由/历史/草稿、权限/安全边界与失败路径全部实现并测试；
+- [x] `pnpm check`、`pnpm build`、三套 E2E、真实业务 E2E 与视觉门禁通过并记录；
+- [x] 旧弹窗/入口/测试等价迁移与清理完成，契约/文档/ROADMAP/STATUS/specs README 已更新；
+- [x] 成功/失败/状态提示遵循统一消息反馈与文案原则，无新增行内提示条；
+- [x] 验收材料、回退演练、未验证项记录完整；第三轮独立复验通过，人类负责人已确认收口；未推送/合并 `main`/发布/进入阶段 6。

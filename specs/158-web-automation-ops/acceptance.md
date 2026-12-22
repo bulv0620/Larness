@@ -1,6 +1,6 @@
 # 158 验收记录 · Web 重构阶段 5（自动化与运维）
 
-> 状态：**`review`**（工程实现、自检与全量门禁完成，等待独立审查整体验收；不自行正式收口）。
+> 状态：**`done`**。2026-12-22 人类负责人确认阶段 5 收口，见[最终验收](#9-最终验收)。§2–§8 保留各轮当时的结果（`review` 等状态为历史记录）。
 > 分支：`task/158-web-automation-ops`；基线：`e805f28a`（阶段 3 收口）；实现提交：AOP-1 `29e8facd`、AOP-2 `42c22e21`、AOP-3 `7cd429ad`、AOP-4 `3041de3d`、AOP-5 `066b6d98`、AOP-6 `70609d68`、AOP-7 `2ae02d26`、AOP-8（本记录所在提交）。
 > 日期：2026-12-22；环境：macOS arm64，Node v24.22.2，pnpm 10.34.9，Playwright 1.65.0（Chromium headless），locale zh-CN / Asia/Shanghai，视觉 DPR 1、reduced-motion。
 > 并行说明：阶段 4（`task/157-web-resources`）在另一 worktree；本切片未修改其资源布局、窗口、Tab 与资源业务模块。E2E/视觉/夹具使用独立端口 3750/3751 与 `mkdtemp` 隔离临时数据目录。
@@ -14,7 +14,7 @@
 - AOP-5：`done`（2026-12-22，旧弹窗/无引用 `AdminDialogShell` 清理、旧 mock 清理、`visual-stage2` 旧兼容状态退场、工作区跨自动化/运维连续性与图标轨/抽屉/设置管理组入口回归；相关 71 项通过）。
 - AOP-6：`done`（2026-12-22，合成 PM2/部署/日志夹具注入；`jobs.spec.ts` 3 项、`service-ops.spec.ts` 3 项、`conversation-workspace.spec.ts` 2 项在端口 3750/3751 通过；更新移动运维入口）。
 - AOP-7：`done`（2026-12-22，`visual-stage5.mjs` 完整 154 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0；Review 修正日志页 PM2 命令位置与截图覆盖范围；详见 [review.md](review.md)）。
-- AOP-8：`done`（2026-12-22，全量门禁、前序回归、回退演练、范围核查、文档与状态收尾；保持 `review` 等待独立验收）。
+- AOP-8：`done`（2026-12-22，全量门禁、前序回归、回退演练、范围核查、文档与状态收尾；后续经第三轮独立复验通过并收口，见 §9）。
 
 ## 2. 最终门禁（本轮实际运行）
 
@@ -129,3 +129,25 @@
 - 实看本轮截图：`state-auto-invalid-source-create-390x844-light`、`state-auto-invalid-source-short-320x320-light`、`state-auto-invalid-approval-390x844-light`（焦点控件与错误文案均显示在固定操作栏上方，操作栏贴底未遮挡）、`state-auto-create-844x390-light`、`state-auto-create-720x450-light`（横屏/200% 等效无横向溢出与操作可达）。
 - 变更范围：`apps/web/src/features/jobs/{AutomationForm.tsx,AutomationPage.test.tsx}`、`e2e-auth/jobs.spec.ts`、`scripts/visual-stage5.mjs`；文档 `specs/158-web-automation-ops/{spec,visual-acceptance,tasks,acceptance,review}.md`、`specs/ROADMAP.md`、`specs/README.md`、`STATUS.md`。未改 `apps/server/**`、`packages/shared/**`、`docs/contracts/**`、`docs/prototypes/**`、依赖/锁文件、阶段 4 资源模块。
 - 未验证项延续 Q13（真实 iOS Safari/Android Chrome、真实软键盘/IME/系统返回、非零安全区、读屏等留发布前补验）；视觉 200% 为 `720×450` CSS 视口等效布局验证，非真实浏览器缩放控件验收。
+
+## 9. 最终验收
+
+2026-12-22，第三轮独立验收复验通过，人类负责人确认阶段 5 正式收口。自动化与运维已迁入管理空间正式页面（列表/详情/运行历史/草稿表单/部署历史/日志页/人工控制确认，旧 `JobsDialog`/`ServiceOpsDialog` 退场），AOP-1～AOP-8 全部 `done`。
+
+### 复验范围与结果
+
+独立复验候选 `ed89e302`（功能纠偏提交 `5a1fc988`，本收口提交仅更新文档），使用隔离真实 Server、虚拟认证器、临时数据目录与 production web build。本地独立报告与证据在 `.artifacts/reports/158/review3/`（Git 忽略，不提交）。
+
+| 范围 | 结果 |
+|---|---|
+| 第二轮问题复核 | P1-01：390×844/320×568/320×320 短视口脚本源码、390×844 编辑态脚本源码、Agent 提示词、完全自主确认错误均聚焦目标控件并滚动到固定操作栏上沿以上，`aria-invalid=true`，无横向溢出；P3-01：390/899 `fixed`，900/1024/1131/1132/1280 `static`，提交按钮 44px 且滚动到底可点击；P3-02：视觉矩阵 166 状态，含横屏/短视口/200% 等效与 6 个聚焦状态 |
+| 业务与连续性 | 独立真实浏览器手工 16/16 通过（含中段时区字段对照、桌面 1440 焦点对照），`pageErrors=0`，URL/localStorage/DOM 无秘密；`AutomationPage.test` 31/31；Mock E2E 28/28；阶段 5 相关 Auth/Prod E2E 各 13/13（`jobs`/`service-ops`/`conversation-workspace`/`settings-navigation`） |
+| 工程与回退 | `pnpm check` 最终退出 0（Web 141/962、Agent 8/80+1 跳过、Server 229/1383+15 跳过）；`pnpm build` 退出 0。复验中一次 Server `m2-poc` 既有 watcher 用例并行下超时，单跑 4/4 通过，最终整仓复跑通过。回退演练与范围核查沿用 §5：AOP-1～AOP-7 逆序 revert 精确回到 `e805f28a`，未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块 |
+| 视觉与证据 | `visual-stage5.mjs` 166/166 双哈希稳定、0 几何失败、对比度 79/79、12/12 冻结原型并排、秘密扫描 3 文本 + 166 PNG 0 命中；`--scan-only` 0 命中；实看 6 个聚焦、6 个额外视口与 1024 桌面状态及独立手工截图。完整 Auth/Prod 71/71 来自 §2（AOP-8）记录，本轮未重复运行全量 |
+
+### 非阻塞观察与发布前补验
+
+- 既有测试时序偶发（非本次修复引入）：`m2-poc.test.ts` native watcher 负载下超时、`conversation-workspace.spec.ts` 8s 合成 Provider 停止竞态超时；单跑与合并复跑均通过，后续按需加固。
+- 移动端聚焦脚本源码错误时，紧随错误下方的脚本权限提示行在固定操作栏上方仅部分可见，继续下滑可完整阅读；目标控件与错误文案完整可见，作为可选视觉润色保留。
+- 发布前补验沿用 Q13：真实 iOS Safari / Android Chrome、真实软键盘与输入法、系统返回手势、非零安全区设备、读屏与真实 200% 浏览器缩放；视觉 200% 为 720×450 等效 CSS 视口验证。Q-121（活跃 Passkey 超过 64 项的既有认证实现边界）保留跟踪。
+- 本次收口仅更新文档，未改代码/契约/依赖/冻结原型/阶段 4 模块；未推送、合并 `main`、发布、改版本或进入阶段 6。

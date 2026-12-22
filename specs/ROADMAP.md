@@ -1574,11 +1574,11 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | CONV-R13 | 第五轮独立验收纠偏：P1 全入口发送/重试目标校验与 P2 附件托盘重试、审批/问答到期边界、既有终端迟到输入权焦点保护与回归 | CONV-7 | `done` |
 | CONV-R14 | 第五轮纠偏验收记录、Review J 与状态同步（保持 review） | CONV-R13 | `done` |
 
-## 158 Web 重构阶段 5 · 自动化与运维（review 待独立验收）
+## 158 Web 重构阶段 5 · 自动化与运维（done）
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](158-web-automation-ops/spec.md) · [计划](158-web-automation-ops/plan.md) · [任务卡](158-web-automation-ops/tasks.md) · [功能审计](158-web-automation-ops/feature-inventory.md) · [视觉验收](158-web-automation-ops/visual-acceptance.md) · [验收](158-web-automation-ops/acceptance.md)
 
-2026-12-22 人类负责人正式授权与阶段 4 并行启动并独立完成阶段 5：审计现有功能、建立规格/计划/任务/验收、自审规格后连续实施、测试先行、逐任务提交，全部完成后保持 `review` 等待独立验收；不推送、不合并 `main`、不发布、不进入阶段 6。阶段 4 在独立 worktree 开发，本切片不修改其资源布局、窗口、Tab 与资源业务模块；E2E/视觉使用隔离端口 3750/3751 与临时数据目录。
+2026-12-22 人类负责人正式授权与阶段 4 并行启动并独立完成阶段 5，随后经第三轮独立复验通过并获人类负责人确认收口。自动化与运维已迁入管理空间（列表/详情/运行历史/草稿表单/部署历史/日志页/人工控制确认，旧 `JobsDialog`/`ServiceOpsDialog` 退场）；AOP-1～AOP-8 全部 `done`，见[最终验收](158-web-automation-ops/acceptance.md#9-最终验收)。阶段 4 在独立 worktree 开发，本切片未修改其资源布局、窗口、Tab 与资源业务模块；E2E/视觉使用隔离端口 3750/3751 与临时数据目录。
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1591,4 +1591,4 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | AOP-7 | [视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正](158-web-automation-ops/tasks.md#aop-7-视觉验收脚本production-build-矩阵原型对照与-review-自检修正) | AOP-6 | `done` |
 | AOP-8 | [全量门禁、前序回归、回退演练、文档与状态收尾](158-web-automation-ops/tasks.md#aop-8-全量门禁前序回归回退演练文档与状态收尾保持-review) | AOP-7 | `done` |
 
-2026-12-22 工程实施、自检与第二轮独立验收纠偏完成，保持 **`review`** 等待复验：AOP-1～AOP-8 均 `done`；`pnpm check`（Web 141/962、Agent 8/80+1 skip、Server 229/1383+15 skip）、`pnpm build`、Mock E2E 28/28、阶段 5 相关 Auth/Prod E2E 各 13/13、`visual-stage5.mjs` 166 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0（纠偏提交 `5a1fc988`）、回退演练（AOP-1～AOP-7 逆序 revert 精确回到 `e805f28a`）与范围核查完成；第二轮纠偏修复 P1 移动端下半部字段校验聚焦可见性、明确单列桌面操作栏仅视口 <900px 吸附并补横屏/短视口/200% 等效视觉状态；未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块。失败/复跑、Q-121 与未验证项见 [验收记录](158-web-automation-ops/acceptance.md)。
+2026-12-22 阶段 5 经人类负责人确认验收通过。AOP-1～AOP-8、独立验收非阻塞改进与第二轮纠偏（移动端下半部字段校验聚焦可见性、单列桌面操作栏策略、166 状态视觉矩阵）全部完成；第三轮独立复验通过（`pnpm check`、`pnpm build`、Mock E2E 28/28、阶段 5 相关 Auth/Prod E2E 各 13/13、`visual-stage5.mjs` 166 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0、独立真实浏览器 16/16）。未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未推送/合并/发布/改版本/进入阶段 6。证据、失败/复跑、Q-121 与未验证项见 [验收记录](158-web-automation-ops/acceptance.md#9-最终验收)。
