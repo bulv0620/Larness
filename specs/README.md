@@ -152,7 +152,7 @@
 - [154 Web 重构阶段 1：设计系统、公共组件与认证页面](154-web-design-system-auth/spec.md)（done）
 - [155 Web 重构阶段 2：导航体系、管理空间与设置模块](155-web-navigation-settings/spec.md)（done）
 - [156 Web 重构阶段 3：对话工作区](156-web-conversation-workspace/spec.md)（done）
-- [157 Web 重构阶段 4：资源工作区](157-web-resources/spec.md)（active / review）
+- [157 Web 重构阶段 4：资源工作区](157-web-resources/spec.md)（review）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 
@@ -213,6 +213,7 @@ depends_on: [010-foundation]
 
 - Git 保存验收摘要、可复现脚本、测试夹具和精选基线。批量截图、录屏、运行日志及明细报告仅保存在本地，换机器后需重新采集。旧文档中的历史结果不代表当前版本已通过。
 - 认证与控件使用 `node scripts/visual-auth.mjs --review-final` 后再运行 `node scripts/build-geometry-report.mjs`。导航使用 `node scripts/visual-stage2.mjs`。对话工作区使用 `node scripts/visual-stage3.mjs`（完整模式校验不可变版本化清单 `specs/156-web-conversation-workspace/baselines/stage3-expected-states.v2.json`（152 状态；旧 v1 保留只读）与 `baselines/stage2-155/` 哈希；`--only`/`--skip-composite` 仅写独立 `.artifacts/visual/156-partial/` 并标记 `partial-*`）。产物分别位于 `.artifacts/visual/154/`、`.artifacts/visual/155/` 和 `.artifacts/visual/156/`。
+- 资源工作区使用 `node scripts/visual-stage4.mjs`（production build + 隔离真实 `e2e-server`/临时夹具；完整模式校验 `specs/157-web-resources/baselines/stage4-expected-states.json`（77 状态）、`baselines/stage4/` 精选基线哈希与阶段 2 历史基线；`--only`/`--skip-composite` 仅写独立 `.artifacts/visual/157-partial/` 并标记 `partial-*`）；产物位于 `.artifacts/visual/157/`。
 - `--compare-baseline` 默认读取仓库中的 DS-1 原始基线。只有显式使用 `--capture-baseline --round NAME` 和 `--compare-baseline --against NAME` 才对照指定的本地候选。勿将新采集结果作为原基线覆盖。运行前按切片文档准备环境。像素比较和 PNG 元数据扫描要求 `python3` 可导入 Pillow。阶段 2 未迁移区域用 `node scripts/visual-auth.mjs --stage2-regression` 验证。
 - `pnpm check:artifacts` 检查 Git 索引中的产物和已暂存的基线改动，已接入 `pnpm check`。暂存后再检查，不要强制添加忽略项。新基线放入切片的 `baselines/` 并说明用途，旧切片已登记的历史证据保留原位。
 

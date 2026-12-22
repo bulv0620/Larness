@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **157 Web 重构阶段 4：资源工作区**（分支 `task/157-web-resources`，基线 `e805f28a`）：2026-12-22 正式授权启动，RES-1 文档、RES-2 资源工作区外壳/响应式分栏/移动端全屏、RES-3 文件/传输面板、RES-4 Git 工作区、RES-5 终端工作区与 RES-6 服务/预览工作区已提交；按 [spec](specs/157-web-resources/spec.md) · [plan](specs/157-web-resources/plan.md) · [tasks](specs/157-web-resources/tasks.md) 连续实施，测试使用隔离端口 3740/3741 与临时数据目录，不修改并行阶段 5 模块；完成后保持 `review` 等待独立验收。
+- **157 Web 重构阶段 4：资源工作区（review 待独立验收）**（分支 `task/157-web-resources`，基线 `e805f28a`）：2026-12-22 完成 RES-1～RES-7（文档/审计、资源工作区外壳、文件与传输、Git、终端、服务与预览、旧入口清理与真实 E2E）及 RES-8 视觉全矩阵、前序回归、门禁、回退演练与验收材料；RES-8 保持 `review`，按 [spec](specs/157-web-resources/spec.md) · [plan](specs/157-web-resources/plan.md) · [tasks](specs/157-web-resources/tasks.md) · [acceptance](specs/157-web-resources/acceptance.md) 等待独立验收与人类确认，不自行收口、不推送/合并/发布/进入阶段 6，不触碰并行阶段 5 模块。
 
 ## 已就绪
 

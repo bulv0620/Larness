@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "kind": "stage4-curated-baselines",
+  "samples": 22,
+  "source": "Stage 4 (157) production-build visual archive .artifacts/visual/157/screens; selected curated subset covering layouts, files/conflict, Git, terminal, services, preview, mobile and stage 1-3 regression states",
+  "sourceManifestCommit": "1109ba203b79fedc7caa85f0dc13811d7da63ddf",
+  "sourceWorktree": "RES-7/RES-8 acceptance working tree (uncommitted at capture)",
+  "sourceManifestSha256": "05364a54777f16fcbfbe8f3f724ebc23848f9cec9866f021b65c4abe5d7008c1",
+  "capturedAt": "2026-12-22T09:56:18.353Z",
+  "expectedStatesManifest": "specs/157-web-resources/baselines/stage4-expected-states.json",
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "v24.22.2",
+    "pnpm": "10.34.9",
+    "playwright": "Version 1.65.0",
+    "chromium": "Playwright bundled Chromium",
+    "locale": "zh-CN",
+    "timezone": "Asia/Shanghai",
+    "deviceScaleFactor": 1,
+    "reducedMotion": "reduce",
+    "fixedTime": "2026-12-22T10:00:00.000Z"
+  },
+  "reproduce": "See README.md; run node scripts/visual-stage4.mjs on an isolated checkout/ports with a temporary fixture, then copy the selected states into this directory. Never auto-overwrite committed baselines.",
+  "updatePolicy": "Do not overwrite unless an intentional visual change is approved; record new commit/worktree/environment and regenerate hashes/README as a new versioned baseline update.",
+  "files": [
+    {
+      "id": "layout-1440x900-light",
+      "file": "layout-1440x900-light.png",
+      "sha256": "88447e5f1e9b789e09d0034a1f09a6fd0be3a10f3cdfaa52b98464d672ef0e63",
+      "bytes": 83806
+    },
+    {
+      "id": "layout-1440x900-dark",
+      "file": "layout-1440x900-dark.png",
+      "sha256": "2ad32f71f31ea4f0bec0ef57936e4c2d235970193c48141c0f42d434dcf230b3",
+      "bytes": 87561
+    },
+    {
+      "id": "layout-1024x768-light",
+      "file": "layout-1024x768-light.png",
+      "sha256": "be9f3da5401e99c029ae82b9fd1edbf9a6dc7f63d54677886d570596330645ca",
+      "bytes": 56445
+    },
+    {
+      "id": "layout-768x1024-light",
+      "file": "layout-768x1024-light.png",
+      "sha256": "f6b0f3b41a2a6163e42b52f50a1aedfbcf60e64f08d468a4490123d6aee46206",
+      "bytes": 53247
+    },
+    {
+      "id": "layout-fullwidth-1440x900-dark",
+      "file": "layout-fullwidth-1440x900-dark.png",
+      "sha256": "353c570ca0e1aa69179e0b1c6ec3931c9201f355ed7f706dc7d93754b9c947b9",
+      "bytes": 60878
+    },
+    {
+      "id": "files-editor-1440x900-light",
+      "file": "files-editor-1440x900-light.png",
+      "sha256": "af46267bdea9efd7fcd872448a49f62b6bc11c85c11985000d4d76a267291034",
+      "bytes": 91849
+    },
+    {
+      "id": "conflict-1440x900-light",
+      "file": "conflict-1440x900-light.png",
+      "sha256": "e3f3fc0eea8f2d58df2ccef3bd88908eaa8997e1b903d5bd67222d3a74f0f4ba",
+      "bytes": 112130
+    },
+    {
+      "id": "git-diff-1440x900-light",
+      "file": "git-diff-1440x900-light.png",
+      "sha256": "4e341fe80e0ac80f187a84f1d69ca863031c8d380465ebf0d53ccfda4b493fde",
+      "bytes": 107174
+    },
+    {
+      "id": "git-history-1440x900-dark",
+      "file": "git-history-1440x900-dark.png",
+      "sha256": "9b6ff204d8e0270796a56e17c1029be730b6b73687b63e8c9ab24c9d02f13da5",
+      "bytes": 96394
+    },
+    {
+      "id": "terminal-running-1440x900-dark",
+      "file": "terminal-running-1440x900-dark.png",
+      "sha256": "58c7f1660ce58369aac976d4a1d95ee74bd49b32b7658d5787b1a09b5438b0fa",
+      "bytes": 80390
+    },
+    {
+      "id": "services-list-1440x900-light",
+      "file": "services-list-1440x900-light.png",
+      "sha256": "e2d67efe67a873859613b9e1fcd0c46a8f2fc5bfd34b0ec1d5ee31fa217464de",
+      "bytes": 86463
+    },
+    {
+      "id": "preview-live-1440x900-light",
+      "file": "preview-live-1440x900-light.png",
+      "sha256": "bf3b0cf405dbfcfaa33155ae82de7c81aa16517a0f3fbd63a592e13442d46a4a",
+      "bytes": 88029
+    },
+    {
+      "id": "preview-error-1440x900-light",
+      "file": "preview-error-1440x900-light.png",
+      "sha256": "bcbbaec83d770e9661e05c9f67e843b3f8111ed6bffaf9fc8c4f3336c682d0f1",
+      "bytes": 81939
+    },
+    {
+      "id": "layout-390x844-light",
+      "file": "layout-390x844-light.png",
+      "sha256": "8b5fbdf9185bf19374cae03112fa5684d24ec809c251b5c9e2f931cb8c3304c0",
+      "bytes": 26794
+    },
+    {
+      "id": "layout-390x844-dark",
+      "file": "layout-390x844-dark.png",
+      "sha256": "3f4772bdbbe681c01e465796e7630d5d4ea24cd526bcb357f58e42a5d63444ef",
+      "bytes": 28107
+    },
+    {
+      "id": "mobile-git-changes-390x844-light",
+      "file": "mobile-git-changes-390x844-light.png",
+      "sha256": "e4afe53f6377bf984a1e30b13cd24c902bec6933e0fff92bdf4a0c5f5b021c58",
+      "bytes": 37378
+    },
+    {
+      "id": "mobile-terminal-390x844-dark",
+      "file": "mobile-terminal-390x844-dark.png",
+      "sha256": "bea978f734bdd12dc9f839b4a6d8b84dfec28b6a7d8fae3825a298c16f472e7d",
+      "bytes": 27259
+    },
+    {
+      "id": "mobile-services-390x844-dark",
+      "file": "mobile-services-390x844-dark.png",
+      "sha256": "ce2b20688de00a4a32a76505f0259f60c04f0e2a80ea33211d062f8fc5937f46",
+      "bytes": 32887
+    },
+    {
+      "id": "mobile-open-views-390x844-light",
+      "file": "mobile-open-views-390x844-light.png",
+      "sha256": "6e8f5c5e6296ae4da4b42111303bdf96421efadbb7fda3381fa556e316047585",
+      "bytes": 35710
+    },
+    {
+      "id": "mobile-safe-area-390x844-light",
+      "file": "mobile-safe-area-390x844-light.png",
+      "sha256": "f48f58d1f8e1a16bab69041cd667311a4e404b37fc9274956169fe6aace83eaf",
+      "bytes": 27229
+    },
+    {
+      "id": "reg-new-chat-1440x900-light",
+      "file": "reg-new-chat-1440x900-light.png",
+      "sha256": "4278d1b1b893c77b3e158e9069e691b3ff8ed2c4101b23bfd5cfa78e8a4731ad",
+      "bytes": 62942
+    },
+    {
+      "id": "reg-mobile-settings-390x844-light",
+      "file": "reg-mobile-settings-390x844-light.png",
+      "sha256": "1e88b8281aa3c0e8145ffad8872bf362f3f5569ffd9afe97d40dbe95e200accc",
+      "bytes": 37991
+    }
+  ]
+}

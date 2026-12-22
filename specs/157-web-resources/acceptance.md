@@ -1,43 +1,100 @@
 # 阶段 4 验收记录 · Web 重构阶段 4（资源工作区）
 
-> 状态：**进行中 / 目标保持 `review`**。2026-12-22 正式授权启动，执行者内部审查后连续实施；全部任务、验证与文档完成后保持 `review` 等待独立验收，不推送/合并/发布/进入阶段 6。
+> 状态：**`review`**。工程实现、内部审查、完整视觉矩阵、全量门禁与回退演练已完成；保持 `review` 等待独立验收与人类确认，不自行正式收口，不推送/合并/发布/改版本/进入阶段 5 或 6。
 > 分支 `task/157-web-resources`，基线 `e805f28a`（阶段 3 收口）。测试/视觉统一使用隔离端口 3740/3741 与临时数据目录，避开阶段 5 并行 worktree 与真实用户数据。
 
 ## 1. 进度
 
-- RES-1：`done`（2026-12-22，功能审计/规格/计划/任务/视觉验收方案建立；文档提交）。
-- RES-2：`done`（2026-12-22，资源工作区外壳/布局偏好/响应式分栏/移动端全屏；新增 4 测试文件 23 项、全量 Web 145 文件 938 项与 typecheck 通过；视觉 Review A 并入 RES-8 实看）。
-- RES-3：`done`（2026-12-22，文件面板/文件树/编辑器/传输子视图与视觉迁移；新增 4 项、文件/传输/FileWindow/Workspace 16 文件 129 项通过；视觉 Review B 并入 RES-8 实看）。
-- RES-4：`done`（2026-12-22，Git 主 Tab/分段/Diff Tabs/响应式与视觉迁移；新增 4 项、Git/Diff/Workspace 9 文件 59 项通过；视觉 Review C 并入 RES-8 实看）。
-- RES-5：`done`（2026-12-22，终端主 Tab/隐藏保活/移动快捷栏与视觉迁移；新增 3 测试文件、终端相关 5 文件 27 项通过；视觉 Review D 并入 RES-8 实看）。
-- RES-6：`done`（2026-12-22，服务与预览工作区/真实进程与隔离预览迁移；首次可见才签票、隐藏不重复签票/不泄露票据/不回显底层错误；新增/更新 5 测试文件、相关 7 文件 28 项通过；视觉 Review E 并入 RES-8 实看）。
+- RES-1：`done`（2026-12-22，功能审计/规格/计划/任务/视觉验收方案建立；文档提交 `6f2d7ba4`）。
+- RES-2：`done`（2026-12-22，资源工作区外壳/布局偏好/响应式分栏/移动端全屏；`56ded6bf`；视觉 Review A 并入 RES-8 实看）。
+- RES-3：`done`（2026-12-22，文件面板/文件树/编辑器/传输子视图与视觉迁移；`3a526368`；Review B 并入 RES-8）。
+- RES-4：`done`（2026-12-22，Git 主 Tab/分段/Diff Tabs/响应式与视觉迁移；`f6587bbf`；Review C 并入 RES-8）。
+- RES-5：`done`（2026-12-22，终端主 Tab/隐藏保活/移动快捷栏与视觉迁移；`da60db8f`；Review D 并入 RES-8）。
+- RES-6：`done`（2026-12-22，服务与预览工作区/真实进程与隔离预览迁移；`1109ba20`；Review E 并入 RES-8）。
+- RES-7：`done`（2026-12-22，旧入口清理、选择器等价迁移、`e2e-auth/phase4-resources.spec.ts` 与三套 E2E 更新；Review F 记录并入本文件与 `tasks.md`/`feature-inventory.md`）。
+- RES-8：`review`（2026-12-22，视觉矩阵/gate/清单/精选基线、前序回归、全量门禁、秘密扫描、回退演练与验收材料完成；等待独立验收，不标 `done`）。
 
 ## 2. 环境与验证基线
 
-- 待最终门禁填写：日期、Node/pnpm/Playwright、隔离端口（Mock web 3740；真实 Server/预览 3741/3740 或按脚本记录）、临时数据目录、命令与退出码/用例数/偶发记录。运行命令前临时目录确认不落在真实用户数据目录。
+- 日期：2026-12-22；本机 macOS arm64，Node v24.22.2，pnpm 10.34.9，Playwright 1.65.0（bundled Chromium；视觉固定 locale zh-CN / timezone Asia/Shanghai / DPR 1 / reduced-motion / 固定客户端时间 `2026-12-22T10:00:00.000Z`）。
+- 隔离与数据安全：Mock E2E web 端口 3740；Auth/Prod E2E server 端口 3741、preview 3740；视觉脚本 server 3741 / preview 3740；`e2e-server.ts` 与视觉夹具分别创建临时数据目录/临时项目仓库，不写入真实用户数据目录；不运行同端口并发套件。
+- 最终门禁（候选工作树，最新代码与文档）：
+  - `pnpm check`：退出码 0（`check:artifacts`、`check-artifacts.test`、`biome ci .`、typecheck 与全量测试通过；Web 151 文件/959 项、Agent 8 文件/80 项+1 跳过、Server 229 文件/1383 项+15 跳过）
+  - `pnpm build`：退出码 0（`pnpm typecheck` + server 四入口 + web production build；保留既有 >500KB chunk 体积提示）
+  - `pnpm test:e2e`（Mock Chromium，`LARNESS_E2E_WEB_PORT=3740`）：27/27 通过（16.3s）
+  - `pnpm test:e2e:auth`（真实 Server + Vite dev，`LARNESS_E2E_PORT=3741 LARNESS_E2E_PREVIEW_PORT=3740`）：71/71 通过（11.8m；最终干净全量）
+  - `pnpm test:e2e:prod`（真实 Server + production build，同隔离端口）：71/71 通过（6.3m；首次全量 70/71 为 S3 停止竞态，修复 `timelineStore` 提交中停止意图后最终全量通过）
+  - `node scripts/visual-stage4.mjs`（production build，完整模式）：`FULL conclusion=passed`：77/77 状态稳定（两次 SHA-256 一致）、0 状态失败/0 expectedErrors、71/71 对比度检查、冻结原型 9/9、阶段 4 精选 22 基线 + 历史阶段 2 基线哈希完整（regression passed）、秘密扫描 4 文本 + 86 PNG 元数据 0 命中
+  - `node --test scripts/visual-stage4-gate.test.mjs`：9/9 通过（状态集合缺失/重复/非法/多余、预期 manifest、基线缺失/哈希变化、partial 不得冒充完整通过、对比度、触控、预览隔离等 gate 负例）。
+  - `node scripts/visual-stage4.mjs --scan-only`：`text=4 png=86 hits=0`（通过）
+  - `pnpm check:artifacts`、`git diff --check`：均通过（暂存后复核无生成产物/秘密/历史基线改动；`git diff --check` 无输出）
+- 偶发与复跑记录：
+  - Auth 全量首跑因 RES-7 收尾阶段已发现的夹具/真实时序问题失败：`files.spec.ts` 文件树新增 scope 行后原空白点击坐标落在行/分隔条命中带（改为顶部空白 padding x=12,y=4 并验证 sticky 工具栏 y 不跳变）；`conversation.spec.ts` 视口缩窄后立即取 boundingBox 的既有布局竞态（改为 `expect.poll` 保留视口边界断言）；`phase3-corrective.spec.ts` S3 停止竞态（提交中 `turn.id` 尚未返回；最终改为在 `timelineStore` 记录 pending 停止意图并在 `createTurn` 返回后立即取消，Composer 停止按钮恢复可点，见 Review F 修正；首次回退禁用按钮的方案已废弃）；以及终段 `terminals`/`web-search` 的 `registerPasskey` 超时（根因：全量套件累计 Passkey 超过 Chromium `excludeCredentials` 64 条上限，`phase4-resources.spec.ts` 新增测试在 `afterEach` 只回收本测试新建 Passkey，不改产品/服务端；单文件与串行复跑均通过）。最终干净全量结果见上。
+  - 首轮 Mock E2E 的 `conversation-theme.spec.ts` 停止按钮点击被禁用拦截，已随 Composer 停止逻辑修复并通过；后续隔离端口全量通过。
+  - 既有阶段 3 记录的 `files.spec.ts` 目录滚动/右键偶然时序与 `m1.spec.ts` 流式到达偶发不在本切片新增，必要时单跑核对，未弱化断言；本轮最终全量结果见上。
+  - 最终提交后原样复跑 `pnpm check` 的一次运行在 Web 测试阶段出现 `Tests 958 passed (959)` / `Errors 1 error`（无断言失败明细，疑似既有 happy-dom 测试环境偶发）；未改测试或代码，立即原样复跑退出码 0（Web 151 文件/959 项、Agent 8 文件/80 项+1 跳过、Server 229 文件/1383 项+15 跳过）。
+- 视觉证据（本地，不提交）：`.artifacts/visual/157/` — `manifest.json`（77 状态与双哈希）、`geometry-contrast-report.json`（77/77 stable、0 状态失败、71 项对比度检查 0 失败）、`prototype-comparison.json` + `prototype-side-by-side/`（9/9 冻结原型并排）、`regression.json`（22 个阶段 4 精选基线哈希 + 8 个历史阶段 2 回归样本哈希完整）、`secret-scan.json`（4 文本 + 86 PNG 元数据 0 命中）、`screens/` 77 张。仓库精选基线见 `specs/157-web-resources/baselines/stage4/`（22 PNG + `manifest.json` + `README.md`）；预期状态清单 `baselines/stage4-expected-states.json`（count=77）。
 
-## 3. 验收场景结果
+## 3. 验收场景结果（A1–A8）
 
-- A1–A8：待实现与验证后逐项记录（命令/测试/E2E/视觉证据引用/未验证项）。
+- **A1 桌面分栏、全宽、折叠与比例**：`resourceLayoutStore.test`、`ResourceSplitter.test`、`ResourceWorkspace.test`、`WorkspaceShell.test`、`resourceGit.integration.test` 与 `e2e-auth/phase4-resources.spec.ts`（桌面布局偏好写入独立 `larness.resource-layout.v1`、不写旧键、比例/全宽/折叠/文件树刷新恢复）通过；视觉 `layout-{320x568..1920x1080}-{light,dark}`、`layout-fullwidth-*`、`layout-collapsed-*`、`layout-tree-hidden-*` 双哈希/几何/触控/对比度通过。
+- **A2 窄容器与移动端资源页**：`ResourceWorkspace`/`ResourceResponsive` 相关测试、`phase4-resources.spec.ts` 移动往返/工作区系统返回、`settings-navigation.spec.ts` 移动抽屉/外观返回/overlay 返回通过；视觉覆盖 768×1024（窄面板图标 Tab 不截断）、1024×768、移动 320/375/390/430 浅/深/系统主题、横屏 844×390/700×390、短视口 390×420、安全区 47/34/24/24；实际查看并修正 768 窄面板主 Tab 文案截断（容器查询 ≤620px 图标化）、移动资源页触控热区全部 ≥44px。
+- **A3 文件、草稿与传输**：`FileTreePanel.test`、`ResourceFilesPanel.test`、`FileWindow.interaction.test`、`FileLifecycle.test`、`TransferWindow.test`、`store.test` 与 `e2e-auth/files.spec.ts`（真实字节/冲突比较/关闭确认/本地视图/下载上传拖放粘贴/窄容器/QuickOpen/图标/文件树定位与空白取消）、`phase4-resources.spec.ts` 文件编辑与传输子视图通过；视觉 `files-tree`/`files-editor`/`conflict`/`transfers` 双主题通过；实际查看并修正文件树 scope 标签被工具栏挤压截断为“资…”（独立 sticky scope 行 + 工具栏保持 32px 与毛玻璃、移动树布局）。
+- **A4 Git 工作区**：`ResourceGitPanel.test`、`resourceGit.integration.test`、`GitChangeTree.test`、`GitHistoryPanel/List.test`、`DiffView.test`、`e2e-auth/git.spec.ts` 与 `phase4-resources.spec.ts` Git 可见性/分段通过；视觉 `git-changes/history/diff` 浅深通过；实际查看并修正桌面 Diff 打开时左侧更改列表因 `active=false` 停在“读取 Git 状态…”（桌面并排时列表保持读取/轮询，移动隐藏 Diff 页时暂停），Harness 等待 Git 列表加载后再截图。
+- **A5 终端生命周期与输入控制**：`ResourceTerminalPanel.test`、`TerminalQuickKeys.test`、`LiveTerminalView`/`TerminalLifecycle`/`TerminalEntry`/`Close` 现有测试、`e2e-auth/terminals.spec.ts`（双观察者/独占租约/隐藏恢复/终止失败/终态/重命名）、`phase4-resources.spec.ts` 移动终端快捷栏/隐藏恢复通过；视觉 `terminal-running/ended/unavailable/disconnected` 与 `mobile-terminal` 通过；Review D/F 修正移动 Tab 关闭热区 36→44px、终端 Tab 44px，视觉夹具对终端名做确定性命名并脱敏真实 hostname/用户名。
+- **A6 服务与预览隔离**：`ServiceWindow.test`、`ResourcePreviewPanel.test`/`.isolation.test`、`BrowserView.hidden.test`、`PreviewResultCard.test`、`e2e-auth/phase4-resources.spec.ts`（真实 `process serve/hold` 夹具、停止确认、预览一次性票据/POST bootstrap/独立来源/错误刷新/不重复签票）通过；视觉 `services-list/detail`、`preview-list/live/error`、`mobile-*` 通过；Review E 修正预览错误态地址栏停在“解析预览来源…”→“预览不可用”，移动服务刷新/返回/预览按钮 ≥44px；夹具脱敏本机路径/时间，显示地址栏掩码随机预览 origin，iframe sandbox/referrerPolicy/ticket 断言通过且秘密扫描 0 命中。
+- **A7 跨作用域、连续性、权限与失败边界**：`phase4-resources.spec.ts` 跨项目隔离/切换设置保持草稿/已打开视图；`default-workspace.spec.ts`、`conversation-workspace.spec.ts`、`settings-navigation.spec.ts`、`m1.spec.ts`、`phase3-corrective.spec.ts` 覆盖设置隐藏、认证失效清理、草稿/终端/预览连续性；`ResourceWorkspace`/`resourceLayoutStore` 覆盖损坏偏好回落、失效目标回落、非仓库隐藏 Git、隐藏面板 inert/aria-hidden；认证流程与全流程秘密扫描（页面文本/localStorage/URL 无 `sk-e2e`）通过；视觉秘密扫描 0 命中，未改服务端授权/契约/预览隔离策略。
+- **A8 视觉、回归、构建与门禁**：完整 `node scripts/visual-stage4.mjs` 77 状态双哈希稳定、0 几何/触控/对比度失败、9/9 冻结原型并排、22 精选基线 + 8 历史基线哈希完整、秘密扫描 0；`pnpm check`、`pnpm build`、Mock/Auth/Prod 三套 E2E 通过并记录；回退演练通过；无服务端/协议契约/依赖/冻结原型/历史基线改动；未 push/merge/release/改版本/进入阶段 5–6（详见 §2、§6）。
 
 ## 4. 视觉 Review 与接受差异
 
-- 待 Review A–G 完成后记录关键截图路径、发现与修正、原型并排、接受差异（如阶段 3 侧栏默认宽度保持 272 而非原型自动折叠；compact/narrow 阈值；现有真实服务能力 vs 原型模拟启动等）。
+### 4.1 Review A–G 发现与修正（实际逐张查看）
+
+- **Review A（外壳/分栏/移动）**：居中新草稿默认隐藏工作空间、打开任意资源后显示（`centeredWorkspaceOpen` 内存状态）；Composer 在居中/停靠间保持同一 DOM 稳定（`ws321-newchat-head` display:contents 等）；模型弹出菜单不被 dock 裁切（`.ws321-dock-inner overflow:visible`）；叠加浮层返回解析 React Router 包装的 `usr` state（`useOverlayHistory`）；768×1024 窄面板主 Tab 文案被截断/返回按钮挤压 → `.res321-desktop` 容器查询 ≤620px 图标化 Tab 并收紧 header 间距，视觉 gate 增加 header 溢出几何断言。
+- **Review B（文件/冲突/传输）**：文件树 scope 文案在 240px 树下被 6 个工具挤压为“资…” → 移入独立 `.res321-tree-head` sticky 行（含 scope 行 + 32px 工具栏），工具栏保持 `role=toolbar`/32px/毛玻璃并保持滚动时 y 不跳变；移动文件树 scope + 工具行对齐；文件树空白点击 E2E 坐标迁移到顶部 padding（避开分隔条 4px 命中带）；冲突 banner/传输子视图实看通过。
+- **Review C（Git）**：桌面 Diff 并排时左侧更改列表停在“读取 Git 状态…” → `ResourceGitPanel` 桌面保持更改/历史活动分段读取（移动 Diff 隐藏列表时仍暂停）；单测同步断言；历史 ref/merge 标记与 Diff 着色实看通过。
+- **Review D（终端）**：终端深色面板/状态/断线与移动快捷栏实看；移动终端 Tab 关闭热区 36→44px、Tab 高度 44px；视觉夹具为各终端设置确定性标题，并脱敏真实提示符用户名/主机名；剩余深色对比度检查通过。
+- **Review E（服务/预览）**：预览 resolve 失败后地址栏仍显示“解析预览来源…” → 错误态显示“预览不可用”（保留“无法访问”+刷新，不泄露底层错误）；移动服务刷新/返回/预览按钮由 32/28px 提升至 44px；服务详情真实本机命令路径/启动时间、侧栏真实主机名在视觉证据中脱敏；预览实时 iframe 与随机 origin 地址栏掩码稳定双哈希。
+- **Review F（真实业务 E2E/清理）**：删除旧 `ProjectResourceSidebar`/`WindowLayer`/`WindowFrame`/`WindowContent`/`useWindowTitle`/`ResourceDock` 及无引用测试，新增 `resourceGit.integration.test`；Composer 提交释放 token 修复；真实 E2E 选择器等价迁移；`phase4-resources.spec.ts` 真实进程/预览/移动/跨项目闭环；Auth/Prod 全量失败根因逐一修复：文件树 sticky 行导致 E2E 空白点击/滚动几何变化、视口 resize 布局竞态（poll 保留断言）、Composer 停止竞态（`timelineStore` 保存 pending 停止意图并在 `createTurn` 返回后立即 `cancelTurn`，新增 `SendLifecycle` 单测；停止按钮保持可点）、全量 Passkey 超过 Chromium 64 条 `excludeCredentials` 上限（`phase4-resources` afterEach 仅回收新增测试 Passkey）。
+- **Review G（完整矩阵/工具/门禁）**：视觉脚本稳定采集双哈希（允许最多 3 次重试吸收首帧布局/纹理落定，仍要求连续两次一致；默认串行捕获状态并使用 `--deterministic-mode`、`--run-all-compositor-stages-before-draw`、`--disable-partial-raster`、`--force-color-profile=srgb`、`--disable-lcd-text`、`--disable-gpu` 等参数固定 Chromium 的矢量图标/文本抗锯齿与合成时序，压力复跑单状态哈希稳定）；冲突状态串行移出并发阶段并在每次捕获后恢复被修改的 fixture 文件，防止污染 Git 列表截图；移动截图使用固定 Android Chrome UA，避免 macOS+touch 被 Monaco 误判为 iPad 显示键盘覆盖按钮；Git 列表/DOM 等待与随机 origin/本机路径/主机名/时间脱敏；触控几何断言扩展为所有可见 button/tab/link ≥44px；新增 header 溢出断言。
+
+### 4.2 冻结原型并排与接受差异
+
+- 并排图：`.artifacts/visual/157/prototype-side-by-side/` 9 组（collab 1024/1280/1440 浅深/1920 深，mobile files 390 浅深，mobile services 390 浅深），左侧为未修改的 `docs/prototypes/ui-redesign/v3.2.1/` 截图，右侧为 production build；全部实际打开对照，布局层级、主 Tab、圆角面板、分栏边界、文件树/编辑器、Git 分栏、深色终端、移动顶栏/底栏/安全区/服务列表与原型一致。
+- 接受差异：侧栏保持阶段 3 的 272/64 语义（不采用原型自动收起）；compact/narrow 阈值按实测主面板宽度（759↔760、959↔960）；原型示例含模拟服务/假重启/演示文件，本实现使用真实隔离夹具（文件树仅含合成文件、真实 PTY/进程 PID 与临时端口会随运行变化，但同次双捕获稳定）；移动标题/会话名使用验收夹具标题；预览 iframe 内容为隔离 fixture 页面；视觉证据中的 hostname/路径/时间/终端标题做确定性脱敏，不改变生产行为。
 
 ## 5. 功能与连续性回归
 
-- 待记录阶段 1/2/3 代表回归、旧浮窗测试等价替换、阶段 0 连续性、设置隐藏、认证失效、秘密扫描。
+- 阶段 1–3 代表视觉回归：`reg-login`、`reg-appearance`、`reg-models`、`reg-new-chat`、`reg-mobile-settings` 五状态通过；历史阶段 2 回归基线（`specs/156-web-conversation-workspace/baselines/stage2-155/` 8 样本）哈希完整未改；本次只新增阶段 4 自有的 22 张精选基线，不覆盖任何历史基线。
+- 阶段 0–3 单元与 E2E 回归：全仓 `pnpm check` 1383 项通过（另 15 跳过）；Mock 27/27；Auth/Prod 全量 71 项通过（见 §2）。旧浮窗/Dock/旧三栏测试按 `feature-inventory.md` §3/§5 等价替换为资源工作区 Shell/主 Tab/常驻隐藏/Vite+真实 Server E2E，保留业务/安全/失败/生命周期断言。
+- 范围核查：`apps/server`、`packages/shared`、依赖/lockfile、`docs/prototypes/ui-redesign/v3.2.1/`、历史基线 `specs/156-web-conversation-workspace/baselines/` 零改动；`docs/contracts/resource-views.md` 仅更新现行展示规则文档，无 REST/WS/IPC/DB/配置契约变更；阶段 5 模块（`features/jobs`、`features/serviceOps`、`JobsDialog`、`ServiceOpsDialog` 等）未改；秘密扫描（视觉证据 + E2E 页面文本/localStorage/URL）0 命中。
 
 ## 6. 回退演练
 
-- 待最终在隔离 worktree 逆序 revert 阶段 4 提交至基线 `e805f28a`，记录每步树一致/无未跟踪/服务端与历史基线零差异/偏好与资源不被清理。
+在隔离临时 worktree（仓库外临时目录，不改主工作树）从 RES-8 提交开始，使用 `git revert --no-commit` 逆序演练：
+
+- RES-8 → RES-7 `6f571a10`：`git write-tree` = `7291c203acdedb28d8887bbd9c4f05c287258eb4`（RES-7 树），无未跟踪/未暂存文件。
+- RES-7 `6f571a10` → RES-6 `1109ba20`：树 `a2e3fc2a346ff55df02b614618e704afd1f46106`。
+- RES-6 `1109ba20` → RES-5 `da60db8f`：树 `f069115323f88714b288311f2c7336177d28ac11`。
+- RES-5 `da60db8f` → RES-4 `f6587bbf`：树 `ca78c02490d8a640b1ee5b73dc725713357927f3`。
+- RES-4 `f6587bbf` → RES-3 `3a526368`：树 `c1759ebee622b4673fa26663aca23b3848a5b99e`。
+- RES-3 `3a526368` → RES-2 `56ded6bf`：树 `54df74bbea3f920dc828e8da9c5995470e82bec0`。
+- RES-2 `56ded6bf` → RES-1 `6f2d7ba4`：树 `820b1721c862849c180e5ffd19e2917619797400`（阶段 4 规格文档树）。
+- RES-1 `6f2d7ba4` → 阶段 3 基线 `e805f28a`：树 `bd011fc0c0f4f54775a56a09182967777b962768`，与 `e805f28a^{tree}` 精确一致，无未跟踪/未暂存文件。
+
+回退后 `apps/server`、`packages/shared`、`docs/prototypes/ui-redesign/v3.2.1/`、历史基线 `specs/156-web-conversation-workspace/baselines/` 与基线零差异；逆序 diff 中没有清理 `larness.nav.v1` / `larness.windows.v2` / `larness.resource-layout.v1` 偏好的操作，不重放写操作、不触碰资源/PTY/服务/真实用户数据；隔离 worktree 已移除，主工作区保持干净。
 
 ## 7. 未验证项（按 Q13/环境边界）
 
-- 真实 iOS Safari/Android Chrome、真实软键盘/输入法候选窗/系统返回手势/非零安全区硬件/读屏/200% 缩放/其他浏览器/平台；真实 Provider 流式长任务与外部网络；正式 PM2 服务与公网预览（阶段 5/发布前）；Chromium 模拟不冒充真机。
+- 真实 iOS Safari / Android Chrome、真机动态视口/dvh、真实软键盘与输入法候选窗、系统返回手势、真实非零安全区硬件、VoiceOver/TalkBack/NVDA 读屏、真实 200% 浏览器缩放、其他浏览器/平台未验证；Chromium 视口/主题/安全区/UA 模拟不冒充真机通过。
+- 真实 Provider 流式长任务与外部网络、真实 PM2 服务与公网预览（阶段 5/发布前）不在本切片验证范围；本切片仅用隔离真实 Server + 合成 Provider/进程/预览夹具。
+- 真实人类独立视觉验收与签字仍在 `review` 阶段等待；`apps/web/dist` 的构建产物体积提示（chunk >500KB）为既有提示，非本次回归。
 
 ## 8. 验收材料路径
 
 - 规格：[spec.md](spec.md) · 计划：[plan.md](plan.md) · 任务：[tasks.md](tasks.md) · 功能审计：[feature-inventory.md](feature-inventory.md) · 视觉方案：[visual-acceptance.md](visual-acceptance.md)
-- 视觉脚本/证据（待 RES-8）：`scripts/visual-stage4.mjs`、`.artifacts/visual/157/`（本地不提交）
-- 真实业务 E2E（待 RES-7）：`e2e-auth/phase4-resources.spec.ts` 及更新后的 `files/git/terminals/...`
+- 视觉脚本：[`scripts/visual-stage4.mjs`](../../scripts/visual-stage4.mjs) · gate：[`scripts/visual-stage4-gate.mjs`](../../scripts/visual-stage4-gate.mjs) · gate 单测：[`scripts/visual-stage4-gate.test.mjs`](../../scripts/visual-stage4-gate.test.mjs)
+- 预期状态清单：[`baselines/stage4-expected-states.json`](baselines/stage4-expected-states.json) · 精选基线：[`baselines/stage4/README.md`](baselines/stage4/README.md) / [`manifest.json`](baselines/stage4/manifest.json)
+- 本地视觉证据（不提交）：`.artifacts/visual/157/`（截图、manifest、几何/对比度、秘密扫描、原型并排、回归报告）；局部运行只写 `.artifacts/visual/157-partial/`。
+- 真实业务 E2E：[`e2e-auth/phase4-resources.spec.ts`](../../e2e-auth/phase4-resources.spec.ts) 及更新后的 `files/git/terminals/default-workspace/settings-navigation/m1/conversation-workspace/phase3-corrective` 等；E2E 夹具：[`scripts/e2e-server.ts`](../../scripts/e2e-server.ts)。
+- 资源视图契约：[`docs/contracts/resource-views.md`](../../docs/contracts/resource-views.md)。
