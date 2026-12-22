@@ -14,7 +14,7 @@
 | AOP-4 | 运维完整页面（列表/详情/部署历史/控制/日志页）与入口切换 | AOP-3 | `done` |
 | AOP-5 | 旧入口/弹窗/测试清理、连续性与权限回归 | AOP-4 | `done` |
 | AOP-6 | 真实业务 E2E、隔离夹具与 E2E 更新 | AOP-5 | `done` |
-| AOP-7 | 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正 | AOP-6 | `todo` |
+| AOP-7 | 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正 | AOP-6 | `done` |
 | AOP-8 | 全量门禁、前序回归、回退演练、文档与状态收尾（保持 review） | AOP-7 | `todo` |
 
 ## 任务卡
@@ -96,7 +96,7 @@
 
 ### AOP-7 视觉验收脚本、production build 矩阵、原型对照与 Review 自检修正
 
-- 状态：`todo`
+- 状态：`done`（2026-12-22）
 - 依赖：AOP-6
 - 目标：新增 `scripts/visual-stage5.mjs`（默认端口 3750/3751、隔离数据目录、production build、双哈希、几何/对比度/秘密扫描、冻结原型并排、前序回归、局部证据隔离、`--skip-build/--only/--list/--scan-only`）；采集并实际逐张查看关键截图/并排图，记录 Review 发现并修正；运行视觉完整模式通过。
 - 交付物：`scripts/visual-stage5.mjs`（及必要 helper/测试）、本地 `.artifacts/visual/158/` 证据（不提交）、`specs/158-web-automation-ops/review.md`（或 evidence/review 文档）、必要视觉修正代码/测试。
@@ -104,6 +104,8 @@
 - 失败路径：发现视觉/交互缺陷先记录复现→修正→复跑；门禁失败不得跳过/放宽断言。
 - 回滚：视觉脚本/文档/修正逐提交可回退；不得以新采集覆盖历史基线。
 - 提交边界：`test(web): complete phase 5 automation and ops visual acceptance (AOP-7)`；仅验收脚本/必要修正/Review 记录，不新增产品能力。
+
+**AOP-7 执行记录（2026-12-22）**：新增 `scripts/visual-stage5.mjs`（production web build + 隔离真实 `e2e-server` 夹具/虚拟认证器/固定 `VISUAL_NOW`；默认端口 3750/3751；支持 `--skip-build/--only/--list/--skip-composite/--scan-only`；局部证据隔离 `.artifacts/visual/158-partial/`；无 Pillow 依赖，PNG 元数据用 Node chunk 解析、原型并排用 Playwright 合成；确定性 Chromium 启动参数）。`scripts/e2e-server.ts` 新增视觉夹具任务/运行记录与固定服务数据排序/时间，增加 legacy/broken 服务用于真实告警/异常状态。实拍完整矩阵 154 状态：两次 SHA-256 154/154 稳定、几何失败 0、对比度 79/79、秘密扫描（3 文本 + 154 PNG 元数据）0 命中、12 组冻结原型并排全部生成；局部 `--only state-ops-logs-390x844-light` partial-pass、`--scan-only` 0 命中。Review 实际查看桌面/移动/浅深/320 长文本/表单/确认/日志/空错缺失/并排图，记录并修正：日志页隐藏“本机 PM2 查询命令”折叠条（列表/详情仍保留）；失败运行详情截图滚动到运行详情；夹具时间/顺序与确定性渲染消除偶发 1 级像素差异。详见 [review.md](review.md)。未改服务端产品逻辑/契约/依赖/冻结原型。
 
 ### AOP-8 全量门禁、前序回归、回退演练、文档与状态收尾（保持 review）
 

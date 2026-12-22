@@ -606,6 +606,7 @@ const fakePm2 = {
 };
 
 let opsProjectDir: string | null = null;
+let seededOpsProjectId: string | null = null;
 
 async function seedOpsFixture(runningServer: {
   db: Parameters<typeof createProject>[0]["db"];
@@ -670,8 +671,32 @@ async function seedOpsFixture(runningServer: {
     log: apiLog,
     pid: 4500,
   });
+  fakePm2Apps.set(`larness:${opsProject.id}:legacy`, {
+    ...base,
+    id: 6,
+    status: "online",
+    namespace: "default",
+    name: `larness:${opsProject.id}:legacy`,
+    entry: "/fixture/legacy.mjs",
+    log: apiLog,
+    pid: 4600,
+  });
+  fakePm2Apps.set(`larness:${opsProject.id}:broken`, {
+    ...base,
+    id: 7,
+    status: "errored",
+    name: `larness:${opsProject.id}:broken`,
+    entry: "/fixture/broken.mjs",
+    log: fragileLog,
+    pid: 4700,
+  });
 
-  const now = Date.now();
+  const now =
+    process.env.LARNESS_E2E_VISUAL_FIXTURE === "1" &&
+    Number.isFinite(Number(process.env.LARNESS_VISUAL_NOW))
+      ? Number(process.env.LARNESS_VISUAL_NOW)
+      : Date.now();
+  seededOpsProjectId = opsProject.id;
   const hex = (char: string) => char.repeat(64);
   const targetId = `tgt_${randomUUID()}`;
   const buildId = `bld_${randomUUID()}`;
@@ -816,6 +841,134 @@ async function seedOpsFixture(runningServer: {
     );
 }
 
+/** Deterministic job/run fixtures used only by the stage-5 visual acceptance harness. */
+function seedVisualJobs(runningServer: {
+  sqlite: { prepare(sql: string): { run(...args: unknown[]): unknown } };
+}): void {
+  if (process.env.LARNESS_E2E_VISUAL_FIXTURE !== "1") return;
+  const rawNow = Number(process.env.LARNESS_VISUAL_NOW);
+  const now = Number.isFinite(rawNow) ? rawNow : Date.now();
+  const projectId = seededOpsProjectId;
+  const insertJob = runningServer.sqlite.prepare(
+    "INSERT INTO scheduled_jobs (id, name, project_id, kind, schedule_type, cron_expression, interval_seconds, timezone, enabled, overlap_policy, missed_policy, timeout_seconds, script_source, agent_prompt, agent_model, agent_credential_profile_id, agent_thinking, agent_approval_policy, session_id, next_run_at, last_run_at, last_status, created_at, updated_at, archived_at) VALUES (?, ?, ?, 'script', 'cron', ?, NULL, 'Asia/Shanghai', ?, 'skip', 'skip', 600, ?, NULL, NULL, NULL, NULL, NULL, NULL, ?, ?, ?, ?, ?, NULL)",
+  );
+  const insertRun = runningServer.sqlite.prepare(
+    "INSERT INTO scheduled_job_runs (id, job_id, trigger, status, scheduled_for, started_at, ended_at, duration_ms, session_id, turn_id, exit_code, output, error_code, error_message, created_at) VALUES (?, ?, 'scheduled', ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?, ?)",
+  );
+
+  insertJob.run(
+    "job_visual_daily",
+    "每日依赖健康检查",
+    projectId,
+    "0 9 * * *",
+    1,
+    'console.log("daily dependency check ok");',
+    now + 3_600_000,
+    now - 3_600_000,
+    "succeeded",
+    now - 86_400_000,
+    now - 3_600_000,
+  );
+  insertRun.run(
+    "run_visual_daily_2",
+    "job_visual_daily",
+    "succeeded",
+    now - 3_600_000,
+    now - 3_600_000,
+    now - 3_588_000,
+    12_000,
+    0,
+    "09:00:01 运行 pnpm audit --prod\n09:00:07 0 high, 0 critical\n09:00:12 完成 · 3 个可更新依赖",
+    null,
+    null,
+    now - 3_600_000,
+  );
+  insertRun.run(
+    "run_visual_daily_1",
+    "job_visual_daily",
+    "succeeded",
+    now - 90_000_000,
+    now - 90_000_000,
+    now - 89_989_000,
+    11_000,
+    0,
+    "09:00:01 运行 pnpm audit --prod\n09:00:11 依赖状态正常。",
+    null,
+    null,
+    now - 90_000_000,
+  );
+
+  insertJob.run(
+    "job_visual_nightly",
+    "夜间回归测试",
+    projectId,
+    "30 23 * * 1-5",
+    1,
+    'console.log("nightly tests ok");',
+    now + 7_200_000,
+    now - 7_200_000,
+    "failed",
+    now - 172_800_000,
+    now - 7_200_000,
+  );
+  insertRun.run(
+    "run_visual_nightly_2",
+    "job_visual_nightly",
+    "failed",
+    now - 7_200_000,
+    now - 7_200_000,
+    now - 7_152_000,
+    48_000,
+    1,
+    "23:30:01 运行 pnpm test -- --run\n23:30:42 FAIL file-tree-drag.test.tsx\n23:30:48 FAIL terminal-reconnect.test.ts > 断线后恢复输入\n23:30:49 2 failed · 118 passed",
+    "JOB_SCRIPT_FAILED",
+    "脚本以退出码 1 结束",
+    now - 7_200_000,
+  );
+  insertRun.run(
+    "run_visual_nightly_1",
+    "job_visual_nightly",
+    "succeeded",
+    now - 165_600_000,
+    now - 165_600_000,
+    now - 165_554_000,
+    46_000,
+    0,
+    "23:30:01 运行 pnpm test -- --run\n23:30:47 120 passed",
+    null,
+    null,
+    now - 165_600_000,
+  );
+
+  insertJob.run(
+    "job_visual_docs",
+    "文档链接巡检",
+    null,
+    "0 10 * * 1",
+    0,
+    'console.log("docs links ok");',
+    null,
+    now - 86_400_000,
+    "succeeded",
+    now - 259_200_000,
+    now - 86_400_000,
+  );
+  insertRun.run(
+    "run_visual_docs_1",
+    "job_visual_docs",
+    "succeeded",
+    now - 86_400_000,
+    now - 86_400_000,
+    now - 86_394_000,
+    6_000,
+    0,
+    "10:00:01 检查 84 个链接\n10:00:07 0 个失效链接",
+    null,
+    null,
+    now - 86_400_000,
+  );
+}
+
 try {
   running = await startServer({
     pm2: fakePm2 as never,
@@ -855,6 +1008,7 @@ try {
 
 const e2eSecretStore = await SecretStore.open(dataDir);
 await seedOpsFixture(running);
+seedVisualJobs(running);
 createCredential(
   { db: running.db, secretStore: e2eSecretStore },
   { provider: "deepseek", label: "E2E Key", apiKey: "sk-e2e" },

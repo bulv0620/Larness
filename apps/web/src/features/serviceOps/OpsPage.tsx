@@ -280,7 +280,7 @@ export function OpsPage() {
           )}
         </div>
       )}
-      {pm2Details}
+      {!logsMode ? pm2Details : null}
       <Toast
         appearance="v321"
         message={notice?.message ?? null}

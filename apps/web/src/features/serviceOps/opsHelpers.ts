@@ -4,7 +4,7 @@ import type {
   ServiceOpsServiceDto,
 } from "@larness/shared";
 import type { StatusIndicatorTone } from "@larness/ui";
-import { ApiError, stableErrorText } from "@/lib/api";
+import { ApiError } from "@/lib/api";
 
 export const OPS_STATE_LABEL: Record<ServiceOpsObservedState, string> = {
   stopped: "已停止",
