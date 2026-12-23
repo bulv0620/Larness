@@ -1,15 +1,48 @@
 # 159 验收记录
 
-**实施中，尚未最终验收。** [规格](spec.md) · [任务卡](tasks.md) · [精简标准](../../docs/architecture/web-ui-migration.md#阶段-6-精简验收)
+**实施与内部验收完成，保持 `review` 等待人类最终确认。** [规格](spec.md) · [任务卡](tasks.md) · [精简标准](../../docs/architecture/web-ui-migration.md#阶段-6-精简验收)
 
-阶段 4、5 的[集成记录](../157-web-resources/acceptance.md#9-阶段-4-与-5-集成验收)仅作对照，代码基线 `f34a1b9d`。本阶段实施基线 `ac7c2dd0`（分支 `task/159-web-ui-closure`）。本阶段按任务增量填写，最终汇总一次。
+阶段 4、5 的[集成记录](../157-web-resources/acceptance.md#9-阶段-4-与-5-集成验收)仅作对照，代码基线 `f34a1b9d`。本阶段实施基线 `ac7c2dd0`（分支 `task/159-web-ui-closure`），实现提交 `1e3e5316`（WCL-1）、`08b9200f`（WCL-2）、`fef9b38f`（WCL-3）、`dee4a980`（WCL-4）、`4b2bd099`（WCL-5）；WCL-6 文档提交见本记录所在提交（实现代码自 `4b2bd099` 后无变更）。
 
-| 验收范围 | 对应任务 | 结果与证据 |
+## 最终验收汇总
+
+| 场景/范围 | 对应任务 | 结果与证据 |
 |---|---|---|
-| A1–A3 偏好、恢复与隔离 | WCL-1、2 | 进行中：WCL-1 通过；WCL-2 组件/生命周期清理通过（见下） |
-| A7 移除项、保留理由及样式兼容 | WCL-2～4 | 进行中：WCL-2～4 清理、依赖审计与保留依据已记录 |
-| A4–A6 跨模块、生命周期与权限 | WCL-5 | 进行中：WCL-5 真实服务跨模块回归通过（见下） |
-| A8 Git 可回退性、旧偏好兼容与最终集成 | WCL-6 | 未执行 |
+| A1–A3 偏好、恢复与隔离 | WCL-1、2 | 通过：旧导航仅继承 `resourceCollapsed`、不套用旧宽度；新键优先且坏值/越界安全回落；刷新恢复与跨项目窗口/同路径不同修订/Tab 去重测试通过；Auth/Prod 全量 E2E 中 `phase4-resources.spec.ts` 全通过。见 [WCL-1](#wcl-1-偏好升级与恢复2026-12-23) |
+| A4–A6 跨模块、生命周期与权限 | WCL-5 | 通过：真实服务“未发送草稿 + 未保存文件 → 自动化 → 运维 → 返回 → 桌面/手机 → 保存/返回”E2E 通过；复用认证失效、审批竞态、终端隐藏续读/租约/显式终止、预览一次性票据与隐藏清理反例；Auth/Prod 全量通过。见 [WCL-5](#wcl-5-跨模块连续性回归2026-12-23) |
+| A7 移除项、保留理由及样式兼容 | WCL-2～4 | 通过：组件/窗口逻辑/样式/token/依赖删除清单与保留依据见 WCL-2～4 记录；`designTokens.test`、`ThemeProvider.test`（含暗色 Portal/legacy 默认）、组件测试与 Mock 主题 E2E 通过；3 张最终生产构建截图实看无缺样式/遮挡/溢出。见 [WCL-2](#wcl-2-旧组件与窗口逻辑清理2026-12-23)、[WCL-3](#wcl-3-旧布局样式与共享控件兼容2026-12-23)、[WCL-4](#wcl-4-无引用依赖清理2026-12-23) |
+| A8 Git 可回退性、旧偏好兼容与最终集成 | WCL-6 | 通过：BASE `ac7c2dd0` 为 HEAD 祖先；实现差异反向应用只读预检通过；旧偏好测试复用 WCL-1 并随最终 `pnpm check` 通过；门禁/构建/三套 E2E/秘密扫描通过；未做完整回退演练（按批准的精简标准）。见 [WCL-6](#wcl-6-集成验收与兼容性检查2026-12-23) |
+
+### 最终工程验证（2026-12-23，macOS arm64，Node 24.22.2，pnpm 10.34.9，Chromium）
+
+- `pnpm check`：通过（`check-artifacts` 1；Biome/typecheck 通过；Web 149 文件 1020 项通过；Agent 80 通过 + 1 跳过；Server 1384 通过 + 15 跳过）。
+- `pnpm build`：通过（Vite production build；仅既有 >500 kB chunk 体积提示）。
+- `pnpm test:e2e --workers=1`：Mock 27/27 通过（32.6s；Vite 5173）。
+- `LARNESS_E2E_PORT=3760 LARNESS_E2E_PREVIEW_PORT=3761 pnpm test:e2e:auth`：77/77 通过（13.2m；含 `phase3-corrective` 5.1m；真实 server + 虚拟认证器 + `e2e-server` 独立 mkdtemp 数据目录）。
+- `LARNESS_E2E_PORT=3770 LARNESS_E2E_PREVIEW_PORT=3771 pnpm test:e2e:prod`：77/77 通过（7.3m；production web build；独立临时数据目录，与 Auth 串行、端口隔离）。
+- 最终日志见 `.artifacts/reports/159/{build,e2e-mock,e2e-auth,e2e-prod}.log`（未提交）。
+
+### 视觉抽查（精简标准，生产构建，隔离临时项目）
+
+- 实际查看 3 张代表截图（均来自最终 `pnpm build` + 隔离 `e2e-server`；夹具主机名通过路由脱敏为 `larness-demo`；未覆盖历史基线）：
+  - `.artifacts/visual/159/desktop-1440x900-light-file-split.png`：桌面 1440×900 浅色文件分栏。左侧未发送草稿清晰；文件树 `note.txt`、编辑器内容与未保存脏标记 ● 可见；保存/在文件树定位/刷新按钮无截断或遮挡；分栏布局与 V3.2.1 视觉一致。
+  - `.artifacts/visual/159/mobile-390x844-dark-ops.png`：手机 390×844 深色运维列表。标题、正式应用列表、`worker` 已停止、`legacy` 命名空间提示、`broken` 失败提示、未关联 PM2 服务均清晰可读；无横向溢出/遮挡。
+  - `.artifacts/visual/159/mobile-390x844-dark-file-return.png`：手机 390×844 深色返回工作空间后的文件。仍显示 `note.txt ●` 脏标记与“未保存内容保留在编辑器中”；返回对话/保存按钮可达，底部资源 Tab 栏与安全区正常，无截断或横向溢出。
+- 未重跑阶段 1–5 视觉矩阵；无可见样式变化，截图仅作精简抽查。秘密扫描：`node .artifacts/reports/159/scan-secrets.mjs` 扫描 3 张 PNG 元数据（及目录内容）命中 0，报告在 `.artifacts/visual/159/secret-scan.json`；正式 E2E 继续覆盖页面文本/localStorage/URL 凭据泄露检查。
+
+### Git 可回退性与旧偏好兼容（精简标准）
+
+- 实施基线：`ac7c2dd082388a5bffb10f54e33f698e96257d94`；实现校验目标：`4b2bd0998ace386d70cc502a9862f8c636ffa41f`（WCL-5 最终代码提交）。
+- `git merge-base --is-ancestor "$BASE" "$HEAD"` → 通过（退出码 0）。
+- `git diff --binary "$BASE" "$HEAD" | git apply --reverse --check --cached` → 通过（无输出/退出码 0；37 个文件、1074 insertions / 1066 deletions，范围仅前端/测试/依赖/文档，无 `apps/server`、`packages/shared`、冻结 ADR/原型、版本号或构建产物变更）。
+- 旧偏好兼容性复用 WCL-1 的 `resourceLayoutStore.test.ts`、`navigationStore.test.ts`、`windowLayout.test.ts`（A1–A2 覆盖旧键仅继承折叠位、坏值/越界回落、刷新 rehydrate、跨键写入隔离），并随最终 `pnpm check` 再次通过；WCL-6 仅改文档，无代码/偏好逻辑变更。
+- 按人类批准的精简标准未创建回退工作树、未实际撤销提交、未启动旧版本、未重演阶段 4/5 回退演练。
+
+### 首轮失败、复跑与未验证项
+
+- 首次失败与修复均已保留在各任务记录：WCL-1 新测试复现 2 处坏值迁移失败后修复并重跑通过；WCL-3 新增清理静态断言首轮按预期失败后完成清理通过；WCL-5 新 E2E 首轮因测试误判隐藏面板应卸载失败，原样复跑通过（产品行为符合规格）。最终三套 E2E 与 `pnpm build` 本轮无失败、无跳过（除仓库既有跳过项）；未修改断言或超时掩盖失败。
+- 未验证范围：真实 iOS Safari / Android Chrome、真实软键盘与输入法、硬件安全区、读屏、真实 200% 浏览器缩放按发布前补验清单保留；真实 Provider 长任务、外部网络、真实 PM2 生产服务不在本阶段重验；未重跑阶段 1–5 全量视觉矩阵与历史基线。
+- 人类结论：**待人类最终确认**。阶段 6 保持 `review`，未合入 `main`、未推送、未发布、未改版本号或打 Tag。
 
 ## 执行记录
 
@@ -67,4 +100,8 @@
   - `LARNESS_E2E_PORT=3760 LARNESS_E2E_PREVIEW_PORT=3761 pnpm exec playwright test -c playwright.auth.config.ts e2e-auth/phase4-resources.spec.ts -g "phase 4 desktop workspace persists layout|phase 4 isolates project scopes"` → 2/2 通过。
   - `pnpm --filter @larness/web typecheck` 通过。
 
-收口时补充提交与环境、实际命令和结果、抽查目录或免图理由、敏感信息检查、首轮失败与复跑、未测范围和人类结论。真实 iOS Safari、Android Chrome、软键盘、系统返回、安全区、读屏和真实缩放留发布前补验。
+### WCL-6 集成验收与兼容性检查（2026-12-23）
+
+- 状态：`review`（等待人类最终确认）。完成 A1–A8 汇总、最终工程门禁、构建、三套 E2E、3 张代表截图实看、秘密扫描、Git 可回退性只读预检与文档同步；实现提交见上方汇总，文档提交见本记录所在提交。未修改服务端/共享包/冻结 ADR/原型/版本号，未推送/合并/发布。
+
+真实 iOS Safari、Android Chrome、软键盘、系统返回、安全区、读屏和真实缩放留发布前补验。

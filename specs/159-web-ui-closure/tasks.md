@@ -11,7 +11,7 @@
 | WCL-3 | 旧布局样式与共享控件兼容 | WCL-2 | `done` |
 | WCL-4 | 无引用依赖清理 | WCL-3 | `done` |
 | WCL-5 | 跨模块连续性回归 | WCL-4 | `done` |
-| WCL-6 | 集成验收与兼容性检查 | WCL-5 | `todo` |
+| WCL-6 | 集成验收与兼容性检查 | WCL-5 | `review` |
 
 ## WCL-1 偏好升级与恢复
 
@@ -50,5 +50,7 @@
 
 ## WCL-6 集成验收与兼容性检查
 
+- 状态：`review`（2026-12-23，文档提交 `docs(web): complete phase 6 acceptance and compatibility checks (WCL-6)`；等待人类最终验收确认）。
 - 按计划完成最终回归和 Git 可回退性预检，在 `acceptance.md` 记录一次结果，同步本切片、`specs/ROADMAP.md`、`STATUS.md`。
 - 测试与验收覆盖 A1–A8。核对工程门禁、三套 E2E、视觉抽查或免图理由、秘密扫描、Git 预检与 WCL-1 旧偏好兼容性结果。未测项明确，提交人类评审，通过后正式收口。
+- 结果：`pnpm check`、`pnpm build`、Mock E2E 27/27、Auth E2E 77/77、Prod E2E 77/77 全部通过；3 张代表截图实看通过且无秘密命中；Git 基线祖先与实现差异反向应用只读预检通过；A1–A8 汇总与未测项见 [acceptance.md](acceptance.md)。
