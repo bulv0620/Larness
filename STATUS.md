@@ -8,7 +8,7 @@
 
 无。
 
-[159 Web 阶段 6](specs/159-web-ui-closure/spec.md) 状态 `active`：分支 `task/159-web-ui-closure`，实施基线 `ac7c2dd0`；WCL-1～WCL-4 已完成，按 [tasks.md](specs/159-web-ui-closure/tasks.md) 从 WCL-5 继续，按[精简验收](docs/architecture/web-ui-migration.md#阶段-6-精简验收)执行。
+[159 Web 阶段 6](specs/159-web-ui-closure/spec.md) 状态 `active`：分支 `task/159-web-ui-closure`，实施基线 `ac7c2dd0`；WCL-1～WCL-5 已完成，按 [tasks.md](specs/159-web-ui-closure/tasks.md) 从 WCL-6 继续，按[精简验收](docs/architecture/web-ui-migration.md#阶段-6-精简验收)执行。
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认。
 

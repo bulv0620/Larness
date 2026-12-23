@@ -8,10 +8,20 @@
 |---|---|---|
 | A1–A3 偏好、恢复与隔离 | WCL-1、2 | 进行中：WCL-1 通过；WCL-2 组件/生命周期清理通过（见下） |
 | A7 移除项、保留理由及样式兼容 | WCL-2～4 | 进行中：WCL-2～4 清理、依赖审计与保留依据已记录 |
-| A4–A6 跨模块、生命周期与权限 | WCL-5 | 未执行 |
+| A4–A6 跨模块、生命周期与权限 | WCL-5 | 进行中：WCL-5 真实服务跨模块回归通过（见下） |
 | A8 Git 可回退性、旧偏好兼容与最终集成 | WCL-6 | 未执行 |
 
 ## 执行记录
+
+### WCL-5 跨模块连续性回归（2026-12-23）
+
+- 现状核对：`WorkspaceContinuity.test.tsx` 已覆盖设置/自动化/运维路由切换时工作区挂载、快捷键阻断、终端面板隐藏与预览票据清空且不重复 resolve，但缺少真实服务下“对话未发送草稿 + 未保存文件”跨自动化/运维/手机工作空间往返的完整路径。既有 E2E/单测已覆盖 A5/A6 反例：终端双观察者隐藏续读/显式终止（`terminals.spec.ts`）、隐藏/恢复不重复建资源、预览一次性票据隐藏清空与不重复签票及设置隐藏（`phase4-resources.spec.ts`）、认证失效卸载私有视图（`settings-navigation`/`service-ops`/`conversation-workspace` E2E 与 `auth-continuity.test` 迟到旧会话结果隔离）、审批过期/未同步阻断/409 竞态（`phase3-corrective.spec.ts` 的 S4 系列、`stalePending`/`timelineApproval`）。
+- 新增自动化真实服务用例：`e2e-auth/settings-navigation.spec.ts` 新增 `keeps unsent draft and unsaved file across automation, ops and mobile workspace`。步骤与断言：临时项目会话填写未发送草稿并编辑 `note.txt` 不保存（脏标记 ●、内容保留）→ 进入自动化 → 切运维 → 返回工作空间 → 切 390×844 打开手机“工作空间”→ 返回对话 → 再进工作空间并保存 → 再次返回对话。全程断言草稿与文件内容/脏标记保留、WebSocket 连接数不增加（不重复订阅）、桌面与手机均无横向溢出、返回与保存按钮可达、保存后磁盘内容更新且脏标记消失。复用该文件已有 `api`/`replaceEditor` 辅助与清理流程。
+- 验证：
+  - 新增用例首轮：因测试误断言隐藏的 `[data-conversation-pane]` 应卸载而失败（实际按规格保持挂载并隐藏）；改为 `toBeHidden` 后原样复跑 1/1 通过，未修改产品代码。
+  - `LARNESS_E2E_PORT=3760 LARNESS_E2E_PREVIEW_PORT=3761 pnpm exec playwright test -c playwright.auth.config.ts e2e-auth/settings-navigation.spec.ts` → 5/5 通过（含新增用例与认证失效卸载用例）。
+  - `pnpm --filter @larness/web test:file src/features/management/WorkspaceContinuity.test.tsx src/features/auth/auth-continuity.test.tsx src/features/chat/DraftRecovery.test.tsx src/stores/stalePending.test.ts src/stores/timelineApproval.test.ts` → 5 文件 41 项通过。
+  - 未发现需要修复的规格范围内产品缺陷。
 
 ### WCL-4 无引用依赖清理（2026-12-23）
 

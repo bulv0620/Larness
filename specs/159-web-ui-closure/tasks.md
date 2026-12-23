@@ -10,7 +10,7 @@
 | WCL-2 | 旧组件与窗口逻辑清理 | WCL-1 | `done` |
 | WCL-3 | 旧布局样式与共享控件兼容 | WCL-2 | `done` |
 | WCL-4 | 无引用依赖清理 | WCL-3 | `done` |
-| WCL-5 | 跨模块连续性回归 | WCL-4 | `todo` |
+| WCL-5 | 跨模块连续性回归 | WCL-4 | `done` |
 | WCL-6 | 集成验收与兼容性检查 | WCL-5 | `todo` |
 
 ## WCL-1 偏好升级与恢复
@@ -43,8 +43,10 @@
 
 ## WCL-5 跨模块连续性回归
 
+- 状态：`done`（2026-12-23，提交 `test(web): automate cross-module unsaved continuity (WCL-5)`）。
 - 核对 `apps/web/src/features/management/WorkspaceContinuity.test.tsx` 与 `e2e-auth/`。将此前临时验证中缺少的跨页面未保存内容路径纳入已有真实服务测试。复用现有认证、审批、终端和预览反例。
 - 测试与验收覆盖 A4–A6。先运行新增或受影响用例。验证自动化→运维→返回后草稿、文件、订阅仍正确，认证失效或迟到响应不会恢复私有内容或重复写入。
+- 结果：在 `e2e-auth/settings-navigation.spec.ts` 新增真实服务跨模块用例：未发送对话草稿 + 未保存文件草稿 → 自动化 → 运维 → 返回工作空间 → 切换手机布局→工作空间往返与保存；断言草稿/文件内容/脏标记保留、无新增 WebSocket 连接（不重复订阅）、桌面与手机无横向溢出、返回与保存可达并落盘。复用现有 `WorkspaceContinuity`、认证失效（settings/ops/workspace）、审批失效/409、终端隐藏重放/租约/显式终止和预览一次性票据反例。未发现需改动的产品缺陷；新用例首轮因断言宿主要求卸载（实际按设计隐藏保留）失败，修正断言后通过。相关单元 5 文件 41 项通过；settings-navigation E2E 5/5 通过。
 
 ## WCL-6 集成验收与兼容性检查
 

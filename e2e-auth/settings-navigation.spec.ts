@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
@@ -138,6 +138,116 @@ test("keeps draft, attachment, file draft and running task across settings", asy
     await expect(page.getByRole("tab", { name: /note\.txt/ })).toBeVisible();
     await page.getByRole("button", { name: "停止执行" }).click();
     await expect(page.getByText("已停止当前执行。")).toBeVisible({ timeout: 20_000 });
+    expect(pageErrors).toEqual([]);
+  } finally {
+    if (projectId) {
+      await api(page, `/api/projects/${projectId}`, "DELETE").catch(() => undefined);
+    }
+    rmSync(projectDir, { recursive: true, force: true });
+  }
+});
+
+test("keeps unsent draft and unsaved file across automation, ops and mobile workspace", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await registerPasskey(page);
+  const pageErrors: string[] = [];
+  const websockets: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("websocket", (socket) => websockets.push(socket.url()));
+  const projectDir = mkdtempSync(path.join(tmpdir(), "larness-cross-module-"));
+  const notePath = path.join(projectDir, "note.txt");
+  writeFileSync(notePath, "seed\n");
+  let projectId: string | undefined;
+  const overflow = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+
+  try {
+    const created = await api<{ id: string }>(page, "/api/projects", "POST", {
+      name: "跨模块连续性",
+      rootPath: projectDir,
+    });
+    expect(created.status).toBe(201);
+    projectId = created.body.id;
+    await page.reload();
+    await page.getByRole("button", { name: "在 跨模块连续性 中新建会话" }).click({
+      timeout: 15_000,
+    });
+
+    const input = page.getByLabel("对话输入");
+    await expect(input).toBeVisible();
+    await input.fill("跨模块未发送草稿");
+
+    const resources = await showResourceWorkspace(page);
+    await resources.getByRole("button", { name: "打开文件 note.txt", exact: true }).dblclick();
+    const editor = page.getByRole("textbox", { name: "文件内容", exact: true });
+    await expect(editor).toBeVisible({ timeout: 30_000 });
+    await replaceEditor(page, "跨模块未保存内容\n");
+    await expect(page.locator(".view-lines").first()).toContainText("跨模块未保存内容");
+    const fileTab = page.getByRole("tab", { name: /note\.txt/ });
+    await expect(fileTab).toContainText("●");
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    const socketCount = websockets.length;
+    expect(socketCount).toBeGreaterThan(0);
+
+    await page.getByRole("button", { name: "自动化", exact: true }).click();
+    await expect(page).toHaveURL(/\/\?view=automation$/);
+    await expect(page.getByTestId("automation-workspace")).toBeVisible();
+    await expect(page.getByTestId("workspace-home")).toHaveAttribute("hidden", "");
+    await expect(page.locator("[data-conversation-pane]")).toBeHidden();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    expect(websockets.length).toBe(socketCount);
+
+    await page
+      .getByTestId("manage-side")
+      .getByRole("button", { name: "运维", exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/\?view=ops$/);
+    await expect(page.getByTestId("ops-workspace")).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    expect(websockets.length).toBe(socketCount);
+
+    await page.getByTestId("manage-side").getByRole("button", { name: "返回工作空间" }).click();
+    await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await expect(input).toHaveValue("跨模块未发送草稿");
+    await expect(fileTab).toContainText("●");
+    await expect(page.locator(".view-lines").first()).toContainText("跨模块未保存内容");
+    expect(websockets.length).toBe(socketCount);
+    expect(await overflow()).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("button", { name: "工作空间", exact: true })).toBeVisible();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    await page.getByRole("button", { name: "工作空间", exact: true }).click();
+    const mobileWorkspace = page.getByLabel("项目资源", { exact: true });
+    await expect(mobileWorkspace).toBeVisible();
+    await expect(mobileWorkspace.getByRole("tab", { name: /note\.txt/ })).toContainText("●");
+    await expect(page.locator(".view-lines").first()).toContainText("跨模块未保存内容");
+    const mobileSave = mobileWorkspace.getByRole("button", { name: "保存文件", exact: true });
+    await expect(mobileSave).toBeVisible();
+    await expect(mobileSave).toBeEnabled();
+    expect(await overflow()).toBeLessThanOrEqual(1);
+    expect(websockets.length).toBe(socketCount);
+
+    await mobileWorkspace.getByRole("button", { name: "返回对话", exact: true }).click();
+    await expect(mobileWorkspace).toBeHidden();
+    await expect(input).toHaveValue("跨模块未发送草稿");
+    expect(await overflow()).toBeLessThanOrEqual(1);
+
+    await page.getByRole("button", { name: "工作空间", exact: true }).click();
+    await expect(mobileWorkspace).toBeVisible();
+    await expect(mobileWorkspace.getByRole("tab", { name: /note\.txt/ })).toContainText("●");
+    await expect(page.locator(".view-lines").first()).toContainText("跨模块未保存内容");
+    await mobileWorkspace.getByRole("button", { name: "保存文件", exact: true }).click();
+    await expect.poll(() => readFileSync(notePath, "utf8")).toBe("跨模块未保存内容\n");
+    await expect(mobileWorkspace.getByRole("tab", { name: /note\.txt/ })).not.toContainText("●");
+    await expect(mobileWorkspace.getByText("已同步", { exact: false })).toBeVisible();
+    await mobileWorkspace.getByRole("button", { name: "返回对话", exact: true }).click();
+    await expect(input).toHaveValue("跨模块未发送草稿");
+    expect(websockets.length).toBe(socketCount);
     expect(pageErrors).toEqual([]);
   } finally {
     if (projectId) {
