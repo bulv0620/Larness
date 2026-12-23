@@ -13,9 +13,6 @@ vi.mock("@/lib/env", async (importOriginal) => ({
   USE_MOCKS: true,
 }));
 
-vi.mock("@/features/jobs/JobsDialog", () => ({ JobsDialog: () => null }));
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
-
 function mockMatchMedia(desktop: boolean, prefersDark = false) {
   window.matchMedia = (query: string) =>
     ({

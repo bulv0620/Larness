@@ -43,9 +43,6 @@ vi.mock("@/lib/workspaceApi", async (importOriginal) => ({
   deleteCredential: api.deleteCredential,
 }));
 
-vi.mock("@/features/jobs/JobsDialog", () => ({ JobsDialog: () => null }));
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
-
 const baseCredential: ApiCredential = {
   id: "cred_1",
   provider: "deepseek",

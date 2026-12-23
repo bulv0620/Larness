@@ -13,9 +13,6 @@ import {
   setFetchHandler,
 } from "@/test/appShellFixture";
 
-vi.mock("@/features/jobs/JobsDialog", () => ({ JobsDialog: () => null }));
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
-
 const MARKER = "INTERNAL_DIAGNOSTIC_156_SECRET";
 
 function authorize(eventsHandler: () => Response | Promise<Response>) {

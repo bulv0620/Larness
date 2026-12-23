@@ -29,11 +29,9 @@ import { LarnessLogo } from "@/components/common/LarnessLogo";
 import { useLogout } from "@/features/auth/useAuth";
 import { RenameSessionDialog } from "@/features/chat/RenameSessionDialog";
 import { getJobsSummary, jobsSummaryKey } from "@/features/jobs/api";
-import { JobsDialog } from "@/features/jobs/JobsDialog";
 import { listProcesses, processesKey } from "@/features/processes/api";
 import { ProjectDialog } from "@/features/projects/ProjectDialog";
 import { RenameProjectDialog } from "@/features/projects/RenameProjectDialog";
-import { ServiceOpsDialog } from "@/features/serviceOps/ServiceOpsDialog";
 import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import { relativeTime } from "@/lib/format";
@@ -123,8 +121,6 @@ export function ProjectSidebar({
   const [expandedSessionPages, setExpandedSessionPages] = useState<Record<string, number>>({});
   const [projectDialogOpen, setProjectDialogOpen] = useState(false);
   const nav = useAppNavigation();
-  const [serviceOpsOpen, setServiceOpsOpen] = useState(false);
-  const [jobsOpen, setJobsOpen] = useState(false);
   const [jobsSeenFailures, setJobsSeenFailures] = useState(0);
   const jobsSummary = useQuery({
     queryKey: jobsSummaryKey,
@@ -148,10 +144,10 @@ export function ProjectSidebar({
     return counts;
   }, [processes.data]);
   useEffect(() => {
-    if (jobsOpen && jobsSummary.data) {
+    if (nav.route.view === "automation" && jobsSummary.data) {
       setJobsSeenFailures(jobsSummary.data.failedLast24h);
     }
-  }, [jobsOpen, jobsSummary.data]);
+  }, [nav.route.view, jobsSummary.data]);
 
   // Collapsing a project resets its session list, even if it was fully expanded.
   useEffect(() => {
@@ -257,6 +253,26 @@ export function ProjectSidebar({
     }
     setMobileSidebar(false);
     nav.navigateSettings(target);
+  };
+
+  const navigateToAutomation = (): void => {
+    if (mobile) {
+      closeMobileForNavigation("replace");
+      nav.navigateAutomation({}, { mode: "replace" });
+      return;
+    }
+    setMobileSidebar(false);
+    nav.navigateAutomation({});
+  };
+
+  const navigateToOps = (): void => {
+    if (mobile) {
+      closeMobileForNavigation("replace");
+      nav.navigateOps({}, { mode: "replace" });
+      return;
+    }
+    setMobileSidebar(false);
+    nav.navigateOps({});
   };
 
   const handleLogout = (): void => {
@@ -553,7 +569,7 @@ export function ProjectSidebar({
               type="button"
               aria-label={jobsBadge > 0 ? `自动化，${jobsBadge} 个失败任务` : "自动化"}
               title="自动化"
-              onClick={USE_MOCKS ? undefined : () => setJobsOpen(true)}
+              onClick={USE_MOCKS ? undefined : navigateToAutomation}
               disabled={USE_MOCKS}
               className="ws321-rail-btn"
             >
@@ -564,7 +580,7 @@ export function ProjectSidebar({
               type="button"
               aria-label="运维"
               title="运维"
-              onClick={() => setServiceOpsOpen(true)}
+              onClick={navigateToOps}
               className="ws321-rail-btn"
             >
               <Server size={18} />
@@ -667,7 +683,7 @@ export function ProjectSidebar({
             </button>
             <button
               type="button"
-              onClick={USE_MOCKS ? undefined : () => setJobsOpen(true)}
+              onClick={USE_MOCKS ? undefined : navigateToAutomation}
               disabled={USE_MOCKS}
               aria-label={jobsBadge > 0 ? `自动化，${jobsBadge} 个失败任务` : "自动化"}
               className="ws321-row"
@@ -680,12 +696,7 @@ export function ProjectSidebar({
                 </span>
               ) : null}
             </button>
-            <button
-              type="button"
-              onClick={() => setServiceOpsOpen(true)}
-              aria-label="运维"
-              className="ws321-row"
-            >
+            <button type="button" onClick={navigateToOps} aria-label="运维" className="ws321-row">
               <Server size={18} aria-hidden="true" />
               <span>运维</span>
             </button>
@@ -1138,8 +1149,6 @@ export function ProjectSidebar({
       />
 
       <ProjectDialog open={projectDialogOpen} onOpenChange={setProjectDialogOpen} />
-      <ServiceOpsDialog open={serviceOpsOpen} onOpenChange={setServiceOpsOpen} />
-      <JobsDialog open={jobsOpen} onOpenChange={setJobsOpen} />
     </aside>
   );
 }

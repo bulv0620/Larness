@@ -47,7 +47,7 @@ export function AppShell({ version }: { version?: string }) {
 
 function WorkspacePresentation({ version }: { version?: string }) {
   const route = useNormalizedAppRoute();
-  const inManagement = route.view === "settings";
+  const inManagement = route.view !== "workspace";
   const { data, status } = useSnapshot();
   const workspaceStatus = status ?? "ready";
   const projectId = useNavigationStore((state) => state.projectId);

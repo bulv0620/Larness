@@ -41,8 +41,6 @@ vi.mock("@/features/jobs/api", async (importOriginal) => {
   return { ...actual, getJobsSummary: mocks.getJobsSummary };
 });
 
-vi.mock("@/features/jobs/JobsDialog", () => ({ JobsDialog: () => null }));
-vi.mock("@/features/serviceOps/ServiceOpsDialog", () => ({ ServiceOpsDialog: () => null }));
 vi.mock("@/features/projects/ProjectDialog", () => ({ ProjectDialog: () => null }));
 vi.mock("@/features/projects/RenameProjectDialog", () => ({ RenameProjectDialog: () => null }));
 vi.mock("@/features/chat/RenameSessionDialog", () => ({ RenameSessionDialog: () => null }));
@@ -353,6 +351,24 @@ describe("ProjectSidebar project ordering", () => {
       "/?view=settings&section=memory&scope=project&project=prj_alpha",
     );
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("navigates the automation and ops entries into management routes", () => {
+    renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "自动化" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=automation");
+  });
+
+  it("navigates the ops entry into the management route from the rail and sidebar", () => {
+    const first = renderSidebar();
+    fireEvent.click(screen.getByRole("button", { name: "运维" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=ops");
+    first.unmount();
+
+    useNavigationStore.setState({ sidebarCollapsed: true });
+    renderSidebar({ collapsed: true });
+    fireEvent.click(screen.getByRole("button", { name: "运维" }));
+    expect(screen.getByTestId("sidebar-url")).toHaveTextContent("/?view=ops");
   });
 
   it("counts pending items for the current session in the pending entry", async () => {
