@@ -1848,12 +1848,6 @@
   text-overflow: ellipsis;
 }
 
-.ws321-newchat-resources {
-  display: flex;
-  justify-content: center;
-  margin-top: 16px;
-}
-
 /* Responsive project selector: chip on mobile new chat, toolbar control on desktop. */
 .ws321-project-chip.ws321-newchat-project {
   display: inline-flex;

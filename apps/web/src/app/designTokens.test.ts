@@ -8,6 +8,8 @@ const readStyle = (name: string) =>
 const oldTokensCss = readStyle("tokens.css");
 const designTokensCss = readStyle("design-tokens.css");
 const globalCss = readStyle("global.css");
+const resourceCss = readStyle("resource-v321.css");
+const workspaceCss = readStyle("workspace-v321.css");
 
 function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -226,6 +228,60 @@ describe("V3.2.1 design tokens", () => {
     const utilityAdditions = globalCss.slice(globalCss.indexOf("/* V3.2.1 utilities"));
     expect(utilityAdditions).not.toContain("!important");
     expect(utilityAdditions).not.toContain(":root");
+  });
+
+  it("removes unreferenced legacy styles and tokens while keeping active utilities", () => {
+    for (const removed of [
+      "--glass:",
+      "--shadow-window:",
+      "--shadow-card:",
+      "--topbar-h:",
+      "--left-w:",
+      "--right-w:",
+      "--r-sm:",
+      "--r-md:",
+      "--r-xl:",
+    ]) {
+      expect(oldTokensCss, removed).not.toContain(removed);
+    }
+    expect(oldTokensCss).toContain("--r-lg: 14px;");
+    expect(oldTokensCss).toContain("--shadow-pop:");
+    expect(oldTokensCss).toContain("--accent: #0a84ff;");
+    expect(globalCss).not.toContain("--shadow-card: var(--shadow-card);");
+    for (const removed of [
+      ".glass {",
+      ".pop-shadow {",
+      ".streaming-cursor::after",
+      ".activity-dot {",
+      ".conversation-surface button",
+      "@keyframes blink",
+      "@keyframes activity-bounce",
+      ".ds-type-detail-desktop {",
+      ".ds-type-detail {",
+      ".ds-type-nav-title-mobile {",
+      ".ds-type-toolbar {",
+      ".ds-type-code {",
+      ".ds-type-code-emphasis {",
+    ]) {
+      expect(globalCss, removed).not.toContain(removed);
+    }
+    // Still referenced by WindowTabs, FileTreePanel, Timeline, ConversationWorkspace.
+    expect(globalCss).toContain(".window-tabs-scroll {");
+    expect(globalCss).toContain(".file-tree-toolbar::before {");
+    expect(globalCss).toContain(".process-sparkle {");
+    expect(globalCss).toContain(".process-status-shimmer {");
+    expect(globalCss).toContain(".toast-slide-in {");
+    expect(globalCss).toContain(".conversation-scroll-edge-top {");
+
+    expect(resourceCss).not.toContain(".res321-git-history-file-status {");
+    expect(resourceCss).not.toContain(".res321-git-history-loading {");
+    expect(workspaceCss).not.toContain(".ws321-newchat-resources {");
+    // Dynamic `is-${status}` plan classes must stay documented in CSS.
+    expect(workspaceCss).toContain(".ws321-plan-step.is-pending::before");
+    expect(workspaceCss).toContain(".ws321-plan-step.is-interrupted::before");
+    expect(workspaceCss).toContain(".ws321-plan-step.is-unmarked::before");
+    expect(workspaceCss).toContain(".ws321-plan-step.is-running .ws321-plan-title");
+    expect(workspaceCss).toContain(".ws321-plan-step.is-failed .ws321-plan-title");
   });
 
   it("passes Q14 contrast thresholds by usage class without rounding", () => {

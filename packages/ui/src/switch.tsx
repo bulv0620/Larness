@@ -8,7 +8,6 @@ export interface SwitchProps {
   "aria-label"?: string;
   disabled?: boolean;
   id?: string;
-  appearance?: "v321";
   size?: "md" | "sm";
   className?: string;
 }
@@ -20,11 +19,9 @@ export function Switch({
   "aria-label": ariaLabel,
   disabled = false,
   id,
-  appearance = "v321",
   size = "md",
   className,
 }: SwitchProps) {
-  void appearance;
   const compact = size === "sm";
   return (
     <button

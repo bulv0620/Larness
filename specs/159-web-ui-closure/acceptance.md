@@ -7,11 +7,23 @@
 | 验收范围 | 对应任务 | 结果与证据 |
 |---|---|---|
 | A1–A3 偏好、恢复与隔离 | WCL-1、2 | 进行中：WCL-1 通过；WCL-2 组件/生命周期清理通过（见下） |
-| A7 移除项、保留理由及样式兼容 | WCL-2～4 | 进行中：WCL-2 清理与保留依据已记录 |
+| A7 移除项、保留理由及样式兼容 | WCL-2～4 | 进行中：WCL-2、WCL-3 清理与保留依据已记录 |
 | A4–A6 跨模块、生命周期与权限 | WCL-5 | 未执行 |
 | A8 Git 可回退性、旧偏好兼容与最终集成 | WCL-6 | 未执行 |
 
 ## 执行记录
+
+### WCL-3 旧布局样式与共享控件兼容（2026-12-23）
+
+- 消费者与主题/Portal 审计：
+  - 删除无引用样式：`global.css` 的 `.glass`、`.pop-shadow`、`.streaming-cursor`、`.activity-dot` 及 `blink`/`activity-bounce` 动效、失效的 `.conversation-surface` 触摸规则、无调用 `.ds-type-help(-body)`/`.ds-type-page-title-*`/`.ds-type-detail*`/`.ds-type-nav-title-mobile`/`.ds-type-toolbar`/`.ds-type-code(-emphasis)` utility；`tokens.css` 的 `--glass`、`--shadow-window`、`--shadow-card`、`--topbar-h`、`--left-w`、`--right-w`、`--r-sm`/`--r-md`/`--r-xl` 及 `global.css` 对应 `--shadow-card` 映射；`resource-v321.css` 的 `.res321-git-history-file-status`/`.res321-git-history-loading`；`workspace-v321.css` 的 `.ws321-newchat-resources`。
+  - 共享控件：`packages/ui/src/switch.tsx` 移除无调用且无效果的 `appearance` 变体；Button/Dialog/Tabs/Toast/FormSelect/DropdownMenu/Hint/Kbd/ConfirmDialog 的 legacy 默认分支保留，因仍有大量省略 `appearance` 的旧调用（文件树/Git 旧面板、项目/右键/关闭/文件弹窗、旧输入与菜单等），按阶段 1 Q1/Q2 兼容策略不全局替换默认值。
+  - 保留：旧颜色/线/阴影/圆角变量与 `@theme` 映射（仍被旧组件与共享 legacy 分支使用，`--shadow-pop` 仍用于 Dialog/DropdownMenu/Toast legacy，`--r-lg` 用于拖入遮罩）；`design-tokens.css` 全套 V3.2.1 token 不变；`.window-tabs-scroll`、`.file-tree-toolbar::before`、`.process-sparkle`/`.process-status-shimmer`、`.toast-slide-in`、`.conversation-scroll-edge*`；动态 `ws321-plan-step.is-${status}` 的 pending/running/failed/interrupted/unmarked 规则保留。
+  - 新增回归：`designTokens.test` 静态检查死规则/token 已移除且活跃 utility、动态 plan 类与共享颜色 token 保留；`ThemeProvider.test` 增加暗色下 Radix 菜单/Toast Portal 继承主题及 legacy 默认分支检查。
+- 验证：
+  - `pnpm --filter @larness/web test:file src/app/designTokens.test.ts src/app/ThemeProvider.test.tsx src/components/ui/Dialog.test.tsx src/components/ui/DropdownMenu.test.tsx src/components/ui/Tabs.test.tsx src/components/ui/ToastV321.test.tsx src/components/common/Toast.test.tsx src/components/ui/Switch.test.tsx src/components/ui/Button.test.tsx src/components/ui/Input.test.tsx src/components/ui/FormSelect.test.tsx src/app/WorkspaceShell.test.tsx src/components/resource/ResourceWorkspace.test.tsx src/components/resource/ResourceTerminalPanel.test.tsx src/components/resource/ResourcePreviewPanel.test.tsx` → 15 文件 73 项通过（清理前新增静态清理断言按预期失败）。
+  - `pnpm test:e2e --workers=1 e2e/conversation-theme.spec.ts e2e/new-chat.spec.ts e2e/demo.spec.ts -g "theme|主题切换并持久化|conversation actions|only user messages|keeps the new-chat hero"` → 5/5 通过（Mock，浅/深主题）。
+  - `pnpm --filter @larness/web typecheck`、目标文件 biome check 通过。
 
 ### WCL-2 旧组件与窗口逻辑清理（2026-12-23）
 

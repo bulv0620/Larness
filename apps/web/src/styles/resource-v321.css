@@ -2015,13 +2015,6 @@
   background: transparent;
 }
 
-.res321-git-history-file-status {
-  width: 32px;
-  flex: none;
-  color: var(--ds-text-tertiary);
-  font-size: 9.5px;
-}
-
 .res321-git-history-file-path {
   min-width: 0;
   flex: 1;
@@ -2031,15 +2024,6 @@
   font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.res321-git-history-loading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 8px;
-  color: var(--ds-text-tertiary);
-  font-size: 11px;
 }
 
 /* Diff view */

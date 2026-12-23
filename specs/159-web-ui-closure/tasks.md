@@ -8,7 +8,7 @@
 |---|---|---|---|
 | WCL-1 | 偏好升级与恢复 | 157、158 done | `done` |
 | WCL-2 | 旧组件与窗口逻辑清理 | WCL-1 | `done` |
-| WCL-3 | 旧布局样式与共享控件兼容 | WCL-2 | `todo` |
+| WCL-3 | 旧布局样式与共享控件兼容 | WCL-2 | `done` |
 | WCL-4 | 无引用依赖清理 | WCL-3 | `todo` |
 | WCL-5 | 跨模块连续性回归 | WCL-4 | `todo` |
 | WCL-6 | 集成验收与兼容性检查 | WCL-5 | `todo` |
@@ -29,8 +29,10 @@
 
 ## WCL-3 旧布局样式与共享控件兼容
 
+- 状态：`done`（2026-12-23，提交 `refactor(web): prune unreferenced styles and keep shared control compatibility (WCL-3)`）。
 - 核查 `apps/web/src/styles/`、`packages/ui/src/` 与页面调用方。清理无引用规则和 token，保留有消费者的默认分支。对共享样式先补受影响控件的行为测试。
 - 测试与验收覆盖 A4、A7。运行受影响的主题、弹层、工作区组件测试与 Mock 主题 E2E，检查明暗切换、焦点、断点和触控。可见变化在最终抽查统一取证。
+- 结果：删除无引用 `.glass`/`.pop-shadow`/旧时间线动画/死 `.conversation-surface` 规则、无消费者 `.ds-type-*` utility、旧 `tokens.css` 死变量与 `@theme` 死映射、资源/Git 与工作区死规则，以及 `Switch` 无效果的 `appearance` 变体；保留旧颜色/圆角/阴影映射与共享控件 legacy 默认（仍有多处省略 appearance 的旧调用）。新增 CSS 清理与暗色 Portal/默认分支测试；15 文件 73 项通过，Mock 主题 E2E 5/5 通过。
 
 ## WCL-4 无引用依赖清理
 

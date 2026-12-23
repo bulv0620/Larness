@@ -1,4 +1,13 @@
-import { Dialog, DialogContent, DialogTitle, Toast } from "@larness/ui";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Toast,
+} from "@larness/ui";
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { resolveTheme, ThemeProvider } from "./ThemeProvider";
@@ -84,5 +93,46 @@ describe("ThemeProvider", () => {
     const toast = screen.getByRole("status");
     expect(toast.closest("[data-larness-toast-host]")).not.toBeNull();
     expect(toast.closest("html")).toBe(document.documentElement);
+  });
+
+  it("keeps dark theme inheritance and legacy defaults for portaled menus in both themes", async () => {
+    localStorage.setItem("larness.theme", "dark");
+    mockPrefersDark(false);
+    const view = render(
+      <ThemeProvider>
+        <DropdownMenu open>
+          <DropdownMenuTrigger>打开菜单</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem>菜单项</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Toast message="提示" />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
+    const menu = await screen.findByRole("menu");
+    expect(menu.closest("html")).toBe(document.documentElement);
+    expect(menu.className).toContain("bg-surface/95");
+    expect(screen.getByRole("menuitem", { name: "菜单项" }).className).toContain("text-ink-2");
+    expect(screen.getByRole("status").closest("html")).toBe(document.documentElement);
+    view.unmount();
+
+    localStorage.setItem("larness.theme", "light");
+    mockPrefersDark(true);
+    render(
+      <ThemeProvider>
+        <DropdownMenu open>
+          <DropdownMenuTrigger>打开菜单</DropdownMenuTrigger>
+          <DropdownMenuContent appearance="v321">
+            <DropdownMenuItem>菜单项</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe("light"));
+    const v321Menu = await screen.findByRole("menu");
+    expect(v321Menu.className).toContain("bg-ds-content");
+    expect(v321Menu.className).not.toContain("dark:");
+    expect(screen.getByRole("menuitem", { name: "菜单项" }).className).not.toContain("dark:");
   });
 });
