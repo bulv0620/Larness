@@ -1624,3 +1624,24 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | WCL-4 | 无引用依赖清理 | WCL-3 | `done` |
 | WCL-5 | 跨模块连续性回归 | WCL-4 | `done` |
 | WCL-6 | 集成验收与兼容性检查 | WCL-5 | `review` |
+
+## 160 Web 重构阶段 7 · V3.2.1 双端视觉对齐（draft）
+
+[规格](160-web-visual-alignment/spec.md) · [计划](160-web-visual-alignment/plan.md) · [任务](160-web-visual-alignment/tasks.md) · [双端审计](160-web-visual-alignment/acceptance.md)
+
+159 仍为 review。等待人类确认阶段衔接与 P1–P4 后按下表串行推进。编号对应审计模块，顺序按用户影响排列。
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| VA-4 | 桌面协作分栏与文件编辑 | 159 done + 160 批准 | `todo` |
+| VA-2 | 项目、模型与策略选择器 | VA-4 | `todo` |
+| VA-5 | 手机文件导航、编辑和传输 | VA-2 | `todo` |
+| VA-6 | Git 变更与差异 | VA-5 | `todo` |
+| VA-8 | 预览与开发服务 | VA-6 | `todo` |
+| VA-3 | 对话时间线与执行反馈 | VA-8 | `todo` |
+| VA-1 | 首页、导航与认证回归 | VA-3 | `todo` |
+| VA-7 | 终端视图与快捷键 | VA-1 | `todo` |
+| VA-9 | 设置与连接层级 | VA-7 | `todo` |
+| VA-10 | 自动化列表、详情和表单 | VA-9 | `todo` |
+| VA-11 | 运维详情、日志与确认 | VA-10 | `todo` |
+| VA-12 | 双端集成与独立复核 | VA-11 | `todo` |
