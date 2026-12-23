@@ -37,6 +37,30 @@ describe("clampConversationWidth", () => {
 });
 
 describe("normalizeResourceLayout", () => {
+  it("rejects out-of-range, fractional and non-finite widths safely", () => {
+    expect(normalizeResourceLayout({ conversationWidth: 199 })).toMatchObject({
+      conversationWidth: null,
+    });
+    expect(normalizeResourceLayout({ conversationWidth: 200 })).toMatchObject({
+      conversationWidth: 200,
+    });
+    expect(normalizeResourceLayout({ conversationWidth: 2000 })).toMatchObject({
+      conversationWidth: 2000,
+    });
+    expect(normalizeResourceLayout({ conversationWidth: 2001 })).toMatchObject({
+      conversationWidth: null,
+    });
+    expect(normalizeResourceLayout({ conversationWidth: 500.6 })).toMatchObject({
+      conversationWidth: 501,
+    });
+    expect(normalizeResourceLayout({ conversationWidth: Number.NaN })).toMatchObject({
+      conversationWidth: null,
+    });
+    expect(normalizeResourceLayout({ conversationWidth: Number.POSITIVE_INFINITY })).toMatchObject({
+      conversationWidth: null,
+    });
+  });
+
   it("accepts persisted state envelopes and drops invalid fields", () => {
     expect(
       normalizeResourceLayout({
@@ -128,6 +152,62 @@ describe("initialResourceLayout and legacy compatibility", () => {
     );
     expect(initialResourceLayout()).toEqual(DEFAULT_RESOURCE_LAYOUT);
   });
+
+  it("ignores the legacy sidebar width and survives corrupt legacy records", () => {
+    localStorage.removeItem(RESOURCE_LAYOUT_STORAGE_KEY);
+    localStorage.setItem(
+      "larness.nav.v1",
+      JSON.stringify({
+        state: { resourceCollapsed: false, resourceWidth: 411, sidebarWidth: 320 },
+        version: 1,
+      }),
+    );
+    expect(initialResourceLayout()).toEqual(DEFAULT_RESOURCE_LAYOUT);
+    localStorage.setItem("larness.nav.v1", "{not json");
+    expect(initialResourceLayout()).toEqual(DEFAULT_RESOURCE_LAYOUT);
+    localStorage.setItem("larness.nav.v1", JSON.stringify({ state: { resourceCollapsed: "yes" } }));
+    expect(initialResourceLayout()).toEqual(DEFAULT_RESOURCE_LAYOUT);
+  });
+
+  it("restores valid new prefs on refresh and keeps corrupt prefs from reviving legacy", async () => {
+    useResourceLayoutStore.setState({ ...DEFAULT_RESOURCE_LAYOUT });
+    localStorage.setItem(
+      RESOURCE_LAYOUT_STORAGE_KEY,
+      JSON.stringify({
+        state: {
+          workspaceCollapsed: true,
+          workspaceExpanded: false,
+          conversationWidth: 520,
+          treeVisible: false,
+        },
+        version: 1,
+      }),
+    );
+    await useResourceLayoutStore.persist.rehydrate();
+    expect(useResourceLayoutStore.getState()).toMatchObject({
+      workspaceCollapsed: true,
+      workspaceExpanded: false,
+      conversationWidth: 520,
+      treeVisible: false,
+    });
+
+    useResourceLayoutStore.setState({ ...DEFAULT_RESOURCE_LAYOUT });
+    const legacy = JSON.stringify({ state: { resourceCollapsed: true }, version: 1 });
+    localStorage.setItem("larness.nav.v1", legacy);
+    localStorage.setItem(RESOURCE_LAYOUT_STORAGE_KEY, "{not json");
+    await useResourceLayoutStore.persist.rehydrate();
+    expect(useResourceLayoutStore.getState()).toMatchObject(DEFAULT_RESOURCE_LAYOUT);
+    expect(localStorage.getItem("larness.nav.v1")).toBe(legacy);
+  });
+
+  it("clamps out-of-range saved widths at split, compact and narrow panel widths", () => {
+    expect(clampConversationWidth(1440, 9999)).toBe(Math.floor(1440 * 0.58));
+    expect(clampConversationWidth(1440, 20)).toBe(340);
+    expect(clampConversationWidth(760, 9999)).toBe(Math.floor(760 * 0.58));
+    expect(clampConversationWidth(200, 9999)).toBeGreaterThanOrEqual(100);
+    expect(clampConversationWidth(200, 9999)).toBeLessThanOrEqual(116);
+    expect(clampConversationWidth(Number.NaN, null)).toBe(410);
+  });
 });
 
 describe("useResourceLayoutStore actions", () => {
@@ -181,5 +261,19 @@ describe("useResourceLayoutStore actions", () => {
     expect(useResourceLayoutStore.getState().conversationWidth).toBe(500);
     store.setConversationWidth(null);
     expect(useResourceLayoutStore.getState().conversationWidth).toBeNull();
+  });
+
+  it("writes new prefs after a legacy-only upgrade without changing the legacy key", () => {
+    const legacy = JSON.stringify({
+      state: { resourceCollapsed: true, resourceWidth: 411, sidebarWidth: 272 },
+      version: 1,
+    });
+    localStorage.setItem("larness.nav.v1", legacy);
+    localStorage.removeItem(RESOURCE_LAYOUT_STORAGE_KEY);
+    useResourceLayoutStore.setState({ ...initialResourceLayout() }, false);
+    expect(useResourceLayoutStore.getState().workspaceCollapsed).toBe(true);
+    useResourceLayoutStore.getState().setConversationWidth(480);
+    expect(localStorage.getItem("larness.nav.v1")).toBe(legacy);
+    expect(useResourceLayoutStore.getState().conversationWidth).toBe(480);
   });
 });

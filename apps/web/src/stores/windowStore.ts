@@ -96,14 +96,43 @@ function preferredFilter(
   return projectId ? { mode: "project", projectId } : { mode: "global" };
 }
 
-interface PersistedLayout {
-  windows?: ManagedWindow[];
-  focusedId?: string | null;
-  zCounter?: number;
-  lastFilters?: Partial<Record<WindowKind, ProjectFilter>>;
+const DEMO_RESOURCE_IDS = new Set(["ter_1", "svc_web_dev", "browser_preview"]);
+const WINDOW_KINDS = new Set<WindowKind>([
+  "files",
+  "terminal",
+  "services",
+  "browser",
+  "git-diff",
+  "transfers",
+]);
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }
 
-const DEMO_RESOURCE_IDS = new Set(["ter_1", "svc_web_dev", "browser_preview"]);
+function normalizeFilter(value: unknown): ProjectFilter | null {
+  const record = asRecord(value);
+  if (record === null) return null;
+  if (record.mode === "all" || record.mode === "global") return { mode: record.mode };
+  if (record.mode === "project" && typeof record.projectId === "string") {
+    return { mode: "project", projectId: record.projectId };
+  }
+  return null;
+}
+
+function normalizeLastFilters(value: unknown): Partial<Record<WindowKind, ProjectFilter>> {
+  const record = asRecord(value);
+  if (record === null) return {};
+  const filters: Partial<Record<WindowKind, ProjectFilter>> = {};
+  for (const [kind, raw] of Object.entries(record)) {
+    if (!WINDOW_KINDS.has(kind as WindowKind)) continue;
+    const filter = normalizeFilter(raw);
+    if (filter !== null) filters[kind as WindowKind] = filter;
+  }
+  return filters;
+}
 
 export function gitViewKey(projectId: string | null, git: GitTabTarget): string {
   return git.kind === "worktree"
@@ -148,30 +177,57 @@ function isDemoTab(tab: WindowTab): boolean {
 }
 
 export function migrateWindowLayout(persisted: unknown, _version: number): unknown {
-  const value = (persisted ?? {}) as PersistedLayout;
-  if (!Array.isArray(value.windows)) return persisted;
+  const value = asRecord(persisted);
+  if (value === null || !Array.isArray(value.windows)) {
+    return { windows: [], focusedId: null, zCounter: 10, lastFilters: {} };
+  }
   const now = Date.now();
   let counter = 0;
-  const windows = value.windows.flatMap((win) => {
+  const windows = value.windows.flatMap((rawWin) => {
+    const win = asRecord(rawWin);
+    if (win === null || typeof win.id !== "string" || !Array.isArray(win.tabs)) return [];
     const tabs: WindowTab[] = [];
-    for (const raw of win.tabs) {
+    for (const rawTab of win.tabs) {
+      const raw = asRecord(rawTab);
+      if (raw === null) continue;
+      const kind = raw.kind;
+      if (typeof kind !== "string" || !WINDOW_KINDS.has(kind as WindowKind)) continue;
+      if (typeof raw.id !== "string" || typeof raw.resourceId !== "string") continue;
       // Transfers are client-only records: a restored window would be empty.
-      if (raw.kind === "transfers") continue;
-      if (!USE_MOCKS && isDemoTab(raw)) continue;
-      const git = normalizeGitTarget(raw.git);
+      if (kind === "transfers") continue;
+      const candidate = {
+        ...raw,
+        kind: kind as WindowKind,
+        id: raw.id,
+        resourceId: raw.resourceId,
+        title: typeof raw.title === "string" ? raw.title : raw.resourceId,
+        projectId: typeof raw.projectId === "string" ? raw.projectId : null,
+        sourceSessionId: typeof raw.sourceSessionId === "string" ? raw.sourceSessionId : null,
+        originType:
+          typeof raw.originType === "string" &&
+          ["global", "project", "session", "agent", "artifact"].includes(raw.originType)
+            ? (raw.originType as WindowTab["originType"])
+            : "global",
+      } as WindowTab;
+      if (!USE_MOCKS && isDemoTab(candidate)) continue;
+      const git = normalizeGitTarget(candidate.git);
       // An unrecognized `git.kind` cannot be rendered; drop just that tab.
       if (git === null) continue;
-      const tab = { ...raw, ...(git === undefined ? {} : { git }) };
+      const tab = { ...candidate, ...(git === undefined ? {} : { git }) };
       tab.viewKey =
         tab.kind === "git-diff" && git
           ? gitViewKey(tab.projectId, git)
-          : (raw.viewKey ??
-            (tab.kind === "files" && tab.file
+          : typeof raw.viewKey === "string" && raw.viewKey.length > 0
+            ? raw.viewKey
+            : tab.kind === "files" && tab.file
               ? `file:${tab.resourceId}`
               : tab.kind === "browser" && tab.browser
                 ? `browser:${tab.browser.serviceId}:${tab.browser.path}`
-                : `${tab.kind}:${tab.resourceId}`));
-      tab.createdAt = raw.createdAt ?? now + counter++;
+                : `${tab.kind}:${tab.resourceId}`;
+      tab.createdAt =
+        typeof raw.createdAt === "number" && Number.isFinite(raw.createdAt)
+          ? raw.createdAt
+          : now + counter++;
       tabs.push(tab);
     }
     if (!tabs.length) return [];
@@ -180,22 +236,25 @@ export function migrateWindowLayout(persisted: unknown, _version: number): unkno
       const key = `${tab.kind}:${resourceScopeKey(tab.projectId, tab.sourceSessionId)}`;
       groups.set(key, [...(groups.get(key) ?? []), tab]);
     }
+    const activeTabId = typeof win.activeTabId === "string" ? win.activeTabId : null;
     return [...groups.values()].map((group, index) => ({
       ...win,
       id: index === 0 ? win.id : `${win.id}:scope:${index}`,
       tabs: group,
       filter: { mode: "all" } as ProjectFilter,
-      activeTabId: activeWindowTab(group, win.activeTabId)?.id ?? null,
+      activeTabId: activeWindowTab(group, activeTabId)?.id ?? null,
     }));
   });
-  const focusedId = windows.some((win) => win.id === value.focusedId)
-    ? (value.focusedId ?? null)
-    : (windows.at(-1)?.id ?? null);
+  const focusedId =
+    typeof value.focusedId === "string" && windows.some((win) => win.id === value.focusedId)
+      ? value.focusedId
+      : (windows.at(-1)?.id ?? null);
   return {
     windows,
     focusedId,
-    zCounter: value.zCounter ?? 10,
-    lastFilters: value.lastFilters ?? {},
+    zCounter:
+      typeof value.zCounter === "number" && Number.isFinite(value.zCounter) ? value.zCounter : 10,
+    lastFilters: normalizeLastFilters(value.lastFilters),
   };
 }
 

@@ -2,12 +2,20 @@ import { beforeEach, expect, it } from "vitest";
 import { useNavigationStore } from "./navigationStore";
 
 beforeEach(() => {
+  localStorage.clear();
   useNavigationStore.setState({
     projectId: null,
     sessionId: "",
     pinnedSessionId: null,
     draftSession: null,
     draftSessions: {},
+    sidebarWidth: 272,
+    resourceWidth: 340,
+    sidebarCollapsed: false,
+    resourceCollapsed: false,
+    expandedProjects: {},
+    expandedFileDirectories: {},
+    showIgnoredFiles: false,
   });
 });
 it("retains a selected project draft across persistence and workspace reconciliation", async () => {
@@ -87,4 +95,123 @@ it("starts a default draft without selecting a registered project and falls back
   useNavigationStore.getState().reconcileWorkspace(["project-a"], []);
   expect(useNavigationStore.getState().projectId).toBeNull();
   expect(useNavigationStore.getState().sessionId).toMatch(/^draft_/);
+});
+
+it("restores navigation and legacy layout fields on refresh without choosing another project's session", async () => {
+  useNavigationStore.setState({
+    projectId: null,
+    sessionId: "",
+    draftSession: null,
+    draftSessions: {},
+  });
+  localStorage.setItem(
+    "larness.nav.v1",
+    JSON.stringify({
+      state: {
+        projectId: "project-a",
+        sessionId: "draft_refresh",
+        draftSession: { id: "draft_refresh", projectId: "project-a" },
+        sidebarWidth: 300,
+        resourceWidth: 411,
+        sidebarCollapsed: true,
+        resourceCollapsed: true,
+        expandedProjects: { "project-a": true, "project-b": false },
+        expandedFileDirectories: { "project:project-a": [".", "src"] },
+        showIgnoredFiles: true,
+      },
+      version: 1,
+    }),
+  );
+  await useNavigationStore.persist.rehydrate();
+  expect(useNavigationStore.getState()).toMatchObject({
+    projectId: "project-a",
+    sessionId: "draft_refresh",
+    draftSession: { id: "draft_refresh", projectId: "project-a" },
+    sidebarWidth: 300,
+    resourceWidth: 411,
+    sidebarCollapsed: true,
+    resourceCollapsed: true,
+    expandedProjects: { "project-a": true, "project-b": false },
+    expandedFileDirectories: { "project:project-a": [".", "src"] },
+    showIgnoredFiles: true,
+  });
+  useNavigationStore
+    .getState()
+    .reconcileWorkspace(["project-a", "project-b"], [{ id: "other", projectId: "project-b" }]);
+  expect(useNavigationStore.getState()).toMatchObject({
+    projectId: "project-a",
+    sessionId: "draft_refresh",
+    draftSession: { id: "draft_refresh", projectId: "project-a" },
+  });
+  useNavigationStore.getState().selectSession("ses_real", "project-a");
+  const persisted = JSON.parse(localStorage.getItem("larness.nav.v1") ?? "{}") as {
+    state?: Record<string, unknown>;
+    version?: number;
+  };
+  expect(persisted.version).toBe(1);
+  expect(persisted.state).toMatchObject({
+    projectId: "project-a",
+    sessionId: "ses_real",
+    sidebarWidth: 300,
+    resourceWidth: 411,
+    sidebarCollapsed: true,
+    resourceCollapsed: true,
+    expandedProjects: { "project-a": true, "project-b": false },
+    expandedFileDirectories: { "project:project-a": [".", "src"] },
+    showIgnoredFiles: true,
+  });
+});
+
+it("falls back safely from malformed persisted navigation fields on refresh", async () => {
+  useNavigationStore.setState({
+    projectId: null,
+    sessionId: "",
+    draftSession: null,
+    draftSessions: {},
+    sidebarWidth: 272,
+    resourceWidth: 340,
+    sidebarCollapsed: false,
+    resourceCollapsed: false,
+    expandedProjects: {},
+    expandedFileDirectories: {},
+    showIgnoredFiles: false,
+  });
+  localStorage.setItem(
+    "larness.nav.v1",
+    JSON.stringify({
+      state: {
+        projectId: 42,
+        sessionId: null,
+        draftSession: { id: 5, projectId: [] },
+        sidebarWidth: "wide",
+        resourceWidth: -80,
+        sidebarCollapsed: "no",
+        resourceCollapsed: 1,
+        expandedProjects: null,
+        expandedFileDirectories: "broken",
+        showIgnoredFiles: "yes",
+      },
+      version: 1,
+    }),
+  );
+  await useNavigationStore.persist.rehydrate();
+  expect(useNavigationStore.getState()).toMatchObject({
+    projectId: null,
+    sessionId: "",
+    draftSession: null,
+    sidebarWidth: 272,
+    resourceWidth: 340,
+    sidebarCollapsed: false,
+    resourceCollapsed: false,
+    expandedProjects: {},
+    expandedFileDirectories: {},
+    showIgnoredFiles: false,
+  });
+  expect(() => useNavigationStore.getState().reconcileWorkspace(["project-a"], [])).not.toThrow();
+  expect(useNavigationStore.getState().projectId).toBeNull();
+
+  const before = useNavigationStore.getState().projectId;
+  localStorage.setItem("larness.nav.v1", "{not json");
+  await expect(useNavigationStore.persist.rehydrate()).resolves.toBeUndefined();
+  expect(useNavigationStore.getState().projectId).toBe(before);
 });

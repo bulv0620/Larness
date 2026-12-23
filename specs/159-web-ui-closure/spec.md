@@ -2,7 +2,7 @@
 id: 159-web-ui-closure
 title: Web 重构阶段 6：兼容清理与整体验收
 milestone: 发布后 Web 重构
-status: ready
+status: active
 depends_on: [157-web-resources, 158-web-automation-ops]
 owners: [human]
 created: 2026-12-23

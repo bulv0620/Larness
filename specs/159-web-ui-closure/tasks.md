@@ -6,7 +6,7 @@
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
-| WCL-1 | 偏好升级与恢复 | 157、158 done | `todo` |
+| WCL-1 | 偏好升级与恢复 | 157、158 done | `done` |
 | WCL-2 | 旧组件与窗口逻辑清理 | WCL-1 | `todo` |
 | WCL-3 | 旧布局样式与共享控件兼容 | WCL-2 | `todo` |
 | WCL-4 | 无引用依赖清理 | WCL-3 | `todo` |
@@ -15,8 +15,10 @@
 
 ## WCL-1 偏好升级与恢复
 
+- 状态：`done`（2026-12-23，提交 `fix(web): harden preference migration and restore (WCL-1)`）。
 - 在 `apps/web/src/stores/` 的 resourceLayoutStore、navigationStore、windowLayout 测试中核对迁移和坏值，补齐缺失的跨键与刷新场景。仅修复现行契约内已复现的偏差。
 - 测试与验收覆盖 A1–A3。运行计划中的存储测试和 `e2e-auth/phase4-resources.spec.ts` 相关流程。合法目标可恢复、无串读、布局写入不污染旧键。
+- 结果：补齐越界宽度/clamp、旧键首升级、刷新 rehydrate、损坏 nav 字段、window 损坏记录与跨项目同路径/修订恢复用例；修复 nav 持久化坏值回落与 window 迁移对非数组/损坏窗口记录崩溃。存储测试 3 文件 30 项通过；受影响组件/文件测试 5 文件 28 项通过；Auth E2E phase4 桌面布局与项目隔离 2/2 通过。
 
 ## WCL-2 旧组件与窗口逻辑清理
 

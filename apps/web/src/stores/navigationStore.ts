@@ -15,6 +15,107 @@ export function draftScopeKey(projectId: string | null): string {
   return projectId === null ? "default" : `project:${projectId}`;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function normalizeDraftSession(value: unknown): DraftSession | null | undefined {
+  if (value === null) return null;
+  const record = asRecord(value);
+  if (record === null || typeof record.id !== "string" || record.id.length === 0) return undefined;
+  const projectId =
+    record.projectId === null || typeof record.projectId === "string"
+      ? record.projectId
+      : undefined;
+  if (projectId === undefined) return undefined;
+  const draft: DraftSession = { id: record.id, projectId };
+  const selection = asRecord(record.selection);
+  if (
+    selection !== null &&
+    typeof selection.model === "string" &&
+    typeof selection.thinking === "string" &&
+    typeof selection.credentialProfileId === "string"
+  ) {
+    draft.selection = {
+      model: selection.model,
+      thinking: selection.thinking,
+      credentialProfileId: selection.credentialProfileId,
+    };
+  }
+  if (typeof record.webSearchEnabled === "boolean")
+    draft.webSearchEnabled = record.webSearchEnabled;
+  return draft;
+}
+
+function normalizeExpandedProjects(value: unknown): Record<string, boolean> | undefined {
+  const record = asRecord(value);
+  if (record === null) return undefined;
+  return Object.fromEntries(
+    Object.entries(record).filter(
+      (entry): entry is [string, boolean] => typeof entry[1] === "boolean",
+    ),
+  );
+}
+
+function normalizeExpandedFileDirectories(value: unknown): Record<string, string[]> | undefined {
+  const record = asRecord(value);
+  if (record === null) return undefined;
+  const next: Record<string, string[]> = {};
+  for (const [scope, paths] of Object.entries(record)) {
+    if (!Array.isArray(paths) || !paths.every((item) => typeof item === "string")) continue;
+    next[scope] = [...paths];
+  }
+  return next;
+}
+
+function normalizePositiveNumber(value: unknown, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function normalizePersistedNavigation(
+  persisted: unknown,
+  current: NavigationState,
+): Partial<NavigationState> {
+  const record = asRecord(persisted);
+  if (record === null) return {};
+  const projectId =
+    record.projectId === null ||
+    (typeof record.projectId === "string" && record.projectId.length > 0)
+      ? record.projectId
+      : current.projectId;
+  const sessionId = typeof record.sessionId === "string" ? record.sessionId : current.sessionId;
+  const draftSession =
+    record.draftSession === undefined
+      ? current.draftSession
+      : normalizeDraftSession(record.draftSession);
+  return {
+    projectId,
+    sessionId,
+    draftSession: draftSession === undefined ? null : draftSession,
+    sidebarWidth: normalizePositiveNumber(record.sidebarWidth, current.sidebarWidth),
+    resourceWidth: normalizePositiveNumber(record.resourceWidth, current.resourceWidth),
+    sidebarCollapsed:
+      typeof record.sidebarCollapsed === "boolean"
+        ? record.sidebarCollapsed
+        : current.sidebarCollapsed,
+    resourceCollapsed:
+      typeof record.resourceCollapsed === "boolean"
+        ? record.resourceCollapsed
+        : current.resourceCollapsed,
+    expandedProjects:
+      normalizeExpandedProjects(record.expandedProjects) ?? current.expandedProjects,
+    expandedFileDirectories:
+      normalizeExpandedFileDirectories(record.expandedFileDirectories) ??
+      current.expandedFileDirectories,
+    showIgnoredFiles:
+      typeof record.showIgnoredFiles === "boolean"
+        ? record.showIgnoredFiles
+        : current.showIgnoredFiles,
+  };
+}
+
 interface NavigationState {
   projectId: string | null;
   sessionId: string;
@@ -338,6 +439,10 @@ export const useNavigationStore = create<NavigationState>()(
     {
       name: "larness.nav.v1",
       version: 1,
+      merge: (persisted, current) => ({
+        ...current,
+        ...normalizePersistedNavigation(persisted, current),
+      }),
       partialize: (state) => ({
         projectId: state.projectId,
         sessionId: state.sessionId,
