@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 
-export type IconContainerTone = "amber" | "blue" | "teal" | "violet" | "slate" | "gray";
+export type IconContainerTone = "amber" | "blue" | "teal" | "violet" | "slate" | "gray" | "danger";
 export type IconContainerSize = "sm" | "md" | "lg";
 
 export interface IconContainerProps {
@@ -18,6 +18,7 @@ const tones: Record<IconContainerTone, string> = {
   violet: "bg-[var(--ds-tone-violet-bg)] text-[var(--ds-tone-violet-fg)]",
   slate: "bg-[var(--ds-tone-slate-bg)] text-[var(--ds-tone-slate-fg)]",
   gray: "bg-[var(--ds-tone-gray-bg)] text-[var(--ds-tone-gray-fg)]",
+  danger: "bg-ds-danger-soft text-ds-danger",
 };
 
 const sizes: Record<IconContainerSize, string> = {

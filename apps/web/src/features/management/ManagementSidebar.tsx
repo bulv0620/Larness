@@ -1,4 +1,4 @@
-import { cn, IconContainer } from "@larness/ui";
+import { cn, IconContainer, type IconContainerTone } from "@larness/ui";
 import { ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import type { AppRoute, SettingsSection } from "@/navigation/appRoute";
@@ -15,7 +15,7 @@ interface SidebarEntry {
   key: string;
   label: string;
   icon: typeof MANAGEMENT_SECTION_ICONS.appearance;
-  tone: "amber" | "blue" | "teal" | "violet" | "slate" | "gray";
+  tone: IconContainerTone;
   active: boolean;
   onClick: () => void;
 }

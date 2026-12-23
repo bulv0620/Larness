@@ -42,7 +42,7 @@ import {
   formatDateTime,
   formatDuration,
   isJobFailureStatus,
-  JOB_KIND_LABEL,
+  JOB_KIND_DETAIL_LABEL,
   JOB_STATUS_LABEL,
   JOB_TRIGGER_LABEL,
   jobDetailStatusLabel,
@@ -85,6 +85,10 @@ export function AutomationDetail({
   notify,
   onEdit,
   onSelectRun,
+  onJobLoaded,
+  onJobMissing,
+  onDeleted,
+  onBackToList,
 }: {
   jobId: string;
   runId: string | null;
@@ -93,6 +97,10 @@ export function AutomationDetail({
   notify: AutomationNotify;
   onEdit: () => void;
   onSelectRun: (runId: string) => void;
+  onJobLoaded?: (jobId: string) => void;
+  onJobMissing?: (jobId: string) => void;
+  onDeleted?: (jobId: string) => void;
+  onBackToList?: () => void;
 }) {
   const nav = useAppNavigation();
   const queryClient = useQueryClient();
@@ -122,6 +130,17 @@ export function AutomationDetail({
   });
 
   const job = detail.data;
+  const notFound =
+    detail.isError &&
+    detail.error instanceof ApiError &&
+    (detail.error.code === "NOT_FOUND" || detail.error.status === 404);
+  const loadedJobId = job?.id ?? null;
+  useEffect(() => {
+    if (loadedJobId !== null) onJobLoaded?.(loadedJobId);
+  }, [loadedJobId, onJobLoaded]);
+  useEffect(() => {
+    if (detail.isError) onJobMissing?.(jobId);
+  }, [detail.isError, jobId, onJobMissing]);
   const runItems = (runs.data?.pages ?? []).flatMap((page) => page.items);
   const loadedSelected = runId !== null ? runItems.find((item) => item.id === runId) : undefined;
   const deepRun = useQuery({
@@ -227,6 +246,7 @@ export function AutomationDetail({
     },
     onSuccess: () => {
       setConfirmDelete(false);
+      onDeleted?.(jobId);
       notify({ tone: "success", message: "任务已删除" });
       queryClient.removeQueries({ queryKey: jobKey(jobId) });
       void queryClient.invalidateQueries({ queryKey: jobsKey });
@@ -254,14 +274,16 @@ export function AutomationDetail({
         ? "默认工作区"
         : (projects.find((project) => project.id === job.projectId)?.name ?? job.projectId);
 
+  const backToList = (): void => {
+    if (onBackToList) onBackToList();
+    else nav.goBack(AUTOMATION_ROOT_URL);
+  };
+
   if (detail.isPending) {
     return (
       <div className="min-w-0">
         {!isSplit ? (
-          <CompactNavigation
-            title="任务详情"
-            back={{ label: "自动化", onClick: () => nav.goBack(AUTOMATION_ROOT_URL) }}
-          />
+          <CompactNavigation title="任务详情" back={{ label: "自动化", onClick: backToList }} />
         ) : null}
         <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
           正在读取任务详情…
@@ -271,16 +293,10 @@ export function AutomationDetail({
   }
 
   if (detail.isError) {
-    const notFound =
-      detail.error instanceof ApiError &&
-      (detail.error.code === "NOT_FOUND" || detail.error.status === 404);
     return (
       <div className="min-w-0">
         {!isSplit ? (
-          <CompactNavigation
-            title="任务详情"
-            back={{ label: "自动化", onClick: () => nav.goBack(AUTOMATION_ROOT_URL) }}
-          />
+          <CompactNavigation title="任务详情" back={{ label: "自动化", onClick: backToList }} />
         ) : null}
         {notFound ? (
           <EmptyState
@@ -288,12 +304,7 @@ export function AutomationDetail({
             title="找不到该自动化任务"
             description="任务不存在或已被删除。"
             action={
-              <Button
-                appearance="v321"
-                variant="primary"
-                size="sm"
-                onClick={() => nav.goBack(AUTOMATION_ROOT_URL)}
-              >
+              <Button appearance="v321" variant="primary" size="sm" onClick={backToList}>
                 返回任务列表
               </Button>
             }
@@ -321,7 +332,7 @@ export function AutomationDetail({
       {!isSplit ? (
         <CompactNavigation
           title="任务详情"
-          back={{ label: "自动化", onClick: () => nav.goBack(AUTOMATION_ROOT_URL) }}
+          back={{ label: "自动化", onClick: backToList }}
           actions={
             <button
               type="button"
@@ -358,12 +369,15 @@ export function AutomationDetail({
                 dot={job.lastStatus !== null && !failureStatus}
                 icon={failureStatus ? <TriangleAlert /> : undefined}
               />
-              <span>已启用 · 下次运行 {job.nextRunAt ? formatDateTime(job.nextRunAt) : "—"}</span>
+              <span>
+                {JOB_KIND_DETAIL_LABEL[job.kind]} · 已启用 · 下次运行{" "}
+                {job.nextRunAt ? formatDateTime(job.nextRunAt) : "—"}
+              </span>
             </>
           ) : (
             <>
               <StatusIndicator tone="idle" label="已暂停" icon={<Pause size={13} />} />
-              <span>暂停期间不执行</span>
+              <span>{JOB_KIND_DETAIL_LABEL[job.kind]} · 暂停期间不执行</span>
             </>
           )}
         </div>
@@ -372,17 +386,16 @@ export function AutomationDetail({
       <section className="mt-0">
         <SectionHeader title="任务信息" />
         <ManagementInfoGroup aria-label="任务信息">
-          <ManagementInfoRow label="类型" value={JOB_KIND_LABEL[job.kind]} divider={false} />
-          <ManagementInfoRow label="项目" value={projectLabel} />
+          <ManagementInfoRow label="项目" value={projectLabel} divider={false} />
           {job.kind === "script" ? (
-            <ManagementInfoBlock label="脚本源码">
-              <pre className="m-0 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-ds-button bg-ds-secondary p-3 font-ds-mono text-[12px] leading-[19px] text-ds-ink">
-                {job.script?.source ?? ""}
-              </pre>
-              <p className="mt-2 font-ds text-[12px] leading-[18px] text-ds-warning">
-                脚本以本机账户权限运行，可访问项目外文件和网络。输出有长度限制并经过脱敏。
-              </p>
-            </ManagementInfoBlock>
+            <ManagementInfoRow
+              label="脚本源码"
+              value={
+                <pre className="m-0 max-h-28 max-w-full overflow-auto whitespace-pre-wrap break-words rounded-ds-button bg-ds-secondary px-3 py-1.5 text-left font-ds-mono text-[12px] leading-[19px] text-ds-ink">
+                  {job.script?.source ?? ""}
+                </pre>
+              }
+            />
           ) : (
             <>
               <ManagementInfoRow
@@ -414,6 +427,11 @@ export function AutomationDetail({
             </>
           )}
         </ManagementInfoGroup>
+        {job.kind === "script" ? (
+          <p className="mt-2 px-1 font-ds text-[12px] leading-[18px] text-ds-warning">
+            {"脚本以本机账户权限运行，可访问项目外文件和网络。输出有长度限制并经过脱敏。"}
+          </p>
+        ) : null}
       </section>
 
       <section className="mt-6">
@@ -427,11 +445,20 @@ export function AutomationDetail({
             }
           />
           <ManagementInfoRow label="状态" value={job.enabled ? "已启用" : "已暂停"} />
-          <ManagementInfoRow label="超时" value={`${job.timeoutSeconds} 秒`} />
-          <ManagementInfoRow
-            label="错过触发"
-            value={job.missedPolicy === "run_once" ? "补跑一次" : "跳过"}
-          />
+          <div
+            data-testid="automation-schedule-limits"
+            className="relative flex min-h-[54px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5 font-ds text-[15px] leading-[22px]"
+          >
+            <DetailRowDivider />
+            <dt className="shrink-0 text-ds-ink-2">超时</dt>
+            <dd className="m-0 min-w-0 flex-1 text-ds-ink [font-weight:450] [overflow-wrap:anywhere]">
+              {job.timeoutSeconds} 秒
+            </dd>
+            <dt className="shrink-0 text-ds-ink-2">错过触发</dt>
+            <dd className="m-0 shrink-0 text-ds-ink [font-weight:450]">
+              {job.missedPolicy === "run_once" ? "补跑一次" : "跳过"}
+            </dd>
+          </div>
         </ManagementInfoGroup>
       </section>
 
@@ -512,13 +539,11 @@ export function AutomationDetail({
                         }}
                         className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink ds-focus-ring-inset"
                       >
-                        <IconContainer tone={failure ? "gray" : "gray"}>
+                        <IconContainer tone={failure ? "danger" : "gray"}>
                           {failure ? (
-                            <span className="text-ds-danger">{failureIcon}</span>
+                            failureIcon
                           ) : run.status === "succeeded" ? (
                             <Check aria-hidden="true" />
-                          ) : active ? (
-                            <Clock aria-hidden="true" />
                           ) : (
                             <Clock aria-hidden="true" />
                           )}

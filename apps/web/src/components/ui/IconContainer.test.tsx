@@ -33,5 +33,14 @@ describe("IconContainer", () => {
     );
     expect(container.firstElementChild?.className).toContain("size-[52px]");
     expect(container.firstElementChild?.className).toContain("rounded-[16px]");
+
+    rerender(
+      <IconContainer tone="danger">
+        <svg aria-hidden="true" />
+      </IconContainer>,
+    );
+    expect(container.firstElementChild?.className).toContain("bg-ds-danger-soft");
+    expect(container.firstElementChild?.className).toContain("text-ds-danger");
+    expect(container.firstElementChild?.className).not.toContain("tone-gray");
   });
 });

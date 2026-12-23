@@ -2127,7 +2127,7 @@ function validateGeometry(state, geometry) {
   if (geometry.dialog !== null) {
     near(
       Number.parseFloat(geometry.dialog.style?.borderRadius ?? ""),
-      22,
+      width < 900 ? 24 : 22,
       0.6,
       "dialog radius",
       issues,

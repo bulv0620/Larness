@@ -33,6 +33,11 @@ export const JOB_KIND_LABEL = {
   agent: "Agent",
 } as const;
 
+export const JOB_KIND_DETAIL_LABEL = {
+  script: "脚本任务",
+  agent: "Agent 任务",
+} as const;
+
 export type JobStatusTone = "ok" | "idle" | "warn" | "danger" | "info";
 
 export function jobStatusTone(status: ScheduledJobRunStatus): JobStatusTone {
@@ -77,8 +82,17 @@ export function jobWarning(job: JobSummary): string | null {
   return null;
 }
 
+function jobScheduleSummary(job: JobSummary): string {
+  if (job.schedule.type === "cron") {
+    const expression = "expression" in job.schedule ? (job.schedule.expression ?? "") : "";
+    return expression || "Cron";
+  }
+  const seconds = "seconds" in job.schedule ? (job.schedule.seconds ?? 0) : 0;
+  return `每 ${seconds} 秒`;
+}
+
 export function jobListMeta(job: JobSummary): string {
-  const schedule = scheduleLabel(job);
+  const schedule = jobScheduleSummary(job);
   if (!job.enabled) return `${schedule} · 已暂停`;
   if (job.lastStatus === null) return `${schedule} · 尚未运行`;
   if (job.lastStatus === "succeeded") return `${schedule} · 上次运行成功`;

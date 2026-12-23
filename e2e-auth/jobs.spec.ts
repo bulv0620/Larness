@@ -278,6 +278,162 @@ test("edits task A, preserves task B and reloads the latest data on forward navi
   }
 });
 
+test("auto-displays the first automation task read-only on desktop without writes or history", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await registerPasskey(page);
+  const jobB = await createJobViaApi(page, "E2E 自动展示 B");
+  await page.waitForTimeout(25);
+  const jobA = await createJobViaApi(page, "E2E 自动展示 A");
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api/jobs") && request.method() !== "GET") {
+      writes.push(`${request.method()} ${url.pathname}`);
+    }
+  });
+  try {
+    await page.goto("/?view=automation");
+    await expect(page).toHaveURL(/\/\?view=automation$/);
+    await expect(
+      page.getByRole("heading", { level: 1, name: "E2E 自动展示 A", exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: /E2E 自动展示 A/ })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(page.getByRole("button", { name: /E2E 自动展示 B/ })).not.toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await expect(page.getByTestId("automation-detail")).toContainText("脚本任务");
+    await expect(page.getByText("脚本以本机账户权限运行", { exact: false })).toBeVisible();
+    await expect.poll(() => writes).toEqual([]);
+
+    await page.goto("/?view=automation&task=job_missing_va10");
+    await expect(page.getByText("找不到该自动化任务", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "E2E 自动展示 A", exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /E2E 自动展示 A/ })).not.toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    await page.getByRole("button", { name: "返回任务列表", exact: true }).click();
+    await expect(page).toHaveURL(/\/\?view=automation$/);
+    await expect(page.getByText("选择一个自动化任务", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { level: 1, name: "E2E 自动展示 A", exact: true }),
+    ).toHaveCount(0);
+    expect(writes).toEqual([]);
+  } finally {
+    await cleanupJobs(page, [jobA, jobB]);
+  }
+});
+
+test("compacts automation form fields and keeps save reachable with disabled edit identity", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await registerPasskey(page);
+  const jobId = await createJobViaApi(page, "E2E 表单布局");
+  const measure = () =>
+    page.evaluate(() => {
+      const box = (selector: string) => {
+        const element = document.querySelector(selector);
+        if (!(element instanceof HTMLElement)) return null;
+        const rect = element.getBoundingClientRect();
+        return {
+          x: rect.x,
+          y: rect.y,
+          width: rect.width,
+          height: rect.height,
+          bottom: rect.bottom,
+          right: rect.right,
+        };
+      };
+      const form = document.querySelector('[data-testid="automation-form"]');
+      const card = form?.querySelector("form") ?? null;
+      const style = card instanceof HTMLElement ? getComputedStyle(card) : null;
+      return {
+        paddingLeft: style?.paddingLeft ?? "",
+        paddingTop: style?.paddingTop ?? "",
+        radius: style?.borderTopLeftRadius ?? "",
+        card: box('[data-testid="automation-form"] form'),
+        overflow: form instanceof HTMLElement ? form.scrollWidth - form.clientWidth : Number.NaN,
+        project: box("#auto-project"),
+        kind: box("#auto-kind"),
+        trigger: box("#auto-schedule-type"),
+        cron: box("#auto-cron"),
+        timezone: box("#auto-timezone"),
+        timeout: box("#auto-timeout"),
+        missed: box("#auto-missed"),
+        source: box("#auto-source"),
+        submit: box('[data-testid="automation-form-actions"] button[type="submit"]'),
+        cancel: box('[data-testid="automation-form-actions"] button[type="button"]'),
+        actionsPosition:
+          document.querySelector('[data-testid="automation-form-actions"]') instanceof HTMLElement
+            ? getComputedStyle(
+                document.querySelector('[data-testid="automation-form-actions"]') as HTMLElement,
+              ).position
+            : "",
+        viewportHeight: window.innerHeight,
+      };
+    });
+  try {
+    await page.goto("/?view=automation&mode=create");
+    await expect(page.getByTestId("automation-form")).toBeVisible();
+    await expect(page.locator("#auto-name")).toBeVisible();
+    const desktop = await measure();
+    expect(desktop.overflow).toBeLessThanOrEqual(1);
+    expect(desktop.paddingLeft).toBe("16px");
+    expect(desktop.paddingTop).toBe("16px");
+    expect(desktop.radius).toBe("18px");
+    expect(desktop.card?.width).toBeLessThanOrEqual(760.5);
+    expect(Math.abs((desktop.project?.y ?? 0) - (desktop.kind?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((desktop.trigger?.y ?? 0) - (desktop.cron?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((desktop.timezone?.y ?? 0) - (desktop.timeout?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((desktop.timezone?.y ?? 0) - (desktop.missed?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect(desktop.project?.height ?? 0).toBeGreaterThanOrEqual(45);
+    expect(desktop.source?.y ?? 0).toBeLessThan(desktop.submit?.y ?? 0);
+    expect((desktop.submit?.bottom ?? Number.POSITIVE_INFINITY) <= desktop.viewportHeight).toBe(
+      true,
+    );
+    expect(desktop.submit?.height ?? 0).toBeGreaterThanOrEqual(43);
+    expect(desktop.actionsPosition).toBe("static");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/?view=automation&mode=create");
+    await expect(page.locator("#auto-name")).toBeVisible();
+    const mobile = await measure();
+    expect(mobile.overflow).toBeLessThanOrEqual(1);
+    expect(mobile.paddingLeft).toBe("16px");
+    expect(Math.abs((mobile.project?.y ?? 0) - (mobile.kind?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect(Math.abs((mobile.trigger?.y ?? 0) - (mobile.cron?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect(mobile.timezone?.y ?? 0).toBeLessThan(mobile.timeout?.y ?? 0);
+    expect(Math.abs((mobile.timeout?.y ?? 0) - (mobile.missed?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect((mobile.timeout?.width ?? 0) >= 140).toBe(true);
+    expect(mobile.actionsPosition).toBe("fixed");
+    expect(mobile.submit?.height ?? 0).toBeGreaterThanOrEqual(43);
+    expect(mobile.cancel?.height ?? 0).toBeGreaterThanOrEqual(43);
+    expect((mobile.submit?.x ?? 0) < (mobile.cancel?.x ?? 0)).toBe(true);
+    expect((mobile.submit?.bottom ?? Number.POSITIVE_INFINITY) <= mobile.viewportHeight).toBe(true);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/?view=automation&task=${encodeURIComponent(jobId)}&mode=edit`);
+    await expect(page.locator("#auto-name")).toHaveValue("E2E 表单布局");
+    await expect(page.locator("#auto-project")).toBeDisabled();
+    await expect(page.locator("#auto-kind")).toBeDisabled();
+    const edit = await measure();
+    expect(edit.overflow).toBeLessThanOrEqual(1);
+    expect(Math.abs((edit.project?.y ?? 0) - (edit.kind?.y ?? 0))).toBeLessThanOrEqual(1);
+    expect((edit.submit?.bottom ?? Number.POSITIVE_INFINITY) <= edit.viewportHeight).toBe(true);
+  } finally {
+    await cleanupJobs(page, [jobId]);
+  }
+});
+
 test("runs and cancels a long job on mobile and keeps layout within the viewport", async ({
   page,
 }) => {

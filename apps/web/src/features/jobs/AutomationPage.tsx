@@ -1,10 +1,11 @@
 import { cn, Toast } from "@larness/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { LeaveGuardDialog } from "@/features/management/LeaveGuardDialog";
 import { MANAGEMENT_CONTENT_CLASS } from "@/features/management/ManagementPrimitives";
 import { useManagementLayout } from "@/features/management/ManagementShell";
 import { listProjects } from "@/lib/workspaceApi";
+import { AUTOMATION_ROOT_URL } from "@/navigation/appRoute";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { AutomationDetail, type AutomationNotify } from "./AutomationDetail";
 import { AutomationForm } from "./AutomationForm";
@@ -63,7 +64,9 @@ export function AutomationPage() {
   const projectsQuery = useQuery({
     queryKey: ["projects"],
     queryFn: listProjects,
-    enabled: isAutomation && pageMode !== "list",
+    // Split list mode can display a read-only detail (selected first or restored
+    // task), so project names are still needed even when route.task is absent.
+    enabled: isAutomation && (pageMode !== "list" || isSplit),
     staleTime: 0,
     retry: false,
   });
@@ -99,16 +102,31 @@ export function AutomationPage() {
   const savedListScrollRef = useRef(0);
   const lastTaskRef = useRef<string | null>(null);
   const previousModeRef = useRef(pageMode);
+  const [autoTaskId, setAutoTaskId] = useState<string | null>(null);
+  const autoSelectionSettledRef = useRef(false);
+  const suppressAutoSelectRef = useRef(false);
+
+  const handleJobLoaded = useCallback((id: string) => {
+    lastTaskRef.current = id;
+  }, []);
+
+  const handleJobMissing = useCallback(() => {
+    suppressAutoSelectRef.current = true;
+    autoSelectionSettledRef.current = true;
+  }, []);
+
+  const handleJobDeleted = useCallback((id: string) => {
+    if (lastTaskRef.current === id) lastTaskRef.current = null;
+    suppressAutoSelectRef.current = true;
+    autoSelectionSettledRef.current = true;
+    setAutoTaskId(null);
+  }, []);
 
   useEffect(() => {
     const container = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
     const previous = previousModeRef.current;
     if (previous === "list" && pageMode !== "list") {
       savedListScrollRef.current = container?.scrollTop ?? 0;
-      if (taskId !== null) lastTaskRef.current = taskId;
-    }
-    if (pageMode === "detail" && taskId !== null) {
-      lastTaskRef.current = taskId;
     }
     if (previous !== "list" && pageMode === "list" && container) {
       const top = savedListScrollRef.current;
@@ -126,11 +144,31 @@ export function AutomationPage() {
       return () => window.cancelAnimationFrame(frame);
     }
     previousModeRef.current = pageMode;
-  }, [pageMode, taskId]);
+  }, [pageMode]);
+
+  useEffect(() => {
+    if (!isAutomation || !isSplit || pageMode !== "list") return;
+    if (autoSelectionSettledRef.current) return;
+    if (lastTaskRef.current !== null || suppressAutoSelectRef.current) {
+      autoSelectionSettledRef.current = true;
+      return;
+    }
+    if (listQuery.data === undefined || listQuery.isError) return;
+    autoSelectionSettledRef.current = true;
+    const first = listQuery.data.items[0];
+    if (first !== undefined) setAutoTaskId(first.id);
+  }, [isAutomation, isSplit, pageMode, listQuery.data, listQuery.isError]);
 
   if (!isAutomation) return null;
 
   const jobs = listQuery.data?.items ?? [];
+  const restoredTaskId = pageMode === "list" && isSplit ? lastTaskRef.current : null;
+  const displayedTaskId =
+    pageMode === "detail"
+      ? taskId
+      : pageMode === "list" && isSplit
+        ? (restoredTaskId ?? autoTaskId)
+        : null;
   const parentLabel = nav.meta?.parent?.label ?? "工作空间";
 
   const openListBack = () => {
@@ -150,15 +188,30 @@ export function AutomationPage() {
   };
 
   const openEdit = () => {
-    if (taskId !== null) {
-      nav.navigateAutomation({ task: taskId, mode: "edit" });
+    if (displayedTaskId !== null) {
+      nav.navigateAutomation({ task: displayedTaskId, mode: "edit" });
     }
   };
 
   const selectRun = (id: string) => {
+    if (displayedTaskId === null) return;
+    const target = { task: displayedTaskId, run: id };
     if (taskId !== null) {
-      nav.navigateAutomation({ task: taskId, run: id }, { mode: "replace" });
+      nav.navigateAutomation(target, { mode: "replace" });
+    } else {
+      nav.navigateAutomation(target);
     }
+  };
+
+  const returnToList = () => {
+    if (taskId === null) {
+      lastTaskRef.current = null;
+      suppressAutoSelectRef.current = true;
+      autoSelectionSettledRef.current = true;
+      setAutoTaskId(null);
+      return;
+    }
+    nav.goBack(AUTOMATION_ROOT_URL);
   };
 
   const list = (
@@ -171,7 +224,7 @@ export function AutomationPage() {
       onOpen={openTask}
       onToggle={(id, enabled) => toggleMutation.mutate({ id, enabled })}
       togglingId={togglingId}
-      selectedId={taskId}
+      selectedId={displayedTaskId}
       isSplit={isSplit}
       parentLabel={parentLabel}
       onBack={openListBack}
@@ -199,16 +252,20 @@ export function AutomationPage() {
             <div className="grid grid-cols-[minmax(300px,350px)_minmax(0,1fr)] items-start gap-8">
               <div className="min-w-0">{list}</div>
               <div className="min-w-0">
-                {taskId !== null ? (
+                {displayedTaskId !== null ? (
                   <AutomationDetail
-                    key={taskId}
-                    jobId={taskId}
-                    runId={runId}
+                    key={displayedTaskId}
+                    jobId={displayedTaskId}
+                    runId={pageMode === "detail" ? runId : null}
                     isSplit
                     projects={projectsQuery.data ?? []}
                     notify={notify}
                     onEdit={openEdit}
                     onSelectRun={selectRun}
+                    onJobLoaded={handleJobLoaded}
+                    onJobMissing={handleJobMissing}
+                    onDeleted={handleJobDeleted}
+                    onBackToList={returnToList}
                   />
                 ) : (
                   <div className="px-1 py-2 font-ds text-ds-ink-2">
@@ -219,16 +276,20 @@ export function AutomationPage() {
                 )}
               </div>
             </div>
-          ) : taskId !== null ? (
+          ) : displayedTaskId !== null ? (
             <AutomationDetail
-              key={taskId}
-              jobId={taskId}
+              key={displayedTaskId}
+              jobId={displayedTaskId}
               runId={runId}
               isSplit={false}
               projects={projectsQuery.data ?? []}
               notify={notify}
               onEdit={openEdit}
               onSelectRun={selectRun}
+              onJobLoaded={handleJobLoaded}
+              onJobMissing={handleJobMissing}
+              onDeleted={handleJobDeleted}
+              onBackToList={returnToList}
             />
           ) : (
             list

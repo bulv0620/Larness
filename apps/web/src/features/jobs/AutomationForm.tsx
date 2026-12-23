@@ -14,7 +14,11 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ManagementErrorBlock } from "@/features/management/ManagementPrimitives";
+import {
+  MANAGEMENT_FORM_PRIMARY_CLASS,
+  MANAGEMENT_FORM_TEXT_CLASS,
+  ManagementErrorBlock,
+} from "@/features/management/ManagementPrimitives";
 import { ApiError } from "@/lib/api";
 import { listModelCatalog, listProjects } from "@/lib/workspaceApi";
 import { buildAutomationUrl } from "@/navigation/appRoute";
@@ -423,7 +427,7 @@ export function AutomationForm({
           event.preventDefault();
           void submit();
         }}
-        className="rounded-ds-group bg-ds-content max-[899px]:p-4 max-[899px]:pb-8 min-[900px]:p-5 font-ds"
+        className="rounded-ds-group bg-ds-content p-4 max-[899px]:pb-8 font-ds"
       >
         <div className="flex flex-col gap-4">
           <Field label="任务名称" htmlFor="auto-name" error={errors.name}>
@@ -437,111 +441,122 @@ export function AutomationForm({
             />
           </Field>
 
-          <Field label="项目" htmlFor="auto-project" error={errors.project}>
-            <FormSelect
-              id="auto-project"
-              label="项目"
-              appearance="v321"
-              value={form.projectId}
-              disabled={isEdit}
-              invalid={Boolean(errors.project)}
-              onValueChange={(value) => update({ projectId: value }, ["project"])}
-              options={projectOptions}
-            />
-          </Field>
-
-          <Field label="类型" htmlFor="auto-kind">
-            <FormSelect
-              id="auto-kind"
-              label="类型"
-              appearance="v321"
-              value={form.kind}
-              disabled={isEdit}
-              onValueChange={(value) => update({ kind: value }, ["source", "prompt", "approval"])}
-              options={[
-                { value: "script", label: "脚本" },
-                { value: "agent", label: "Agent" },
-              ]}
-            />
-          </Field>
-
-          <Field label="触发方式" htmlFor="auto-schedule-type">
-            <FormSelect
-              id="auto-schedule-type"
-              label="触发方式"
-              appearance="v321"
-              value={form.scheduleType}
-              onValueChange={(value) => update({ scheduleType: value }, ["cron", "seconds"])}
-              options={[
-                { value: "cron", label: "Cron" },
-                { value: "interval", label: "固定间隔" },
-              ]}
-            />
-          </Field>
-
-          {form.scheduleType === "cron" ? (
-            <Field label="Cron（分 时 日 月 周）" htmlFor="auto-cron" error={errors.cron}>
-              <Input
-                id="auto-cron"
+          <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2">
+            <Field label="项目" htmlFor="auto-project" error={errors.project}>
+              <FormSelect
+                id="auto-project"
+                label="项目"
                 appearance="v321"
-                value={form.cron}
-                invalid={Boolean(errors.cron)}
-                autoComplete="off"
-                onChange={(event) => update({ cron: event.target.value }, ["cron"])}
+                value={form.projectId}
+                disabled={isEdit}
+                invalid={Boolean(errors.project)}
+                onValueChange={(value) => update({ projectId: value }, ["project"])}
+                options={projectOptions}
               />
             </Field>
-          ) : (
-            <Field label="间隔（秒）" htmlFor="auto-seconds" error={errors.seconds}>
+
+            <Field label="类型" htmlFor="auto-kind">
+              <FormSelect
+                id="auto-kind"
+                label="类型"
+                appearance="v321"
+                value={form.kind}
+                disabled={isEdit}
+                onValueChange={(value) => update({ kind: value }, ["source", "prompt", "approval"])}
+                options={[
+                  { value: "script", label: "脚本" },
+                  { value: "agent", label: "Agent" },
+                ]}
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2">
+            <Field label="触发方式" htmlFor="auto-schedule-type">
+              <FormSelect
+                id="auto-schedule-type"
+                label="触发方式"
+                appearance="v321"
+                value={form.scheduleType}
+                onValueChange={(value) => update({ scheduleType: value }, ["cron", "seconds"])}
+                options={[
+                  { value: "cron", label: "Cron" },
+                  { value: "interval", label: "固定间隔" },
+                ]}
+              />
+            </Field>
+
+            {form.scheduleType === "cron" ? (
+              <Field label="Cron（分 时 日 月 周）" htmlFor="auto-cron" error={errors.cron}>
+                <Input
+                  id="auto-cron"
+                  appearance="v321"
+                  value={form.cron}
+                  invalid={Boolean(errors.cron)}
+                  autoComplete="off"
+                  onChange={(event) => update({ cron: event.target.value }, ["cron"])}
+                />
+              </Field>
+            ) : (
+              <Field label="间隔（秒）" htmlFor="auto-seconds" error={errors.seconds}>
+                <Input
+                  id="auto-seconds"
+                  appearance="v321"
+                  type="number"
+                  min={60}
+                  max={604_800}
+                  value={form.seconds}
+                  invalid={Boolean(errors.seconds)}
+                  onChange={(event) => update({ seconds: event.target.value }, ["seconds"])}
+                />
+              </Field>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 min-[900px]:grid-cols-3 min-[900px]:gap-4">
+            <Field
+              label="时区（IANA）"
+              htmlFor="auto-timezone"
+              error={errors.timezone}
+              className="col-span-2 min-[900px]:col-span-1"
+            >
               <Input
-                id="auto-seconds"
+                id="auto-timezone"
+                appearance="v321"
+                value={form.timezone}
+                invalid={Boolean(errors.timezone)}
+                autoComplete="off"
+                onChange={(event) => update({ timezone: event.target.value }, ["timezone"])}
+              />
+            </Field>
+
+            <Field label="超时（秒）" htmlFor="auto-timeout" error={errors.timeout}>
+              <Input
+                id="auto-timeout"
                 appearance="v321"
                 type="number"
                 min={60}
-                max={604_800}
-                value={form.seconds}
-                invalid={Boolean(errors.seconds)}
-                onChange={(event) => update({ seconds: event.target.value }, ["seconds"])}
+                max={3_600}
+                value={form.timeoutSeconds}
+                invalid={Boolean(errors.timeout)}
+                onChange={(event) => update({ timeoutSeconds: event.target.value }, ["timeout"])}
               />
             </Field>
-          )}
 
-          <Field label="时区（IANA）" htmlFor="auto-timezone" error={errors.timezone}>
-            <Input
-              id="auto-timezone"
-              appearance="v321"
-              value={form.timezone}
-              invalid={Boolean(errors.timezone)}
-              autoComplete="off"
-              onChange={(event) => update({ timezone: event.target.value }, ["timezone"])}
-            />
-          </Field>
-
-          <Field label="超时（秒）" htmlFor="auto-timeout" error={errors.timeout}>
-            <Input
-              id="auto-timeout"
-              appearance="v321"
-              type="number"
-              min={60}
-              max={3_600}
-              value={form.timeoutSeconds}
-              invalid={Boolean(errors.timeout)}
-              onChange={(event) => update({ timeoutSeconds: event.target.value }, ["timeout"])}
-            />
-          </Field>
-
-          <Field label="错过触发" htmlFor="auto-missed">
-            <FormSelect
-              id="auto-missed"
-              label="错过触发"
-              appearance="v321"
-              value={form.missedPolicy}
-              onValueChange={(value) => update({ missedPolicy: value })}
-              options={[
-                { value: "skip", label: "跳过" },
-                { value: "run_once", label: "补跑一次" },
-              ]}
-            />
-          </Field>
+            <Field label="错过触发" htmlFor="auto-missed">
+              <FormSelect
+                id="auto-missed"
+                label="错过触发"
+                appearance="v321"
+                value={form.missedPolicy}
+                onValueChange={(value) => update({ missedPolicy: value })}
+                options={[
+                  { value: "skip", label: "跳过" },
+                  { value: "run_once", label: "补跑一次" },
+                ]}
+              />
+            </Field>
+          </div>
 
           {form.kind === "script" ? (
             <div className="flex flex-col gap-1.5">
@@ -553,7 +568,7 @@ export function AutomationForm({
                   invalid={Boolean(errors.source)}
                   spellCheck={false}
                   onChange={(event) => update({ source: event.target.value }, ["source"])}
-                  className="min-h-[160px] resize-y font-ds-mono text-[13px] leading-[21px]"
+                  className="min-h-[104px] resize-y font-ds-mono text-[13px] leading-[21px]"
                 />
               </Field>
               <p className="m-0 font-ds text-[12px] leading-[18px] text-ds-warning">
@@ -569,44 +584,46 @@ export function AutomationForm({
                   value={form.prompt}
                   invalid={Boolean(errors.prompt)}
                   onChange={(event) => update({ prompt: event.target.value }, ["prompt"])}
-                  className="min-h-[112px] resize-y leading-relaxed"
+                  className="min-h-[104px] resize-y leading-relaxed"
                 />
               </Field>
-              <Field
-                label="审批策略"
-                htmlFor="auto-approval"
-                error={
-                  errors.approval && form.approvalPolicy !== "autonomous"
-                    ? errors.approval
-                    : undefined
-                }
-              >
-                <FormSelect
-                  id="auto-approval"
+              <div className="grid grid-cols-1 gap-4 min-[360px]:grid-cols-2">
+                <Field
                   label="审批策略"
-                  appearance="v321"
-                  value={form.approvalPolicy}
-                  invalid={Boolean(errors.approval)}
-                  onValueChange={(value) =>
-                    update({ approvalPolicy: value, autonomousConfirmed: false }, ["approval"])
+                  htmlFor="auto-approval"
+                  error={
+                    errors.approval && form.approvalPolicy !== "autonomous"
+                      ? errors.approval
+                      : undefined
                   }
-                  options={[
-                    { value: "readonly", label: "只读" },
-                    { value: "autonomous", label: "完全自主" },
-                  ]}
-                />
-              </Field>
-              <Field label="模型" htmlFor="auto-model" error={errors.model}>
-                <FormSelect
-                  id="auto-model"
-                  label="模型"
-                  appearance="v321"
-                  value={form.modelKey}
-                  invalid={Boolean(errors.model)}
-                  onValueChange={(value) => update({ modelKey: value }, ["model"])}
-                  options={modelOptions}
-                />
-              </Field>
+                >
+                  <FormSelect
+                    id="auto-approval"
+                    label="审批策略"
+                    appearance="v321"
+                    value={form.approvalPolicy}
+                    invalid={Boolean(errors.approval)}
+                    onValueChange={(value) =>
+                      update({ approvalPolicy: value, autonomousConfirmed: false }, ["approval"])
+                    }
+                    options={[
+                      { value: "readonly", label: "只读" },
+                      { value: "autonomous", label: "完全自主" },
+                    ]}
+                  />
+                </Field>
+                <Field label="模型" htmlFor="auto-model" error={errors.model}>
+                  <FormSelect
+                    id="auto-model"
+                    label="模型"
+                    appearance="v321"
+                    value={form.modelKey}
+                    invalid={Boolean(errors.model)}
+                    onValueChange={(value) => update({ modelKey: value }, ["model"])}
+                    options={modelOptions}
+                  />
+                </Field>
+              </div>
               {form.approvalPolicy === "autonomous" ? (
                 <div className="flex flex-col gap-1.5">
                   <label
@@ -662,7 +679,7 @@ export function AutomationForm({
           <fieldset
             aria-label="表单操作"
             data-testid="automation-form-actions"
-            className="fixed inset-x-0 bottom-0 z-[var(--ds-z-sticky)] flex min-w-0 flex-wrap items-center gap-3 border-t border-ds-divider bg-ds-content pt-3 pr-[calc(var(--ds-safe-right)+16px)] pb-[calc(var(--ds-safe-bottom)+12px)] pl-[calc(var(--ds-safe-left)+16px)] min-[900px]:static min-[900px]:z-auto min-[900px]:border-t-0 min-[900px]:bg-transparent min-[900px]:p-0"
+            className="fixed inset-x-0 bottom-0 z-[var(--ds-z-sticky)] flex min-w-0 flex-wrap items-center gap-2 border-t border-ds-divider bg-ds-content pt-3 pr-[calc(var(--ds-safe-right)+16px)] pb-[calc(var(--ds-safe-bottom)+12px)] pl-[calc(var(--ds-safe-left)+16px)] min-[900px]:static min-[900px]:z-auto min-[900px]:border-t-0 min-[900px]:bg-transparent min-[900px]:p-0"
           >
             <Button
               appearance="v321"
@@ -671,7 +688,7 @@ export function AutomationForm({
               type="submit"
               loading={saving}
               loadingLabel="保存中…"
-              className="min-h-11 min-w-[104px] rounded-[11px] px-4 text-[14px]"
+              className={MANAGEMENT_FORM_PRIMARY_CLASS}
             >
               {isEdit ? "保存更改" : "创建任务"}
             </Button>
@@ -681,7 +698,7 @@ export function AutomationForm({
               size="sm"
               type="button"
               onClick={handleCancel}
-              className="min-h-11 px-2 text-[14px]"
+              className={MANAGEMENT_FORM_TEXT_CLASS}
             >
               取消
             </Button>

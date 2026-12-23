@@ -369,7 +369,8 @@ it("maps server validation errors onto the schedule field without navigating", a
 it("lists jobs, opens the detail, shows run history and runs manually", async () => {
   renderAt("/?view=automation");
   const row = await screen.findByRole("button", { name: /每日检查/ });
-  expect(row).toHaveTextContent("Cron 0 9 * * * · Asia/Shanghai · 上次运行成功");
+  expect(row).toHaveTextContent("0 9 * * * · 上次运行成功");
+  expect(row).not.toHaveTextContent("Asia/Shanghai");
   fireEvent.click(row);
   expect(await screen.findByRole("heading", { name: "每日检查" })).toBeVisible();
   expect(screen.getByText("Cron 0 9 * * * · Asia/Shanghai")).toBeVisible();
@@ -396,13 +397,15 @@ it("disables a job from the detail view and shows a stable error on failure", as
   await waitFor(() => expect(screen.getByText("任务已暂停")).toBeVisible());
 });
 
-it("toggles a list job from its own switch without opening the detail", async () => {
+it("toggles a list job from its own switch without navigating or changing selection", async () => {
   renderAt("/?view=automation");
   const toggle = await screen.findByRole("switch", { name: "暂停 每日检查" });
+  expect(await screen.findByRole("heading", { name: "每日检查" })).toBeVisible();
   fireEvent.click(toggle);
   await waitFor(() => expect(updateJob).toHaveBeenCalledWith("job_1", { enabled: false }));
   expect(screen.getByTestId("test-url")).toHaveTextContent("/?view=automation");
-  expect(screen.queryByRole("heading", { name: "每日检查" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "每日检查" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "文档链接巡检" })).toBeNull();
 });
 
 it("requires a risk confirmation for autonomous Agent jobs", async () => {
@@ -513,24 +516,93 @@ it("renders split layout at 900px and stacked detail navigation below 900px", as
   expect(screen.getByRole("button", { name: "编辑" })).toBeVisible();
 });
 
-it("shows the split placeholder and supports selecting another task with replace", async () => {
+it("auto-displays the first job read-only on desktop first entry without history push or writes", async () => {
   renderAt("/?view=automation", 1100);
-  await screen.findByRole("button", { name: /每日检查/ });
-  expect(screen.getByText("选择一个自动化任务")).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "每日检查" })).toBeVisible();
+  expect(screen.getByText("任务信息")).toBeVisible();
+  expect(screen.getByRole("button", { name: /每日检查/ })).toHaveAttribute("aria-current", "true");
+  expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=automation$/);
+  expect(createJob).not.toHaveBeenCalled();
+  expect(updateJob).not.toHaveBeenCalled();
+  expect(deleteJob).not.toHaveBeenCalled();
+  expect(runJobNow).not.toHaveBeenCalled();
+  expect(cancelJobRun).not.toHaveBeenCalled();
+
   fireEvent.click(screen.getByRole("button", { name: /每日检查/ }));
-  await screen.findByRole("heading", { name: "每日检查" });
-  expect(screen.getByTestId("test-url")).toHaveTextContent("/?view=automation&task=job_1");
+  await waitFor(() =>
+    expect(screen.getByTestId("test-url")).toHaveTextContent("/?view=automation&task=job_1"),
+  );
   fireEvent.click(screen.getByRole("button", { name: /文档链接巡检/ }));
   await screen.findByRole("heading", { name: "文档链接巡检" });
   expect(screen.getByTestId("test-url")).toHaveTextContent("/?view=automation&task=job_2");
   // Switching within an existing detail must not pile a second history entry.
   fireEvent.click(screen.getByRole("button", { name: "test-back" }));
-  expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=automation$/);
+  await waitFor(() =>
+    expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=automation$/),
+  );
+  // Returning to the list restores the object we came from instead of the first row.
+  expect(await screen.findByRole("heading", { name: "文档链接巡检" })).toBeVisible();
+  expect(screen.getByRole("button", { name: /文档链接巡检/ })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(screen.getByRole("button", { name: /每日检查/ })).not.toHaveAttribute("aria-current");
 });
 
-it("renders agent job details including session link and script permission warning", async () => {
+it("keeps the split placeholder when the list is empty, fails, is stacked, or an explicit target is invalid", async () => {
+  vi.mocked(listJobs).mockResolvedValueOnce({ items: [] });
+  const empty = renderAt("/?view=automation", 1100);
+  expect(await screen.findByText("还没有自动化任务")).toBeVisible();
+  expect(screen.getByText("选择一个自动化任务")).toBeVisible();
+  expect(screen.queryByTestId("automation-detail")).toBeNull();
+  empty.unmount();
+
+  vi.mocked(listJobs).mockRejectedValueOnce(new ApiError(500, "INTERNAL", "raw secret error"));
+  const errored = renderAt("/?view=automation", 1100);
+  expect(await screen.findByText("任务列表读取失败，请刷新重试。")).toBeVisible();
+  expect(screen.queryByTestId("automation-detail")).toBeNull();
+  errored.unmount();
+
+  const stacked = renderAt("/?view=automation", 899);
+  await screen.findByRole("button", { name: /每日检查/ });
+  expect(screen.queryByTestId("automation-detail")).toBeNull();
+  expect(screen.getByRole("button", { name: /每日检查/ })).not.toHaveAttribute("aria-current");
+  stacked.unmount();
+
+  renderAt("/?view=automation&task=job_missing", 1100);
+  expect(await screen.findByText("找不到该自动化任务")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "每日检查" })).toBeNull();
+  expect(screen.getByRole("button", { name: /每日检查/ })).not.toHaveAttribute("aria-current");
+  fireEvent.click(screen.getByRole("button", { name: "返回任务列表" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=automation$/),
+  );
+  expect(screen.queryByRole("heading", { name: "每日检查" })).toBeNull();
+  expect(screen.getByText("选择一个自动化任务")).toBeVisible();
+});
+
+it("does not switch to another task after deleting the auto-displayed task", async () => {
+  vi.mocked(deleteJob).mockResolvedValueOnce(undefined);
+  vi.mocked(listJobs)
+    .mockResolvedValueOnce({ items: [baseJob, secondJob] })
+    .mockResolvedValue({ items: [secondJob] });
+  renderAt("/?view=automation", 1100);
+  expect(await screen.findByRole("heading", { name: "每日检查" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "删除任务" }));
+  const dialog = await screen.findByRole("alertdialog", { name: "删除任务？" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "确认删除" }));
+  await waitFor(() => expect(deleteJob).toHaveBeenCalledWith("job_1"));
+  await waitFor(() =>
+    expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=automation$/),
+  );
+  expect(await screen.findByText("选择一个自动化任务")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "文档链接巡检" })).toBeNull();
+});
+
+it("renders agent job details including session link and type metadata", async () => {
   renderAt("/?view=automation&task=job_agent");
   expect(await screen.findByRole("heading", { name: "Agent 巡检" })).toBeVisible();
+  expect(screen.getByText(/Agent 任务/)).toBeVisible();
   expect(screen.getByText("完全自主")).toBeVisible();
   expect(screen.getByText("检查项目状态")).toBeVisible();
   expect(screen.getByRole("button", { name: "打开任务会话" })).toBeVisible();
@@ -541,13 +613,19 @@ it("renders agent job details including session link and script permission warni
   ).toBeNull();
 });
 
-it("shows script permission and output redaction warning in script details", async () => {
+it("shows script permission warning, kind metadata and compact scheduling limits in script details", async () => {
   renderAt("/?view=automation&task=job_1");
   await screen.findByRole("heading", { name: "每日检查" });
+  expect(screen.getByText(/脚本任务/)).toBeVisible();
   expect(
     screen.getByText("脚本以本机账户权限运行，可访问项目外文件和网络。输出有长度限制并经过脱敏。"),
   ).toBeVisible();
   expect(screen.getByText('console.log("ok")')).toBeVisible();
+  const limits = screen.getByTestId("automation-schedule-limits");
+  expect(within(limits).getByText("超时")).toBeVisible();
+  expect(within(limits).getByText("600 秒")).toBeVisible();
+  expect(within(limits).getByText("错过触发")).toBeVisible();
+  expect(within(limits).getByText("跳过")).toBeVisible();
 });
 
 it("shows not found for a missing task route and returns to the list", async () => {
