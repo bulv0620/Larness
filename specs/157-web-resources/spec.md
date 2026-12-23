@@ -2,7 +2,7 @@
 id: 157-web-resources
 title: Web 重构阶段 4：资源工作区
 milestone: 发布后 Web 重构
-status: active
+status: done
 depends_on: [156-web-conversation-workspace]
 owners: [human]
 created: 2026-12-22
@@ -15,7 +15,7 @@ updated: 2026-12-23
 视觉基准：冻结原型 `docs/prototypes/ui-redesign/v3.2.1/`（Design Frozen，未修改）<br>
 冻结决策：[ADR-085 Web 呈现](../../docs/adr/ADR-085-web-presentation.md)（D1–D4）<br>
 前置阶段：[153 连续性](../153-web-shell-continuity/acceptance.md)、[154 阶段 1](../154-web-design-system-auth/acceptance.md)、[155 阶段 2](../155-web-navigation-settings/acceptance.md)、[156 阶段 3](../156-web-conversation-workspace/acceptance.md) 均 `done`。<br>
-状态：**review**。2026-12-23 按用户指令合入 `refactor/web-ui`，RES-8 已复核，待人类确认收口。见[集成验收](acceptance.md#9-阶段-4-与-5-集成验收)。
+状态：**done**。2026-12-23 人类负责人确认阶段 4 验收通过，RES-1～RES-8 正式收口。见[最终确认](acceptance.md#10-最终确认)。此前执行记录保留当时状态。
 
 ## 1. 背景与问题
 
@@ -196,9 +196,9 @@ Then 9 视口 × 浅/深/系统主题与资源状态矩阵（文件树/编辑器
 
 ## 14. 完成定义
 
-- [ ] A1–A8 验收场景全部通过（自动化 + 实际视觉查看 + 前序回归）；
-- [ ] `pnpm check`、`pnpm build`、三套 E2E（隔离端口 3740/3741）通过并记录；
-- [ ] 契约/文档/ROADMAP/STATUS 已更新，`docs/architecture/ui-feedback.md` 按需同步；
-- [ ] 成功/失败/状态提示遵循统一消息反馈与统一文案原则，无新增行内提示条；
-- [ ] 验收材料、回退演练、未验证项记录完整；独立验收与人类确认前保持 `review`；
-- [ ] 未推送/合并 `main`/发布/改版本号/进入阶段 5 或 6。
+- [x] A1–A8 验收场景全部通过（自动化 + 实际视觉查看 + 前序回归）；
+- [x] `pnpm check`、`pnpm build`、三套 E2E（隔离端口 3740/3741）通过并记录；
+- [x] 契约/文档/ROADMAP/STATUS 已更新，`docs/architecture/ui-feedback.md` 按需同步；
+- [x] 成功/失败/状态提示遵循统一消息反馈与统一文案原则，无新增行内提示条；
+- [x] 验收材料、回退演练、未验证项记录完整；独立复核与人类确认完成；
+- [x] 仅按指令集成至 `refactor/web-ui`，未推送、合入 `main`、发布或改版本号。
