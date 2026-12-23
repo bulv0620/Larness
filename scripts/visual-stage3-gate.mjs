@@ -168,5 +168,36 @@ export function composerToolbarIssues(state, toolbarItems) {
   if (attachment.hit !== true) {
     issues.push("attachment control center not hit-testable");
   }
+  if (state.wrappedComposer === true || state.expectedWorkspaceStatus === "error") {
+    return issues;
+  }
+  const positioned = (prefix) =>
+    items.find(
+      (item) => item.label.startsWith(prefix) && Number.isFinite(item.x),
+    ) ?? null;
+  const attachmentItem = positioned("添加附件");
+  const projectItem = positioned("目标项目：");
+  const modelItem = positioned("模型与思考：");
+  const policyItem = positioned("审批策略：");
+  const actionItem =
+    items.find(
+      (item) => /^(发送消息|停止执行)$/.test(item.label) && Number.isFinite(item.x),
+    ) ?? null;
+  const ordered = [
+    ["添加附件", attachmentItem],
+    ...(projectItem === null ? [] : [["目标项目", projectItem]]),
+    ["模型与思考", modelItem],
+    ["审批策略", policyItem],
+    ["发送/停止", actionItem],
+  ].filter(([, item]) => item !== null);
+  for (let index = 1; index < ordered.length; index += 1) {
+    const [previousName, previous] = ordered[index - 1];
+    const [name, current] = ordered[index];
+    if (!(previous.x < current.x)) {
+      issues.push(
+        `composer toolbar order expected ${previousName} before ${name}: ${previous.x} >= ${current.x}`,
+      );
+    }
+  }
   return issues;
 }

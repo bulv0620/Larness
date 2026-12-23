@@ -157,6 +157,23 @@ test("keeps the new-chat hero and composer stable across viewports and themes", 
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(surface).toHaveCSS("height", "104px");
+  await expect(async () => {
+    const headingBox = await heading.boundingBox();
+    const surfaceBox = await surface.boundingBox();
+    expect(Math.abs((headingBox?.y ?? 0) - 318)).toBeLessThanOrEqual(4);
+    expect(Math.abs((surfaceBox?.y ?? 0) - 380)).toBeLessThanOrEqual(4);
+    expect(surfaceBox?.width).toBeCloseTo(740, 0);
+  }).toPass({ timeout: 2000 });
+  const toolbar = surface.locator(".ws321-composer-tools");
+  const plusBox = await toolbar.getByRole("button", { name: "添加附件" }).boundingBox();
+  const projectBox = await toolbar.getByRole("button", { name: /目标项目：/ }).boundingBox();
+  const modelBox = await toolbar.getByRole("button", { name: /模型与思考：/ }).boundingBox();
+  const policyBox = await toolbar.getByRole("button", { name: /审批策略：/ }).boundingBox();
+  const sendBox = await toolbar.getByRole("button", { name: "发送消息" }).boundingBox();
+  expect(plusBox?.x).toBeLessThan(projectBox?.x ?? 0);
+  expect(projectBox?.x).toBeLessThan(modelBox?.x ?? 0);
+  expect(modelBox?.x).toBeLessThan(policyBox?.x ?? 0);
+  expect(policyBox?.x).toBeLessThan(sendBox?.x ?? 0);
   const lightSurface = await surface.evaluate(
     (element) => getComputedStyle(element).backgroundColor,
   );
@@ -170,6 +187,18 @@ test("keeps the new-chat hero and composer stable across viewports and themes", 
   const chip = dock.getByRole("button", { name: "目标项目：larness-web" });
   await expect(chip).toBeVisible();
   await expect(chip).toHaveCSS("height", "44px");
+  await expect(heading).toHaveCSS("font-size", "30px");
+  await expect(heading).toHaveCSS("line-height", "38px");
+  await expect(async () => {
+    const mobileHeadingBox = await heading.boundingBox();
+    const mobileChipBox = await chip.boundingBox();
+    const mobileSurfaceBox = await surface.boundingBox();
+    const mobileInputBox = await input.boundingBox();
+    expect(Math.abs((mobileHeadingBox?.y ?? 0) - 264)).toBeLessThanOrEqual(4);
+    expect(Math.abs((mobileChipBox?.y ?? 0) - 320)).toBeLessThanOrEqual(4);
+    expect(Math.abs((mobileSurfaceBox?.y ?? 0) - 378)).toBeLessThanOrEqual(4);
+    expect(Math.abs((mobileInputBox?.y ?? 0) - 393)).toBeLessThanOrEqual(4);
+  }).toPass({ timeout: 2000 });
   await expect(surface).toHaveCSS("border-radius", "22px");
   await expect(surface).toHaveCSS("padding", "14px 12px 8px 14px");
   await expect(surface).toHaveCSS("height", "102px");
@@ -180,4 +209,80 @@ test("keeps the new-chat hero and composer stable across viewports and themes", 
     ),
   ).toBeLessThanOrEqual(1);
   await page.screenshot({ path: path.join(tmpdir(), "larness-new-chat-mobile.png") });
+});
+
+test("re-expands project resources from the centered home and closes them again", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "新建对话", exact: true }).click();
+  await expect(page.getByTestId("composer-dock")).toHaveAttribute("data-placement", "center");
+  const aside = page.locator("[data-project-resources]");
+  await expect(aside).toBeHidden();
+  await expect(aside).toHaveAttribute("data-resource-visible", "false");
+  const expand = page.getByRole("button", { name: "展开项目资源" });
+  await expect(expand).toBeVisible();
+  await expand.click();
+  await expect(aside).toBeVisible();
+  await expect(aside).toHaveAttribute("data-resource-visible", "true");
+  await expect(page.getByRole("button", { name: "折叠项目资源" })).toBeVisible();
+  await expect(aside.getByRole("tablist", { name: "工作空间视图" })).toBeVisible();
+  await page.getByRole("button", { name: "折叠项目资源" }).click();
+  await expect(aside).toBeHidden();
+  await expect(aside).toHaveAttribute("data-resource-visible", "false");
+});
+
+test("groups the mobile drawer navigation and keeps footer actions reachable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: /打开导航/ }).click();
+  const drawer = page.getByRole("dialog", { name: "导航" });
+  await expect(drawer).toBeVisible();
+  const drawerBox = await drawer.boundingBox();
+  if (!drawerBox) throw new Error("drawer has no bounding box");
+  const newRow = drawer.getByRole("button", { name: "新建对话", exact: true });
+  const searchRow = drawer.locator(".ws321-search");
+  const pendingRow = drawer.getByRole("button", { name: /待处理/ });
+  const automationRow = drawer.getByRole("button", { name: /自动化/ });
+  const opsRow = drawer.getByRole("button", { name: "运维" });
+  const boxes = await Promise.all(
+    [newRow, searchRow, pendingRow, automationRow, opsRow].map((locator) => locator.boundingBox()),
+  );
+  for (const [index, box] of boxes.entries()) {
+    if (!box) throw new Error(`drawer row ${index} has no bounding box`);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    if (index > 0) {
+      const previous = boxes[index - 1];
+      if (!previous) throw new Error(`drawer row ${index - 1} has no bounding box`);
+      expect(box.y).toBeGreaterThanOrEqual(previous.y + previous.height - 0.5);
+      expect(box.y - (previous.y + previous.height)).toBeLessThanOrEqual(2);
+    }
+  }
+  const firstBox = boxes[0];
+  const searchBox = boxes[1];
+  if (!firstBox || !searchBox) throw new Error("drawer navigation boxes missing");
+  expect(Math.abs(searchBox.y - (firstBox.y + firstBox.height) - 1)).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.waitForTimeout(80);
+  const shortDrawerBox = await drawer.boundingBox();
+  if (!shortDrawerBox) throw new Error("drawer has no short viewport bounding box");
+  const settingsRow = drawer.getByRole("button", { name: "设置", exact: true });
+  const hostRow = drawer.locator(".ws321-host-row");
+  await expect(settingsRow).toBeVisible();
+  await expect(drawer.getByTestId("server-host-name")).toBeVisible();
+  const settingsBox = await settingsRow.boundingBox();
+  const hostBox = await hostRow.boundingBox();
+  if (!settingsBox || !hostBox) throw new Error("drawer footer boxes missing");
+  expect(settingsBox.height).toBeGreaterThanOrEqual(44);
+  expect(hostBox.height).toBeGreaterThanOrEqual(44);
+  expect(hostBox.y + hostBox.height).toBeLessThanOrEqual(
+    shortDrawerBox.y + shortDrawerBox.height - 4,
+  );
+  expect(
+    shortDrawerBox.y + shortDrawerBox.height - (hostBox.y + hostBox.height),
+  ).toBeGreaterThanOrEqual(4);
 });

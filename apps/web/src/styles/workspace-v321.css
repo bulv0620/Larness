@@ -1093,6 +1093,7 @@
 }
 
 .ws321-drawer-panel .ws321-new {
+  gap: 11px;
   margin-top: 6px;
   min-height: 44px;
   border-radius: 11px;
@@ -1106,10 +1107,20 @@
   color: var(--ds-text-primary);
 }
 
+.ws321-drawer-panel .ws321-search-row {
+  margin-top: 1px;
+}
+
 .ws321-drawer-panel .ws321-search {
+  gap: 11px;
   min-height: 44px;
   padding: 0 10px;
   border-radius: 11px;
+}
+
+.ws321-drawer-panel .ws321-nav-primary {
+  gap: 1px;
+  margin-top: 1px;
 }
 
 .ws321-drawer-panel .ws321-search-input {
@@ -1136,6 +1147,27 @@
 
 .ws321-drawer-panel .ws321-label-row {
   margin: 18px 10px 6px;
+  letter-spacing: 0.03em;
+}
+
+/* The add-project action keeps a 44px hit area in the drawer without pushing
+   the project list down more than the prototype's label row. */
+.ws321-drawer-panel .ws321-label-row:has(.ws321-label-action) {
+  position: relative;
+  display: block;
+  height: 44px;
+  margin: 0 10px 0;
+  padding-top: 18px;
+}
+
+.ws321-drawer-panel .ws321-label-row:has(.ws321-label-action) .ws321-label-action {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.ws321-drawer-panel .ws321-scroll {
+  min-height: 0;
 }
 
 .ws321-drawer-panel .ws321-project {
@@ -1178,6 +1210,7 @@
 }
 
 .ws321-drawer-panel .ws321-nav-foot {
+  margin-top: 6px;
   padding-top: 8px;
 }
 
@@ -1765,8 +1798,8 @@
 
 @media (min-width: 768px) {
   .ws321-dock.is-centered {
-    padding: 24px calc(32px + var(--ds-safe-right)) calc(32px + 4vh)
-      calc(32px + var(--ds-safe-left));
+    padding: 0 calc(clamp(32px, 4vw, 48px) + var(--ds-safe-right))
+      calc(11vh + var(--ds-safe-bottom)) calc(clamp(32px, 4vw, 48px) + var(--ds-safe-left));
   }
 }
 
@@ -1782,7 +1815,7 @@
   /* Match the prototype's 42% vertical distribution for the centered
      new-chat composer. */
   .ws321-newchat {
-    margin-top: max(52px, calc((100dvh - var(--ds-safe-top) - 208px) * 0.42));
+    margin-top: max(52px, calc((100dvh - var(--ds-safe-top) - 216px) * 0.42));
     margin-bottom: auto;
   }
 }
@@ -1795,11 +1828,18 @@
   margin: 0 0 14px;
   color: var(--ds-text-primary);
   font-family: var(--ds-font-sans);
-  font-size: 28px;
-  line-height: 36px;
+  font-size: 30px;
+  line-height: 38px;
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   text-wrap: balance;
+}
+
+@media (max-width: 359px) {
+  .ws321-newchat-title {
+    font-size: 27px;
+    line-height: 34px;
+  }
 }
 
 @media (min-width: 768px) {
@@ -1859,6 +1899,20 @@
   display: inline-flex;
 }
 
+@media (max-width: 767px) {
+  .ws321-project-chip.ws321-newchat-project {
+    margin-top: 4px;
+    margin-bottom: 14px;
+  }
+}
+
+@media (max-width: 359px) {
+  .ws321-project-chip.ws321-newchat-project {
+    margin-top: 0;
+    margin-bottom: 10px;
+  }
+}
+
 .ws321-comp-btn.ws321-comp-project {
   display: none;
 }
@@ -1879,6 +1933,16 @@
 
   .ws321-comp-btn.ws321-comp-project .ws321-project-chip-label {
     flex: 0 1 auto;
+  }
+
+  .ws321-composer.is-centered .ws321-comp-plus {
+    margin-left: -6px;
+  }
+
+  .ws321-composer.is-centered .ws321-comp-project {
+    gap: 4px;
+    margin-left: 4px;
+    padding: 0 8px 0 6px;
   }
 }
 

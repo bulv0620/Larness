@@ -930,7 +930,6 @@ export function Composer({
           </p>
         ) : null}
         <div className={cn("ws321-composer-tools", centered && !mobileComposer && "has-project")}>
-          {centered ? <ProjectControl className="ws321-comp-project" /> : null}
           <IconButton
             label="添加附件"
             title={attachmentUnavailableMessage ?? "添加 PDF、Office、文本或图片（最大 20 MiB）"}
@@ -940,6 +939,7 @@ export function Composer({
           >
             <Plus size={18} aria-hidden="true" />
           </IconButton>
+          {centered ? <ProjectControl className="ws321-comp-project" /> : null}
 
           <ModelControl
             key={sessionId}

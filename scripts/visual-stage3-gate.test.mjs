@@ -95,9 +95,11 @@ test("normal new-chat attachment control must exist, be enabled and hit-testable
     expectedWorkspaceStatus: "ready",
   };
   const toolbar = [
-    { label: "添加附件", disabled: false, hit: true },
-    { label: "模型与思考：DeepSeek Chat", disabled: false, hit: true },
-    { label: "发送消息", disabled: true, hit: true },
+    { label: "添加附件", disabled: false, hit: true, x: 0 },
+    { label: "目标项目：larness", disabled: false, hit: true, x: 42 },
+    { label: "模型与思考：DeepSeek Chat", disabled: false, hit: true, x: 150 },
+    { label: "审批策略：标准审批", disabled: false, hit: true, x: 300 },
+    { label: "发送消息", disabled: true, hit: true, x: 370 },
   ];
   assert.deepEqual(composerToolbarIssues(state, toolbar), []);
 
@@ -127,4 +129,23 @@ test("normal new-chat attachment control must exist, be enabled and hit-testable
     composerToolbarIssues(failedWorkspace, toolbar.filter((item) => item.label !== "添加附件")),
     ["composer attachment control missing"],
   );
+});
+
+test("centered new-chat toolbar order follows attachment, project, model, policy, send", () => {
+  const state = { kind: "new-chat", expectDialog: null, expectedWorkspaceStatus: "ready" };
+  const toolbar = [
+    { label: "添加附件", disabled: false, hit: true, x: 492 },
+    { label: "目标项目：larness", disabled: false, hit: true, x: 534 },
+    { label: "模型与思考：DeepSeek Chat", disabled: false, hit: true, x: 642 },
+    { label: "审批策略：标准审批", disabled: false, hit: true, x: 1100 },
+    { label: "发送消息", disabled: true, hit: true, x: 1172 },
+  ];
+  assert.deepEqual(composerToolbarIssues(state, toolbar), []);
+  const swapped = toolbar.map((item) => {
+    if (item.label === "添加附件") return { ...item, x: 534 };
+    if (item.label.startsWith("目标项目：")) return { ...item, x: 492 };
+    return item;
+  });
+  const issues = composerToolbarIssues(state, swapped);
+  assert.ok(issues.some((line) => line.includes("expected 添加附件 before 目标项目")));
 });

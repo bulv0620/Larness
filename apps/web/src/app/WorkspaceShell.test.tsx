@@ -63,13 +63,50 @@ describe("V3.2.1 workspace shell", () => {
     expect(screen.queryByTestId("welcome-backdrop")).toBeNull();
     expect(screen.getByTestId("composer-surface")).toHaveAttribute("data-layout", "centered");
     expect(screen.getAllByRole("button", { name: "目标项目：fixture-project" })).toHaveLength(2);
-    // Centered new chats stay full-width like the V3.2.1 home; the toggle is
-    // still reachable and opts into the split workspace for this draft.
+    // Centered new chats collapse the resource workspace by default like the
+    // V3.2.1 home; the toggle re-expands it visibly for this draft.
+    const resource = screen.getByLabelText("项目资源");
+    expect(resource).toHaveAttribute("hidden");
+    expect(resource).toHaveAttribute("inert");
+    expect(resource).toHaveAttribute("aria-hidden", "true");
+    expect(resource).toHaveAttribute("data-resource-visible", "false");
     const toggle = screen.getByRole("button", { name: "展开项目资源" });
     expect(toggle).toBeVisible();
     fireEvent.click(toggle);
+    expect(resource).not.toHaveAttribute("hidden");
+    expect(resource).not.toHaveAttribute("inert");
+    expect(resource).not.toHaveAttribute("aria-hidden");
+    expect(resource).toHaveAttribute("data-resource-visible", "true");
     expect(screen.getByRole("button", { name: "折叠项目资源" })).toBeVisible();
     expect(useResourceWorkspaceStore.getState().centeredWorkspaceOpen).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "折叠项目资源" }));
+    expect(resource).toHaveAttribute("hidden");
+    expect(resource).toHaveAttribute("data-resource-visible", "false");
+    expect(useResourceWorkspaceStore.getState().centeredWorkspaceOpen).toBe(false);
+  });
+
+  it("orders centered composer tools as attachment, project, model, policy, send", async () => {
+    authorize();
+    useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "" });
+    useNavigationStore.getState().startDraft("prj_fixture");
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    const toolbar = screen.getByTestId("composer-surface").querySelector(".ws321-composer-tools");
+    if (!(toolbar instanceof HTMLElement)) throw new Error("composer toolbar missing");
+    const labels = Array.from(toolbar.querySelectorAll("button")).map(
+      (button) => button.getAttribute("aria-label") ?? "",
+    );
+    const indexOf = (prefix: string) => labels.findIndex((label) => label.startsWith(prefix));
+    const attachment = indexOf("添加附件");
+    const project = indexOf("目标项目：");
+    const model = indexOf("模型与思考：");
+    const policy = indexOf("审批策略：");
+    const send = indexOf("发送消息");
+    expect(attachment).toBeGreaterThanOrEqual(0);
+    expect(project).toBeGreaterThan(attachment);
+    expect(model).toBeGreaterThan(project);
+    expect(policy).toBeGreaterThan(model);
+    expect(send).toBeGreaterThan(policy);
   });
 
   it("collapses via Cmd+B into the 64px rail while keeping the workspace mounted", async () => {

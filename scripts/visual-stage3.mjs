@@ -2127,7 +2127,9 @@ async function waitForReady(page, state) {
         );
       }
       if (state.viewport.width >= 1280 && state.kind !== "regression") {
-        if (state.nav?.resourceCollapsed === true) {
+        const centeredHome =
+          state.kind === "new-chat" || state.kind === "menu" || state.kind === "overlay";
+        if (state.nav?.resourceCollapsed === true || centeredHome) {
           await page.waitForFunction(
             () =>
               Array.from(document.querySelectorAll("[data-project-resources]")).every(
@@ -2300,6 +2302,16 @@ async function collectGeometry(page, state) {
       const drawerRect = rect(drawer);
       const drawerClose = drawer?.querySelector('[data-drawer-close]') ?? null;
       const drawerRows = drawer ? Array.from(drawer.querySelectorAll(".ws321-row")).filter(isVisible) : [];
+      const drawerHead = drawer?.querySelector(".ws321-nav-head") ?? null;
+      const drawerNew = drawer?.querySelector(".ws321-new") ?? null;
+      const drawerSearch = drawer?.querySelector(".ws321-search") ?? null;
+      const drawerPrimaryRows = drawer
+        ? Array.from(drawer.querySelectorAll(".ws321-nav-primary .ws321-row")).filter(isVisible)
+        : [];
+      const drawerLabel = drawer?.querySelector(".ws321-label-row") ?? null;
+      const drawerScroll = drawer?.querySelector(".ws321-scroll") ?? null;
+      const drawerFoot = drawer?.querySelector(".ws321-nav-foot") ?? null;
+      const drawerHost = drawer?.querySelector(".ws321-host-row") ?? null;
       const panel = document.querySelector(".ws321-panel");
       const mtopbar = firstVisible(".ws321-mtopbar");
       const mtopbarInner = mtopbar?.querySelector(".ws321-mtopbar-inner") ?? null;
@@ -2458,6 +2470,14 @@ async function collectGeometry(page, state) {
               }
             : null,
           rowHeights: drawerRows.slice(0, 8).map((row) => Number(row.getBoundingClientRect().height.toFixed(2))),
+          head: rect(drawerHead),
+          newRow: rect(drawerNew),
+          searchRow: rect(drawerSearch),
+          primaryRows: drawerPrimaryRows.map(rect),
+          label: rect(drawerLabel),
+          scroll: rect(drawerScroll),
+          foot: rect(drawerFoot),
+          host: rect(drawerHost),
         },
         panel: {
           present: panel !== null,
@@ -2517,7 +2537,7 @@ async function collectGeometry(page, state) {
           statusText: convStatus?.textContent?.trim() ?? null,
         },
         heroTitle: heroTitle
-          ? { ...textStyle(heroTitle), color: stringStyle(heroTitle, "color") }
+          ? { ...textStyle(heroTitle), color: stringStyle(heroTitle, "color"), rect: rect(heroTitle) }
           : null,
         dock: {
           present: dock !== null,
@@ -2904,6 +2924,48 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
           near(g.drawer.closeButton?.width, 44, 1, "drawer close button width");
           near(g.drawer.closeButton?.height, 44, 1, "drawer close button height");
           for (const rowHeight of g.drawer.rowHeights) ge(rowHeight, 44, "drawer row height");
+          if (g.drawer.head && g.drawer.newRow) {
+            near(
+              g.drawer.newRow.top - g.drawer.head.bottom,
+              6,
+              1,
+              "drawer new row top gap",
+            );
+          }
+          if (g.drawer.newRow && g.drawer.searchRow) {
+            near(
+              g.drawer.searchRow.top - g.drawer.newRow.bottom,
+              1,
+              1,
+              "drawer search row gap",
+            );
+          }
+          const primaryRows = g.drawer.primaryRows ?? [];
+          if (g.drawer.searchRow && primaryRows.length > 0) {
+            near(
+              primaryRows[0].top - g.drawer.searchRow.bottom,
+              1,
+              1,
+              "drawer nav group gap",
+            );
+            for (let index = 1; index < primaryRows.length; index += 1) {
+              near(
+                primaryRows[index].top - primaryRows[index - 1].bottom,
+                1,
+                1,
+                "drawer nav row gap",
+              );
+            }
+          }
+          if (g.drawer.foot && g.drawer.rect) {
+            near(
+              g.drawer.rect.bottom - g.drawer.foot.bottom,
+              8,
+              1,
+              "drawer footer bottom inset",
+            );
+          }
+          if (g.drawer.host) ge(g.drawer.host.height, 44, "drawer host row height");
         }
       } else if (g.drawer.visible) {
         issues.push("drawer visible without interaction");
@@ -2922,9 +2984,32 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
           near(g.heroTitle.lineHeight, 40, 1, "hero title line-height desktop");
           near(g.heroTitle.marginBottom, 22, 0.8, "hero title margin-bottom desktop");
         } else {
-          near(g.heroTitle.fontSize, 28, 0.8, "hero title font-size mobile");
-          near(g.heroTitle.lineHeight, 36, 1, "hero title line-height mobile");
+          const narrowMobile = width <= 359;
+          near(
+            g.heroTitle.fontSize,
+            narrowMobile ? 27 : 30,
+            0.8,
+            "hero title font-size mobile",
+          );
+          near(
+            g.heroTitle.lineHeight,
+            narrowMobile ? 34 : 38,
+            1,
+            "hero title line-height mobile",
+          );
           near(g.heroTitle.marginBottom, 14, 0.8, "hero title margin-bottom mobile");
+        }
+        if (desktop && width === 1440 && height === 900 && !state.safeArea && g.heroTitle.rect) {
+          near(g.heroTitle.rect.top, 318, 4, "hero title top desktop 1440x900");
+          if (g.composer.surface) {
+            near(g.composer.surface.top, 380, 4, "composer top desktop 1440x900");
+          }
+        }
+        if (!desktop && width === 390 && height === 844 && !state.safeArea && g.heroTitle.rect) {
+          near(g.heroTitle.rect.top, 264, 4, "hero title top mobile 390x844");
+          if (g.composer.surface) {
+            near(g.composer.surface.top, 378, 4, "composer top mobile 390x844");
+          }
         }
       }
       if (g.convHead.visible) issues.push("desktop conversation header visible on centered new-chat");
@@ -3286,7 +3371,12 @@ async function captureStateOnce(browser, state, cookies) {
       }
       throw error;
     }
-    if (state.page === "workspace" && state.viewport.width >= 1280) {
+    if (
+      state.page === "workspace" &&
+      state.viewport.width >= 1280 &&
+      state.nav?.resourceCollapsed !== true &&
+      !["new-chat", "menu", "overlay"].includes(state.kind)
+    ) {
       await page
         .locator('[data-project-resources] button[aria-label="打开文件 note.txt"]')
         .waitFor({ state: "visible", timeout: 15_000 })
