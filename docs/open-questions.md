@@ -69,7 +69,6 @@
 | Q-119 | Passkey 注册名是否提供自定义 / 重命名入口？同一实例的多条凭据（同实例两个浏览器）如何区分？ | [151](../specs/151-access-config/spec.md) 在 146 基础上增加域名标记，同一实例同一域名的多枚凭据仍用相同派生名。不提供 TUI / Web 改名，也不限制 `authentication/options` 的 `allowCredentials`（公开端点，填入本实例凭据会暴露凭据 ID 与数量） | 可读性、凭据 ID 暴露面 | [146 spec §13](../specs/146-passkey-instance-identity/spec.md#13-开放问题) |
 | Q-120 | 153 WC-11 的创建会话（`createSession`）没有服务端幂等键：网络超时或响应丢失时，前端无法确认服务端是否已创建会话，显式重试可能再创建一个会话。 | 前端已用按桶的 `pendingSubmissions` 原子防重、失败后归档已创建的脚手架会话，并在同一失败快照重试时沿用 `createTurn` 幂等键；未扩展后端契约。若需要强保证，需为创建会话新增幂等键或客户端标记。 | 极端网络不确定下的重复会话风险 | [153 acceptance](../specs/153-web-shell-continuity/acceptance.md#8-第三轮独立审查纠错验收wc-11) |
 | Q-121 | Chromium 对注册选项 `excludeCredentials` 最多接受 64 项；服务端注册选项把全部活跃 Passkey 填入该列表，活跃凭据超过 64 后新设备注册会在浏览器端失败。 | 2026-12-22 阶段 5 真实 E2E 累计到 65 个活跃凭据时复现（Chromium `excludeCredentials` 超过上限 64 的 `RangeError`）；产品侧需决定截断、分批或调整策略，属认证实现变更，阶段 5 按范围不改服务端；`e2e-auth` 夹具在当前测试首次注册前撤销上一测试设备以避免共享 Server 累计触发。 | >64 个活跃 Passkey 时新设备注册失败 | 阶段 5 验收发现；后续认证切片评估 |
-| Q-122 | 阶段 7 是否调整桌面默认分栏、手机选择器、宽屏连接详情及自动化/运维首次选择？ | [160 P1–P4](../specs/160-web-visual-alignment/spec.md#待人类裁定) 分别建议默认 440px、底部面板、独立二级页、普通首次进入只读展示首项。原有手动偏好、失效目标保护和审批不变。 | 影响 155–158 已验收行为，未确认前维持现状 | [双端审计](../specs/160-web-visual-alignment/acceptance.md)，待人类裁定 |
 
 
 ## 已解决
@@ -133,6 +132,8 @@ Q-022（2026-11-03）：人类在阅读 M2-0 PoC 后明确开始 M2-1，G-PoC-M2
 | Q-007 | 产品名与命名空间统一为 Larness；默认数据目录使用 Larness | [ADR-022](adr/ADR-022-product-name-larness.md) |
 
 ## 已确认（勿重复讨论）
+
+- Q-122（2026-12-23）人类确认 [160 P1–P4](../specs/160-web-visual-alignment/spec.md#已确认决策)。桌面默认 440px，手机使用底部面板，宽屏连接详情独立成页，自动化与运维普通首次进入只读展示首项。保留手动偏好、失效目标保护和审批。
 
 - ADR-030：临时服务在 Terminal 启动，服务模块只登记 / 展示 / 转发，源进程退出退登；持久服务由 PM2 管理，人和 AI 同后端能力操作。
 - ADR-030：关闭 / 最小化窗口只隐藏；关闭终端 Tab 显式终止；文件 / Browser Tab 关闭不删文件 / 不停服务。

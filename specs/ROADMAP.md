@@ -1625,15 +1625,15 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | WCL-5 | 跨模块连续性回归 | WCL-4 | `done` |
 | WCL-6 | 集成验收与兼容性检查 | WCL-5 | `review` |
 
-## 160 Web 重构阶段 7 · V3.2.1 双端视觉对齐（draft）
+## 160 Web 重构阶段 7 · V3.2.1 双端视觉对齐（active）
 
 [规格](160-web-visual-alignment/spec.md) · [计划](160-web-visual-alignment/plan.md) · [任务](160-web-visual-alignment/tasks.md) · [双端审计](160-web-visual-alignment/acceptance.md)
 
-159 仍为 review。等待人类确认阶段衔接与 P1–P4 后按下表串行推进。编号对应审计模块，顺序按用户影响排列。
+规格、任务与 P1–P4 已确认。159 保持 review，160 可按下表串行实施，WCL-6 与 VA-12 最后联合验收收口。编号对应审计模块，顺序按用户影响排列。
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
-| VA-4 | 桌面协作分栏与文件编辑 | 159 done + 160 批准 | `todo` |
+| VA-4 | 桌面协作分栏与文件编辑 | WCL-1～5 done + 160 已批准 | `todo` |
 | VA-2 | 项目、模型与策略选择器 | VA-4 | `todo` |
 | VA-5 | 手机文件导航、编辑和传输 | VA-2 | `todo` |
 | VA-6 | Git 变更与差异 | VA-5 | `todo` |

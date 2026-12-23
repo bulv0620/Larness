@@ -6,6 +6,8 @@
 
 ## 当前进行中
 
+- **160 Web 重构阶段 7** 已完成[双端视觉审计](specs/160-web-visual-alignment/acceptance.md)，[规格](specs/160-web-visual-alignment/spec.md)与[任务](specs/160-web-visual-alignment/tasks.md)及 P1–P4 已确认。分支 `task/160-web-visual-alignment`，VA-4 就绪，尚未实施。159 保持 review，WCL-6 与 VA-12 最后联合验收收口。
+
 - **159 Web 重构阶段 6：兼容清理与整体验收（review 待人类最终确认）**：分支 `task/159-web-ui-closure`，实施基线 `ac7c2dd0`（实现提交 `1e3e5316`～`4b2bd099`）。WCL-1 修复导航/window 坏值迁移；WCL-2 清理无消费者旧组件/窗口动作；WCL-3 清理无引用样式/旧 token 并保留共享控件 legacy 默认；WCL-4 移除 Web 7 项无用直接依赖（含 `react-rnd`）；WCL-5 新增真实服务跨模块未保存内容连续性 E2E；WCL-6 完成 A1–A8、`pnpm check`、`pnpm build`、Mock 27/27、Auth 77/77、Prod 77/77、3 张代表截图、秘密扫描与 Git 反向应用只读预检。保持 `review`，未推送/合并/发布/改版本/打 Tag。详见 [验收记录](specs/159-web-ui-closure/acceptance.md)。
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认。
@@ -16,7 +18,6 @@
 
 ## 阻塞与待确认
 
-- **160 Web 重构阶段 7** 已完成[双端视觉审计](specs/160-web-visual-alignment/acceptance.md)，[规格](specs/160-web-visual-alignment/spec.md)与[任务](specs/160-web-visual-alignment/tasks.md)为 draft，待确认 P1–P4 和与 159 的衔接。159 保持 review，未收口。
 
 - **产品决策类待决项**：遥测（Q-006）、备份保留与清理前置（Q-010 / Q-034）、artifacts 删除（Q-011）、多语言 / 内置 TLS / Passkey 恢复（Q-012 / Q-013 / Q-016）、正式服务 `secretRef` 注入（Q-029）、`agent_events` 等保留期（Q-033）、解析隔离与视觉 OCR（Q-077 / Q-078）、checkpoint 事实面（Q-111）、`RESOURCE_LOCKED` 的 Web 提示（Q-114）仍未决，属产品决策而非验证缺口，按真实使用问题驱动，不阻塞当前范围。见 [遗留问题](docs/open-questions.md#待决)。
 - **证据口径（2026-12-02 用户确认）**：116–120、122–125、128–133 的观感 / 实机项与 082/083、Q-039、TR-3 / TR-4 已由用户确认真机目视通过并从本节移出；原记录中未复跑的检查（完整 auth 套件、`test:e2e:prod`、Windows / Ubuntu、真实 Provider 长任务）不再作为阻塞，也不据此宣称已验证，需要时另开验证切片。
