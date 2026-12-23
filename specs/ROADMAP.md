@@ -1610,6 +1610,17 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 2026-12-22 阶段 5 经人类负责人确认验收通过。AOP-1～AOP-8、独立验收非阻塞改进与第二轮纠偏（移动端下半部字段校验聚焦可见性、单列桌面操作栏策略、166 状态视觉矩阵）全部完成；第三轮独立复验通过（`pnpm check`、`pnpm build`、Mock E2E 28/28、阶段 5 相关 Auth/Prod E2E 各 13/13、`visual-stage5.mjs` 166 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0、独立真实浏览器 16/16）。未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未推送/合并/发布/改版本/进入阶段 6。证据、失败/复跑、Q-121 与未验证项见 [验收记录](158-web-automation-ops/acceptance.md#9-最终验收)。
 
-## Web 重构阶段 6 收口准备
+## 159 Web 重构阶段 6 · 兼容清理与整体验收（draft）
 
-157、158 已正式收口，按[总方案](../docs/architecture/web-ui-migration.md#阶段-6-精简验收)建立切片。以 `f34a1b9d` 为集成代码基线，先查旧布局 CSS、依赖及窗口偏好的消费者，再规划清理、升级兼容与回退验证。尚未开始实施。
+[规格](159-web-ui-closure/spec.md) · [计划](159-web-ui-closure/plan.md) · [任务](159-web-ui-closure/tasks.md) · [验收](159-web-ui-closure/acceptance.md) · [精简标准](../docs/architecture/web-ui-migration.md#阶段-6-精简验收)
+
+157、158 已正式收口。规格与任务拆分完成，待人类确认后转 ready，首项为 WCL-1。
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| WCL-1 | 偏好升级与恢复 | 157、158 done | `todo` |
+| WCL-2 | 旧组件与窗口逻辑清理 | WCL-1 | `todo` |
+| WCL-3 | 旧布局样式与共享控件兼容 | WCL-2 | `todo` |
+| WCL-4 | 无引用依赖清理 | WCL-3 | `todo` |
+| WCL-5 | 跨模块连续性回归 | WCL-4 | `todo` |
+| WCL-6 | 集成验收与回退 | WCL-5 | `todo` |

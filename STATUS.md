@@ -10,8 +10,6 @@
 
 ## 已就绪
 
-Web 阶段 6 尚未启动。集成代码基线 `f34a1b9d`，准备工作见[路线图](specs/ROADMAP.md#web-重构阶段-6-收口准备)和[精简验收](docs/architecture/web-ui-migration.md#阶段-6-精简验收)。
-
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认。
 
 [154 Web 重构阶段 1：设计系统、公共组件与认证页面](specs/154-web-design-system-auth/spec.md) 已于 2026-12-21 由人类负责人确认最终独立审查通过并正式收口：接受设计系统、公共组件与认证页面以及统一文案设计原则；真实设备未验证项按 Q13 保留至发布前补验（见 [acceptance §14](specs/154-web-design-system-auth/acceptance.md#14-阶段-1-最终确认2026-12-21)）。规格状态 `done`；未合入 `main`、未发布。
@@ -19,6 +17,8 @@ Web 阶段 6 尚未启动。集成代码基线 `f34a1b9d`，准备工作见[路�
 [155 Web 重构阶段 2：导航体系、管理空间与设置模块](specs/155-web-navigation-settings/spec.md) 于 2026-12-21 经人类负责人确认验收通过，NAV-1～NAV-10 均为 `done`，真机补验范围见 [验收记录](specs/155-web-navigation-settings/acceptance.md)。
 
 ## 阻塞与待确认
+
+- [159 Web 阶段 6](specs/159-web-ui-closure/spec.md) 已完成[任务拆分](specs/159-web-ui-closure/tasks.md)，规格为 `draft`，待人类确认后从 WCL-1 开始。沿用[精简验收](docs/architecture/web-ui-migration.md#阶段-6-精简验收)。
 
 - **产品决策类待决项**：遥测（Q-006）、备份保留与清理前置（Q-010 / Q-034）、artifacts 删除（Q-011）、多语言 / 内置 TLS / Passkey 恢复（Q-012 / Q-013 / Q-016）、正式服务 `secretRef` 注入（Q-029）、`agent_events` 等保留期（Q-033）、解析隔离与视觉 OCR（Q-077 / Q-078）、checkpoint 事实面（Q-111）、`RESOURCE_LOCKED` 的 Web 提示（Q-114）仍未决，属产品决策而非验证缺口，按真实使用问题驱动，不阻塞当前范围。见 [遗留问题](docs/open-questions.md#待决)。
 - **证据口径（2026-12-02 用户确认）**：116–120、122–125、128–133 的观感 / 实机项与 082/083、Q-039、TR-3 / TR-4 已由用户确认真机目视通过并从本节移出；原记录中未复跑的检查（完整 auth 套件、`test:e2e:prod`、Windows / Ubuntu、真实 Provider 长任务）不再作为阻塞，也不据此宣称已验证，需要时另开验证切片。

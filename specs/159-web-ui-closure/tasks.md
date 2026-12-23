@@ -1,0 +1,44 @@
+# 159 任务卡 · Web 重构阶段 6
+
+[规格](spec.md) · [计划与命令](plan.md) · [验收](acceptance.md)
+
+当前为 `draft`。人类确认规格后从 WCL-1 开始。按表串行，每项预计 0.5–2 天，一个任务一个提交。实施前登记分支、开始时间与范围，完成后同步本表、路线图和状态。卡片中的场景编号对应规格 §2。
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| WCL-1 | 偏好升级与恢复 | 157、158 done | `todo` |
+| WCL-2 | 旧组件与窗口逻辑清理 | WCL-1 | `todo` |
+| WCL-3 | 旧布局样式与共享控件兼容 | WCL-2 | `todo` |
+| WCL-4 | 无引用依赖清理 | WCL-3 | `todo` |
+| WCL-5 | 跨模块连续性回归 | WCL-4 | `todo` |
+| WCL-6 | 集成验收与回退 | WCL-5 | `todo` |
+
+## WCL-1 偏好升级与恢复
+
+- 在 `apps/web/src/stores/` 的 resourceLayoutStore、navigationStore、windowLayout 测试中核对迁移和坏值，补齐缺失的跨键与刷新场景。仅修复现行契约内已复现的偏差。
+- 测试与验收覆盖 A1–A3。运行计划中的存储测试和 `e2e-auth/phase4-resources.spec.ts` 相关流程。合法目标可恢复、无串读、布局写入不污染旧键。
+
+## WCL-2 旧组件与窗口逻辑清理
+
+- 核对 `apps/web/src/components/`、`lib/`、`stores/windowStore.ts` 的调用链。在验收摘要记录删除项和保留依据，先迁移仍有效的交互断言，再移除确无消费者的旧实现。
+- 测试与验收覆盖 A3、A5、A7。运行 ResourceWorkspace、ResourceTerminalPanel、ResourcePreviewPanel、windowLayout 和受影响的侧栏测试。验证折叠、焦点、租约、终端关闭和隔离预览。
+
+## WCL-3 旧布局样式与共享控件兼容
+
+- 核查 `apps/web/src/styles/`、`packages/ui/src/` 与页面调用方。清理无引用规则和 token，保留有消费者的默认分支。对共享样式先补受影响控件的行为测试。
+- 测试与验收覆盖 A4、A7。运行受影响的主题、弹层、工作区组件测试与 Mock 主题 E2E，检查明暗切换、焦点、断点和触控。可见变化在最终抽查统一取证。
+
+## WCL-4 无引用依赖清理
+
+- 复核 `apps/web/package.json`、`packages/ui/package.json`、`pnpm-lock.yaml` 和构建入口。对无引用的直接依赖做最小移除，若都需保留则只记录依据。
+- 测试与验收覆盖 A7。对照全仓搜索和 `pnpm --filter @larness/web why react-rnd`，在隔离环境验证冻结锁文件安装、类型和构建。不得夹带升级。构建结果可供最终同版本复用。
+
+## WCL-5 跨模块连续性回归
+
+- 核对 `apps/web/src/features/management/WorkspaceContinuity.test.tsx` 与 `e2e-auth/`。将此前临时验证中缺少的跨页面未保存内容路径纳入已有真实服务测试。复用现有认证、审批、终端和预览反例。
+- 测试与验收覆盖 A4–A6。先运行新增或受影响用例。验证自动化→运维→返回后草稿、文件、订阅仍正确，认证失效或迟到响应不会恢复私有内容或重复写入。
+
+## WCL-6 集成验收与回退
+
+- 按计划完成最终回归和隔离回退，在 `acceptance.md` 记录一次结果，同步本切片、`specs/ROADMAP.md`、`STATUS.md`。
+- 测试与验收覆盖 A1–A8。核对工程门禁、三套 E2E、视觉抽查或免图理由、秘密扫描、旧版读取和回退差异。未测项明确，提交人类评审，通过后正式收口。
