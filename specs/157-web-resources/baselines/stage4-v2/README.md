@@ -8,21 +8,31 @@ SHA-256 hashes and sizes for every committed file plus reproducible provenance.
 
 ## Provenance (stage4-v2)
 
-- **Source commit**: `e8fa474de30bcf2c452bf055c3795c146978348b` (clean working
-  tree; `git status --porcelain` SHA-256 =
-  `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`, i.e. empty).
+- **Source commit**: `7f074824f74cb87f08613b5787ce43c70f4c659b` (clean working
+  tree; `git status --porcelain=v1 --untracked-files=all` SHA-256 =
+  `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`, i.e.
+  empty).
 - **Branch**: `task/157-web-resources`.
-- **Captured at**: `2026-12-22T13:44:26.431Z` by the full run of
-  `node scripts/visual-stage4.mjs` against the production `apps/web/dist`
-  bundle and isolated real-server E2E fixture (temporary data dir, git
-  repository, real PTY/process/preview fixtures, ports 3741/3740).
-- **Source archive**: `.artifacts/visual/157/screens` (local, Git-ignored;
-  77/77 states double-hash stable, 0 geometry/touch/contrast failures, 9/9
+- **Captured at**: `2026-12-23T00:56:00.745Z` by a full rerun of
+  `node scripts/visual-stage4.mjs` from that clean commit against the
+  production `apps/web/dist` bundle and isolated real-server E2E fixture
+  (temporary data dir, git repository, real PTY/process/preview fixtures,
+  ports 3741/3740).
+- **Source archive**: `.artifacts/visual/157/screens` and
+  `.artifacts/visual/157/manifest.json` (local, Git-ignored; 77/77 states
+  double-hash stable, 0 geometry/touch/contrast failures, 9/9
   frozen-prototype side-by-sides, 8 historical stage 2 baseline samples
   verified, 0 secret-scan hits). Every committed PNG in this directory is
-  byte-identical to the corresponding file in that local archive for the
-  recorded source commit; service states were re-run twice and matched across
-  runs after fixture normalization.
+  byte-identical to the corresponding file in that fresh clean rerun archive
+  and to the earlier pre-rerun capture; service states were re-run twice and
+  matched across runs after fixture normalization.
+- **Evidence correction**: the earlier capture at `e8fa474de30bcf2c452bf055c3795c146978348b`
+  was recorded in `.artifacts/reports/157/pre-rerun-visual-manifest.json` with
+  `worktree.clean=false` and `statusSha256=8722c1b70084af84de38c8c69b6b258db434964b61f39d5d7f1b1b653dca1d9a`
+  because baseline files had been written into the working tree during
+  capture. That dirty evidence is superseded by the clean rerun above for the
+  same 22 screens; the historical `../stage4/` (v1) directory remains
+  untouched.
 - **Environment**: macOS arm64 (darwin), Node v24.22.2, pnpm 10.34.9,
   Playwright 1.65.0 bundled Chromium, zh-CN / Asia/Shanghai, DPR 1, reduced
   motion, fixed client time `2026-12-22T10:00:00.000Z`. Mobile states use touch
@@ -59,11 +69,13 @@ and representative stage 1–3 regressions:
 The complete expected state set is `../stage4-expected-states.json` (77 ids).
 The gate verifies the exact state set, double-capture SHA-256 stability, DOM
 geometry, 44px mobile touch targets, contrast, preview isolation, secret scan,
-9 frozen prototype side-by-sides, this manifest's file hashes/provenance
-(including sourceCommit existence and ancestor relationship) and the integrity
-of the historical stage 2 (155) regression baselines. These curated PNGs are
-integrity-pinned references, not an automatic pixel-diff target for future
-runs.
+9 frozen prototype side-by-sides, this manifest's exact 22 curated baseline ID
+set and file hashes/provenance (including `clean=true` requiring
+`statusSha256 = sha256("")`, sourceCommit existence and ancestor
+relationship, and cross-checking `.artifacts/visual/157/manifest.json`
+commit/worktree when present) and the integrity of the historical stage 2
+(155) regression baselines. These curated PNGs are integrity-pinned
+references, not an automatic pixel-diff target for future runs.
 
 ## Reproduce / update policy
 

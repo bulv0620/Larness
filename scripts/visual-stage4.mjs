@@ -49,6 +49,7 @@ import {
   STAGE3_BASELINE_DIR,
   STAGE4_BASELINE_DIR,
   STAGE4_BASELINE_MANIFEST_PATH,
+  STAGE4_CURATED_BASELINE_IDS,
   STAGE4_EXPECTED_MANIFEST_PATH,
   STAGE4_FULL_EVIDENCE_DIR,
   STAGE4_PARTIAL_EVIDENCE_DIR,
@@ -56,6 +57,7 @@ import {
   validateBaselineManifest,
   validateBaselineProvenance,
   validateExpectedManifest,
+  validateLocalEvidenceProvenance,
   validateStateIdSet,
 } from "./visual-stage4-gate.mjs";
 
@@ -2140,7 +2142,11 @@ function validateRegressionBaselines() {
     errors.push(`missing stage4 curated baseline manifest: ${STAGE4_BASELINE_MANIFEST_PATH}`);
   } else {
     stage4Manifest = JSON.parse(readFileSync(stage4ManifestPath, "utf8"));
-    const own = validateBaselineManifest(STAGE4_BASELINE_ABS, stage4Manifest);
+    const own = validateBaselineManifest(
+      STAGE4_BASELINE_ABS,
+      stage4Manifest,
+      STAGE4_CURATED_BASELINE_IDS,
+    );
     errors.push(...own.errors.map((line) => `stage4: ${line}`));
     const provenance = validateBaselineProvenance(stage4Manifest);
     errors.push(...provenance.errors.map((line) => `stage4 provenance: ${line}`));
@@ -2157,6 +2163,37 @@ function validateRegressionBaselines() {
         );
         if (ancestor.status !== 0) {
           errors.push(`stage4 provenance sourceCommit is not an ancestor of HEAD: ${sourceCommit}`);
+        }
+      }
+      const localEvidenceManifestPath = path.join(ROOT, STAGE4_FULL_EVIDENCE_DIR, "manifest.json");
+      if (existsSync(localEvidenceManifestPath)) {
+        let localManifest = null;
+        try {
+          localManifest = JSON.parse(readFileSync(localEvidenceManifestPath, "utf8"));
+        } catch (error) {
+          errors.push(
+            `local evidence manifest is not valid JSON: ${localEvidenceManifestPath} (${error instanceof Error ? error.message : String(error)})`,
+          );
+        }
+        if (localManifest !== null) {
+          let sourceCommitIsAncestor = false;
+          if (
+            typeof localManifest.commit === "string" &&
+            localManifest.commit !== sourceCommit
+          ) {
+            const localAncestor = spawnSync(
+              "git",
+              ["merge-base", "--is-ancestor", sourceCommit, localManifest.commit],
+              { cwd: ROOT },
+            );
+            sourceCommitIsAncestor = localAncestor.status === 0;
+          }
+          const localCheck = validateLocalEvidenceProvenance(
+            localManifest,
+            stage4Manifest.provenance,
+            { sourceCommitIsAncestor },
+          );
+          errors.push(...localCheck.errors.map((line) => `local evidence: ${line}`));
         }
       }
     }

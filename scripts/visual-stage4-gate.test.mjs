@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import {
   acceptanceConclusion,
   contrastPairIssues,
   contrastRatio,
+  EMPTY_WORKTREE_STATUS_SHA256,
   evidenceScope,
   matrixChangeRecovery,
   previewIsolationIssues,
   sha256File,
   STAGE4_BASELINE_DIR,
+  STAGE4_CURATED_BASELINE_IDS,
   STAGE4_EXPECTED_MANIFEST_PATH,
   STAGE4_FULL_EVIDENCE_DIR,
   STAGE4_PARTIAL_EVIDENCE_DIR,
@@ -19,9 +22,12 @@ import {
   validateBaselineManifest,
   validateBaselineProvenance,
   validateExpectedManifest,
+  validateLocalEvidenceProvenance,
   validateStateIdNames,
   validateStateIdSet,
 } from "./visual-stage4-gate.mjs";
+
+const REPO_ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 test("complete stage4 state set rejects missing, duplicate, wrong and unexpected ids", () => {
   const expected = ["layout-1440x900-light", "mobile-files-390x844-dark", "git-changes-1440x900-light"];
@@ -239,4 +245,141 @@ test("baseline provenance requires a clean reproducible source and rejects legac
     assert.ok(result.errors.some((line) => line.includes(fragment)), fragment);
   }
   assert.equal(validateBaselineProvenance({}).ok, false);
+});
+
+test("clean baseline provenance requires the empty worktree status SHA-256", () => {
+  const provenance = {
+    sourceCommit: "7f074824f74cb87f08613b5787ce43c70f4c659b",
+    sourceWorktree: { clean: true, statusSha256: EMPTY_WORKTREE_STATUS_SHA256 },
+    capturedAt: "2026-12-23T00:56:00.745Z",
+    sourceEvidence: ".artifacts/visual/157/manifest.json",
+    environment: {
+      os: "darwin",
+      arch: "arm64",
+      node: "v24.22.2",
+      pnpm: "10.34.9",
+      playwright: "Version 1.65.0",
+      chromium: "Playwright bundled Chromium",
+      locale: "zh-CN",
+      timezone: "Asia/Shanghai",
+      deviceScaleFactor: 1,
+      reducedMotion: "reduce",
+      fixedTime: "2026-12-22T10:00:00.000Z",
+    },
+  };
+  assert.equal(validateBaselineProvenance({ provenance }).ok, true);
+  const dirtyHashClaimedClean = validateBaselineProvenance({
+    provenance: {
+      ...provenance,
+      sourceWorktree: {
+        clean: true,
+        statusSha256: "8722c1b70084af84de38c8c69b6b258db434964b61f39d5d7f1b1b653dca1d9a",
+      },
+    },
+  });
+  assert.equal(dirtyHashClaimedClean.ok, false);
+  assert.ok(
+    dirtyHashClaimedClean.errors.some(
+      (line) => line.includes("statusSha256") && line.includes('sha256("")'),
+    ),
+  );
+});
+
+test("complete stage4 gate pins the exact 22 curated baseline ids", () => {
+  assert.equal(STAGE4_CURATED_BASELINE_IDS.length, 22);
+  assert.equal(new Set(STAGE4_CURATED_BASELINE_IDS).size, 22);
+  const dir = mkdtempSync(path.join(tmpdir(), "stage4-curated-"));
+  try {
+    writeFileSync(path.join(dir, "one.png"), "baseline");
+    const hash = sha256File(path.join(dir, "one.png"));
+    const files = (ids) => ids.map((id) => ({ id, file: "one.png", sha256: hash }));
+    const manifest = (ids) => ({ samples: ids.length, files: files(ids) });
+    assert.equal(
+      validateBaselineManifest(dir, manifest(STAGE4_CURATED_BASELINE_IDS), STAGE4_CURATED_BASELINE_IDS).ok,
+      true,
+    );
+    const missing = STAGE4_CURATED_BASELINE_IDS.slice(0, -1);
+    const missingResult = validateBaselineManifest(
+      dir,
+      manifest(missing),
+      STAGE4_CURATED_BASELINE_IDS,
+    );
+    assert.equal(missingResult.ok, false);
+    assert.ok(missingResult.errors.some((line) => line.includes("missing baseline id")));
+    const replaced = [...STAGE4_CURATED_BASELINE_IDS.slice(0, -1), "unexpected-baseline-id"];
+    const replacedResult = validateBaselineManifest(
+      dir,
+      manifest(replaced),
+      STAGE4_CURATED_BASELINE_IDS,
+    );
+    assert.equal(replacedResult.ok, false);
+    assert.ok(replacedResult.errors.some((line) => line.includes("unexpected baseline id")));
+    assert.ok(replacedResult.errors.some((line) => line.includes("missing baseline id")));
+    const duplicate = [...STAGE4_CURATED_BASELINE_IDS.slice(0, -1), STAGE4_CURATED_BASELINE_IDS[0]];
+    const duplicateResult = validateBaselineManifest(
+      dir,
+      manifest(duplicate),
+      STAGE4_CURATED_BASELINE_IDS,
+    );
+    assert.equal(duplicateResult.ok, false);
+    assert.ok(duplicateResult.errors.some((line) => line.includes("duplicate baseline id")));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const baselineDir = path.join(REPO_ROOT, STAGE4_BASELINE_DIR);
+  const baselineManifest = JSON.parse(readFileSync(path.join(baselineDir, "manifest.json"), "utf8"));
+  assert.equal(
+    validateBaselineManifest(baselineDir, baselineManifest, STAGE4_CURATED_BASELINE_IDS).ok,
+    true,
+  );
+  assert.equal(validateBaselineProvenance(baselineManifest).ok, true);
+});
+
+test("local visual evidence cross-checks provenance commit and worktree", () => {
+  const provenance = {
+    sourceCommit: "7f074824f74cb87f08613b5787ce43c70f4c659b",
+    sourceWorktree: { clean: true, statusSha256: EMPTY_WORKTREE_STATUS_SHA256 },
+  };
+  const local = {
+    partial: false,
+    acceptanceScope: "full",
+    commit: provenance.sourceCommit,
+    worktree: { ...provenance.sourceWorktree },
+  };
+  assert.equal(validateLocalEvidenceProvenance(local, provenance).ok, true);
+  assert.equal(validateLocalEvidenceProvenance(null, provenance).ok, true);
+  assert.equal(validateLocalEvidenceProvenance(null, provenance).present, false);
+  const dirtyLocal = validateLocalEvidenceProvenance(
+    {
+      ...local,
+      worktree: {
+        clean: false,
+        statusSha256: "8722c1b70084af84de38c8c69b6b258db434964b61f39d5d7f1b1b653dca1d9a",
+      },
+    },
+    provenance,
+  );
+  assert.equal(dirtyLocal.ok, false);
+  assert.ok(dirtyLocal.errors.some((line) => line.includes("worktree.clean")));
+  assert.ok(dirtyLocal.errors.some((line) => line.includes("worktree.statusSha256")));
+  const wrongCommit = validateLocalEvidenceProvenance(
+    { ...local, commit: "a".repeat(40) },
+    provenance,
+  );
+  assert.equal(wrongCommit.ok, false);
+  assert.ok(wrongCommit.errors.some((line) => line.includes("commit")));
+  assert.equal(
+    validateLocalEvidenceProvenance(
+      { ...local, commit: "a".repeat(40) },
+      provenance,
+      { sourceCommitIsAncestor: true },
+    ).ok,
+    true,
+  );
+  const partial = validateLocalEvidenceProvenance(
+    { ...local, partial: true, acceptanceScope: "partial" },
+    provenance,
+  );
+  assert.equal(partial.ok, false);
+  assert.ok(partial.errors.some((line) => line.includes("complete")));
 });

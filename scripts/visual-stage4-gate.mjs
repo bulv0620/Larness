@@ -12,6 +12,38 @@ export const STAGE4_BASELINE_MANIFEST_PATH = `${STAGE4_BASELINE_DIR}/manifest.js
 export const STAGE3_BASELINE_DIR =
   "specs/156-web-conversation-workspace/baselines/stage2-155";
 
+/** Complete gate pins the exact curated 22 baseline IDs, not just the count. */
+export const STAGE4_CURATED_BASELINE_IDS = Object.freeze([
+  "layout-1440x900-light",
+  "layout-1440x900-dark",
+  "layout-1024x768-light",
+  "layout-768x1024-light",
+  "layout-fullwidth-1440x900-dark",
+  "files-editor-1440x900-light",
+  "conflict-1440x900-light",
+  "git-diff-1440x900-light",
+  "git-history-1440x900-dark",
+  "terminal-running-1440x900-dark",
+  "services-list-1440x900-light",
+  "preview-live-1440x900-light",
+  "preview-error-1440x900-light",
+  "layout-390x844-light",
+  "layout-390x844-dark",
+  "mobile-git-changes-390x844-light",
+  "mobile-terminal-390x844-dark",
+  "mobile-services-390x844-dark",
+  "mobile-open-views-390x844-light",
+  "mobile-safe-area-390x844-light",
+  "reg-new-chat-1440x900-light",
+  "reg-mobile-settings-390x844-light",
+]);
+
+export function sha256Text(value) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+export const EMPTY_WORKTREE_STATUS_SHA256 = sha256Text("");
+
 /** Committed baselines are read-only; changes create a new versioned manifest. */
 export function matrixChangeRecovery(manifestPath = STAGE4_EXPECTED_MANIFEST_PATH) {
   const versionMatch = /(v)(\d+)(\.json)$/.exec(manifestPath);
@@ -66,6 +98,13 @@ export function validateBaselineProvenance(manifest) {
     !/^[0-9a-f]{64}$/.test(provenance.sourceWorktree.statusSha256)
   ) {
     errors.push("provenance.sourceWorktree.statusSha256 must be a SHA-256");
+  } else if (
+    provenance.sourceWorktree?.clean === true &&
+    provenance.sourceWorktree.statusSha256 !== EMPTY_WORKTREE_STATUS_SHA256
+  ) {
+    errors.push(
+      `provenance.sourceWorktree.statusSha256 must equal sha256("") (${EMPTY_WORKTREE_STATUS_SHA256}) when sourceWorktree.clean is true`,
+    );
   }
   if (
     typeof provenance.capturedAt !== "string" ||
@@ -164,13 +203,35 @@ export function sha256File(file) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
-export function validateBaselineManifest(dir, manifest) {
+export function validateBaselineManifest(dir, manifest, expectedIds = null) {
   const errors = [];
   if (!manifest || !Array.isArray(manifest.files) || manifest.files.length === 0) {
     return { ok: false, errors: ["baseline manifest is missing or has no files"] };
   }
   if (manifest.samples !== manifest.files.length) {
     errors.push(`baseline manifest samples ${manifest.samples} != files ${manifest.files.length}`);
+  }
+  if (expectedIds !== null) {
+    const expectedSet = new Set(expectedIds);
+    const seen = new Map();
+    for (const entry of manifest.files) {
+      const id = entry?.id;
+      if (typeof id !== "string" || id.trim() === "") {
+        errors.push("baseline manifest entry is missing an id");
+        continue;
+      }
+      const count = seen.get(id) ?? 0;
+      seen.set(id, count + 1);
+      if (count === 1) errors.push(`duplicate baseline id: ${id}`);
+      if (!expectedSet.has(id)) errors.push(`unexpected baseline id: ${id}`);
+    }
+    const missing = [...expectedSet].filter((id) => !seen.has(id)).sort();
+    for (const id of missing) errors.push(`missing baseline id: ${id}`);
+    if (manifest.samples !== expectedIds.length) {
+      errors.push(
+        `baseline manifest samples ${manifest.samples} != curated baseline ids ${expectedIds.length}`,
+      );
+    }
   }
   for (const entry of manifest.files) {
     const file = path.join(dir, entry.file ?? `${entry.id}.png`);
@@ -188,6 +249,64 @@ export function validateBaselineManifest(dir, manifest) {
     }
   }
   return { ok: errors.length === 0, errors };
+}
+
+/**
+ * When local full-run evidence exists it must corroborate the committed
+ * baseline provenance. A later clean commit may be accepted when the caller
+ * has verified provenance.sourceCommit is its ancestor; worktree fields must
+ * always match exactly (catching a dirty capture falsely claimed as clean).
+ */
+export function validateLocalEvidenceProvenance(
+  localManifest,
+  provenance,
+  { sourceCommitIsAncestor = false } = {},
+) {
+  if (localManifest === null || localManifest === undefined) {
+    return { ok: true, present: false, errors: [] };
+  }
+  const errors = [];
+  if (typeof localManifest !== "object" || Array.isArray(localManifest)) {
+    return { ok: false, present: true, errors: ["local evidence manifest is malformed"] };
+  }
+  if (localManifest.partial !== false || localManifest.acceptanceScope !== "full") {
+    errors.push("local evidence manifest must be a complete (non-partial) run");
+  }
+  if (
+    typeof localManifest.commit !== "string" ||
+    !/^[0-9a-f]{40}$/.test(localManifest.commit)
+  ) {
+    errors.push("local evidence manifest commit must be a full 40-character commit SHA");
+  } else if (
+    typeof provenance?.sourceCommit === "string" &&
+    localManifest.commit !== provenance.sourceCommit &&
+    sourceCommitIsAncestor !== true
+  ) {
+    errors.push(
+      `local evidence manifest commit ${localManifest.commit} does not match baseline provenance sourceCommit ${provenance.sourceCommit}`,
+    );
+  }
+  const localWorktree = localManifest.worktree;
+  const baselineWorktree = provenance?.sourceWorktree;
+  if (
+    localWorktree === null ||
+    typeof localWorktree !== "object" ||
+    Array.isArray(localWorktree)
+  ) {
+    errors.push("local evidence manifest worktree is missing or malformed");
+  } else if (baselineWorktree && typeof baselineWorktree === "object") {
+    if (localWorktree.clean !== baselineWorktree.clean) {
+      errors.push(
+        `local evidence worktree.clean ${String(localWorktree.clean)} != baseline provenance ${String(baselineWorktree.clean)}`,
+      );
+    }
+    if (localWorktree.statusSha256 !== baselineWorktree.statusSha256) {
+      errors.push(
+        `local evidence worktree.statusSha256 ${String(localWorktree.statusSha256)} != baseline provenance ${String(baselineWorktree.statusSha256)}`,
+      );
+    }
+  }
+  return { ok: errors.length === 0, present: true, errors };
 }
 
 export function acceptanceConclusion({
