@@ -92,3 +92,21 @@ it("A5: switching tabs sends no termination request; explicit close targets only
   expect(useWindowStore.getState().windows[0]?.tabs.map((tab) => tab.resourceId)).toEqual([idB]);
   expect(screen.getByRole("tab", { name: /Shell B/ })).toBeInTheDocument();
 });
+
+it("keeps the clicked tab and its sibling when termination is unconfirmed", async () => {
+  vi.mocked(readTerminal).mockResolvedValue(row(idB) as never);
+  vi.mocked(terminalAction).mockRejectedValue(new Error("offline"));
+  renderTabs();
+  fireEvent.click(screen.getByRole("button", { name: "关闭 Shell B" }));
+  await waitFor(() =>
+    expect(screen.getByText("终止未确认，已保留 Tab；请核对状态后重试。")).toBeVisible(),
+  );
+  expect(readTerminal).toHaveBeenCalledTimes(1);
+  expect(readTerminal).toHaveBeenCalledWith(idB);
+  expect(terminalAction).toHaveBeenCalledTimes(1);
+  expect(terminalAction).toHaveBeenCalledWith(idB, "terminate", { confirmed: true });
+  expect(useWindowStore.getState().windows[0]?.tabs.map((tab) => tab.resourceId)).toEqual([
+    idA,
+    idB,
+  ]);
+});

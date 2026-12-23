@@ -29,8 +29,8 @@ export function TerminalView({ terminal }: { terminal: TerminalInfo | undefined 
 
     const term = new XTerm({
       fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-      fontSize: 12,
-      lineHeight: 1.5,
+      fontSize: 13,
+      lineHeight: 1.45,
       cursorBlink: true,
       convertEol: true,
       scrollback: 2000,

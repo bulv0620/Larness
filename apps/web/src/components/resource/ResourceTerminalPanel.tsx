@@ -49,19 +49,21 @@ export function ResourceTerminalPanel({
       data-layout={layout}
       data-visible={visible ? "true" : "false"}
     >
-      {terminalWindow ? (
-        <div className="res321-terminal-tabs">
-          <WindowTabs window={terminalWindow} />
-        </div>
-      ) : null}
-      <div className="res321-terminal-body">
-        {activeTab ? (
-          <TerminalWindow tab={activeTab} visible={visible} />
-        ) : (
-          <div className="res321-terminal-empty" role="status">
-            正在准备终端…
+      <div className="res321-terminal-shell">
+        {terminalWindow ? (
+          <div className="res321-terminal-tabs">
+            <WindowTabs window={terminalWindow} />
           </div>
-        )}
+        ) : null}
+        <div className="res321-terminal-body">
+          {activeTab ? (
+            <TerminalWindow tab={activeTab} visible={visible} />
+          ) : (
+            <div className="res321-terminal-empty" role="status">
+              正在准备终端…
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

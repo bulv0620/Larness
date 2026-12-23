@@ -44,11 +44,11 @@ vi.mock("@/features/windows/TerminalWindow", () => ({
   ),
 }));
 
-function renderPanel(visible = true) {
+function renderPanel(visible = true, layout: "split" | "compact" | "narrow" | "mobile" = "split") {
   return render(
     <QueryClientProvider client={queryClient}>
       <section data-testid="resource-panel-terminal">
-        <ResourceTerminalPanel layout="split" visible={visible} />
+        <ResourceTerminalPanel layout={layout} visible={visible} />
       </section>
     </QueryClientProvider>,
   );
@@ -73,6 +73,36 @@ describe("ResourceTerminalPanel", () => {
     });
     expect(screen.queryByTestId("fake-terminal-tabs")).toBeVisible();
     expect(screen.getByTestId("fake-terminal-window")).toHaveTextContent("terminal:empty");
+  });
+
+  it("renders terminal tabs and content inside the inset shell for desktop, full-bleed on mobile", () => {
+    useWindowStore.getState().open({
+      kind: "terminal",
+      resourceId: "term_1",
+      title: "Shell 1",
+      projectId: "prj_a",
+      source: "project",
+    });
+    const view = renderPanel(true, "split");
+    const panel = screen
+      .getByTestId("resource-panel-terminal")
+      .querySelector(".res321-terminal-panel");
+    const shell = panel?.querySelector(".res321-terminal-shell");
+    expect(shell).not.toBeNull();
+    expect(shell).toContainElement(screen.getByTestId("fake-terminal-tabs"));
+    expect(shell).toContainElement(screen.getByTestId("fake-terminal-window"));
+
+    view.rerender(
+      <QueryClientProvider client={queryClient}>
+        <section data-testid="resource-panel-terminal">
+          <ResourceTerminalPanel layout="mobile" visible={true} />
+        </section>
+      </QueryClientProvider>,
+    );
+    expect(panel).toHaveAttribute("data-layout", "mobile");
+    expect(panel?.querySelector(".res321-terminal-shell")).toContainElement(
+      screen.getByTestId("fake-terminal-window"),
+    );
   });
 
   it("renders existing terminal tabs and keeps the terminal mounted while hidden", () => {

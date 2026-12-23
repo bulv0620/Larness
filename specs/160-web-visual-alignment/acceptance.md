@@ -509,3 +509,59 @@
 
 - 按精简验收未重跑完整 Auth / Prod 套件、阶段 1–5 全量视觉矩阵与历史基线；未做真机（iOS Safari / Android Chrome）、软键盘、读屏、Windows/Ubuntu 与其他浏览器验证；本项为本地 Chromium 1440×900 与 390×844 实测，不冒充真机。
 - 本项不修改路由语义、冻结 ADR、业务字段、权限/审批/数据库或依赖；阶段 7 未收口，下一项 VA-7 不在本提交实施。
+
+### VA-7 终端视图与快捷键（2026-12-23）
+
+状态：`done`（阶段 7 保持 `active`，VA-9 就绪；159 保持 `review`，不随本项收口）。分支 `task/160-web-visual-alignment`，实施基线 `4f28cbce`；VA-7 代码、测试与文档为独立提交（提交 SHA 见分支历史）。对照证据 D05、M09，验收场景 A8、A9。
+
+**实现摘要**
+
+- 桌面内缩外壳（D05）：`ResourceTerminalPanel` 增加 `.res321-terminal-shell`，将终端窗口 Tab 条与活动终端内容放入同一外壳；`.res321-terminal-panel` 桌面内边距 12px、背景 `--ds-bg-content`，外壳 14px 圆角、1px 边框、`overflow:hidden`；移动端 `data-layout="mobile"` 保持全宽全高、无内边距/边框/圆角。保留现有终端多 Tab、新建确认、双击/F2 改名、溢出滚动、关闭目标与隐藏保持挂载语义。
+- 终端 Tab：桌面行高维持 46px（M2-9 既有几何契约），移动行高 52px；Tab 圆角 9px、间距 6px、字号 12.5px、内边距 `0 4px 0 10px`、激活态 `rgba(255,255,255,.1)` + 600、未激活使用 `--res-term-dim`；移动关闭/新建/操作/溢出按钮保留 44px 触控。
+- 终端输出与快捷键：xterm 容器桌面 `padding:16px 18px`、移动 `12px 14px 14px`，终端字号 13px / 行高 1.45（`TerminalScreens.createTerminalScreen` 与 Mock `TerminalView` 同步）；移动/粗指针快捷栏 `44×44` 键、圆角 9px、6px 间距、`6px 10px` 内边距、12px 等宽字，保留现有 `Esc/Tab/Ctrl+C/Ctrl+D/Ctrl+L/↑↓←→/复制/粘贴` 与租约/忙/回放守卫。
+- 输入权状态（M09）：`LiveTerminalView` 新增 `terminalOwnerStatus` 与 `.res321-term-footer/.res321-term-owner`（`data-owner-state`）：持有输入为「输入控制权：此设备」，未获取为「输入控制权：未获取」，其他设备/AI 持有为只读警示「仅查看 · 输入控制权：其他设备 / AI」，终态/断开/不可用分别显示对应状态；只读色 `--res-term-warn`。移动与粗指针始终显示状态条，桌面仅在只读/异常时显示（正常 D05 不增加行）。真实 xterm/PTY 仍是唯一输入面，未新增模拟命令输入栏。
+- 底部净空与尺寸同步：移动终端面板底部净空改为 `58 + 8 + safe-bottom + 28px`（94px 无安全区），快捷键与输入权条位于浮动 Tab 栏上方；`ResizeObserver` 在面板/视口/壳尺寸变化后 `fit.fit()` 并在持有输入时经现有 `/api/terminals/:id/resize` 同步 `cols/rows`；隐藏传 `visible=false` 关闭 WS/释放租约但保留 xterm DOM 且不调用 terminate；主动关闭仍只对点击的 Tab 做 `readTerminal` + `terminate` 确认终态后移除，未确认时保留该 Tab 与兄弟 Tab。
+- 未改服务端、REST/WS/IPC、数据库、配置键、权限/审批/项目锁、预览隔离、依赖或冻结原型；仅更新 `docs/contracts/resource-views.md` 终端展示条款与 Web 展示/测试。
+
+**同状态修前 / 修后实测（Chromium 1440×900 / 390×844，DPR 1，减少动态效果；单位 CSS px）**
+
+原型测量 `.artifacts/reports/160/va7-proto-measure.json`；修后实测 `.artifacts/reports/160/va7-after-measure.json`（真实 Server，桌面浅色与移动深色；桌面夹具侧栏/对话宽度与审计 D05 不同，Shell 尺寸按相对面板内缩比较）与阶段 4 partial 报告；修前采用审计 `rail4-terminal-running-1440x900-light.png`、`4-mobile-terminal-390x844-dark.png` 与旧实现类名/代码。截图在 `.artifacts/visual/160/va7-after/` 与 `.artifacts/visual/157-partial/screens/`（均本地不提交）。
+
+| 关键尺寸 / 状态 | 原型 | 修前（审计 / 代码） | 修后实测 |
+|---|---:|---:|---:|
+| D05 终端面板内边距 / 表面 | 12px / `rgb(255,255,255)` | 0 / 黑色面板 `rgb(15,17,21)` | **12px / `rgb(255,255,255)`** |
+| D05 终端外壳 | 901×802 @ (517,76)，圆角 14，边框 1 | 无外壳，面板即黑色全宽 | **相对面板内缩 12px（实测 x714 y64 716×826 → shell x726 y76 692×802，y/高度与原型一致），圆角 14，边框 1** |
+| D05 终端 Tab | 原型桌面单静态终端无 Tab | 黑色面板内叠 46px Tab 行，Tab 36px / r8 / 12px | **外壳内 46px 行，Tab 36px / r9 / 12.5px / 600 / 间距 6；多 Tab 真实能力保留** |
+| D05 终端输出 | 内边距 16×18，13/21 等宽 | `padding:8px`，12px | **`padding:16px 18px`，xterm 13px / 行高 1.45（`TerminalScreen` y124 h753）** |
+| M09 顶栏 / Tab 行 | 52；子页 Tab 行 53（52+1），Tab 44/r9/12.5/间距 6 | 52；Tab 行 53，Tab 44/r8/13/间距 4 | **52；Tab 行 53，Tab 44/r9/12.5/间距 6/内边距 0 4 0 10（移动含 44px 关闭按钮）** |
+| M09 输出区 | y105 h428，`12px 14px 14px`，12.5/19 | y?，`10px 12px`，12px | **y105 h505（无模拟输入行，真实 xterm 输入），`12px 14px 14px`，13px/1.45** |
+| M09 快捷键区 | y533 h107，`6px 10px`，gap 6，键 44×44 r9 12px | 代码 `8px 12px`，11 个真实键 | **y610 h107，`6px 10px`，gap 6，键 44×44 r9 12px；2 行，保留 Ctrl+C/D/L 真实键** |
+| M09 输入权 / 底部关系 | 输入区 y640 h84（含模拟输入框）；Tab 栏 y778 | 仅「终端操作」菜单内显示，无可见 owner；面板底距 86px | **owner 条 y717 h33（文字 y724 11.5/16），面板底 750；浮动 Tab 栏 y778 → 28px 净空；`scrollWidth=390`** |
+| 输入权状态 | 此设备 / 仅查看 · 其他设备 / 终端已退出 / 连接已断开 | 菜单项 + 提示 | **设备/未获取/其他设备/AI/已退出/已终止/已中断/连接已断开/终端不可用；只读警示色；E2E 释放后「输入权：未获取」且 Esc 禁用、复制可用** |
+| 尺寸同步 / 生命周期 | 真实尺寸自适应 | ResizeObserver + resize API，已有退出确认 | **单测模拟容器 80×24→100×30 断言 fit 与 resize POST；真实 E2E 视口 390×844→430×932 断言新 cols/rows；只读不抢租约、隐藏关闭 WS 不 terminate、关闭未确认保留两 Tab** |
+| 深色 / 对比度 / 溢出 | 语义可读 | 暗色终端可读 | **stage4 terminal 6 状态 0 对比度失败 / 0 秘密命中；390 无横溢，触控 44×44** |
+
+修后证据：`.artifacts/visual/160/va7-after/va7-d05-light.png`、`va7-d05-dark.png`、`va7-m09-light.png`、`va7-m09-dark.png`；阶段 4 生产截图 `.artifacts/visual/157-partial/screens/terminal-running-1440x900-light.png`、`terminal-running-1440x900-dark.png`、`terminal-ended-1440x900-light.png`、`terminal-unavailable-1440x900-dark.png`、`terminal-disconnected-1440x900-dark.png`、`mobile-terminal-390x844-dark.png`；原型本地对照 `proto-d05.png`、`proto-m09-dark.png`；明细 `.artifacts/reports/160/va7-proto-measure.json`、`va7-before-measure.json`、`va7-after-measure.json`、`va7-stage4-terminal.log` 等（均本地不提交）。
+
+**保留偏差与依据**
+
+- 桌面保留真实多终端 Tab 条（切换/关闭/新建/溢出/改名）并放入内缩外壳；原型 D05 是单静态终端，无 Tab 条。移动 Tab 因真实关闭按钮保留 44px 触控，Tab 宽度随名称变化；原型单一样本无关闭按钮。
+- 保留真实 PTY/xterm 输入面，不复制原型 M09 的模拟命令输入框与发送行；因此 owner 状态条 33px 替代原型 84px 输入区，输出区多出约 52px 高度。真实快捷键仍为 `Ctrl+C/D/L` 等 11 键（原型把 `Ctrl/Alt` 做成二级菜单），经既有租约队列发送，不持有输入权时禁用、复制可用。
+- 外壳背景沿用现有 `#0f1115` 与 xterm 主题/对比度基线（原型桌面为 `#14161b`、深色 `#0c0e12`）；内边距、14px 圆角、1px 边框、Tab 与底部净空已对齐，不改设计 token。
+- 桌面正常持有输入时隐藏 owner 状态条以避免 D05 增加额外行；只读（其他设备/AI）或断开/不可用时显示，保留 A8 的只读/失败可见性。
+- 真实工作区保留 5 个主 Tab、资源头部与 fixture 对话/侧栏宽度，D05 只比较终端壳相对几何与表面；未补造原型示例终端输出或示例命令。
+- 原型与真机未跑项沿用审计边界：未验证真实移动设备、软键盘、横屏、读屏、Windows/Ubuntu 与其他浏览器；阶段 7 未整体收口。
+
+**验证**
+
+- 先红后绿：新增 `ResourceTerminalPanel` 内缩外壳断言、`LiveTerminalView.test.tsx`（只读租约、输入权状态映射、隐藏生命周期、ResizeObserver 尺寸同步与 resize 请求）与 `TerminalLifecycle` 关闭未确认保留目标/兄弟 Tab 用例；实现前目标测试因缺少 `.res321-terminal-shell`、`terminal-owner` 与 `terminalOwnerStatus` 失败（同时修正测试内订阅 ACK 连接 ID 需 UUID 与 happy-dom 尺寸桩的夹具问题），实现后目标 3 文件 9 项通过。
+- `pnpm --filter @larness/web test`：155 文件 / 1084 项全部通过（输出中的 happy-dom iframe 警告为既有环境噪声）；`pnpm --filter @larness/web typecheck` 通过；改动文件 `pnpm exec biome check` 0 error。
+- `pnpm test:e2e --workers=1`（Mock）：33/33 通过。
+- 定向 Auth E2E：`e2e-auth/terminal-alignment.spec.ts` 1/1（真实 PTY 桌面 12px 内缩/圆角/边框、移动 Tab/快捷键/owner/底部 28px 净空/无横溢、视口变化 resize 同步、释放后只读且 PTY 仍 RUNNING）；`e2e-auth/terminals.spec.ts -g "M2-9 project terminal rename"` 1/1；`e2e-auth/phase4-resources.spec.ts -g "phase 4 mobile workspace round-trips"` 1/1；`e2e-auth/phase3-corrective.spec.ts -g "S5 terminal late lease"` 1/1。
+- `pnpm --filter @larness/web build`：通过（生产构建，仅既有 >500 kB chunk 提示）；`node scripts/visual-stage4.mjs --skip-build --only terminal`：6 状态 `partial-pass`，0 失败 / 0 对比度失败 / 0 秘密命中。
+- `pnpm check`（2026-12-23）：退出码 0（`check:artifacts`、artifacts 单测、Biome 1121 文件 0 error、全量 typecheck、Web 155 文件 / 1084 项通过、Agent 8 文件 / 80 通过 + 1 跳过、Server 234 文件 / 1384 通过 / 15 跳过）。提交前复核 `pnpm check:artifacts`、`git diff --cached` 与 `git status`（无构建产物、秘密或无关文件）。
+
+**未验证 / 约束**
+
+- 按精简验收未重跑完整 Auth / Prod 套件（留 VA-12 联合验收）、阶段 1–5 全量视觉矩阵与历史基线；未做真机（iOS Safari / Android Chrome）、软键盘、横屏、读屏、Windows/Ubuntu 与其他浏览器验证；本项为本地 Chromium 1440×900 / 390×844 实测，不冒充真机。
+- 本项不修改路由语义、冻结 ADR、业务字段、权限/审批/数据库或依赖；阶段 7 未收口，下一项 VA-9 不在本提交实施。

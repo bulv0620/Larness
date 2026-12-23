@@ -53,8 +53,9 @@ export function useTerminalScreens() {
 
 export function createTerminalScreen(): TerminalScreen {
   const terminal = new Terminal({
-    fontSize: 12,
-    fontFamily: "ui-monospace, Menlo, monospace",
+    fontSize: 13,
+    lineHeight: 1.45,
+    fontFamily: "ui-monospace, SF Mono, SFMono-Regular, Menlo, Consolas, monospace",
     cursorBlink: true,
     scrollback: 2000,
     disableStdin: true,

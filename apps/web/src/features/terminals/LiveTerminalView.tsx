@@ -41,6 +41,57 @@ const labels = {
   INTERRUPTED: "已中断",
 };
 
+export type TerminalOwnerState =
+  | "ours"
+  | "agent"
+  | "other-human"
+  | "idle"
+  | "ended"
+  | "disconnected";
+
+export interface TerminalOwnerStatus {
+  state: TerminalOwnerState;
+  label: string;
+  readonly: boolean;
+}
+
+export function terminalOwnerStatus(input: {
+  status: string | null | undefined;
+  ended: boolean;
+  ours: boolean;
+  aiControlled: boolean;
+  otherHumanControlled: boolean;
+  queryError: boolean;
+  disconnected: boolean;
+}): TerminalOwnerStatus {
+  if (input.ended) {
+    const label =
+      input.status === "TERMINATED"
+        ? "终端已终止"
+        : input.status === "INTERRUPTED"
+          ? "终端已中断"
+          : "终端已退出";
+    return { state: "ended", label, readonly: true };
+  }
+  if (input.queryError) return { state: "disconnected", label: "终端不可用", readonly: true };
+  if (input.status && input.status !== "RUNNING") {
+    const label =
+      input.status === "CREATED"
+        ? "正在创建终端"
+        : input.status === "STOPPING"
+          ? "正在终止终端"
+          : (labels[input.status as keyof typeof labels] ?? input.status);
+    return { state: "idle", label, readonly: true };
+  }
+  if (input.disconnected) return { state: "disconnected", label: "连接已断开", readonly: true };
+  if (input.ours) return { state: "ours", label: "输入控制权：此设备", readonly: false };
+  if (input.aiControlled)
+    return { state: "agent", label: "仅查看 · 输入控制权：AI", readonly: true };
+  if (input.otherHumanControlled)
+    return { state: "other-human", label: "仅查看 · 输入控制权：其他设备", readonly: true };
+  return { state: "idle", label: "输入控制权：未获取", readonly: false };
+}
+
 function isEditableControl(element: HTMLElement): boolean {
   if (element.isContentEditable) return true;
   if (element.tagName === "TEXTAREA" || element.tagName === "SELECT") return true;
@@ -166,6 +217,22 @@ export function LiveTerminalView({
     lease.expiresAt > now &&
     query.data?.status === "RUNNING" &&
     !query.isError;
+  const otherHumanControlled =
+    !!connection &&
+    lease?.ownerType === "human" &&
+    lease.expiresAt > now &&
+    lease.ownerConnectionId !== connection &&
+    query.data?.status === "RUNNING" &&
+    !query.isError;
+  const ownerStatus = terminalOwnerStatus({
+    status: query.data?.status,
+    ended: terminalEnded,
+    ours,
+    aiControlled,
+    otherHumanControlled,
+    queryError: query.isError,
+    disconnected: error.startsWith("连接已断开"),
+  });
 
   useLayoutEffect(() => {
     if (terminalEnded) {
@@ -698,6 +765,17 @@ export function LiveTerminalView({
                 .catch(() => setActionError("粘贴失败，请检查剪贴板权限。"));
             }}
           />
+          <div
+            className={cn("res321-term-footer", ownerStatus.readonly && "is-readonly")}
+            data-owner-state={ownerStatus.state}
+          >
+            <p
+              className={cn("res321-term-owner", ownerStatus.readonly && "is-readonly")}
+              data-testid="terminal-owner"
+            >
+              {ownerStatus.label}
+            </p>
+          </div>
         </>
       ) : null}
     </div>
