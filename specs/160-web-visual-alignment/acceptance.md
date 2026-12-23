@@ -116,6 +116,59 @@
 | M45 | 全部日志 | 调整 | 顶部与日志区域布局接近。只比组件，不比较日志行数。 | VA-11 |
 | M46 | 停止确认 | 调整 | 原型是摘要，正式版增加目标信息块。保留目标名、风险提示和确认步骤。 | VA-11 |
 
-## 阶段 7 验收 · 未开始
+## 阶段 7 验收 · 进行中
 
 实施后在此追加任务、提交、同状态对照编号、修前后实测、保留偏差和批准依据、检查结果及未测范围。保留上述原始审计及本地原图，复验另存子目录。
+
+### VA-4 桌面协作分栏与文件编辑（2026-12-23）
+
+状态：`done`（阶段 7 保持 `active`，后续 VA-2 等未开始；阶段 6 保持 `review`，不随本项收口）。分支 `task/160-web-visual-alignment`，实施基线 `ac37160b`；VA-4 代码、测试与文档为独立提交（提交 SHA 见分支历史与交付记录）。对照证据 D01、D02，验收场景 A5、A6。
+
+**实现摘要**
+
+- P1：`clampConversationWidth` 无有效手动偏好时默认 `440px`，保留最小 340、最大 58% 与可用空间约束；已保存有效 `conversationWidth` 优先；双击分隔条恢复新默认 440。同步修订 [资源契约](../../docs/contracts/resource-views.md)。
+- 桌面工作区头部（54px）合并主 Tab、文件 Tab（`WindowTabs`）与文件操作（在文件树中定位 / 刷新 / 保存）：文件 Tab 经 `FileHeaderSlotContext` portal，保留多标签切换/关闭、脏标记与关闭确认；路径移至底栏与 Tab title，不再单占一行。窄工作区（容器 ≤760px，含 1440 侧栏展开的 716px 工作区）主 Tab 按 compact 规则图标化；修复 `WindowTabs` 溢出判定，单 Tab 不再因箭头占用宽度误判溢出。
+- 文件树 236px、树行 28px / 13px、层级缩进 8px、目录/选中样式对齐冻结基准；编辑器从工作区头下方 10px 开始（1440×900 顶部 y=74），Monaco 13px / 21px、46px 行号槽、浅/深表面复用 `--ds-bg-content`（浅 #FFFFFF / 深 #191B1F），自定义语法色与行号色；保留冲突、草稿、保存、刷新、监听、只读预览与原有业务语义。
+- 未改服务端、REST/WS/IPC、数据库、权限、审批、项目锁、预览隔离、依赖或冻结原型。旧偏好键不回写。
+
+**同状态修前 / 修后实测（1440×900，侧栏收起为 64px，浅/深一致；单位 CSS px）**
+
+| 关键尺寸 | 原型 / D01-D02 证据 | 修前实测（审计 `a4-*`） | 修后实测 |
+|---|---:|---:|---:|
+| 对话栏宽 / 起点 | 440 @ (64,10) | 546 @ (64,10) | **440 @ (64,10)** |
+| 资源工作区 x / 宽 | 505 / 925 | 611 / 819 | **505 / 925** |
+| 文件树宽 | 236 | 240 | **236** |
+| 编辑区 x / 宽 | 741 / 689 | 851 / 579 | **741 / 689** |
+| 代码容器 y | 74 | 146 | **74**（Monaco x741 y74，view-lines x787 y74） |
+| 代码首行 y / 行高 | 74 / 21 | 146 / 12px 字号 | **74 / 21**（13px 字号） |
+| 代码行号槽宽 | 46（代码起点 x=787） | 62（代码起点 x=913） | **46（代码起点 x=787）** |
+| 文件 Tab 行高 / 位置 | 32 / y20.5（在 54px 头部） | 39 独立行（在编辑区内） | **32 / y20.5（在 54px 头部）** |
+| 树行高 / 字号 | 28 / 13 | 30 / 12 | **28 / 13** |
+| 编辑器与工作区背景（浅 / 深） | 同表面 | 深色衔接偏差（D02） | **255,255,255 / 25,27,31 两侧一致** |
+| 手动宽度 / 刷新恢复 / 双击 | 旧有效值优先，双击新默认 | 手动值优先，默认 40% | **456 持久化保留；双击复位 440** |
+
+修后证据：本地 `.artifacts/visual/160/va4-after/va4-d01-light.png`、`va4-d02-dark.png`（2 Tab 同状态）及 `va4-expanded.png`（1440 侧栏展开 716px 工作区，主 Tab 图标化、单 Tab 无溢出箭头）；明细 `measure-a4.json`；原型测量 `.artifacts/reports/160/va4-proto-measure.json`；采集与命令日志 `.artifacts/reports/160/va4-*.log`（均本地不提交）。原型与修前原图保留于 `.artifacts/visual/160/`。
+
+**保留偏差与依据**
+
+- 真实工作区保留第 5 个主 Tab（服务）、Material 文件类型图标、Monaco 语法/诊断、28px 底栏状态（含路径与文件监听状态）；D01 原型仅展示 4 个主 Tab 与无底栏的只读代码视图，属于正式能力差异，保留。
+- 文件树保留既有 sticky 作用域行 + 32px 毛玻璃工具栏（120 / 157 验收要求），因此首行树 y=122（原型无工具栏首行 y=66）；树宽、行高、字号、缩进与视觉表面已对齐，工具栏不遮挡编辑区代码起点。
+- `WindowTabs` 多标签溢出使用既有左右滚动箭头与键盘/滚轮语义（原型为下拉全部文件），保留既有交互与可访问性；窄工作区按 compact 规则图标化主 Tab。
+- 对话/文件内容夹具不同（新会话占位、根目录 2 个文件），仅比较布局层级、尺寸、表面与控件状态，不比较样本文字或数据量。
+- 原型与真机未跑项沿用审计边界：未验证真实移动设备、软键盘、读屏、Windows/Ubuntu 与其他浏览器。
+
+**验证**
+
+- 先红后绿：新增/更新 `resourceLayoutStore.test.ts`、`ResourceWorkspace.test.tsx`、`ResourceFilesPanel.test.tsx`、`FileWindow.headerSlot.test.tsx` 先复现 4 项失败（默认宽度、头部多标签、编辑区重复 Tab 行、头部 portal/底栏路径），实现后全部通过。
+- `pnpm --filter @larness/web test:file ...`（目标文件）通过；`pnpm --filter @larness/web test`：150 文件 / 1022 项通过；`pnpm --filter @larness/web typecheck` 通过。
+- `LARNESS_E2E_PORT=3792 LARNESS_E2E_PREVIEW_PORT=3793 pnpm exec playwright test -c playwright.auth.config.ts e2e-auth/phase4-resources.spec.ts -g "phase 4 desktop workspace persists layout"`：1/1 通过（含默认 440、头部文件 Tab/无重复行、树 236、编辑区 689/x741、Monaco y74、代码起点 x+46、13px/21px、浅深表面一致、单 Tab 无溢出箭头、手动宽度/双击复位、脏稿关闭与传输流程）。
+- `LARNESS_E2E_PORT=3794 LARNESS_E2E_PREVIEW_PORT=3795 pnpm exec playwright test -c playwright.auth.config.ts e2e-auth/files.spec.ts`：2/2 通过。
+- `pnpm test:e2e --workers=1 e2e/demo.spec.ts`：18/18 通过；全量 Mock E2E `pnpm test:e2e --workers=1`：27/27 通过。
+- `pnpm build`：通过（生产构建，Vite 仅既有 >500 kB chunk 提示）。
+- `node scripts/visual-stage4.mjs --skip-build --only files-editor`（production build）：`PARTIAL conclusion=partial-pass states=2 failed=0 contrastFailures=0 secretHits=0`（浅/深 files-editor 状态、标题不溢出、无横向页面溢出）。
+- `pnpm check`（2026-12-23）：退出码 0（`check:artifacts`、artifacts 单测、Biome、typecheck、全部单测：Web 150 文件 / 1022 项；Agent 80 通过 + 1 跳过；Server 229 文件 / 1384 通过 / 15 跳过）。暂存后复核 `pnpm check:artifacts` 与 `git diff --cached`。
+
+**未验证 / 约束**
+
+- 按精简验收未重跑三套完整 E2E（Auth/Prod 全量留 VA-12 联合验收）、未重跑阶段 1–5 全量视觉矩阵/历史基线、未做真机与辅助技术验证；原型与修后对照为本地 Chromium 1440×900 实测，不冒充真机。
+- 本项不修改路由语义、冻结 ADR、业务字段或权限；阶段 7 未收口，下一项 VA-2 不在此提交实施。

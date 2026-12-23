@@ -297,6 +297,35 @@ describe("ResourceWorkspace desktop shell", () => {
     expect(useFileDraftStore.getState().drafts[tab.resourceId]).toBeUndefined();
   });
 
+  it("hosts multi-file tabs and the file action slot in the desktop workspace header", () => {
+    useWindowStore.getState().open({
+      kind: "files",
+      resourceId: "/prj_a/a.txt",
+      title: "a.txt",
+      projectId: "prj_a",
+      source: "project",
+      file: { scope: { projectId: "prj_a" }, path: "a.txt" },
+    });
+    useWindowStore.getState().open({
+      kind: "files",
+      resourceId: "/prj_a/b.txt",
+      title: "b.txt",
+      projectId: "prj_a",
+      source: "project",
+      file: { scope: { projectId: "prj_a" }, path: "b.txt" },
+    });
+    renderWorkspace("split");
+    const region = screen.getByLabelText("项目资源");
+    const header = region.querySelector(".res321-head");
+    expect(header).not.toBeNull();
+    if (!header) throw new Error("missing workspace header");
+    expect(within(header as HTMLElement).getByRole("tablist", { name: "窗口 Tab" })).toBeVisible();
+    expect(within(header as HTMLElement).getByRole("tab", { name: /a\.txt/ })).toBeVisible();
+    expect(within(header as HTMLElement).getByRole("tab", { name: /b\.txt/ })).toBeVisible();
+    expect(header.querySelector(".res321-head-file-actions")).toBeInTheDocument();
+    expect(region.querySelector(".res321-file-tabs-row")).toBeNull();
+  });
+
   it("closes a clean active file directly from the header without a close request", () => {
     useWindowStore.getState().open({
       kind: "files",

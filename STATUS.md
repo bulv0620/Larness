@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **160 Web 重构阶段 7** 已完成[双端视觉审计](specs/160-web-visual-alignment/acceptance.md)，[规格](specs/160-web-visual-alignment/spec.md)与[任务](specs/160-web-visual-alignment/tasks.md)及 P1–P4 已确认。分支 `task/160-web-visual-alignment`，VA-4 就绪，尚未实施。159 保持 review，WCL-6 与 VA-12 最后联合验收收口。
+- **160 Web 重构阶段 7（active）**：已完成[双端视觉审计](specs/160-web-visual-alignment/acceptance.md)，[规格](specs/160-web-visual-alignment/spec.md)与[任务](specs/160-web-visual-alignment/tasks.md)及 P1–P4 已确认。分支 `task/160-web-visual-alignment`；**VA-4 桌面协作分栏与文件编辑已于 2026-12-23 完成并独立提交**（P1 默认 440px、文件标签/操作并入 54px 头部、236px 文件树、代码起点 y74/13px/21px、浅深表面一致；实测与偏差见[验收记录](specs/160-web-visual-alignment/acceptance.md#va-4-桌面协作分栏与文件编辑2026-12-23)）。下一项 VA-2 就绪，尚未开始。159 保持 review，WCL-6 与 VA-12 最后联合验收收口。
 
 - **159 Web 重构阶段 6：兼容清理与整体验收（review 待人类最终确认）**：分支 `task/159-web-ui-closure`，实施基线 `ac7c2dd0`（实现提交 `1e3e5316`～`4b2bd099`）。WCL-1 修复导航/window 坏值迁移；WCL-2 清理无消费者旧组件/窗口动作；WCL-3 清理无引用样式/旧 token 并保留共享控件 legacy 默认；WCL-4 移除 Web 7 项无用直接依赖（含 `react-rnd`）；WCL-5 新增真实服务跨模块未保存内容连续性 E2E；WCL-6 完成 A1–A8、`pnpm check`、`pnpm build`、Mock 27/27、Auth 77/77、Prod 77/77、3 张代表截图、秘密扫描与 Git 反向应用只读预检。保持 `review`，未推送/合并/发布/改版本/打 Tag。详见 [验收记录](specs/159-web-ui-closure/acceptance.md)。
 
@@ -26,6 +26,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-23 | 160 VA-4 桌面协作分栏与文件编辑 | 完成并独立提交；P1 440px/手动宽度优先/双击复位、头部文件 Tab 与操作合并、236px 文件树、代码 y74/13px/21px、浅深表面一致；单测/目标 E2E/partial 视觉通过 | [160](specs/160-web-visual-alignment/acceptance.md#va-4-桌面协作分栏与文件编辑2026-12-23) |
 | 2026-12-23 | 157 RES-8 阶段 4 资源工作区 | 人类负责人确认验收通过，正式收口 | [最终确认](specs/157-web-resources/acceptance.md#10-最终确认) |
 | 2026-12-23 | 157/158 集成 | 按序合入重构分支并清理工作树，完成跨模块回归与回退演练，简化阶段 6 验收 | [记录](specs/157-web-resources/acceptance.md#9-阶段-4-与-5-集成验收) |
 | 2026-12-22 | 158 AOP-8 阶段 5 自动化与运维正式收口 | 第二轮纠偏独立复验通过，人类负责人确认收口；全量门禁/166 状态视觉/相关 E2E 通过 | [最终验收](specs/158-web-automation-ops/acceptance.md#9-最终验收) |
@@ -35,7 +36,6 @@
 | 2026-12-21 | 155 NAV-9 旧入口接管、清理与生命周期回归 | 清理占位/残留；更新 conversation 主题路径；新增 4 项真实 settings-navigation E2E；修 overlay popstate 竞态；三套 E2E 28/34/34、check 798 项、build 通过；未迁移 58 状态遮罩外 0 差异 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-8 记忆与偏好及未保存保护（Review C） | 作用域/项目开关/列表详情新建/固定审核恢复忘记/未保存保护/断点保留/异步隔离；删旧弹窗；真实 E2E；Review C 23 图实看并修 2 处视觉；797 项通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-7 联网搜索设置 | 新页面启用/停用/活动连接/增改删确认/测试/配额校验/脱敏/共享缓存；删旧弹窗与测试并记录等价覆盖；侧栏导航；真实 server E2E；39 项+E2E 通过 | [155](specs/155-web-navigation-settings/tasks.md) |
-| 2026-12-21 | 155 NAV-6c 模型完整能力迁移与菜单联动 | 默认/显隐/能力覆盖/登记/移除/逐模型测试/搜索；Composer 共享目录与直达链接；删除旧模型弹窗/行/settingsStore；修复断点重挂载与 overlay 历史；check 通过、m1 5/5 | [155](specs/155-web-navigation-settings/tasks.md) |
 
 > 更早的收口记录见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志。
 

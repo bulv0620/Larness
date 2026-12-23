@@ -53,15 +53,35 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
     (tab) => tab.kind !== "terminal" || tab.resourceId !== "terminal:empty",
   );
   const kind = win.tabs[0]?.kind;
+  const rootRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState(false);
   const [rename, setRename] = useState<{ id: string; title: string } | null>(null);
   useEffect(() => {
+    const root = rootRef.current;
     const el = tabsRef.current;
-    if (!el || !win.tabs.length) return;
-    const check = () => setOverflow(el.scrollWidth > el.clientWidth + 1);
+    if (!root || !el || !win.tabs.length) return;
+    const check = () => {
+      // Compare the full tab content with the space available when the
+      // scroll arrows are hidden; measuring against the narrowed tablist while
+      // arrows are visible would keep a single fitting tab stuck in overflow.
+      const children = [...root.children].filter(
+        (child): child is HTMLElement =>
+          child instanceof HTMLElement && getComputedStyle(child).display !== "none",
+      );
+      const fixed = children.filter(
+        (child) => child !== el && !child.classList.contains("res321-window-tab-scroll"),
+      );
+      const fixedWidth = fixed.reduce((sum, child) => sum + child.getBoundingClientRect().width, 0);
+      const gap =
+        Number.parseFloat(getComputedStyle(root).columnGap) ||
+        Number.parseFloat(getComputedStyle(root).gap) ||
+        0;
+      const available = root.clientWidth - fixedWidth - gap * fixed.length;
+      setOverflow(el.scrollWidth > available + 1);
+    };
     const observer = new ResizeObserver(check);
-    observer.observe(el);
+    observer.observe(root);
     check();
     el.querySelector(`[data-tab-id="${activeTabId}"]`)?.scrollIntoView?.({
       block: "nearest",
@@ -71,7 +91,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
   }, [win.tabs, activeTabId]);
 
   return (
-    <div className="res321-window-tabs" data-kind={kind}>
+    <div ref={rootRef} className="res321-window-tabs" data-kind={kind}>
       <ErrorMessage message={terminalError} onDismiss={() => setTerminalError("")} />
       {overflow ? (
         <button
@@ -177,9 +197,13 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                     className="res321-window-tab-main"
                   >
                     <TabIcon kind={tab.kind} path={tab.file?.path ?? tab.title} />
+                    {drafts[tab.resourceId] ? (
+                      <span className="res321-window-tab-dirty" aria-hidden="true">
+                        ●
+                      </span>
+                    ) : null}
                     <span className={cn("res321-window-tab-title", tab.preview && "is-preview")}>
                       {tab.title}
-                      {drafts[tab.resourceId] ? " ●" : ""}
                     </span>
                   </button>
                 )}
@@ -218,7 +242,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                   }}
                   className="window-no-drag res321-window-tab-close"
                 >
-                  <X size={10} />
+                  <X size={12} />
                 </button>
               </div>
             </div>

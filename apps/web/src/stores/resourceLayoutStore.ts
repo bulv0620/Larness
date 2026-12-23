@@ -28,16 +28,14 @@ export function resourceLayoutMode(panelWidth: number): ResourceLayoutMode {
 
 const CONVERSATION_MIN = 340;
 const CONVERSATION_MAX_FRACTION = 0.58;
-const CONVERSATION_DEFAULT_FRACTION = 0.4;
+export const CONVERSATION_DEFAULT_WIDTH = 440;
 
 export function clampConversationWidth(panelWidth: number, requested: number | null): number {
   const width = Number.isFinite(panelWidth) && panelWidth > 0 ? panelWidth : 1024;
   const min = Math.min(CONVERSATION_MIN, Math.round(width * 0.5));
   const max = Math.max(min, Math.floor(width * CONVERSATION_MAX_FRACTION));
   const desired =
-    requested !== null && Number.isFinite(requested)
-      ? requested
-      : Math.round(width * CONVERSATION_DEFAULT_FRACTION);
+    requested !== null && Number.isFinite(requested) ? requested : CONVERSATION_DEFAULT_WIDTH;
   return Math.min(max, Math.max(min, Math.round(desired)));
 }
 

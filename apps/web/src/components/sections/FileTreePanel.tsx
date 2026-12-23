@@ -855,7 +855,7 @@ function Directory(props: DirectoryProps) {
       />
       {edit?.path === path &&
       (edit.action === "createFile" || edit.action === "createDirectory") ? (
-        <div style={{ paddingLeft: 6 + depth * 12 }}>
+        <div style={{ paddingLeft: 6 + depth * 8 }}>
           <FileNameInput
             key={edit.action}
             label={edit.action === "createFile" ? "新文件名" : "新目录名"}
@@ -912,7 +912,7 @@ function Directory(props: DirectoryProps) {
               selected === entry.path && "is-selected",
               directory ? "is-directory" : "is-file",
             )}
-            style={{ paddingLeft: 6 + depth * 12 }}
+            style={{ paddingLeft: 6 + depth * 8 }}
             onFocus={() => select(entry.path)}
             onClick={() => {
               select(entry.path);
@@ -922,11 +922,11 @@ function Directory(props: DirectoryProps) {
           >
             {directory ? (
               <>
-                {isExpanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
+                {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                 {dragTarget === entry.path && dragPhase === "move" ? (
-                  <FolderInput size={13} className="text-accent" />
+                  <FolderInput size={14} className="text-accent" />
                 ) : (
-                  <Folder size={13} className="text-warning" />
+                  <Folder size={14} className="text-ds-ink-2" />
                 )}
               </>
             ) : (
@@ -941,7 +941,7 @@ function Directory(props: DirectoryProps) {
         return (
           <div key={entry.path}>
             {edit?.action === "rename" && edit.path === entry.path ? (
-              <div className="min-w-0" style={{ paddingLeft: 6 + depth * 12 }}>
+              <div className="min-w-0" style={{ paddingLeft: 6 + depth * 8 }}>
                 <FileNameInput
                   label="新名称"
                   initial={entry.name}

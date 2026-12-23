@@ -1,8 +1,10 @@
 import { BottomSheet, cn, IconButton } from "@larness/ui";
-import { ChevronLeft, FileCode2, FolderTree, Layers, Maximize2, Minimize2 } from "lucide-react";
+import { ChevronLeft, FileCode2, FolderTree, Layers, Maximize2, Minimize2, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { WindowTabs } from "@/components/windows/WindowTabs";
 import { useFileDraftStore } from "@/features/files/drafts";
 import { useGitPresence } from "@/features/git/useGitPresence";
+import { FileHeaderSlotContext } from "@/features/windows/fileHeaderSlot";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { activeWindowScope } from "@/lib/workspaceScope";
@@ -64,7 +66,9 @@ export function ResourceWorkspace({
   const toggleTree = useResourceLayoutStore((state) => state.toggleTree);
   const toggleWorkspaceExpanded = useResourceLayoutStore((state) => state.toggleWorkspaceExpanded);
   const windows = useWindowStore((state) => state.windows);
+  const transfersOpen = useResourceWorkspaceStore((state) => state.transfersOpen);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [fileHeaderSlot, setFileHeaderSlot] = useState<HTMLElement | null>(null);
   const repositoryRef = useRef(repository);
   const layoutRef = useRef(layout);
   repositoryRef.current = repository;
@@ -213,11 +217,10 @@ export function ResourceWorkspace({
 
   const closeActiveFile =
     layout !== "mobile" && resolvedTab === "files" ? (
-      <button
-        type="button"
-        className="res321-header-action"
-        aria-label="关闭当前文件"
-        title="关闭当前文件"
+      <IconButton
+        appearance="v321"
+        size="md"
+        label="关闭当前文件"
         disabled={!fileWindow}
         onClick={() => {
           if (!fileWindow) return;
@@ -236,8 +239,15 @@ export function ResourceWorkspace({
           }
         }}
       >
-        <span aria-hidden="true">×</span>
-      </button>
+        <X size={16} aria-hidden="true" />
+      </IconButton>
+    ) : null;
+  const fileContext =
+    layout !== "mobile" && resolvedTab === "files" && !transfersOpen && fileWindow ? (
+      <div className="res321-head-context">
+        <WindowTabs window={fileWindow} />
+        <div ref={setFileHeaderSlot} className="res321-head-file-actions" />
+      </div>
     ) : null;
 
   const desktop = layout !== "mobile";
@@ -263,6 +273,7 @@ export function ResourceWorkspace({
               onSelect={selectTab}
               variant="desktop"
             />
+            {fileContext}
             <div className="res321-head-actions">
               {layout === "narrow" || layout === "compact" ? (
                 <button
@@ -277,7 +288,7 @@ export function ResourceWorkspace({
               {resolvedTab === "files" ? (
                 <IconButton
                   appearance="v321"
-                  size="sm"
+                  size="md"
                   label={treeVisible ? "隐藏文件树" : "显示文件树"}
                   active={treeVisible}
                   onClick={toggleTree}
@@ -289,7 +300,7 @@ export function ResourceWorkspace({
               {layout !== "narrow" && layout !== "compact" ? (
                 <IconButton
                   appearance="v321"
-                  size="sm"
+                  size="md"
                   label={workspaceExpanded ? "返回分栏" : "工作空间全宽"}
                   active={workspaceExpanded}
                   onClick={toggleWorkspaceExpanded}
@@ -303,62 +314,64 @@ export function ResourceWorkspace({
               ) : null}
             </div>
           </header>
-          <div className="res321-body">
-            <ResourcePanel
-              tab="files"
-              active={visible && resolvedTab === "files"}
-              hidden={resolvedTab !== "files"}
-            >
-              <ResourceFilesPanel
-                layout={layout}
-                onQuickOpen={onQuickOpen}
-                treeVisible={treeVisible}
-                visible={visible && resolvedTab === "files"}
-              />
-            </ResourcePanel>
-            <ResourcePanel
-              tab="git"
-              active={visible && resolvedTab === "git"}
-              hidden={resolvedTab !== "git"}
-            >
-              <ResourceGitPanel
-                layout={layout}
+          <FileHeaderSlotContext.Provider value={fileHeaderSlot}>
+            <div className="res321-body">
+              <ResourcePanel
+                tab="files"
+                active={visible && resolvedTab === "files"}
+                hidden={resolvedTab !== "files"}
+              >
+                <ResourceFilesPanel
+                  layout={layout}
+                  onQuickOpen={onQuickOpen}
+                  treeVisible={treeVisible}
+                  visible={visible && resolvedTab === "files"}
+                />
+              </ResourcePanel>
+              <ResourcePanel
+                tab="git"
                 active={visible && resolvedTab === "git"}
-                visible={visible && resolvedTab === "git"}
-              />
-            </ResourcePanel>
-            <ResourcePanel
-              tab="terminal"
-              active={visible && resolvedTab === "terminal"}
-              hidden={resolvedTab !== "terminal"}
-            >
-              <ResourceTerminalPanel
-                layout={layout}
-                visible={visible && resolvedTab === "terminal"}
-              />
-            </ResourcePanel>
-            <ResourcePanel
-              tab="preview"
-              active={visible && resolvedTab === "preview"}
-              hidden={resolvedTab !== "preview"}
-            >
-              <ResourcePreviewPanel
-                layout={layout}
+                hidden={resolvedTab !== "git"}
+              >
+                <ResourceGitPanel
+                  layout={layout}
+                  active={visible && resolvedTab === "git"}
+                  visible={visible && resolvedTab === "git"}
+                />
+              </ResourcePanel>
+              <ResourcePanel
+                tab="terminal"
+                active={visible && resolvedTab === "terminal"}
+                hidden={resolvedTab !== "terminal"}
+              >
+                <ResourceTerminalPanel
+                  layout={layout}
+                  visible={visible && resolvedTab === "terminal"}
+                />
+              </ResourcePanel>
+              <ResourcePanel
+                tab="preview"
                 active={visible && resolvedTab === "preview"}
-                visible={visible && resolvedTab === "preview"}
-              />
-            </ResourcePanel>
-            <ResourcePanel
-              tab="services"
-              active={visible && resolvedTab === "services"}
-              hidden={resolvedTab !== "services"}
-            >
-              <ResourceServicesPanel
-                layout={layout}
+                hidden={resolvedTab !== "preview"}
+              >
+                <ResourcePreviewPanel
+                  layout={layout}
+                  active={visible && resolvedTab === "preview"}
+                  visible={visible && resolvedTab === "preview"}
+                />
+              </ResourcePanel>
+              <ResourcePanel
+                tab="services"
                 active={visible && resolvedTab === "services"}
-              />
-            </ResourcePanel>
-          </div>
+                hidden={resolvedTab !== "services"}
+              >
+                <ResourceServicesPanel
+                  layout={layout}
+                  active={visible && resolvedTab === "services"}
+                />
+              </ResourcePanel>
+            </div>
+          </FileHeaderSlotContext.Provider>
         </>
       ) : (
         <>

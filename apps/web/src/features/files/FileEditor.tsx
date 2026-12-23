@@ -2,7 +2,10 @@ import Editor from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import { useEffect, useRef } from "react";
 import { useTheme } from "@/app/ThemeProvider";
-import "@/lib/monaco";
+import { LARNESS_MONACO_DARK, LARNESS_MONACO_LIGHT } from "@/lib/monaco";
+
+const editorFont =
+  'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace';
 export default function FileEditor({
   identity,
   path,
@@ -35,11 +38,22 @@ export default function FileEditor({
     editContext: false,
     automaticLayout: true,
     minimap: { enabled: false },
-    fontSize: 12,
+    glyphMargin: false,
+    folding: false,
+    lineNumbersMinChars: 3,
+    lineDecorationsWidth: 23,
+    renderLineHighlight: "none" as const,
+    overviewRulerLanes: 0,
+    hideCursorInOverviewRuler: true,
+    fontSize: 13,
+    lineHeight: 21,
+    fontFamily: editorFont,
+    padding: { top: 0, bottom: 0 },
     scrollBeyondLastLine: false,
+    scrollbar: { verticalScrollbarSize: 9, horizontalScrollbarSize: 9 },
     ariaLabel: "文件内容",
   };
-  const theme = resolved === "dark" ? "vs-dark" : "light";
+  const theme = resolved === "dark" ? LARNESS_MONACO_DARK : LARNESS_MONACO_LIGHT;
   // Monaco omits a leading BOM from its model value; keep it in the editable draft bytes.
   const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
   if (original !== undefined)
@@ -63,6 +77,7 @@ export default function FileEditor({
 export function fileModelPath(identity: string) {
   return `larness-file:${encodeURIComponent(identity)}`;
 }
+
 export function disposeFileModel(identity: string) {
   monaco.editor.getModel(monaco.Uri.parse(fileModelPath(identity)))?.dispose();
 }
@@ -88,7 +103,9 @@ function ReadOnlyDiff({
       originalEditable: false,
       automaticLayout: true,
       minimap: { enabled: false },
-      fontSize: 12,
+      fontSize: 13,
+      lineHeight: 21,
+      fontFamily: editorFont,
       renderSideBySide: true,
     });
     monaco.editor.setTheme(theme);

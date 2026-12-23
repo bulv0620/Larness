@@ -90,10 +90,6 @@ export function ResourceFilesPanel({
                 {filesWindow ? <WindowTabs window={filesWindow} /> : null}
               </div>
             </div>
-          ) : filesWindow ? (
-            <div className="res321-file-tabs-row">
-              <WindowTabs window={filesWindow} />
-            </div>
           ) : null}
           <div className="res321-file-editor-body">
             {activeTab ? (

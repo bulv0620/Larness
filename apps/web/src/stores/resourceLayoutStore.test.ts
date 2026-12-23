@@ -26,13 +26,16 @@ describe("resourceLayoutMode", () => {
 });
 
 describe("clampConversationWidth", () => {
-  it("uses the default fraction and clamps requested widths", () => {
-    expect(clampConversationWidth(1148, null)).toBe(459);
-    expect(clampConversationWidth(988, null)).toBe(395);
+  it("uses the 440px default, preserves valid manual widths and clamps bounds", () => {
+    expect(clampConversationWidth(1366, null)).toBe(440);
+    expect(clampConversationWidth(1148, null)).toBe(440);
+    expect(clampConversationWidth(988, null)).toBe(440);
     expect(clampConversationWidth(1148, 100)).toBe(340);
     expect(clampConversationWidth(1148, 9999)).toBe(Math.floor(1148 * 0.58));
     expect(clampConversationWidth(1148, 520)).toBe(520);
-    expect(clampConversationWidth(760, null)).toBe(340);
+    expect(clampConversationWidth(1366, 520)).toBe(520);
+    expect(clampConversationWidth(760, null)).toBe(440);
+    expect(clampConversationWidth(600, null)).toBe(348);
   });
 });
 
@@ -206,7 +209,7 @@ describe("initialResourceLayout and legacy compatibility", () => {
     expect(clampConversationWidth(760, 9999)).toBe(Math.floor(760 * 0.58));
     expect(clampConversationWidth(200, 9999)).toBeGreaterThanOrEqual(100);
     expect(clampConversationWidth(200, 9999)).toBeLessThanOrEqual(116);
-    expect(clampConversationWidth(Number.NaN, null)).toBe(410);
+    expect(clampConversationWidth(Number.NaN, null)).toBe(440);
   });
 });
 

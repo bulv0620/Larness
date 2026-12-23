@@ -1,6 +1,8 @@
 import { ErrorMessage } from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { LocateFixed, RotateCw } from "lucide-react";
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { saveDraft } from "@/features/files/actions";
 import { fileError, fileKey, readFile, scopeId } from "@/features/files/api";
 import { useFileDraftStore } from "@/features/files/drafts";
@@ -10,6 +12,7 @@ import type { WindowTab } from "@/lib/windowTypes";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore } from "@/stores/windowStore";
 import { DemoFileWindow } from "./DemoFileWindow";
+import { FileHeaderSlotContext } from "./fileHeaderSlot";
 
 const FileEditor = lazy(() => import("@/features/files/FileEditor"));
 export function FileWindow({ tab, active }: { tab: WindowTab; active?: boolean }) {
@@ -40,6 +43,7 @@ function EditableFile({
   const [error, setError] = useState<string | null>(null);
   const [diff, setDiff] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const headerSlot = useContext(FileHeaderSlotContext);
   const tabActive = useWindowStore((state) => {
     if (active !== undefined) return active;
     const owner = state.windows.find((win) => win.tabs.some((item) => item.id === tab.id));
@@ -77,45 +81,53 @@ function EditableFile({
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, [saving, query.isError, conflict, tab, tabActive]);
-  return (
-    <div ref={rootRef} className="res321-file-window">
-      <div className="res321-file-head">
+  const fileHead = (
+    <div className="res321-file-head">
+      {headerSlot ? null : (
         <span className="res321-file-path" title={target.path}>
           {target.path}
           {draft ? " ●" : ""}
         </span>
-        <button
-          type="button"
-          title="在文件树中定位"
-          className="res321-file-action"
-          onClick={() =>
-            useNavigationStore.getState().revealFile(scopeId(target.scope), target.path)
-          }
-        >
-          在文件树中定位
-        </button>
-        <button
-          type="button"
-          aria-label="刷新文件"
-          className="res321-file-action"
-          disabled={saving}
-          onClick={() => {
-            setError(null);
-            void query.refetch();
-          }}
-        >
-          刷新
-        </button>
-        <button
-          type="button"
-          aria-label="保存文件"
-          className="res321-file-action is-primary"
-          disabled={!draft || saving || conflict || query.isError}
-          onClick={save}
-        >
-          {saving ? "保存中…" : "保存"}
-        </button>
-      </div>
+      )}
+      <button
+        type="button"
+        aria-label="在文件树中定位"
+        title="在文件树中定位"
+        className="res321-file-action res321-file-icon-action"
+        onClick={() => useNavigationStore.getState().revealFile(scopeId(target.scope), target.path)}
+      >
+        <LocateFixed size={15} aria-hidden="true" />
+        <span className="res321-file-action-label">在文件树中定位</span>
+      </button>
+      <button
+        type="button"
+        aria-label="刷新文件"
+        title="刷新文件"
+        className="res321-file-action res321-file-icon-action"
+        disabled={saving}
+        onClick={() => {
+          setError(null);
+          void query.refetch();
+        }}
+      >
+        <RotateCw size={15} aria-hidden="true" />
+        <span className="res321-file-action-label">刷新</span>
+      </button>
+      <button
+        type="button"
+        aria-label="保存文件"
+        title="保存文件"
+        className="res321-file-action is-primary"
+        disabled={!draft || saving || conflict || query.isError}
+        onClick={save}
+      >
+        {saving ? "保存中…" : "保存"}
+      </button>
+    </div>
+  );
+  return (
+    <div ref={rootRef} className="res321-file-window">
+      {headerSlot ? createPortal(fileHead, headerSlot) : fileHead}
       <ErrorMessage
         message={query.isError ? fileError(query.error) : conflict ? null : error}
         onDismiss={query.isError ? undefined : () => setError(null)}
@@ -178,8 +190,15 @@ function EditableFile({
         )}
       </div>
       <div className="res321-file-foot">
-        UTF-8 · {draft ? "未保存" : "已同步"}
-        {query.isFetching ? " · 正在刷新" : ""} · {monitoring ?? "正在连接文件监听…"}
+        {headerSlot ? (
+          <span className="res321-file-foot-path" title={target.path}>
+            {target.path}
+          </span>
+        ) : null}
+        <span className="res321-file-foot-status">
+          UTF-8 · {draft ? "未保存" : "已同步"}
+          {query.isFetching ? " · 正在刷新" : ""} · {monitoring ?? "正在连接文件监听…"}
+        </span>
       </div>
     </div>
   );

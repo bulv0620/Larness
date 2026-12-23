@@ -107,12 +107,13 @@ beforeEach(() => {
 });
 
 describe("ResourceFilesPanel", () => {
-  it("shows the tree, file tabs and active editor side by side on desktop", () => {
+  it("shows the tree and active editor side by side without a second tab row on desktop", () => {
     renderPanel("split");
     const panel = screen.getByTestId("resource-panel-files");
     expect(within(panel).getByTestId("fake-file-tree")).toBeVisible();
-    expect(within(panel).getByTestId("fake-window-tabs")).toHaveTextContent("a.txtb.txt");
     expect(within(panel).getByTestId("fake-file-window")).toHaveTextContent("b.txt");
+    expect(within(panel).queryByTestId("fake-window-tabs")).toBeNull();
+    expect(panel.querySelector(".res321-file-tabs-row")).toBeNull();
     expect(panel.querySelector("[data-file-tree-scroll]")).toBeInTheDocument();
   });
 

@@ -221,6 +221,7 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     });
     const splitter = page.getByRole("separator", { name: "调整对话与工作空间宽度" });
     const initial = Number(await splitter.getAttribute("aria-valuenow"));
+    expect(initial).toBe(440);
     await splitter.focus();
     await page.keyboard.press("ArrowRight");
     await expect(splitter).toHaveAttribute("aria-valuenow", String(initial + 16));
@@ -274,6 +275,49 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     await expect(page.getByRole("textbox", { name: "文件内容", exact: true })).toBeVisible({
       timeout: 30_000,
     });
+    // VA-4: file tabs and actions share the 54px workspace header; the code
+    // region begins 10px below it with the V3.2.1 13px/21px scale and surface.
+    await expect(
+      page.locator(".res321-head").getByRole("tablist", { name: "窗口 Tab" }),
+    ).toBeVisible();
+    await expect(restored.locator(".res321-file-tabs-row")).toHaveCount(0);
+    await expect(restored.getByRole("button", { name: "向左滚动 Tab" })).toHaveCount(0);
+    await expect(restored.getByRole("button", { name: "向右滚动 Tab" })).toHaveCount(0);
+    const va4 = await page.evaluate(() => {
+      const rect = (selector: string) => {
+        const element = document.querySelector(selector);
+        if (!element) return null;
+        const box = element.getBoundingClientRect();
+        return { x: box.x, y: box.y, width: box.width, height: box.height };
+      };
+      const lines = document.querySelector(".monaco-editor .view-lines");
+      const editor = document.querySelector(".monaco-editor");
+      const workspace = document.querySelector("[data-project-resources]");
+      const header = document.querySelector(".res321-head");
+      return {
+        conversation: rect("[data-conversation-pane]"),
+        tree: rect(".res321-tree-pane"),
+        editorPane: rect(".res321-editor-pane"),
+        monaco: rect(".monaco-editor"),
+        lines: rect(".monaco-editor .view-lines"),
+        fontSize: lines ? getComputedStyle(lines).fontSize : null,
+        lineHeight: lines ? getComputedStyle(lines).lineHeight : null,
+        editorBackground: editor ? getComputedStyle(editor).backgroundColor : null,
+        workspaceBackground: workspace ? getComputedStyle(workspace).backgroundColor : null,
+        headerOverflow: header ? [header.scrollWidth, header.clientWidth] : null,
+      };
+    });
+    expect(va4.conversation?.width).toBeCloseTo(440, 0);
+    expect(va4.tree?.width).toBeCloseTo(236, 0);
+    expect(va4.tree?.x).toBeCloseTo((va4.conversation?.x ?? 0) + 441, 0);
+    expect(va4.editorPane?.x).toBeCloseTo((va4.tree?.x ?? 0) + 236, 0);
+    expect(va4.monaco?.y).toBeCloseTo(74, 0);
+    expect(va4.lines?.x).toBeCloseTo((va4.editorPane?.x ?? 0) + 46, 0);
+    expect(va4.monaco?.y).toBeCloseTo(va4.lines?.y ?? 0, 0);
+    expect(va4.fontSize).toBe("13px");
+    expect(va4.lineHeight).toBe("21px");
+    expect(va4.editorBackground).toBe(va4.workspaceBackground);
+    expect(va4.headerOverflow?.[0]).toBeLessThanOrEqual((va4.headerOverflow?.[1] ?? 0) + 1);
     await replaceEditor(page, "phase 4 saved\n");
     await page.getByRole("button", { name: "保存文件", exact: true }).click();
     await expect.poll(() => readFileSync(note, "utf8")).toBe("phase 4 saved\n");
