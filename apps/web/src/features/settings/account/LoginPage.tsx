@@ -72,7 +72,7 @@ export function LoginPage() {
       <button
         type="button"
         onClick={() => setLogoutOpen(true)}
-        className="mt-6 flex min-h-[54px] w-full items-center justify-center rounded-ds-group bg-ds-content px-3.5 font-ds text-[16px] leading-[22px] font-medium text-ds-danger transition-colors hover:bg-ds-danger-soft ds-focus-ring"
+        className="mt-5 flex min-h-[52px] w-full items-center justify-center rounded-[16px] bg-ds-content px-3.5 font-ds text-[16px] leading-[22px] font-medium text-ds-danger transition-colors hover:bg-ds-danger-soft ds-focus-ring"
       >
         退出登录
       </button>

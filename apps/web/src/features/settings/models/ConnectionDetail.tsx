@@ -23,6 +23,11 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  MANAGEMENT_FORM_PRIMARY_CLASS,
+  MANAGEMENT_FORM_TEXT_CLASS,
+  ManagementFormActions,
+} from "@/features/management/ManagementPrimitives";
 import { ResponsiveOverlay } from "@/features/management/ResponsiveOverlay";
 import { providerLabel } from "@/features/models/catalogView";
 import { operationError } from "@/lib/api";
@@ -65,6 +70,7 @@ function ActionRow({
   return (
     <button
       type="button"
+      data-leading="false"
       onClick={onClick}
       className={`ds-list-row flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2 text-left font-ds text-[16px] leading-[22px] font-[450] transition-colors ds-focus-ring-inset ${
         danger ? "text-ds-danger hover:bg-ds-danger-soft" : "text-ds-ink hover:bg-ds-hover"
@@ -157,7 +163,7 @@ function NameForm({
           }}
         />
       </Field>
-      <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+      <ManagementFormActions className="pt-1">
         <Button
           appearance="v321"
           type="submit"
@@ -165,23 +171,23 @@ function NameForm({
           size="md"
           loading={saving}
           loadingLabel="正在保存…"
-          disabled={saving || name.trim().length === 0}
-          className="w-full min-[900px]:w-auto"
+          disabled={saving}
+          className={MANAGEMENT_FORM_PRIMARY_CLASS}
         >
           保存
         </Button>
         <Button
           appearance="v321"
           type="button"
-          variant="ghost"
+          variant="text"
           size="md"
           disabled={saving}
           onClick={onClose}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_TEXT_CLASS}
         >
           取消
         </Button>
-      </div>
+      </ManagementFormActions>
     </form>
   );
 }
@@ -243,9 +249,6 @@ function ReplaceKeyForm({
       }}
       className="space-y-4"
     >
-      <p className="font-ds ds-type-caption text-ds-ink-2">
-        当前凭据 <span className="font-ds-mono">{credential.masked}</span>
-      </p>
       <Field label="新 API Key" htmlFor="replace-credential-key" error={error}>
         <Input
           ref={inputRef}
@@ -255,7 +258,7 @@ function ReplaceKeyForm({
           type="password"
           value={apiKey}
           invalid={error !== null}
-          placeholder="输入新的 API Key"
+          placeholder="粘贴新凭据"
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
@@ -266,7 +269,10 @@ function ReplaceKeyForm({
           }}
         />
       </Field>
-      <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+      <p className="pt-2.5 font-ds text-[12.5px] leading-[18px] text-ds-ink-2">
+        取消或离开时清空输入，不写入日志、草稿或截图。
+      </p>
+      <ManagementFormActions className="pt-1">
         <Button
           appearance="v321"
           type="submit"
@@ -274,23 +280,23 @@ function ReplaceKeyForm({
           size="md"
           loading={saving}
           loadingLabel="正在保存…"
-          disabled={saving || apiKey.trim().length === 0}
-          className="w-full min-[900px]:w-auto"
+          disabled={saving}
+          className={MANAGEMENT_FORM_PRIMARY_CLASS}
         >
           保存新凭据
         </Button>
         <Button
           appearance="v321"
           type="button"
-          variant="ghost"
+          variant="text"
           size="md"
           disabled={saving}
           onClick={onClose}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_TEXT_CLASS}
         >
           取消
         </Button>
-      </div>
+      </ManagementFormActions>
     </form>
   );
 }
@@ -394,7 +400,7 @@ function EndpointForm({
           }}
         />
       </Field>
-      <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+      <ManagementFormActions className="pt-1">
         <Button
           appearance="v321"
           type="submit"
@@ -403,22 +409,22 @@ function EndpointForm({
           loading={saving}
           loadingLabel="正在保存…"
           disabled={saving}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_PRIMARY_CLASS}
         >
           保存端点
         </Button>
         <Button
           appearance="v321"
           type="button"
-          variant="ghost"
+          variant="text"
           size="md"
           disabled={saving}
           onClick={onClose}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_TEXT_CLASS}
         >
           取消
         </Button>
-      </div>
+      </ManagementFormActions>
     </form>
   );
 }
@@ -429,7 +435,6 @@ export function ConnectionDetail({
   catalog,
   catalogError,
   catalogPending,
-  isSplit,
   notify,
 }: {
   connection: string | null;
@@ -437,7 +442,6 @@ export function ConnectionDetail({
   catalog: ApiModelCatalog | undefined;
   catalogError: boolean;
   catalogPending: boolean;
-  isSplit: boolean;
   notify: ModelNotify;
 }) {
   const nav = useAppNavigation();
@@ -474,27 +478,27 @@ export function ConnectionDetail({
       : credentials.find((item) => item.id === connection);
 
   const backToList = (): void => {
-    nav.navigateConnection(null, { mode: "replace" });
+    nav.goBack();
   };
 
   if (credential === undefined) {
     return (
-      <div className="min-w-0">
-        {!isSplit ? (
-          <PageHeader
-            title="连接详情"
-            variant="detail"
-            back={{ label: "模型与凭据", onClick: () => nav.goBack() }}
-          />
-        ) : null}
-        <div className="rounded-ds-group bg-ds-content p-5 text-center">
-          <p className="font-ds text-[17px] leading-[23px] font-semibold text-ds-ink">
-            找不到该连接
-          </p>
-          <div className="mt-3">
-            <Button appearance="v321" variant="secondary" size="sm" onClick={backToList}>
-              返回模型与凭据
-            </Button>
+      <div className="min-w-0" data-testid="connection-detail">
+        <PageHeader
+          title="连接详情"
+          variant="detail"
+          back={{ label: "模型与凭据", onClick: () => nav.goBack() }}
+        />
+        <div className="pt-1">
+          <div className="rounded-ds-group bg-ds-content p-5 text-center">
+            <p className="font-ds text-[17px] leading-[23px] font-semibold text-ds-ink">
+              找不到该连接
+            </p>
+            <div className="mt-3">
+              <Button appearance="v321" variant="secondary" size="sm" onClick={backToList}>
+                返回模型与凭据
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -706,7 +710,7 @@ export function ConnectionDetail({
       if (nextCatalog) queryClient.setQueryData(modelCatalogKey, nextCatalog);
       setDeleteOpen(false);
       notify({ tone: "success", message: "连接已删除" });
-      nav.navigateConnection(null, { mode: "replace" });
+      nav.goBack();
     } catch (error) {
       dismissDelete();
       if (mountedRef.current) {
@@ -727,197 +731,197 @@ export function ConnectionDetail({
 
   return (
     <div className="min-w-0" data-testid="connection-detail">
-      {!isSplit ? (
-        <PageHeader
-          title="连接详情"
-          variant="detail"
-          back={{ label: "模型与凭据", onClick: () => nav.goBack() }}
-        />
-      ) : null}
+      <PageHeader
+        title="连接详情"
+        variant="detail"
+        back={{ label: "模型与凭据", onClick: () => nav.goBack() }}
+      />
 
-      <div className="flex items-center gap-3 px-0.5 pb-1 pt-0.5">
-        <IconContainer tone="blue" size="md">
-          <KeyRound />
-        </IconContainer>
-        <div className="min-w-0 flex-1">
-          <h2 className="m-0 break-words font-ds text-[20px] leading-[26px] font-semibold tracking-[-0.015em] text-ds-ink">
-            {credential.label}
-          </h2>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-ds ds-type-caption text-ds-ink-2">
-            <span>{providerLabel(credential.provider)}</span>
-            <span aria-hidden="true">·</span>
-            <span>
-              凭据 <span className="font-ds-mono">{credential.masked}</span>
-            </span>
-          </p>
+      <div className="pt-1">
+        <div className="flex items-center gap-3 px-0.5 pb-1 pt-0.5">
+          <IconContainer tone="blue" size="md">
+            <KeyRound />
+          </IconContainer>
+          <div className="min-w-0 flex-1">
+            <h2 className="m-0 break-words font-ds text-[20px] leading-[26px] font-semibold tracking-[-0.015em] text-ds-ink">
+              {credential.label}
+            </h2>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-ds ds-type-caption text-ds-ink-2">
+              <span>{providerLabel(credential.provider)}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                凭据 <span className="font-ds-mono">{credential.masked}</span>
+              </span>
+            </p>
+          </div>
+          {group?.stale && !hasProblem ? (
+            <StatusIndicator tone="warn" icon={<TriangleAlert />} label="待刷新" />
+          ) : null}
+          {group?.lastRefreshError ? (
+            <StatusIndicator tone="danger" icon={<TriangleAlert />} label="同步失败" />
+          ) : null}
         </div>
-        {group?.stale && !hasProblem ? (
-          <StatusIndicator tone="warn" icon={<TriangleAlert />} label="待刷新" />
-        ) : null}
-        {group?.lastRefreshError ? (
-          <StatusIndicator tone="danger" icon={<TriangleAlert />} label="同步失败" />
-        ) : null}
-      </div>
 
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
-        <span className="font-ds ds-type-caption text-ds-ink-2">
-          {catalogPending ? "正在读取目录…" : catalogError ? "目录暂不可用" : syncLabel(group)}
-        </span>
-        <Button
-          appearance="v321"
-          variant="secondary"
-          size="sm"
-          loading={refreshing}
-          loadingLabel="正在刷新…"
-          disabled={refreshing}
-          onClick={() => void refresh()}
-        >
-          刷新目录
-        </Button>
-      </div>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <span className="font-ds ds-type-caption text-ds-ink-2">
+            {catalogPending ? "正在读取目录…" : catalogError ? "目录暂不可用" : syncLabel(group)}
+          </span>
+          <Button
+            appearance="v321"
+            variant="secondary"
+            size="sm"
+            loading={refreshing}
+            loadingLabel="正在刷新…"
+            disabled={refreshing}
+            onClick={() => void refresh()}
+          >
+            刷新目录
+          </Button>
+        </div>
 
-      {hasProblem ? (
-        <div className="mt-3.5">
-          <ErrorState
-            banner
-            tone={group?.lastRefreshError ? "danger" : "warning"}
-            title={group?.lastRefreshError ? "目录同步失败" : "目录暂不可用"}
-            description={
-              group?.lastRefreshError
-                ? "Key 与缓存已保留，可稍后重试刷新目录。"
-                : "已保存的 Key 仍可使用，稍后可重试刷新目录。"
+        {hasProblem ? (
+          <div className="mt-3.5">
+            <ErrorState
+              banner
+              tone={group?.lastRefreshError ? "danger" : "warning"}
+              title={group?.lastRefreshError ? "目录同步失败" : "目录暂不可用"}
+              description={
+                group?.lastRefreshError
+                  ? "Key 与缓存已保留，可稍后重试刷新目录。"
+                  : "已保存的 Key 仍可使用，稍后可重试刷新目录。"
+              }
+            />
+          </div>
+        ) : null}
+
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-ds-group bg-ds-content px-4 py-3">
+          <div className="min-w-0">
+            <p className="font-ds text-[15px] leading-[21px] font-[450] text-ds-ink">连接测试</p>
+            <p className="mt-0.5 font-ds ds-type-caption text-ds-ink-2">{testStatusText}</p>
+          </div>
+          <Button
+            appearance="v321"
+            variant="secondary"
+            size="sm"
+            loading={testingConnection}
+            loadingLabel="测试中…"
+            disabled={testTarget === undefined || testingConnection}
+            onClick={() => {
+              if (testTarget !== undefined) void testConnection(testTarget);
+            }}
+            className="shrink-0"
+          >
+            测试连接
+          </Button>
+        </div>
+
+        <section className="mt-6">
+          <SectionHeader
+            title="模型"
+            action={
+              group === undefined ? null : (
+                <span className="font-ds ds-type-caption text-ds-ink-2">
+                  {models.length} 个模型 · {enabled} 个已启用
+                </span>
+              )
             }
           />
-        </div>
-      ) : null}
-
-      <div className="mt-4 flex items-center justify-between gap-3 rounded-ds-group bg-ds-content px-4 py-3">
-        <div className="min-w-0">
-          <p className="font-ds text-[15px] leading-[21px] font-[450] text-ds-ink">连接测试</p>
-          <p className="mt-0.5 font-ds ds-type-caption text-ds-ink-2">{testStatusText}</p>
-        </div>
-        <Button
-          appearance="v321"
-          variant="secondary"
-          size="sm"
-          loading={testingConnection}
-          loadingLabel="测试中…"
-          disabled={testTarget === undefined || testingConnection}
-          onClick={() => {
-            if (testTarget !== undefined) void testConnection(testTarget);
-          }}
-          className="shrink-0"
-        >
-          测试连接
-        </Button>
-      </div>
-
-      <section className="mt-6">
-        <SectionHeader
-          title="模型"
-          action={
-            group === undefined ? null : (
-              <span className="font-ds ds-type-caption text-ds-ink-2">
-                {models.length} 个模型 · {enabled} 个已启用
-              </span>
-            )
-          }
-        />
-        {group === undefined ? (
-          <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
-            {catalogPending ? "正在读取模型目录…" : "目录暂不可用"}
-          </div>
-        ) : (
-          <>
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-              <div className="relative min-w-0 flex-1 basis-[180px]">
-                <Search
-                  size={14}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-ds-ink-3"
-                />
-                <Input
-                  appearance="v321"
-                  aria-label="搜索当前 Key 的模型"
-                  placeholder="搜索模型"
-                  value={search}
-                  className="pl-8"
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </div>
-              <Button
-                appearance="v321"
-                variant="secondary"
-                size="sm"
-                leading={<Plus size={13} aria-hidden="true" />}
-                onClick={() => setCapabilityEdit(emptyCapabilityEdit())}
-              >
-                登记模型
-              </Button>
+          {group === undefined ? (
+            <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
+              {catalogPending ? "正在读取模型目录…" : "目录暂不可用"}
             </div>
-            {models.length === 0 ? (
-              <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
-                此 Key 暂无模型
-              </div>
-            ) : filteredModels.length === 0 ? (
-              <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
-                没有匹配的模型
-              </div>
-            ) : (
-              <ul className="m-0 list-none overflow-hidden rounded-ds-group bg-ds-content p-0">
-                {filteredModels.map((model) => (
-                  <ModelRow
-                    key={model.id}
-                    model={model}
-                    isDefault={
-                      model.visible !== false &&
-                      defaultSelection?.model === model.id &&
-                      defaultSelection.credentialProfileId === credential.id
-                    }
-                    busy={modelBusy || testingConnection}
-                    verification={
-                      verification?.credentialId === credential.id &&
-                      verification.modelId === model.id
-                        ? verification.status
-                        : undefined
-                    }
-                    makeDefault={() => void makeModelDefault(model)}
-                    edit={() => setCapabilityEdit(capabilityEditForModel(model))}
-                    verify={() => void testConnection(model)}
-                    toggleVisibility={() => void toggleModelVisibility(model)}
+          ) : (
+            <>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <div className="relative min-w-0 flex-1 basis-[180px]">
+                  <Search
+                    size={14}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-ds-ink-3"
                   />
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </section>
+                  <Input
+                    appearance="v321"
+                    aria-label="搜索当前 Key 的模型"
+                    placeholder="搜索模型"
+                    value={search}
+                    className="pl-8"
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </div>
+                <Button
+                  appearance="v321"
+                  variant="secondary"
+                  size="sm"
+                  leading={<Plus size={13} aria-hidden="true" />}
+                  onClick={() => setCapabilityEdit(emptyCapabilityEdit())}
+                >
+                  登记模型
+                </Button>
+              </div>
+              {models.length === 0 ? (
+                <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
+                  此 Key 暂无模型
+                </div>
+              ) : filteredModels.length === 0 ? (
+                <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
+                  没有匹配的模型
+                </div>
+              ) : (
+                <ul className="m-0 list-none overflow-hidden rounded-ds-group bg-ds-content p-0">
+                  {filteredModels.map((model) => (
+                    <ModelRow
+                      key={model.id}
+                      model={model}
+                      isDefault={
+                        model.visible !== false &&
+                        defaultSelection?.model === model.id &&
+                        defaultSelection.credentialProfileId === credential.id
+                      }
+                      busy={modelBusy || testingConnection}
+                      verification={
+                        verification?.credentialId === credential.id &&
+                        verification.modelId === model.id
+                          ? verification.status
+                          : undefined
+                      }
+                      makeDefault={() => void makeModelDefault(model)}
+                      edit={() => setCapabilityEdit(capabilityEditForModel(model))}
+                      verify={() => void testConnection(model)}
+                      toggleVisibility={() => void toggleModelVisibility(model)}
+                    />
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </section>
 
-      <section className="mt-6">
-        <SectionHeader title="连接管理" />
-        <GroupedList aria-label="连接管理">
-          <ActionRow icon={<Pencil />} label="编辑连接名称" onClick={() => setOverlay("name")} />
-          <ActionRow
-            icon={<RotateCw />}
-            label="更换凭据"
-            meta="仅显示掩码"
-            onClick={() => setOverlay("key")}
-          />
-          {credential.provider === "openai-compatible" ? (
+        <section className="mt-6">
+          <SectionHeader title="连接管理" />
+          <GroupedList aria-label="连接管理">
+            <ActionRow icon={<Pencil />} label="编辑连接名称" onClick={() => setOverlay("name")} />
             <ActionRow
-              icon={<RefreshCw />}
-              label="端点与窗口"
-              onClick={() => setOverlay("endpoint")}
+              icon={<RotateCw />}
+              label="更换凭据"
+              meta="仅显示掩码"
+              onClick={() => setOverlay("key")}
             />
-          ) : null}
-          <ActionRow
-            icon={<Trash2 />}
-            label="删除连接"
-            danger
-            onClick={() => setDeleteOpen(true)}
-          />
-        </GroupedList>
-      </section>
+            {credential.provider === "openai-compatible" ? (
+              <ActionRow
+                icon={<RefreshCw />}
+                label="端点与窗口"
+                onClick={() => setOverlay("endpoint")}
+              />
+            ) : null}
+            <ActionRow
+              icon={<Trash2 />}
+              label="删除连接"
+              danger
+              onClick={() => setDeleteOpen(true)}
+            />
+          </GroupedList>
+        </section>
+      </div>
 
       {overlay === "name" ? (
         <ResponsiveOverlay
@@ -941,6 +945,7 @@ export function ConnectionDetail({
           open
           onClose={() => setOverlay(null)}
           title="更换凭据"
+          description={`${credential.label} · 当前凭据 ${credential.masked} · 新凭据保存后仅显示掩码`}
           closeLabel="关闭更换凭据"
         >
           {(dismiss) => (

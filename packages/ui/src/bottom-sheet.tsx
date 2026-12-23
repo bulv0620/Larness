@@ -34,7 +34,7 @@ export function BottomSheet({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ds-scrim backdrop-blur-[2px]" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-ds-scrim" />
         <DialogPrimitive.Content
           onOpenAutoFocus={(event) => {
             if (initialFocusRef?.current) {
@@ -70,7 +70,7 @@ export function BottomSheet({
             </DialogPrimitive.Close>
           </div>
           {description ? (
-            <DialogPrimitive.Description className="px-1 pb-3.5 pt-0.5 font-ds text-[14px] leading-[21px] text-ds-ink-2 min-[900px]:px-0 min-[900px]:pb-3 min-[900px]:text-[13px] min-[900px]:leading-[19px]">
+            <DialogPrimitive.Description className="px-1 pb-2.5 pt-0 font-ds text-[14px] leading-[21px] text-ds-ink-2 min-[900px]:px-0 min-[900px]:pb-3 min-[900px]:text-[13px] min-[900px]:leading-[19px]">
               {description}
             </DialogPrimitive.Description>
           ) : null}

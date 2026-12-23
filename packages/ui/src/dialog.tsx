@@ -43,7 +43,7 @@ export const DialogContent = forwardRef<
         <DialogPrimitive.Overlay
           className={
             appearance === "v321"
-              ? cn("fixed inset-0 z-[300] bg-ds-scrim backdrop-blur-[2px]", overlayClassName)
+              ? cn("fixed inset-0 z-[300] bg-ds-scrim", overlayClassName)
               : cn("fixed inset-0 z-[300] bg-black/20 backdrop-blur-[2px]", overlayClassName)
           }
         />
@@ -52,7 +52,7 @@ export const DialogContent = forwardRef<
           className={
             appearance === "v321"
               ? cn(
-                  "fixed inset-0 z-[301] m-auto h-fit max-h-[min(82vh,720px)] overflow-y-auto rounded-ds-dialog bg-ds-content p-5 font-ds text-ds-ink shadow-ds-float outline-none",
+                  "fixed inset-0 z-[301] m-auto h-fit max-h-[min(82vh,720px)] overflow-y-auto rounded-[var(--ds-radius-dialog)] bg-ds-content p-5 font-ds text-ds-ink shadow-ds-float outline-none",
                   v321Sizes[size],
                   className,
                 )

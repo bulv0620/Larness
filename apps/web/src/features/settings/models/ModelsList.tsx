@@ -1,8 +1,6 @@
-import { cn, IconContainer, StatusIndicator } from "@larness/ui";
+import { IconContainer, StatusIndicator } from "@larness/ui";
 import { ChevronRight, KeyRound, Plus, TriangleAlert } from "lucide-react";
-import { useManagementLayout } from "@/features/management/ManagementShell";
 import type { ApiCredential, ApiModelCatalog } from "@/lib/workspaceApi";
-import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { enabledModelCount } from "./modelHelpers";
 
 export function ModelsList({
@@ -11,18 +9,17 @@ export function ModelsList({
   catalogError,
   catalogPending,
   showAdd = false,
+  onOpenConnection,
+  onAddConnection,
 }: {
   credentials: ApiCredential[];
   catalog: ApiModelCatalog | undefined;
   catalogError: boolean;
   catalogPending: boolean;
   showAdd?: boolean;
+  onOpenConnection: (id: string) => void;
+  onAddConnection: () => void;
 }) {
-  const nav = useAppNavigation();
-  const { isSplit } = useManagementLayout();
-  const route = nav.route;
-  const activeConnection =
-    route.view === "settings" && route.section === "models" ? route.connection : null;
   const groups = catalog?.groups ?? [];
   const defaultSelection = catalog?.defaultSelection ?? null;
 
@@ -36,7 +33,6 @@ export function ModelsList({
           const group = groups.find((item) => item.credentialProfileId === credential.id);
           const enabled = enabledModelCount(group);
           const isDefault = defaultSelection?.credentialProfileId === credential.id;
-          const selected = isSplit && activeConnection === credential.id;
           const meta = catalogPending
             ? "读取目录中…"
             : group === undefined
@@ -48,16 +44,9 @@ export function ModelsList({
             <li key={credential.id}>
               <button
                 type="button"
-                aria-current={selected ? "true" : undefined}
-                onClick={() =>
-                  nav.navigateConnection(credential.id, {
-                    mode: isSplit && activeConnection !== null ? "replace" : "push",
-                  })
-                }
-                className={cn(
-                  "ds-list-row flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink transition-colors ds-focus-ring-inset",
-                  selected ? "bg-ds-selected hover:bg-ds-selected" : "hover:bg-ds-hover",
-                )}
+                data-connection-focus={credential.id}
+                onClick={() => onOpenConnection(credential.id)}
+                className="ds-list-row flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink transition-colors ds-focus-ring-inset hover:bg-ds-hover"
               >
                 <IconContainer tone="blue">
                   <KeyRound />
@@ -85,7 +74,8 @@ export function ModelsList({
       {showAdd ? (
         <button
           type="button"
-          onClick={() => nav.navigateConnection("new")}
+          data-connection-focus="add"
+          onClick={onAddConnection}
           className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-1.5 rounded-ds-group bg-ds-content font-ds text-[15px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring"
         >
           <Plus size={16} aria-hidden="true" />

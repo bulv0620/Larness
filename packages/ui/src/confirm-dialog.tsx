@@ -1,4 +1,4 @@
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { Button } from "./button";
 import { cn } from "./cn";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog";
@@ -42,7 +42,52 @@ export function ConfirmDialog({
   appearance = "legacy",
 }: ConfirmDialogProps) {
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  const restoreFrame = useRef<number | null>(null);
+  const wasOpen = useRef(false);
   const v321 = appearance === "v321";
+
+  if (open && !wasOpen.current && typeof document !== "undefined") {
+    previousFocus.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+  wasOpen.current = open;
+
+  const cancelPendingRestore = useCallback(() => {
+    if (restoreFrame.current !== null) {
+      window.cancelAnimationFrame(restoreFrame.current);
+      restoreFrame.current = null;
+    }
+  }, []);
+
+  const restorePreviousFocus = useCallback(() => {
+    const target = previousFocus.current;
+    if (target === null || !target.isConnected || restoreFrame.current !== null) return;
+    restoreFrame.current = window.requestAnimationFrame(() => {
+      restoreFrame.current = null;
+      const current = previousFocus.current;
+      if (current?.isConnected) {
+        current.focus({ preventScroll: true });
+        previousFocus.current = null;
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      cancelPendingRestore();
+      return;
+    }
+    restorePreviousFocus();
+  }, [open, cancelPendingRestore, restorePreviousFocus]);
+
+  useEffect(() => {
+    cancelPendingRestore();
+    return () => {
+      restorePreviousFocus();
+    };
+  }, [cancelPendingRestore, restorePreviousFocus]);
+
   return (
     <Dialog
       open={open}
@@ -55,7 +100,7 @@ export function ConfirmDialog({
         {...(v321 ? { role: "alertdialog" } : {})}
         className={cn(
           v321
-            ? "w-[min(380px,calc(100vw-40px))] px-[22px] pt-[22px] pb-[18px] text-center pointer-events-auto"
+            ? "w-[min(340px,calc(100vw-48px))] rounded-[24px] px-5 pt-[22px] pb-[18px] text-center pointer-events-auto md:w-[min(380px,calc(100vw-40px))] md:rounded-[var(--ds-radius-dialog)] md:px-[22px]"
             : "w-[min(420px,calc(100vw-40px))] space-y-3 pointer-events-auto",
           className,
         )}
@@ -74,7 +119,9 @@ export function ConfirmDialog({
         <div>
           <DialogTitle>{title}</DialogTitle>
           {description ? (
-            <DialogDescription className={v321 ? "text-left" : undefined}>
+            <DialogDescription
+              className={v321 ? "text-left text-[13.5px] leading-[20px]" : undefined}
+            >
               {description}
             </DialogDescription>
           ) : null}
@@ -86,7 +133,7 @@ export function ConfirmDialog({
           <ErrorMessage message={error} onDismiss={onDismissError} />
         )}
         {v321 ? (
-          <div className="flex flex-col gap-2 pt-1.5 md:flex-row-reverse">
+          <div className="mt-[18px] flex flex-col gap-2 md:flex-row-reverse">
             <Button
               appearance="v321"
               variant={danger ? "danger" : "primary"}

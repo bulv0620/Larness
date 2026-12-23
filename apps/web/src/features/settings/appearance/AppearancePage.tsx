@@ -22,7 +22,9 @@ const OPTIONS: {
   { value: "system", label: "跟随系统", icon: Monitor, tone: "blue" },
 ];
 
-export function AppearanceOptions() {
+const THEME_NOTE = "主题作用于对话、菜单、编辑器、终端与弹层。";
+
+export function AppearanceOptions({ variant = "page" }: { variant?: "page" | "sheet" }) {
   const { theme, setTheme } = useTheme();
   const refs = useRef<Record<ThemeSetting, HTMLInputElement | null>>({
     light: null,
@@ -30,6 +32,7 @@ export function AppearanceOptions() {
     system: null,
   });
   const selectedIndex = OPTIONS.findIndex((option) => option.value === theme);
+  const sheet = variant === "sheet";
 
   const selectAndFocus = (index: number): void => {
     const next = OPTIONS[(index + OPTIONS.length) % OPTIONS.length];
@@ -38,62 +41,101 @@ export function AppearanceOptions() {
     refs.current[next.value]?.focus();
   };
 
+  const options = (
+    <div
+      role="radiogroup"
+      aria-label="主题"
+      className={sheet ? "-mx-1 mt-1 flex flex-col gap-0.5" : "flex flex-col"}
+    >
+      {OPTIONS.map((option, index) => {
+        const Icon = option.icon;
+        const selected = theme === option.value;
+        return (
+          <label
+            key={option.value}
+            data-selected={selected ? "true" : undefined}
+            className={cn(
+              "relative flex min-h-[54px] w-full cursor-pointer items-center gap-3 text-left font-ds text-ds-ink transition-colors ds-focus-ring-within",
+              sheet
+                ? "rounded-[14px] px-3 py-0 text-[16px] leading-[22px]"
+                : "ds-list-row px-3.5 py-2",
+              selected
+                ? sheet
+                  ? "bg-ds-selected font-[550] hover:bg-ds-selected"
+                  : "bg-ds-selected hover:bg-ds-selected"
+                : sheet
+                  ? "hover:bg-ds-secondary"
+                  : "hover:bg-ds-hover",
+            )}
+          >
+            <input
+              ref={(node) => {
+                refs.current[option.value] = node;
+              }}
+              type="radio"
+              name="theme-preference"
+              value={option.value}
+              checked={selected}
+              aria-checked={selected}
+              tabIndex={selected || (selectedIndex === -1 && index === 0) ? 0 : -1}
+              onChange={() => setTheme(option.value)}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+                  event.preventDefault();
+                  selectAndFocus(index + 1);
+                } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+                  event.preventDefault();
+                  selectAndFocus(index - 1);
+                } else if (event.key === "Home") {
+                  event.preventDefault();
+                  selectAndFocus(0);
+                } else if (event.key === "End") {
+                  event.preventDefault();
+                  selectAndFocus(OPTIONS.length - 1);
+                }
+              }}
+              className="absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0"
+            />
+            {sheet ? (
+              <span className="inline-flex shrink-0 text-ds-ink-2">
+                <Icon size={19} aria-hidden="true" />
+              </span>
+            ) : (
+              <IconContainer tone={option.tone}>
+                <Icon />
+              </IconContainer>
+            )}
+            <span className="min-w-0 flex-1 text-current">{option.label}</span>
+            {sheet ? (
+              <span
+                data-testid="appearance-radio"
+                data-selected={selected ? "true" : undefined}
+                aria-hidden="true"
+                className={cn(
+                  "relative size-5 shrink-0 rounded-full border-[1.5px]",
+                  selected ? "border-ds-accent bg-ds-accent" : "border-ds-ink-3",
+                )}
+              >
+                {selected ? (
+                  <span className="absolute inset-[5px] rounded-full bg-ds-accent-ink" />
+                ) : null}
+              </span>
+            ) : selected ? (
+              <Check size={17} aria-hidden="true" className="shrink-0 text-ds-brand" />
+            ) : null}
+          </label>
+        );
+      })}
+    </div>
+  );
+
+  if (sheet) return options;
+
   return (
     <section>
       <SectionHeader title="主题" />
-      <GroupedList>
-        <div role="radiogroup" aria-label="主题">
-          {OPTIONS.map((option, index) => {
-            const Icon = option.icon;
-            const selected = theme === option.value;
-            return (
-              <label
-                key={option.value}
-                className={cn(
-                  "ds-list-row relative flex min-h-[54px] w-full cursor-pointer items-center gap-3 px-3.5 py-2 text-left font-ds text-ds-ink transition-colors ds-focus-ring-within",
-                  selected ? "bg-ds-selected hover:bg-ds-selected" : "hover:bg-ds-hover",
-                )}
-              >
-                <input
-                  ref={(node) => {
-                    refs.current[option.value] = node;
-                  }}
-                  type="radio"
-                  name="theme-preference"
-                  value={option.value}
-                  checked={selected}
-                  aria-checked={selected}
-                  tabIndex={selected || (selectedIndex === -1 && index === 0) ? 0 : -1}
-                  onChange={() => setTheme(option.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "ArrowDown" || event.key === "ArrowRight") {
-                      event.preventDefault();
-                      selectAndFocus(index + 1);
-                    } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
-                      event.preventDefault();
-                      selectAndFocus(index - 1);
-                    } else if (event.key === "Home") {
-                      event.preventDefault();
-                      selectAndFocus(0);
-                    } else if (event.key === "End") {
-                      event.preventDefault();
-                      selectAndFocus(OPTIONS.length - 1);
-                    }
-                  }}
-                  className="absolute inset-0 z-10 m-0 h-full w-full cursor-pointer opacity-0"
-                />
-                <IconContainer tone={option.tone}>
-                  <Icon />
-                </IconContainer>
-                <span className="min-w-0 flex-1 ds-type-list text-current">{option.label}</span>
-                {selected ? (
-                  <Check size={17} aria-hidden="true" className="shrink-0 text-ds-brand" />
-                ) : null}
-              </label>
-            );
-          })}
-        </div>
-      </GroupedList>
+      <GroupedList>{options}</GroupedList>
+      <p className="px-1.5 pt-3 font-ds text-[13px] leading-[20px] text-ds-ink-2">{THEME_NOTE}</p>
     </section>
   );
 }
@@ -126,12 +168,11 @@ export function AppearanceSheet({ onClose }: { onClose: () => void }) {
         if (!next) onClose();
       }}
       title="外观"
+      description={THEME_NOTE}
       closeLabel="关闭外观"
       contentClassName="max-h-[85dvh]"
     >
-      <div className="pb-2">
-        <AppearanceOptions />
-      </div>
+      <AppearanceOptions variant="sheet" />
     </BottomSheet>
   );
 }

@@ -1,7 +1,6 @@
 import { Button, IconContainer, PageHeader, Toast } from "@larness/ui";
 import { KeyRound, TriangleAlert } from "lucide-react";
-import { useCallback, useState } from "react";
-import { useManagementLayout } from "@/features/management/ManagementShell";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { USE_MOCKS } from "@/lib/env";
 import type { ApiCredential } from "@/lib/workspaceApi";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
@@ -29,7 +28,13 @@ export function NoModelsState({
         {catalogError ? "目录暂不可用" : "还没有模型连接"}
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-2">
-        <Button appearance="v321" variant="primary" size="sm" onClick={onAdd}>
+        <Button
+          appearance="v321"
+          variant="primary"
+          size="sm"
+          data-connection-focus="add"
+          onClick={onAdd}
+        >
           添加连接
         </Button>
         {catalogError ? (
@@ -44,7 +49,6 @@ export function NoModelsState({
 
 export function ModelsPage() {
   const nav = useAppNavigation();
-  const { isSplit } = useManagementLayout();
   const route = nav.route;
   const connection =
     route.view === "settings" && route.section === "models" ? route.connection : null;
@@ -52,6 +56,47 @@ export function ModelsPage() {
   const catalogQuery = useModelCatalogQuery();
   const [notice, setNotice] = useState<ModelNotice | null>(null);
   const notify = useCallback((next: ModelNotice) => setNotice(next), []);
+  const listScrollRef = useRef(0);
+  const restoreFocusRef = useRef<string | null>(null);
+  const enteringDetailRef = useRef(false);
+  const previousConnectionRef = useRef<string | null>(connection);
+
+  useEffect(() => {
+    const previous = previousConnectionRef.current;
+    previousConnectionRef.current = connection;
+    const scroller = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+    if (connection !== null) {
+      if (enteringDetailRef.current && scroller !== null) scroller.scrollTop = 0;
+      enteringDetailRef.current = false;
+      return;
+    }
+    if (previous === null) return;
+    if (scroller !== null) scroller.scrollTop = listScrollRef.current;
+    const focusKey = restoreFocusRef.current;
+    restoreFocusRef.current = null;
+    if (focusKey === null) return;
+    const target = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-connection-focus]"),
+    ).find((element) => element.getAttribute("data-connection-focus") === focusKey);
+    target?.focus({ preventScroll: true });
+  }, [connection]);
+
+  const rememberListContext = (focusKey: string): void => {
+    const scroller = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+    listScrollRef.current = scroller?.scrollTop ?? 0;
+    restoreFocusRef.current = focusKey;
+    enteringDetailRef.current = true;
+  };
+
+  const openConnection = (id: string): void => {
+    rememberListContext(id);
+    nav.navigateConnection(id);
+  };
+
+  const openAdd = (): void => {
+    rememberListContext("add");
+    nav.navigateConnection("new");
+  };
 
   const credentials: ApiCredential[] = USE_MOCKS ? [] : (credentialsQuery.data ?? []);
   const catalog = USE_MOCKS ? undefined : catalogQuery.data;
@@ -63,88 +108,79 @@ export function ModelsPage() {
   };
 
   const hasCredentials = credentials.length > 0;
-  const splitWithDetail = isSplit && connection !== null && hasCredentials;
-  const isNarrowDetail = connection !== null && !splitWithDetail;
-  const widthClass = splitWithDetail ? "max-w-[1120px]" : "max-w-[800px]";
-
   const parentLabel = nav.meta?.parent?.label ?? "设置";
+
+  const listState = loading ? (
+    <p role="status" className="flex items-center gap-2 px-1 font-ds ds-type-caption text-ds-ink-2">
+      正在读取模型连接…
+    </p>
+  ) : loadError ? (
+    <div className="rounded-ds-group bg-ds-content p-5 text-center">
+      <p className="font-ds text-[15px] leading-[21px] text-ds-ink">模型连接读取失败，请重试。</p>
+      <div className="mt-3">
+        <Button appearance="v321" variant="secondary" size="sm" onClick={retry}>
+          重试
+        </Button>
+      </div>
+    </div>
+  ) : hasCredentials ? (
+    <ModelsList
+      credentials={credentials}
+      catalog={catalog}
+      catalogError={catalogQuery.isError}
+      catalogPending={!USE_MOCKS && catalogQuery.isPending}
+      showAdd
+      onOpenConnection={openConnection}
+      onAddConnection={openAdd}
+    />
+  ) : (
+    <NoModelsState catalogError={catalogQuery.isError} onRetry={retry} onAdd={openAdd} />
+  );
+
+  const detailState = loading ? (
+    <p role="status" className="flex items-center gap-2 px-1 font-ds ds-type-caption text-ds-ink-2">
+      正在读取模型连接…
+    </p>
+  ) : loadError ? (
+    <div className="rounded-ds-group bg-ds-content p-5 text-center">
+      <p className="font-ds text-[15px] leading-[21px] text-ds-ink">模型连接读取失败，请重试。</p>
+      <div className="mt-3">
+        <Button appearance="v321" variant="secondary" size="sm" onClick={retry}>
+          重试
+        </Button>
+      </div>
+    </div>
+  ) : connection === "new" ? (
+    <AddConnectionPage notify={notify} />
+  ) : (
+    <ConnectionDetail
+      key={connection}
+      connection={connection}
+      credentials={credentials}
+      catalog={catalog}
+      catalogError={catalogQuery.isError}
+      catalogPending={!USE_MOCKS && catalogQuery.isPending}
+      notify={notify}
+    />
+  );
 
   return (
     <div
       data-testid="models-page"
-      data-layout={isSplit ? "split" : "stacked"}
-      className={`w-full ${widthClass} px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12`}
+      data-layout={connection === null ? "list" : "detail"}
+      className="w-full max-w-[800px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12"
     >
-      {!isNarrowDetail ? (
-        <PageHeader
-          title="模型与凭据"
-          variant="responsive"
-          back={{ label: parentLabel, onClick: () => nav.goBack() }}
-        />
-      ) : null}
-
-      {loading ? (
-        <p
-          role="status"
-          className="flex items-center gap-2 px-1 font-ds ds-type-caption text-ds-ink-2"
-        >
-          正在读取模型连接…
-        </p>
-      ) : loadError ? (
-        <div className="rounded-ds-group bg-ds-content p-5 text-center">
-          <p className="font-ds text-[15px] leading-[21px] text-ds-ink">
-            模型连接读取失败，请重试。
-          </p>
-          <div className="mt-3">
-            <Button appearance="v321" variant="secondary" size="sm" onClick={retry}>
-              重试
-            </Button>
-          </div>
-        </div>
-      ) : !hasCredentials && connection === null ? (
-        <NoModelsState
-          catalogError={catalogQuery.isError}
-          onRetry={retry}
-          onAdd={() => nav.navigateConnection("new")}
-        />
+      {connection === null ? (
+        <>
+          <PageHeader
+            title="模型与凭据"
+            variant="responsive"
+            back={{ label: parentLabel, onClick: () => nav.goBack() }}
+          />
+          {listState}
+        </>
       ) : (
-        <div
-          className={
-            splitWithDetail
-              ? "grid grid-cols-[minmax(300px,350px)_minmax(0,1fr)] items-start gap-8"
-              : "block"
-          }
-        >
-          {hasCredentials && !isNarrowDetail ? (
-            <div key="list" className="min-w-0">
-              <ModelsList
-                credentials={credentials}
-                catalog={catalog}
-                catalogError={catalogQuery.isError}
-                catalogPending={!USE_MOCKS && catalogQuery.isPending}
-                showAdd
-              />
-            </div>
-          ) : null}
-          {connection !== null ? (
-            <div key="detail" className="min-w-0">
-              {connection === "new" ? (
-                <AddConnectionPage isSplit={splitWithDetail} notify={notify} />
-              ) : (
-                <ConnectionDetail
-                  key={connection}
-                  connection={connection}
-                  credentials={credentials}
-                  catalog={catalog}
-                  catalogError={catalogQuery.isError}
-                  catalogPending={!USE_MOCKS && catalogQuery.isPending}
-                  isSplit={splitWithDetail}
-                  notify={notify}
-                />
-              )}
-            </div>
-          ) : null}
-        </div>
+        detailState
       )}
       <Toast
         appearance="v321"

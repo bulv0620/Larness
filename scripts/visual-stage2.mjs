@@ -1911,13 +1911,9 @@ function expectedHeading(state) {
     case "models-list":
       return make("模型与凭据", desktop ? 26 : 17, desktop ? 32 : 22);
     case "connection-detail":
-      return split
-        ? make("模型与凭据", 26, 32)
-        : make("连接详情", desktop ? 22 : 17, desktop ? 28 : 22);
+      return make("连接详情", desktop ? 22 : 17, desktop ? 28 : 22);
     case "add-connection":
-      return split
-        ? make("模型与凭据", 26, 32)
-        : make("添加连接", desktop ? 22 : 17, desktop ? 28 : 22);
+      return make("添加连接", desktop ? 22 : 17, desktop ? 28 : 22);
     case "web-search":
       return make("联网搜索", desktop ? 26 : 17, desktop ? 32 : 22);
     case "memory-list":
@@ -2055,8 +2051,14 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
           issues.push("mobile sheet exceeds viewport height budget");
         }
       } else if (expectedDialog.kind === "dialog") {
-        near(parseFloat(g.dialog.radiusTopLeft), 22, 0.5, "dialog top-left radius");
-        near(parseFloat(g.dialog.radiusBottomLeft), 22, 0.5, "dialog bottom-left radius");
+        const dialogRadius = expectedDialog.role === "alertdialog" && width < 768 ? 24 : 22;
+        near(parseFloat(g.dialog.radiusTopLeft), dialogRadius, 0.5, "dialog top-left radius");
+        near(
+          parseFloat(g.dialog.radiusBottomLeft),
+          dialogRadius,
+          0.5,
+          "dialog bottom-left radius",
+        );
         if (
           g.dialog.rect === null ||
           g.dialog.rect.left < -1 ||

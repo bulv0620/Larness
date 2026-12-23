@@ -15,6 +15,11 @@ import { Brain, Pin, PinOff, RotateCcw, Save, Trash2, TriangleAlert } from "luci
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import {
+  MANAGEMENT_FORM_PRIMARY_CLASS,
+  MANAGEMENT_FORM_TEXT_CLASS,
+  ManagementFormActions,
+} from "@/features/management/ManagementPrimitives";
+import {
   forgetGlobalMemory,
   forgetProjectMemory,
   memoryKeys,
@@ -436,7 +441,7 @@ export function MemoryDetail({
             }}
           />
         </Field>
-        <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+        <ManagementFormActions className="pt-1">
           <Button
             appearance="v321"
             type="submit"
@@ -446,22 +451,22 @@ export function MemoryDetail({
             loading={saving}
             loadingLabel="正在保存…"
             disabled={busy}
-            className="w-full min-[900px]:w-auto"
+            className={MANAGEMENT_FORM_PRIMARY_CLASS}
           >
             保存
           </Button>
           <Button
             appearance="v321"
             type="button"
-            variant="ghost"
+            variant="text"
             size="md"
             disabled={busy || !dirty}
             onClick={cancelEdit}
-            className="w-full min-[900px]:w-auto"
+            className={MANAGEMENT_FORM_TEXT_CLASS}
           >
             取消
           </Button>
-        </div>
+        </ManagementFormActions>
       </form>
 
       <ConfirmDialog

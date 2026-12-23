@@ -1,6 +1,11 @@
 import { Button, Field, FormSelect, Input, PageHeader, Textarea } from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import {
+  MANAGEMENT_FORM_PRIMARY_CLASS,
+  MANAGEMENT_FORM_TEXT_CLASS,
+  ManagementFormActions,
+} from "@/features/management/ManagementPrimitives";
 import { createGlobalMemory, createProjectMemory, memoryKeys } from "@/features/memory/api";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 import {
@@ -198,7 +203,7 @@ export function MemoryCreate({
             }}
           />
         </Field>
-        <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+        <ManagementFormActions className="pt-1">
           <Button
             appearance="v321"
             type="submit"
@@ -207,22 +212,22 @@ export function MemoryCreate({
             loading={saving}
             loadingLabel="正在保存…"
             disabled={saving}
-            className="w-full min-[900px]:w-auto"
+            className={MANAGEMENT_FORM_PRIMARY_CLASS}
           >
             保存
           </Button>
           <Button
             appearance="v321"
             type="button"
-            variant="ghost"
+            variant="text"
             size="md"
             disabled={saving}
             onClick={cancel}
-            className="w-full min-[900px]:w-auto"
+            className={MANAGEMENT_FORM_TEXT_CLASS}
           >
             取消
           </Button>
-        </div>
+        </ManagementFormActions>
       </form>
     </div>
   );

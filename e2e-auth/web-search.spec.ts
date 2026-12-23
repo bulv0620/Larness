@@ -9,6 +9,11 @@ async function openWebSearchSettings(page: Page) {
   await expect(page).toHaveURL(/\/\?view=settings&section=web-search$/);
 }
 
+async function openConnectionActions(page: Page, label: string) {
+  await page.getByRole("button", { name: `${label} 操作` }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+}
+
 test("manages real web search keys, quota, active state and settings summary", async ({ page }) => {
   await registerPasskey(page);
   const pageErrors: string[] = [];
@@ -35,7 +40,8 @@ test("manages real web search keys, quota, active state and settings summary", a
   const stored = await page.evaluate(() => Object.values(localStorage).join("\n"));
   expect(stored).not.toContain("sk-e2e-search-secret");
 
-  await page.getByRole("button", { name: "测试连接 E2E 搜索" }).click();
+  await openConnectionActions(page, "E2E 搜索");
+  await page.getByRole("menuitem", { name: "测试连接 E2E 搜索" }).click();
   await expect(page.getByText("「E2E 搜索」连接可用：1 条结果 · 0 ms")).toBeVisible({
     timeout: 10_000,
   });
@@ -57,7 +63,8 @@ test("manages real web search keys, quota, active state and settings summary", a
   await expect(page.getByText("3 次", { exact: true })).toBeVisible();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
 
-  await page.getByRole("button", { name: "编辑 E2E 搜索" }).click();
+  await openConnectionActions(page, "E2E 搜索");
+  await page.getByRole("menuitem", { name: "编辑 E2E 搜索" }).click();
   const edit = page.getByRole("dialog", { name: "编辑搜索 Key" });
   await expect(edit.getByRole("button", { name: "服务商" })).toBeDisabled();
   await expect(edit.getByLabel("API Key")).toHaveValue("");
@@ -65,7 +72,8 @@ test("manages real web search keys, quota, active state and settings summary", a
   await edit.getByRole("button", { name: "保存" }).click();
   await expect(edit).toBeHidden();
   await expect(page.getByText("E2E 搜索 已改", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "测试连接 E2E 搜索 已改" }).click();
+  await openConnectionActions(page, "E2E 搜索 已改");
+  await page.getByRole("menuitem", { name: "测试连接 E2E 搜索 已改" }).click();
   await expect(page.getByText("「E2E 搜索 已改」连接可用：1 条结果 · 0 ms")).toBeVisible({
     timeout: 10_000,
   });
@@ -87,14 +95,16 @@ test("manages real web search keys, quota, active state and settings summary", a
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText("当前：E2E 搜索 已改")).toBeVisible();
 
-  await page.getByRole("button", { name: "删除 E2E 搜索 已改" }).click();
+  await openConnectionActions(page, "E2E 搜索 已改");
+  await page.getByRole("menuitem", { name: "删除 E2E 搜索 已改" }).click();
   const confirm = page.getByRole("alertdialog", { name: "删除搜索 Key？" });
   await expect(confirm).toContainText("下一轮失败关闭");
   await confirm.getByRole("button", { name: "取消" }).click();
   await expect(confirm).toBeHidden();
   await expect(page.getByText("E2E 搜索 已改", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "删除 E2E 搜索 已改" }).click();
+  await openConnectionActions(page, "E2E 搜索 已改");
+  await page.getByRole("menuitem", { name: "删除 E2E 搜索 已改" }).click();
   const confirmDelete = page.getByRole("alertdialog", { name: "删除搜索 Key？" });
   await confirmDelete.getByRole("button", { name: "删除" }).click();
   await expect(confirmDelete).toBeHidden();

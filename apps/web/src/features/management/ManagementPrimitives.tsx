@@ -5,6 +5,22 @@ import type { ReactNode } from "react";
 export const MANAGEMENT_CONTENT_CLASS =
   "w-full max-w-[1120px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12";
 
+export const MANAGEMENT_FORM_PRIMARY_CLASS =
+  "min-h-11 w-auto rounded-[13px] px-[18px] text-[15px] leading-[22px]";
+
+export const MANAGEMENT_FORM_TEXT_CLASS =
+  "min-h-11 w-auto rounded-[13px] px-3 text-[15px] leading-[22px]";
+
+export function ManagementFormActions({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={cn("flex flex-wrap items-center gap-2", className)}>{children}</div>;
+}
+
 export function ManagementInfoGroup({
   children,
   className,

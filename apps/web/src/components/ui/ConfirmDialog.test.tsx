@@ -56,8 +56,12 @@ describe("ConfirmDialog", () => {
       />,
     );
     const dialog = screen.getByRole("alertdialog");
-    expect(dialog.className).toContain("w-[min(380px,calc(100vw-40px))]");
-    expect(dialog.className).toContain("px-[22px]");
+    expect(dialog.className).toContain("w-[min(340px,calc(100vw-48px))]");
+    expect(dialog.className).toContain("md:w-[min(380px,calc(100vw-40px))]");
+    expect(dialog.className).toContain("rounded-[24px]");
+    expect(dialog.className).toContain("md:rounded-[var(--ds-radius-dialog)]");
+    expect(dialog.className).toContain("px-5");
+    expect(dialog.className).toContain("md:px-[22px]");
     expect(dialog.className).toContain("pt-[22px]");
     expect(dialog.className).toContain("pb-[18px]");
     expect(dialog.className).toContain("text-center");
@@ -71,6 +75,8 @@ describe("ConfirmDialog", () => {
     expect(confirm.parentElement?.className).toContain("flex-col");
     expect(confirm.parentElement?.className).toContain("md:flex-row-reverse");
     expect(confirm.parentElement?.className).toContain("gap-2");
+    expect(confirm.parentElement?.className).toContain("mt-[18px]");
+    expect(confirm.parentElement?.className).not.toContain("pt-1.5");
 
     await user.click(confirm);
     expect(onConfirm).toHaveBeenCalledTimes(1);

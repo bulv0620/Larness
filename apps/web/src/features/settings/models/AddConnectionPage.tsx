@@ -2,6 +2,11 @@ import { Button, ErrorState, Field, FormSelect, Input, PageHeader } from "@larne
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LeaveGuardDialog } from "@/features/management/LeaveGuardDialog";
+import {
+  MANAGEMENT_FORM_PRIMARY_CLASS,
+  MANAGEMENT_FORM_TEXT_CLASS,
+  ManagementFormActions,
+} from "@/features/management/ManagementPrimitives";
 import { providerLabel } from "@/features/models/catalogView";
 import { operationError } from "@/lib/api";
 import type { ApiCredential, ApiModelPreset } from "@/lib/workspaceApi";
@@ -39,7 +44,7 @@ function sameConnectionForm(
   );
 }
 
-export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notify: ModelNotify }) {
+export function AddConnectionPage({ notify }: { notify: ModelNotify }) {
   const nav = useAppNavigation();
   const queryClient = useQueryClient();
   const presetsQuery = useModelPresetsQuery();
@@ -267,11 +272,7 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
     nav.goBack();
   };
 
-  const header = isSplit ? (
-    <h2 className="m-0 mb-4 font-ds text-[22px] leading-[28px] font-semibold tracking-[-0.018em] text-ds-ink">
-      添加连接
-    </h2>
-  ) : (
+  const header = (
     <PageHeader
       title="添加连接"
       variant="detail"
@@ -283,9 +284,11 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
     return (
       <div data-testid="add-connection-page" className="min-w-0">
         {header}
-        <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
-          正在读取平台配置…
-        </p>
+        <div className="pt-1">
+          <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
+            正在读取平台配置…
+          </p>
+        </div>
       </div>
     );
   }
@@ -294,20 +297,22 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
     return (
       <div data-testid="add-connection-page" className="min-w-0">
         {header}
-        <ErrorState
-          title="平台配置读取失败"
-          description="无法读取可用的模型平台，请稍后重试。"
-          action={
-            <Button
-              appearance="v321"
-              variant="secondary"
-              size="sm"
-              onClick={() => void presetsQuery.refetch()}
-            >
-              重试
-            </Button>
-          }
-        />
+        <div className="pt-1">
+          <ErrorState
+            title="平台配置读取失败"
+            description="无法读取可用的模型平台，请稍后重试。"
+            action={
+              <Button
+                appearance="v321"
+                variant="secondary"
+                size="sm"
+                onClick={() => void presetsQuery.refetch()}
+              >
+                重试
+              </Button>
+            }
+          />
+        </div>
       </div>
     );
   }
@@ -315,198 +320,212 @@ export function AddConnectionPage({ isSplit, notify }: { isSplit: boolean; notif
   return (
     <div data-testid="add-connection-page" className="min-w-0">
       {header}
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-        className="rounded-ds-group bg-ds-content p-4"
-      >
-        <fieldset className="m-0 min-w-0 border-0 p-0">
-          <legend className="mb-2 p-0 font-ds ds-type-group-label text-ds-ink-2">提供方</legend>
-          <div className="flex flex-wrap gap-2">
-            {platforms.map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={platform === option}
-                onClick={() => {
-                  setPlatform(option);
-                  setPresetId("");
-                  setLabel(`${providerLabel(option)} Key`);
+      <div className="pt-1">
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+          className="rounded-ds-group bg-ds-content p-4"
+        >
+          <fieldset className="m-0 min-w-0 border-0 p-0">
+            <legend className="mb-2 p-0 font-ds ds-type-group-label text-ds-ink-2">提供方</legend>
+            <div className="flex flex-wrap gap-2">
+              {platforms.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={platform === option}
+                  onClick={() => {
+                    setPlatform(option);
+                    setPresetId("");
+                    setLabel(`${providerLabel(option)} Key`);
+                    clearError("provider");
+                  }}
+                  className={
+                    platform === option
+                      ? "min-h-11 rounded-ds-control border border-ds-accent/35 bg-ds-selected px-3 font-ds text-[13px] leading-[20px] font-semibold text-ds-brand ds-focus-ring"
+                      : "min-h-11 rounded-ds-control border border-transparent bg-ds-secondary px-3 font-ds text-[13px] leading-[20px] font-[450] text-ds-ink-2 transition-colors hover:bg-ds-hover ds-focus-ring"
+                  }
+                >
+                  {providerLabel(option)}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
+          {platformPresets.length > 1 ? (
+            <div className="mt-4">
+              <FormSelect
+                appearance="v321"
+                label="Key 来源"
+                showLabel
+                value={presetId}
+                onValueChange={(value) => {
+                  setPresetId(value);
                   clearError("provider");
                 }}
-                className={
-                  platform === option
-                    ? "min-h-11 rounded-ds-control bg-ds-selected px-3.5 font-ds text-[14px] font-medium text-ds-brand ds-focus-ring"
-                    : "min-h-11 rounded-ds-control bg-ds-secondary px-3.5 font-ds text-[14px] font-medium text-ds-ink transition-colors hover:bg-ds-hover ds-focus-ring"
-                }
+                options={platformPresets.map((preset) => ({
+                  value: preset.id,
+                  label: preset.label,
+                }))}
+              />
+            </div>
+          ) : null}
+          {errors.provider ? (
+            <p role="alert" className="mt-1.5 font-ds ds-type-caption font-medium text-ds-danger">
+              {errors.provider}
+            </p>
+          ) : null}
+
+          {needsWorkspace ? (
+            <Field
+              label="工作空间 ID"
+              error={errors.workspaceId}
+              className="mt-4"
+              htmlFor="add-connection-workspace"
+            >
+              <Input
+                ref={workspaceRef}
+                appearance="v321"
+                id="add-connection-workspace"
+                value={workspaceId}
+                aria-label="工作空间 ID"
+                invalid={errors.workspaceId !== undefined}
+                onChange={(event) => {
+                  setWorkspaceId(event.target.value);
+                  clearError("workspaceId");
+                }}
+              />
+            </Field>
+          ) : null}
+
+          {needsEndpoint ? (
+            <>
+              <Field
+                label="端点 URL"
+                error={errors.endpoint}
+                className="mt-4"
+                htmlFor="add-connection-endpoint"
               >
-                {providerLabel(option)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+                <Input
+                  ref={endpointRef}
+                  appearance="v321"
+                  id="add-connection-endpoint"
+                  aria-label="端点 URL"
+                  placeholder="https://api.example.com/v1"
+                  value={compatEndpoint}
+                  invalid={errors.endpoint !== undefined}
+                  onChange={(event) => {
+                    setCompatEndpoint(event.target.value);
+                    clearError("endpoint");
+                  }}
+                  className="font-ds-mono text-[13px]"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                />
+              </Field>
+              <Field
+                label="上下文窗口（K）"
+                error={errors.window}
+                className="mt-4"
+                htmlFor="add-connection-window"
+              >
+                <Input
+                  ref={windowRef}
+                  appearance="v321"
+                  id="add-connection-window"
+                  aria-label="上下文窗口（K）"
+                  inputMode="numeric"
+                  value={compatWindowK}
+                  invalid={errors.window !== undefined}
+                  onChange={(event) => {
+                    setCompatWindowK(event.target.value);
+                    clearError("window");
+                  }}
+                />
+              </Field>
+            </>
+          ) : null}
 
-        {platformPresets.length > 1 ? (
-          <div className="mt-4">
-            <FormSelect
-              appearance="v321"
-              label="Key 来源"
-              showLabel
-              value={presetId}
-              onValueChange={(value) => {
-                setPresetId(value);
-                clearError("provider");
-              }}
-              options={platformPresets.map((preset) => ({
-                value: preset.id,
-                label: preset.label,
-              }))}
-            />
-          </div>
-        ) : null}
-        {errors.provider ? (
-          <p role="alert" className="mt-1.5 font-ds ds-type-caption font-medium text-ds-danger">
-            {errors.provider}
-          </p>
-        ) : null}
-
-        {needsWorkspace ? (
           <Field
-            label="工作空间 ID"
-            error={errors.workspaceId}
+            label="连接名称"
+            description="用于区分同一提供方的不同凭据。"
+            error={errors.label}
             className="mt-4"
-            htmlFor="add-connection-workspace"
+            htmlFor="add-connection-name"
           >
             <Input
-              ref={workspaceRef}
+              ref={labelRef}
               appearance="v321"
-              id="add-connection-workspace"
-              value={workspaceId}
-              aria-label="工作空间 ID"
-              invalid={errors.workspaceId !== undefined}
+              id="add-connection-name"
+              aria-label="连接名称"
+              value={label}
+              invalid={errors.label !== undefined}
               onChange={(event) => {
-                setWorkspaceId(event.target.value);
-                clearError("workspaceId");
+                setLabel(event.target.value);
+                clearError("label");
               }}
+              autoComplete="off"
             />
           </Field>
-        ) : null}
 
-        {needsEndpoint ? (
-          <>
-            <Field
-              label="端点 URL"
-              error={errors.endpoint}
-              className="mt-4"
-              htmlFor="add-connection-endpoint"
-            >
-              <Input
-                ref={endpointRef}
-                appearance="v321"
-                id="add-connection-endpoint"
-                aria-label="端点 URL"
-                placeholder="https://api.example.com/v1"
-                value={compatEndpoint}
-                invalid={errors.endpoint !== undefined}
-                onChange={(event) => {
-                  setCompatEndpoint(event.target.value);
-                  clearError("endpoint");
-                }}
-                className="font-ds-mono text-[13px]"
-                autoComplete="off"
-                autoCapitalize="off"
-              />
-            </Field>
-            <Field
-              label="上下文窗口（K）"
-              error={errors.window}
-              className="mt-4"
-              htmlFor="add-connection-window"
-            >
-              <Input
-                ref={windowRef}
-                appearance="v321"
-                id="add-connection-window"
-                aria-label="上下文窗口（K）"
-                inputMode="numeric"
-                value={compatWindowK}
-                invalid={errors.window !== undefined}
-                onChange={(event) => {
-                  setCompatWindowK(event.target.value);
-                  clearError("window");
-                }}
-              />
-            </Field>
-          </>
-        ) : null}
-
-        <Field label="连接名称" error={errors.label} className="mt-4" htmlFor="add-connection-name">
-          <Input
-            ref={labelRef}
-            appearance="v321"
-            id="add-connection-name"
-            aria-label="连接名称"
-            value={label}
-            invalid={errors.label !== undefined}
-            onChange={(event) => {
-              setLabel(event.target.value);
-              clearError("label");
-            }}
-            autoComplete="off"
-          />
-        </Field>
-
-        <Field label="API Key" error={errors.apiKey} className="mt-4" htmlFor="add-connection-key">
-          <Input
-            ref={apiKeyRef}
-            appearance="v321"
-            id="add-connection-key"
-            aria-label="API Key"
-            type="password"
-            value={apiKey}
-            invalid={errors.apiKey !== undefined}
-            onChange={(event) => {
-              setApiKey(event.target.value);
-              clearError("apiKey");
-            }}
-            placeholder="sk-…"
-            autoComplete="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            className="font-ds-mono text-[13px]"
-          />
-        </Field>
-
-        <div className="mt-5 flex flex-col-reverse gap-2 min-[900px]:flex-row min-[900px]:justify-start">
-          <Button
-            appearance="v321"
-            type="submit"
-            variant="primary"
-            size="md"
-            loading={busy}
-            loadingLabel="正在保存…"
-            className="w-full min-[900px]:w-auto"
-            disabled={busy}
+          <Field
+            label="API Key"
+            description="保存后仅显示掩码；离开或取消时清空输入，不写入日志或草稿。"
+            error={errors.apiKey}
+            className="mt-4"
+            htmlFor="add-connection-key"
           >
-            保存连接
-          </Button>
-          <Button
-            appearance="v321"
-            type="button"
-            variant="ghost"
-            size="md"
-            className="w-full min-[900px]:w-auto"
-            disabled={busy}
-            onClick={cancel}
-          >
-            取消
-          </Button>
-        </div>
-      </form>
-      <LeaveGuardDialog />
+            <Input
+              ref={apiKeyRef}
+              appearance="v321"
+              id="add-connection-key"
+              aria-label="API Key"
+              type="password"
+              value={apiKey}
+              invalid={errors.apiKey !== undefined}
+              onChange={(event) => {
+                setApiKey(event.target.value);
+                clearError("apiKey");
+              }}
+              placeholder="粘贴新凭据"
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              className="font-ds-mono text-[13px]"
+            />
+          </Field>
+
+          <ManagementFormActions className="mt-5">
+            <Button
+              appearance="v321"
+              type="submit"
+              variant="primary"
+              size="md"
+              loading={busy}
+              loadingLabel="正在保存…"
+              className={MANAGEMENT_FORM_PRIMARY_CLASS}
+              disabled={busy}
+            >
+              保存连接
+            </Button>
+            <Button
+              appearance="v321"
+              type="button"
+              variant="text"
+              size="md"
+              className={MANAGEMENT_FORM_TEXT_CLASS}
+              disabled={busy}
+              onClick={cancel}
+            >
+              取消
+            </Button>
+          </ManagementFormActions>
+        </form>
+        <LeaveGuardDialog />
+      </div>
     </div>
   );
 }

@@ -25,6 +25,7 @@ describe("BottomSheet", () => {
     expect(dialog.className).not.toContain("dark:");
     const overlay = document.body.querySelector(".z-\\[300\\]");
     expect(overlay?.className).toContain("bg-ds-scrim");
+    expect(overlay?.className).not.toContain("backdrop-blur");
 
     const grabber = dialog.querySelector('[data-bottom-sheet-grabber="true"]');
     expect(grabber).toHaveAttribute("aria-hidden", "true");

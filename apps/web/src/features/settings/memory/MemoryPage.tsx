@@ -52,7 +52,7 @@ function MemoryStatusBadge({ status }: { status: MemoryDto["status"] }) {
 function BudgetBar({ budget }: { budget: MemoryBudget }) {
   const percent = memoryBudgetPercent(budget);
   return (
-    <div data-testid="memory-budget" className="rounded-ds-group bg-ds-content px-4 py-3.5">
+    <div data-testid="memory-budget">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-ds ds-type-caption text-ds-ink-2">
         <span>
           {budget.activeCount} / {budget.limits.activeCount} 条生效中
@@ -67,14 +67,14 @@ function BudgetBar({ budget }: { budget: MemoryBudget }) {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}
-        className="mt-2 h-1.5 overflow-hidden rounded-full bg-ds-secondary"
+        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ds-secondary"
       >
         <div
           className={`h-full rounded-full ${percent >= 90 ? "bg-ds-danger" : "bg-ds-accent"}`}
           style={{ width: `${percent}%` }}
         />
       </div>
-      <div className="mt-1.5 flex flex-wrap justify-between gap-2 font-ds ds-type-caption text-ds-ink-3">
+      <div className="mt-1 flex flex-wrap justify-between gap-2 font-ds ds-type-caption text-ds-ink-3">
         <span>待审核 {budget.reviewCount}</span>
         <span>
           总占用 {formatMemoryBytes(budget.totalBytes)} /{" "}
@@ -96,7 +96,7 @@ function PanelHeader({ isSplit, title }: { isSplit: boolean; title: string }) {
 export function MemoryPage() {
   const nav = useAppNavigation();
   const queryClient = useQueryClient();
-  const { isSplit } = useManagementLayout();
+  const { isSplit, isDesktop } = useManagementLayout();
   const route = nav.route;
   const routeScope = route.view === "settings" && route.section === "memory" ? route.scope : null;
   const routeProject =
@@ -359,77 +359,92 @@ export function MemoryPage() {
       ) : (
         <>
           {!isNarrowDetail ? (
-            <div className="mb-6 flex flex-col gap-4">
-              <div className="flex flex-wrap items-end gap-3">
-                <fieldset className="m-0 min-w-0 border-0 p-0">
-                  <legend className="mb-1.5 p-0 font-ds ds-type-group-label text-ds-ink-2">
-                    作用域
-                  </legend>
-                  <div className="flex min-h-[46px] w-fit items-center rounded-ds-button border border-ds-interactive bg-ds-content p-1">
-                    <button
-                      type="button"
-                      aria-pressed={scope === "project"}
-                      disabled={selectableProjects.length === 0}
-                      onClick={() =>
-                        switchScope("project", projectId ?? selectableProjects[0]?.id ?? null)
+            <div className="mb-4 flex flex-col gap-3">
+              <div className="rounded-ds-group bg-ds-content px-1.5 py-2 min-[900px]:px-3.5 min-[900px]:py-3">
+                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 min-[900px]:flex-nowrap min-[900px]:items-end min-[900px]:gap-x-3">
+                  <fieldset className="m-0 min-w-0 border-0 p-0">
+                    <legend
+                      className={
+                        isDesktop ? "mb-1 p-0 font-ds ds-type-group-label text-ds-ink-2" : "sr-only"
                       }
-                      className={`inline-flex min-h-11 items-center justify-center rounded-ds-control px-3 font-ds text-[13px] font-medium transition-colors ds-focus-ring min-[900px]:min-h-9 disabled:cursor-not-allowed disabled:text-ds-disabled ${
-                        scope === "project"
-                          ? "bg-ds-selected text-ds-brand"
-                          : "text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink"
-                      }`}
                     >
-                      项目记忆
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={scope === "global"}
-                      onClick={() => switchScope("global")}
-                      className={`inline-flex min-h-11 items-center justify-center rounded-ds-control px-3 font-ds text-[13px] font-medium transition-colors ds-focus-ring min-[900px]:min-h-9 ${
-                        scope === "global"
-                          ? "bg-ds-selected text-ds-brand"
-                          : "text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink"
-                      }`}
-                    >
-                      跨项目偏好
-                    </button>
-                  </div>
-                </fieldset>
-                {scope === "project" ? (
-                  <div className="min-w-[160px] flex-1 min-[900px]:w-[260px] min-[900px]:flex-none">
+                      作用域
+                    </legend>
+                    <div className="flex min-h-11 w-fit items-center rounded-ds-button border border-ds-interactive bg-ds-content min-[900px]:p-0.5">
+                      <button
+                        type="button"
+                        aria-pressed={scope === "project"}
+                        disabled={selectableProjects.length === 0}
+                        onClick={() =>
+                          switchScope("project", projectId ?? selectableProjects[0]?.id ?? null)
+                        }
+                        className={`inline-flex min-h-11 items-center justify-center rounded-ds-control px-1.5 font-ds text-[13px] font-medium transition-colors ds-focus-ring min-[900px]:min-h-9 min-[900px]:px-2 disabled:cursor-not-allowed disabled:text-ds-disabled ${
+                          scope === "project"
+                            ? "bg-ds-selected text-ds-brand"
+                            : "text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink"
+                        }`}
+                      >
+                        项目记忆
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={scope === "global"}
+                        onClick={() => switchScope("global")}
+                        className={`inline-flex min-h-11 items-center justify-center rounded-ds-control px-1.5 font-ds text-[13px] font-medium transition-colors ds-focus-ring min-[900px]:min-h-9 min-[900px]:px-2 ${
+                          scope === "global"
+                            ? "bg-ds-selected text-ds-brand"
+                            : "text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink"
+                        }`}
+                      >
+                        跨项目偏好
+                      </button>
+                    </div>
+                  </fieldset>
+                  {scope === "project" ? (
+                    <div className="min-w-[80px] flex-1 min-[900px]:w-[240px] min-[900px]:flex-none">
+                      <FormSelect
+                        appearance="v321"
+                        label="项目"
+                        showLabel={isDesktop}
+                        value={projectId ?? ""}
+                        className="px-2.5 min-[900px]:px-3"
+                        options={selectableProjects.map((project) => ({
+                          value: project.id,
+                          label: project.name,
+                        }))}
+                        onValueChange={(value) => switchScope("project", value)}
+                      />
+                    </div>
+                  ) : null}
+                  <div className="min-w-[84px] min-[900px]:w-[130px] min-[900px]:shrink-0">
                     <FormSelect
                       appearance="v321"
-                      label="项目"
-                      showLabel
-                      value={projectId ?? ""}
-                      options={selectableProjects.map((project) => ({
-                        value: project.id,
-                        label: project.name,
-                      }))}
-                      onValueChange={(value) => switchScope("project", value)}
+                      label="状态"
+                      showLabel={isDesktop}
+                      value={status}
+                      className="px-2.5 min-[900px]:px-3"
+                      options={memoryStatusOptions}
+                      onValueChange={(value) => setStatus(value as MemoryFilterStatus)}
                     />
                   </div>
-                ) : null}
-                <div className="min-w-[130px]">
-                  <FormSelect
-                    appearance="v321"
-                    label="状态"
-                    showLabel
-                    value={status}
-                    options={memoryStatusOptions}
-                    onValueChange={(value) => setStatus(value as MemoryFilterStatus)}
-                  />
                 </div>
+                {resolved.fallback ? (
+                  <p
+                    role="status"
+                    className="mt-2 px-2 font-ds ds-type-caption text-ds-ink-2 min-[900px]:px-0"
+                  >
+                    未选择有效项目，当前显示跨项目偏好。
+                  </p>
+                ) : null}
+                {budget !== undefined ? (
+                  <div className="mt-2.5 border-t border-ds-divider px-2 pt-2 min-[900px]:mt-3 min-[900px]:px-0 min-[900px]:pt-2.5">
+                    <BudgetBar budget={budget} />
+                  </div>
+                ) : null}
               </div>
-              {resolved.fallback ? (
-                <p role="status" className="font-ds ds-type-caption text-ds-ink-2">
-                  未选择有效项目，当前显示跨项目偏好。
-                </p>
-              ) : null}
-              {budget !== undefined ? <BudgetBar budget={budget} /> : null}
               {scope === "project" && projectId !== null ? (
                 projectQuery.isPending ? (
-                  <p role="status" className="font-ds ds-type-caption text-ds-ink-2">
+                  <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
                     正在读取项目设置…
                   </p>
                 ) : projectQuery.isError ? (
@@ -451,7 +466,7 @@ export function MemoryPage() {
                 ) : projectQuery.data !== undefined ? (
                   <GroupedList aria-label="项目记忆设置">
                     <div className="divide-y divide-ds-divider">
-                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1">
                         <span className="font-ds ds-type-list text-ds-ink">启用项目记忆</span>
                         <Switch
                           checked={projectQuery.data.settings.memory.enabled}
@@ -460,7 +475,7 @@ export function MemoryPage() {
                           onCheckedChange={() => void toggleProjectSetting("enabled")}
                         />
                       </div>
-                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1">
                         <span className="font-ds ds-type-list text-ds-ink">允许跨项目偏好</span>
                         <Switch
                           checked={projectQuery.data.settings.memory.globalEnabled}

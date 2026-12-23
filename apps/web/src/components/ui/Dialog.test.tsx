@@ -55,7 +55,7 @@ describe("Dialog", () => {
       </Dialog>,
     );
     const dialog = screen.getByRole("dialog");
-    expect(dialog.className).toContain("rounded-ds-dialog");
+    expect(dialog.className).toContain("rounded-[var(--ds-radius-dialog)]");
     expect(dialog.className).toContain("bg-ds-content");
     expect(dialog.className).toContain("shadow-ds-float");
     expect(dialog.className).toContain("max-h-[min(82vh,720px)]");
@@ -65,6 +65,7 @@ describe("Dialog", () => {
     expect(dialog.className).not.toContain("dark:");
     const overlay = document.body.querySelector(".z-\\[310\\]");
     expect(overlay?.className).toContain("bg-ds-scrim");
+    expect(overlay?.className).not.toContain("backdrop-blur");
     expect(screen.getByRole("heading", { name: "确认操作" }).className).toContain("text-[17px]");
     expect(screen.getByText("说明文字").className).toContain("text-ds-ink-2");
     expect(screen.getByRole("status").closest('[role="dialog"]')).not.toBeNull();

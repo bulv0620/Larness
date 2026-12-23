@@ -95,7 +95,7 @@ describe("Appearance desktop page", () => {
     expect(light).toHaveAttribute("aria-checked", "true");
     expect(dark).toHaveAttribute("aria-checked", "false");
     expect(system).toHaveAttribute("aria-checked", "false");
-    expect(page).not.toHaveTextContent("主题作用于");
+    expect(page).toHaveTextContent("主题作用于对话、菜单、编辑器、终端与弹层。");
 
     await user.click(dark);
     expect(dark).toHaveAttribute("aria-checked", "true");
@@ -136,7 +136,16 @@ describe("Appearance mobile sheet", () => {
     expect(screen.getByTestId("settings-root")).toBe(root);
 
     const sheet = await screen.findByRole("dialog", { name: "外观" });
+    expect(sheet).toHaveTextContent("主题作用于对话、菜单、编辑器、终端与弹层。");
     expect(within(sheet).getByRole("radiogroup", { name: "主题" })).toBeInTheDocument();
+    expect(within(sheet).queryByRole("heading", { name: "主题" })).toBeNull();
+    expect(within(sheet).getAllByTestId("appearance-radio")).toHaveLength(3);
+    expect(
+      within(sheet)
+        .getAllByTestId("appearance-radio")
+        .filter((dot) => dot.dataset.selected === "true"),
+    ).toHaveLength(1);
+    expect(sheet.querySelector("svg.text-ds-brand")).toBeNull();
     await user.click(within(sheet).getByRole("radio", { name: "深色" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(screen.getByTestId("url")).toHaveTextContent("/?view=settings&section=appearance");

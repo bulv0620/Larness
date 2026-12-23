@@ -314,6 +314,23 @@ function renderBrowserModels(entry = "/?view=settings&section=models") {
 }
 
 describe("AddConnectionPage", () => {
+  it("shows field guidance and a primary-first horizontal action row", async () => {
+    renderModels("/?view=settings&section=models&connection=new");
+    const page = await screen.findByTestId("add-connection-page");
+    expect(await within(page).findByText("用于区分同一提供方的不同凭据。")).toBeVisible();
+    expect(
+      within(page).getByText("保存后仅显示掩码；离开或取消时清空输入，不写入日志或草稿。"),
+    ).toBeVisible();
+    expect(within(page).getByLabelText("API Key")).toHaveAttribute("placeholder", "粘贴新凭据");
+    const save = within(page).getByRole("button", { name: "保存连接" });
+    const cancel = within(page).getByRole("button", { name: "取消" });
+    expect(save.parentElement).toBe(cancel.parentElement);
+    expect(save.parentElement?.className).toContain("flex-wrap");
+    expect(save.parentElement?.className).not.toContain("flex-col-reverse");
+    expect(save.compareDocumentPosition(cancel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(cancel.className).toContain("text-ds-brand");
+  });
+
   it("validates fields, submits a DeepSeek key, replaces add with detail and clears the secret", async () => {
     const user = userEvent.setup();
     renderModels();
@@ -577,7 +594,11 @@ describe("ConnectionDetail management actions", () => {
     await screen.findByTestId("connection-detail");
     await user.click(screen.getByRole("button", { name: "编辑连接名称" }));
     const dialog = await screen.findByRole("dialog", { name: "编辑连接名称" });
-    expect(dialog.className).toContain("rounded-ds-dialog");
+    expect(dialog.className).toContain("rounded-[var(--ds-radius-dialog)]");
+    expect(dialog.className).toContain("pt-[18px]");
+    const close = within(dialog).getByRole("button", { name: "关闭编辑连接名称" });
+    expect(close.className).toContain("h-11");
+    expect(close.className).toContain("w-11");
     const input = within(dialog).getByLabelText("连接名称");
     await user.clear(input);
     await user.click(within(dialog).getByRole("button", { name: "保存" }));
@@ -593,10 +614,20 @@ describe("ConnectionDetail management actions", () => {
     await screen.findByTestId("connection-detail");
     await user.click(screen.getByRole("button", { name: /更换凭据/ }));
     let dialog = await screen.findByRole("dialog", { name: "更换凭据" });
+    expect(dialog).toHaveTextContent("DeepSeek 个人");
     expect(within(dialog).getByText(/sk-••••••••1234/)).toBeVisible();
+    expect(
+      within(dialog).getByText("取消或离开时清空输入，不写入日志、草稿或截图。"),
+    ).toBeVisible();
     const keyInput = within(dialog).getByLabelText("新 API Key");
     expect(keyInput).toHaveAttribute("type", "password");
+    expect(keyInput).toHaveAttribute("placeholder", "粘贴新凭据");
     expect(keyInput).toHaveValue("");
+    const saveButton = within(dialog).getByRole("button", { name: "保存新凭据" });
+    expect(saveButton).toBeEnabled();
+    await user.click(saveButton);
+    expect(within(dialog).getByText("请输入新的 API Key")).toBeVisible();
+    expect(keyInput).toHaveFocus();
     await user.type(keyInput, "cancelled-secret");
     await user.click(within(dialog).getByRole("button", { name: "取消" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -755,7 +786,10 @@ describe("ConnectionDetail management actions", () => {
     await user.click(screen.getByRole("button", { name: "测试连接" }));
     expect(screen.getByText("正在测试连接…")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: /OpenAI 备用/ }));
+    await user.click(
+      within(screen.getByTestId("manage-main")).getByRole("button", { name: "模型与凭据" }),
+    );
+    await user.click(await screen.findByRole("button", { name: /OpenAI 备用/ }));
     await waitFor(() =>
       expect(screen.getByTestId("url")).toHaveTextContent(
         "/?view=settings&section=models&connection=cred_2",

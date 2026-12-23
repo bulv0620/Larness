@@ -164,6 +164,14 @@ function renderPage() {
   );
 }
 
+async function openConnectionMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  label: string,
+): Promise<void> {
+  await user.click(screen.getByRole("button", { name: `${label} 操作` }));
+  await screen.findByRole("menu");
+}
+
 let originalMatchMedia: typeof window.matchMedia;
 
 beforeEach(() => {
@@ -243,6 +251,26 @@ describe("WebSearchPage connections", () => {
     expect(localStorage.length).toBe(0);
   });
 
+  it("uses the compact enable row, note and one row action menu per connection", async () => {
+    const user = userEvent.setup();
+    seed([makeConnection({ id: "wsc_1", label: "DeepSeek 搜索" })], "wsc_1");
+    renderPage();
+    await screen.findByText("在会话中启用联网搜索");
+    expect(screen.getByText("已配置", { exact: true })).toBeVisible();
+    expect(screen.getByText("当前：DeepSeek 搜索")).toBeVisible();
+    expect(screen.getByText("会话内的开关只影响当前会话，并在下一轮生效。")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "编辑 DeepSeek 搜索" })).toBeNull();
+    const trigger = screen.getByRole("button", { name: "DeepSeek 搜索 操作" });
+    await user.click(trigger);
+    expect(await screen.findByRole("menuitem", { name: "设为当前 DeepSeek 搜索" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.getByRole("menuitem", { name: "测试连接 DeepSeek 搜索" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "编辑 DeepSeek 搜索" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "删除 DeepSeek 搜索" })).toBeVisible();
+  });
+
   it("creates a GLM connection with region, clears cancelled keys and edits with or without a new key", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -272,7 +300,8 @@ describe("WebSearchPage connections", () => {
     expect(row?.textContent).toContain("••••••");
     expect(document.body.textContent).not.toContain("glm-secret");
 
-    await user.click(screen.getByRole("button", { name: "编辑 GLM 搜索" }));
+    await openConnectionMenu(user, "GLM 搜索");
+    await user.click(await screen.findByRole("menuitem", { name: "编辑 GLM 搜索" }));
     dialog = await screen.findByRole("dialog", { name: "编辑搜索 Key" });
     expect(within(dialog).getByRole("button", { name: "服务商" })).toBeDisabled();
     expect(within(dialog).getByRole("button", { name: "区域" })).toBeVisible();
@@ -285,7 +314,8 @@ describe("WebSearchPage connections", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.updateWebSearchConnection).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "编辑 GLM 搜索" }));
+    await openConnectionMenu(user, "GLM 搜索");
+    await user.click(await screen.findByRole("menuitem", { name: "编辑 GLM 搜索" }));
     dialog = await screen.findByRole("dialog", { name: "编辑搜索 Key" });
     expect(within(dialog).getByLabelText("API Key")).toHaveValue("");
     await user.clear(within(dialog).getByLabelText("名称"));
@@ -301,7 +331,8 @@ describe("WebSearchPage connections", () => {
     expect(await screen.findByText("GLM 新名")).toBeVisible();
     expect(await screen.findByText("搜索 Key 已更新")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "编辑 GLM 新名" }));
+    await openConnectionMenu(user, "GLM 新名");
+    await user.click(await screen.findByRole("menuitem", { name: "编辑 GLM 新名" }));
     dialog = await screen.findByRole("dialog", { name: "编辑搜索 Key" });
     await user.type(within(dialog).getByLabelText("API Key"), "rotated-secret");
     await user.click(within(dialog).getByRole("button", { name: "保存" }));
@@ -323,7 +354,7 @@ describe("WebSearchPage connections", () => {
     await screen.findByText("还没有搜索 Key");
     await user.click(screen.getByRole("button", { name: "添加搜索 Key" }));
     const dialog = await screen.findByRole("dialog", { name: "添加搜索 Key" });
-    expect(dialog.className).toContain("rounded-ds-dialog");
+    expect(dialog.className).toContain("rounded-[var(--ds-radius-dialog)]");
     expect(dialog.className).not.toContain("rounded-t-ds-sheet-mobile");
   });
 
@@ -346,11 +377,14 @@ describe("WebSearchPage connections", () => {
     await screen.findByText("当前：DeepSeek 搜索");
     const toggle = screen.getByRole("switch", { name: "启用联网搜索" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
-    const activeButton = screen.getByRole("button", { name: "设为当前 DeepSeek 搜索" });
-    expect(activeButton).toBeDisabled();
-    expect(activeButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "设为当前 DeepSeek 搜索" })).toBeNull();
+    await openConnectionMenu(user, "DeepSeek 搜索");
+    const activeItem = await screen.findByRole("menuitem", { name: "设为当前 DeepSeek 搜索" });
+    expect(activeItem).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
 
-    await user.click(screen.getByRole("button", { name: "设为当前 GLM 搜索" }));
+    await openConnectionMenu(user, "GLM 搜索");
+    await user.click(await screen.findByRole("menuitem", { name: "设为当前 GLM 搜索" }));
     await waitFor(() =>
       expect(api.saveWebSearchSettings).toHaveBeenCalledWith({
         activeConnectionId: "wsc_2",
@@ -362,8 +396,17 @@ describe("WebSearchPage connections", () => {
     expect(await screen.findByText("当前搜索 Key：GLM 搜索")).toBeVisible();
     expect(screen.getByText("当前：GLM 搜索")).toBeVisible();
     expect(screen.getByTestId("probe-active")).toHaveTextContent("wsc_2");
-    expect(screen.getByRole("button", { name: "设为当前 GLM 搜索" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "设为当前 DeepSeek 搜索" })).toBeEnabled();
+    await openConnectionMenu(user, "GLM 搜索");
+    expect(await screen.findByRole("menuitem", { name: "设为当前 GLM 搜索" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await user.keyboard("{Escape}");
+    await openConnectionMenu(user, "DeepSeek 搜索");
+    expect(
+      await screen.findByRole("menuitem", { name: "设为当前 DeepSeek 搜索" }),
+    ).not.toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
 
     await user.click(toggle);
     await waitFor(() =>
@@ -487,7 +530,8 @@ describe("WebSearchPage connections", () => {
     );
     renderPage();
     await screen.findByText("GLM 搜索");
-    await user.click(screen.getByRole("button", { name: "测试连接 GLM 搜索" }));
+    await openConnectionMenu(user, "GLM 搜索");
+    await user.click(await screen.findByRole("menuitem", { name: "测试连接 GLM 搜索" }));
     await waitFor(() => expect(api.testWebSearchConnection).toHaveBeenCalledWith("wsc_2"));
     expect(await screen.findByText("「GLM 搜索」连接可用：1 条结果 · 42 ms")).toBeVisible();
     expect(screen.queryByText(/DeepSeek 搜索.*连接可用/)).toBeNull();
@@ -506,23 +550,26 @@ describe("WebSearchPage connections", () => {
     renderPage();
     await screen.findByText("DeepSeek 搜索");
 
-    const testButton = screen.getByRole("button", { name: "测试连接 DeepSeek 搜索" });
-    await user.click(testButton);
-    expect(testButton).toHaveAttribute("aria-busy", "true");
-    expect(testButton).toBeDisabled();
+    const trigger = screen.getByRole("button", { name: "DeepSeek 搜索 操作" });
+    await openConnectionMenu(user, "DeepSeek 搜索");
+    await user.click(await screen.findByRole("menuitem", { name: "测试连接 DeepSeek 搜索" }));
+    expect(trigger).toHaveAttribute("aria-busy", "true");
+    expect(trigger).toBeDisabled();
     expect(screen.getByText("测试中…")).toBeVisible();
     resolveTest({ ok: true, latencyMs: 42, resultCount: 1 });
-    await waitFor(() => expect(testButton).toHaveAttribute("aria-busy", "false"));
+    await waitFor(() => expect(trigger).not.toHaveAttribute("aria-busy", "true"));
     expect(await screen.findByText("「DeepSeek 搜索」连接可用：1 条结果 · 42 ms")).toBeVisible();
     expect(screen.queryByText("测试中…")).toBeNull();
-    expect(testButton).toBeEnabled();
+    expect(trigger).toBeEnabled();
 
     api.testWebSearchConnection.mockRejectedValueOnce(new Error("unavailable"));
-    await user.click(testButton);
+    await openConnectionMenu(user, "DeepSeek 搜索");
+    await user.click(await screen.findByRole("menuitem", { name: "测试连接 DeepSeek 搜索" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("搜索 Key 测试失败");
-    expect(testButton).toHaveAttribute("aria-busy", "false");
+    expect(trigger).not.toHaveAttribute("aria-busy", "true");
 
-    await user.click(screen.getByRole("button", { name: "删除 DeepSeek 搜索" }));
+    await openConnectionMenu(user, "DeepSeek 搜索");
+    await user.click(await screen.findByRole("menuitem", { name: "删除 DeepSeek 搜索" }));
     let confirm = await screen.findByRole("alertdialog", { name: "删除搜索 Key？" });
     expect(confirm).toHaveTextContent("DeepSeek 搜索");
     expect(confirm).toHaveTextContent("下一轮失败关闭");
@@ -531,14 +578,16 @@ describe("WebSearchPage connections", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
 
     api.deleteWebSearchConnection.mockRejectedValueOnce(new Error("unavailable"));
-    await user.click(screen.getByRole("button", { name: "删除 DeepSeek 搜索" }));
+    await openConnectionMenu(user, "DeepSeek 搜索");
+    await user.click(await screen.findByRole("menuitem", { name: "删除 DeepSeek 搜索" }));
     confirm = await screen.findByRole("alertdialog", { name: "删除搜索 Key？" });
     await user.click(within(confirm).getByRole("button", { name: "删除" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("删除搜索 Key 失败");
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.getByText("DeepSeek 搜索")).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: "删除 DeepSeek 搜索" }));
+    await openConnectionMenu(user, "DeepSeek 搜索");
+    await user.click(await screen.findByRole("menuitem", { name: "删除 DeepSeek 搜索" }));
     confirm = await screen.findByRole("alertdialog", { name: "删除搜索 Key？" });
     await user.click(within(confirm).getByRole("button", { name: "删除" }));
     await waitFor(() => expect(api.deleteWebSearchConnection).toHaveBeenCalledTimes(2));

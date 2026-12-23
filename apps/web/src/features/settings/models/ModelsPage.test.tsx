@@ -288,86 +288,122 @@ describe("ModelsPage read states", () => {
   });
 });
 
-describe("ModelsPage responsive master-detail", () => {
-  it("uses split view at container >=900px, keeps list and detail visible and switches on replace", async () => {
+describe("ModelsPage independent connection pages (P3)", () => {
+  it("renders connection detail as an independent desktop page, keeps the sidebar and restores list scroll and focus", async () => {
     measuredWidth = 1000;
     api.listCredentials.mockResolvedValue([credential, backup]);
-    api.listModelCatalog.mockResolvedValue(
-      catalogFixture({
-        groups: [
-          ...catalogFixture().groups,
-          {
-            credentialProfileId: "cred_2",
-            credentialLabel: "OpenAI 备用",
-            provider: "openai-compatible",
-            syncedAt: 1_700_000_000_000,
-            stale: false,
-            lastRefreshError: null,
-            models: [],
-          },
-        ],
-      }),
-    );
+    api.listModelCatalog.mockResolvedValue(catalogFixture());
     renderModels();
 
     const page = await screen.findByTestId("models-page");
-    expect(page).toHaveAttribute("data-layout", "split");
+    expect(page).toHaveAttribute("data-layout", "list");
     expect(
       await within(page).findByRole("heading", { level: 1, name: "模型与凭据" }),
     ).toBeVisible();
-    fireEvent.click(within(page).getByRole("button", { name: /DeepSeek 个人/ }));
+    const scroller = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+    if (scroller === null) throw new Error("missing management scroll container");
+    scroller.scrollTop = 140;
+    const row = within(page).getByRole("button", { name: /DeepSeek 个人/ });
+    fireEvent.click(row);
     await waitFor(() =>
       expect(screen.getByTestId("url")).toHaveTextContent(
         "/?view=settings&section=models&connection=cred_1",
       ),
     );
     const detail = await screen.findByTestId("connection-detail");
-    expect(screen.getByRole("heading", { level: 1, name: "模型与凭据" })).toBeVisible();
-    expect(screen.queryByRole("heading", { level: 1, name: "连接详情" })).toBeNull();
-    expect(within(detail).getByRole("heading", { level: 2, name: "DeepSeek 个人" })).toBeVisible();
-    const selected = within(page).getByRole("button", { name: /DeepSeek 个人/ });
-    expect(selected).toHaveAttribute("aria-current", "true");
-    expect(selected.className).toContain("bg-ds-selected");
-
-    fireEvent.click(within(page).getByRole("button", { name: /OpenAI 备用/ }));
-    await waitFor(() =>
-      expect(screen.getByTestId("url")).toHaveTextContent(
-        "/?view=settings&section=models&connection=cred_2",
-      ),
-    );
-    expect(
-      within(await screen.findByTestId("connection-detail")).getByRole("heading", {
-        level: 2,
-        name: "OpenAI 备用",
-      }),
-    ).toBeVisible();
-    expect(within(page).getByRole("button", { name: /OpenAI 备用/ })).toHaveAttribute(
-      "aria-current",
-      "true",
-    );
-
-    measuredWidth = 800;
-    fireEvent(window, new Event("resize"));
-    await waitFor(() =>
-      expect(screen.getByTestId("models-page")).toHaveAttribute("data-layout", "stacked"),
-    );
+    expect(screen.getByTestId("models-page")).toHaveAttribute("data-layout", "detail");
+    expect(screen.getByTestId("manage-side")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "连接详情" })).toBeVisible();
     expect(screen.queryByRole("heading", { level: 1, name: "模型与凭据" })).toBeNull();
-    expect(screen.getByTestId("url")).toHaveTextContent(
-      "/?view=settings&section=models&connection=cred_2",
+    expect(screen.queryByRole("button", { name: /OpenAI 备用/ })).toBeNull();
+    expect(within(detail).getByRole("heading", { level: 2, name: "DeepSeek 个人" })).toBeVisible();
+    expect(scroller.scrollTop).toBe(0);
+
+    fireEvent.click(
+      within(screen.getByTestId("manage-main")).getByRole("button", { name: "模型与凭据" }),
     );
+    await waitFor(() =>
+      expect(screen.getByTestId("url")).toHaveTextContent("/?view=settings&section=models"),
+    );
+    expect(await screen.findByRole("heading", { level: 1, name: "模型与凭据" })).toBeVisible();
+    expect(screen.getByTestId("models-page")).toHaveAttribute("data-layout", "list");
+    await waitFor(() => expect(scroller.scrollTop).toBe(140));
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("models-page")).getByRole("button", { name: /DeepSeek 个人/ }),
+      ).toHaveFocus(),
+    );
+    expect(screen.queryByTestId("connection-detail")).toBeNull();
   });
 
-  it("uses a single page list at container <900px with add action and stacked detail", async () => {
+  it("renders add connection as an independent desktop page and cancel returns to the list source", async () => {
+    measuredWidth = 1000;
+    api.listCredentials.mockResolvedValue([credential]);
+    api.listModelCatalog.mockResolvedValue(catalogFixture());
+    renderModels();
+
+    const page = await screen.findByTestId("models-page");
+    const addButton = await within(page).findByRole("button", { name: "添加连接" });
+    const scroller = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+    if (scroller === null) throw new Error("missing management scroll container");
+    scroller.scrollTop = 120;
+    fireEvent.click(addButton);
+    await waitFor(() =>
+      expect(screen.getByTestId("url")).toHaveTextContent(
+        "/?view=settings&section=models&connection=new",
+      ),
+    );
+    expect(await screen.findByTestId("add-connection-page")).toBeInTheDocument();
+    expect(screen.getByTestId("models-page")).toHaveAttribute("data-layout", "detail");
+    expect(screen.getByRole("heading", { level: 1, name: "添加连接" })).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 1, name: "模型与凭据" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /DeepSeek 个人/ })).toBeNull();
+    expect(scroller.scrollTop).toBe(0);
+
+    fireEvent.click(
+      within(screen.getByTestId("add-connection-page")).getByRole("button", { name: "取消" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("url")).toHaveTextContent("/?view=settings&section=models"),
+    );
+    await waitFor(() => expect(scroller.scrollTop).toBe(120));
+    await waitFor(() =>
+      expect(
+        within(screen.getByTestId("models-page")).getByRole("button", { name: "添加连接" }),
+      ).toHaveFocus(),
+    );
+    expect(screen.queryByTestId("add-connection-page")).toBeNull();
+  });
+
+  it("shows an independent missing-connection page at desktop width and returns to the list", async () => {
+    measuredWidth = 1000;
+    api.listCredentials.mockResolvedValue([credential]);
+    api.listModelCatalog.mockResolvedValue(catalogFixture());
+    renderModels("/?view=settings&section=models&connection=cred_missing");
+
+    expect(await screen.findByText("找不到该连接")).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "连接详情" })).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 1, name: "模型与凭据" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /DeepSeek 个人/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "返回模型与凭据" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("url")).toHaveTextContent("/?view=settings&section=models"),
+    );
+    expect(await screen.findByRole("button", { name: /DeepSeek 个人/ })).toBeVisible();
+  });
+
+  it("keeps a single list page at narrow width and never shows list selection state", async () => {
     measuredWidth = 800;
     api.listCredentials.mockResolvedValue([credential]);
     api.listModelCatalog.mockResolvedValue(catalogFixture());
     renderModels();
 
-    await screen.findByRole("button", { name: /DeepSeek 个人/ });
-    expect(screen.getByTestId("models-page")).toHaveAttribute("data-layout", "stacked");
-    fireEvent.click(screen.getByRole("button", { name: /DeepSeek 个人/ }));
+    const row = await screen.findByRole("button", { name: /DeepSeek 个人/ });
+    expect(screen.getByTestId("models-page")).toHaveAttribute("data-layout", "list");
+    expect(row).not.toHaveAttribute("aria-current");
+    fireEvent.click(row);
     expect(await screen.findByRole("heading", { level: 1, name: "连接详情" })).toBeVisible();
+    expect(screen.getByTestId("models-page")).toHaveAttribute("data-layout", "detail");
     expect(screen.queryByRole("button", { name: /DeepSeek 个人/ })).toBeNull();
   });
 });

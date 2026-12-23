@@ -565,3 +565,61 @@
 
 - 按精简验收未重跑完整 Auth / Prod 套件（留 VA-12 联合验收）、阶段 1–5 全量视觉矩阵与历史基线；未做真机（iOS Safari / Android Chrome）、软键盘、横屏、读屏、Windows/Ubuntu 与其他浏览器验证；本项为本地 Chromium 1440×900 / 390×844 实测，不冒充真机。
 - 本项不修改路由语义、冻结 ADR、业务字段、权限/审批/数据库或依赖；阶段 7 未收口，下一项 VA-9 不在本提交实施。
+
+### VA-9 设置与连接层级（2026-12-23）
+
+状态：`done`（阶段 7 保持 `active`，VA-10 就绪；159 保持 `review`，不随本项收口）。分支 `task/160-web-visual-alignment`，实施基线 `14293692`；VA-9 代码、测试与文档为独立提交（提交 SHA 见分支历史）。对照证据 D13–D22、M28–M38，验收场景 A10、A13。
+
+**实现摘要**
+
+- P3 连接层级：`ModelsPage` 在列表与详情间互斥渲染独立页面（`data-layout=list|detail`），移除桌面宽屏主从双栏与列表持久选中态；`ConnectionDetail` / `AddConnectionPage` 在所有宽度使用 `PageHeader variant="detail"`（返回“模型与凭据”，桌面 22/28、手机 17/22）并保留 232px 管理侧栏、父级返回与内容最大宽 800px。点击列表行/添加进入详情后 `manage-scroll` 回到顶部；返回或取消时恢复列表滚动位置与来源行/添加按钮焦点；直接访问添加或缺失连接时返回/取消回模型列表；删除连接成功走返回来源。`ModelsPage`、`ModelsList` 移除 `useManagementLayout` 主从依赖。
+- 统一表单与弹窗：`ManagementPrimitives` 增加表单动作常量与 `ManagementFormActions`；`AddConnectionPage`、`ConnectionDetail` 三个表单、`CapabilityForm`、`WebSearchPage` 两个表单、`MemoryCreate` / `MemoryDetail` 统一为单行 wrap、主操作在左、文字取消在右的 44px 动作行（15/22 字）；`ResponsiveOverlay` 桌面 440px 弹窗采用 `18px 20px 20px` 内边距、44px 标题行与 44px 关闭按钮，移动底部面板去掉多余底部内边距；`BottomSheet` 说明间距 `0 4px 10px`；`ConfirmDialog` 桌面 380px / 22px 圆角 / `22px 22px 18px` / 动作上边距 18px / 42px 按钮，移动 340px / 24px 圆角 / `22px 20px 18px` / 46px 按钮；v3.2.1 Dialog 与 BottomSheet 遮罩去掉 `backdrop-filter` 模糊。修复 `ResponsiveOverlay` 与 `ConfirmDialog` 关闭/取消后的焦点归还：渲染时在 Radix 移焦前捕获触发元素，StrictMode 安全地取消/执行 `requestAnimationFrame` 恢复。
+- 添加连接与凭据脱敏：表单补充连接名称/API Key 说明（保存后仅显示掩码、离开或取消清空、不写日志或草稿）、API Key 占位“粘贴新凭据”、选中提供方 chip 语义边框；更换凭据弹窗描述为“连接名称 · 当前凭据 掩码 · 新凭据保存后仅显示掩码”，输入框占位“粘贴新凭据”，保留清空说明、空值校验与取消清空；全程不显示明文，不进入 URL / history / localStorage / Toast。
+- 外观：桌面 `AppearancePage` 增加主题说明“主题作用于对话、菜单、编辑器、终端与弹层。”；移动 `AppearanceSheet` 使用 BottomSheet 说明文字，移除面板内部重复“主题”分组标题，主题行改为 54px 单选圆点（20px，选中 `--ds-accent` 内点 `--ds-accent-ink`，无勾选图标），保留 radiogroup/原生 radio、方向键/Home/End 与关闭焦点归还；桌面行保留 30px 图标容器与选中勾选。
+- 联网搜索：顶部状态行移除图标，改为 58px 紧凑启用行“在会话中启用联网搜索”与“已配置 · 当前：…”/“已停用”/“未配置搜索 Key”，下方补充说明“会话内的开关只影响当前会话，并在下一轮生效。”；每行 4 个常驻图标动作收拢为 1 个“连接名 操作”菜单（`DropdownMenu`：设为当前/测试连接/编辑/删除，保留目标名称 aria-label、危险项分隔、运行中 `aria-busy`/禁用与测试中状态），保留多连接、活动连接、配额摘要、测试结果与错误信息；行高 64px，掩码 key 单行可读。
+- 记忆与偏好：作用域/项目/状态筛选与预算合并为一张紧凑卡片；移动隐藏可见字段标签（保留 aria-label/legend 与选中值），控件恢复单行（390px），预算收敛为卡片内分隔区；项目开关行高度收敛到 54px 级；保留全局/项目作用域、项目绑定、状态筛选、预算、开关、新建/编辑/固定/审核/恢复/忘记与未保存保护。
+- 登录、关于、设置首页：保留多会话来源、Passkey 备份、有效期、主机/系统/资源占用与真实字段；登录页退出按钮对齐原型 52px 高、16px 圆角、20px 上间距；设置首页分组、摘要、圆角、移动退出按钮保持既有真实状态；退出确认采用上述桌面/移动遮罩与尺寸，关闭后焦点归还触发按钮。
+- 未改服务端、REST/WS/IPC、数据库、配置键、权限/审批/项目锁、预览隔离、依赖或冻结原型；同步 [Web 迁移布局说明](../../docs/architecture/web-ui-migration.md)、[UI 重设计设置章节](../../docs/architecture/ui-redesign.md) 与 [阶段 2 导航映射](../../specs/155-web-navigation-settings/navigation-mapping.md) 的 P3 修订；`scripts/visual-stage2.mjs` 更新独立详情预期标题与移动 alertdialog 24px 圆角校验。
+
+**同状态修前 / 修后实测（Chromium，DPR 1，减少动态效果；单位 CSS px）**
+
+原型测量 `.artifacts/reports/160/va9-proto-measure.json`；修后测量 `.artifacts/reports/160/va9-after-measure.json`（真实 Server 隔离夹具，桌面 1440×900 / 手机 390×844 浅色，另运行 stage2 深色与响应式抽样）；修前采用审计 `a2-*` JSON、`2-*` 原图与旧实现类/代码。
+
+| 关键尺寸 / 状态 | 原型 / 证据 | 修前（审计 / 旧实现） | 修后实测 |
+|---|---:|---:|---:|
+| D15 桌面连接详情层级与标题 | 独立二级页，标题 22/28、返回 108.5×44、内容宽 736（x264） | 宽屏主从：列表 + 详情双栏，h1“模型与凭据” 26/32 x264 y34，详情 h2 x700 | **独立二级页**：h1“连接详情” 22/28 x384.5 y36，返回 x264 y28 108.5×44，`connection-detail` x264 y28 736 宽；列表隐藏、侧栏保留；返回恢复列表滚动与行焦点 |
+| D16 桌面添加连接 | 独立页，标题 22/28，表单卡片 x264 y94 w736 pad16 | 宽屏右侧（列表同时可见），h2“添加连接”，无字段说明 | **独立页** h1“添加连接” 22/28 x384.5 y36；form x264 y94 736×386 r18 pad16；输入 704×46 r12 1px solid；说明与占位可见 |
+| M32 移动添加连接 | 底部面板页头 17/22，主按钮左、取消文字在右，44px 高 | 动作纵向全宽、取消在主按钮上方，无说明 | **页头 17/22；form x16 y70 358×456**；输入 326×46 r12；主按钮 96×44 y466 与取消同 y，主按钮在左；说明与占位可见 |
+| D17 / M33 更换凭据遮罩与弹窗 | 桌面 x500 y298.5 440×303 r22 pad18/20/20；移动 x0 y549 390×295 r26 pad8/16/16；关闭 44；说明+note+主左取消右 | 内容无说明/note，按钮右对齐/移动纵向，关闭 32px 可见，遮罩 blur 2px | **桌面 x500 y298.5 440×303 r22 pad18/20/20；移动 x0 y549 390×295 r26 pad8/16/16**；关闭 44×44；描述含连接名/掩码/保存后仅显示掩码；主按钮左、取消文字右；遮罩 `backdropFilter: none`；明文不出现且取消清空 |
+| D22 / M38 退出确认 | 桌面 380×171 r22 pad22/22/18 动作上距18 按钮164×42；移动 340×229 r24 pad22/20/18 按钮300×46；无模糊 | 桌面/移动 22 圆角，移动宽 350（`100vw-40px`），动作上距 6，遮罩 blur 2px | **桌面 x530 y364.5 380×171 r22 pad22/22/18；移动 x25 y307.5 340×229 r24 pad22/20/18**；动作间距 18px，按钮桌面 42 / 移动 46 等宽；遮罩无模糊；取消回焦触发 |
+| D13 / M29 外观 | 桌面主题列表 y124 h162 + 说明 y286；移动面板 y559 h285、说明、单选圆点 20、选中蓝底 | 桌面无说明；移动面板内重复“主题”标题、勾选图标行、无说明 | 桌面列表 y122 h162（2px 内）+ 说明；**移动面板 y557 h287（2px 内）r26**，说明可见、无内部“主题”标题、3 个 20px 单选圆点且仅选中项 `data-selected` |
+| D18 / M34 联网搜索 | 原型顶部为 58px 开关行 + note；正式版保留多连接/配额/错误 | 顶部 68px 带图标“联网搜索”，无 note；每行 4 个图标按钮密集排列 | **顶部 64px 行**“在会话中启用联网搜索/已配置·当前：搜索主 Key”+说明；每行 1 个操作按钮；菜单 190×175（桌面）/190×199（移动）在视口内；掩码 key 可见、明文不出现 |
+| D19 / M35 记忆与偏好 | 原型为摘要行 + 说明；正式版保留完整能力 | 移动筛选两行 + 独立预算卡 + 开关卡，列表起点约 y489；控件 y66–429 | **单卡片合并筛选+预算，390px 三控件同一行（顶差 ≤4px）**：卡片 y66 358×133，开关卡 y211 358×108，列表起点 y387（提前约 102px）；桌面卡片 y96 736×169；全部能力保留 |
+| M28 / D14/M30 / D20/D21 / M36/M37 | 设置首页、模型列表、登录、关于既有骨架 | — | 设置首页分组/32-38 标题、模型列表行 68px 图标 30px、登录/关于标题 26/32（桌）与 17/22（移）、信息行 ≥53.5px 均保留；E2E 复核无溢出、无真实 Token |
+| A13 窄屏 / 触控 / 对比度 | 无横溢、≥44、深色可读 | — | **320px 五个设置页 `scrollWidth === 320`**；移动返回/关闭/动作按钮 ≥44；stage2 11 状态 0 失败 / 0 对比度失败 / 0 秘密命中 |
+
+修后证据：`.artifacts/visual/160/va9-after/` 下 `va9-d-d13-appearance.png`、`va9-d-d14-models.png`、`va9-d-d15-connection.png`、`va9-d-d16-add-connection.png`、`va9-d-d17-replace-key.png`、`va9-d-d18-web-search(-menu).png`、`va9-d-d19-memory.png`、`va9-d-d20-login.png`、`va9-d-d21-about.png`、`va9-d-d22-logout.png`、`va9-d-m28-root.png`、对应 `va9-m-*`（M28–M38）与 `va9-narrow-*`，原型对照 `proto-*`；明细 `.artifacts/reports/160/va9-after-measure.json`、`va9-proto-measure.json`、`va9-capture.mjs`、`va9-stage2-*.log`（均本地不提交）。
+
+**保留偏差与依据**
+
+- 文案与真实语义保留：添加页标题/主操作保留“添加连接”/“保存连接”（原型“添加模型连接”/“保存并测试”，正式保存只创建连接后刷新目录，不伪装已测试）；连接名称字段保留“连接名称”；模型列表添加行保留“添加连接”；设置首页与登录/关于保留正式版真实会话来源、Passkey 备份、有效期、主机与资源占用字段。
+- 控件边界沿用 Q14 已确认的 `--ds-border-interactive`（#838B98 / 深色 rgba(255,255,255,.34)）以满足 3:1 对比度，不退回原型 #DDE0E6；提供方 chip 选中态使用 accent 35% 边框与选中背景。
+- 模型列表不补造原型额度/连接失败状态：目录同步失败/待刷新来自真实目录状态；正常连接无样本时不伪造警告。
+- 联网搜索保留多连接、配额、活动连接与错误恢复；动作收拢到菜单后触发按钮视觉 32px（共享 `IconButton` 的 44px 命中伪元素保留，移动可用）；菜单含真实“设为当前/测试连接/编辑/删除”全部能力并在视口内避让。
+- 记忆保留正式版作用域/容量/筛选/编辑/审核等全部能力，移动隐藏筛选可见标签但保留 aria-label/legend 与选中值；390px 项目名因 4 字宽度在部分宽度可能省略显示，仍可通过菜单完整选择与读屏读取。
+- 既有桌面一级标题 y34（原型 y36）与外观列表 y122（原型 y124）为审计已记录的 2px 级差异；移动外观面板高度 287（原型 285）。移动外观初始焦点仍在关闭按钮（键盘可 Tab/方向键切换并将焦点留在选中 radio）。
+- 原型与真机未跑项沿用审计边界：未验证真实移动设备、软键盘、横屏、读屏、Windows/Ubuntu 与其他浏览器；阶段 7 未整体收口。
+
+**验证**
+
+- 先红后绿：新增/更新单元断言覆盖独立详情/添加/取消/返回来源与列表位置/焦点恢复、缺失连接独立页、外观说明/移动单选圆点/无内部标题、联网搜索顶部行/说明/单行菜单、添加表单说明与主左取消右、更换凭据说明/校验/脱敏、弹窗与确认框尺寸/遮罩无模糊/焦点回收；实现前 7 个目标测试文件 17 项失败（`va9-red.log`），实现后同组 8 文件 68 项通过（`va9-green-3.log`）。
+- `pnpm --filter @larness/web test`：155 文件 / 1088 项通过（`va9-web-tests-1.log`；happy-dom iframe 警告为既有环境噪声）；`pnpm --filter @larness/web typecheck` 通过；`pnpm exec biome ci` 改动范围 0 error。
+- 真实 Server E2E：新增 `e2e-auth/settings-alignment.spec.ts` **2/2 通过**（桌面：14 个连接滚动恢复/焦点、独立连接详情与添加、取消与直达来源、凭据遮罩/清空/不回显、登录/关于信息行、退出确认几何与焦点；移动：外观单选圆点/说明/焦点、模型列表/添加/详情、联网搜索紧凑行与菜单、记忆单行筛选/预算单卡、登录/关于/退出确认、320px 五页无横溢与秘密扫描）；更新 `e2e-auth/m1.spec.ts` 以匹配 P3 后返回列表验证（**5/5 通过**）与 `e2e-auth/web-search.spec.ts` 行菜单交互（**1/1 通过**）。`e2e-auth/settings-navigation.spec.ts` 4/5：`keeps unsent draft and unsaved file across automation, ops and mobile workspace` 在基线已有 2 处 VA-5 后未同步断言（移动已打开文件由 tab 改为 button；同时文件监听新增 WebSocket 计数），本项未修改该文件，留 VA-12 联合验收更新。
+- `pnpm test:e2e --workers=1`（Mock）：33/33 通过（`va9-mock-e2e.log`）。
+- `pnpm --filter @larness/web build`：通过（生产构建，仅既有 >500 kB chunk 提示）；`node scripts/visual-stage2.mjs --skip-build --only ...` 定向运行 `action-models-key`（3 状态含深色）、`action-settings-logout`（2）、`mx-appearance-390x844-light`、`mx-appearance-1440x900-light`、`mx-connection-detail-1440x900-dark`、`mx-add-connection-390x844-light`、`mx-web-search-390x844-light`、`mx-memory-list-390x844-light`，共 11 状态通过，0 失败 / 0 对比度失败 / 0 秘密命中（`va9-stage2-*.log`）。
+- `pnpm check`（2026-12-23）：退出码 0（`check:artifacts`、artifacts 单测、Biome 1122 文件 0 error、全量 typecheck、Web 155 文件 / 1088 项、Agent 8 文件 / 80 通过 + 1 跳过、Server 229 文件 / 1384 通过 / 15 跳过）；提交前复核 `pnpm check:artifacts`、`git diff --cached` 与 `git status`（无构建产物、秘密或无关文件）。
+
+**未验证 / 约束**
+
+- 按精简验收未重跑完整 Auth / Prod 套件（留 VA-12 联合验收）、阶段 1–5 全量视觉矩阵与历史基线；未做真机（iOS Safari / Android Chrome）、软键盘、横屏、读屏、Windows/Ubuntu 与其他浏览器验证；本项为本地 Chromium 1440×900 / 390×844 / 320×568 实测，不冒充真机。
+- 本项不修改路由语义、冻结 ADR、业务字段、权限/审批/数据库或依赖；阶段 7 未收口，下一项 VA-10 不在本提交实施。

@@ -1,5 +1,10 @@
 import { Button, Field, FormSelect, Input } from "@larness/ui";
 import { useRef, useState } from "react";
+import {
+  MANAGEMENT_FORM_PRIMARY_CLASS,
+  MANAGEMENT_FORM_TEXT_CLASS,
+  ManagementFormActions,
+} from "@/features/management/ManagementPrimitives";
 import { operationError } from "@/lib/api";
 import {
   type ApiCatalogModel,
@@ -203,7 +208,7 @@ export function CapabilityForm({
           { value: "mandatory-levels", label: "必选档位" },
         ]}
       />
-      <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:justify-end">
+      <ManagementFormActions className="pt-1">
         <Button
           appearance="v321"
           type="submit"
@@ -212,33 +217,33 @@ export function CapabilityForm({
           loading={saving}
           loadingLabel="正在保存…"
           disabled={saving || editing.modelId.trim().length === 0 || !hasOverride}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_PRIMARY_CLASS}
         >
           保存能力
         </Button>
         <Button
           appearance="v321"
           type="button"
-          variant="ghost"
+          variant="text"
           size="md"
           disabled={saving || editing.modelId.trim().length === 0}
           onClick={() => void save(true)}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_TEXT_CLASS}
         >
           移除覆盖
         </Button>
         <Button
           appearance="v321"
           type="button"
-          variant="ghost"
+          variant="text"
           size="md"
           disabled={saving}
           onClick={onClose}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_TEXT_CLASS}
         >
           取消
         </Button>
-      </div>
+      </ManagementFormActions>
     </form>
   );
 }

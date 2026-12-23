@@ -95,14 +95,22 @@ test("synchronizes models after a Key is added", async ({ page }) => {
   await add.getByLabel("API Key").fill("placeholder-key");
   await add.getByRole("button", { name: "保存连接" }).click();
   await expect(page).toHaveURL(/\/\?view=settings&section=models&connection=cred/);
-  const detail = page.getByTestId("connection-detail");
+  let detail = page.getByTestId("connection-detail");
   await expect(detail).toBeVisible();
   await expect(detail.getByRole("heading", { level: 2, name: "目录同步测试" })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("model-settings.png") });
+  await page
+    .getByTestId("manage-main")
+    .getByRole("button", { name: "模型与凭据", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/\?view=settings&section=models$/);
   const syncedKey = page.getByRole("button", { name: /目录同步测试.*2 个模型/ });
   await expect(syncedKey).toBeVisible();
-  await expect(syncedKey).toHaveAttribute("aria-current", "true");
+  await expect(syncedKey).not.toHaveAttribute("aria-current", "true");
+  await syncedKey.click();
+  detail = page.getByTestId("connection-detail");
+  await expect(detail).toBeVisible();
   await expect(detail.getByRole("button", { name: "DeepSeek Flash", exact: true })).toBeVisible();
-  await page.screenshot({ path: test.info().outputPath("model-settings.png") });
 
   await detail.getByRole("button", { name: "更换凭据" }).click();
   const replace = page.getByRole("dialog", { name: "更换凭据" });

@@ -8,7 +8,7 @@ import {
   IconButton,
 } from "@larness/ui";
 import { X } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useCallback, useEffect, useRef } from "react";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useOverlayHistory } from "@/navigation/useOverlayHistory";
 
@@ -38,36 +38,51 @@ export function ResponsiveOverlay({
   const isDesktop = useMediaQuery("(min-width: 900px)");
   const dismiss = useOverlayHistory(open, onClose);
   const previousFocus = useRef<HTMLElement | null>(null);
+  const restoreFrame = useRef<number | null>(null);
   const wasOpen = useRef(false);
 
-  useEffect(() => {
-    if (open && !wasOpen.current) {
-      previousFocus.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    } else if (!open && wasOpen.current) {
-      const target = previousFocus.current;
-      previousFocus.current = null;
-      if (target?.isConnected) {
-        window.requestAnimationFrame(() => {
-          if (target.isConnected) target.focus({ preventScroll: true });
-        });
-      }
-    }
-    wasOpen.current = open;
-  }, [open]);
+  // Capture the trigger synchronously during render before Radix moves focus
+  // into the dialog content.
+  if (open && !wasOpen.current && typeof document !== "undefined") {
+    previousFocus.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+  wasOpen.current = open;
 
-  useEffect(
-    () => () => {
-      const target = previousFocus.current;
-      previousFocus.current = null;
-      if (target?.isConnected) {
-        window.requestAnimationFrame(() => {
-          if (target.isConnected) target.focus({ preventScroll: true });
-        });
+  const cancelPendingRestore = useCallback(() => {
+    if (restoreFrame.current !== null) {
+      window.cancelAnimationFrame(restoreFrame.current);
+      restoreFrame.current = null;
+    }
+  }, []);
+
+  const restorePreviousFocus = useCallback(() => {
+    const target = previousFocus.current;
+    if (target === null || !target.isConnected || restoreFrame.current !== null) return;
+    restoreFrame.current = window.requestAnimationFrame(() => {
+      restoreFrame.current = null;
+      const current = previousFocus.current;
+      if (current?.isConnected) {
+        current.focus({ preventScroll: true });
+        previousFocus.current = null;
       }
-    },
-    [],
-  );
+    });
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      cancelPendingRestore();
+      return;
+    }
+    restorePreviousFocus();
+  }, [open, cancelPendingRestore, restorePreviousFocus]);
+
+  useEffect(() => {
+    cancelPendingRestore();
+    return () => {
+      restorePreviousFocus();
+    };
+  }, [cancelPendingRestore, restorePreviousFocus]);
 
   const renderSlot = (slot: OverlayChild | undefined): ReactNode =>
     typeof slot === "function" ? slot(dismiss) : slot;
@@ -80,18 +95,17 @@ export function ResponsiveOverlay({
           if (!next) dismiss();
         }}
       >
-        <DialogContent appearance="v321" size="md">
-          <div className="flex items-start justify-between gap-3">
+        <DialogContent appearance="v321" size="md" className="px-5 pb-5 pt-[18px]">
+          <div className="flex min-h-11 items-center justify-between gap-3">
             <DialogTitle className="min-w-0 flex-1">{title}</DialogTitle>
             <IconButton
               appearance="v321"
-              size="sm"
+              size="lg"
               label={closeLabel}
-              className="-mr-1 -mt-1"
               onClick={dismiss}
               disabled={!open}
             >
-              <X size={16} aria-hidden="true" />
+              <X size={18} aria-hidden="true" />
             </IconButton>
           </div>
           {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -119,7 +133,7 @@ export function ResponsiveOverlay({
         )
       }
     >
-      <div className="space-y-4 pb-2">{renderSlot(children)}</div>
+      <div className="space-y-4">{renderSlot(children)}</div>
     </BottomSheet>
   );
 }

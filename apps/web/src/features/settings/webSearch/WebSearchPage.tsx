@@ -2,6 +2,11 @@ import {
   Button,
   ConfirmDialog,
   DetailRow,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
   EmptyState,
   ErrorState,
   Field,
@@ -22,6 +27,7 @@ import {
   Globe,
   KeyRound,
   Loader2,
+  MoreHorizontal,
   Pencil,
   Plus,
   Settings2,
@@ -29,6 +35,11 @@ import {
   Zap,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import {
+  MANAGEMENT_FORM_PRIMARY_CLASS,
+  MANAGEMENT_FORM_TEXT_CLASS,
+  ManagementFormActions,
+} from "@/features/management/ManagementPrimitives";
 import { ResponsiveOverlay } from "@/features/management/ResponsiveOverlay";
 import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
@@ -213,7 +224,7 @@ function ConnectionForm({
           }}
         />
       </Field>
-      <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+      <ManagementFormActions className="pt-1">
         <Button
           appearance="v321"
           type="submit"
@@ -222,22 +233,22 @@ function ConnectionForm({
           loading={saving}
           loadingLabel="正在保存…"
           disabled={saving}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_PRIMARY_CLASS}
         >
           保存
         </Button>
         <Button
           appearance="v321"
           type="button"
-          variant="ghost"
+          variant="text"
           size="md"
           disabled={saving}
           onClick={onClose}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_TEXT_CLASS}
         >
           取消
         </Button>
-      </div>
+      </ManagementFormActions>
     </form>
   );
 }
@@ -363,7 +374,7 @@ function QuotaForm({
           }}
         />
       </Field>
-      <div className="flex flex-col-reverse gap-2 pt-1 min-[900px]:flex-row min-[900px]:justify-end">
+      <ManagementFormActions className="pt-1">
         <Button
           appearance="v321"
           type="submit"
@@ -372,22 +383,22 @@ function QuotaForm({
           loading={saving}
           loadingLabel="正在保存…"
           disabled={saving}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_PRIMARY_CLASS}
         >
           保存
         </Button>
         <Button
           appearance="v321"
           type="button"
-          variant="ghost"
+          variant="text"
           size="md"
           disabled={saving}
           onClick={onClose}
-          className="w-full min-[900px]:w-auto"
+          className={MANAGEMENT_FORM_TEXT_CLASS}
         >
           取消
         </Button>
-      </div>
+      </ManagementFormActions>
     </form>
   );
 }
@@ -593,29 +604,41 @@ export function WebSearchPage() {
         />
       ) : (
         <div className="flex flex-col gap-6">
-          <GroupedList aria-label="联网搜索状态">
-            <div className="flex min-h-[68px] items-center gap-3 px-3.5 py-2.5">
-              <IconContainer tone={enabled ? "teal" : "gray"}>
-                <Globe />
-              </IconContainer>
-              <div className="min-w-0 flex-1">
-                <p className="font-ds ds-type-list text-ds-ink">联网搜索</p>
-                <p className="min-w-0 ds-type-caption text-ds-ink-2">
-                  {activeConnection !== null
-                    ? `当前：${activeConnection.label}`
-                    : connections.length === 0
-                      ? "未配置搜索 Key"
-                      : "已停用"}
-                </p>
+          <section>
+            <GroupedList aria-label="联网搜索状态">
+              <div className="flex min-h-[58px] items-center justify-between gap-4 px-4 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="font-ds text-[15.5px] leading-[22px] [font-weight:450] text-ds-ink">
+                    在会话中启用联网搜索
+                  </p>
+                  <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 font-ds text-[12.5px] leading-[18px] text-ds-ink-2">
+                    {activeConnection !== null ? (
+                      <>
+                        <span>已配置</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="min-w-0 break-words">
+                          {`当前：${activeConnection.label}`}
+                        </span>
+                      </>
+                    ) : connections.length === 0 ? (
+                      "未配置搜索 Key"
+                    ) : (
+                      "已停用"
+                    )}
+                  </p>
+                </div>
+                <Switch
+                  checked={enabled}
+                  disabled={busy || (!enabled && connections.length === 0)}
+                  aria-label="启用联网搜索"
+                  onCheckedChange={() => void toggleEnabled()}
+                />
               </div>
-              <Switch
-                checked={enabled}
-                disabled={busy || (!enabled && connections.length === 0)}
-                aria-label="启用联网搜索"
-                onCheckedChange={() => void toggleEnabled()}
-              />
-            </div>
-          </GroupedList>
+            </GroupedList>
+            <p className="px-1.5 pt-3 font-ds text-[13px] leading-[20px] text-ds-ink-2">
+              会话内的开关只影响当前会话，并在下一轮生效。
+            </p>
+          </section>
 
           <section>
             <SectionHeader
@@ -665,11 +688,11 @@ export function WebSearchPage() {
                       data-leading="true"
                       className="ds-list-row px-3.5 py-2.5"
                     >
-                      <div className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-2">
+                      <div className="flex min-h-[44px] items-center gap-3">
                         <IconContainer tone={isActive ? "teal" : "gray"}>
                           <Globe />
                         </IconContainer>
-                        <div className="min-w-[140px] flex-1">
+                        <div className="min-w-0 flex-1">
                           <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                             <span className="min-w-0 break-words font-ds ds-type-list text-ds-ink">
                               {connection.label}
@@ -686,55 +709,63 @@ export function WebSearchPage() {
                             </span>
                           </p>
                         </div>
-                        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-0.5">
-                          <IconButton
-                            appearance="v321"
-                            size="sm"
-                            label={`设为当前 ${connection.label}`}
-                            active={isActive}
-                            disabled={busy || isActive}
-                            onClick={() => void activate(connection)}
-                          >
-                            <Check size={15} aria-hidden="true" />
-                          </IconButton>
-                          <IconButton
-                            appearance="v321"
-                            size="sm"
-                            label={`测试连接 ${connection.label}`}
-                            aria-busy={isTesting}
-                            disabled={busy}
-                            onClick={() => void test(connection)}
-                          >
-                            {isTesting ? (
-                              <Loader2
-                                size={15}
-                                aria-hidden="true"
-                                className="motion-safe:animate-spin"
-                              />
-                            ) : (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <IconButton
+                              appearance="v321"
+                              size="sm"
+                              label={`${connection.label} 操作`}
+                              aria-busy={isTesting || undefined}
+                              disabled={busy}
+                            >
+                              {isTesting ? (
+                                <Loader2
+                                  size={16}
+                                  aria-hidden="true"
+                                  className="motion-safe:animate-spin"
+                                />
+                              ) : (
+                                <MoreHorizontal size={16} aria-hidden="true" />
+                              )}
+                            </IconButton>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent appearance="v321" align="end">
+                            <DropdownMenuItem
+                              aria-label={`设为当前 ${connection.label}`}
+                              disabled={busy || isActive}
+                              onSelect={() => void activate(connection)}
+                            >
+                              <Check size={15} aria-hidden="true" />
+                              <span>设为当前</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              aria-label={`测试连接 ${connection.label}`}
+                              disabled={busy}
+                              onSelect={() => void test(connection)}
+                            >
                               <Zap size={15} aria-hidden="true" />
-                            )}
-                          </IconButton>
-                          <IconButton
-                            appearance="v321"
-                            size="sm"
-                            label={`编辑 ${connection.label}`}
-                            disabled={busy}
-                            onClick={() => setEditing(connection)}
-                          >
-                            <Pencil size={15} aria-hidden="true" />
-                          </IconButton>
-                          <IconButton
-                            appearance="v321"
-                            size="sm"
-                            tone="danger"
-                            label={`删除 ${connection.label}`}
-                            disabled={busy}
-                            onClick={() => setConfirmDelete(connection)}
-                          >
-                            <Trash2 size={15} aria-hidden="true" />
-                          </IconButton>
-                        </div>
+                              <span>测试连接</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              aria-label={`编辑 ${connection.label}`}
+                              disabled={busy}
+                              onSelect={() => setEditing(connection)}
+                            >
+                              <Pencil size={15} aria-hidden="true" />
+                              <span>编辑</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              danger
+                              aria-label={`删除 ${connection.label}`}
+                              disabled={busy}
+                              onSelect={() => setConfirmDelete(connection)}
+                            >
+                              <Trash2 size={15} aria-hidden="true" />
+                              <span>删除</span>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                       {isTesting ? (
                         <p
