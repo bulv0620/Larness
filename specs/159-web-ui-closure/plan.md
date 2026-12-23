@@ -39,4 +39,11 @@ pnpm test:e2e:prod
 
 视觉按[精简标准](../../docs/architecture/web-ui-migration.md#阶段-6-精简验收)。以 `pnpm test:e2e:prod phase4-resources.spec.ts jobs.spec.ts service-ops.spec.ts` 中的隔离夹具复现 A4，优先在最终回归中取图。桌面 1440×900 浅色查看文件分栏，手机 390×844 深色查看运维与返回后的文件。可见变化共 2–4 张，无可见变化可免图。只对风险点补测，断点、热区和溢出优先用断言。检查脱敏，产物放 `.artifacts/visual/159/`，日志放 `.artifacts/reports/159/`。不覆盖旧基线。
 
-回退前保护未保存内容。用隔离副本逆序撤销本阶段实施提交，比较实施前后的产品目录和锁文件。用同一组合成偏好验证旧版可打开合法资源且忽略不认识的字段。若发生越权、命令误发、跨项目串读、丢稿或隐藏杀进程，停止交付并回退对应前端改动，不回滚服务端任务或重放请求。
+WCL-1 开始前记录实施基线 SHA。WCL-6 对已提交的实施差异执行只读检查，BASE 为该 SHA。复用 WCL-1 的 A1–A2 结果，偏好相关代码变更后重测。无需创建回退副本、实际撤销提交或运行旧版。
+
+```bash
+git merge-base --is-ancestor "$BASE" HEAD
+git diff --binary "$BASE" HEAD | git apply --reverse --check --cached
+```
+
+记录基线、检查目标 SHA 和结果。预检失败先检查索引与实施范围，不得强制回退。若发生越权、命令误发、跨项目串读、丢稿或隐藏杀进程，停止交付并回退对应前端改动，不回滚服务端任务或重放请求。
