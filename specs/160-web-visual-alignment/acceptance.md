@@ -172,3 +172,64 @@
 
 - 按精简验收未重跑三套完整 E2E（Auth/Prod 全量留 VA-12 联合验收）、未重跑阶段 1–5 全量视觉矩阵/历史基线、未做真机与辅助技术验证；原型与修后对照为本地 Chromium 1440×900 实测，不冒充真机。
 - 本项不修改路由语义、冻结 ADR、业务字段或权限；阶段 7 未收口，下一项 VA-2 不在此提交实施。
+
+### VA-2 项目、模型与策略选择器（2026-12-23）
+
+状态：`done`（阶段 7 保持 `active`，VA-5 尚未开始；159 保持 `review`，不随本项收口）。分支 `task/160-web-visual-alignment`，实施基线 `f711948f`；VA-2 代码、测试与文档为独立提交（提交 SHA 见分支历史）。对照证据 D10–D12、M18–M20，验收场景 A2、A3。
+
+**实现摘要**
+
+- 新增共享行组件 `@larness/ui` `SelectorOption`（`packages/ui/src/selector-option.tsx`）：桌面 popover 行几何 50px / 圆角 13px / 左右 8px，手机 sheet 行几何 52px / 圆角 14px / 左右 10px + 上下 6px；标题 15/21（sheet 15.5/21）、选中 550、说明 12.5/18、左侧 22px 图标槽、选中背景 `--ds-bg-selected`、右侧 17px 勾选与 `ds-focus-ring`；标题使用 `ds-wrap-anywhere`，长项目/模型名完整换行不截断。
+- 桌面：
+  - `ProjectControl` 使用 `DropdownMenu` `side="top"`（优先上方）、`align="start"`、8px 间距与 8px 碰撞内边距、宽 224px，行间 2px；选中行整行 `--ds-bg-selected`、勾选与会话摘要。摘要由已加载 `snapshot.data.sessions` 过滤项目真实计算（不补造计数，受列表加载上限影响）；`aria-label` 保留项目名、摘要经 `aria-describedby` 关联，保持既有 `menuitem` 精确名称可访问性。选择后继续走 `startDraft` + `focusComposer`，不创建会话。
+  - `PolicyControl` 由 `Composer` 抽出（保留风险确认与保存语义）：`side="bottom"`、`align="start"`、8px 间距与碰撞内边距、宽 224px、行间 2px；四策略图标 + 标题/说明双行，选中背景与勾选；保留 `menuitemradio` 语义及原「启用完全自主？」确认。取消、确认或普通选择后焦点回触发器，草稿与既有策略不变（取消/未确认不写设置）。
+  - `ModelControl` 改为 `fixed` 浮层（宽 368px，最大 412px，高随内容/列表滚动）：默认在触发器下方 8px，底部空间不足时翻到上方，左右按视口 8px 内边距夹取，resize/scroll 重算；初始位置延后到测量完成再显示，避免首帧闪到左上角；点击外部关闭，Esc/选择后回触发器，Tab 焦点陷阱与上下键移动。**保留 ADR-064 两级选择**：首层「模型 / 思考强度」，子层按 Key 分组列出模型或档位，选中项完整行背景 + 勾选 + 说明（窗口与提供方），进入子层聚焦当前选中项，返回根层聚焦对应入口行并保留选择。
+- 手机（`<900px`）：项目、模型、策略三者统一使用 `BottomSheet`（贴底全宽、移动端顶部 26px 圆角、grabber、标题 17/22/600、44px 关闭、`--ds-safe-bottom` 计入底部内边距，最大 86% 高度、内容决定高度）；项目与策略内部仍为 `role="menu"` + `menuitem/menuitemradio`，保留既有测试与键盘/可访问语义；模型在同一底部面板中保留 ADR-064 两级入口与返回行，根层与子层切换时聚焦当前项/对应入口；打开时聚焦选中项或首项。选择、Esc、遮罩/关闭均回触发器焦点；项目选择保持既有 `focusComposer`；策略选「完全自主」先关面板再打开既有危险确认，取消/确认关闭后回策略触发器；模型不可用/空目录不提供可选项、不调用选择回调，草稿保持；模型与策略开关的「仅对下一轮生效」说明保留。
+- 未改服务端、REST/WS/IPC、数据库迁移、配置键、权限/审批/项目锁、预览隔离、依赖或冻结 ADR；复用现有语义 token，未引入示例指标、假模型或假会话。策略展示数据仅从既有常量 `APPROVAL_POLICIES` 迁移到 `PolicyControl`。
+
+**同状态修前 / 修后实测（Chromium 1440×900 / 390×844，DPR 1，.reduce motion，浅/深；单位 CSS px）**
+
+原型测量 `.artifacts/reports/160/va2-proto-measure.json`，修后测量 `.artifacts/reports/160/va2-after-measure.json`，修前采用审计 `c3-*` / `a3-menu-model-*` 与旧实现类名。修后夹具沿用 Mock 数据（2 个项目 / 1 个 Key 3 个模型），仅比较对应结构与表面，不比较样本数量。
+
+| 关键尺寸 / 状态 | 原型 / 审计证据 | 修前（审计 c3 / 代码） | 修后实测 |
+|---|---:|---:|---:|
+| D10 项目浮层宽 / 方向 | 224 / 触发器上方 8px | 260 / 默认下方锚点 | **224 @ (499,309)，底边 454 = 触发器 y462 − 8** |
+| D10 项目行 / 选中 | 50 高、圆角 13、选中整行浅蓝 + 勾选 + 会话摘要 | 单行 38、圆角 10、无会话摘要 | **50 / 13 / `rgb(229,236,252)` + 17px 勾选 + 「2 个会话」「1 个会话」** |
+| D11 模型浮层宽 / 方向 | 368 / 触发器下方 8px（展开列表高 412） | 260×90 @ (647,364)，向上覆盖输入区（`a3-menu-model`） | **368 / 下方 8px（y506；根 186、模型子层 224）** |
+| D11 模型行 / 选中 / 二级 | 50 高、圆角 13、选中浅蓝 + 勾选 + 说明 | 38 高、圆角 10、无说明；两级返回无焦点保持 | **50 / 13 / 浅蓝 + 17px 勾选 + 「128K 上下文 · DeepSeek」；子层聚焦选中项，返回聚焦根入口** |
+| D11 底部停靠翻转 | 视口内避让 | 固定向上覆盖、可能越界 | **底部停靠向上展开，x/y 均在 8px 内边距内（E2E 实测）** |
+| D12 策略浮层宽 / 方向 / 高 | 224 / 下方 8px / 249.25 | 240 / 右对齐下方；无图标、单行标题/说明 | **224 / 下方 8px（y506）/ 249（行间 2px）** |
+| D12 策略行 / 选中 | 50 高、圆角 13、图标 + 15/21 标题 + 12.5/18 说明 + 勾选 | 38 高、圆角 10、13/11 双行、无图标 | **50 / 13 / 22px 图标槽 + 15/21 + 12.5/18 + 选中浅蓝 + 17px 勾选** |
+| M18 项目面板 | 贴底全宽 390、顶角 26、行 52 / 圆角 14、3 项高 250 | 260px 宽锚点菜单 | **390×196（夹具 2 项），x0、贴底、顶角 26、行 52 / 圆角 14 / 选中整行浅蓝** |
+| M19 模型面板 | 贴底全宽 390、顶角 26、内容高 612（展开模型+思考+联网） | 260×102 @ (77,312)、圆角 16 | **390×240（两级根层，内容决定高度），x0、贴底、顶角 26、行 52 / 圆角 14、说明与 `--ds-bg-selected`；子层返回聚焦根入口** |
+| M20 策略面板 | 贴底全宽 390 @ y497、高 347、行 52 / 圆角 14、底部说明 | 240px 宽锚点菜单 | **390×347 @ y497，x0、贴底、顶角 26、行 52 / 圆角 14，说明 14/21；4 策略与原型高一致** |
+| 手机安全区 | bottom sheet 底部净空 | — | **设 `--ds-safe-bottom:34px` 时面板 `padding-bottom=50px`；关闭按钮 44×44（E2E）** |
+| 明暗选中表面 | 语义 token | — | **浅 `rgb(229,236,252)` / 文字 `rgb(29,29,31)`；深 `rgb(34,48,76)` / `rgb(245,245,247)`；浮层/面板浅 `rgb(255,255,255)` / 深 `rgb(25,27,31)`** |
+| 焦点回收（A2/A3） | 返回/选择/取消回触发器或来源入口 | 模型二级与策略确认取消焦点丢失/落空 | **Esc、关闭、选择、自主确认取消/确认、模型二级返回均有单元 + Chromium E2E 断言** |
+
+修后证据：本地 `.artifacts/visual/160/va2-after/` 下 `va2-d10-project-{light,dark}.png`、`va2-d11-model-{light,dark}.png`、`va2-d11-model-list-{light,dark}.png`、`va2-d12-policy-{light,dark}.png`、`va2-m18-project-{light,dark}.png`、`va2-m19-model-{light,dark}.png`、`va2-m19-model-list-{light,dark}.png`、`va2-m20-policy-{light,dark}.png`；采集脚本与日志 `.artifacts/reports/160/va2-capture.mjs`、`va2-capture.log`。原型与修前原图保留在 `.artifacts/visual/160/`，不提交。
+
+**保留偏差与依据**
+
+- **ADR-064 两级模型选择保留**：原型 D11/M19 将模型、思考与联网搜索展开在同一面板；正式版按已确认 ADR-064 保持「模型 / 思考强度」两级入口与返回行，因此桌面根层 186 / 子层 224（原型 412）与手机 240（原型 612）高度不同，根层额外显示当前值与说明，子层增加返回行；选择规则、Key 分组、焦点保持与选中表面已对齐。
+- **联网搜索仍为 Composer 独立 globe 控件**：未迁入模型选择器，避免改变现有能力状态与设置校验；原型将联网搜索放在模型面板内，属于既有实现差异，保留并在验收记录说明。
+- **数据数量不同**：Mock 夹具 2 个项目（原型 D10 3 个、M18 夹具 3 项）与 1 个 Key 3 个模型（原型 2 模型/3 档位）；桌面/手机高度随行数变化，逐行高度、间距、圆角、内边距与宽度已按同结构对齐。会话摘要为已加载会话的真实计数（`snapshot.data.sessions`，接口上限 100），未补造指标。
+- 策略/项目桌面沿用现有 `DropdownMenu` / `DropdownMenuRadioItem` 键盘与焦点行为，移动端沿用 `BottomSheet`（`Dialog`）遮罩/焦点陷阱；图标 17px（原型计算 20px 的通用 `.ic`），容器宽 22px 与规范 16–20px 范围内，未改公共图标尺寸体系。
+- 未改冻结原型、历史基线、路由语义、权限/审批/项目锁/按钮文案原则；阶段 6 的 WCL-6 仍保持 review，与 VA-12 联合验收。
+
+**验证**
+
+- 先红后绿：先新增/更新 `SelectorOption.test.tsx`、`ProjectControl.test.tsx`、`ModelControl.test.tsx`、`Composer.test.tsx`，初跑 4 文件 10 失败 / 16 通过（共享行组件缺失、手机仍为锚点菜单、桌面缺少选中行/摘要/锚点/焦点保持、策略确认取消焦点与草稿断言）；实现后目标 4 文件 27 项通过。
+- `pnpm --filter @larness/web test`：152 文件 / 1037 项全部通过（输出中的 happy-dom iframe 警告为既有环境噪声）。
+- `pnpm --filter @larness/web typecheck`：通过。
+- `pnpm build`：通过（生产构建；仅既有 >500 kB chunk 提示）。
+- `pnpm test:e2e --workers=1`（Mock）：31/31 通过（既有 27 + 新增 `e2e/selectors.spec.ts` 4 项：桌面三选择器宽度/锚点/选中行/焦点、底部停靠翻转与视口内避让、取消保留草稿与焦点、手机三面板全宽/顶角/安全区/选中/二级返回/危险确认取消）。
+- `LARNESS_E2E_PORT=3792 LARNESS_E2E_PREVIEW_PORT=3793 pnpm exec playwright test -c playwright.auth.config.ts e2e-auth/conversation-workspace.spec.ts e2e-auth/policy-continuity.spec.ts e2e-auth/m1.spec.ts`：8/8 通过（真实 Server：桌面项目/策略切换、移动抽屉草稿、手机模型切换与审批风险确认、策略持久化）。
+- `LARNESS_E2E_PORT=3794 LARNESS_E2E_PREVIEW_PORT=3795 pnpm exec playwright test -c playwright.auth.config.ts e2e-auth/default-workspace.spec.ts e2e-auth/draft-continuity.spec.ts e2e-auth/phase3-corrective.spec.ts -g "M2-10 default workspace|new-session drafts stay reachable|P1-01 long project|P2-03 touch targets|R1 mobile draft|S2 workspace snapshot failure"`：6/6 通过（长项目名/长模型名可达、手机安全区与触控、真实工作区切换与失败恢复）。
+- `node scripts/visual-stage4.mjs` 未重跑；VA-2 的视觉证据用本地 Chromium 同状态截图/几何采集（浅/深 JSON）与原型对照，未冒充全量矩阵。
+- `pnpm check`（2026-12-23）：退出码 0（`check:artifacts`、artifacts 单测、Biome、typecheck、全部单测：Web 152 文件 / 1037 项，Agent 80 通过 + 1 跳过，Server 229 文件 / 1384 通过 / 15 跳过）。暂存后复核 `pnpm check:artifacts` 与 `git diff --cached`。
+
+**未验证 / 约束**
+
+- 按精简验收未重跑完整 Auth / Prod E2E（留 VA-12 联合验收）、阶段 1–5 全量视觉矩阵与历史基线、`visual-stage3` 全矩阵；未做真机、软键盘、读屏、Windows/Ubuntu 及其他浏览器验证；本项为本地 Chromium 1440×900 与 390×844 实测，不冒充真机。
+- 本项不修改路由语义、冻结 ADR、业务字段、权限/审批/数据库或依赖；阶段 7 未收口，下一项 VA-5 不在本提交实施。

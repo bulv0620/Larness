@@ -1,29 +1,7 @@
 import { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_BYTES, attachmentRejection } from "@larness/shared";
-import {
-  ConfirmDialog,
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  ErrorMessage,
-  IconButton,
-  Textarea,
-  Toast,
-} from "@larness/ui";
+import { ConfirmDialog, cn, ErrorMessage, IconButton, Textarea, Toast } from "@larness/ui";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
-import {
-  ArrowUp,
-  Clock,
-  Globe,
-  Plus,
-  Shield,
-  ShieldAlert,
-  ShieldCheck,
-  Square,
-} from "lucide-react";
+import { ArrowUp, Clock, Globe, Plus, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, operationError, stableErrorText } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
@@ -66,47 +44,11 @@ import {
 } from "./AttachmentPreview";
 import { AttachmentTray, type DraftAttachmentItem } from "./AttachmentTray";
 import { ModelControl } from "./ModelControl";
+import { PolicyControl, STANDARD_APPROVAL_POLICY } from "./PolicyControl";
 import { ProjectControl } from "./ProjectControl";
 import { SessionUsageLine } from "./SessionUsageLine";
 
-const standardPolicy = {
-  id: "standard",
-  label: "标准审批",
-  short: "标准",
-  detail: "L0/L1 自动，L2 询问",
-  icon: ShieldCheck,
-  tone: "text-ds-success",
-} as const;
-
 const EMPTY_TRAY: DraftAttachmentItem[] = [];
-
-const policies = [
-  {
-    id: "readonly",
-    label: "只读",
-    short: "只读",
-    detail: "禁止修改与执行",
-    icon: Shield,
-    tone: "text-ds-success",
-  },
-  {
-    id: "strict",
-    label: "严格审批",
-    short: "严格",
-    detail: "所有写入都询问",
-    icon: ShieldAlert,
-    tone: "text-ds-warning",
-  },
-  standardPolicy,
-  {
-    id: "autonomous",
-    label: "完全自主",
-    short: "自主",
-    detail: "所有工具免人工审批",
-    icon: ShieldAlert,
-    tone: "text-ds-danger",
-  },
-] as const;
 
 function defaultThinkingFor(model: {
   thinking: {
@@ -182,6 +124,9 @@ export function Composer({
   const stop = useTimelineStore((state) => state.stop);
   const focusNonce = useNavigationStore((state) => state.focusComposerNonce);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const policyTriggerRef = useRef<HTMLButtonElement>(null);
+  const refocusPolicyAfterConfirm = useRef(false);
+  const wasConfirmingAutonomous = useRef(false);
 
   const sessionId = useNavigationStore((state) => state.sessionId);
   const sessionLoadFailed = useTimelineStore(
@@ -227,7 +172,7 @@ export function Composer({
   const policy =
     sessionDetail?.approvalPolicyId ??
     selectedDraftPolicy ??
-    (isDraftSession ? projectDefaultPolicy : standardPolicy.id);
+    (isDraftSession ? projectDefaultPolicy : STANDARD_APPROVAL_POLICY.id);
   const savingSettings =
     useIsMutating({ mutationKey: saveSessionSettingsKey(sessionId) }, queryClient) > 0;
   const settingsDisabled =
@@ -528,8 +473,6 @@ export function Composer({
     }));
     if (present) void uploadItem(bucketKey, sessionId, key, item.file);
   };
-  const currentPolicy = policies.find((item) => item.id === policy) ?? standardPolicy;
-  const PolicyIcon = currentPolicy.icon;
   const modelUsage = useTimelineStore((state) => state.modelUsage);
   const usage = model ? modelUsage[model.id] : undefined;
   const sessionUsage = useSessionUsage(hasSession && !isDraftSession ? sessionId : null);
@@ -586,6 +529,23 @@ export function Composer({
       }
     }
   }, [bucketKey, imageAllowed, isDraftSession, sessionId, trayItems, transcribeItem]);
+
+  useEffect(() => {
+    if (confirmAutonomous) {
+      wasConfirmingAutonomous.current = true;
+      return;
+    }
+    if (!wasConfirmingAutonomous.current) return;
+    wasConfirmingAutonomous.current = false;
+    if (!refocusPolicyAfterConfirm.current) return;
+    refocusPolicyAfterConfirm.current = false;
+    const frame = requestAnimationFrame(() => {
+      if (policyTriggerRef.current?.isConnected) {
+        policyTriggerRef.current.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [confirmAutonomous]);
 
   useEffect(() => {
     if (switchNotice === null) return;
@@ -1007,44 +967,16 @@ export function Composer({
 
           <span className="ws321-comp-spacer" />
 
-          <DropdownMenu key={`policy-${sessionId}`}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                disabled={settingsDisabled || sessionLoadFailed}
-                aria-label={`审批策略：${currentPolicy.label}`}
-                title={`${currentPolicy.label} · ${currentPolicy.detail}`}
-                className={cn(
-                  "ws321-comp-btn ws321-comp-policy",
-                  policy === "autonomous" && "is-autonomous",
-                )}
-              >
-                <PolicyIcon size={16} className={currentPolicy.tone} aria-hidden="true" />
-                <span className="ws321-policy-label">{currentPolicy.short}</span>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent appearance="v321" align="end" className="w-[240px]">
-              <DropdownMenuLabel>审批策略</DropdownMenuLabel>
-              <DropdownMenuRadioGroup
-                value={policy}
-                onValueChange={(value) => {
-                  const next = policies.find((item) => item.id === value);
-                  if (!next || next.id === policy) return;
-                  if (next.id === "autonomous") setAutonomousSession(sessionId);
-                  else void selectPolicy(next.id);
-                }}
-              >
-                {policies.map((item) => (
-                  <DropdownMenuRadioItem key={item.id} value={item.id} className="items-start py-2">
-                    <span className="flex flex-col">
-                      <span className="text-[13px] font-medium text-ds-ink">{item.label}</span>
-                      <span className="text-[11px] text-ds-ink-2">{item.detail}</span>
-                    </span>
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <PolicyControl
+            key={`policy-${sessionId}`}
+            policy={policy}
+            disabled={settingsDisabled || sessionLoadFailed}
+            triggerRef={policyTriggerRef}
+            onSelectPolicy={(value) => {
+              if (value === "autonomous") setAutonomousSession(sessionId);
+              else void selectPolicy(value);
+            }}
+          />
 
           {isStreaming ? (
             <button
@@ -1075,8 +1007,12 @@ export function Composer({
           description="Agent 将不再逐次请求工具审批，可自行修改或删除文件、执行命令、进行 Git 推送等操作。程序以本机账户权限运行，可访问项目外文件和网络。请仅在信任当前任务时启用。此设置从下一轮起在当前会话持续生效，随时可以切回标准审批。"
           confirmLabel="确认启用"
           danger
-          onCancel={() => setAutonomousSession(null)}
+          onCancel={() => {
+            refocusPolicyAfterConfirm.current = true;
+            setAutonomousSession(null);
+          }}
           onConfirm={() => {
+            refocusPolicyAfterConfirm.current = true;
             if (confirmAutonomous) void selectPolicy("autonomous");
             setAutonomousSession(null);
           }}

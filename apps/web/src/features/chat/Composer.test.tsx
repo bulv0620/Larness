@@ -2,7 +2,7 @@ import { TooltipProvider } from "@larness/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { queryClient, useSessionDetail, useWebSearchSettings } from "@/lib/queries";
 import { updateSession } from "@/lib/workspaceApi";
 import { useComposerStore } from "@/stores/composerStore";
@@ -114,7 +114,27 @@ vi.mock("@/lib/queries", async (importOriginal) => {
     }),
   };
 });
+const originalMatchMedia = window.matchMedia;
+
+function mockMobileViewport(mobile: boolean) {
+  window.matchMedia = ((query: string) => ({
+    matches: mobile && query.includes("max-width: 899px"),
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as typeof window.matchMedia;
+}
+
+afterEach(() => {
+  window.matchMedia = originalMatchMedia;
+});
+
 beforeEach(() => {
+  mockMobileViewport(false);
   vi.mocked(useSessionDetail).mockReturnValue(null);
   vi.mocked(useWebSearchSettings).mockReturnValue({
     data: {
@@ -426,4 +446,105 @@ it("sends on Enter on desktop and only inserts a newline on mobile", async () =>
   } finally {
     window.matchMedia = media;
   }
+});
+
+it("returns focus to the policy trigger and keeps the draft when autonomous confirmation is cancelled", async () => {
+  useComposerStore.setState({ draft: "保留草稿" });
+  const user = userEvent.setup();
+  renderComposer();
+  const trigger = screen.getByRole("button", { name: "审批策略：标准审批" });
+  const input = screen.getByRole("textbox", { name: "对话输入" });
+  expect(input).toHaveValue("保留草稿");
+
+  await user.click(trigger);
+  await user.click(screen.getByRole("menuitemradio", { name: /完全自主/ }));
+  const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
+  await user.click(within(dialog).getByRole("button", { name: "取消" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toHaveFocus(),
+  );
+  expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+  expect(input).toHaveValue("保留草稿");
+  expect(updateSession).not.toHaveBeenCalled();
+});
+
+it("returns focus to the policy trigger after confirming autonomous", async () => {
+  useComposerStore.setState({ draft: "保留草稿" });
+  const user = userEvent.setup();
+  renderComposer();
+  await user.click(screen.getByRole("button", { name: "审批策略：标准审批" }));
+  await user.click(screen.getByRole("menuitemradio", { name: /完全自主/ }));
+  const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
+  await user.click(within(dialog).getByRole("button", { name: "确认启用" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "审批策略：完全自主" })).toHaveFocus(),
+  );
+  expect(screen.getByRole("textbox", { name: "对话输入" })).toHaveValue("保留草稿");
+});
+
+it("uses the shared mobile bottom sheet for approval policies and keeps risk confirmation", async () => {
+  mockMobileViewport(true);
+  useComposerStore.setState({ draft: "移动草稿" });
+  const user = userEvent.setup();
+  renderComposer();
+  const input = screen.getByRole("textbox", { name: "对话输入" });
+  const trigger = screen.getByRole("button", { name: "审批策略：标准审批" });
+  await user.click(trigger);
+  const sheet = screen.getByRole("dialog", { name: "审批策略" });
+  expect(sheet.className).toContain("bottom-0");
+  expect(sheet.className).toContain("max-w-[520px]");
+  expect(sheet.className).toContain("rounded-t-ds-sheet-mobile");
+  expect(sheet.className).toContain("pb-[calc(var(--ds-safe-bottom)+16px)]");
+  const menu = within(sheet).getByRole("menu", { name: "审批策略" });
+  expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(4);
+  const selected = within(menu).getByRole("menuitemradio", { name: /标准审批/ });
+  expect(selected).toHaveAttribute("aria-checked", "true");
+  expect(selected).toHaveAttribute("data-selected", "true");
+  expect(selected.className).toContain("min-h-[52px]");
+  expect(selected.className).toContain("rounded-[14px]");
+  expect(selected.className).toContain("bg-ds-selected");
+  expect(within(selected).getByText("L0/L1 自动，L2 询问")).toBeVisible();
+  expect(within(sheet).getByText("策略仅对下一轮生效；完全自主会跳过逐次工具审批。")).toBeVisible();
+
+  await user.click(within(menu).getByRole("menuitemradio", { name: /严格审批/ }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible(),
+  );
+  expect(screen.queryByRole("dialog", { name: "审批策略" })).toBeNull();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toHaveFocus(),
+  );
+  expect(input).toHaveValue("移动草稿");
+
+  await user.click(screen.getByRole("button", { name: "审批策略：严格审批" }));
+  const reopened = screen.getByRole("dialog", { name: "审批策略" });
+  await user.click(within(reopened).getByRole("menuitemradio", { name: /完全自主/ }));
+  const confirm = await screen.findByRole("dialog", { name: "启用完全自主？" });
+  await user.click(within(confirm).getByRole("button", { name: "取消" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toHaveFocus(),
+  );
+  expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+  expect(input).toHaveValue("移动草稿");
+});
+
+it("keeps the draft and returns focus when the mobile model sheet closes without a selection", async () => {
+  mockMobileViewport(true);
+  useComposerStore.setState({ draft: "保留草稿" });
+  const user = userEvent.setup();
+  renderComposer();
+  const trigger = screen.getByRole("button", { name: "模型与思考：DeepSeek Flash · 中" });
+  const input = screen.getByRole("textbox", { name: "对话输入" });
+  await user.click(trigger);
+  const sheet = screen.getByRole("dialog", { name: "模型与思考" });
+  await user.click(within(sheet).getByRole("button", { name: "模型：DeepSeek Flash" }));
+  await user.click(within(sheet).getByRole("button", { name: "返回" }));
+  await waitFor(() =>
+    expect(within(sheet).getByRole("button", { name: "模型：DeepSeek Flash" })).toHaveFocus(),
+  );
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "模型与思考" })).toBeNull();
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(input).toHaveValue("保留草稿");
+  expect(updateSession).not.toHaveBeenCalled();
 });

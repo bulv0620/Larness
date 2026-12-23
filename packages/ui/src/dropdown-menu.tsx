@@ -96,7 +96,7 @@ export const DropdownMenuItem = forwardRef<
       className={
         appearance === "v321"
           ? cn(
-              "relative flex min-h-[38px] max-[899px]:min-h-11 cursor-default select-none items-center gap-2 rounded-ds-control px-2.5 py-2 font-ds text-[14px] leading-[20px] text-ds-ink outline-none transition-colors",
+              "relative flex min-h-[38px] max-[899px]:min-h-11 cursor-default select-none items-center gap-2 rounded-[var(--ds-radius-control)] px-2.5 py-2 font-ds text-[14px] leading-[20px] text-ds-ink outline-none transition-colors",
               "data-[highlighted]:bg-ds-hover data-[disabled]:pointer-events-none data-[disabled]:text-ds-disabled data-[disabled]:opacity-100",
               danger && "data-[highlighted]:bg-ds-danger-soft data-[highlighted]:text-ds-danger",
               className,
@@ -121,8 +121,10 @@ DropdownMenuItem.displayName = "DropdownMenuItem";
 
 export const DropdownMenuRadioItem = forwardRef<
   ElementRef<typeof DropdownMenuPrimitive.RadioItem>,
-  ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem>
->(({ className, children, ...props }, ref) => {
+  ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem> & {
+    indicatorSize?: number;
+  }
+>(({ className, children, indicatorSize = 14, ...props }, ref) => {
   const appearance = useContext(DropdownAppearanceContext);
   return (
     <DropdownMenuPrimitive.RadioItem
@@ -130,7 +132,7 @@ export const DropdownMenuRadioItem = forwardRef<
       className={
         appearance === "v321"
           ? cn(
-              "relative flex min-h-[38px] max-[899px]:min-h-11 cursor-default select-none items-center gap-2 rounded-ds-control py-2 pl-2.5 pr-8 font-ds text-[14px] leading-[20px] text-ds-ink outline-none transition-colors",
+              "relative flex min-h-[38px] max-[899px]:min-h-11 cursor-default select-none items-center gap-2 rounded-[var(--ds-radius-control)] py-2 pl-2.5 pr-8 font-ds text-[14px] leading-[20px] text-ds-ink outline-none transition-colors",
               "data-[highlighted]:bg-ds-hover data-[disabled]:pointer-events-none data-[disabled]:text-ds-disabled data-[disabled]:opacity-100",
               "data-[state=checked]:bg-ds-selected data-[state=checked]:text-ds-brand",
               className,
@@ -152,7 +154,7 @@ export const DropdownMenuRadioItem = forwardRef<
         {appearance === "v321" ? (
           <Check
             data-testid="dropdown-radio-check"
-            size={14}
+            size={indicatorSize}
             strokeWidth={2}
             aria-hidden="true"
             className="text-ds-accent"

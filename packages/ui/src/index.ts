@@ -69,6 +69,11 @@ export { PageHeader, type PageHeaderProps } from "./page-header";
 export { Radio, RadioGroup, type RadioGroupProps, type RadioProps } from "./radio";
 export { SectionHeader, type SectionHeaderProps } from "./section-header";
 export {
+  SelectorOption,
+  type SelectorOptionProps,
+  type SelectorOptionVariant,
+} from "./selector-option";
+export {
   StatusIndicator,
   type StatusIndicatorProps,
   type StatusIndicatorTone,
