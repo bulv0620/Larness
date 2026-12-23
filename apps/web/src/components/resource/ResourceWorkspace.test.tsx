@@ -270,6 +270,48 @@ describe("ResourceWorkspace desktop shell", () => {
     expect(useResourceWorkspaceStore.getState().activeTab).toBe("preview");
     expect(useResourceWorkspaceStore.getState().previewView).toBe("browser");
   });
+  it("moves desktop preview window tabs into the workspace header and keeps them switchable", () => {
+    useWindowStore.getState().open({
+      kind: "browser",
+      resourceId: "browser:svc_a:/",
+      title: "预览 alpha",
+      projectId: "prj_a",
+      source: "project",
+      browser: { serviceId: "svc_a", path: "/", targetKind: "process" },
+    });
+    useWindowStore.getState().open({
+      kind: "browser",
+      resourceId: "browser:svc_b:/",
+      title: "预览 beta",
+      projectId: "prj_a",
+      source: "project",
+      browser: { serviceId: "svc_b", path: "/", targetKind: "process" },
+    });
+    useResourceWorkspaceStore.setState({
+      ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+      activeTab: "preview",
+      previewView: "browser",
+      initialized: true,
+    });
+    renderWorkspace("split");
+    const region = screen.getByLabelText("项目资源");
+    const header = region.querySelector(".res321-head");
+    expect(header).not.toBeNull();
+    if (!header) throw new Error("missing workspace header");
+    const tabs = within(header as HTMLElement).getByRole("tablist", { name: "窗口 Tab" });
+    expect(within(tabs).getByRole("tab", { name: /预览 alpha/ })).toBeVisible();
+    expect(within(tabs).getByRole("tab", { name: /预览 beta/ })).toBeVisible();
+    expect(
+      region.querySelector('[data-testid="resource-panel-preview"] .res321-window-tabs'),
+    ).toBeNull();
+    const beta = useWindowStore
+      .getState()
+      .windows.flatMap((win) => win.tabs)
+      .find((item) => item.title === "预览 beta");
+    fireEvent.click(within(tabs).getByRole("tab", { name: /预览 alpha/ }));
+    expect(useWindowStore.getState().windows[0]?.activeTabId).not.toBe(beta?.id);
+  });
+
   it("routes the header close action for a dirty file through confirmation and keeps it on failure", async () => {
     useWindowStore.getState().open({
       kind: "files",

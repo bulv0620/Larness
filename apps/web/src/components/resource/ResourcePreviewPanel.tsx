@@ -1,7 +1,16 @@
 import type { ServiceInfo } from "@larness/shared";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  IconButton,
+} from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, Lock, Monitor, RefreshCw, Server } from "lucide-react";
-import { WindowTabs } from "@/components/windows/WindowTabs";
+import { Check, ChevronRight, Layers, Lock, Monitor, RefreshCw, ServerOff, X } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { listProcesses, processesKey } from "@/features/processes/api";
 import { BrowserView } from "@/features/windows/BrowserView";
 import { USE_MOCKS } from "@/lib/env";
@@ -69,6 +78,9 @@ export function ResourcePreviewPanel({
   const scope = activeWindowScope(projectId, sessionId, data.sessions);
   const previewView = useResourceWorkspaceStore((state) => state.previewView);
   const setPreviewView = useResourceWorkspaceStore((state) => state.setPreviewView);
+  const [tabsOpen, setTabsOpen] = useState(false);
+  const setActiveTab = useWindowStore((state) => state.setActiveTab);
+  const closeTab = useWindowStore((state) => state.closeTab);
   const query = useQuery({
     queryKey: processesKey(projectId),
     queryFn: () => listProcesses(projectId ?? null),
@@ -148,6 +160,62 @@ export function ResourcePreviewPanel({
     setPreviewView("browser");
   };
 
+  let tabsMenu: ReactNode;
+  if (mobile && browserWindow && activeBrowserTab) {
+    tabsMenu = (
+      <DropdownMenu open={tabsOpen} onOpenChange={setTabsOpen}>
+        <DropdownMenuTrigger asChild>
+          <IconButton
+            appearance="v321"
+            size="sm"
+            label={`预览标签（${browserWindow.tabs.length}）`}
+            className="res321-preview-nav"
+          >
+            <Layers size={16} aria-hidden="true" />
+          </IconButton>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          appearance="v321"
+          align="end"
+          side="bottom"
+          sideOffset={8}
+          className="res321-preview-tabs-menu"
+        >
+          <DropdownMenuLabel>预览标签</DropdownMenuLabel>
+          {browserWindow.tabs.map((tab) => {
+            const active = tab.id === activeBrowserTab.id;
+            return (
+              <DropdownMenuItem
+                key={tab.id}
+                onSelect={() => setActiveTab(browserWindow.id, tab.id)}
+                className={active ? "is-active" : undefined}
+              >
+                <Check
+                  size={15}
+                  aria-hidden="true"
+                  className={active ? "res321-preview-tabs-check" : "opacity-0"}
+                />
+                <span className="res321-preview-tabs-title">{tab.title}</span>
+              </DropdownMenuItem>
+            );
+          })}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            danger
+            onSelect={() => {
+              const closingLast = browserWindow.tabs.length <= 1;
+              closeTab(browserWindow.id, activeBrowserTab.id);
+              if (closingLast) setPreviewView("list");
+            }}
+          >
+            <X size={15} aria-hidden="true" />
+            <span>关闭当前预览</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
   return (
     <div
       className="res321-preview-panel"
@@ -160,21 +228,21 @@ export function ResourcePreviewPanel({
         inert={showBrowser ? true : undefined}
       >
         <div className="res321-preview-head">
-          <span className="res321-preview-head-title">
-            <strong>已登记的服务</strong>
+          <strong>已登记的服务</strong>
+          <span className="res321-preview-head-meta">
             <small>{targets.length} 个</small>
+            {!USE_MOCKS ? (
+              <button
+                type="button"
+                className="res321-preview-refresh"
+                aria-label="刷新预览列表"
+                onClick={() => void query.refetch()}
+                disabled={query.isFetching}
+              >
+                <RefreshCw size={15} className={query.isFetching ? "animate-spin" : undefined} />
+              </button>
+            ) : null}
           </span>
-          {!USE_MOCKS ? (
-            <button
-              type="button"
-              className="res321-preview-refresh"
-              aria-label="刷新预览列表"
-              onClick={() => void query.refetch()}
-              disabled={query.isFetching}
-            >
-              <RefreshCw size={14} className={query.isFetching ? "animate-spin" : undefined} />
-            </button>
-          ) : null}
         </div>
         {!USE_MOCKS && projectId === null ? (
           <p className="res321-preview-empty">选择一个项目后查看服务</p>
@@ -208,7 +276,7 @@ export function ResourcePreviewPanel({
                   onClick={() => openPreview(target)}
                 >
                   <span className="res321-preview-row-icon" aria-hidden="true">
-                    {target.eligible ? <Monitor size={18} /> : <Server size={18} />}
+                    {target.eligible ? <Monitor size={18} /> : <ServerOff size={18} />}
                   </span>
                   <span className="res321-preview-row-info">
                     <strong>{target.name}</strong>
@@ -217,7 +285,13 @@ export function ResourcePreviewPanel({
                       {target.meta}
                     </small>
                   </span>
-                  {target.badge ? (
+                  {target.eligible ? (
+                    <ChevronRight
+                      size={20}
+                      className="res321-preview-row-chevron"
+                      aria-hidden="true"
+                    />
+                  ) : target.badge ? (
                     <span className="res321-preview-row-badge">{target.badge}</span>
                   ) : null}
                 </button>
@@ -226,8 +300,10 @@ export function ResourcePreviewPanel({
           </ul>
         )}
         <p className="res321-preview-note">
-          <Lock size={13} aria-hidden="true" />
-          <span>仅预览已登记的本机服务，不在同源 iframe 中加载。</span>
+          <Lock size={14} aria-hidden="true" />
+          <span>
+            预览只允许访问已登记并绑定 loopback 的本机服务；不加载来源不符或未登记的页面。
+          </span>
         </p>
       </div>
       {browserWindow ? (
@@ -237,26 +313,15 @@ export function ResourcePreviewPanel({
           inert={!showBrowser ? true : undefined}
           aria-hidden={!showBrowser ? true : undefined}
         >
-          <div className="res321-preview-browser-head">
-            <button
-              type="button"
-              className="res321-back-inline"
-              aria-label="返回预览列表"
-              onClick={() => setPreviewView("list")}
-            >
-              <ChevronLeft size={18} aria-hidden="true" />
-              <span>{mobile ? "预览" : "服务列表"}</span>
-            </button>
-            <div className="res321-preview-browser-tabs">
-              <WindowTabs window={browserWindow} />
-            </div>
-          </div>
           {activeBrowserTab ? (
             <div className="res321-preview-browser-body">
               <BrowserView
                 key={activeBrowserTab.id}
                 tab={activeBrowserTab}
                 visible={visible && showBrowser}
+                layout={layout}
+                onBackList={() => setPreviewView("list")}
+                tabsMenu={mobile ? tabsMenu : undefined}
               />
             </div>
           ) : null}

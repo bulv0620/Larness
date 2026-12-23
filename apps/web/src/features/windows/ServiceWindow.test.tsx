@@ -1,11 +1,23 @@
 import type { ProcessDto } from "@larness/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useWindowStore } from "@/stores/windowStore";
 import { ServiceWindow } from "./ServiceWindow";
 
 vi.mock("@/lib/env", () => ({ USE_MOCKS: false }));
+vi.mock("@/lib/queries", () => ({
+  useSnapshot: () => ({
+    data: {
+      projects: [{ id: "prj_1", name: "alpha" }],
+      sessions: [{ id: "ses_1", title: "资源会话", projectId: "prj_1" }],
+      services: [],
+      terminals: [],
+      gitChanges: [],
+    },
+    status: "ready",
+  }),
+}));
 vi.mock("@/features/processes/api", async (original) => ({
   ...(await original<typeof import("@/features/processes/api")>()),
   listProcesses: vi.fn(),
@@ -48,13 +60,16 @@ const tab = {
   originType: "project" as const,
 };
 
-function renderWindow(overrides: Partial<typeof tab> = {}) {
+function renderWindow(
+  overrides: Partial<typeof tab> = {},
+  props: { layout?: "split" | "compact" | "narrow" | "mobile" } = {},
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   const view = render(
     <QueryClientProvider client={client}>
-      <ServiceWindow tab={{ ...tab, ...overrides }} />
+      <ServiceWindow tab={{ ...tab, ...overrides }} layout={props.layout} />
     </QueryClientProvider>,
   );
   return {
@@ -62,7 +77,7 @@ function renderWindow(overrides: Partial<typeof tab> = {}) {
     rerenderTab(next: Partial<typeof tab>) {
       view.rerender(
         <QueryClientProvider client={client}>
-          <ServiceWindow tab={{ ...tab, ...next }} />
+          <ServiceWindow tab={{ ...tab, ...next }} layout={props.layout} />
         </QueryClientProvider>,
       );
     },
@@ -113,8 +128,12 @@ it("confirms before stopping the process group", async () => {
   renderWindow();
   fireEvent.click(await screen.findByRole("button", { name: /web/ }));
   fireEvent.click(await screen.findByRole("button", { name: "停止" }));
-  expect(await screen.findByText("停止服务？")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "确认停止" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("停止开发服务？")).toBeTruthy();
+  expect(dialog).toHaveTextContent("web");
+  expect(dialog).toHaveTextContent("pnpm");
+  expect(dialog).toHaveTextContent("127.0.0.1:5173");
+  fireEvent.click(within(dialog).getByRole("button", { name: "确认停止" }));
   await waitFor(() => expect(stopProcess).toHaveBeenCalledWith(processId));
 });
 
@@ -211,4 +230,60 @@ it("shows an empty state without any manual registration entry", async () => {
   renderWindow();
   expect(await screen.findByText("当前项目暂无后台服务")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /登记服务/ })).toBeNull();
+});
+
+it("separates mobile service identity, normal actions, danger stop and logs page", async () => {
+  renderWindow({}, { layout: "mobile" });
+  expect(await screen.findByText("临时开发服务")).toBeTruthy();
+  expect(await screen.findByText(/1 个/)).toHaveTextContent("项目 alpha");
+  const row = screen.getByRole("button", { name: /web/ });
+  expect(row).toHaveTextContent("运行中 · pnpm");
+  expect(screen.queryByText(/PID 4321/)).toBeNull();
+
+  fireEvent.click(row);
+  expect(await screen.findByText("服务详情")).toBeTruthy();
+  expect(await screen.findByText("web")).toBeTruthy();
+  expect(screen.getAllByText("127.0.0.1:5173").length).toBeGreaterThan(0);
+  expect(screen.getByText("/tmp/project")).toBeTruthy();
+  expect(screen.getByText("4321")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "打开预览" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "查看日志" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /停止开发服务/ })).toHaveClass(
+    "res321-service-danger-row",
+  );
+  expect(screen.queryByRole("log", { name: "服务输出" })).toBeNull();
+  expect(readProcessOutput).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "查看日志" }));
+  expect(await screen.findByText("实时日志")).toBeTruthy();
+  const log = await screen.findByRole("log", { name: "服务输出" });
+  await waitFor(() => expect(log).toHaveTextContent("ready"));
+  expect(screen.queryByRole("button", { name: /停止开发服务/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "返回服务详情" }));
+  expect(await screen.findByText("服务详情")).toBeTruthy();
+});
+
+it("binds mobile stop confirmation to the selected service and keeps cancel safe", async () => {
+  renderWindow({}, { layout: "mobile" });
+  fireEvent.click(await screen.findByRole("button", { name: /web/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /停止开发服务/ }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getByText("停止开发服务？")).toBeTruthy();
+  expect(dialog).toHaveTextContent("web");
+  expect(dialog).toHaveTextContent("pnpm");
+  expect(dialog).toHaveTextContent("127.0.0.1:5173");
+  fireEvent.click(within(dialog).getByRole("button", { name: "取消" }));
+  expect(stopProcess).not.toHaveBeenCalled();
+  expect(await screen.findByText("服务详情")).toBeTruthy();
+});
+
+it("disables opening preview for a service that is not preview eligible", async () => {
+  vi.mocked(listProcesses).mockResolvedValue([{ ...process, previewEligible: false }]);
+  vi.mocked(readProcess).mockResolvedValue({ ...process, previewEligible: false });
+  renderWindow({}, { layout: "mobile" });
+  fireEvent.click(await screen.findByRole("button", { name: /web/ }));
+  const preview = await screen.findByRole("button", { name: "打开预览" });
+  expect(preview).toBeDisabled();
+  fireEvent.click(preview);
+  expect(useWindowStore.getState().windows).toHaveLength(0);
 });

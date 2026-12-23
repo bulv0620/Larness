@@ -495,6 +495,9 @@ test("phase 4 real services and isolated preview keep lifecycle boundaries", asy
       timeout: 15_000,
     });
     await expect(previewPanel.getByRole("button", { name: "刷新", exact: true })).toBeVisible();
+    await expect(previewPanel.locator(".res321-preview-browser-head")).toHaveCount(0);
+    await expect(previewPanel.getByRole("button", { name: "返回预览列表" })).toBeVisible();
+    await expect(previewPanel.getByText("已登记服务", { exact: true })).toBeVisible();
     const errorText = (await previewPanel.textContent()) ?? "";
     expect(errorText).not.toContain("Process is not available");
     expect(errorText).not.toContain("raw");
@@ -512,7 +515,7 @@ test("phase 4 real services and isolated preview keep lifecycle boundaries", asy
     await previewPanel.getByRole("button", { name: "预览 web-fixture" }).click();
     const resolved = await webResolve;
     expect(resolved.status()).toBe(200);
-    await expect(previewPanel.getByRole("tab", { name: "预览 web-fixture" })).toBeVisible();
+    await expect(previews.getByRole("tab", { name: "预览 web-fixture" })).toBeVisible();
     const form = previewPanel.locator("form");
     await expect(form).toHaveAttribute("method", "POST");
     await expect(form).toHaveAttribute("action", /\/__bootstrap$/);
@@ -567,8 +570,8 @@ test("phase 4 real services and isolated preview keep lifecycle boundaries", asy
     await expect(previewPanel.locator('input[name="ticket"]')).toHaveValue(ticket);
     expect(resolveRequests.length).toBe(signedCount);
 
-    await previewPanel.getByRole("button", { name: "关闭 预览 web-fixture", exact: true }).click();
-    const workerTabClose = previewPanel.getByRole("button", {
+    await previews.getByRole("button", { name: "关闭 预览 web-fixture", exact: true }).click();
+    const workerTabClose = previews.getByRole("button", {
       name: "关闭 预览 worker-fixture",
       exact: true,
     });
@@ -635,6 +638,123 @@ test("phase 4 real services and isolated preview keep lifecycle boundaries", asy
     await cleanupProject(page, rootB);
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     rmSync(rootB, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test("VA-8 mobile development services separate identity, actions, logs and stop; preview uses compact chrome", async ({
+  page,
+}) => {
+  const root = mkdtempSync(path.join(tmpdir(), "larness-va8-services-"));
+  const rootName = path.basename(root);
+  const servePort = await freePort();
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await registerPasskey(page);
+    await addProject(page, root);
+    await page.getByRole("button", { name: `在 ${rootName} 中新建会话` }).click();
+    await enableAutonomous(page);
+    await page.getByLabel("对话输入").fill(`process serve ${servePort}`);
+    await page.getByRole("button", { name: "发送消息" }).click();
+    await expect(page.getByText("后台进程已启动。", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    const projectId = await projectIdForRoot(page, root);
+    await expect
+      .poll(async () => {
+        const rows = await listProcesses(page, projectId);
+        return rows.find((row) => row.name === "web-fixture")?.status;
+      })
+      .toBe("RUNNING");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "工作空间", exact: true }).click();
+    const aside = page.getByLabel("项目资源", { exact: true });
+    const nav = aside.getByRole("navigation", { name: "工作空间资源" });
+    await nav.getByRole("tab", { name: "服务" }).click();
+    const services = aside.getByTestId("resource-panel-services");
+    await expect(services.getByText("临时开发服务", { exact: true })).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(services.getByText(`项目 ${rootName}`)).toBeVisible();
+    const row = services.getByRole("button", { name: /web-fixture/ });
+    await expect(row).toContainText("运行中");
+    await row.click();
+
+    await expect(services.getByText("服务详情")).toBeVisible();
+    await expect(services.getByText("web-fixture")).toBeVisible();
+    await expect(services.getByRole("button", { name: "打开预览" })).toBeEnabled();
+    await expect(services.getByRole("button", { name: "查看日志" })).toBeVisible();
+    await expect(services.getByRole("log", { name: "服务输出" })).toHaveCount(0);
+    const stopRow = services.getByRole("button", { name: /停止开发服务/ });
+    await expect(stopRow).toHaveClass("res321-service-danger-row");
+
+    await services.getByRole("button", { name: "查看日志" }).click();
+    await expect(services.getByText("实时日志")).toBeVisible();
+    await expect(services.getByRole("log", { name: "服务输出" })).toContainText("SERVICE_READY", {
+      timeout: 15_000,
+    });
+    await services.getByRole("button", { name: "返回服务详情" }).click();
+    await expect(services.getByText("服务详情")).toBeVisible();
+
+    await stopRow.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("停止开发服务？");
+    await expect(dialog).toContainText("web-fixture");
+    await expect(dialog).toContainText(`127.0.0.1:${servePort}`);
+    await dialog.getByRole("button", { name: "取消" }).click();
+    expect(
+      (await listProcesses(page, projectId)).find((item) => item.name === "web-fixture")?.status,
+    ).toBe("RUNNING");
+
+    await services.getByRole("button", { name: "打开预览" }).click();
+    await expect(nav.getByRole("tab", { name: "预览" })).toHaveAttribute("aria-selected", "true");
+    const preview = aside.getByTestId("resource-panel-preview");
+    await expect(preview.locator(".res321-preview-browser-head")).toHaveCount(0);
+    const chrome = preview.locator(".res321-preview-chrome");
+    await expect(chrome.getByRole("button", { name: "返回预览列表" })).toBeVisible();
+    await expect(chrome.getByRole("button", { name: "刷新预览" })).toBeVisible();
+    await expect(chrome.getByRole("button", { name: "在独立来源打开" })).toBeVisible();
+    const tabsButton = chrome.getByRole("button", { name: /预览标签/ });
+    await expect(tabsButton).toBeVisible();
+    await expect(preview.locator(".res321-preview-url")).toBeVisible();
+    await expect(
+      preview
+        .frameLocator('iframe[title="项目预览"]')
+        .getByRole("heading", { name: "Preview Fixture" }),
+    ).toBeVisible({ timeout: 20_000 });
+
+    await chrome.getByRole("button", { name: "返回预览列表" }).click();
+    await expect(preview.getByRole("button", { name: "预览 web-fixture" })).toBeVisible();
+    await expect(preview.getByText("已登记的服务")).toBeVisible();
+    await preview.getByRole("button", { name: "预览 web-fixture" }).click();
+    await expect(chrome).toBeVisible();
+    await chrome.getByRole("button", { name: /预览标签/ }).click();
+    await expect(page.getByRole("menuitem", { name: /预览 web-fixture/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "关闭当前预览" })).toBeVisible();
+    await page.getByRole("menuitem", { name: "关闭当前预览" }).click();
+    await expect(preview.getByRole("button", { name: "预览 web-fixture" })).toBeVisible();
+
+    await nav.getByRole("tab", { name: "服务" }).click();
+    await expect(services.getByText("服务详情")).toBeVisible();
+    await expect(services.getByText("web-fixture")).toBeVisible();
+    await services.getByRole("button", { name: /停止开发服务/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "确认停止" }).click();
+    await expect
+      .poll(async () => {
+        const rows = await listProcesses(page, projectId);
+        return rows.find((item) => item.name === "web-fixture")?.status;
+      })
+      .not.toBe("RUNNING");
+    await expect(services.getByRole("button", { name: /停止开发服务/ })).toHaveCount(0);
+    await services.getByRole("button", { name: "返回服务列表" }).click();
+    await expect(services.getByText("临时开发服务", { exact: true })).toBeVisible();
+    await expect(services.getByText("当前项目暂无后台服务", { exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    await cleanupProject(page, root);
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

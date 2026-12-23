@@ -1,22 +1,24 @@
 import { cn, IconButton, Input } from "@larness/ui";
-import {
-  ArrowLeft,
-  ArrowRight,
-  ExternalLink,
-  Globe2,
-  Loader2,
-  RefreshCw,
-  ShieldCheck,
-} from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ExternalLink, Globe2, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { type PreviewSession, resolvePreview } from "@/features/services/api";
 import { ApiError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import type { WindowTab } from "@/lib/windowTypes";
 
-export function BrowserView({ tab, visible = true }: { tab: WindowTab; visible?: boolean }) {
-  if (!USE_MOCKS && tab.browser) return <PreviewBrowser tab={tab} visible={visible} />;
-  return <MockBrowser tab={tab} />;
+interface BrowserViewProps {
+  tab: WindowTab;
+  visible?: boolean;
+  layout?: "split" | "compact" | "narrow" | "mobile";
+  onBackList?: () => void;
+  tabsMenu?: ReactNode;
+}
+
+export function BrowserView({ tab, visible = true, ...props }: BrowserViewProps) {
+  if (!USE_MOCKS && tab.browser) {
+    return <PreviewBrowser tab={tab} visible={visible} {...props} />;
+  }
+  return <MockBrowser tab={tab} {...props} />;
 }
 
 function previewError(cause: unknown): string {
@@ -31,8 +33,15 @@ function previewError(cause: unknown): string {
   return "无法访问，请稍后重试。";
 }
 
-function PreviewBrowser({ tab, visible }: { tab: WindowTab; visible: boolean }) {
+function PreviewBrowser({
+  tab,
+  visible,
+  layout = "split",
+  onBackList,
+  tabsMenu,
+}: BrowserViewProps & { visible: boolean }) {
   const browser = tab.browser;
+  const mobile = layout === "mobile";
   const [session, setSession] = useState<PreviewSession | null>(null);
   const [activated, setActivated] = useState(visible);
   const [error, setError] = useState("");
@@ -125,35 +134,24 @@ function PreviewBrowser({ tab, visible }: { tab: WindowTab; visible: boolean }) 
   };
 
   return (
-    <div className="res321-preview-browser" data-preview-visible={visible ? "true" : "false"}>
-      <div className="res321-preview-chrome">
-        <IconButton
-          appearance="v321"
-          size="sm"
-          label="后退"
-          disabled
-          className="res321-preview-nav"
-        >
-          <ArrowLeft size={14} />
-        </IconButton>
-        <IconButton
-          appearance="v321"
-          size="sm"
-          label="前进"
-          disabled
-          className="res321-preview-nav"
-        >
-          <ArrowRight size={14} />
-        </IconButton>
-        <IconButton
-          appearance="v321"
-          size="sm"
-          label="刷新预览"
-          onClick={() => setNonce((value) => value + 1)}
-          className="res321-preview-nav"
-        >
-          <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
-        </IconButton>
+    <div
+      className="res321-preview-browser"
+      data-preview-visible={visible ? "true" : "false"}
+      data-layout={layout}
+    >
+      <div className={cn("res321-preview-chrome", mobile && "is-mobile")}>
+        {onBackList ? (
+          <button
+            type="button"
+            className="res321-preview-back"
+            aria-label="返回预览列表"
+            title="返回预览列表"
+            onClick={onBackList}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+            {mobile ? null : <span>服务列表</span>}
+          </button>
+        ) : null}
         <div className="res321-preview-url">
           <ShieldCheck size={13} className="res321-preview-url-icon" aria-hidden="true" />
           <span title="预览地址">
@@ -165,16 +163,29 @@ function PreviewBrowser({ tab, visible }: { tab: WindowTab; visible: boolean }) 
           </span>
           {loading ? <Loader2 size={12} className="animate-spin" /> : null}
         </div>
-        <IconButton
-          appearance="v321"
-          size="sm"
-          label="在独立来源打开"
-          onClick={() => void openExternal()}
-          disabled={openingExternal}
-          className="res321-preview-nav"
-        >
-          <ExternalLink size={14} />
-        </IconButton>
+        <div className={cn("res321-preview-tools", mobile && "is-mobile")}>
+          {mobile ? null : <span className="res321-preview-tag">已登记服务</span>}
+          <IconButton
+            appearance="v321"
+            size="sm"
+            label="刷新预览"
+            onClick={() => setNonce((value) => value + 1)}
+            className="res321-preview-nav"
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
+          </IconButton>
+          <IconButton
+            appearance="v321"
+            size="sm"
+            label="在独立来源打开"
+            onClick={() => void openExternal()}
+            disabled={openingExternal}
+            className="res321-preview-nav"
+          >
+            <ExternalLink size={14} />
+          </IconButton>
+          {tabsMenu}
+        </div>
       </div>
 
       <div className="res321-preview-stage">
@@ -183,6 +194,7 @@ function PreviewBrowser({ tab, visible }: { tab: WindowTab; visible: boolean }) 
             <p role="alert" title={error}>
               无法访问
             </p>
+            <p className="res321-preview-error-detail">{error}</p>
             <button
               type="button"
               className="res321-preview-error-btn"
@@ -226,11 +238,12 @@ function PreviewBrowser({ tab, visible }: { tab: WindowTab; visible: boolean }) 
   );
 }
 
-function MockBrowser({ tab }: { tab: WindowTab }) {
+function MockBrowser({ tab, layout = "split", onBackList, tabsMenu }: BrowserViewProps) {
   const [address, setAddress] = useState(
     tab.resourceId.startsWith("http") ? tab.resourceId : "http://localhost:5173/dashboard",
   );
   const [loading, setLoading] = useState(false);
+  const mobile = layout === "mobile";
 
   const refresh = () => {
     setLoading(true);
@@ -238,17 +251,20 @@ function MockBrowser({ tab }: { tab: WindowTab }) {
   };
 
   return (
-    <div className="res321-preview-browser">
-      <div className="res321-preview-chrome">
-        <IconButton label="后退" disabled className="h-6 w-6">
-          <ArrowLeft size={13} />
-        </IconButton>
-        <IconButton label="前进" disabled className="h-6 w-6">
-          <ArrowRight size={13} />
-        </IconButton>
-        <IconButton label="刷新" onClick={refresh} className="h-6 w-6">
-          <RefreshCw size={12} className={loading ? "animate-spin" : undefined} />
-        </IconButton>
+    <div className="res321-preview-browser" data-layout={layout}>
+      <div className={cn("res321-preview-chrome", mobile && "is-mobile")}>
+        {onBackList ? (
+          <button
+            type="button"
+            className="res321-preview-back"
+            aria-label="返回预览列表"
+            title="返回预览列表"
+            onClick={onBackList}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+            {mobile ? null : <span>服务列表</span>}
+          </button>
+        ) : null}
         <form
           className="res321-preview-url"
           onSubmit={(event) => {
@@ -266,6 +282,19 @@ function MockBrowser({ tab }: { tab: WindowTab }) {
           />
           {loading ? <Loader2 size={11} className="animate-spin text-ink-3" /> : null}
         </form>
+        <div className={cn("res321-preview-tools", mobile && "is-mobile")}>
+          {mobile ? null : <span className="res321-preview-tag">已登记服务</span>}
+          <IconButton
+            appearance="v321"
+            size="sm"
+            label="刷新预览"
+            onClick={refresh}
+            className="res321-preview-nav"
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
+          </IconButton>
+          {tabsMenu}
+        </div>
       </div>
 
       <div className="res321-preview-mock-stage">

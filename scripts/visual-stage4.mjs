@@ -1298,10 +1298,17 @@ async function prepareState(page, state, fixture, context) {
       await aside.getByRole("button", { name: /web-fixture/ }).waitFor({ state: "visible", timeout: 15_000 });
       if (state.kind === "services-detail" || state.kind === "mobile-service-detail") {
         await aside.getByRole("button", { name: /web-fixture/ }).click();
-        await aside.getByRole("log", { name: "服务输出" }).waitFor({ state: "visible", timeout: 10_000 });
-        await aside.getByRole("log", { name: "服务输出" }).getByText(/SERVICE_READY/).waitFor({
-          timeout: 15_000,
-        });
+        if (state.kind === "mobile-service-detail") {
+          await aside.getByRole("button", { name: "查看日志" }).waitFor({
+            state: "visible",
+            timeout: 10_000,
+          });
+        } else {
+          await aside.getByRole("log", { name: "服务输出" }).waitFor({ state: "visible", timeout: 10_000 });
+          await aside.getByRole("log", { name: "服务输出" }).getByText(/SERVICE_READY/).waitFor({
+            timeout: 15_000,
+          });
+        }
       }
       break;
     case "preview-list":
@@ -1562,6 +1569,14 @@ async function collectGeometry(page, state) {
             ticketNonEmpty: ticket.length > 0,
           }
         : null;
+      const controlText = aside
+        ? [...aside.querySelectorAll('button, a[href], [role="button"], [role="menuitem"], [role="tab"]')]
+            .map(
+              (element) =>
+                `${element.textContent ?? ""} ${element.getAttribute("aria-label") ?? ""} ${element.getAttribute("title") ?? ""}`,
+            )
+            .join(" ")
+        : "";
       return {
         document: {
           scrollWidth: root.scrollWidth,
@@ -1609,9 +1624,12 @@ async function collectGeometry(page, state) {
                 ? { scrollWidth: head.scrollWidth, clientWidth: head.clientWidth }
                 : null,
               hasForbiddenButtons:
-                /开始服务|启动服务|登记服务|PM2/.test(aside.textContent ?? "") ||
+                /PM2/.test(aside.textContent ?? "") ||
+                /开始服务|启动服务|登记服务/.test(controlText) ||
                 [...aside.querySelectorAll("button")].some((button) =>
-                  /启动服务|登记服务|PM2/.test(button.getAttribute("aria-label") ?? ""),
+                  /启动服务|登记服务|PM2/.test(
+                    `${button.getAttribute("aria-label") ?? ""} ${button.textContent ?? ""}`,
+                  ),
                 ),
               status: aside.querySelector(".res321-status-dot")?.textContent ?? null,
             }

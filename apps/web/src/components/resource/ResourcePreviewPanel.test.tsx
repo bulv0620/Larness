@@ -1,5 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -40,15 +42,26 @@ vi.mock("@/features/processes/api", async (original) => ({
   readProcessOutput: vi.fn(),
   stopProcess: vi.fn(),
 }));
-vi.mock("@/components/windows/WindowTabs", () => ({
-  WindowTabs: ({ window }: { window: { tabs: Array<{ title: string }> } }) => (
-    <div data-testid="fake-browser-tabs">{window.tabs.map((tab) => tab.title).join(",")}</div>
-  ),
-}));
 vi.mock("@/features/windows/BrowserView", () => ({
-  BrowserView: ({ tab, visible }: { tab: { title: string }; visible?: boolean }) => (
+  BrowserView: ({
+    tab,
+    visible,
+    tabsMenu,
+    onBackList,
+  }: {
+    tab: { title: string };
+    visible?: boolean;
+    tabsMenu?: ReactNode;
+    onBackList?: () => void;
+  }) => (
     <div data-testid="fake-browser-view" data-visible={String(visible ?? true)}>
       {tab.title}
+      {tabsMenu}
+      {onBackList ? (
+        <button type="button" aria-label="返回预览列表" onClick={onBackList}>
+          预览
+        </button>
+      ) : null}
     </div>
   ),
 }));
@@ -80,11 +93,11 @@ function processRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function renderPreview(active = true) {
+function renderPreview(active = true, layout: "split" | "mobile" = "split") {
   return render(
     <QueryClientProvider client={queryClient}>
       <section data-testid="resource-panel-preview">
-        <ResourcePreviewPanel layout="split" active={active} visible={active} />
+        <ResourcePreviewPanel layout={layout} active={active} visible={active} />
       </section>
     </QueryClientProvider>,
   );
@@ -119,7 +132,13 @@ describe("ResourcePreviewPanel", () => {
     expect(useWindowStore.getState().windows).toHaveLength(0);
     const previewButton = screen.getByRole("button", { name: /预览 web/ });
     expect(previewButton).toBeEnabled();
+    expect(previewButton.querySelector(".res321-preview-row-chevron")).not.toBeNull();
     expect(screen.getByRole("button", { name: /预览 worker/ })).toBeDisabled();
+    expect(
+      screen
+        .getByRole("button", { name: /预览 worker/ })
+        .querySelector(".res321-preview-row-chevron"),
+    ).toBeNull();
 
     fireEvent.click(previewButton);
     const tab = useWindowStore.getState().windows[0]?.tabs[0];
@@ -132,7 +151,59 @@ describe("ResourcePreviewPanel", () => {
     expect(useResourceWorkspaceStore.getState().previewView).toBe("browser");
     expect(await screen.findByTestId("fake-browser-view")).toBeVisible();
     expect(screen.getByTestId("fake-browser-view")).toHaveTextContent("预览 web");
-    expect(screen.getByTestId("fake-browser-tabs")).toHaveTextContent("预览 web");
+    expect(screen.queryByTestId("fake-browser-tabs")).toBeNull();
+    expect(document.querySelector(".res321-preview-browser-head")).toBeNull();
+  });
+
+  it("refuses to open a process that is not preview eligible", async () => {
+    vi.mocked(listProcesses).mockResolvedValue([processRow({ previewEligible: false })]);
+    renderPreview();
+    const button = await screen.findByRole("button", { name: /预览 web/ });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(useWindowStore.getState().windows).toHaveLength(0);
+    expect(useResourceWorkspaceStore.getState().previewView).toBe("list");
+  });
+
+  it("keeps compact mobile chrome tab switching and closing available", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listProcesses).mockResolvedValue([
+      processRow(),
+      processRow({ id: p2, name: "worker" }),
+    ]);
+    renderPreview(true, "mobile");
+    await user.click(await screen.findByRole("button", { name: /预览 web/ }));
+    await screen.findByTestId("fake-browser-view");
+    act(() => {
+      useWindowStore.getState().open({
+        kind: "browser",
+        resourceId: `browser:${p2}:/`,
+        title: "预览 worker",
+        projectId: "prj_a",
+        source: "project",
+        browser: { serviceId: p2, path: "/", targetKind: "process" },
+      });
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("fake-browser-view")).toHaveTextContent("预览 worker"),
+    );
+    const menuButton = screen.getByRole("button", { name: /预览标签/ });
+    await user.click(menuButton);
+    expect(screen.getByRole("menu")).toHaveTextContent("预览标签");
+    await user.click(screen.getByRole("menuitem", { name: /预览 web/ }));
+    await waitFor(() =>
+      expect(screen.getByTestId("fake-browser-view")).toHaveTextContent("预览 web"),
+    );
+    await user.click(screen.getByRole("button", { name: /预览标签/ }));
+    await user.click(screen.getByRole("menuitem", { name: "关闭当前预览" }));
+    expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
+    expect(useWindowStore.getState().windows[0]?.tabs[0]?.title).toBe("预览 worker");
+    expect(useResourceWorkspaceStore.getState().previewView).toBe("browser");
+    await user.click(screen.getByRole("button", { name: /预览标签/ }));
+    await user.click(screen.getByRole("menuitem", { name: "关闭当前预览" }));
+    expect(useWindowStore.getState().windows).toHaveLength(0);
+    expect(useResourceWorkspaceStore.getState().previewView).toBe("list");
+    expect(screen.getByRole("button", { name: /预览 web/ })).toBeVisible();
   });
 
   it("keeps the opened browser view mounted hidden when returning to the list", async () => {
@@ -227,6 +298,17 @@ describe("ResourceServicesPanel", () => {
     expect(await screen.findByText("web")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: /web/ }));
     await waitFor(() => expect(screen.getByRole("log")).toHaveTextContent("ready"));
+  });
+
+  it("forwards the mobile layout to the development services list", async () => {
+    vi.mocked(listProcesses).mockResolvedValue([processRow()]);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ResourceServicesPanel layout="mobile" active />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("临时开发服务")).toBeVisible();
+    expect(await screen.findByText(/1 个/)).toHaveTextContent("项目 alpha");
   });
   it("resets process detail when switching projects", async () => {
     const processB = processRow({

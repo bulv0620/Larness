@@ -14,6 +14,7 @@ export function ResourceServicesPanel({
     <div className="res321-services-panel" data-layout={layout}>
       <ServiceWindow
         active={active}
+        layout={layout}
         tab={{
           id: "resource-services",
           kind: "services",

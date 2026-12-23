@@ -58,6 +58,7 @@ export function ResourceWorkspace({
   const scope = activeWindowScope(projectId, sessionId, data.sessions);
   const { repository, confirmedAbsent } = useGitPresence(projectId);
   const activeTab = useResourceWorkspaceStore((state) => state.activeTab);
+  const previewView = useResourceWorkspaceStore((state) => state.previewView);
   const initialized = useResourceWorkspaceStore((state) => state.initialized);
   const mobileWorkspaceOpen = useResourceWorkspaceStore((state) => state.mobileWorkspaceOpen);
   const setActiveTab = useResourceWorkspaceStore((state) => state.setActiveTab);
@@ -211,6 +212,7 @@ export function ResourceWorkspace({
   const activeLabel = RESOURCE_TAB_ITEMS.find((item) => item.id === resolvedTab)?.label ?? "文件";
   const scopedWindows = windows.filter((win) => windowScopeKeyMatches(win, scope));
   const fileWindow = scopedWindows.find((win) => win.tabs[0]?.kind === "files");
+  const previewBrowserWindow = scopedWindows.find((win) => win.tabs[0]?.kind === "browser");
   const fileTabs = fileWindow?.tabs ?? [];
   const drafts = useFileDraftStore.getState().drafts;
   const terminalWindow = scopedWindows.find((win) => win.tabs[0]?.kind === "terminal");
@@ -271,6 +273,15 @@ export function ResourceWorkspace({
         <div ref={setFileHeaderSlot} className="res321-head-file-actions" />
       </div>
     ) : null;
+  const previewContext =
+    layout !== "mobile" &&
+    resolvedTab === "preview" &&
+    previewView === "browser" &&
+    previewBrowserWindow ? (
+      <div className="res321-head-context res321-preview-head-context">
+        <WindowTabs window={previewBrowserWindow} />
+      </div>
+    ) : null;
 
   const desktop = layout !== "mobile";
 
@@ -296,6 +307,7 @@ export function ResourceWorkspace({
               variant="desktop"
             />
             {fileContext}
+            {previewContext}
             {resolvedTab === "git" ? (
               <div className="res321-head-context res321-git-context">
                 <GitBranchToolbar
