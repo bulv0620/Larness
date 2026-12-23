@@ -1578,7 +1578,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 
 [总方案](../docs/architecture/web-ui-migration.md) · [规格](157-web-resources/spec.md) · [计划](157-web-resources/plan.md) · [任务卡](157-web-resources/tasks.md) · [功能审计](157-web-resources/feature-inventory.md) · [视觉验收](157-web-resources/visual-acceptance.md) · [验收](157-web-resources/acceptance.md)
 
-2026-12-22 阶段 3 收口后，人类负责人正式授权启动并完成阶段 4（157）：资源工作区，包括文件与传输、Git、终端、服务与预览、资源分栏、Tab 及移动端布局迁移；遵循 AGENTS/CONSTITUTION/ADR-085/总方案与冻结原型 V3.2.1，测试先行、逐任务提交，使用隔离测试端口 3740/3741 与临时数据目录，不修改并行阶段 5 模块。工程实现、内部审查、完整视觉矩阵、全量门禁与回退演练已完成（RES-1～RES-7 `done`，RES-8 保持 `review`），等待独立验收与人类确认，不自行收口、不推送/合并/发布/进入阶段 6。
+2026-12-23 RES-1～RES-7 `done`，RES-8 基线来源复核通过，保留 `review` 待人类确认。已按用户指令先后合入阶段 4、5，见[集成验收](157-web-resources/acceptance.md#9-阶段-4-与-5-集成验收)。
 
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
@@ -1609,3 +1609,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | AOP-8 | [全量门禁、前序回归、回退演练、文档与状态收尾](158-web-automation-ops/tasks.md#aop-8-全量门禁前序回归回退演练文档与状态收尾保持-review) | AOP-7 | `done` |
 
 2026-12-22 阶段 5 经人类负责人确认验收通过。AOP-1～AOP-8、独立验收非阻塞改进与第二轮纠偏（移动端下半部字段校验聚焦可见性、单列桌面操作栏策略、166 状态视觉矩阵）全部完成；第三轮独立复验通过（`pnpm check`、`pnpm build`、Mock E2E 28/28、阶段 5 相关 Auth/Prod E2E 各 13/13、`visual-stage5.mjs` 166 状态双哈希稳定/0 几何失败/79 对比度/12 原型并排/秘密 0、独立真实浏览器 16/16）。未改服务端产品逻辑/契约/依赖/冻结原型/阶段 4 模块；未推送/合并/发布/改版本/进入阶段 6。证据、失败/复跑、Q-121 与未验证项见 [验收记录](158-web-automation-ops/acceptance.md#9-最终验收)。
+
+## Web 重构阶段 6 收口准备
+
+在 157、158 正式收口后按[总方案](../docs/architecture/web-ui-migration.md#阶段-6-精简验收)建立切片。以 `f34a1b9d` 为集成代码基线，先查旧布局 CSS、依赖及窗口偏好的消费者，再规划清理、升级兼容与回退验证。尚未开始实施。

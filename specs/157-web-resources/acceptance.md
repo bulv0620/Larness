@@ -1,6 +1,6 @@
 # 阶段 4 验收记录 · Web 重构阶段 4（资源工作区）
 
-> 状态：**`review`**。工程实现、内部审查、完整视觉矩阵、全量门禁与回退演练已完成；保持 `review` 等待独立验收与人类确认，不自行正式收口，不推送/合并/发布/改版本/进入阶段 5 或 6。
+> 状态：**`review`**。2026-12-23 已按用户指令合入 `refactor/web-ui`，独立复核见[阶段 4 与 5 集成验收](#9-阶段-4-与-5-集成验收)。人类正式收口待确认。下文 §1–8 为分支验收记录。
 > 分支 `task/157-web-resources`，基线 `e805f28a`（阶段 3 收口）。测试/视觉统一使用隔离端口 3740/3741 与临时数据目录，避开阶段 5 并行 worktree 与真实用户数据。
 
 ## 1. 进度
@@ -134,3 +134,14 @@
 - 本地视觉证据（不提交）：`.artifacts/visual/157/`（最新干净完整重跑的截图、`manifest.json`、几何/对比度、秘密扫描、原型并排、回归报告）；历史 pre-rerun dirty 证据 `.artifacts/reports/157/pre-rerun-visual-manifest.json`（仅留存对照，不作为 provenance 来源）；局部运行只写 `.artifacts/visual/157-partial/`。
 - 真实业务 E2E：[`e2e-auth/phase4-resources.spec.ts`](../../e2e-auth/phase4-resources.spec.ts) 及更新后的 `files/git/terminals/default-workspace/settings-navigation/m1/conversation-workspace/phase3-corrective` 等；E2E 夹具：[`scripts/e2e-server.ts`](../../scripts/e2e-server.ts)。
 - 资源视图契约：[`docs/contracts/resource-views.md`](../../docs/contracts/resource-views.md)。
+
+## 9. 阶段 4 与 5 集成验收
+
+2026-12-23，macOS arm64，Node 24.22.2，pnpm 10.34.9，Playwright Chromium。由 `e805f28a` 快进至 157 的 `410e033b`，再合入 158 的 `00a0a1f8`，合并提交 `f34a1b9d`。保留两侧连续性测试、E2E 辅助函数与规格索引。原工作树已删除，两分支及本地验收产物保留。
+
+- `pnpm check` 通过，Web 1013、Agent 80、Server 1384 项通过，既有跳过共 16 项。`pnpm build` 通过，Vite 仍提示部分包超过 500 kB。
+- Chromium 单 worker，独立端口与临时数据目录。`pnpm test:e2e --workers=1`（5760）27/27。生产套件使用同一暂存树的独立副本与本次构建，避免与 Auth 共用 IPC 路径。`pnpm test:e2e:prod`（3770/3771）首轮 74/76，命令输出等待和初始文件树可见性各超时一次，原样 `--last-failed` 复跑 2/2 通过，根因未确定。两项在 Auth 均首次通过。
+- `pnpm test:e2e:auth`（3760/3761）首轮 74/76。S5 到期测试前置检查超出 650ms 窗口 1ms，阶段 4 文件测试等待列出文件 20s 超时（快照显示启动中）。两项在 Prod 首次通过，Auth 原样 `--last-failed` 复跑 2/2 通过。未修改断言或超时，未确认偶发原因。
+- 生产构建抽查（3780/3781）在临时项目编辑 note.txt 不保存 → 自动化 → 运维 → 返回 → 手机工作空间，内容与未保存标记保留，页面无横向溢出。首次临时脚本误用桌面展开按钮，改用手机“工作空间”入口后通过。实看桌面 1440×900 和手机 390×844 各两张，见 `.artifacts/visual/157-158/`。日志与临时脚本见 `.artifacts/reports/157-158/`。
+- `node --test scripts/visual-stage4-gate.test.mjs` 13/13。核实 `7f074824` 为本地完整采集提交 `410e033b` 的祖先，二者工作树均干净，来源校验通过，22 张 stage4-v2 PNG 与本地归档逐字节相同。未重跑历阶段全量视觉矩阵。
+- 回退演练使用临时 Git 索引，从合并提交先逆应用阶段 5 合并差异，再逆应用阶段 4 全部差异，两次 `git write-tree` 分别与 `410e033b` 和 `e805f28a` 的树完全一致。未操作运行中资源。真机、读屏、真实 PM2 和外部模型未验，沿用发布前补验范围。

@@ -6,11 +6,11 @@
 
 ## 当前进行中
 
-- 157/158 集成验收（refactor/web-ui，2026-12-23 10:16）：合并两阶段、验证跨模块连续性并精简阶段 6 验收。
-
-- **157 Web 重构阶段 4：资源工作区（review 待独立验收复验）**（分支 `task/157-web-resources`，基线 `e805f28a`）：2026-12-22 完成 RES-1～RES-7（文档/审计、资源工作区外壳、文件与传输、Git、终端、服务与预览、旧入口清理与真实 E2E）及 RES-8 视觉全矩阵、前序回归、门禁、回退演练与验收材料；独立验收发现的 7 项问题（头部关闭脏稿确认、设置隐藏面板失活/终端释放租约与轮询停止、服务切项目详情隔离、移动 Escape overlay history、视觉基线 provenance 与版本化 `stage4-v2`、Web happy-dom 内存与 m2-poc waitFor deadline 偶发、store 死代码与文档偏差）已修复并补测试/证据；独立验收唯一阻断项已修正：于干净 HEAD `7f074824` 完整重跑视觉矩阵并将 `stage4-v2` provenance 据实更新为 `clean=true`/空工作树状态 SHA-256（22 张基线逐字节一致），gate 加固 `clean=true` 状态哈希、固定 22 个精选基线 ID 集合与本地证据 commit/worktree 交叉校验并补至 13/13 单测；RES-8 保持 `review`，按 [spec](specs/157-web-resources/spec.md) · [plan](specs/157-web-resources/plan.md) · [tasks](specs/157-web-resources/tasks.md) · [acceptance](specs/157-web-resources/acceptance.md) 等待独立验收复验与人类确认，不自行收口、不推送/合并/发布/进入阶段 6，不触碰并行阶段 5 模块。
+无。
 
 ## 已就绪
+
+Web 阶段 6 尚未启动。集成代码基线 `f34a1b9d`，准备工作见[路线图](specs/ROADMAP.md#web-重构阶段-6-收口准备)和[精简验收](docs/architecture/web-ui-migration.md#阶段-6-精简验收)。
 
 [153 Web 会话与资源连续性](specs/153-web-shell-continuity/spec.md) 阶段 0、第二轮 WC-7～WC-10 与第三轮 WC-11a/WC-11b 均已完成，见 [验收记录](specs/153-web-shell-continuity/acceptance.md)。[ADR-085](docs/adr/ADR-085-web-presentation.md) 的 D1–D4 已确认。
 
@@ -20,6 +20,8 @@
 
 ## 阻塞与待确认
 
+- 157 RES-8 保持 `review`，基线来源复核通过，待人类确认正式收口。158 已收口。见[集成验收](specs/157-web-resources/acceptance.md#9-阶段-4-与-5-集成验收)。
+
 - **产品决策类待决项**：遥测（Q-006）、备份保留与清理前置（Q-010 / Q-034）、artifacts 删除（Q-011）、多语言 / 内置 TLS / Passkey 恢复（Q-012 / Q-013 / Q-016）、正式服务 `secretRef` 注入（Q-029）、`agent_events` 等保留期（Q-033）、解析隔离与视觉 OCR（Q-077 / Q-078）、checkpoint 事实面（Q-111）、`RESOURCE_LOCKED` 的 Web 提示（Q-114）仍未决，属产品决策而非验证缺口，按真实使用问题驱动，不阻塞当前范围。见 [遗留问题](docs/open-questions.md#待决)。
 - **证据口径（2026-12-02 用户确认）**：116–120、122–125、128–133 的观感 / 实机项与 082/083、Q-039、TR-3 / TR-4 已由用户确认真机目视通过并从本节移出；原记录中未复跑的检查（完整 auth 套件、`test:e2e:prod`、Windows / Ubuntu、真实 Provider 长任务）不再作为阻塞，也不据此宣称已验证，需要时另开验证切片。
 
@@ -27,6 +29,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-23 | 157/158 集成 | 按序合入重构分支并清理工作树，完成跨模块回归与回退演练，简化阶段 6 验收 | [记录](specs/157-web-resources/acceptance.md#9-阶段-4-与-5-集成验收) |
 | 2026-12-22 | 158 AOP-8 阶段 5 自动化与运维正式收口 | 第二轮纠偏独立复验通过，人类负责人确认收口；全量门禁/166 状态视觉/相关 E2E 通过 | [最终验收](specs/158-web-automation-ops/acceptance.md#9-最终验收) |
 | 2026-12-22 | 156 CONV-7 阶段 3 对话工作区收口 | 五轮纠偏完成，独立复验通过，人类负责人确认收口 | [最终验收](specs/156-web-conversation-workspace/acceptance.md#14-最终验收) |
 | 2026-12-21 | REPO-1 验收产物治理 | 154/155 精简历史已核验，保留 106 张回归基线，产物检查接入整仓门禁 | [规范](specs/README.md#验收产物) |
@@ -36,7 +39,6 @@
 | 2026-12-21 | 155 NAV-7 联网搜索设置 | 新页面启用/停用/活动连接/增改删确认/测试/配额校验/脱敏/共享缓存；删旧弹窗与测试并记录等价覆盖；侧栏导航；真实 server E2E；39 项+E2E 通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-6c 模型完整能力迁移与菜单联动 | 默认/显隐/能力覆盖/登记/移除/逐模型测试/搜索；Composer 共享目录与直达链接；删除旧模型弹窗/行/settingsStore；修复断点重挂载与 overlay 历史；check 通过、m1 5/5 | [155](specs/155-web-navigation-settings/tasks.md) |
 | 2026-12-21 | 155 NAV-6b 模型连接新建、编辑与凭据管理 | 添加页/预设与兼容字段/凭据脱敏/改名/端点/删除确认/刷新/测试连接/ResponsiveOverlay/A→B 隔离；新增 11 项测试通过 | [155](specs/155-web-navigation-settings/tasks.md) |
-| 2026-12-21 | 155 NAV-6a 模型与凭据列表、连接详情与响应式主从 | Query/按 Key 列表/只读详情/899↔900 主从/无效实体与目录失败降级；14 项测试通过 | [155](specs/155-web-navigation-settings/tasks.md) |
 
 > 更早的收口记录见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志。
 

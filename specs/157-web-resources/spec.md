@@ -6,7 +6,7 @@ status: active
 depends_on: [156-web-conversation-workspace]
 owners: [human]
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 ---
 
 # 157 · Web 重构阶段 4：资源工作区
@@ -15,7 +15,7 @@ updated: 2026-12-22
 视觉基准：冻结原型 `docs/prototypes/ui-redesign/v3.2.1/`（Design Frozen，未修改）<br>
 冻结决策：[ADR-085 Web 呈现](../../docs/adr/ADR-085-web-presentation.md)（D1–D4）<br>
 前置阶段：[153 连续性](../153-web-shell-continuity/acceptance.md)、[154 阶段 1](../154-web-design-system-auth/acceptance.md)、[155 阶段 2](../155-web-navigation-settings/acceptance.md)、[156 阶段 3](../156-web-conversation-workspace/acceptance.md) 均 `done`。<br>
-状态：**review**（2026-12-22 正式授权启动，工程实现、内部审查、全量验证与回退演练完成；等待独立验收，不自行正式收口，不推送、不合并、不发布、不进入阶段 6；front matter 保持 `active` 以符合 specs 状态取值）。
+状态：**review**。2026-12-23 按用户指令合入 `refactor/web-ui`，RES-8 已复核，待人类确认收口。见[集成验收](acceptance.md#9-阶段-4-与-5-集成验收)。
 
 ## 1. 背景与问题
 

@@ -5,6 +5,8 @@
 > 日期：2026-12-22；环境：macOS arm64，Node v24.22.2，pnpm 10.34.9，Playwright 1.65.0（Chromium headless），locale zh-CN / Asia/Shanghai，视觉 DPR 1、reduced-motion。
 > 并行说明：阶段 4（`task/157-web-resources`）在另一 worktree；本切片未修改其资源布局、窗口、Tab 与资源业务模块。E2E/视觉/夹具使用独立端口 3750/3751 与 `mkdtemp` 隔离临时数据目录。
 
+2026-12-23 已合入 `refactor/web-ui`，见[与阶段 4 的集成验收](../157-web-resources/acceptance.md#9-阶段-4-与-5-集成验收)。
+
 ## 1. 进度
 
 - AOP-1：`done`（2026-12-22，功能审计/规格/计划/任务/视觉验收方案；无业务代码）。

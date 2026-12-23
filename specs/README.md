@@ -212,6 +212,8 @@ depends_on: [010-foundation]
 
 ## 验收产物
 
+Web 阶段 6 按[精简验收](../docs/architecture/web-ui-migration.md#阶段-6-精简验收)执行。以下历史视觉脚本用于按需复现。
+
 - Git 保存验收摘要、可复现脚本、测试夹具和精选基线。批量截图、录屏、运行日志及明细报告仅保存在本地，换机器后需重新采集。旧文档中的历史结果不代表当前版本已通过。
 - 认证与控件使用 `node scripts/visual-auth.mjs --review-final` 后再运行 `node scripts/build-geometry-report.mjs`。导航使用 `node scripts/visual-stage2.mjs`。对话工作区使用 `node scripts/visual-stage3.mjs`（完整模式校验不可变版本化清单 `specs/156-web-conversation-workspace/baselines/stage3-expected-states.v2.json`（152 状态；旧 v1 保留只读）与 `baselines/stage2-155/` 哈希；`--only`/`--skip-composite` 仅写独立 `.artifacts/visual/156-partial/` 并标记 `partial-*`）。产物分别位于 `.artifacts/visual/154/`、`.artifacts/visual/155/` 和 `.artifacts/visual/156/`。
 - 资源工作区使用 `node scripts/visual-stage4.mjs`（production build + 隔离真实 `e2e-server`/临时夹具；完整模式校验 `specs/157-web-resources/baselines/stage4-expected-states.json`（77 状态）、`baselines/stage4-v2/` 当前精选基线（含 provenance 校验；旧 `baselines/stage4/` 只读保留）与阶段 2 历史基线；`--only`/`--skip-composite` 仅写独立 `.artifacts/visual/157-partial/` 并标记 `partial-*`）；产物位于 `.artifacts/visual/157/`。
