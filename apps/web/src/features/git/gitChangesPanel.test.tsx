@@ -44,11 +44,19 @@ function action(
   };
 }
 
-function renderPanel({ active = true }: { active?: boolean } = {}) {
+function renderPanel({
+  active = true,
+  mode = "all",
+  layout = "split",
+}: {
+  active?: boolean;
+  mode?: "all" | "worktree" | "staged";
+  layout?: "split" | "compact" | "narrow" | "mobile";
+} = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <GitChangesPanel projectId={projectId} active={active} />
+      <GitChangesPanel projectId={projectId} active={active} mode={mode} layout={layout} />
     </QueryClientProvider>,
   );
 }
@@ -225,7 +233,7 @@ it("shows unavailable Git as a muted empty state without repository actions", as
   );
   renderPanel();
   const empty = await screen.findByText("Git 暂不可用");
-  expect(empty).toHaveClass("text-ink-3");
+  expect(empty).toHaveClass("res321-git-empty");
   expect(empty).not.toHaveClass("text-danger");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "推送" })).not.toBeInTheDocument();
@@ -350,4 +358,108 @@ it("does not read Git while the segment is not active", async () => {
   renderPanel({ active: false });
   expect(screen.getByText("读取 Git 状态…")).toBeVisible();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("shows mobile empty states for worktree and staged views", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/status"))
+        return new Response(
+          JSON.stringify({
+            ...statusView(false),
+            unstaged: [],
+            untracked: [],
+          }),
+          { status: 200 },
+        );
+      if (url.includes("/git/branches")) return new Response(JSON.stringify({ items: [] }));
+      return new Response(JSON.stringify({}), { status: 404 });
+    }),
+  );
+  const worktree = renderPanel({ mode: "worktree", layout: "mobile" });
+  expect(await screen.findByText("工作区没有未暂存更改")).toBeVisible();
+  expect(screen.getByText("新的修改会出现在这里。")).toBeVisible();
+  worktree.unmount();
+  const staged = renderPanel({ mode: "staged", layout: "mobile" });
+  expect(await screen.findByText("暂存区为空")).toBeVisible();
+  expect(screen.getByText("先在「更改」中暂存要提交的文件。")).toBeVisible();
+  expect(screen.getByLabelText("提交信息")).toBeVisible();
+  expect(staged.container.querySelector(".res321-git-commit")).not.toBeNull();
+});
+
+it("shows the repository boundary without reading Git when no project is selected", () => {
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({}), { status: 404 }));
+  vi.stubGlobal("fetch", fetchMock);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <GitChangesPanel projectId={null} active />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByText("暂无 Git 仓库")).toBeVisible();
+  expect(screen.queryByLabelText("提交信息")).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("splits worktree and staged views and keeps the commit composer out of the change list", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/status"))
+        return new Response(JSON.stringify(statusView(true)), { status: 200 });
+      if (url.includes("/git/branches"))
+        return new Response(
+          JSON.stringify({ items: [{ name: "main", current: true, head: "a".repeat(40) }] }),
+          { status: 200 },
+        );
+      return new Response(JSON.stringify({}), { status: 404 });
+    }),
+  );
+
+  const worktree = renderPanel({ mode: "worktree" });
+  expect(await screen.findByText("new.txt")).toBeVisible();
+  expect(screen.queryByText("a.txt")).toBeNull();
+  expect(worktree.container.querySelector(".res321-git-commit")).toBeNull();
+  worktree.unmount();
+
+  const staged = renderPanel({ mode: "staged" });
+  expect(await screen.findByText("a.txt")).toBeVisible();
+  expect(screen.queryByText("new.txt")).toBeNull();
+  const commit = staged.container.querySelector(".res321-git-commit");
+  const scroll = staged.container.querySelector(".res321-git-scroll");
+  expect(commit).not.toBeNull();
+  expect(scroll).not.toBeNull();
+  if (commit && scroll) {
+    expect(scroll.compareDocumentPosition(commit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+});
+
+it("uses flat mobile rows with visible stage and discard actions and selected state", async () => {
+  useWindowStore.setState({ windows: [], focusedId: null, lastFilters: {} });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/status"))
+        return new Response(JSON.stringify(statusView(false)), { status: 200 });
+      if (url.includes("/git/branches"))
+        return new Response(
+          JSON.stringify({ items: [{ name: "main", current: true, head: "a".repeat(40) }] }),
+          { status: 200 },
+        );
+      return new Response(JSON.stringify({}), { status: 404 });
+    }),
+  );
+  const view = renderPanel({
+    mode: "worktree",
+    layout: "mobile",
+  });
+  const row = await screen.findByRole("button", { name: "查看差异 a.txt" });
+  expect(row.closest(".res321-git-mobile-row")).not.toBeNull();
+  const stage = view.container.querySelector<HTMLButtonElement>(".res321-git-mobile-row");
+  expect(stage?.querySelector(".res321-git-mobile-op")).not.toBeNull();
+  expect(screen.getByRole("button", { name: "暂存 a.txt" })).toHaveTextContent("暂存");
+  expect(screen.getByRole("button", { name: "放弃更改 new.txt" })).toBeVisible();
+  expect(view.container.querySelector(".res321-git-toolbar")).toBeNull();
+  expect(screen.queryByLabelText("提交信息")).toBeNull();
 });

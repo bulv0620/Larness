@@ -6,7 +6,7 @@
 
 ## 当前进行中
 
-- **160 Web 重构阶段 7（active）**：已完成[双端视觉审计](specs/160-web-visual-alignment/acceptance.md)，[规格](specs/160-web-visual-alignment/spec.md)与[任务](specs/160-web-visual-alignment/tasks.md)及 P1–P4 已确认。分支 `task/160-web-visual-alignment`；**VA-4 桌面协作分栏与文件编辑与 VA-2 项目、模型与策略选择器已于 2026-12-23 完成并分别独立提交**（VA-4 见[验收记录](specs/160-web-visual-alignment/acceptance.md#va-4-桌面协作分栏与文件编辑2026-12-23)；VA-2 桌面 224/368 锚点避让与选中行、手机共用全宽 BottomSheet、模型二级返回与策略确认焦点回收，实测与偏差见[验收记录](specs/160-web-visual-alignment/acceptance.md#va-2-项目模型与策略选择器2026-12-23)）。**VA-5 手机文件导航、编辑和传输已于 2026-12-23 完成并独立提交**（路径面包屑、已打开文件条与 52px 行，移动编辑器合并头部、脏稿保存/失败重试与关闭确认，传输队列与已打开视图名称，见[验收记录](specs/160-web-visual-alignment/acceptance.md#va-5-手机文件导航编辑和传输2026-12-23)）。下一项 VA-6 就绪。159 保持 review，WCL-6 与 VA-12 最后联合验收收口。
+- **160 Web 重构阶段 7（active）**：已完成[双端视觉审计](specs/160-web-visual-alignment/acceptance.md)，[规格](specs/160-web-visual-alignment/spec.md)与[任务](specs/160-web-visual-alignment/tasks.md)及 P1–P4 已确认。分支 `task/160-web-visual-alignment`；**VA-4 桌面协作分栏与文件编辑与 VA-2 项目、模型与策略选择器已于 2026-12-23 完成并分别独立提交**（VA-4 见[验收记录](specs/160-web-visual-alignment/acceptance.md#va-4-桌面协作分栏与文件编辑2026-12-23)；VA-2 桌面 224/368 锚点避让与选中行、手机共用全宽 BottomSheet、模型二级返回与策略确认焦点回收，实测与偏差见[验收记录](specs/160-web-visual-alignment/acceptance.md#va-2-项目模型与策略选择器2026-12-23)）。**VA-5 手机文件导航、编辑和传输已于 2026-12-23 完成并独立提交**（路径面包屑、已打开文件条与 52px 行，移动编辑器合并头部、脏稿保存/失败重试与关闭确认，传输队列与已打开视图名称，见[验收记录](specs/160-web-visual-alignment/acceptance.md#va-5-手机文件导航编辑和传输2026-12-23)）。**VA-6 Git 变更与差异已于 2026-12-23 完成并独立提交**（更改/暂存区/历史三段、桌面头部合并分支统计与分段、移动分支统计置顶与平铺文件行、暂存区提交区下置、Diff 头部合并/移动紧凑返回与摘要、真实增删统计与深色可读、返回恢复选中与滚动，见[验收记录](specs/160-web-visual-alignment/acceptance.md#va-6-git-变更与差异2026-12-23)）。下一项 VA-8 就绪。159 保持 review，WCL-6 与 VA-12 最后联合验收收口。
 
 - **159 Web 重构阶段 6：兼容清理与整体验收（review 待人类最终确认）**：分支 `task/159-web-ui-closure`，实施基线 `ac7c2dd0`（实现提交 `1e3e5316`～`4b2bd099`）。WCL-1 修复导航/window 坏值迁移；WCL-2 清理无消费者旧组件/窗口动作；WCL-3 清理无引用样式/旧 token 并保留共享控件 legacy 默认；WCL-4 移除 Web 7 项无用直接依赖（含 `react-rnd`）；WCL-5 新增真实服务跨模块未保存内容连续性 E2E；WCL-6 完成 A1–A8、`pnpm check`、`pnpm build`、Mock 27/27、Auth 77/77、Prod 77/77、3 张代表截图、秘密扫描与 Git 反向应用只读预检。保持 `review`，未推送/合并/发布/改版本/打 Tag。详见 [验收记录](specs/159-web-ui-closure/acceptance.md)。
 
@@ -26,6 +26,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-23 | 160 VA-6 Git 变更与差异 | 完成并独立提交；更改/暂存区/历史三段、桌面头部合并分支统计与分段、移动分支统计置顶与平铺文件行、暂存区提交区下置、Diff 头部合并/移动紧凑返回与摘要、真实增删统计与深色可读、返回恢复选中与滚动；单测 1060/Mock E2E 31/31/目标 Auth 5 项/partial 视觉通过与 `pnpm check` | [160](specs/160-web-visual-alignment/acceptance.md#va-6-git-变更与差异2026-12-23) |
 | 2026-12-23 | 160 VA-5 手机文件导航、编辑和传输 | 完成并独立提交；路径面包屑与已打开文件条分层、工具收拢到快速打开/传输/更多、52px 行、编辑器头部合并与长路径换行、脏稿保存失败重试与关闭请求、传输子页与视图弹层；单测 1048/Mock E2E 31/31/目标 Auth 5 项/partial 视觉通过与 `pnpm check` | [160](specs/160-web-visual-alignment/acceptance.md#va-5-手机文件导航编辑和传输2026-12-23) |
 | 2026-12-23 | 160 VA-2 项目、模型与策略选择器 | 完成并独立提交；桌面锚点避让/224/368 宽/选中行、手机全宽 BottomSheet 26px 顶角/安全区、模型二级返回与策略确认焦点回收；单测 1037/Mock E2E 31/31/目标 Auth 14 项通过 | [160](specs/160-web-visual-alignment/acceptance.md#va-2-项目模型与策略选择器2026-12-23) |
 | 2026-12-23 | 160 VA-4 桌面协作分栏与文件编辑 | 完成并独立提交；P1 440px/手动宽度优先/双击复位、头部文件 Tab 与操作合并、236px 文件树、代码 y74/13px/21px、浅深表面一致；单测/目标 E2E/partial 视觉通过 | [160](specs/160-web-visual-alignment/acceptance.md#va-4-桌面协作分栏与文件编辑2026-12-23) |
@@ -35,7 +36,6 @@
 | 2026-12-22 | 156 CONV-7 阶段 3 对话工作区收口 | 五轮纠偏完成，独立复验通过，人类负责人确认收口 | [最终验收](specs/156-web-conversation-workspace/acceptance.md#14-最终验收) |
 | 2026-12-21 | REPO-1 验收产物治理 | 154/155 精简历史已核验，保留 106 张回归基线，产物检查接入整仓门禁 | [规范](specs/README.md#验收产物) |
 | 2026-12-21 | 155 NAV-10 阶段 2 正式收口 | 人类负责人确认验收通过，浏览器历史未保存保护已修复 | [155](specs/155-web-navigation-settings/acceptance.md) |
-| 2026-12-21 | 155 NAV-9 旧入口接管、清理与生命周期回归 | 清理占位/残留；更新 conversation 主题路径；新增 4 项真实 settings-navigation E2E；修 overlay popstate 竞态；三套 E2E 28/34/34、check 798 项、build 通过；未迁移 58 状态遮罩外 0 差异 | [155](specs/155-web-navigation-settings/tasks.md) |
 
 > 更早的收口记录见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志。
 

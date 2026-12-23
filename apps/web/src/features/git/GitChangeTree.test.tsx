@@ -85,6 +85,35 @@ it("compacts directory chains while preserving exact paths and diff targets", ()
   fireEvent.click(screen.getByRole("button", { name: "暂存 apps/web/src/deleted.ts" }));
   expect(onStage).toHaveBeenCalledExactlyOnceWith("apps/web/src/deleted.ts");
 });
+it("marks the selected diff target row for return and reload continuity", () => {
+  const view = render(
+    <GitChangeTree
+      changes={[
+        { path: "a.txt", status: "modified", staged: false },
+        { path: "dir/b.txt", status: "modified", staged: true },
+      ]}
+      selected={{ path: "dir/b.txt", staged: true }}
+      disabled={false}
+      onOpen={vi.fn()}
+      onStage={vi.fn()}
+      onUnstage={vi.fn()}
+      onStageFolder={vi.fn()}
+      onUnstageFolder={vi.fn()}
+      onDiscard={vi.fn()}
+    />,
+  );
+  const row = view.container.querySelector(".res321-git-tree-row.is-selected");
+  expect(row).not.toBeNull();
+  expect(row).toHaveTextContent("b.txt");
+  expect(screen.getByRole("button", { name: "查看差异 dir/b.txt（已暂存）" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  expect(screen.getByRole("button", { name: "查看差异 a.txt" })).not.toHaveAttribute(
+    "aria-current",
+  );
+});
+
 it("keeps conflict rows read-only and offers staged actions and exposes full rename paths", () => {
   render(
     <GitChangeTree

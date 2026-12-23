@@ -281,3 +281,56 @@
 - `pnpm build`：通过（仅既有 >500 kB chunk 提示）；`node scripts/visual-stage4.mjs --only 390x844`：18 状态 `partial-pass`，0 失败/0 对比度失败/0 秘密命中。
 - `pnpm check`（2026-12-23）：退出码 0（`check:artifacts`、artifacts 单测、Biome 1111 文件 0 error、全量 typecheck、Web 152 文件 / 1048 项、Agent 8 文件 / 80 通过 + 1 跳过、Server 229 文件通过 + 5 跳过 / 1384 通过 / 15 跳过）。
 - 暂存后复核 `pnpm check:artifacts` 与 `git diff --cached`（见交付记录）。
+
+### VA-6 Git 变更与差异（2026-12-23）
+
+状态：`done`（阶段 7 保持 `active`，VA-8 尚未开始；159 保持 `review`，不随本项收口）。分支 `task/160-web-visual-alignment`，实施基线 `fd80371a`；VA-6 代码、测试与文档为独立提交（提交 SHA 见分支历史）。对照证据 D04、M07–M08，验收场景 A7、A8。
+
+**实现摘要**
+
+- 分段与头部：主 Tab 内改为「更改 / 暂存区 / 历史」三段挂载（仅活动分段且列表可见时读取/轮询；移动 Diff 页隐藏列表时暂停）。桌面把分段、分支 pill、变更文件数/统计、拉取/推送/刷新与分支管理合并进 54px 工作区头部（`GitHeaderSlotContext` portal）；移动端在分段上方显示分支与统计（真实状态显示变更文件数，Mock 夹具显示增删统计；真实状态接口不提供行级增删统计，不补造）。分支管理/推拉/刷新在移动端收进分支按钮弹层，保留真实操作。
+- 变更列表优先：桌面「更改」与「暂存区」分开展示，提交输入框与校验只在「暂存区」列表下方（底部停靠，不再压过变更列表）；移动端更改/暂存区使用平铺文件行（状态字母、文件名、目录、可选统计、暂存/取消与放弃 44px 操作，行高 57px），空态使用居中图标/标题/说明；桌面保留目录树与目录批量暂存/取消（GX-2/GX-3），选中行按当前 Diff 目标高亮（`aria-current`），返回列表恢复滚动位置与选中项。
+- Diff：桌面 Diff 头部合并窗口 Tab、路径/文件名、增删统计、工作区/暂存/提交标签与打开工作区文件；移动端隐藏外层分段与窗口 Tab，改为紧凑返回（更改/暂存区/历史）+「文件差异」标题 + 文件摘要（文件名、目录、增删统计），打开工作区文件收进右侧 44px 图标按钮。新增统一 Diff 解析：隐藏 `diff --git`/`index`/`---`/`+++` 等文件头，按 hunk/上下文/增删行显示行号与符号，统计真实增删行数；移除底部图例栏。深色使用语义 token（hunk 背景 `--ds-bg-secondary`/`--ds-bg-page`，增删背景 `--ds-success-soft`/`--ds-danger-soft` 混合，文字 `--ds-text-primary`，符号 success/danger），阶段 4 partial 对比度 0 失败。
+- 仓库边界：非仓库/无项目不显示 Git 主 Tab、不读取状态；面板无项目显示「暂无 Git 仓库」；无状态/错误沿用「Git 暂不可用」灰色占位，不显示写操作。
+- 未改服务端、REST/WS/IPC、数据库、权限/审批/项目锁、预览隔离、依赖或冻结原型；仅更新资源展示契约与测试。
+
+**同状态修前 / 修后实测（Chromium 1440×900 / 390×844，DPR 1，减少动态效果；单位 CSS px）**
+
+原型测量 `.artifacts/reports/160/va6-proto-measure.json`；修后测量 `.artifacts/reports/160/va6-after-measure.json`（Mock 夹具，含增删统计）与阶段 4 partial 真实 Server 几何/对比度报告；修前采用审计 `rail4-git-diff-1440x900-light.png`、`4-mobile-git-changes-390x844-light.png`、`4-mobile-git-diff-390x844-dark.png` 与旧实现类名。修后截图与原型并排主要参考 `.artifacts/visual/160/va6-after/` 与 `.artifacts/visual/157-partial/screens/`（均本地不提交）。
+
+| 关键尺寸 / 状态 | 原型 | 修前（审计 / 代码） | 修后实测 |
+|---|---:|---:|---:|
+| D04 分支 pill / 头部上下文 | 157.63×24 @ (804.86,24.5) | 分支栏在列表底部，头部无上下文 | **157.63×24 @ (875.86,24.5)**（5 个主 Tab 比原型多「服务」，右移约 71px；统计 `+149 −12` 为 Mock 夹具） |
+| D04 列表 / Diff 分栏 | 列表 264，Diff x769 宽 661，头部 y64 高 40 | 列表 264，Diff 头部前叠分段 46 + 标签 42 + 路径行 | **列表 264，Diff x769 宽 661，头部 y64 高 40**（分段移入 54px 头部；列表从 y64 开始，首目录行 y72、文件行 y124 因保留目录树） |
+| D04 Diff 头部路径 / 统计 | 路径 12/18，文件名 550，统计 11.5/17 | 路径与统计被标签/工具行挤压 | **路径 12/18、文件名 550、统计 11.5/17，增删统计按真实 Diff 计算；选中行 `--ds-bg-selected`** |
+| D04 Diff 行 / 行号 / 符号 | 12.5/20，行号 38，符号 18 | 12/19 原始 diff 文本，无行号/hunk | **12.5/20，行号 38，符号 18；hunk/增删行样式，隐藏 `diff --git` 等文件头** |
+| M07 顶栏 / 分支 / 分段 / 列表起点 | 52；分支头 y54 h52；分段 y114 h50；列表 y170 | 52；分段 y64；提交框 y? 先于列表；分支栏在底部 | **52；分支头 y54 h50；分段 y112 h50；列表 y168（与原型差 2px）** |
+| M07 分支 / 统计 | 分支 h44；统计右缘 374 | 分支在底部工具栏 | **分支 h44；统计右缘 374（真实状态显示 `N 个文件`，Mock 显示 `+149 −12`）** |
+| M07 行 / 文字 / 操作 | 行 57，名称 13/19 550，目录 11/16，暂存 44×44 | 树行 44，三图标操作，无目录副标 | **行 57，名称 13/19 550，目录 11/16，暂存/取消 44×44；另保留 44×44 放弃图标（操作列多 50px）** |
+| M07 提交区 | 暂存区列表下方，提交按钮 44 | 提交框位于列表上方，压过变更列表 | **仅暂存区列表下方停靠，输入 16/24、按钮 44×44、校验禁用/启用与真实提交通过** |
+| M08 子页头 / 返回 / 标题 | 子页头 y54 h46，返回 54×44，标题 x76 16/22 600 | 外层分段 + 标签 + 路径三层 | **子页头 y54 h46，返回 54×44，标题 x76 16/22 600；无外层分段/窗口 Tab** |
+| M08 文件摘要 / 行 | 摘要 y103 h38.25，名称 13.5/19 600，目录 11/17，统计 11.5/17；行 12/20，网格 34/16/1fr | 路径行 + 标签 + 打开按钮，原始 diff | **摘要 y101 h38，名称 13.5/19 600，目录 11/17，统计 11.5/17；行 12/20，网格 34/16/1fr，hunk 26 高** |
+| 深色 Diff 可读性 | 语义 token 同结构 | 深色原始文本 + 外层标签 | **阶段 4 partial 8 状态 71 项对比度检查 0 失败；`--ds-bg-page` 内容面、`--ds-bg-secondary` hunk、增删软底与主文字** |
+| 触控 / 溢出 | ≥44，无页面横溢 | 部分操作 44，树行 44 | **全部目标 ≥44（管理分支 55.2×44、返回更改 54×44、打开工作区文件 44×44、行 258×56、暂存/放弃 44×44）；390 宽 `scrollWidth=390`** |
+
+修后证据：`node scripts/visual-stage4.mjs --skip-build --only git` 输出 `.artifacts/visual/157-partial/`（8 状态 `partial-pass`，`failed=0`、`contrastFailures=0`、`secretHits=0`）；本地采集 `.artifacts/visual/160/va6-after/va6-d04-diff-{light,dark}.png`、`va6-d04-changes-{light,dark}.png`、`va6-m07-changes-{light,dark}.png`、`va6-m08-diff-{light,dark}.png`、`va6-m07-staged-real.png`、`va6-m07-staged-real-filled.png`；明细 `.artifacts/reports/160/va6-after-measure.json`、`va6-proto-measure.json`、`va6-capture.mjs`、`va6-capture.log`（均本地不提交）。
+
+**保留偏差与依据**
+
+- 真实状态接口 `GitStatusView` 不提供逐文件/总计增删行数；真实列表与分支头部显示真实变更文件数/分段计数，Diff 头部按真实 diff 计算增删行数；Mock 夹具保留 +/− 统计用于原型对照，不补造真实指标。
+- 桌面保留目录树与目录批量暂存/取消（GX-2/GX-3）以及 5 个主 Tab（含服务），因此 D04 列表首行是目录行、文件行 y124，头部上下文 x 比原型右移约 71px；分段在头部右侧保留（原型桌面无分段），用于真实更改/暂存区/历史切换。
+- 桌面 Diff 头部保留窗口 Tab（多 Diff 身份切换/关闭）与「工作区/已暂存/@ hash」标签、打开工作区文件按钮；原型单文件静态样本无这些正式能力。
+- 移动端行保留 44px「放弃更改」图标按钮（原型仅暂存/取消），因此操作列多 50px，文件名/目录可用宽度相应缩小；暂存区提交区停靠在列表下方，保留真实提交信息输入与校验（原型仅演示按钮）。
+- 移动端分支管理/推拉/刷新收进分支按钮弹层，保持真实操作可达；历史分段不预取/补造提交总数。
+- 原型与真机未跑项沿用审计边界：未验证真实移动设备、软键盘、读屏、Windows/Ubuntu 与其他浏览器。
+
+**验证**
+
+- 先红后绿：新增/更新 `diff.test.ts`、`DiffView.test.tsx`、`GitChangeTree.test.tsx`、`gitChangesPanel.test.tsx`、`ResourceGitPanel.test.tsx`、`resourceGit.integration.test.tsx`、`e2e-auth/git.spec.ts`；实现前目标单测初跑 13 失败 / 23 通过（解析器缺失、Diff 行号/统计、选中行、三段/移动头部、暂存区提交、移动返回/滚动、仓库边界）。
+- `pnpm --filter @larness/web test`：153 文件 / 1060 项通过；`pnpm --filter @larness/web typecheck` 通过；`pnpm exec biome check`（改动文件）通过。
+- `pnpm test:e2e --workers=1`（Mock）：31/31 通过。
+- `LARNESS_E2E_PORT=3792 LARNESS_E2E_PREVIEW_PORT=3793 pnpm exec playwright test -c playwright.auth.config.ts e2e-auth/git.spec.ts`：3/3 通过（桌面真实 Git 批量暂存/提交/分支/推拉、历史修订 Diff、新增 VA-6 手机分支统计顺序/暂存区提交校验/差异返回选中与滚动恢复）。
+- `LARNESS_E2E_PORT=3792 LARNESS_E2E_PREVIEW_PORT=3793 pnpm exec playwright test -c playwright.auth.config.ts e2e-auth/phase4-resources.spec.ts -g "phase 4 desktop workspace persists|phase 4 mobile workspace round-trips"`：2/2 通过。
+- `pnpm build`：通过（仅既有 >500 kB chunk 提示）；`node scripts/visual-stage4.mjs --skip-build --only git`：8 状态 `partial-pass`，0 失败/0 对比度失败/0 秘密命中（71 项对比度检查）。
+- `pnpm check`（2026-12-23）：退出码 0（`check:artifacts`、artifacts 单测、Biome 1118 文件 0 error、全量 typecheck、Web 153 文件 / 1060 项、Agent 8 文件 / 80 通过 + 1 跳过、Server 229 文件通过 + 5 跳过 / 1384 通过 / 15 跳过）。
+- 暂存后复核 `pnpm check:artifacts` 与 `git diff --cached`（见交付记录）。

@@ -1279,7 +1279,10 @@ async function prepareState(page, state, fixture, context) {
     case "git-diff":
     case "mobile-git-diff":
       await page.locator(".res321-git-diff-pane").waitFor({ state: "visible", timeout: 20_000 });
-      await page.locator(".res321-git-diff-pane").getByText("+three").waitFor({ timeout: 15_000 });
+      await page
+        .locator(".res321-git-diff-pane .res321-diff-line.is-add")
+        .filter({ hasText: "three" })
+        .waitFor({ timeout: 15_000 });
       if (state.kind === "git-diff") {
         await aside
           .locator(".res321-git-changes .res321-git-tree-row")

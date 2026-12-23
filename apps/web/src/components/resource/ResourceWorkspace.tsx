@@ -12,6 +12,8 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { WindowTabs } from "@/components/windows/WindowTabs";
 import { useFileDraftStore } from "@/features/files/drafts";
+import { GitBranchToolbar } from "@/features/git/GitBranchToolbar";
+import { GitHeaderSlotContext } from "@/features/git/gitHeaderSlot";
 import { useGitPresence } from "@/features/git/useGitPresence";
 import { FileHeaderSlotContext } from "@/features/windows/fileHeaderSlot";
 import { USE_MOCKS } from "@/lib/env";
@@ -79,6 +81,7 @@ export function ResourceWorkspace({
   const transfersOpen = useResourceWorkspaceStore((state) => state.transfersOpen);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [fileHeaderSlot, setFileHeaderSlot] = useState<HTMLElement | null>(null);
+  const [gitHeaderSlot, setGitHeaderSlot] = useState<HTMLElement | null>(null);
   const repositoryRef = useRef(repository);
   const layoutRef = useRef(layout);
   repositoryRef.current = repository;
@@ -293,6 +296,16 @@ export function ResourceWorkspace({
               variant="desktop"
             />
             {fileContext}
+            {resolvedTab === "git" ? (
+              <div className="res321-head-context res321-git-context">
+                <GitBranchToolbar
+                  projectId={projectId}
+                  active={visible && resolvedTab === "git"}
+                  layout="header"
+                />
+                <div ref={setGitHeaderSlot} className="res321-git-segment-slot" />
+              </div>
+            ) : null}
             <div className="res321-head-actions">
               {layout === "narrow" || layout === "compact" ? (
                 <button
@@ -334,62 +347,64 @@ export function ResourceWorkspace({
             </div>
           </header>
           <FileHeaderSlotContext.Provider value={fileHeaderSlot}>
-            <div className="res321-body">
-              <ResourcePanel
-                tab="files"
-                active={visible && resolvedTab === "files"}
-                hidden={resolvedTab !== "files"}
-              >
-                <ResourceFilesPanel
-                  layout={layout}
-                  onQuickOpen={onQuickOpen}
-                  treeVisible={treeVisible}
-                  visible={visible && resolvedTab === "files"}
-                />
-              </ResourcePanel>
-              <ResourcePanel
-                tab="git"
-                active={visible && resolvedTab === "git"}
-                hidden={resolvedTab !== "git"}
-              >
-                <ResourceGitPanel
-                  layout={layout}
+            <GitHeaderSlotContext.Provider value={gitHeaderSlot}>
+              <div className="res321-body">
+                <ResourcePanel
+                  tab="files"
+                  active={visible && resolvedTab === "files"}
+                  hidden={resolvedTab !== "files"}
+                >
+                  <ResourceFilesPanel
+                    layout={layout}
+                    onQuickOpen={onQuickOpen}
+                    treeVisible={treeVisible}
+                    visible={visible && resolvedTab === "files"}
+                  />
+                </ResourcePanel>
+                <ResourcePanel
+                  tab="git"
                   active={visible && resolvedTab === "git"}
-                  visible={visible && resolvedTab === "git"}
-                />
-              </ResourcePanel>
-              <ResourcePanel
-                tab="terminal"
-                active={visible && resolvedTab === "terminal"}
-                hidden={resolvedTab !== "terminal"}
-              >
-                <ResourceTerminalPanel
-                  layout={layout}
-                  visible={visible && resolvedTab === "terminal"}
-                />
-              </ResourcePanel>
-              <ResourcePanel
-                tab="preview"
-                active={visible && resolvedTab === "preview"}
-                hidden={resolvedTab !== "preview"}
-              >
-                <ResourcePreviewPanel
-                  layout={layout}
+                  hidden={resolvedTab !== "git"}
+                >
+                  <ResourceGitPanel
+                    layout={layout}
+                    active={visible && resolvedTab === "git"}
+                    visible={visible && resolvedTab === "git"}
+                  />
+                </ResourcePanel>
+                <ResourcePanel
+                  tab="terminal"
+                  active={visible && resolvedTab === "terminal"}
+                  hidden={resolvedTab !== "terminal"}
+                >
+                  <ResourceTerminalPanel
+                    layout={layout}
+                    visible={visible && resolvedTab === "terminal"}
+                  />
+                </ResourcePanel>
+                <ResourcePanel
+                  tab="preview"
                   active={visible && resolvedTab === "preview"}
-                  visible={visible && resolvedTab === "preview"}
-                />
-              </ResourcePanel>
-              <ResourcePanel
-                tab="services"
-                active={visible && resolvedTab === "services"}
-                hidden={resolvedTab !== "services"}
-              >
-                <ResourceServicesPanel
-                  layout={layout}
+                  hidden={resolvedTab !== "preview"}
+                >
+                  <ResourcePreviewPanel
+                    layout={layout}
+                    active={visible && resolvedTab === "preview"}
+                    visible={visible && resolvedTab === "preview"}
+                  />
+                </ResourcePanel>
+                <ResourcePanel
+                  tab="services"
                   active={visible && resolvedTab === "services"}
-                />
-              </ResourcePanel>
-            </div>
+                  hidden={resolvedTab !== "services"}
+                >
+                  <ResourceServicesPanel
+                    layout={layout}
+                    active={visible && resolvedTab === "services"}
+                  />
+                </ResourcePanel>
+              </div>
+            </GitHeaderSlotContext.Provider>
           </FileHeaderSlotContext.Provider>
         </>
       ) : (

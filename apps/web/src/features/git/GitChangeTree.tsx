@@ -6,6 +6,14 @@ export interface GitTreeChange {
   status: string;
   staged: boolean;
   origPath?: string | null;
+  /** Only present for demo fixtures; the real status endpoint does not return line counts. */
+  additions?: number;
+  deletions?: number;
+}
+
+export interface GitSelectedChange {
+  path: string;
+  staged: boolean;
 }
 interface Node {
   folders: Map<string, Node>;
@@ -84,6 +92,7 @@ function FolderAction({
 export function GitChangeTree({
   changes,
   disabled,
+  selected,
   onOpen,
   onStage,
   onUnstage,
@@ -93,6 +102,7 @@ export function GitChangeTree({
 }: {
   changes: GitTreeChange[];
   disabled: boolean;
+  selected?: GitSelectedChange | null;
   onOpen: (change: GitTreeChange) => void;
   onStage: (path: string) => void;
   onUnstage: (path: string) => void;
@@ -167,68 +177,78 @@ export function GitChangeTree({
           })}
         {current.files
           .sort((a, b) => a.path.localeCompare(b.path))
-          .map((change) => (
-            <div
-              key={change.path}
-              style={{ paddingLeft: 8 + depth * 12 }}
-              className="res321-git-tree-row is-file group"
-            >
-              <button
-                type="button"
-                title={change.origPath ? `${change.origPath} → ${change.path}` : change.path}
-                aria-label={`查看差异 ${change.path}${change.staged ? "（已暂存）" : ""}`}
-                onClick={() => onOpen(change)}
-                className={`${rowLabelClass} res321-git-tree-label py-1`}
+          .map((change) => {
+            const isSelected =
+              selected !== undefined &&
+              selected !== null &&
+              selected.path === change.path &&
+              selected.staged === change.staged;
+            return (
+              <div
+                key={change.path}
+                style={{ paddingLeft: 8 + depth * 12 }}
+                className={`res321-git-tree-row is-file group${isSelected ? " is-selected" : ""}`}
               >
-                <FileCode2 size={13} className="col-start-2 text-ds-accent" />
-                <span className="truncate">{change.path.split("/").at(-1)}</span>
-              </button>
-              {!change.staged && change.status !== "conflicted" ? (
                 <button
                   type="button"
-                  disabled={disabled}
-                  aria-label={`暂存 ${change.path}`}
-                  title="暂存更改"
-                  onClick={() => onStage(change.path)}
-                  className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
+                  title={change.origPath ? `${change.origPath} → ${change.path}` : change.path}
+                  aria-label={`查看差异 ${change.path}${change.staged ? "（已暂存）" : ""}`}
+                  aria-current={isSelected ? "true" : undefined}
+                  onClick={() => onOpen(change)}
+                  className={`${rowLabelClass} res321-git-tree-label py-1`}
                 >
-                  <Plus size={13} />
+                  <FileCode2 size={13} className="col-start-2 text-ds-accent" />
+                  <span className="truncate">{change.path.split("/").at(-1)}</span>
                 </button>
-              ) : null}
-              {change.staged ? (
-                <button
-                  type="button"
-                  disabled={disabled}
-                  aria-label={`取消暂存 ${change.path}`}
-                  title="取消暂存（保留工作区修改）"
-                  onClick={() => onUnstage(change.path)}
-                  className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
+                {!change.staged && change.status !== "conflicted" ? (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label={`暂存 ${change.path}`}
+                    title="暂存更改"
+                    onClick={() => onStage(change.path)}
+                    className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
+                  >
+                    <Plus size={13} />
+                  </button>
+                ) : null}
+                {change.staged ? (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label={`取消暂存 ${change.path}`}
+                    title="取消暂存（保留工作区修改）"
+                    onClick={() => onUnstage(change.path)}
+                    className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
+                  >
+                    <Minus size={13} />
+                  </button>
+                ) : change.status !== "conflicted" ? (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label={`放弃更改 ${change.path}`}
+                    title={
+                      change.status === "untracked"
+                        ? "放弃更改（删除未跟踪文件）"
+                        : "放弃未暂存更改"
+                    }
+                    onClick={() => onDiscard(change)}
+                    className="res321-git-tree-action is-danger group-hover:opacity-100 group-focus-within:opacity-100"
+                  >
+                    <Undo2 size={13} />
+                  </button>
+                ) : null}
+                <span
+                  title={change.status}
+                  data-status={change.status}
+                  className={`res321-git-tree-status is-${change.status === "deleted" || change.status === "conflicted" ? "danger" : change.status === "untracked" || change.status === "added" ? "success" : "warning"}`}
                 >
-                  <Minus size={13} />
-                </button>
-              ) : change.status !== "conflicted" ? (
-                <button
-                  type="button"
-                  disabled={disabled}
-                  aria-label={`放弃更改 ${change.path}`}
-                  title={
-                    change.status === "untracked" ? "放弃更改（删除未跟踪文件）" : "放弃未暂存更改"
-                  }
-                  onClick={() => onDiscard(change)}
-                  className="res321-git-tree-action is-danger group-hover:opacity-100 group-focus-within:opacity-100"
-                >
-                  <Undo2 size={13} />
-                </button>
-              ) : null}
-              <span
-                title={change.status}
-                data-status={change.status}
-                className={`res321-git-tree-status is-${change.status === "deleted" || change.status === "conflicted" ? "danger" : change.status === "untracked" || change.status === "added" ? "success" : "warning"}`}
-              >
-                {letters[change.status] ?? change.status.slice(0, 1).toUpperCase()}
-              </span>
-            </div>
-          ))}
+                  {letters[change.status] ?? change.status.slice(0, 1).toUpperCase()}
+                </span>
+              </div>
+            );
+          })}
       </>
     );
   }

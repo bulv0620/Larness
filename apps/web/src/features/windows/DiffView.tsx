@@ -1,24 +1,55 @@
 import type { GitDiffView } from "@larness/shared";
 import { cn, ErrorMessage } from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Check, GitCompare, Loader2, Plus, Trash2 } from "lucide-react";
+import { FileCode2, Loader2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { createPortal } from "react-dom";
 import { openFile } from "@/features/files/actions";
 import { fileError } from "@/features/files/api";
 import { readGitCommitDiff, readGitDiff } from "@/features/git/api";
+import { type ParsedDiffRow, parseUnifiedDiff } from "@/features/git/diff";
 import { USE_MOCKS } from "@/lib/env";
 import type { WindowTab } from "@/lib/windowTypes";
 import { diffLines, gitChanges } from "@/mocks/fixtures";
 
-export function DiffView({ tab }: { tab: WindowTab }) {
-  if (!USE_MOCKS) return <RealDiffView tab={tab} />;
-  return <DemoDiffView tab={tab} />;
+export type DiffViewLayout = "desktop" | "mobile";
+
+export function DiffView({
+  tab,
+  layout = "desktop",
+  tabs,
+  actionSlot,
+}: {
+  tab: WindowTab;
+  layout?: DiffViewLayout;
+  tabs?: ReactNode;
+  actionSlot?: HTMLElement | null;
+}) {
+  if (!USE_MOCKS)
+    return <RealDiffView tab={tab} layout={layout} tabs={tabs} actionSlot={actionSlot} />;
+  return <DemoDiffView tab={tab} layout={layout} tabs={tabs} />;
 }
 
 /** Both diff endpoints share the fields the body renders. */
 type DiffData = { path: string; diff: string; binary: boolean; truncated: boolean };
 
-function RealDiffView({ tab }: { tab: WindowTab }) {
+function splitPath(path: string) {
+  const parts = path.split("/");
+  const name = parts.pop() ?? path;
+  return { name, dir: parts.join("/") };
+}
+
+function RealDiffView({
+  tab,
+  layout,
+  tabs,
+  actionSlot,
+}: {
+  tab: WindowTab;
+  layout: DiffViewLayout;
+  tabs?: ReactNode;
+  actionSlot?: HTMLElement | null;
+}) {
   const [error, setError] = useState<string | null>(null);
   const projectId = tab.projectId;
   const git = tab.git;
@@ -55,6 +86,23 @@ function RealDiffView({ tab }: { tab: WindowTab }) {
       />
     );
   const data: GitDiffView = query.data as GitDiffView;
+  const openButton = commit ? null : (
+    <button
+      type="button"
+      className="res321-diff-open-file"
+      aria-label="打开工作区文件"
+      title="打开工作区文件"
+      onClick={() => {
+        setError(null);
+        void openFile({ projectId }, data.path, "project").catch((failure: unknown) =>
+          setError(fileError(failure)),
+        );
+      }}
+    >
+      <FileCode2 size={14} aria-hidden="true" />
+      <span>打开工作区文件</span>
+    </button>
+  );
   return (
     <DiffBody
       data={data}
@@ -71,23 +119,12 @@ function RealDiffView({ tab }: { tab: WindowTab }) {
           ? "重命名但没有内容变化、仅权限变化或二进制内容不会显示在这里。"
           : "未跟踪文件、仅权限或行尾变化、以及只存在于另一侧的改动不会显示在这里；可切换“已暂存 / 工作区”，或直接打开工作区文件。"
       }
-    >
-      <ErrorMessage message={error} onDismiss={() => setError(null)} />
-      {commit ? null : (
-        <button
-          type="button"
-          className="res321-diff-open-file"
-          onClick={() => {
-            setError(null);
-            void openFile({ projectId }, data.path, "project").catch((failure: unknown) =>
-              setError(fileError(failure)),
-            );
-          }}
-        >
-          打开工作区文件
-        </button>
-      )}
-    </DiffBody>
+      layout={layout}
+      tabs={tabs}
+      action={openButton}
+      actionSlot={actionSlot}
+      notice={<ErrorMessage message={error} onDismiss={() => setError(null)} />}
+    />
   );
 }
 
@@ -96,25 +133,58 @@ function DiffBody({
   label,
   empty,
   hint,
-  children,
+  layout,
+  tabs,
+  action,
+  actionSlot,
+  notice,
 }: {
   data: DiffData;
   label: string;
   empty: string;
   hint: string;
-  children?: ReactNode;
+  layout: DiffViewLayout;
+  tabs?: ReactNode;
+  action?: ReactNode;
+  actionSlot?: HTMLElement | null;
+  notice?: ReactNode;
 }) {
-  const lines = data.binary ? [] : data.diff.split("\n");
+  const parsed = parseUnifiedDiff(data.diff);
+  const { name, dir } = splitPath(data.path);
+  const portalAction = layout === "mobile" && actionSlot ? createPortal(action, actionSlot) : null;
   return (
-    <div className="res321-diff-view">
+    <div className="res321-diff-view" data-layout={layout}>
       <div className="res321-diff-head">
-        <GitCompare size={14} className="text-ds-ink-3" aria-hidden="true" />
-        <span className="res321-diff-path" title={data.path}>
-          {data.path}
-        </span>
-        <span className="res321-diff-label">{label}</span>
-        {children}
+        {tabs ? <div className="res321-git-diff-tabs">{tabs}</div> : null}
+        <div className="res321-diff-summary">
+          <span className="res321-diff-path" title={data.path}>
+            {dir ? (
+              <>
+                <span className="res321-diff-dir">{dir}</span>
+                <span className="res321-diff-slash">/</span>
+              </>
+            ) : null}
+            <strong className="res321-diff-name">{name}</strong>
+          </span>
+          {data.binary ? (
+            <span className="res321-diff-label">二进制</span>
+          ) : (
+            <span
+              className="res321-diff-stats"
+              title={`新增 ${parsed.additions} 行，删除 ${parsed.deletions} 行`}
+            >
+              <span className="is-add">+{parsed.additions}</span>{" "}
+              <span className="is-del">−{parsed.deletions}</span>
+            </span>
+          )}
+          {label && !(layout === "mobile" && label === "工作区") ? (
+            <span className="res321-diff-label">{label}</span>
+          ) : null}
+        </div>
+        {action && !portalAction ? action : null}
       </div>
+      {portalAction}
+      {notice}
       {data.binary ? (
         <p className="res321-diff-note">二进制文件不显示文本 Diff；仍可按显式路径暂存 / 提交。</p>
       ) : data.truncated ? (
@@ -128,87 +198,109 @@ function DiffBody({
         </div>
       ) : (
         <div className="res321-diff-scroll">
-          {lines.map((line, index) => (
-            <div
-              key={`${index}_${line.slice(0, 16)}`}
-              className={cn(
-                "res321-diff-line",
-                line.startsWith("+") && !line.startsWith("+++") && "is-add",
-                line.startsWith("-") && !line.startsWith("---") && "is-del",
-              )}
-            >
-              <span className="res321-diff-sign" aria-hidden="true">
-                {line.startsWith("+") && !line.startsWith("+++")
-                  ? "+"
-                  : line.startsWith("-") && !line.startsWith("---")
-                    ? "-"
-                    : " "}
-              </span>
-              <span className="res321-diff-text">{line || " "}</span>
-            </div>
-          ))}
+          <div className="res321-diff-code">
+            {parsed.rows.map((row, index) => (
+              <DiffRow key={`${index}_${row.kind}_${row.text.slice(0, 16)}`} row={row} />
+            ))}
+          </div>
         </div>
       )}
-      <div className="res321-diff-foot">
-        <span className="flex items-center gap-1">
-          <Check size={11} className="text-success" />
-          只读 Diff
-        </span>
-        <span className="flex items-center gap-1">
-          <Plus size={11} className="text-success" />
-          新增
-        </span>
-        <span className="flex items-center gap-1">
-          <Trash2 size={11} className="text-danger" />
-          删除
-        </span>
-      </div>
     </div>
   );
 }
 
-function DemoDiffView({ tab }: { tab: WindowTab }) {
+function DiffRow({ row }: { row: ParsedDiffRow }) {
+  const lineNumber = row.kind === "add" ? row.newNumber : (row.oldNumber ?? row.newNumber);
+  return (
+    <div
+      className={cn(
+        "res321-diff-line",
+        row.kind === "add" && "is-add",
+        row.kind === "del" && "is-del",
+        row.kind === "hunk" && "is-hunk",
+        row.kind === "meta" && "is-meta",
+      )}
+      data-kind={row.kind}
+    >
+      <span className="res321-diff-line-number" aria-hidden="true">
+        {lineNumber ?? ""}
+      </span>
+      <span className="res321-diff-sign" aria-hidden="true">
+        {row.sign}
+      </span>
+      <span className="res321-diff-text">{row.text || " "}</span>
+    </div>
+  );
+}
+
+function DemoDiffView({
+  tab,
+  layout,
+  tabs,
+}: {
+  tab: WindowTab;
+  layout: DiffViewLayout;
+  tabs?: ReactNode;
+}) {
   const change = gitChanges.find((item) => item.path === tab.resourceId);
   const path = change?.path ?? tab.resourceId;
+  const { name, dir } = splitPath(path);
+  const rows = diffLines.map((line, index) => {
+    const prefix = line.text[0];
+    const kind = line.type === "add" ? "add" : line.type === "remove" ? "del" : "context";
+    const sign = kind === "add" ? "+" : kind === "del" ? "−" : "";
+    const text = prefix === "+" || prefix === "-" ? line.text.slice(1) : line.text;
+    return {
+      index,
+      kind,
+      sign,
+      text,
+    } as const;
+  });
+  const additions = change?.additions ?? rows.filter((row) => row.kind === "add").length;
+  const deletions = change?.deletions ?? rows.filter((row) => row.kind === "del").length;
   return (
-    <div className="res321-diff-view">
+    <div className="res321-diff-view" data-layout={layout}>
       <div className="res321-diff-head">
-        <GitCompare size={14} className="text-ds-ink-3" aria-hidden="true" />
-        <span className="res321-diff-path" title={path}>
-          {path}
-        </span>
-        <span className="font-mono text-[9.5px] text-success">+{change?.additions ?? 0}</span>
-        <span className="font-mono text-[9.5px] text-danger">-{change?.deletions ?? 0}</span>
-        <span className="ml-1 rounded-full border border-line bg-surface-2 px-1.5 py-[1px] text-[9px] text-ink-3">
-          working tree
-        </span>
+        {tabs ? <div className="res321-git-diff-tabs">{tabs}</div> : null}
+        <div className="res321-diff-summary">
+          <span className="res321-diff-path" title={path}>
+            {dir ? (
+              <>
+                <span className="res321-diff-dir">{dir}</span>
+                <span className="res321-diff-slash">/</span>
+              </>
+            ) : null}
+            <strong className="res321-diff-name">{name}</strong>
+          </span>
+          <span className="res321-diff-stats">
+            <span className="is-add">+{additions}</span>{" "}
+            <span className="is-del">−{deletions}</span>
+          </span>
+          {!(layout === "mobile") ? <span className="res321-diff-label">工作区</span> : null}
+        </div>
       </div>
       <div className="res321-diff-scroll">
-        {diffLines.map((line, index) => (
-          <div
-            key={`${line.type}_${index}`}
-            className={cn(
-              "res321-diff-line",
-              line.type === "add" && "is-add",
-              line.type === "remove" && "is-del",
-            )}
-          >
-            <span className="res321-diff-line-number">{index + 1}</span>
-            <span
+        <div className="res321-diff-code">
+          {rows.map((row) => (
+            <div
+              key={`${row.kind}_${row.index}`}
               className={cn(
-                "w-5 shrink-0 select-none text-center",
-                line.type === "add"
-                  ? "text-success"
-                  : line.type === "remove"
-                    ? "text-danger"
-                    : "text-transparent",
+                "res321-diff-line",
+                row.kind === "add" && "is-add",
+                row.kind === "del" && "is-del",
               )}
             >
-              {line.type === "add" ? "+" : line.type === "remove" ? "-" : " "}
-            </span>
-            <span className="res321-diff-text">{line.text || " "}</span>
-          </div>
-        ))}
+              <span className="res321-diff-line-number" aria-hidden="true">
+                {row.index + 1}
+              </span>
+              <span className="res321-diff-sign" aria-hidden="true">
+                {row.sign}
+              </span>
+              <span className="res321-diff-text">{row.text || " "}</span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

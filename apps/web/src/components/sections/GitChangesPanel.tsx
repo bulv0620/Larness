@@ -1,154 +1,138 @@
-import type { GitAction, GitRemoteActionRequest } from "@larness/shared";
-import { ConfirmDialog, ErrorMessage, FormSelect, Input, Textarea } from "@larness/ui";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { GitAction } from "@larness/shared";
+import { ConfirmDialog, ErrorMessage, Textarea } from "@larness/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { Check, CheckCircle2, Layers } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { ResourceWorkspaceLayout } from "@/components/resource/ResourceWorkspace";
+import { createGitAction, executeGitAction } from "@/features/git/api";
+import { splitGitChanges } from "@/features/git/changes";
+import { localError } from "@/features/git/errors";
+import { GitBranchToolbar } from "@/features/git/GitBranchToolbar";
 import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  GitBranch,
-  GitCommitHorizontal,
-  GitPullRequest,
-  LoaderCircle,
-  Plus,
-  RefreshCw,
-  X,
-} from "lucide-react";
-import { useRef, useState } from "react";
-import { StatusDot } from "@/components/common/StatusDot";
-import {
-  createGitAction,
-  executeGitAction,
-  readGitBranches,
-  runGitRemoteAction,
-} from "@/features/git/api";
-import { GitChangeTree, type GitTreeChange } from "@/features/git/GitChangeTree";
+  GitChangeTree,
+  type GitSelectedChange,
+  type GitTreeChange,
+} from "@/features/git/GitChangeTree";
+import { GitMobileChangeList } from "@/features/git/GitMobileChangeList";
 import { useGitStatus } from "@/features/git/useGitStatus";
-import { ApiError, operationError } from "@/lib/api";
-import { randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { useWindowStore } from "@/stores/windowStore";
 
-const statusTone = {
-  modified: "waiting",
-  added: "running",
-  deleted: "error",
-  renamed: "info",
-} as const;
+export type GitChangesMode = "all" | "worktree" | "staged";
 
 export function GitChangesPanel({
   projectId,
   active,
+  mode = "all",
+  layout = "split",
+  selected = null,
+  showBranchToolbar = true,
 }: {
   projectId: string | null;
   /** Only the visible resource segment reads Git. */
   active: boolean;
+  mode?: GitChangesMode;
+  layout?: ResourceWorkspaceLayout;
+  selected?: GitSelectedChange | null;
+  showBranchToolbar?: boolean;
 }) {
   if (!USE_MOCKS)
-    return <RealGitChangesPanel key={projectId ?? "none"} projectId={projectId} active={active} />;
-  return <DemoGitChangesPanel projectId={projectId} />;
+    return (
+      <RealGitChangesPanel
+        key={projectId ?? "none"}
+        projectId={projectId}
+        active={active}
+        mode={mode}
+        layout={layout}
+        selected={selected}
+        showBranchToolbar={showBranchToolbar}
+      />
+    );
+  return (
+    <DemoGitChangesPanel
+      projectId={projectId}
+      active={active}
+      mode={mode}
+      layout={layout}
+      selected={selected}
+    />
+  );
 }
 
 function diffId(projectId: string, path: string) {
   return `diff:${projectId}:${path}`;
 }
 
-function remoteError(failure: unknown) {
-  if (!(failure instanceof ApiError))
-    return "Git 操作结果暂无法确认，请核对本地和远端分支状态后再试。";
-  if (failure.code === "GIT_UNAVAILABLE") return "Git 暂不可用，请检查主机上的 Git 和当前仓库。";
-  if (failure.status >= 500) return "Git 操作结果暂无法确认，请核对本地和远端分支状态后再试。";
-  if (failure.code === "GIT_AUTH_REQUIRED")
-    return "远端认证失败，请检查运行 Larness 的主机上的 Git 凭据。";
-  if (failure.code === "GIT_CONFLICT") {
-    switch (failure.message) {
-      case "Git operation would overwrite local changes":
-        return "拉取会覆盖本地未提交的改动，请先提交、暂存或移除这些文件再拉取。";
-      case "Resolve conflicts before pulling":
-        return "还有未解决的冲突，请先处理冲突再拉取。";
-      case "Git operation cannot be applied without a merge":
-        return "本地与上游分支无法快进，请先在终端处理分叉。";
-      case "Git push requires integrating upstream changes":
-        return "上游分支有新提交，请先拉取并处理可能的分叉。";
-      case "Git command timed out":
-        return "Git 操作超时，请核对本地和远端分支状态后再试。";
-      default:
-        return "Git 操作未完成，请核对当前分支、上游和工作区状态后再试。";
-    }
-  }
-  return operationError(failure, "Git 操作失败，请核对状态后重试。");
+function EmptyMobileState({
+  kind,
+  icon: Icon,
+}: {
+  kind: "worktree" | "staged";
+  icon: typeof CheckCircle2;
+}) {
+  return (
+    <div className="res321-git-mobile-empty">
+      <Icon size={30} aria-hidden="true" />
+      <strong>{kind === "worktree" ? "工作区没有未暂存更改" : "暂存区为空"}</strong>
+      <span>
+        {kind === "worktree" ? "新的修改会出现在这里。" : "先在「更改」中暂存要提交的文件。"}
+      </span>
+    </div>
+  );
 }
 
-function localError(failure: unknown) {
-  if (!(failure instanceof ApiError)) return "Git 操作失败，请核对状态后重试。";
-  if (failure.code === "VERSION_CONFLICT") return "Git 状态已变化，请在列表刷新后重新选择。";
-  if (failure.code === "GIT_CONFLICT") {
-    // A local action carries its reason only in the message; name the two that
-    // a user can act on instead of the generic retry advice.
-    switch (failure.message) {
-      case "Project is locked by another writer":
-        return "项目正被其他写入者占用（Agent 运行或终端命令），请等它结束后重试。";
-      case "Repository changed before the Git action executed":
-        return "Git 状态在操作执行前发生了变化，请在列表刷新后重新选择。";
-      case "Git command timed out":
-        return "Git 操作超时，请核对工作区状态后重试。";
-      default:
-        return "Git 拒绝了这次操作，请核对工作区状态后重试。";
-    }
-  }
-  return operationError(failure, "Git 操作失败，请核对状态后重试。");
-}
-
-function RealGitChangesPanel({ projectId, active }: { projectId: string | null; active: boolean }) {
+function RealGitChangesPanel({
+  projectId,
+  active,
+  mode,
+  layout,
+  selected,
+  showBranchToolbar,
+}: {
+  projectId: string | null;
+  active: boolean;
+  mode: GitChangesMode;
+  layout: ResourceWorkspaceLayout;
+  selected: GitSelectedChange | null;
+  showBranchToolbar: boolean;
+}) {
   const [discardTarget, setDiscardTarget] = useState<GitTreeChange | null>(null);
   const open = useWindowStore((state) => state.open);
   const queryClient = useQueryClient();
-  const [branchOpen, setBranchOpen] = useState(false);
   const [message, setMessage] = useState("");
   const running = useRef(false);
-  const [pending, setPending] = useState<"local" | GitRemoteActionRequest["action"] | null>(null);
-  const busy = pending !== null;
+  const [pending, setPending] = useState(false);
+  const busy = pending;
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
-  const [branchName, setBranchName] = useState("");
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollTopRef = useRef(0);
   const status = useGitStatus(projectId, active);
-  const branches = useQuery({
-    queryKey: ["git", "branches", projectId],
-    queryFn: () => readGitBranches(projectId ?? ""),
-    enabled: projectId !== null && active,
-    retry: false,
-  });
+  const mobile = layout === "mobile";
+  useLayoutEffect(() => {
+    if (active && scrollRef.current) scrollRef.current.scrollTop = scrollTopRef.current;
+  }, [active]);
   const closeDiscard = () => {
     setDiscardTarget(null);
     setError("");
   };
 
-  if (projectId === null)
-    return <p className="px-2 py-3 text-[10.5px] text-ink-3">暂无 Git 仓库</p>;
-  if (status.isPending) return <p className="px-2 py-3 text-[10.5px] text-ink-3">读取 Git 状态…</p>;
-  if (status.isError && !status.data)
-    return <p className="px-2 py-3 text-[10.5px] text-ink-3">Git 暂不可用</p>;
+  if (projectId === null) return <p className="res321-git-empty">暂无 Git 仓库</p>;
+  if (status.isPending) return <p className="res321-git-empty">读取 Git 状态…</p>;
+  if (status.isError && !status.data) return <p className="res321-git-empty">Git 暂不可用</p>;
   const data = status.data;
   if (!data) return null;
-  const changes = [
-    ...data.staged.map((item) => ({ ...item, staged: true })),
-    ...data.unstaged.map((item) => ({ ...item, staged: false })),
-    ...data.untracked.map((path) => ({
-      path,
-      origPath: null,
-      status: "untracked",
-      staged: false,
-    })),
-    ...data.conflicts.map((item) => ({ ...item, staged: false })),
-  ];
+  const { staged, worktree } = splitGitChanges(data);
+  const totalChanges = staged.length + worktree.length;
 
   const refresh = async () => {
-    await Promise.all([status.refetch(), branches.refetch()]);
+    await status.refetch();
   };
-  const run = async (action: () => Promise<void>, kind: NonNullable<typeof pending> = "local") => {
+  const run = async (action: () => Promise<void>) => {
     if (running.current) return;
     running.current = true;
-    setPending(kind);
+    setPending(true);
     setError("");
     setAnnouncement("");
     try {
@@ -156,11 +140,11 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
       await queryClient.invalidateQueries({ queryKey: ["git", "history", projectId] });
       await refresh();
     } catch (failure) {
-      setError(kind === "local" ? localError(failure) : remoteError(failure));
+      setError(localError(failure));
       await refresh();
     } finally {
       running.current = false;
-      setPending(null);
+      setPending(false);
     }
   };
   const runL1 = (action: GitAction) =>
@@ -170,24 +154,8 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
       if (done.status !== "COMPLETED") throw new Error("Git 操作未完成，请重试核对。");
       if (action.action === "discard") setDiscardTarget(null);
       if (action.action === "commit") setMessage("");
-      if (action.action === "createBranch") setBranchName("");
     });
-  const runRemote = (action: GitRemoteActionRequest["action"]) =>
-    run(async () => {
-      const result = await runGitRemoteAction(projectId, {
-        action,
-        expectedSnapshot: data.snapshotVersion,
-        requestId: randomUuid(),
-      });
-      if (result.status !== "COMPLETED") throw new Error("Git remote action did not complete");
-      setAnnouncement(action === "pull" ? "拉取完成" : "推送完成");
-    }, action);
-  const staged = changes.filter((item) => item.staged);
-  const worktree = [
-    ...new Map(changes.filter((item) => !item.staged).map((item) => [item.path, item])).values(),
-  ];
   const disabled = busy || status.isError;
-  const remoteDisabled = disabled || !data.upstream || !data.head;
   const openDiff = (change: { path: string; staged: boolean }) =>
     open({
       kind: "git-diff",
@@ -201,207 +169,111 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
     if (!disabled && message.trim() && staged.length)
       void runL1({ action: "commit", message: message.trim() });
   };
-  const branchText = (
-    <span className="res321-git-branch-text">
-      <span className="res321-git-branch-name">{data.branch}</span>
-      <span className="res321-git-branch-upstream">{data.upstream ?? "未设置上游"}</span>
-    </span>
-  );
-  const branchButton = (
-    <button
-      type="button"
-      disabled={disabled}
-      aria-label="管理分支"
-      title={data.upstream ?? "未设置上游"}
-      onClick={() => setBranchOpen((value) => !value)}
-      aria-expanded={branchOpen}
-      className="res321-git-branch-btn"
-    >
-      {branchText}
-    </button>
-  );
-  const syncChip = (
-    <span className="res321-git-sync-chip" title="传入 / 传出提交">
-      ↓{data.behind} ↑{data.ahead}
-    </span>
-  );
-  const actions = (
-    <>
-      <button
-        type="button"
-        disabled={remoteDisabled}
-        aria-label="拉取（仅快进）"
-        aria-busy={pending === "pull"}
-        title={data.upstream ? `从 ${data.upstream} 拉取（仅快进）` : "当前分支未设置上游"}
-        onClick={() => void runRemote("pull")}
-        className="res321-git-tool-btn"
-      >
-        {pending === "pull" ? (
-          <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
-        ) : (
-          <ArrowDown size={13} />
-        )}
-      </button>
-      <button
-        type="button"
-        disabled={remoteDisabled}
-        aria-label="推送"
-        aria-busy={pending === "push"}
-        title={data.upstream ? `推送到 ${data.upstream}` : "当前分支未设置上游"}
-        onClick={() => void runRemote("push")}
-        className="res321-git-tool-btn"
-      >
-        {pending === "push" ? (
-          <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
-        ) : (
-          <ArrowUp size={13} />
-        )}
-      </button>
-      <button
-        type="button"
-        disabled={busy}
-        aria-label="刷新 Git"
-        aria-busy={pending === "local"}
-        title="刷新 Git"
-        onClick={() => void run(async () => {})}
-        className="res321-git-tool-btn"
-      >
-        <RefreshCw
-          size={12}
-          className={pending === "local" ? "animate-spin motion-reduce:animate-none" : ""}
-        />
-      </button>
-    </>
-  );
+
+  const treeActions = {
+    disabled,
+    selected,
+    onOpen: openDiff,
+    onStage: (path: string) => void runL1({ action: "add", paths: [path] }),
+    onUnstage: (path: string) => void runL1({ action: "unstage", paths: [path] }),
+    onStageFolder: (paths: string[]) =>
+      void runL1({ action: "stageFiles", paths, expectedSnapshot: data.snapshotVersion }),
+    onUnstageFolder: (paths: string[]) =>
+      void runL1({ action: "unstageFiles", paths, expectedSnapshot: data.snapshotVersion }),
+    onDiscard: (change: GitTreeChange) => {
+      setError("");
+      setDiscardTarget(change);
+    },
+  };
+
+  const renderRows = (rows: GitTreeChange[], view: "worktree" | "staged") => {
+    if (!rows.length) {
+      return mobile ? (
+        <EmptyMobileState kind={view} icon={view === "worktree" ? CheckCircle2 : Layers} />
+      ) : (
+        <p className="res321-git-empty">{view === "worktree" ? "工作区干净" : "暂存区为空"}</p>
+      );
+    }
+    return mobile ? (
+      <GitMobileChangeList changes={rows} {...treeActions} />
+    ) : (
+      <GitChangeTree changes={rows} {...treeActions} />
+    );
+  };
+
+  const groups: Array<{ title: string; rows: GitTreeChange[]; view: "worktree" | "staged" }> = [
+    { title: "更改", rows: worktree, view: "worktree" },
+    { title: "已暂存", rows: staged, view: "staged" },
+  ];
+
   return (
-    <div data-testid="git-panel" className="res321-git-changes">
-      <div className="res321-git-commit">
-        <div className="relative">
-          <Textarea
-            aria-label="提交信息"
-            value={message}
-            disabled={busy}
-            onChange={(event) => setMessage(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                event.preventDefault();
-                commit();
-              }
-            }}
-            rows={2}
-            placeholder="提交信息（⌘ / Ctrl + Enter）"
-            className="res321-git-commit-input"
-          />
-          <button
-            type="button"
-            title="仅提交已暂存的更改"
-            aria-label={`提交已暂存 (${staged.length})`}
-            disabled={disabled || !message.trim() || !staged.length}
-            onClick={commit}
-            className="res321-git-commit-button"
-          >
-            <Check size={14} />
-          </button>
-        </div>
-      </div>
-      <div className="res321-git-scroll">
-        {(
-          [
-            { title: "已暂存", rows: staged },
-            { title: "更改", rows: worktree },
-          ] as const
-        ).map((group) => (
-          <details key={group.title} open hidden={!group.rows.length} className="res321-git-group">
-            <summary className="res321-git-group-summary">
-              <span>{group.title}</span>
-              <span className="res321-git-group-count">{group.rows.length}</span>
-            </summary>
-            <GitChangeTree
-              changes={group.rows}
-              disabled={disabled}
-              onOpen={openDiff}
-              onStage={(path) => void runL1({ action: "add", paths: [path] })}
-              onUnstage={(path) => void runL1({ action: "unstage", paths: [path] })}
-              onStageFolder={(paths) =>
-                void runL1({
-                  action: "stageFiles",
-                  paths,
-                  expectedSnapshot: data.snapshotVersion,
-                })
-              }
-              onUnstageFolder={(paths) =>
-                void runL1({
-                  action: "unstageFiles",
-                  paths,
-                  expectedSnapshot: data.snapshotVersion,
-                })
-              }
-              onDiscard={(change) => {
-                setError("");
-                setDiscardTarget(change);
-              }}
-            />
-          </details>
-        ))}
-        {!changes.length ? <p className="res321-git-empty">工作区干净</p> : null}
-      </div>
-      <div className="res321-git-toolbar" role="toolbar" aria-label="Git 操作">
-        <span aria-hidden className="res321-git-toolbar-icon">
-          <GitBranch size={11} />
-        </span>
-        {branchButton}
-        <span aria-hidden className="res321-git-toolbar-sep" />
-        {syncChip}
-        {actions}
-        {branchOpen ? (
-          <section aria-label="分支管理" className="res321-git-branch-popover">
-            <div className="res321-git-branch-title">
-              分支
-              <button type="button" aria-label="关闭分支管理" onClick={() => setBranchOpen(false)}>
-                <X size={12} />
-              </button>
-            </div>
-            <FormSelect
-              label="切换分支"
-              value={data.branch}
-              disabled={disabled || !branches.data}
-              onValueChange={(name) => {
-                if (name !== data.branch) void runL1({ action: "switchBranch", name });
-              }}
-              placeholder={data.branch}
-              options={(branches.data ?? []).map((branch) => ({
-                value: branch.name,
-                label: branch.name,
-              }))}
-            />
-            <form
-              className="flex gap-1"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!disabled && branchName.trim())
-                  void runL1({ action: "createBranch", name: branchName.trim() });
-              }}
-            >
-              <Input
-                aria-label="新分支名"
-                value={branchName}
-                onChange={(event) => setBranchName(event.target.value)}
-                placeholder="新分支名"
-                className="res321-git-branch-input"
-              />
-              <button
-                type="submit"
-                aria-label="创建分支"
-                title="创建分支"
-                disabled={disabled || !branchName.trim()}
-                className="res321-git-branch-add"
+    <div className={`res321-git-changes is-${mode}`} data-mode={mode} data-layout={layout}>
+      <div
+        ref={scrollRef}
+        className="res321-git-scroll"
+        onScroll={(event) => {
+          if (active) scrollTopRef.current = event.currentTarget.scrollTop;
+        }}
+      >
+        {mode === "all" ? (
+          <>
+            {groups.map((group) => (
+              <details
+                key={group.title}
+                open
+                hidden={!group.rows.length}
+                className="res321-git-group"
               >
-                <Plus size={13} />
-              </button>
-            </form>
-          </section>
-        ) : null}
+                <summary className="res321-git-group-summary">
+                  <span>{group.title}</span>
+                  <span className="res321-git-group-count">{group.rows.length}</span>
+                </summary>
+                <GitChangeTree changes={group.rows} {...treeActions} />
+              </details>
+            ))}
+            {!totalChanges ? <p className="res321-git-empty">工作区干净</p> : null}
+          </>
+        ) : mode === "worktree" ? (
+          renderRows(worktree, "worktree")
+        ) : (
+          renderRows(staged, "staged")
+        )}
       </div>
+      {mode !== "worktree" ? (
+        <div className="res321-git-commit">
+          <div>
+            <Textarea
+              aria-label="提交信息"
+              value={message}
+              disabled={busy}
+              onChange={(event) => setMessage(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  commit();
+                }
+              }}
+              rows={2}
+              placeholder="提交信息（⌘ / Ctrl + Enter）"
+              className="res321-git-commit-input"
+            />
+            <button
+              type="button"
+              title="仅提交已暂存的更改"
+              aria-label={`提交已暂存 (${staged.length})`}
+              disabled={disabled || !message.trim() || !staged.length}
+              onClick={commit}
+              className="res321-git-commit-button"
+            >
+              <Check size={14} />
+            </button>
+          </div>
+          <p className="res321-git-commit-note">提交只包含已暂存内容</p>
+        </div>
+      ) : null}
+      {showBranchToolbar && !mobile ? (
+        <GitBranchToolbar projectId={projectId} active={active} layout="inline" />
+      ) : null}
 
       <ConfirmDialog
         open={discardTarget !== null}
@@ -427,14 +299,7 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
       </ConfirmDialog>
       {discardTarget === null ? (
         <ErrorMessage
-          message={
-            error ||
-            (status.isError
-              ? "Git 状态读取失败，请刷新后继续。"
-              : branchOpen && branches.isError
-                ? "分支读取失败，请刷新重试。"
-                : null)
-          }
+          message={error || (status.isError ? "Git 状态读取失败，请刷新后继续。" : null)}
           onDismiss={error ? () => setError("") : undefined}
         />
       ) : null}
@@ -445,57 +310,109 @@ function RealGitChangesPanel({ projectId, active }: { projectId: string | null; 
   );
 }
 
-function DemoGitChangesPanel({ projectId }: { projectId: string | null }) {
+function DemoGitChangesPanel({
+  projectId,
+  active,
+  mode,
+  layout,
+  selected,
+}: {
+  projectId: string | null;
+  active: boolean;
+  mode: GitChangesMode;
+  layout: ResourceWorkspaceLayout;
+  selected: GitSelectedChange | null;
+}) {
   const { data } = useSnapshot();
   const open = useWindowStore((state) => state.open);
   const project = data.projects.find((item) => item.id === projectId);
   const changes = projectId === "prj_larness" ? data.gitChanges : [];
 
+  if (!active) return null;
   if (!project?.git) {
-    return <div className="px-2 py-3 text-[10.5px] leading-5 text-ink-3">暂无 Git 仓库</div>;
+    return <p className="res321-git-empty">暂无 Git 仓库</p>;
   }
-
+  const rows: GitTreeChange[] = changes.map((change) => ({
+    path: change.path,
+    status: change.status,
+    staged: change.staged,
+    origPath: null,
+    additions: change.additions,
+    deletions: change.deletions,
+  }));
+  const staged = rows.filter((item) => item.staged);
+  const worktree = rows.filter((item) => !item.staged);
+  const openDiff = (change: GitTreeChange) =>
+    open({
+      kind: "git-diff",
+      resourceId: change.path,
+      title: change.path.split("/").pop() ?? change.path,
+      projectId,
+      source: "project",
+      git: { kind: "worktree", path: change.path, staged: change.staged },
+    });
+  const list = (items: GitTreeChange[], view: "worktree" | "staged") => {
+    if (!items.length) {
+      return layout === "mobile" ? (
+        <EmptyMobileState kind={view} icon={view === "worktree" ? CheckCircle2 : Layers} />
+      ) : (
+        <p className="res321-git-empty">{view === "worktree" ? "工作区干净" : "暂存区为空"}</p>
+      );
+    }
+    return layout === "mobile" ? (
+      <GitMobileChangeList
+        changes={items}
+        disabled
+        selected={selected}
+        onOpen={openDiff}
+        onStage={() => undefined}
+        onUnstage={() => undefined}
+        onDiscard={() => undefined}
+      />
+    ) : (
+      <GitChangeTree
+        changes={items}
+        disabled
+        selected={selected}
+        onOpen={openDiff}
+        onStage={() => undefined}
+        onUnstage={() => undefined}
+        onStageFolder={() => undefined}
+        onUnstageFolder={() => undefined}
+        onDiscard={() => undefined}
+      />
+    );
+  };
   return (
-    <div className="res321-git-changes res321-git-demo">
-      <div className="res321-git-demo-head">
-        <GitBranch size={13} className="text-ink-3" />
-        <span className="font-mono text-[10.5px] text-ink-2">{project.branch}</span>
-        <span className="res321-git-demo-clean">clean tree</span>
-      </div>
-      <div className="res321-git-demo-sub">
-        <GitCommitHorizontal size={11} />
-        <span>{changes.length} 个文件改动</span>
-        <span className="ml-auto flex items-center gap-1 text-accent">
-          <GitPullRequest size={11} />
-          PR #128
-        </span>
-      </div>
-      <div className="space-y-px">
-        {changes.map((change) => (
-          <button
-            key={change.path}
-            type="button"
-            onClick={() =>
-              open({
-                kind: "git-diff",
-                resourceId: change.path,
-                title: change.path.split("/").pop() ?? change.path,
-                projectId,
-                source: "project",
-              })
-            }
-            className="res321-git-demo-row"
-          >
-            <StatusDot tone={statusTone[change.status]} />
-            <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-ink-2">
-              {change.path}
-            </span>
-            <span className="shrink-0 font-mono text-[9.5px] text-ink-3">
-              <span className="text-success">+{change.additions}</span>{" "}
-              <span className="text-danger">-{change.deletions}</span>
-            </span>
-          </button>
-        ))}
+    <div
+      className={`res321-git-changes res321-git-demo is-${mode}`}
+      data-mode={mode}
+      data-layout={layout}
+    >
+      <div className="res321-git-scroll">
+        {mode === "all" ? (
+          <>
+            <details open hidden={!worktree.length} className="res321-git-group">
+              <summary className="res321-git-group-summary">
+                <span>更改</span>
+                <span className="res321-git-group-count">{worktree.length}</span>
+              </summary>
+              {list(worktree, "worktree")}
+            </details>
+            <details open hidden={!staged.length} className="res321-git-group">
+              <summary className="res321-git-group-summary">
+                <span>已暂存</span>
+                <span className="res321-git-group-count">{staged.length}</span>
+              </summary>
+              {list(staged, "staged")}
+            </details>
+            {!rows.length ? <p className="res321-git-empty">工作区干净</p> : null}
+          </>
+        ) : mode === "worktree" ? (
+          list(worktree, "worktree")
+        ) : (
+          list(staged, "staged")
+        )}
       </div>
     </div>
   );

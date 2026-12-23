@@ -132,7 +132,7 @@ export async function selectResourceTab(
   return aside;
 }
 
-export async function selectGitSegment(page: Page, name: "更改" | "历史") {
+export async function selectGitSegment(page: Page, name: "更改" | "暂存区" | "历史") {
   const aside = await showResourceWorkspace(page);
   await aside.getByRole("tablist", { name: "Git 视图" }).getByRole("tab", { name }).click();
   return aside;

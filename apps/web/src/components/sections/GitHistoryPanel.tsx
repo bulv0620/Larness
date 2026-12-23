@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { type GitHistoryFile, GitHistoryList } from "@/features/git/GitHistoryList";
 import { useGitStatus } from "@/features/git/useGitStatus";
 import { USE_MOCKS } from "@/lib/env";
@@ -24,6 +25,11 @@ export function GitHistoryPanel({
 function RealGitHistoryPanel({ projectId, active }: { projectId: string | null; active: boolean }) {
   const open = useWindowStore((state) => state.open);
   const status = useGitStatus(projectId, active);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const scrollTopRef = useRef(0);
+  useLayoutEffect(() => {
+    if (active && scrollRef.current) scrollRef.current.scrollTop = scrollTopRef.current;
+  }, [active]);
   const openCommitDiff = (file: GitHistoryFile) =>
     open({
       kind: "git-diff",
@@ -48,7 +54,14 @@ function RealGitHistoryPanel({ projectId, active }: { projectId: string | null; 
   if (!data) return null;
 
   return (
-    <div data-testid="git-history-panel" className="res321-git-history-panel">
+    <div
+      ref={scrollRef}
+      data-testid="git-history-panel"
+      className="res321-git-history-panel"
+      onScroll={(event) => {
+        if (active) scrollTopRef.current = event.currentTarget.scrollTop;
+      }}
+    >
       <GitHistoryList
         projectId={projectId}
         head={data.head}

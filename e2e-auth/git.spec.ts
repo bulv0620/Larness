@@ -64,6 +64,7 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     ).toHaveAttribute("aria-selected", "true");
     await expect.poll(() => page.getByText("main").count(), { timeout: 15000 }).toBeGreaterThan(0);
     const gitPanel = page.getByTestId("git-panel");
+    const gitToolbar = page.getByRole("toolbar", { name: "Git 操作" });
     await expect(gitPanel.getByText("a.txt").first()).toBeVisible();
     mkdirSync(path.join(repo, "src", "nested"), { recursive: true });
     writeFileSync(path.join(repo, "src", "nested", "中文 空格.txt"), "nested\n");
@@ -86,10 +87,12 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     await page.screenshot({ path: path.join(tmpdir(), "larness-gx-2-git.png") });
     await stageFolder.focus();
     await page.keyboard.press("Enter");
+    await selectGitSegment(page, "暂存区");
     const unstageFolder = gitPanel.getByRole("button", { name: "取消暂存目录 src/nested" });
     await expect(unstageFolder).toBeEnabled();
     expect(git(repo, "diff", "--cached", "--name-only").split("\n")).toHaveLength(2);
     await unstageFolder.click();
+    await selectGitSegment(page, "更改");
     await expect(stageFolder).toBeEnabled();
     await expect(folder).toHaveAttribute("aria-expanded", "false");
     expect(git(repo, "diff", "--cached", "--name-only")).toBe("");
@@ -132,6 +135,7 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     await failure.getByRole("button", { name: "关闭错误消息" }).click();
     await expect(failure).toHaveCount(0);
     await stage.click();
+    await selectGitSegment(page, "暂存区");
     await expect(gitPanel.getByRole("button", { name: "取消暂存 a.txt" })).toBeVisible({
       timeout: 15000,
     });
@@ -156,6 +160,7 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     await expect(
       gitPanel.getByRole("button", { name: "提交已暂存 (0)", exact: true }),
     ).toBeDisabled({ timeout: 15000 });
+    await selectGitSegment(page, "更改");
     await expect(stageFolder).toBeVisible();
     expect(git(repo, "status", "--short", "--untracked-files=no")).toBe("");
     expect(git(repo, "log", "-1", "--format=%s")).toBe("UI commit");
@@ -171,7 +176,7 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     await expect(branchSelect).toHaveText("main", { timeout: 15000 });
 
     await page.getByRole("button", { name: "推送" }).click();
-    await expect(gitPanel.getByRole("status")).toHaveText("推送完成", { timeout: 15000 });
+    await expect(gitToolbar.getByRole("status")).toHaveText("推送完成", { timeout: 15000 });
     await expect(page.getByRole("region", { name: "Git 操作审批" })).toHaveCount(0);
     expect(git(remote, "rev-parse", "main")).toBe(git(repo, "rev-parse", "HEAD"));
 
@@ -182,9 +187,134 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     writeFileSync(path.join(peer, "a.txt"), "changed upstream\n");
     git(peer, "commit", "-qam", "upstream commit");
     git(peer, "push", "-q", "origin", "main");
-    await gitPanel.getByRole("button", { name: "拉取（仅快进）" }).click();
-    await expect(gitPanel.getByRole("status")).toHaveText("拉取完成", { timeout: 15000 });
+    await page.getByRole("button", { name: "拉取（仅快进）" }).click();
+    await expect(gitToolbar.getByRole("status")).toHaveText("拉取完成", { timeout: 15000 });
     expect(git(repo, "rev-parse", "HEAD")).toBe(git(peer, "rev-parse", "HEAD"));
+  } finally {
+    await page.evaluate(async (rootPath) => {
+      const response = await fetch("/api/auth/session");
+      if (!response.ok) return;
+      const session = (await response.json()) as { csrfToken: string };
+      const { projects } = (await (await fetch("/api/projects")).json()) as {
+        projects: { id: string; rootPath: string; realPath: string }[];
+      };
+      const project = projects.find(
+        (item) => item.rootPath === rootPath || item.realPath === rootPath,
+      );
+      if (project) {
+        await fetch(`/api/projects/${project.id}`, {
+          method: "DELETE",
+          headers: { "x-csrf-token": session.csrfToken },
+        });
+      }
+    }, repo);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test("mobile Git prioritizes branch stats, staged commit and diff return", async ({ page }) => {
+  test.setTimeout(120_000);
+  const dir = mkdtempSync(path.join(tmpdir(), "larness-mobile-git-"));
+  const repo = path.join(dir, "repo");
+  mkdirSync(repo);
+  git(repo, "init", "-q", "-b", "main");
+  git(repo, "config", "user.name", "MOBILE GIT");
+  git(repo, "config", "user.email", "mobile-git@example.com");
+  for (let index = 1; index <= 12; index += 1) {
+    writeFileSync(path.join(repo, `f${String(index).padStart(2, "0")}.txt`), "one\n");
+  }
+  git(repo, "add", ".");
+  git(repo, "commit", "-q", "-m", "initial");
+  for (let index = 1; index <= 12; index += 1) {
+    writeFileSync(path.join(repo, `f${String(index).padStart(2, "0")}.txt`), "changed\n");
+  }
+  git(repo, "add", "f01.txt");
+  writeFileSync(path.join(repo, "new.txt"), "untracked\n");
+
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await pair(page);
+    await page.getByRole("button", { name: "添加项目" }).click();
+    await page.getByLabel("项目目录").fill(repo);
+    await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
+    await page.getByRole("button", { name: "在 repo 中新建会话" }).click();
+    await page.getByLabel("对话输入").fill("mobile git");
+    await page.getByRole("button", { name: "发送消息" }).click();
+    await expect(page.getByText("收到。", { exact: true })).toBeVisible({ timeout: 20_000 });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "工作空间", exact: true }).click();
+    const aside = page.getByLabel("项目资源", { exact: true });
+    await expect(aside).toBeVisible();
+    await aside
+      .getByRole("navigation", { name: "工作空间资源" })
+      .getByRole("tab", { name: "Git" })
+      .click();
+    const panel = aside.getByTestId("git-panel");
+    await expect(panel).toBeVisible();
+    const branch = panel.getByRole("button", { name: "管理分支" });
+    await expect(branch).toContainText("main");
+    await expect(panel.getByText("13 个文件")).toBeVisible();
+    const tabs = panel.getByRole("tablist", { name: "Git 视图" });
+    const branchBox = await branch.boundingBox();
+    const tabsBox = await tabs.boundingBox();
+    if (!branchBox || !tabsBox) throw new Error("Git header geometry missing");
+    expect(branchBox.y).toBeLessThan(tabsBox.y);
+    await expect(tabs.getByRole("tab", { name: "更改" })).toContainText("12");
+    await expect(tabs.getByRole("tab", { name: "暂存区" })).toContainText("1");
+    await expect(tabs.getByRole("tab", { name: "历史" })).toBeVisible();
+    const row = panel.getByRole("button", { name: "查看差异 f02.txt" });
+    await expect(row).toBeVisible();
+    await expect(panel.getByRole("button", { name: "查看差异 f01.txt（已暂存）" })).toHaveCount(0);
+
+    const scroll = panel.locator("#git-segment-panel-changes .res321-git-scroll");
+    await scroll.evaluate((element) => {
+      element.scrollTop = 180;
+    });
+    const scrollBefore = await scroll.evaluate((element) => element.scrollTop);
+    expect(scrollBefore).toBeGreaterThan(0);
+
+    await row.click();
+    await expect(panel.getByRole("heading", { name: "文件差异" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "返回更改" })).toBeVisible();
+    await expect(panel.getByRole("tablist", { name: "Git 视图" })).toBeHidden();
+    await expect(panel.getByRole("tablist", { name: "窗口 Tab" })).toHaveCount(0);
+    const diffView = panel.locator(".res321-diff-view");
+    await expect(diffView.locator(".res321-diff-name")).toHaveText("f02.txt");
+    await expect(diffView.locator(".res321-diff-stats")).toContainText("+1");
+    await expect(diffView.locator(".res321-diff-stats")).toContainText("−1");
+    await expect(diffView.locator(".res321-diff-line.is-add")).toContainText("changed");
+    await panel.getByRole("button", { name: "返回更改" }).click();
+    await expect(panel.getByRole("tablist", { name: "Git 视图" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "查看差异 f02.txt" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(
+      await panel
+        .locator("#git-segment-panel-changes .res321-git-scroll")
+        .evaluate((element) => element.scrollTop),
+    ).toBe(scrollBefore);
+
+    await panel.getByRole("button", { name: "暂存 f03.txt" }).click();
+    await expect(tabs.getByRole("tab", { name: "暂存区" })).toContainText("2");
+    await tabs.getByRole("tab", { name: "暂存区" }).click();
+    const stagedRow = panel.getByRole("button", { name: "查看差异 f03.txt（已暂存）" });
+    await expect(stagedRow).toBeVisible();
+    await stagedRow.click();
+    await expect(panel.getByRole("button", { name: "返回暂存区" })).toBeVisible();
+    await panel.getByRole("button", { name: "返回暂存区" }).click();
+    const commitInput = panel.getByLabel("提交信息");
+    await expect(commitInput).toBeVisible();
+    const commitButton = panel.getByRole("button", { name: /提交已暂存/ });
+    await expect(commitButton).toBeDisabled();
+    await commitInput.fill("mobile commit");
+    await expect(commitButton).toBeEnabled();
+    await commitButton.click();
+    await expect(panel.getByRole("button", { name: "提交已暂存 (0)", exact: true })).toBeDisabled({
+      timeout: 15_000,
+    });
+    expect(git(repo, "log", "-1", "--format=%s")).toBe("mobile commit");
   } finally {
     await page.evaluate(async (rootPath) => {
       const response = await fetch("/api/auth/session");

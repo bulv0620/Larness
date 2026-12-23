@@ -2,14 +2,14 @@
 
 [规格](spec.md) · [计划](plan.md) · [审计编号](acceptance.md)
 
-规格、任务与 P1–P4 已确认，VA-4、VA-2、VA-5 已完成并独立提交，VA-6 就绪待实施。159 的 WCL-6 保持 review，最后与 VA-12 联合验收。编号按审计模块固定，表格按修复优先级串行排列。每项先在 STATUS 登记，先写能复现差异的失败断言，再改实现，完成后更新验收、任务和状态并独立提交。共约 18.5 人日，不含等待确认。
+规格、任务与 P1–P4 已确认，VA-4、VA-2、VA-5、VA-6 已完成并独立提交，VA-8 就绪待实施。159 的 WCL-6 保持 review，最后与 VA-12 联合验收。编号按审计模块固定，表格按修复优先级串行排列。每项先在 STATUS 登记，先写能复现差异的失败断言，再改实现，完成后更新验收、任务和状态并独立提交。共约 18.5 人日，不含等待确认。
 
 | ID | 工作 | 前置 | 人日 | 证据 | 场景 | 状态 |
 |---|---|---|---:|---|---|---|
 | VA-4 | 桌面协作分栏与文件编辑 | WCL-1～5 done + 160 已批准 | 2 | D01–02 | A5、A6 | `done` |
 | VA-2 | 项目、模型与策略选择器 | VA-4 | 1.5 | D10–12、M18–20 | A2、A3 | `done` |
 | VA-5 | 手机文件导航、编辑和传输 | VA-2 | 2 | M01–06 | A6、A7 | `done` |
-| VA-6 | Git 变更与差异 | VA-5 | 1.5 | D04、M07–08 | A7、A8 | `todo` |
+| VA-6 | Git 变更与差异 | VA-5 | 1.5 | D04、M07–08 | A7、A8 | `done` |
 | VA-8 | 预览与开发服务 | VA-6 | 1.5 | D06、M10–13 | A8、A9 | `todo` |
 | VA-3 | 对话时间线与执行反馈 | VA-8 | 2 | D03、M21–27 | A4、A13 | `todo` |
 | VA-1 | 首页、导航与认证回归 | VA-3 | 1 | D07–09、M14–17 | A1、A13 | `todo` |
@@ -29,7 +29,7 @@
 
 - [x] **VA-5 手机文件导航、编辑和传输**　`components/resource/ResourceFilesPanel、ResourceWorkspace、components/sections/{FileTreePanel,DemoFileTreePanel}、features/{files,transfers,windows}、styles/resource-v321.css`。先测已开文件返回列表、长路径、脏稿和队列状态。区分路径与打开项，收拢重复工具，列表行按 52px 样本复核。验证返回、保存、取消及失败重试。实现与实测见 [验收记录](acceptance.md#va-5-手机文件导航编辑和传输2026-12-23)。
 
-- [ ] **VA-6 Git 变更与差异**　`components/resource/ResourceGitPanel、features/git`。先测仓库边界、分支统计顺序、差异返回和暂存选择。让变更列表优先，保留提交校验与真实操作，检查深色差异可读。
+- [x] **VA-6 Git 变更与差异**　`components/resource/ResourceGitPanel、features/git`。先测仓库边界、分支统计顺序、差异返回和暂存选择。让变更列表优先，保留提交校验与真实操作，检查深色差异可读。实现与实测见 [验收记录](acceptance.md#va-6-git-变更与差异2026-12-23)。
 
 - [ ] **VA-8 预览与开发服务**　`components/resource/{ResourcePreviewPanel,ResourceServicesPanel}、features/services`。先测拒绝未登记目标与停止确认对象。压缩重复地址栏，分开服务身份、普通操作、停止与日志。检查隔离、返回及失败态。
 

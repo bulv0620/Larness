@@ -70,12 +70,12 @@ function statusBody(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function renderWorkspace() {
+function renderWorkspace(layout: "split" | "compact" | "narrow" | "mobile" = "split") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <MemoryRouter initialEntries={["/"]}>
       <QueryClientProvider client={client}>
-        <ResourceWorkspace layout="split" visible />
+        <ResourceWorkspace layout={layout} visible />
       </QueryClientProvider>
     </MemoryRouter>,
   );
@@ -89,11 +89,11 @@ function gitTab() {
   return screen.getByRole("tab", { name: "Git" });
 }
 
-function segmentTab(name: "更改" | "历史") {
-  return within(document.querySelector<HTMLElement>(".res321-git-panel") as HTMLElement).getByRole(
-    "tab",
-    { name },
-  );
+function segmentTab(name: "更改" | "暂存区" | "历史") {
+  const panel = document.querySelector<HTMLElement>(".res321-git-panel");
+  const root = panel?.closest<HTMLElement>("aside") ?? panel;
+  if (!root) throw new Error("Missing git panel");
+  return within(root).getByRole("tab", { name });
 }
 
 it("reads Git status only when the Git workspace segment is active and history only in history", async () => {
@@ -176,6 +176,8 @@ it("keeps the commit draft and expanded commits while switching Git segments", a
   renderWorkspace();
   await waitFor(() => expect(gitTab()).toBeVisible());
   fireEvent.click(gitTab());
+  await waitFor(() => expect(screen.getByText("a.txt")).toBeVisible());
+  fireEvent.click(segmentTab("暂存区"));
   const draft = await screen.findByLabelText("提交信息");
   fireEvent.change(draft, { target: { value: "half typed message" } });
 
@@ -184,7 +186,7 @@ it("keeps the commit draft and expanded commits while switching Git segments", a
   expect(await screen.findByText("b.txt")).toBeVisible();
   const detailCalls = calls(fetchMock, `/git/commits/${mergeHash}`);
 
-  fireEvent.click(segmentTab("更改"));
+  fireEvent.click(segmentTab("暂存区"));
   expect(screen.getByLabelText("提交信息")).toHaveValue("half typed message");
 
   fireEvent.click(segmentTab("历史"));
@@ -358,4 +360,114 @@ it("treats a failing presence probe as a non-repository", async () => {
   expect(screen.queryByRole("tab", { name: "Git" })).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByText("file body")).toBeVisible();
+});
+
+it("aligns mobile branch stats and keeps diff return selection and scroll", async () => {
+  useNavigationStore.setState({ projectId, sessionId: "ses_tabs" });
+  useResourceWorkspaceStore.setState({
+    ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+    initialized: true,
+    activeTab: "git",
+  });
+  const fetchMock = vi.fn(async (url: string) => {
+    if (url.includes("/git/presence")) return json({ available: true, repository: true });
+    if (url.includes("/git/status"))
+      return json(
+        statusBody({
+          branch: "feat/git-align",
+          upstream: "origin/feat/git-align",
+          ahead: 2,
+          behind: 1,
+          staged: [{ path: "staged.txt", origPath: null, status: "modified" }],
+          unstaged: [{ path: "src/note.txt", origPath: null, status: "modified" }],
+          untracked: ["new.txt"],
+        }),
+      );
+    if (url.includes("/git/branches"))
+      return json({ items: [{ name: "feat/git-align", current: true, head }] });
+    if (url.includes("/git/diff")) {
+      return json({
+        path: new URL(url, "http://localhost").searchParams.get("path") ?? "src/note.txt",
+        staged: new URL(url, "http://localhost").searchParams.get("staged") === "true",
+        diff: [
+          "diff --git a/src/note.txt b/src/note.txt",
+          "index 111..222 100644",
+          "--- a/src/note.txt",
+          "+++ b/src/note.txt",
+          "@@ -1 +1,2 @@",
+          " one",
+          "+two",
+        ].join("\n"),
+        binary: false,
+        truncated: false,
+      });
+    }
+    return json({}, 404);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+
+  const view = renderWorkspace("mobile");
+  const panel = document.querySelector<HTMLElement>(".res321-git-panel");
+  if (!panel) throw new Error("Missing git panel");
+  const branch = await within(panel).findByRole("button", { name: "管理分支" });
+  expect(branch).toHaveTextContent("feat/git-align");
+  const tabs = within(panel).getByRole("tablist", { name: "Git 视图" });
+  expect(branch.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(panel).getByText("3 个文件")).toBeVisible();
+  expect(
+    within(panel)
+      .getAllByRole("tab")
+      .map((tab) => tab.getAttribute("aria-label")),
+  ).toEqual(["更改", "暂存区", "历史"]);
+  expect(within(tabs).getByRole("tab", { name: "更改" })).toHaveTextContent("2");
+  expect(within(tabs).getByRole("tab", { name: "暂存区" })).toHaveTextContent("1");
+  fireEvent.click(branch);
+  expect(await within(panel).findByRole("region", { name: "分支管理" })).toBeVisible();
+  expect(within(panel).getByRole("button", { name: "推送" })).toBeVisible();
+  expect(within(panel).getByRole("button", { name: "拉取（仅快进）" })).toBeVisible();
+  expect(within(panel).getByRole("button", { name: "刷新 Git" })).toBeVisible();
+  fireEvent.click(within(panel).getByRole("button", { name: "关闭分支管理" }));
+  const worktreeRow = await within(panel).findByRole("button", {
+    name: "查看差异 src/note.txt",
+  });
+  expect(within(panel).queryByText("staged.txt")).not.toBeVisible();
+  const scroll = panel.querySelector<HTMLElement>(".res321-git-scroll");
+  if (!scroll) throw new Error("Missing git scroll");
+  scroll.scrollTop = 240;
+  fireEvent.scroll(scroll);
+
+  fireEvent.click(worktreeRow);
+  expect(await within(panel).findByRole("heading", { name: "文件差异" })).toBeVisible();
+  expect(within(panel).getByRole("button", { name: "返回更改" })).toBeVisible();
+  expect(
+    within(panel).queryByRole("tablist", { name: "Git 视图", hidden: true }),
+  ).not.toBeVisible();
+  expect(within(panel).queryByRole("tablist", { name: "窗口 Tab", hidden: true })).toBeNull();
+  await waitFor(() => {
+    const view = panel.querySelector<HTMLElement>(".res321-diff-view");
+    expect(view?.querySelector(".res321-diff-name")).toHaveTextContent("note.txt");
+  });
+  const diffView = panel.querySelector<HTMLElement>(".res321-diff-view");
+  if (!diffView) throw new Error("Missing diff view");
+  expect(diffView.querySelector(".res321-diff-dir")).toHaveTextContent("src");
+  expect(diffView.querySelector(".res321-diff-stats")).toHaveTextContent("+1");
+  expect(diffView.querySelector(".res321-diff-stats")).toHaveTextContent("−0");
+
+  fireEvent.click(within(panel).getByRole("button", { name: "返回更改" }));
+  expect(useResourceWorkspaceStore.getState().gitView).toBe("list");
+  expect(panel.querySelector<HTMLElement>(".res321-git-scroll")?.scrollTop).toBe(240);
+  const restored = within(panel).getByRole("button", { name: "查看差异 src/note.txt" });
+  expect(restored).toHaveAttribute("aria-current", "true");
+  expect(restored.closest(".res321-git-mobile-row")).toHaveClass("is-selected");
+
+  fireEvent.click(segmentTab("暂存区"));
+  const stagedRow = await within(panel).findByRole("button", {
+    name: "查看差异 staged.txt（已暂存）",
+  });
+  expect(within(panel).getByLabelText("提交信息")).toBeVisible();
+  fireEvent.click(stagedRow);
+  expect(await within(panel).findByRole("button", { name: "返回暂存区" })).toBeVisible();
+  fireEvent.click(within(panel).getByRole("button", { name: "返回暂存区" }));
+  expect(within(panel).getByLabelText("提交信息")).toBeVisible();
+  view.unmount();
 });
