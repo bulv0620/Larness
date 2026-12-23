@@ -7,11 +7,19 @@
 | 验收范围 | 对应任务 | 结果与证据 |
 |---|---|---|
 | A1–A3 偏好、恢复与隔离 | WCL-1、2 | 进行中：WCL-1 通过；WCL-2 组件/生命周期清理通过（见下） |
-| A7 移除项、保留理由及样式兼容 | WCL-2～4 | 进行中：WCL-2、WCL-3 清理与保留依据已记录 |
+| A7 移除项、保留理由及样式兼容 | WCL-2～4 | 进行中：WCL-2～4 清理、依赖审计与保留依据已记录 |
 | A4–A6 跨模块、生命周期与权限 | WCL-5 | 未执行 |
 | A8 Git 可回退性、旧偏好兼容与最终集成 | WCL-6 | 未执行 |
 
 ## 执行记录
+
+### WCL-4 无引用依赖清理（2026-12-23）
+
+- 审计范围：`apps/web/package.json`、`packages/ui/package.json` 全部直接依赖；全仓 `rg`（源码、Mock、测试、构建配置、E2E、脚本）、`pnpm --filter @larness/web why` 与锁文件 importer/snapshot。
+- 删除：`apps/web` 中 7 项无直接导入的依赖：`react-rnd`、`@radix-ui/react-dialog`、`@radix-ui/react-dropdown-menu`、`@radix-ui/react-tabs`、`@radix-ui/react-tooltip`、`clsx`、`tailwind-merge`。后四类 Radix 与 `clsx`/`tailwind-merge` 仅由 `packages/ui` 源码消费并在该包声明，移除 Web 重复声明后由 workspace 包正常解析。
+- 保留：`packages/ui` 的 4 个 Radix 包、`clsx`、`lucide-react`、`tailwind-merge` 及 React peer/dev 依赖均有直接消费者；`apps/web` 其余依赖（Monaco、xterm、图标主题、React、Router、Query、Zustand 等）均核对到导入或构建配置。`react-rnd` 无任何运行时、构建、测试或 Mock 引用，`why` 仅列出直连 `apps/web`。
+- 锁文件：仅删除 Web importer 的 7 条声明与 8 个失去唯一消费者的包（`react-rnd`、`re-resizable`、`react-draggable`、`prop-types`、`loose-envify`、`object-assign`、`react-is@16.13.1`、`tslib@2.6.2`），无新增行、无版本升级。
+- 验证（隔离临时副本 `/private/var/folders/.../opencode/wcl4-install-*`，验证后已删除）：`pnpm install --frozen-lockfile --offline --ignore-scripts`（lockfile up to date）、`pnpm --filter @larness/web typecheck`、`pnpm --filter @larness/web build`（Vite production build，4802 modules，仅有既有 chunk 体积提示）均通过；当前工作区 `pnpm install --frozen-lockfile --offline --ignore-scripts` 同样通过。依赖删除后 `pnpm check` 全量通过。
 
 ### WCL-3 旧布局样式与共享控件兼容（2026-12-23）
 

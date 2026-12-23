@@ -69,7 +69,7 @@
 | 路由 | React Router 8 | `/`（统一注册/登录/工作区）；旧 `/login`、`/pair` 重定向 `/`；M0 后加 `/settings` |
 | 服务端状态 | TanStack Query 5 | 缓存、失效、重试 |
 | 客户端状态 | Zustand 5 | 窗口、布局、导航、草稿、实时游标 |
-| 窗口 | react-rnd | 拖动 / 缩放 / 层级；最大化与隐藏由 WindowManager 控制 |
+| 工作区与 Tab | 自建资源工作区 + `windowStore` | 阶段 4 起由分栏/全屏/折叠与资源 Tab 承载；旧 `react-rnd` 浮窗依赖已于阶段 6 WCL-4 移除，`larness.windows.v2` 兼容字段保留 |
 | 编辑器 | `@monaco-editor/react` | 按需加载；只读预览与编辑 |
 | 终端 | `@xterm/xterm` + fit addon | WebGL 可选，默认 canvas |
 | 通知 | sonner | 轻量 toast |

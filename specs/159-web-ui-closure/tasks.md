@@ -9,7 +9,7 @@
 | WCL-1 | 偏好升级与恢复 | 157、158 done | `done` |
 | WCL-2 | 旧组件与窗口逻辑清理 | WCL-1 | `done` |
 | WCL-3 | 旧布局样式与共享控件兼容 | WCL-2 | `done` |
-| WCL-4 | 无引用依赖清理 | WCL-3 | `todo` |
+| WCL-4 | 无引用依赖清理 | WCL-3 | `done` |
 | WCL-5 | 跨模块连续性回归 | WCL-4 | `todo` |
 | WCL-6 | 集成验收与兼容性检查 | WCL-5 | `todo` |
 
@@ -36,8 +36,10 @@
 
 ## WCL-4 无引用依赖清理
 
+- 状态：`done`（2026-12-23，提交 `chore(web): remove unused direct dependencies (WCL-4)`）。
 - 复核 `apps/web/package.json`、`packages/ui/package.json`、`pnpm-lock.yaml` 和构建入口。对无引用的直接依赖做最小移除，若都需保留则只记录依据。
 - 测试与验收覆盖 A7。对照全仓搜索和 `pnpm --filter @larness/web why react-rnd`，在隔离环境验证冻结锁文件安装、类型和构建。不得夹带升级。构建结果可供最终同版本复用。
+- 结果：移除 `apps/web` 7 项无直接导入依赖（`react-rnd`、4 个已由 `@larness/ui` 消费的 `@radix-ui/*`、`clsx`、`tailwind-merge`）；`packages/ui` 依赖逐项均有消费者无需删除。锁文件仅删除对应 importer 条目与 8 个孤儿包，无新增/升级。隔离副本 `pnpm install --frozen-lockfile --offline --ignore-scripts`、Web typecheck 与 Vite production build 通过；锁文件无新增行。
 
 ## WCL-5 跨模块连续性回归
 
