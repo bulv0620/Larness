@@ -1,6 +1,9 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useFileDraftStore } from "@/features/files/drafts";
+import { useTransferStore } from "@/features/transfers/store";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
 import {
@@ -35,11 +38,14 @@ vi.mock("@/components/sections/FileTreePanel", () => ({
   FileTreePanel: ({
     onOpenTransfers,
     onOpenFile,
+    openFiles,
   }: {
     onOpenTransfers?: () => void;
     onOpenFile?: (path: string) => void;
+    openFiles?: ReactNode;
   }) => (
     <div data-testid="fake-file-tree">
+      {openFiles}
       <button type="button" onClick={() => onOpenFile?.("a.txt")}>
         树中打开 a.txt
       </button>
@@ -59,8 +65,30 @@ vi.mock("@/components/windows/WindowTabs", () => ({
   ),
 }));
 vi.mock("@/features/windows/FileWindow", () => ({
-  FileWindow: ({ tab }: { tab: { title: string } }) => (
-    <div data-testid="fake-file-window">{tab.title}</div>
+  FileWindow: ({
+    tab,
+    mobile,
+    onBack,
+    onClose,
+  }: {
+    tab: { title: string };
+    mobile?: boolean;
+    onBack?: () => void;
+    onClose?: () => void;
+  }) => (
+    <div data-testid="fake-file-window">
+      {tab.title}
+      {mobile ? (
+        <>
+          <button type="button" onClick={() => onBack?.()}>
+            返回文件
+          </button>
+          <button type="button" onClick={() => onClose?.()}>
+            关闭文件
+          </button>
+        </>
+      ) : null}
+    </div>
   ),
 }));
 vi.mock("@/features/transfers/TransferWindow", async (original) => ({
@@ -103,6 +131,8 @@ beforeEach(() => {
   useNavigationStore.setState({ projectId: "prj_a", sessionId: "ses_a" });
   useResourceWorkspaceStore.setState({ ...DEFAULT_RESOURCE_WORKSPACE_STATE, initialized: true });
   useWindowStore.setState({ windows: [], focusedId: null, closeRequest: null });
+  useFileDraftStore.setState({ drafts: {}, saving: {}, monitoring: {}, closeRequest: null });
+  useTransferStore.setState({ transfers: [] });
   openFiles();
 });
 
@@ -113,6 +143,7 @@ describe("ResourceFilesPanel", () => {
     expect(within(panel).getByTestId("fake-file-tree")).toBeVisible();
     expect(within(panel).getByTestId("fake-file-window")).toHaveTextContent("b.txt");
     expect(within(panel).queryByTestId("fake-window-tabs")).toBeNull();
+    expect(within(panel).queryByTestId("open-files-strip")).toBeNull();
     expect(panel.querySelector(".res321-file-tabs-row")).toBeNull();
     expect(panel.querySelector("[data-file-tree-scroll]")).toBeInTheDocument();
   });
@@ -140,23 +171,130 @@ describe("ResourceFilesPanel", () => {
     renderPanel("mobile");
     expect(screen.getByTestId("fake-file-tree")).toBeVisible();
     expect(screen.getByTestId("fake-file-window")).not.toBeVisible();
+    const strip = screen.getByTestId("open-files-strip");
+    expect(strip).toHaveTextContent("已打开");
+    expect(within(strip).getByRole("button", { name: "切换到 a.txt" })).toBeVisible();
+    expect(within(strip).getByRole("button", { name: "切换到 b.txt" })).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "树中打开 a.txt" }));
     expect(useResourceWorkspaceStore.getState().fileView).toBe("editor");
     expect(screen.getByTestId("fake-file-window")).toBeVisible();
     expect(screen.getByTestId("fake-file-tree")).not.toBeVisible();
-    expect(screen.getByTestId("fake-window-tabs")).toBeVisible();
+    expect(screen.getByTestId("open-files-strip")).toBeVisible();
+    expect(screen.queryByTestId("fake-window-tabs")).toBeNull();
+
+    fireEvent.click(within(strip).getByRole("button", { name: "切换到 b.txt" }));
+    expect(screen.getByTestId("fake-file-window")).toHaveTextContent("b.txt");
 
     fireEvent.click(screen.getByRole("button", { name: "返回文件" }));
     expect(useResourceWorkspaceStore.getState().fileView).toBe("tree");
     expect(screen.getByTestId("fake-file-tree")).toBeVisible();
+    expect(screen.getByTestId("open-files-strip")).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "树中打开传输" }));
     expect(useResourceWorkspaceStore.getState().transfersOpen).toBe(true);
     expect(screen.getByTestId("fake-transfers")).toBeVisible();
     expect(screen.getByTestId("fake-file-tree")).not.toBeVisible();
+    expect(screen.queryByTestId("open-files-strip")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "返回文件" }));
     expect(useResourceWorkspaceStore.getState().transfersOpen).toBe(false);
     expect(screen.getByTestId("fake-file-tree")).toBeVisible();
+    expect(screen.getByTestId("open-files-strip")).toBeVisible();
+  });
+
+  it("keeps mobile opened files, dirty marker, scroll position and selection after returning to the list", () => {
+    const panel = renderPanel("mobile");
+    const scroller = panel.container.querySelector<HTMLElement>("[data-file-tree-scroll]");
+    if (!scroller) throw new Error("missing tree scroll container");
+    scroller.scrollTop = 137;
+    useFileDraftStore.setState({
+      drafts: { "/prj_a/b.txt": { text: "local change", baseVersion: "v1" } },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "树中打开 a.txt" }));
+    expect(screen.getByTestId("fake-file-tree")).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "返回文件" }));
+
+    expect(screen.getByTestId("fake-file-tree")).toBeVisible();
+    expect(screen.getByTestId("fake-file-tree")).toBeInTheDocument();
+    expect(scroller.scrollTop).toBe(137);
+    const strip = screen.getByTestId("open-files-strip");
+    expect(within(strip).getByRole("button", { name: "切换到 b.txt，未保存" })).toBeVisible();
+  });
+
+  it("routes mobile dirty tab closes through the unsaved request and closes clean tabs", () => {
+    useResourceWorkspaceStore.setState({
+      ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+      initialized: true,
+      fileView: "editor",
+    });
+    renderPanel("mobile");
+    const win = useWindowStore.getState().windows[0];
+    const bTab = win?.tabs.find((tab) => tab.title === "b.txt");
+    if (!win || !bTab) throw new Error("missing file window");
+    expect(screen.getByTestId("fake-file-window")).toHaveTextContent("b.txt");
+
+    // Clean active tab closes immediately; the remaining file takes over.
+    fireEvent.click(screen.getByRole("button", { name: "关闭文件" }));
+    expect(useWindowStore.getState().windows[0]?.tabs.map((tab) => tab.title)).toEqual(["a.txt"]);
+    expect(screen.getByTestId("fake-file-window")).toHaveTextContent("a.txt");
+
+    const current = useWindowStore.getState().windows[0];
+    const aTab = current?.tabs[0];
+    if (!current || !aTab) throw new Error("missing remaining file");
+    useFileDraftStore.setState({
+      drafts: { [aTab.resourceId]: { text: "local change", baseVersion: "v1" } },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "关闭文件" }));
+    expect(useFileDraftStore.getState().closeRequest).toEqual({
+      windowId: current.id,
+      tabId: aTab.id,
+    });
+    expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
+  });
+
+  it("moves the mobile transfer clear action to the subhead and keeps opened files across transfers", () => {
+    const transfer = {
+      id: "tr_done",
+      direction: "download" as const,
+      scope: { projectId: "prj_a" },
+      path: "a.txt",
+      name: "a.txt",
+      size: 4,
+      loaded: 4,
+      status: "done" as const,
+      error: null,
+      currentVersion: null,
+      startedAt: 0,
+      finishedAt: 1,
+    };
+    useTransferStore.setState({
+      transfers: [
+        transfer,
+        {
+          ...transfer,
+          id: "tr_running",
+          name: "b.txt",
+          path: "b.txt",
+          status: "running",
+          loaded: 2,
+        },
+      ],
+    });
+    useResourceWorkspaceStore.setState({
+      ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+      initialized: true,
+      transfersOpen: true,
+    });
+    renderPanel("mobile");
+    const transfers = screen.getByTestId("fake-transfers").closest(".res321-transfers-pane");
+    if (!transfers) throw new Error("missing transfers pane");
+    expect(within(transfers as HTMLElement).getByText("传输")).toBeVisible();
+    fireEvent.click(within(transfers as HTMLElement).getByRole("button", { name: "清除已完成" }));
+    expect(useTransferStore.getState().transfers.map((item) => item.id)).toEqual(["tr_running"]);
+
+    fireEvent.click(within(transfers as HTMLElement).getByRole("button", { name: "返回文件" }));
+    expect(screen.getByTestId("fake-file-tree")).toBeVisible();
+    expect(within(screen.getByTestId("open-files-strip")).getAllByRole("button")).toHaveLength(2);
   });
 });

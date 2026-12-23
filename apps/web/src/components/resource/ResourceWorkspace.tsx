@@ -1,5 +1,14 @@
 import { BottomSheet, cn, IconButton } from "@larness/ui";
-import { ChevronLeft, FileCode2, FolderTree, Layers, Maximize2, Minimize2, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileCode2,
+  FolderTree,
+  Layers,
+  Maximize2,
+  Minimize2,
+  X,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { WindowTabs } from "@/components/windows/WindowTabs";
 import { useFileDraftStore } from "@/features/files/drafts";
@@ -7,6 +16,7 @@ import { useGitPresence } from "@/features/git/useGitPresence";
 import { FileHeaderSlotContext } from "@/features/windows/fileHeaderSlot";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
+import { activeWindowTab } from "@/lib/windowFilters";
 import { activeWindowScope } from "@/lib/workspaceScope";
 import { useOverlayHistory } from "@/navigation/useOverlayHistory";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -199,6 +209,15 @@ export function ResourceWorkspace({
   const scopedWindows = windows.filter((win) => windowScopeKeyMatches(win, scope));
   const fileWindow = scopedWindows.find((win) => win.tabs[0]?.kind === "files");
   const fileTabs = fileWindow?.tabs ?? [];
+  const drafts = useFileDraftStore.getState().drafts;
+  const terminalWindow = scopedWindows.find((win) => win.tabs[0]?.kind === "terminal");
+  const activeTerminal = terminalWindow
+    ? activeWindowTab(terminalWindow.tabs, terminalWindow.activeTabId)
+    : undefined;
+  const terminalLabel =
+    activeTerminal && activeTerminal.resourceId !== "terminal:empty"
+      ? `终端 · ${activeTerminal.title}`
+      : "终端";
 
   const openSheetFile = (windowId: string, tabId: string) => {
     const state = useWindowStore.getState();
@@ -466,6 +485,7 @@ export function ResourceWorkspace({
               if (!open) dismissSheet();
             }}
             title="已打开的视图"
+            description="隐藏视图不会终止终端、服务或任务"
           >
             <div className="res321-sheet-list">
               {fileTabs.map((tab) => (
@@ -475,21 +495,34 @@ export function ResourceWorkspace({
                   className="res321-sheet-row"
                   onClick={() => fileWindow && openSheetFile(fileWindow.id, tab.id)}
                 >
-                  <FileCode2 size={16} aria-hidden="true" />
-                  <span>{tab.title}</span>
+                  <FileCode2 size={18} aria-hidden="true" />
+                  <span className="res321-sheet-row-label">
+                    {tab.title}
+                    {drafts[tab.resourceId] ? " · 未保存" : ""}
+                  </span>
+                  <span className="res321-sheet-meta">文件</span>
                 </button>
               ))}
               {RESOURCE_TAB_ITEMS.filter(
                 (item) => item.id !== "files" && tabs.includes(item.id),
-              ).map(({ id, label, icon: Icon }) => (
+              ).map(({ id, icon: Icon }) => (
                 <button
                   key={id}
                   type="button"
                   className="res321-sheet-row"
                   onClick={() => openSheetView(id)}
                 >
-                  <Icon size={16} aria-hidden="true" />
-                  <span>{id === "git" ? "Git 工作区" : label}</span>
+                  <Icon size={18} aria-hidden="true" />
+                  <span className="res321-sheet-row-label">
+                    {id === "git"
+                      ? "Git 工作区"
+                      : id === "terminal"
+                        ? terminalLabel
+                        : id === "preview"
+                          ? "预览 · 已登记服务"
+                          : "临时开发服务"}
+                  </span>
+                  <ChevronRight size={16} className="res321-sheet-chevron" aria-hidden="true" />
                 </button>
               ))}
             </div>

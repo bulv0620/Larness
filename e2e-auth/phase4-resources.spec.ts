@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -755,6 +755,154 @@ test("phase 4 mobile workspace round-trips drafts, files, terminal keys and open
     await aside.getByRole("button", { name: "返回对话" }).click();
     await expect(aside).toBeHidden();
     await expect(page.getByLabel("对话输入")).toHaveValue("保留的移动草稿");
+  } finally {
+    await cleanupProject(page, root);
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
+test("VA-5 mobile files keep paths, opened items, long drafts and transfer actions separated", async ({
+  page,
+}) => {
+  const root = mkdtempSync(path.join(tmpdir(), "larness-va5-mobile-files-"));
+  const projectName = path.basename(root);
+  const longDir = "very-long-directory-name-for-mobile-navigation";
+  const longName = "session-notes-with-a-very-long-file-name-for-mobile.ts";
+  const longPath = `docs/guides/${longDir}/${longName}`;
+  mkdirSync(path.join(root, "docs", "guides", longDir), { recursive: true });
+  writeFileSync(path.join(root, longPath), "export const value = 1;\n");
+  writeFileSync(path.join(root, "note.txt"), "seed\n");
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await registerPasskey(page);
+    await addProject(page, root);
+    await page.getByRole("button", { name: `在 ${projectName} 中新建会话` }).click();
+    await page.getByLabel("对话输入").fill("mobile files");
+    await page.getByRole("button", { name: "发送消息" }).click();
+    await expect(page.getByText("收到。", { exact: true })).toBeVisible({ timeout: 20_000 });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole("button", { name: "工作空间", exact: true }).click();
+    const aside = page.getByLabel("项目资源", { exact: true });
+    await expect(aside).toBeVisible();
+    const files = aside.locator(".res321-files");
+    await expect(files).toBeVisible();
+
+    // M01/M02: path row, consolidated tools, 52px rows and no horizontal page overflow.
+    const pathNav = aside.getByRole("navigation", { name: "当前路径" });
+    await expect(pathNav).toContainText(projectName);
+    const toolbar = aside.getByRole("toolbar", { name: "文件操作" });
+    await expect(toolbar.getByRole("button", { name: "快速打开文件" })).toBeVisible();
+    await expect(toolbar.getByRole("button", { name: "文件传输" })).toBeVisible();
+    await expect(toolbar.getByRole("button", { name: "更多文件操作" })).toBeVisible();
+    await expect(toolbar.getByRole("button", { name: "新建文件" })).toHaveCount(0);
+    const folderRow = aside.getByRole("button", { name: "目录 docs", exact: true });
+    const noteRow = aside.getByRole("button", { name: "打开文件 note.txt", exact: true });
+    const rowHeight = async (locator: ReturnType<typeof page.locator>) => {
+      const box = await locator.boundingBox();
+      return box?.height ?? 0;
+    };
+    expect(Math.round(await rowHeight(folderRow))).toBe(52);
+    expect(Math.round(await rowHeight(noteRow))).toBe(52);
+    await expect(folderRow).toContainText("文件夹");
+    const pageOverflow = () =>
+      page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(await pageOverflow()).toBe(false);
+
+    await toolbar.getByRole("button", { name: "更多文件操作" }).click();
+    await expect(page.getByRole("menuitem", { name: "新建文件夹" })).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // Expand a long path, keep the breadcrumb scrolled in its own row and open the file.
+    await folderRow.click();
+    await aside.getByRole("button", { name: "目录 guides", exact: true }).click();
+    await aside.getByRole("button", { name: `目录 ${longDir}`, exact: true }).click();
+    await expect(pathNav).toContainText(longDir);
+    const longRow = aside.getByRole("button", { name: `打开文件 ${longName}`, exact: true });
+    await expect(longRow).toBeVisible();
+    expect(Math.round(await rowHeight(longRow))).toBe(52);
+    expect(await pageOverflow()).toBe(false);
+    await longRow.dblclick();
+
+    const editor = page.getByRole("textbox", { name: "文件内容", exact: true });
+    await expect(editor).toBeVisible({ timeout: 30_000 });
+    await expect(aside.locator(".res321-file-head-mobile")).toBeVisible();
+    await expect(aside.locator(".res321-file-editor-head")).toHaveCount(0);
+    await expect(aside.getByRole("button", { name: "返回文件" })).toBeVisible();
+    const pathLine = aside.locator(".res321-file-mobile-path");
+    await expect(pathLine).toHaveText(longPath);
+    expect(await pageOverflow()).toBe(false);
+    const openedStrip = aside.getByTestId("open-files-strip");
+    await expect(openedStrip).toContainText("已打开");
+
+    // Edit without saving, return to the list and reopen the dirty draft.
+    await editor.focus();
+    const modifier = await page.evaluate(() =>
+      navigator.userAgent.includes("Macintosh") ? "Meta" : "Control",
+    );
+    await page.keyboard.press(`${modifier}+A`);
+    await page.keyboard.insertText("export const value = 2;\n");
+    await expect(aside.locator(".res321-unsaved-badge")).toHaveText("未保存");
+    await aside.getByRole("button", { name: "返回文件" }).click();
+    await expect(
+      aside.getByRole("button", { name: `打开文件 ${longName}`, exact: true }),
+    ).toHaveAttribute("aria-current", "true");
+    await expect(aside.locator(".res321-mobile-file-meta", { hasText: "未保存" })).toBeVisible();
+    await expect(
+      openedStrip.getByRole("button", { name: new RegExp(longName) }),
+    ).toHaveAccessibleName(/未保存/);
+    await openedStrip.getByRole("button", { name: new RegExp(longName) }).click();
+    await expect(editor).toBeVisible();
+    await expect(aside.locator(".monaco-editor .view-lines").first()).toContainText("value = 2");
+    await aside.getByRole("button", { name: "保存文件" }).click();
+    await expect
+      .poll(() => readFileSync(path.join(root, longPath), "utf8"))
+      .toBe("export const value = 2;\n");
+    await expect(aside.locator(".res321-unsaved-badge")).toHaveCount(0);
+
+    // Open a same-name root file via quick open: its path line is not repeated.
+    await aside.getByRole("button", { name: "返回文件" }).click();
+    await toolbar.getByRole("button", { name: "快速打开文件" }).click();
+    const quickOpen = page.getByRole("dialog", { name: "快速打开文件" });
+    await quickOpen.getByRole("combobox", { name: "文件名或相对路径" }).fill("note.txt");
+    await quickOpen.getByRole("option", { name: /^note\.txt / }).click();
+    await expect(editor).toBeVisible();
+    await expect(aside.locator(".res321-file-mobile-path")).toHaveCount(0);
+    const editorTop = await aside.locator(".monaco-editor").first().boundingBox();
+    expect(editorTop?.y ?? 999).toBeLessThan(180);
+
+    // M06: transfer from the mobile row opens a titled queue with clear in the subhead.
+    await aside.getByRole("button", { name: "返回文件" }).click();
+    await noteRow.click({ button: "right" });
+    const download = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "下载文件" }).click();
+    await download;
+    const status = aside.getByTestId("transfer-status");
+    await expect(status).toBeVisible();
+    await status.click();
+    const transferPane = aside.locator(".res321-transfers-pane");
+    await expect(transferPane).toBeVisible();
+    await expect(transferPane.locator(".res321-mobile-subhead")).toContainText("传输");
+    const transferRow = transferPane.getByTestId("transfer-row").filter({ hasText: "note.txt" });
+    await expect(transferRow).toContainText("已完成");
+    await expect(transferRow).toContainText("下载到浏览器");
+    await expect(transferRow).toContainText("5 B");
+    await expect(transferPane.locator(".res321-transfer-head")).toHaveCount(0);
+    expect(await pageOverflow()).toBe(false);
+    await transferPane.getByRole("button", { name: "清除已完成" }).click();
+    await expect(transferPane.getByTestId("transfer-row")).toHaveCount(0);
+    await transferPane.getByRole("button", { name: "返回文件" }).click();
+    await expect(files).toBeVisible();
+    await expect(openedStrip).toBeVisible();
+
+    // M04: the open-views sheet names files and views with helper copy.
+    await aside.getByRole("button", { name: "已打开的视图" }).click();
+    const sheet = page.getByRole("dialog", { name: "已打开的视图" });
+    await expect(sheet).toContainText("隐藏视图不会终止终端、服务或任务");
+    await expect(sheet.getByRole("button", { name: /note\.txt/ })).toContainText("文件");
+    await expect(sheet.getByRole("button", { name: "预览 · 已登记服务" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "临时开发服务" })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: /终端/ })).toBeVisible();
   } finally {
     await cleanupProject(page, root);
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

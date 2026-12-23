@@ -53,8 +53,30 @@ vi.mock("@/features/files/useFileWatch", () => ({
   useFileWatch: () => "文件监听已连接",
 }));
 vi.mock("@/features/windows/FileWindow", () => ({
-  FileWindow: ({ tab }: { tab: { title: string } }) => (
-    <div data-testid="fake-file-window">{tab.title}</div>
+  FileWindow: ({
+    tab,
+    mobile,
+    onBack,
+    onClose,
+  }: {
+    tab: { title: string };
+    mobile?: boolean;
+    onBack?: () => void;
+    onClose?: () => void;
+  }) => (
+    <div data-testid="fake-file-window">
+      {tab.title}
+      {mobile ? (
+        <>
+          <button type="button" onClick={() => onBack?.()}>
+            返回文件
+          </button>
+          <button type="button" onClick={() => onClose?.()}>
+            关闭文件
+          </button>
+        </>
+      ) : null}
+    </div>
   ),
 }));
 vi.mock("@/components/sections/FileTreePanel", () => ({
@@ -363,7 +385,7 @@ describe("ResourceWorkspace mobile full-screen page", () => {
     expect(useResourceWorkspaceStore.getState().mobileWorkspaceOpen).toBe(false);
   });
 
-  it("opens the open-views sheet with current files and resource tabs", () => {
+  it("opens the open-views sheet with file and view names plus helper description", () => {
     useWindowStore.getState().open({
       kind: "files",
       resourceId: "/prj_a/a.txt",
@@ -371,6 +393,13 @@ describe("ResourceWorkspace mobile full-screen page", () => {
       projectId: "prj_a",
       source: "project",
       file: { scope: { projectId: "prj_a" }, path: "a.txt" },
+    });
+    useWindowStore.getState().open({
+      kind: "terminal",
+      resourceId: "term_1",
+      title: "zsh",
+      projectId: "prj_a",
+      source: "project",
     });
     useResourceWorkspaceStore.setState({
       ...DEFAULT_RESOURCE_WORKSPACE_STATE,
@@ -380,9 +409,65 @@ describe("ResourceWorkspace mobile full-screen page", () => {
     renderWorkspace("mobile");
     fireEvent.click(screen.getByRole("button", { name: "已打开的视图" }));
     const dialog = screen.getByRole("dialog", { name: "已打开的视图" });
-    expect(within(dialog).getByRole("button", { name: /a\.txt/ })).toBeVisible();
-    expect(within(dialog).getByRole("button", { name: /服务/ })).toBeVisible();
-    fireEvent.click(within(dialog).getByRole("button", { name: /服务/ }));
-    expect(useResourceWorkspaceStore.getState().activeTab).toBe("services");
+    expect(dialog).toHaveTextContent("隐藏视图不会终止终端、服务或任务");
+    const fileRow = within(dialog).getByRole("button", { name: /a\.txt/ });
+    expect(fileRow).toHaveTextContent("文件");
+    expect(within(dialog).getByRole("button", { name: "Git 工作区" })).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "终端 · zsh" })).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "预览 · 已登记服务" })).toBeVisible();
+    expect(within(dialog).getByRole("button", { name: "临时开发服务" })).toBeVisible();
+
+    fireEvent.click(fileRow);
+    expect(useResourceWorkspaceStore.getState().fileView).toBe("editor");
+    expect(screen.queryByRole("dialog", { name: "已打开的视图" })).toBeNull();
+  });
+
+  it("closes mobile tabs through the unsaved request while keeping dirty drafts", async () => {
+    useWindowStore.getState().open({
+      kind: "files",
+      resourceId: "/prj_a/a.txt",
+      title: "a.txt",
+      projectId: "prj_a",
+      source: "project",
+      file: { scope: { projectId: "prj_a" }, path: "a.txt" },
+    });
+    const win = useWindowStore.getState().windows[0];
+    const tab = win?.tabs[0];
+    if (!win || !tab) throw new Error("missing mobile file tab");
+    useFileDraftStore.setState({
+      drafts: { [tab.resourceId]: { text: "changed", baseVersion: "v1" } },
+    });
+    vi.mocked(saveDraft).mockRejectedValue(new Error("VERSION_CONFLICT"));
+    useResourceWorkspaceStore.setState({
+      ...DEFAULT_RESOURCE_WORKSPACE_STATE,
+      initialized: true,
+      mobileWorkspaceOpen: true,
+      fileView: "editor",
+    });
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <QueryClientProvider client={queryClient}>
+          <ResourceWorkspace layout="mobile" visible />
+          <FileLifecycle />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "关闭文件" }));
+    expect(await screen.findByText("未保存的文件")).toBeVisible();
+    expect(useFileDraftStore.getState().closeRequest).toEqual({ windowId: win.id, tabId: tab.id });
+    expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "保存并关闭" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("本地草稿已保留");
+    expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
+    expect(useFileDraftStore.getState().drafts[tab.resourceId]?.text).toBe("changed");
+
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    expect(await screen.findByTestId("fake-file-window")).toHaveTextContent("a.txt");
+    expect(screen.getByRole("button", { name: "返回文件" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "关闭文件" }));
+    fireEvent.click(await screen.findByRole("button", { name: "放弃改动" }));
+    expect(useWindowStore.getState().windows).toHaveLength(0);
   });
 });

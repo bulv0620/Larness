@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it } from "vitest";
 import { type Transfer, useTransferStore } from "./store";
-import { TransferStatusBar } from "./TransferWindow";
+import { TransferStatusBar, TransferWindow } from "./TransferWindow";
 
 function transfer(
   id: string,
@@ -132,6 +132,98 @@ it("drops the total once finished records are cleared", () => {
 it("renders nothing without records", () => {
   render(<TransferStatusBar />);
   expect(screen.queryByTestId("transfer-status")).toBeNull();
+});
+
+it("renders mobile queue rows with direction labels, target, size and progress", () => {
+  useTransferStore.setState({
+    transfers: [
+      {
+        ...transfer("up", "upload", "running"),
+        path: "docs/shot.png",
+        name: "shot.png",
+        size: 1200,
+        loaded: 600,
+      },
+      {
+        ...transfer("done", "upload", "done"),
+        path: "src/theme.json",
+        name: "theme.json",
+        size: 18432,
+        loaded: 18432,
+      },
+      {
+        ...transfer("down", "download", "running"),
+        path: "docs/report.pdf",
+        name: "report.pdf",
+        size: 430080,
+        loaded: 163430,
+      },
+    ],
+  });
+  render(<TransferWindow mobile />);
+  expect(document.querySelector(".res321-transfer-head")).toBeNull();
+  const rows = screen.getAllByTestId("transfer-row");
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toHaveTextContent("上传中");
+  expect(rows[0]).toHaveTextContent("上传至 docs");
+  expect(rows[0]).toHaveTextContent("1.2 KB");
+  expect(rows[0]).toHaveTextContent("50%");
+  expect(rows[0]?.querySelector(".res321-transfer-progress-bar")).toHaveStyle({ width: "50%" });
+  expect(rows[1]).toHaveTextContent("已完成");
+  expect(rows[1]).toHaveTextContent("上传至 src");
+  expect(rows[1]).toHaveTextContent("18 KB");
+  expect(rows[1]).toHaveTextContent("100%");
+  expect(rows[2]).toHaveTextContent("下载中");
+  expect(rows[2]).toHaveTextContent("下载到浏览器");
+  expect(rows[2]).toHaveTextContent("420 KB");
+  expect(rows[2]).toHaveTextContent("38%");
+});
+
+it("keeps failure retry, overwrite, cancel and remove actions on mobile rows", async () => {
+  useTransferStore.setState({
+    transfers: [
+      {
+        ...transfer("failed", "upload", "failed"),
+        path: "note.txt",
+        name: "note.txt",
+        error: "上传失败",
+      },
+      {
+        ...transfer("conflict", "upload", "conflict"),
+        path: "exists.txt",
+        name: "exists.txt",
+        error: "目标文件已存在。",
+        currentVersion: "v1",
+      },
+      { ...transfer("queued", "download", "queued"), path: "queued.txt", name: "queued.txt" },
+      { ...transfer("done", "download", "done"), path: "done.txt", name: "done.txt" },
+    ],
+  });
+  render(<TransferWindow mobile />);
+  const failedRow = screen.getAllByTestId("transfer-row")[0];
+  expect(failedRow).toHaveTextContent("失败");
+  expect(failedRow).toHaveTextContent("上传失败");
+  fireEvent.click(screen.getByRole("button", { name: "重试 note.txt" }));
+  await waitFor(() => expect(failedRow).toHaveTextContent("等待中"));
+
+  const conflictRow = screen.getAllByTestId("transfer-row")[1];
+  expect(conflictRow).toHaveTextContent("已存在");
+  expect(conflictRow).toHaveTextContent("目标文件已存在。");
+  fireEvent.click(screen.getByRole("button", { name: "覆盖" }));
+  await waitFor(() => expect(conflictRow).toHaveTextContent("等待中"));
+
+  fireEvent.click(screen.getByRole("button", { name: "取消 queued.txt" }));
+  const cancelledRow = screen
+    .getAllByTestId("transfer-row")
+    .find((row) => row.textContent?.includes("queued.txt"));
+  expect(cancelledRow).toHaveTextContent("已取消");
+  expect(screen.getByRole("button", { name: "重试 queued.txt" })).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "移除 done.txt" }));
+  await waitFor(() => expect(screen.queryByText("done.txt")).toBeNull());
+  expect(useTransferStore.getState().transfers.some((item) => item.name === "done.txt")).toBe(
+    false,
+  );
 });
 
 it("renders nothing outside the file segment", () => {

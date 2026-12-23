@@ -1,6 +1,12 @@
-import { ErrorMessage } from "@larness/ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  ErrorMessage,
+} from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
-import { LocateFixed, RotateCw } from "lucide-react";
+import { ChevronLeft, LocateFixed, MoreHorizontal, RotateCw } from "lucide-react";
 import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { saveDraft } from "@/features/files/actions";
@@ -15,22 +21,51 @@ import { DemoFileWindow } from "./DemoFileWindow";
 import { FileHeaderSlotContext } from "./fileHeaderSlot";
 
 const FileEditor = lazy(() => import("@/features/files/FileEditor"));
-export function FileWindow({ tab, active }: { tab: WindowTab; active?: boolean }) {
-  if (USE_MOCKS) return <DemoFileWindow tab={tab} />;
+export function FileWindow({
+  tab,
+  active,
+  mobile = false,
+  onBack,
+  onClose,
+}: {
+  tab: WindowTab;
+  active?: boolean;
+  mobile?: boolean;
+  onBack?: () => void;
+  onClose?: () => void;
+}) {
+  if (USE_MOCKS)
+    return <DemoFileWindow tab={tab} mobile={mobile} onBack={onBack} onClose={onClose} />;
   if (!tab.file)
     return (
       <div className="res321-file-missing">从文件树打开文件。旧的预览 Tab 请关闭后重新打开。</div>
     );
-  return <EditableFile key={tab.id} tab={tab} target={tab.file} active={active} />;
+  return (
+    <EditableFile
+      key={tab.id}
+      tab={tab}
+      target={tab.file}
+      active={active}
+      mobile={mobile}
+      onBack={onBack}
+      onClose={onClose}
+    />
+  );
 }
 function EditableFile({
   tab,
   target,
   active,
+  mobile = false,
+  onBack,
+  onClose,
 }: {
   tab: WindowTab;
   target: NonNullable<WindowTab["file"]>;
   active?: boolean;
+  mobile?: boolean;
+  onBack?: () => void;
+  onClose?: () => void;
 }) {
   const query = useQuery({
     queryKey: fileKey(target.scope, target.path),
@@ -81,6 +116,67 @@ function EditableFile({
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, [saving, query.isError, conflict, tab, tabActive]);
+  const mobileHeader = (
+    <div className="res321-file-head res321-file-head-mobile">
+      {onBack ? (
+        <button
+          type="button"
+          className="res321-back-inline res321-mobile-file-back"
+          aria-label="返回文件"
+          onClick={onBack}
+        >
+          <ChevronLeft size={18} aria-hidden="true" />
+          <span>文件</span>
+        </button>
+      ) : null}
+      <span className="res321-mobile-file-title" title={target.path}>
+        <strong className="res321-mobile-editor-name">{tab.title}</strong>
+        {draft ? <span className="res321-unsaved-badge">未保存</span> : null}
+      </span>
+      <div className="res321-mobile-file-actions">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="res321-mobile-file-icon-btn"
+              aria-label="更多文件操作"
+              title="更多文件操作"
+            >
+              <MoreHorizontal size={18} aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent appearance="v321" align="end" className="min-w-[180px]">
+            <DropdownMenuItem
+              onSelect={() =>
+                useNavigationStore.getState().revealFile(scopeId(target.scope), target.path)
+              }
+            >
+              在文件树中定位
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={saving}
+              onSelect={() => {
+                setError(null);
+                void query.refetch();
+              }}
+            >
+              刷新文件
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <button
+          type="button"
+          aria-label="保存文件"
+          title="保存文件"
+          className="res321-file-save-btn"
+          disabled={!draft || saving || conflict || query.isError}
+          onClick={save}
+        >
+          {saving ? "保存中…" : "保存"}
+        </button>
+      </div>
+    </div>
+  );
   const fileHead = (
     <div className="res321-file-head">
       {headerSlot ? null : (
@@ -127,7 +223,20 @@ function EditableFile({
   );
   return (
     <div ref={rootRef} className="res321-file-window">
-      {headerSlot ? createPortal(fileHead, headerSlot) : fileHead}
+      {mobile ? (
+        <>
+          {mobileHeader}
+          {target.path !== tab.title ? (
+            <div className="res321-file-mobile-path" title={target.path}>
+              {target.path}
+            </div>
+          ) : null}
+        </>
+      ) : headerSlot ? (
+        createPortal(fileHead, headerSlot)
+      ) : (
+        fileHead
+      )}
       <ErrorMessage
         message={query.isError ? fileError(query.error) : conflict ? null : error}
         onDismiss={query.isError ? undefined : () => setError(null)}
@@ -199,6 +308,11 @@ function EditableFile({
           UTF-8 · {draft ? "未保存" : "已同步"}
           {query.isFetching ? " · 正在刷新" : ""} · {monitoring ?? "正在连接文件监听…"}
         </span>
+        {mobile && onClose ? (
+          <button type="button" className="res321-mobile-file-close" onClick={onClose}>
+            关闭文件
+          </button>
+        ) : null}
       </div>
     </div>
   );

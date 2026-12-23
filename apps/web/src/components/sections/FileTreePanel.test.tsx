@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import * as api from "@/features/files/api";
+import { useFileDraftStore } from "@/features/files/drafts";
 import { useTransferStore } from "@/features/transfers/store";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -35,11 +36,11 @@ beforeEach(() => {
   vi.mocked(api.listDirectory).mockReset();
 });
 
-function tree(projectId: string | null, onQuickOpen?: () => void) {
+function tree(projectId: string | null, onQuickOpen?: () => void, mobile = false) {
   return (
     <QueryClientProvider client={queryClient}>
       <div data-file-tree-scroll>
-        <FileTreePanel projectId={projectId} onQuickOpen={onQuickOpen} />
+        <FileTreePanel projectId={projectId} onQuickOpen={onQuickOpen} mobile={mobile} />
       </div>
     </QueryClientProvider>
   );
@@ -819,6 +820,123 @@ it("cancels a drag on Escape and when the pointer leaves the panel", async () =>
 
   expect(vi.mocked(api.applyFileAction)).not.toHaveBeenCalled();
   expect(folder).toHaveAttribute("aria-expanded", "true");
+});
+
+it("renders the mobile path, consolidated tools, open-file strip slot and 52px-sized rows", async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.listDirectory).mockImplementation(async (_scope, path) => ({
+    revision,
+    items:
+      path === "."
+        ? [
+            { ...folderEntry, path: "src", name: "src" },
+            { ...rootEntry, path: "note.txt", name: "note.txt" },
+          ]
+        : [{ ...nestedEntry, path: "src/note.txt", name: "note.txt" }],
+    nextCursor: null,
+  }));
+  const quickOpen = vi.fn();
+  const openTransfers = vi.fn();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <div data-file-tree-scroll>
+        <FileTreePanel
+          projectId="p1"
+          mobile
+          onQuickOpen={quickOpen}
+          onOpenTransfers={openTransfers}
+          transferActive={2}
+        />
+      </div>
+    </QueryClientProvider>,
+  );
+
+  const path = await screen.findByRole("navigation", { name: "当前路径" });
+  expect(path).toHaveTextContent("alpha-project");
+  const toolbar = screen.getByRole("toolbar", { name: "文件操作" });
+  expect(within(toolbar).getByRole("button", { name: "快速打开文件" })).toBeVisible();
+  expect(within(toolbar).getByRole("button", { name: "文件传输，2 项进行中" })).toBeVisible();
+  expect(within(toolbar).getAllByRole("button")).toHaveLength(3);
+  expect(within(toolbar).queryByRole("button", { name: "新建文件" })).toBeNull();
+  expect(within(toolbar).queryByRole("button", { name: "显示忽略项" })).toBeNull();
+
+  fireEvent.click(within(toolbar).getByRole("button", { name: "快速打开文件" }));
+  expect(quickOpen).toHaveBeenCalledTimes(1);
+  fireEvent.click(within(toolbar).getByRole("button", { name: "文件传输，2 项进行中" }));
+  expect(openTransfers).toHaveBeenCalledTimes(1);
+
+  await user.click(within(toolbar).getByRole("button", { name: "更多文件操作" }));
+  const menu = await screen.findByRole("menu");
+  expect(within(menu).getByRole("menuitem", { name: "新建文件" })).toBeVisible();
+  expect(within(menu).getByRole("menuitem", { name: "新建文件夹" })).toBeVisible();
+  expect(within(menu).getByRole("menuitem", { name: "显示忽略项" })).toBeVisible();
+  expect(within(menu).getByRole("menuitem", { name: "全部折叠" })).toBeVisible();
+  await user.click(within(menu).getByRole("menuitem", { name: "显示忽略项" }));
+  expect(useNavigationStore.getState().showIgnoredFiles).toBe(true);
+
+  fireEvent.click(await screen.findByRole("button", { name: "目录 src" }));
+  expect(path).toHaveTextContent("alpha-project/src");
+  expect(await screen.findByRole("button", { name: "打开文件 note.txt" })).toBeVisible();
+
+  await user.click(within(toolbar).getByRole("button", { name: "更多文件操作" }));
+  const nextMenu = await screen.findByRole("menu");
+  expect(within(nextMenu).getByRole("menuitem", { name: "隐藏忽略项" })).toBeVisible();
+});
+
+it("shows folder hints and unsaved metadata on mobile rows", async () => {
+  vi.mocked(api.listDirectory).mockResolvedValue({
+    revision,
+    items: [
+      { ...folderEntry, path: "docs", name: "docs" },
+      { ...file, path: "note.txt", name: "note.txt" },
+    ],
+    nextCursor: null,
+  });
+  const tab = {
+    id: "tab-note",
+    kind: "files" as const,
+    resourceId: "/p/note.txt",
+    title: "note.txt",
+    projectId: "p1",
+    sourceSessionId: null,
+    originType: "project" as const,
+    file: { scope: { projectId: "p1" }, path: "note.txt" },
+  };
+  useWindowStore.setState({
+    windows: [
+      {
+        id: "win-files",
+        tabs: [tab],
+        activeTabId: tab.id,
+        filter: { mode: "all" },
+        x: 0,
+        y: 0,
+        width: 400,
+        height: 600,
+        z: 10,
+        minimized: false,
+        maximized: false,
+        pinned: false,
+        restore: null,
+      },
+    ],
+    focusedId: "win-files",
+    zCounter: 10,
+    lastFilters: {},
+  });
+  useFileDraftStore.setState({
+    drafts: { "/p/note.txt": { text: "draft", baseVersion: revision } },
+    saving: {},
+    monitoring: {},
+    closeRequest: null,
+  });
+
+  render(tree("p1", undefined, true));
+  const folderRow = await screen.findByRole("button", { name: "目录 docs" });
+  expect(folderRow).toHaveTextContent("文件夹");
+  const fileRow = await screen.findByRole("button", { name: "打开文件 note.txt" });
+  expect(fileRow).toHaveTextContent("未保存");
+  expect(fileRow.querySelector(".res321-mobile-row-chevron")).not.toBeNull();
 });
 
 it("expands a collapsed folder after hovering it during a drag", async () => {

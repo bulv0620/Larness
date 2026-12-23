@@ -170,7 +170,166 @@ const labels: Record<string, string> = {
   cancelled: "已取消",
 };
 
-export function TransferWindow() {
+function uploadDirectoryLabel(path: string, name: string): string {
+  const normalized = path.replaceAll("\\", "/");
+  if (normalized === name) return "工作区根目录";
+  if (normalized.endsWith(`/${name}`)) {
+    const directory = normalized.slice(0, -(name.length + 1));
+    return directory || "工作区根目录";
+  }
+  return normalized || "工作区根目录";
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = units[0];
+  for (let index = 1; index < units.length && value >= 1024; index += 1) {
+    value /= 1024;
+    unit = units[index];
+  }
+  const rounded = value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded : rounded.toFixed(1)} ${unit}`;
+}
+
+function MobileTransferRow({
+  transfer,
+  overwrite,
+  retry,
+  cancel,
+  remove,
+}: {
+  transfer: Transfer;
+  overwrite: (id: string) => void;
+  retry: (id: string) => void;
+  cancel: (id: string) => void;
+  remove: (id: string) => void;
+}) {
+  const done = transfer.status === "done";
+  const Icon = transfer.direction === "upload" ? ArrowUpFromLine : ArrowDownToLine;
+  const percent = transferPercent(transfer);
+  const stateLabel =
+    transfer.status === "running"
+      ? transfer.direction === "upload"
+        ? "上传中"
+        : "下载中"
+      : labels[transfer.status];
+  const target =
+    transfer.direction === "upload"
+      ? `上传至 ${uploadDirectoryLabel(transfer.path, transfer.name)}`
+      : "下载到浏览器";
+  const size = transfer.size > 0 ? formatSize(transfer.size) : null;
+  const showProgress = transfer.status === "running" || transfer.status === "queued" || done;
+
+  return (
+    <li
+      data-testid="transfer-row"
+      data-direction={transfer.direction}
+      data-status={transfer.status}
+      className="res321-transfer-row"
+    >
+      <span className="res321-transfer-row-iconbox">
+        <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+      </span>
+      <div className="res321-transfer-row-main">
+        <div className="res321-transfer-row-top">
+          <span className="res321-transfer-name" title={transfer.path}>
+            {transfer.name}
+          </span>
+          <span
+            className={cn(
+              "res321-transfer-state",
+              done && "is-success",
+              transfer.status === "failed" && "is-danger",
+              transfer.status === "conflict" && "is-warning",
+            )}
+          >
+            {stateLabel}
+          </span>
+        </div>
+        <div className="res321-transfer-row-sub">
+          <span className="res321-transfer-target" title={transfer.path}>
+            {target}
+            {size ? ` · ${size}` : ""}
+          </span>
+          {percent !== null ? <span className="res321-transfer-percent">{percent}%</span> : null}
+        </div>
+        {showProgress ? (
+          <div
+            className="res321-transfer-progress"
+            role="progressbar"
+            aria-label={`${transfer.name} 进度`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent ?? 0}
+          >
+            <div
+              className={cn("res321-transfer-progress-bar", done && "is-success")}
+              style={{ width: `${percent ?? 0}%` }}
+            />
+          </div>
+        ) : null}
+        {transfer.error ? (
+          <p
+            className={cn(
+              "res321-transfer-error",
+              transfer.status === "failed" ? "is-danger" : "is-warning",
+            )}
+            title={transfer.error}
+          >
+            {transfer.error}
+          </p>
+        ) : null}
+      </div>
+      <div className="res321-transfer-actions">
+        {transfer.status === "conflict" ? (
+          <button
+            type="button"
+            className="res321-transfer-overwrite"
+            onClick={() => overwrite(transfer.id)}
+          >
+            覆盖
+          </button>
+        ) : null}
+        {transfer.status === "failed" || transfer.status === "cancelled" ? (
+          <button
+            type="button"
+            aria-label={`重试 ${transfer.name}`}
+            title="重试"
+            className="res321-transfer-icon"
+            onClick={() => retry(transfer.id)}
+          >
+            <RotateCw size={14} />
+          </button>
+        ) : null}
+        {transfer.status === "queued" || transfer.status === "running" ? (
+          <button
+            type="button"
+            aria-label={`取消 ${transfer.name}`}
+            title="取消"
+            className="res321-transfer-icon"
+            onClick={() => cancel(transfer.id)}
+          >
+            <X size={14} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label={`移除 ${transfer.name}`}
+            title="移除"
+            className="res321-transfer-icon"
+            onClick={() => remove(transfer.id)}
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
+export function TransferWindow({ mobile = false }: { mobile?: boolean }) {
   const transfers = useTransferStore((state) => state.transfers);
   const overwrite = useTransferStore((state) => state.overwrite);
   const retry = useTransferStore((state) => state.retry);
@@ -182,29 +341,44 @@ export function TransferWindow() {
   ).length;
 
   return (
-    <div className="res321-transfer-window">
-      <div className="res321-transfer-head">
-        <span className="text-ink">
-          {active ? `${active} 项进行中` : transfers.length ? "没有进行中的传输" : "暂无传输"}
-        </span>
-        <span className="text-ink-3">共 {transfers.length} 项</span>
-        <button
-          type="button"
-          className="res321-transfer-clear"
-          disabled={
-            !transfers.some(
-              (item) =>
-                item.status !== "queued" && item.status !== "running" && item.status !== "conflict",
-            )
-          }
-          onClick={clearFinished}
-        >
-          清除已完成
-        </button>
-      </div>
+    <div className={cn("res321-transfer-window", mobile && "is-mobile")}>
+      {mobile ? null : (
+        <div className="res321-transfer-head">
+          <span className="text-ink">
+            {active ? `${active} 项进行中` : transfers.length ? "没有进行中的传输" : "暂无传输"}
+          </span>
+          <span className="text-ink-3">共 {transfers.length} 项</span>
+          <button
+            type="button"
+            className="res321-transfer-clear"
+            disabled={
+              !transfers.some(
+                (item) =>
+                  item.status !== "queued" &&
+                  item.status !== "running" &&
+                  item.status !== "conflict",
+              )
+            }
+            onClick={clearFinished}
+          >
+            清除已完成
+          </button>
+        </div>
+      )}
       {transfers.length ? (
         <ul className="res321-transfer-list">
           {transfers.map((transfer) => {
+            if (mobile)
+              return (
+                <MobileTransferRow
+                  key={transfer.id}
+                  transfer={transfer}
+                  overwrite={overwrite}
+                  retry={retry}
+                  cancel={cancel}
+                  remove={remove}
+                />
+              );
             const Icon = transfer.direction === "upload" ? ArrowUpFromLine : ArrowDownToLine;
             const percent = transferPercent(transfer);
             return (

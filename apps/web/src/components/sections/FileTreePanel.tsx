@@ -1,5 +1,13 @@
 import type { FileAction, FileScope, GatewaySnapshot } from "@larness/shared";
-import { cn, ErrorMessage } from "@larness/ui";
+import {
+  cn,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  ErrorMessage,
+} from "@larness/ui";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   ArrowUpFromLine,
@@ -12,9 +20,17 @@ import {
   FolderPlus,
   Funnel,
   FunnelX,
+  MoreHorizontal,
   Search,
 } from "lucide-react";
-import { type KeyboardEvent, useCallback, useLayoutEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { openFile, relocateOpenDirectory, relocateOpenFile } from "@/features/files/actions";
 import {
   applyFileAction,
@@ -46,6 +62,7 @@ import { queryClient, useSnapshot } from "@/lib/queries";
 import { activeWorkspaceScope, unassignedWorkspaceLabel } from "@/lib/workspaceScope";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
+import { useWindowStore } from "@/stores/windowStore";
 import { DemoFileTreePanel } from "./DemoFileTreePanel";
 
 const root = ["."];
@@ -65,12 +82,16 @@ export function FileTreePanel({
   onOpenTransfers,
   transferActive = 0,
   onOpenFile,
+  mobile = false,
+  openFiles,
 }: {
   projectId: string | null;
   onQuickOpen?: () => void;
   onOpenTransfers?: () => void;
   transferActive?: number;
   onOpenFile?: (path: string) => void;
+  mobile?: boolean;
+  openFiles?: ReactNode;
 }) {
   const sessionId = useNavigationStore((state) => state.sessionId);
   const { data } = useSnapshot();
@@ -82,6 +103,8 @@ export function FileTreePanel({
         onOpenTransfers={onOpenTransfers}
         transferActive={transferActive}
         onOpenFile={onOpenFile}
+        mobile={mobile}
+        openFiles={openFiles}
       />
     );
   const scope = activeWorkspaceScope(projectId, sessionId, data.sessions);
@@ -94,6 +117,8 @@ export function FileTreePanel({
       onOpenTransfers={onOpenTransfers}
       transferActive={transferActive}
       onOpenFile={onOpenFile}
+      mobile={mobile}
+      openFiles={openFiles}
     />
   );
 }
@@ -117,6 +142,8 @@ function RealFileTree({
   onOpenTransfers,
   transferActive = 0,
   onOpenFile,
+  mobile = false,
+  openFiles,
 }: {
   scope: FileScope;
   label: string;
@@ -124,6 +151,8 @@ function RealFileTree({
   onOpenTransfers?: () => void;
   transferActive?: number;
   onOpenFile?: (path: string) => void;
+  mobile?: boolean;
+  openFiles?: ReactNode;
 }) {
   const id = scopeId(scope);
   const treeWidth = useNavigationStore((state) => state.resourceWidth);
@@ -132,6 +161,17 @@ function RealFileTree({
   const reveal = useNavigationStore((state) =>
     state.fileReveal?.scope === id ? state.fileReveal : null,
   );
+  const windows = useWindowStore((state) => (mobile ? state.windows : null));
+  const drafts = useFileDraftStore((state) => (mobile ? state.drafts : null));
+  const dirtyPaths = new Set<string>();
+  if (mobile && windows && drafts) {
+    for (const win of windows) {
+      for (const tab of win.tabs) {
+        if (!tab.file || !drafts[tab.resourceId]) continue;
+        if (scopeId(tab.file.scope) === id) dirtyPaths.add(tab.file.path);
+      }
+    }
+  }
   const [selected, setSelected] = useState<string | null>(null);
   const [edit, setEdit] = useState<Edit | null>(null);
   const [staleDelete, setStaleDelete] = useState(false);
@@ -567,111 +607,203 @@ function RealFileTree({
   // A selected row names itself; otherwise the toolbar names the workspace.
   const selectedPath = selected && selected !== "." ? selected : null;
   const scopeTitle = selectedPath ?? label;
+  const crumbs = selectedPath ? selectedPath.split("/") : [];
+  const toggleIgnored = () => {
+    if (showIgnored && selected) setSelected(null);
+    useNavigationStore.getState().toggleIgnoredFiles();
+  };
+  const collapseAll = () => {
+    if (selected?.includes("/")) setSelected(null);
+    useNavigationStore.getState().setExpandedFileDirectories(id, root);
+  };
 
   return (
     <div className="res321-tree-wrap">
       <div className="res321-tree-head">
-        <div className="res321-tree-scope-row">
-          <span
-            data-testid="file-tree-scope"
-            title={scopeTitle}
-            className="res321-tree-scope min-w-0 flex-1 truncate pl-1.5"
-          >
-            {selectedPath ? shortenPath(selectedPath) : label}
-          </span>
-        </div>
-        <div
-          role="toolbar"
-          aria-label="文件操作"
-          data-testid="file-tree-header"
-          className="file-tree-toolbar res321-tree-toolbar sticky top-0 isolate z-10 mb-1 flex min-h-8 items-center gap-1 px-1.5"
-        >
-          <div className="flex shrink-0 items-center gap-0.5">
-            <button
-              type="button"
-              aria-label="新建文件"
-              title="新建文件"
-              disabled={busy}
-              className="res321-tree-tool"
-              onPointerDown={rememberScroll}
-              onClick={() => startCreate("createFile")}
-            >
-              <FilePlus2 size={14} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="新建目录"
-              title="新建目录"
-              disabled={busy}
-              className="res321-tree-tool"
-              onPointerDown={rememberScroll}
-              onClick={() => startCreate("createDirectory")}
-            >
-              <FolderPlus size={14} aria-hidden="true" />
-            </button>
-            {onOpenTransfers ? (
-              <button
-                type="button"
-                aria-label={
-                  transferActive > 0 ? `文件传输，${transferActive} 项进行中` : "文件传输"
-                }
-                title="文件传输"
-                className="res321-tree-tool res321-tree-transfer"
-                onClick={onOpenTransfers}
-              >
-                <ArrowUpFromLine size={14} aria-hidden="true" />
-                {transferActive > 0 ? (
-                  <span className="res321-tree-badge" aria-hidden="true">
-                    {transferActive}
+        {mobile ? (
+          <>
+            <nav className="res321-m-crumbs" aria-label="当前路径" title={scopeTitle}>
+              <span className={cn("res321-m-crumb", crumbs.length === 0 && "is-current")}>
+                {label}
+              </span>
+              {crumbs.map((segment, index) => (
+                <span key={`${index}-${segment}`} className="res321-m-crumb-group">
+                  <span className="res321-m-crumb-sep" aria-hidden="true">
+                    /
                   </span>
-                ) : null}
-              </button>
-            ) : null}
-            {onQuickOpen ? (
-              <button
-                type="button"
-                aria-label="快速打开文件"
-                aria-keyshortcuts="Meta+P Control+P"
-                title="快速打开文件（⌘P / Ctrl+P）"
-                className="res321-tree-tool"
-                onClick={onQuickOpen}
+                  <span
+                    className={cn("res321-m-crumb", index === crumbs.length - 1 && "is-current")}
+                  >
+                    {segment}
+                  </span>
+                </span>
+              ))}
+            </nav>
+            <div
+              role="toolbar"
+              aria-label="文件操作"
+              data-testid="file-tree-header"
+              className="res321-m-tool-row"
+            >
+              {onQuickOpen ? (
+                <button
+                  type="button"
+                  aria-label="快速打开文件"
+                  aria-keyshortcuts="Meta+P Control+P"
+                  title="快速打开文件"
+                  className="res321-m-tool"
+                  onClick={onQuickOpen}
+                >
+                  <Search size={18} aria-hidden="true" />
+                </button>
+              ) : null}
+              {onOpenTransfers ? (
+                <button
+                  type="button"
+                  aria-label={
+                    transferActive > 0 ? `文件传输，${transferActive} 项进行中` : "文件传输"
+                  }
+                  title="文件传输"
+                  className="res321-m-tool res321-m-transfer"
+                  onClick={onOpenTransfers}
+                >
+                  <ArrowUpFromLine size={18} aria-hidden="true" />
+                  {transferActive > 0 ? (
+                    <span className="res321-m-badge" aria-hidden="true">
+                      {transferActive}
+                    </span>
+                  ) : null}
+                </button>
+              ) : null}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="更多文件操作"
+                    title="更多文件操作"
+                    className="res321-m-tool"
+                  >
+                    <MoreHorizontal size={18} aria-hidden="true" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent appearance="v321" align="start" className="min-w-[180px]">
+                  <DropdownMenuItem disabled={busy} onSelect={() => startCreate("createFile")}>
+                    新建文件
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={busy} onSelect={() => startCreate("createDirectory")}>
+                    新建文件夹
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={toggleIgnored}>
+                    {showIgnored ? "隐藏忽略项" : "显示忽略项"}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem disabled={expanded.length === 1} onSelect={collapseAll}>
+                    全部折叠
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="res321-tree-scope-row">
+              <span
+                data-testid="file-tree-scope"
+                title={scopeTitle}
+                className="res321-tree-scope min-w-0 flex-1 truncate pl-1.5"
               >
-                <Search size={14} aria-hidden="true" />
-              </button>
-            ) : null}
-            <button
-              type="button"
-              aria-label={showIgnored ? "隐藏忽略项" : "显示忽略项"}
-              aria-pressed={showIgnored}
-              title={
-                showIgnored
-                  ? "隐藏默认忽略的目录与文件"
-                  : "显示默认忽略的目录与文件（.git、node_modules、dist 等）"
-              }
-              className="res321-tree-tool"
-              onClick={() => {
-                if (showIgnored && selected) setSelected(null);
-                useNavigationStore.getState().toggleIgnoredFiles();
-              }}
+                {selectedPath ? shortenPath(selectedPath) : label}
+              </span>
+            </div>
+            <div
+              role="toolbar"
+              aria-label="文件操作"
+              data-testid="file-tree-header"
+              className="file-tree-toolbar res321-tree-toolbar sticky top-0 isolate z-10 mb-1 flex min-h-8 items-center gap-1 px-1.5"
             >
-              {showIgnored ? <FunnelX size={13} /> : <Funnel size={13} />}
-            </button>
-            <button
-              type="button"
-              aria-label="全部折叠"
-              title="全部折叠"
-              disabled={expanded.length === 1}
-              className="res321-tree-tool disabled:opacity-40"
-              onClick={() => {
-                if (selected?.includes("/")) setSelected(null);
-                useNavigationStore.getState().setExpandedFileDirectories(id, root);
-              }}
-            >
-              <ChevronsDownUp size={13} />
-            </button>
-          </div>
-        </div>
+              <div className="flex shrink-0 items-center gap-0.5">
+                <button
+                  type="button"
+                  aria-label="新建文件"
+                  title="新建文件"
+                  disabled={busy}
+                  className="res321-tree-tool"
+                  onPointerDown={rememberScroll}
+                  onClick={() => startCreate("createFile")}
+                >
+                  <FilePlus2 size={14} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="新建目录"
+                  title="新建目录"
+                  disabled={busy}
+                  className="res321-tree-tool"
+                  onPointerDown={rememberScroll}
+                  onClick={() => startCreate("createDirectory")}
+                >
+                  <FolderPlus size={14} aria-hidden="true" />
+                </button>
+                {onOpenTransfers ? (
+                  <button
+                    type="button"
+                    aria-label={
+                      transferActive > 0 ? `文件传输，${transferActive} 项进行中` : "文件传输"
+                    }
+                    title="文件传输"
+                    className="res321-tree-tool res321-tree-transfer"
+                    onClick={onOpenTransfers}
+                  >
+                    <ArrowUpFromLine size={14} aria-hidden="true" />
+                    {transferActive > 0 ? (
+                      <span className="res321-tree-badge" aria-hidden="true">
+                        {transferActive}
+                      </span>
+                    ) : null}
+                  </button>
+                ) : null}
+                {onQuickOpen ? (
+                  <button
+                    type="button"
+                    aria-label="快速打开文件"
+                    aria-keyshortcuts="Meta+P Control+P"
+                    title="快速打开文件（⌘P / Ctrl+P）"
+                    className="res321-tree-tool"
+                    onClick={onQuickOpen}
+                  >
+                    <Search size={14} aria-hidden="true" />
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  aria-label={showIgnored ? "隐藏忽略项" : "显示忽略项"}
+                  aria-pressed={showIgnored}
+                  title={
+                    showIgnored
+                      ? "隐藏默认忽略的目录与文件"
+                      : "显示默认忽略的目录与文件（.git、node_modules、dist 等）"
+                  }
+                  className="res321-tree-tool"
+                  onClick={toggleIgnored}
+                >
+                  {showIgnored ? <FunnelX size={13} /> : <Funnel size={13} />}
+                </button>
+                <button
+                  type="button"
+                  aria-label="全部折叠"
+                  title="全部折叠"
+                  disabled={expanded.length === 1}
+                  className="res321-tree-tool disabled:opacity-40"
+                  onClick={collapseAll}
+                >
+                  <ChevronsDownUp size={13} />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </div>
+      {mobile ? openFiles : null}
       <ErrorMessage
         message={
           edit?.action === "move" ||
@@ -707,7 +839,12 @@ function RealFileTree({
       <p className="sr-only" role="status" data-testid="file-drag-status">
         {drag?.hint ?? ""}
       </p>
-      <fieldset ref={tree} aria-label="文件树" className="min-w-0" onKeyDown={handleKeys}>
+      <fieldset
+        ref={tree}
+        aria-label="文件树"
+        className={cn("min-w-0", mobile && "res321-tree-list")}
+        onKeyDown={handleKeys}
+      >
         <input
           ref={uploadInput}
           type="file"
@@ -724,6 +861,8 @@ function RealFileTree({
           scope={scope}
           path="."
           depth={0}
+          mobile={mobile}
+          dirtyPaths={dirtyPaths}
           showIgnored={showIgnored}
           expanded={expanded}
           toggle={toggle}
@@ -756,6 +895,11 @@ function RealFileTree({
           }}
         />
       </fieldset>
+      {mobile ? (
+        <p className="res321-mobile-files-note">
+          点击文件夹展开目录；双击文件打开后可查看或编辑。草稿与未保存状态仅在当前页面会话内保留。
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -764,6 +908,8 @@ interface DirectoryProps {
   scope: FileScope;
   path: string;
   depth: number;
+  mobile?: boolean;
+  dirtyPaths?: Set<string>;
   showIgnored: boolean;
   expanded: string[];
   toggle: (path: string) => void;
@@ -794,6 +940,8 @@ function Directory(props: DirectoryProps) {
     scope,
     path,
     depth,
+    mobile = false,
+    dirtyPaths,
     showIgnored,
     expanded,
     toggle,
@@ -855,7 +1003,7 @@ function Directory(props: DirectoryProps) {
       />
       {edit?.path === path &&
       (edit.action === "createFile" || edit.action === "createDirectory") ? (
-        <div style={{ paddingLeft: 6 + depth * 8 }}>
+        <div style={{ paddingLeft: mobile ? 2 + depth * 14 : 6 + depth * 8 }}>
           <FileNameInput
             key={edit.action}
             label={edit.action === "createFile" ? "新文件名" : "新目录名"}
@@ -912,7 +1060,7 @@ function Directory(props: DirectoryProps) {
               selected === entry.path && "is-selected",
               directory ? "is-directory" : "is-file",
             )}
-            style={{ paddingLeft: 6 + depth * 8 }}
+            style={{ paddingLeft: mobile ? 2 + depth * 14 : 6 + depth * 8 }}
             onFocus={() => select(entry.path)}
             onClick={() => {
               select(entry.path);
@@ -920,7 +1068,43 @@ function Directory(props: DirectoryProps) {
             }}
             onDoubleClick={directory ? undefined : () => open(entry.path)}
           >
-            {directory ? (
+            {mobile ? (
+              <>
+                <span className="res321-mobile-row-icon">
+                  {directory ? (
+                    dragTarget === entry.path && dragPhase === "move" ? (
+                      <FolderInput size={20} className="text-accent" />
+                    ) : (
+                      <Folder size={20} />
+                    )
+                  ) : (
+                    <FileTypeIcon path={entry.path} size={20} />
+                  )}
+                </span>
+                <span className="res321-mobile-file-main">
+                  <span className="res321-mobile-file-name">
+                    <span className="min-w-0 truncate">{entry.name}</span>
+                    {dirtyPaths?.has(entry.path) ? (
+                      <span className="res321-open-file-dirty" aria-hidden="true" />
+                    ) : null}
+                  </span>
+                  {directory ? (
+                    <span className="res321-mobile-file-meta">文件夹</span>
+                  ) : dirtyPaths?.has(entry.path) ? (
+                    <span className="res321-mobile-file-meta">未保存</span>
+                  ) : null}
+                </span>
+                {directory && isExpanded ? (
+                  <ChevronDown size={16} className="res321-mobile-row-chevron" aria-hidden="true" />
+                ) : (
+                  <ChevronRight
+                    size={16}
+                    className="res321-mobile-row-chevron"
+                    aria-hidden="true"
+                  />
+                )}
+              </>
+            ) : directory ? (
               <>
                 {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                 {dragTarget === entry.path && dragPhase === "move" ? (
@@ -935,13 +1119,16 @@ function Directory(props: DirectoryProps) {
                 <FileTypeIcon path={entry.path} />
               </>
             )}
-            <span className="truncate">{entry.name}</span>
+            {mobile ? null : <span className="truncate">{entry.name}</span>}
           </button>
         );
         return (
-          <div key={entry.path}>
+          <div key={entry.path} className={cn(mobile && "res321-mobile-row-wrap")}>
             {edit?.action === "rename" && edit.path === entry.path ? (
-              <div className="min-w-0" style={{ paddingLeft: 6 + depth * 8 }}>
+              <div
+                className="min-w-0"
+                style={{ paddingLeft: mobile ? 2 + depth * 14 : 6 + depth * 8 }}
+              >
                 <FileNameInput
                   label="新名称"
                   initial={entry.name}
@@ -996,12 +1183,14 @@ function Directory(props: DirectoryProps) {
         );
       })}
       {path === "." && query.isSuccess && !entries.length ? (
-        <p className="px-2 py-3 text-[10.5px] text-ink-3">当前工作区暂无文件</p>
+        <p className="res321-mobile-tree-empty px-2 py-3 text-[10.5px] text-ink-3">
+          当前工作区暂无文件
+        </p>
       ) : null}
       {query.hasNextPage ? (
         <button
           type="button"
-          className="px-3 py-2 text-accent"
+          className="res321-mobile-load-more px-3 py-2 text-accent"
           disabled={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
