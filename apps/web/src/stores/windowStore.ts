@@ -3,14 +3,12 @@ import { persist } from "zustand/middleware";
 import { useFileDraftStore } from "@/features/files/drafts";
 import { randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
-import { animateMinimize, cancelMinimize } from "@/lib/minimizeWindow";
 import { activeWindowTab, filterTabs, insertIntoTabGroup, isTabVisible } from "@/lib/windowFilters";
 import { clampRect, defaultRect, type Viewport } from "@/lib/windowGeometry";
 import type {
   GitTabTarget,
   ManagedWindow,
   ProjectFilter,
-  Rect,
   TabOrigin,
   WindowKind,
   WindowTab,
@@ -54,17 +52,10 @@ interface WindowState {
   open: (input: OpenInput) => void;
   focus: (id: string) => void;
   close: (id: string) => void;
-  hide: (id: string) => void;
-  hideScope: (scope: string) => void;
-  restore: (id: string) => void;
-  toggleMaximize: (id: string) => void;
-  togglePin: (id: string) => void;
   setActiveTab: (windowId: string, tabId: string) => void;
   keepFileTab: (tabId: string) => void;
   fitFileWindowBesideTree: (tabId: string, resourceWidth: number) => void;
   closeTab: (windowId: string, tabId: string) => void;
-  setBounds: (id: string, rect: Rect) => void;
-  setFilter: (windowId: string, filter: ProjectFilter) => void;
 }
 
 function viewport() {
@@ -304,7 +295,6 @@ export const useWindowStore = create<WindowState>()(
         const preferred = preferredFilter(source, projectId);
 
         if (tabMatch) {
-          if (activate) cancelMinimize(tabMatch.id);
           const tab = tabMatch.tabs.find((item) =>
             item.viewKey
               ? item.viewKey === viewKey
@@ -377,7 +367,6 @@ export const useWindowStore = create<WindowState>()(
           (win) => windowScopeKey(win) === scope && win.tabs.some((item) => item.kind === kind),
         );
         if (sameKind) {
-          if (activate) cancelMinimize(sameKind.id);
           let tabs = sameKind.tabs;
           if (tab.preview) {
             const { drafts, saving } = useFileDraftStore.getState();
@@ -439,7 +428,6 @@ export const useWindowStore = create<WindowState>()(
       },
 
       focus: (id) => {
-        cancelMinimize(id);
         const state = get();
         const target = state.windows.find((win) => win.id === id);
         if (!target) return;
@@ -458,65 +446,21 @@ export const useWindowStore = create<WindowState>()(
       },
 
       close: (id) => {
-        const win = get().windows.find((item) => item.id === id);
+        const state = get();
+        const win = state.windows.find((item) => item.id === id);
         if (!win) return;
-        if (win.tabs.some((tab) => ["files", "git-diff", "browser"].includes(tab.kind)))
+        if (win.tabs.some((tab) => ["files", "git-diff", "browser"].includes(tab.kind))) {
           set({ closeRequest: { windowId: id, tabIds: win.tabs.map((tab) => tab.id) } });
-        else get().hide(id);
-      },
-
-      hide: (id) => {
-        animateMinimize(id, () => {
-          const state = get();
-          set({
-            windows: state.windows.map((win) =>
-              win.id === id ? { ...win, minimized: true } : win,
-            ),
-            focusedId:
-              state.focusedId === id
-                ? (state.windows.find((win) => win.id !== id && !win.minimized)?.id ?? null)
-                : state.focusedId,
-          });
-        });
-      },
-
-      hideScope: (scope) => {
-        const { windows, hide } = get();
-        for (const win of windows) {
-          if (!win.minimized && !win.pinned && windowScopeKey(win) === scope) hide(win.id);
+          return;
         }
-      },
-
-      restore: (id) => {
-        get().focus(id);
-      },
-
-      toggleMaximize: (id) => {
-        const state = get();
         set({
-          windows: state.windows.map((win) =>
-            win.id === id
-              ? {
-                  ...win,
-                  maximized: !win.maximized,
-                  restore: win.maximized
-                    ? null
-                    : { x: win.x, y: win.y, width: win.width, height: win.height },
-                }
-              : win,
+          windows: state.windows.map((item) =>
+            item.id === id ? { ...item, minimized: true } : item,
           ),
-        });
-      },
-
-      togglePin: (id) => {
-        const state = get();
-        const z = Math.max(state.zCounter + 1, topZ(state.windows) + 1);
-        set({
-          windows: state.windows.map((win) =>
-            win.id === id ? { ...win, pinned: !win.pinned, z } : win,
-          ),
-          zCounter: z,
-          focusedId: id,
+          focusedId:
+            state.focusedId === id
+              ? (state.windows.find((item) => item.id !== id && !item.minimized)?.id ?? null)
+              : state.focusedId,
         });
       },
 
@@ -579,29 +523,6 @@ export const useWindowStore = create<WindowState>()(
           ),
         });
       },
-
-      setBounds: (id, rect) => {
-        const state = get();
-        set({
-          windows: state.windows.map((win) =>
-            win.id === id ? { ...win, ...clampRect(rect, viewport()) } : win,
-          ),
-        });
-      },
-
-      setFilter: (windowId, filter) => {
-        const state = get();
-        const target = state.windows.find((win) => win.id === windowId);
-        if (!target) return;
-        const visible = filterTabs(target.tabs, filter);
-        const activeTabId = activeWindowTab(visible, target.activeTabId)?.id ?? null;
-        set({
-          windows: state.windows.map((win) =>
-            win.id === windowId ? { ...win, filter, activeTabId } : win,
-          ),
-          lastFilters: { ...state.lastFilters, [target.tabs[0]?.kind ?? "terminal"]: filter },
-        });
-      },
     }),
     {
       name: "larness.windows.v2",
@@ -617,17 +538,4 @@ export const useWindowStore = create<WindowState>()(
   ),
 );
 
-export function visibleWindow(
-  windows: ManagedWindow[],
-  kind: WindowKind,
-): ManagedWindow | undefined {
-  return windows.find((win) => !win.minimized && win.tabs.some((tab) => tab.kind === kind));
-}
-
-export function anyWindow(windows: ManagedWindow[], kind: WindowKind): ManagedWindow | undefined {
-  return windows.find((win) => win.tabs.some((tab) => tab.kind === kind));
-}
-
-export { filterValue } from "@/lib/windowFilters";
 export type { OpenInput };
-export { filterTabs };

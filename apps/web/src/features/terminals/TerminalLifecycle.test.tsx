@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { WindowTabs } from "@/components/windows/WindowTabs";
 import { queryClient } from "@/lib/queries";
@@ -75,15 +75,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("A5: hiding and restoring sends no termination request; explicit close targets only one tab once", async () => {
+it("A5: switching tabs sends no termination request; explicit close targets only one tab once", async () => {
   vi.mocked(readTerminal).mockResolvedValue(row(idA) as never);
   vi.mocked(terminalAction).mockResolvedValue(row(idA, "TERMINATED") as never);
   renderTabs();
-  const win = useWindowStore.getState().windows[0];
-  if (!win) throw new Error("missing window");
-
-  act(() => useWindowStore.getState().hide(win.id));
-  act(() => useWindowStore.getState().restore(win.id));
+  fireEvent.click(screen.getByRole("tab", { name: /Shell B/ }));
+  expect(screen.getByRole("tab", { name: /Shell B/ })).toHaveAttribute("aria-selected", "true");
   expect(readTerminal).not.toHaveBeenCalled();
   expect(terminalAction).not.toHaveBeenCalled();
 

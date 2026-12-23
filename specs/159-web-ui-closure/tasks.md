@@ -7,7 +7,7 @@
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
 | WCL-1 | 偏好升级与恢复 | 157、158 done | `done` |
-| WCL-2 | 旧组件与窗口逻辑清理 | WCL-1 | `todo` |
+| WCL-2 | 旧组件与窗口逻辑清理 | WCL-1 | `done` |
 | WCL-3 | 旧布局样式与共享控件兼容 | WCL-2 | `todo` |
 | WCL-4 | 无引用依赖清理 | WCL-3 | `todo` |
 | WCL-5 | 跨模块连续性回归 | WCL-4 | `todo` |
@@ -22,8 +22,10 @@
 
 ## WCL-2 旧组件与窗口逻辑清理
 
+- 状态：`done`（2026-12-23，提交 `refactor(web): remove unused legacy UI and window logic (WCL-2)`）。
 - 核对 `apps/web/src/components/`、`lib/`、`stores/windowStore.ts` 的调用链。在验收摘要记录删除项和保留依据，先迁移仍有效的交互断言，再移除确无消费者的旧实现。
 - 测试与验收覆盖 A3、A5、A7。运行 ResourceWorkspace、ResourceTerminalPanel、ResourcePreviewPanel、windowLayout 和受影响的侧栏测试。验证折叠、焦点、租约、终端关闭和隔离预览。
+- 结果：删除无消费者组件 `common/EmptyState`、`common/InlineCode`、`layout/CollapsibleSidebar`（含测试）、`sections/TerminalsPanel`、`ResizableSection`、`SectionSplitter`、`useSectionResizer` 与 `lib/minimizeWindow`（含动画测试）；清理 `windowStore` 无调用动作及 `windowFilters`/`windowGeometry` 死亡工具。迁移终端生命周期/屏幕/入口与窗口恢复测试到现役入口。保留 `windowStore` 持久化字段、几何默认、Tab 关闭/租约/批量关闭语义与 `WindowTabs`。相关 9 文件 86 项通过；详见验收记录。
 
 ## WCL-3 旧布局样式与共享控件兼容
 

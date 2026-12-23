@@ -77,7 +77,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("keeps terminal screens across hide, presentation switch and restore, then disposes only explicit closes", () => {
+it("keeps terminal screens across presentation switches, then disposes only explicit closes", () => {
   openTerminal("term_a", "Shell A");
   openTerminal("term_b", "Shell B");
   const win = useWindowStore.getState().windows[0];
@@ -97,8 +97,6 @@ it("keeps terminal screens across hide, presentation switch and restore, then di
     screens.set(tabB.id, screenB);
   });
 
-  act(() => useWindowStore.getState().hide(win.id));
-  expect(useWindowStore.getState().windows[0]?.minimized).toBe(true);
   expect(screens.get(tabA.id)).toBe(screenA);
   expect(terminalDisposed(screenA)).toBe(false);
 
@@ -107,10 +105,6 @@ it("keeps terminal screens across hide, presentation switch and restore, then di
   expect(captured).toBe(screens);
   expect(screens.get(tabA.id)).toBe(screenA);
   expect(screens.get(tabB.id)).toBe(screenB);
-
-  act(() => useWindowStore.getState().restore(win.id));
-  expect(useWindowStore.getState().windows[0]?.minimized).toBe(false);
-  expect(screens.get(tabA.id)).toBe(screenA);
 
   act(() => useWindowStore.getState().closeTab(win.id, tabA.id));
   expect(screens.has(tabA.id)).toBe(false);

@@ -1,4 +1,4 @@
-import type { ManagedWindow, Rect, WindowKind } from "./windowTypes";
+import type { Rect, WindowKind } from "./windowTypes";
 
 export const WINDOW_MIN_WIDTH = 420;
 export const WINDOW_MIN_HEIGHT = 280;
@@ -50,18 +50,5 @@ export function defaultRect(kind: WindowKind, index: number, viewport: Viewport)
       y: Math.max(GAP, 32 + offset),
     },
     viewport,
-  );
-}
-
-export function maximizeRect(window: ManagedWindow): Rect {
-  return window.restore ?? { x: window.x, y: window.y, width: window.width, height: window.height };
-}
-
-export function titleBarReachable(rect: Rect, viewport: Viewport): boolean {
-  return (
-    rect.x + 80 >= 0 &&
-    rect.x <= viewport.width - 80 &&
-    rect.y >= 0 &&
-    rect.y <= viewport.height - 40
   );
 }

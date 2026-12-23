@@ -18,20 +18,6 @@ export function activeWindowTab(tabs: WindowTab[], activeTabId: string | null) {
   return tabs.find((tab) => tab.id === activeTabId) ?? tabs[0];
 }
 
-export function filterValue(filter: ProjectFilter): string {
-  if (filter.mode === "all") return "all";
-  if (filter.mode === "global") return "global";
-  return `project:${filter.projectId}`;
-}
-
-export function filterFromValue(value: string): ProjectFilter {
-  if (value === "global") return { mode: "global" };
-  if (value.startsWith("project:")) {
-    return { mode: "project", projectId: value.slice("project:".length) };
-  }
-  return { mode: "all" };
-}
-
 export function insertIntoTabGroup(tabs: WindowTab[], tab: WindowTab): WindowTab[] {
   let insertAt = tabs.length;
   for (let index = tabs.length - 1; index >= 0; index -= 1) {

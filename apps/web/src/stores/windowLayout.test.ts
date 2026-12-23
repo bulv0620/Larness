@@ -108,23 +108,74 @@ it("deduplicates Git diffs by project and path and updates staged metadata in pl
   expect(windows.map((item) => item.tabs[0]?.projectId)).toEqual(["project-a", "project-b"]);
 });
 
-it("minimizing every window kind preserves its tabs and restores the same view", () => {
+it("preserves tabs of minimized windows across migration for every window kind", () => {
+  const file = tab({
+    id: "file",
+    kind: "files",
+    resourceId: "/a/a.txt",
+    projectId: "a",
+    file: { scope: { projectId: "a" }, path: "a.txt" },
+  });
+  const terminal = tab({
+    id: "terminal",
+    kind: "terminal",
+    resourceId: "term_a",
+    projectId: "a",
+  });
+  const browser = tab({
+    id: "browser",
+    kind: "browser",
+    resourceId: "browser:svc:/",
+    projectId: "a",
+    browser: { serviceId: "svc", path: "/" },
+  });
+  const diff = tab({
+    id: "diff",
+    kind: "git-diff",
+    resourceId: "diff:a:a.txt",
+    projectId: "a",
+    git: { kind: "worktree", path: "a.txt", staged: false },
+  });
+  const migrated = migrateWindowLayout(
+    {
+      windows: [file, terminal, browser, diff].map((entry, index) => ({
+        ...win([entry]),
+        id: `win_${index}`,
+        minimized: true,
+      })),
+    },
+    3,
+  ) as { windows: ManagedWindow[] };
+  expect(migrated.windows).toHaveLength(4);
+  expect(migrated.windows.every((item) => item.minimized)).toBe(true);
+  expect(migrated.windows.flatMap((item) => item.tabs.map((entry) => entry.id))).toEqual([
+    "file",
+    "terminal",
+    "browser",
+    "diff",
+  ]);
+});
+
+it("reopening a closed terminal restores the same tab without duplicating views", () => {
   useWindowStore.setState({ windows: [], focusedId: null, lastFilters: {} });
-  for (const kind of ["files", "terminal", "browser", "git-diff"] as const) {
-    useWindowStore
-      .getState()
-      .open({ kind, resourceId: kind, title: kind, projectId: "a", source: "project" });
-  }
-  const previous = useWindowStore.getState().windows;
-  for (const item of previous) useWindowStore.getState().hide(item.id);
-  expect(useWindowStore.getState().windows).toHaveLength(previous.length);
-  expect(useWindowStore.getState().windows.every((item) => item.minimized)).toBe(true);
-  for (const item of previous) {
-    useWindowStore.getState().restore(item.id);
-    expect(useWindowStore.getState().windows.find((win) => win.id === item.id)?.tabs).toEqual(
-      item.tabs,
-    );
-  }
+  const input = {
+    kind: "terminal" as const,
+    resourceId: "term_restore",
+    title: "terminal",
+    projectId: "a",
+    source: "project" as const,
+  };
+  useWindowStore.getState().open(input);
+  const opened = useWindowStore.getState().windows[0];
+  if (!opened) throw new Error("missing window");
+  useWindowStore.getState().close(opened.id);
+  expect(useWindowStore.getState().windows[0]).toMatchObject({ minimized: true });
+  expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
+  useWindowStore.getState().open(input);
+  const restored = useWindowStore.getState().windows[0];
+  expect(useWindowStore.getState().windows).toHaveLength(1);
+  expect(restored?.minimized).toBe(false);
+  expect(restored?.tabs.map((entry) => entry.id)).toEqual(opened.tabs.map((entry) => entry.id));
 });
 
 it("splits persisted mixed-project windows without losing tabs or their layout", () => {

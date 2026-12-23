@@ -238,8 +238,8 @@ it("selects the rightmost real terminal tab when the placeholder was previously 
   expect(screen.getByRole("tab", { name: "前端" })).toHaveAttribute("aria-selected", "true");
 });
 
-it("first opens the last background terminal and remembers that choice on restore", () => {
-  const { open, restore } = useWindowStore.getState();
+it("first opens the last background terminal and remembers that choice when focused", () => {
+  const { open, focus } = useWindowStore.getState();
   open({
     kind: "terminal",
     resourceId: "term_first",
@@ -256,7 +256,7 @@ it("first opens the last background terminal and remembers that choice on restor
   });
   const win = useWindowStore.getState().windows[0];
   if (!win) throw Error("Missing window");
-  restore(win.id);
+  focus(win.id);
   open({
     kind: "terminal",
     resourceId: "term_new",
