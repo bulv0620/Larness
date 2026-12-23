@@ -151,7 +151,7 @@ export function OpsDetail({
         <CompactNavigation title="应用详情" back={{ label: "运维", onClick: onBack }} />
       ) : null}
 
-      <div className="mb-5">
+      <div className={isSplit ? "mb-5" : "mb-5 mt-2"}>
         <h1 className="m-0 font-ds text-[20px] leading-[26px] font-semibold tracking-[-0.018em] text-ds-ink ds-wrap-anywhere min-[900px]:text-[22px] min-[900px]:leading-[28px]">
           {service.name}
         </h1>
@@ -162,6 +162,8 @@ export function OpsDetail({
             dot={service.observedState === "running"}
           />
           <span>{opsProjectLabel(service)}</span>
+          <span aria-hidden="true">·</span>
+          <span>{OPS_SOURCE_LABEL[service.source]}</span>
         </div>
       </div>
 
@@ -193,10 +195,10 @@ export function OpsDetail({
       <section>
         <SectionHeader title="应用信息" />
         <ManagementInfoGroup aria-label="应用信息">
-          <ManagementInfoRow label="项目" value={opsProjectLabel(service)} divider={false} />
           <ManagementInfoRow
-            label="PM2 服务"
-            value={<span className="font-ds-mono text-[12.5px]">{service.pm2Name}</span>}
+            label="PID"
+            value={service.pid !== null ? String(service.pid) : "—"}
+            divider={false}
           />
           <ManagementInfoRow
             label="版本"
@@ -208,79 +210,33 @@ export function OpsDetail({
               )
             }
           />
-          <ManagementInfoRow label="来源" value={OPS_SOURCE_LABEL[service.source]} />
+          <div
+            data-testid="ops-runtime-summary"
+            className="relative flex min-h-[54px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5 font-ds text-[15px] leading-[22px]"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 top-0 h-px bg-ds-divider"
+            />
+            <dt className="shrink-0 text-ds-ink-2">健康检查</dt>
+            <dd className="m-0 min-w-0 flex-1 text-ds-ink [font-weight:450] [overflow-wrap:anywhere]">
+              {service.lastHealthAt ? relativeTime(service.lastHealthAt) : "未核验"}
+            </dd>
+            <dt className="shrink-0 text-ds-ink-2">最近观察</dt>
+            <dd className="m-0 shrink-0 text-ds-ink [font-weight:450]">
+              {relativeTime(service.updatedAt)}
+            </dd>
+          </div>
+          <ManagementInfoRow
+            label="PM2 服务"
+            value={<span className="font-ds-mono text-[12.5px]">{service.pm2Name}</span>}
+          />
           <ManagementInfoRow
             label="命名空间"
             value={<span className="font-ds-mono text-[12.5px]">{service.namespace}</span>}
           />
-          <ManagementInfoRow label="PID" value={service.pid !== null ? String(service.pid) : "—"} />
-          <ManagementInfoRow
-            label="健康检查"
-            value={service.lastHealthAt ? relativeTime(service.lastHealthAt) : "未核验"}
-          />
-          <ManagementInfoRow label="最近观察" value={relativeTime(service.updatedAt)} />
         </ManagementInfoGroup>
       </section>
-
-      {service.source !== "pm2-cli" ? (
-        <section className="mt-6">
-          <SectionHeader title="部署历史" />
-          {deployments.isPending ? (
-            <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
-              正在读取部署历史…
-            </p>
-          ) : deployments.isError && deployments.data === undefined ? (
-            <div role="alert">
-              <ManagementErrorBlock
-                title={opsDeployError(deployments.error)}
-                onRetry={() => void deployments.refetch()}
-              />
-            </div>
-          ) : (deployments.data ?? []).length === 0 ? (
-            <div className="rounded-ds-group bg-ds-content px-4 py-3.5 font-ds ds-type-caption text-ds-ink-2">
-              暂无部署记录
-            </div>
-          ) : (
-            <GroupedList as="ul" aria-label="部署历史">
-              {(deployments.data ?? []).map((deployment, index) => {
-                const reasonLabel = deploymentReasonLabel(deployment.reasonCode);
-                return (
-                  <li
-                    key={deployment.id}
-                    className="relative flex min-h-[54px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 font-ds"
-                  >
-                    {index > 0 ? (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-4 top-0 h-px bg-ds-divider"
-                      />
-                    ) : null}
-                    <span className="font-ds-mono text-[12.5px] leading-[19px] text-ds-ink">
-                      {deployment.version}
-                    </span>
-                    <StatusIndicator
-                      tone={deploymentStatusTone(deployment.status)}
-                      label={DEPLOYMENT_STATUS_LABEL[deployment.status]}
-                      dot={deployment.status === "SUCCEEDED"}
-                    />
-                    <span className="font-ds ds-type-caption text-ds-ink-2">
-                      {formatDateTime(deployment.createdAt)}
-                    </span>
-                    {deployment.previousVersion ? (
-                      <span className="font-ds ds-type-caption text-ds-ink-2">
-                        上一版本 {deployment.previousVersion}
-                      </span>
-                    ) : null}
-                    {reasonLabel ? (
-                      <span className="font-ds ds-type-caption text-ds-danger">{reasonLabel}</span>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </GroupedList>
-          )}
-        </section>
-      ) : null}
 
       <section className="mt-6">
         <SectionHeader
@@ -378,6 +334,66 @@ export function OpsDetail({
           </p>
         </div>
       </section>
+
+      {service.source !== "pm2-cli" ? (
+        <section className="mt-6">
+          <SectionHeader title="部署历史" />
+          {deployments.isPending ? (
+            <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
+              正在读取部署历史…
+            </p>
+          ) : deployments.isError && deployments.data === undefined ? (
+            <div role="alert">
+              <ManagementErrorBlock
+                title={opsDeployError(deployments.error)}
+                onRetry={() => void deployments.refetch()}
+              />
+            </div>
+          ) : (deployments.data ?? []).length === 0 ? (
+            <div className="rounded-ds-group bg-ds-content px-4 py-3.5 font-ds ds-type-caption text-ds-ink-2">
+              暂无部署记录
+            </div>
+          ) : (
+            <GroupedList as="ul" aria-label="部署历史">
+              {(deployments.data ?? []).map((deployment, index) => {
+                const reasonLabel = deploymentReasonLabel(deployment.reasonCode);
+                return (
+                  <li
+                    key={deployment.id}
+                    className="relative flex min-h-[54px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 font-ds"
+                  >
+                    {index > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-4 top-0 h-px bg-ds-divider"
+                      />
+                    ) : null}
+                    <span className="font-ds-mono text-[12.5px] leading-[19px] text-ds-ink">
+                      {deployment.version}
+                    </span>
+                    <StatusIndicator
+                      tone={deploymentStatusTone(deployment.status)}
+                      label={DEPLOYMENT_STATUS_LABEL[deployment.status]}
+                      dot={deployment.status === "SUCCEEDED"}
+                    />
+                    <span className="font-ds ds-type-caption text-ds-ink-2">
+                      {formatDateTime(deployment.createdAt)}
+                    </span>
+                    {deployment.previousVersion ? (
+                      <span className="font-ds ds-type-caption text-ds-ink-2">
+                        上一版本 {deployment.previousVersion}
+                      </span>
+                    ) : null}
+                    {reasonLabel ? (
+                      <span className="font-ds ds-type-caption text-ds-danger">{reasonLabel}</span>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </GroupedList>
+          )}
+        </section>
+      ) : null}
 
       <ConfirmDialog
         appearance="v321"

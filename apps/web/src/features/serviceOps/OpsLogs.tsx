@@ -1,5 +1,5 @@
 import type { ServiceOpsServiceDto } from "@larness/shared";
-import { PageHeader, Switch } from "@larness/ui";
+import { CompactNavigation, Switch } from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import {
@@ -54,9 +54,13 @@ export function OpsLogs({
 
   return (
     <div data-testid="ops-logs-page" className="mx-auto w-full max-w-[760px] min-w-0">
-      <PageHeader variant="detail" title="日志" back={{ label: "详情", onClick: onBack }} />
+      <CompactNavigation
+        title="日志"
+        back={{ label: "详情", onClick: onBack }}
+        className="mb-2 min-[900px]:mb-1"
+      />
 
-      <div className="mb-2 flex items-center justify-between gap-3 px-1">
+      <div className="mb-2 mt-1 flex items-center justify-between gap-3 px-1">
         <strong className="min-w-0 truncate font-ds text-[16px] leading-[22px] font-medium text-ds-ink">
           {service.name}
         </strong>

@@ -7,7 +7,7 @@ import {
   ManagementErrorBlock,
 } from "@/features/management/ManagementPrimitives";
 import { useManagementLayout } from "@/features/management/ManagementShell";
-import { buildOpsUrl } from "@/navigation/appRoute";
+import { buildOpsUrl, OPS_ROOT_URL } from "@/navigation/appRoute";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -50,25 +50,35 @@ export function OpsPage() {
 
   const notify: OpsNotify = (next) => setNotice(next);
   const items = servicesQuery.data?.items ?? [];
-  const selected = appId === null ? undefined : items.find((service) => service.targetId === appId);
   const hasData = servicesQuery.data !== undefined;
   const loading = servicesQuery.isPending;
   const parentLabel = nav.meta?.parent?.label ?? "工作空间";
 
   const savedListScrollRef = useRef(0);
   const lastServiceRef = useRef<string | null>(null);
-  const previousViewRef = useRef<"list" | "detail">(appId === null ? "list" : "detail");
+  const previousViewRef = useRef<"list" | "detail" | "logs">(
+    appId === null ? "list" : logsMode ? "logs" : "detail",
+  );
+  const [autoServiceId, setAutoServiceId] = useState<string | null>(null);
+  const autoSelectionSettledRef = useRef(false);
+  const suppressAutoSelectRef = useRef(false);
+  const routeMode: "list" | "detail" | "logs" =
+    appId === null ? "list" : logsMode ? "logs" : "detail";
+  const displayedServiceId =
+    appId !== null ? appId : isSplit ? (lastServiceRef.current ?? autoServiceId) : null;
+  const selected =
+    displayedServiceId === null
+      ? undefined
+      : items.find((service) => service.targetId === displayedServiceId);
+  const selectedFound = selected !== undefined;
 
   useEffect(() => {
     const container = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
-    const view = appId === null ? "list" : "detail";
     const previous = previousViewRef.current;
-    if (previous === "list" && view !== "list") {
+    if (previous === "list" && routeMode !== "list") {
       savedListScrollRef.current = container?.scrollTop ?? 0;
-      if (appId !== null) lastServiceRef.current = appId;
     }
-    if (view === "detail" && appId !== null) lastServiceRef.current = appId;
-    if (previous !== "list" && view === "list" && container) {
+    if (previous !== "list" && routeMode === "list" && container) {
       const top = savedListScrollRef.current;
       const focusId = lastServiceRef.current;
       const frame = window.requestAnimationFrame(() => {
@@ -80,11 +90,30 @@ export function OpsPage() {
           row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
         }
       });
-      previousViewRef.current = view;
+      previousViewRef.current = routeMode;
       return () => window.cancelAnimationFrame(frame);
     }
-    previousViewRef.current = view;
-  }, [appId]);
+    previousViewRef.current = routeMode;
+  }, [routeMode]);
+
+  useEffect(() => {
+    if (displayedServiceId !== null && selectedFound) {
+      lastServiceRef.current = displayedServiceId;
+    }
+  }, [displayedServiceId, selectedFound]);
+
+  useEffect(() => {
+    if (!isOps || !isSplit || appId !== null || logsMode) return;
+    if (autoSelectionSettledRef.current) return;
+    if (lastServiceRef.current !== null || suppressAutoSelectRef.current) {
+      autoSelectionSettledRef.current = true;
+      return;
+    }
+    if (servicesQuery.data === undefined || servicesQuery.isError) return;
+    autoSelectionSettledRef.current = true;
+    const first = servicesQuery.data.items[0];
+    if (first !== undefined) setAutoServiceId(first.targetId);
+  }, [isOps, isSplit, appId, logsMode, servicesQuery.data, servicesQuery.isError]);
 
   if (!isOps) return null;
 
@@ -101,7 +130,7 @@ export function OpsPage() {
   };
 
   const openLogs = () => {
-    if (appId !== null) nav.navigateOpsLogs(appId);
+    if (selected !== undefined) nav.navigateOpsLogs(selected.targetId);
   };
 
   const backToDetail = () => {
@@ -109,7 +138,12 @@ export function OpsPage() {
   };
 
   const returnToList = () => {
-    nav.goBack("/?view=ops");
+    suppressAutoSelectRef.current = true;
+    autoSelectionSettledRef.current = true;
+    setAutoServiceId(null);
+    lastServiceRef.current = null;
+    if (appId === null) return;
+    nav.goBack(OPS_ROOT_URL);
   };
 
   const openProject = (service: NonNullable<typeof selected>) => {
@@ -149,7 +183,7 @@ export function OpsPage() {
       hasData={hasData}
       onRetry={() => void servicesQuery.refetch()}
       onOpen={openService}
-      selectedId={appId}
+      selectedId={displayedServiceId}
       isSplit={isSplit}
       parentLabel={parentLabel}
       onBack={backToList}
@@ -157,7 +191,7 @@ export function OpsPage() {
   );
 
   const detailState = (() => {
-    if (appId === null) return null;
+    if (displayedServiceId === null) return null;
     if (selected !== undefined) {
       return (
         <OpsDetail
@@ -166,7 +200,7 @@ export function OpsPage() {
           isSplit={isSplit && !logsMode}
           servicesError={servicesQuery.isError}
           notify={notify}
-          onBack={returnToList}
+          onBack={backToList}
           onOpenProject={openProject}
           onOpenLogs={openLogs}
         />
@@ -265,7 +299,7 @@ export function OpsPage() {
                 {pm2Details}
               </div>
               <div className="min-w-0">
-                {appId !== null ? (
+                {displayedServiceId !== null ? (
                   detailState
                 ) : (
                   <div className="px-1 py-2 font-ds text-ds-ink-2">
@@ -276,7 +310,7 @@ export function OpsPage() {
                 )}
               </div>
             </div>
-          ) : appId !== null ? (
+          ) : displayedServiceId !== null ? (
             <div className="min-w-0">
               {detailState}
               {pm2Details}

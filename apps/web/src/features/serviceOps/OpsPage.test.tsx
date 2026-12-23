@@ -229,6 +229,19 @@ it("renders the split list/detail with real fields, deployments and log preview"
   expect(await screen.findByText("成功")).toBeVisible();
   expect(detail.getAllByText("1.2.0").length).toBeGreaterThanOrEqual(2);
   expect(screen.getByText("上一版本 1.1.0")).toBeVisible();
+  const info = within(detail.getByLabelText("应用信息"));
+  expect(info.getByText("PID")).toBeVisible();
+  expect(info.getByText("版本")).toBeVisible();
+  expect(info.getByText("PM2 服务")).toBeVisible();
+  expect(info.getByText("命名空间")).toBeVisible();
+  expect(info.queryByText("项目")).toBeNull();
+  expect(info.queryByText("来源")).toBeNull();
+  const runtime = within(detail.getByTestId("ops-runtime-summary"));
+  expect(runtime.getByText("健康检查")).toBeVisible();
+  expect(runtime.getByText("最近观察")).toBeVisible();
+  expect(
+    detail.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent),
+  ).toEqual(["应用信息", "日志", "应用管理", "部署历史"]);
   for (const fake of ["端口", "已运行", "重启次数", "内存", "CPU", "启动命令"]) {
     expect(screen.queryByText(fake)).toBeNull();
   }
@@ -245,8 +258,11 @@ it("shows not found instead of another service when the selected app is missing"
   renderOps("/?view=ops&app=tgt_missing", 1440);
   expect(await screen.findByText("找不到该服务")).toBeVisible();
   expect(screen.queryByRole("heading", { name: "api" })).toBeNull();
+  expect(screen.getByRole("button", { name: /api/ })).not.toHaveAttribute("aria-current");
   fireEvent.click(screen.getByRole("button", { name: "返回服务列表" }));
   await waitFor(() => expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=ops$/));
+  expect(screen.queryByRole("heading", { name: "api" })).toBeNull();
+  expect(screen.getByText("选择一个正式应用")).toBeVisible();
 });
 
 it("makes a stopped service start immediately with the strict control body", async () => {
@@ -442,4 +458,268 @@ it("shows the empty logs page with accessible back navigation", async () => {
   renderOps(`/?view=ops&app=${targetId}&mode=logs`, 390);
   expect(await screen.findByText("暂无日志")).toBeVisible();
   expect(screen.getByRole("button", { name: "详情" })).toBeVisible();
+});
+
+it("auto-displays the first service read-only on desktop first entry without history push or writes", async () => {
+  renderOps("/?view=ops", 1100);
+  expect(await screen.findByRole("heading", { name: "api" })).toBeVisible();
+  expect(screen.getByText("应用信息")).toBeVisible();
+  expect(screen.getByRole("button", { name: /api/ })).toHaveAttribute("aria-current", "true");
+  expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=ops$/);
+  expect(controlFormalService).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: /api/ }));
+  await waitFor(() =>
+    expect(screen.getByTestId("test-url")).toHaveTextContent(`/?view=ops&app=${targetId}`),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /worker/ }));
+  expect(await screen.findByRole("heading", { name: "worker" })).toBeVisible();
+  expect(screen.getByTestId("test-url")).toHaveTextContent(
+    `/?view=ops&app=${stoppedService.targetId}`,
+  );
+  expect(controlFormalService).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "test-back" }));
+  await waitFor(() => expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=ops$/));
+  expect(await screen.findByRole("heading", { name: "worker" })).toBeVisible();
+  expect(screen.getByRole("button", { name: /worker/ })).toHaveAttribute("aria-current", "true");
+  expect(screen.getByRole("button", { name: /api/ })).not.toHaveAttribute("aria-current");
+});
+
+it("keeps the split placeholder when the list is empty, fails, is stacked, or an explicit target is invalid", async () => {
+  vi.mocked(listFormalServices).mockResolvedValueOnce({
+    items: [],
+    unassociated: [],
+    pm2Home: "/runtime/larness/pm2",
+  });
+  const empty = renderOps("/?view=ops", 1100);
+  expect(await screen.findByText("暂无正式服务")).toBeVisible();
+  expect(screen.getByText("选择一个正式应用")).toBeVisible();
+  expect(screen.queryByTestId("ops-detail")).toBeNull();
+  empty.unmount();
+
+  vi.mocked(listFormalServices).mockRejectedValueOnce(
+    new ApiError(500, "INTERNAL", "raw service error"),
+  );
+  const errored = renderOps("/?view=ops", 1100);
+  expect(await screen.findByText("服务加载失败，请重试。")).toBeVisible();
+  expect(screen.getByText("选择一个正式应用")).toBeVisible();
+  expect(screen.queryByTestId("ops-detail")).toBeNull();
+  errored.unmount();
+
+  const stacked = renderOps("/?view=ops", 899);
+  await screen.findByRole("button", { name: /api/ });
+  expect(screen.queryByTestId("ops-detail")).toBeNull();
+  expect(screen.getByRole("button", { name: /api/ })).not.toHaveAttribute("aria-current");
+  stacked.unmount();
+
+  renderOps("/?view=ops&app=tgt_missing", 1100);
+  expect(await screen.findByText("找不到该服务")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "api" })).toBeNull();
+  expect(screen.getByRole("button", { name: /api/ })).not.toHaveAttribute("aria-current");
+  fireEvent.click(screen.getByRole("button", { name: "返回服务列表" }));
+  await waitFor(() => expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=ops$/));
+  expect(screen.queryByRole("heading", { name: "api" })).toBeNull();
+  expect(screen.getByText("选择一个正式应用")).toBeVisible();
+});
+
+it("does not switch to another service when the displayed or restored target disappears", async () => {
+  const view = renderOps("/?view=ops", 1100);
+  expect(await screen.findByRole("heading", { name: "api" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /api/ }));
+  await waitFor(() =>
+    expect(screen.getByTestId("test-url")).toHaveTextContent(`/?view=ops&app=${targetId}`),
+  );
+  vi.mocked(listFormalServices).mockResolvedValue({
+    items: [stoppedService],
+    unassociated: [],
+    pm2Home: "/runtime/larness/pm2",
+  });
+  await act(async () => {
+    await view.client.invalidateQueries({ queryKey: ["service-ops", "services"] });
+  });
+  expect(await screen.findByText("找不到该服务")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "test-back" }));
+  await waitFor(() => expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=ops$/));
+  expect(await screen.findByText("找不到该服务")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "worker" })).toBeNull();
+  expect(screen.getByRole("button", { name: /worker/ })).not.toHaveAttribute("aria-current");
+  fireEvent.click(screen.getByRole("button", { name: "返回服务列表" }));
+  expect(await screen.findByText("选择一个正式应用")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "worker" })).toBeNull();
+  view.unmount();
+
+  vi.mocked(listFormalServices).mockResolvedValue({
+    items: [runningService, stoppedService, failedService],
+    unassociated: [{ pm2Name: "other-app", reason: "NAMESPACE_UNMANAGED" }],
+    pm2Home: "/runtime/larness/pm2",
+  });
+  const auto = renderOps("/?view=ops", 1100);
+  expect(await screen.findByRole("heading", { name: "api" })).toBeVisible();
+  vi.mocked(listFormalServices).mockResolvedValue({
+    items: [stoppedService],
+    unassociated: [],
+    pm2Home: "/runtime/larness/pm2",
+  });
+  await act(async () => {
+    await auto.client.invalidateQueries({ queryKey: ["service-ops", "services"] });
+  });
+  expect(await screen.findByText("找不到该服务")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "worker" })).toBeNull();
+  expect(screen.getByRole("button", { name: /worker/ })).not.toHaveAttribute("aria-current");
+  fireEvent.click(screen.getByRole("button", { name: "返回服务列表" }));
+  expect(await screen.findByText("选择一个正式应用")).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "worker" })).toBeNull();
+});
+
+it("binds logs to the displayed service source and preserves follow state on return", async () => {
+  vi.mocked(readFormalLogs).mockImplementation(async (id: string) => {
+    if (id === targetId) return { text: "api ready", cursor: 5, truncated: false };
+    if (id === stoppedService.targetId)
+      return { text: "worker ready", cursor: 6, truncated: false };
+    throw new ApiError(404, "NOT_FOUND", "missing log source");
+  });
+  renderOps("/?view=ops", 1100);
+  expect(await screen.findByRole("heading", { name: "api" })).toBeVisible();
+  await screen.findByText("api ready");
+  fireEvent.click(screen.getByRole("button", { name: "查看全部" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("test-url")).toHaveTextContent(
+      `/?view=ops&app=${targetId}&mode=logs`,
+    ),
+  );
+  const logsPage = await screen.findByTestId("ops-logs-page");
+  const logsHeading = within(logsPage).getByRole("heading", { name: "日志" });
+  expect(logsHeading).toBeVisible();
+  expect(logsHeading.className).toContain("text-center");
+  expect(logsHeading.className).not.toContain("min-[900px]:text-left");
+  expect(within(logsPage).getByText("api")).toBeVisible();
+  expect(await within(logsPage).findByText("api ready")).toBeVisible();
+  expect(within(logsPage).queryByText("worker ready")).toBeNull();
+  expect(readFormalLogs).toHaveBeenCalledWith(targetId);
+  const follow = screen.getByRole("switch", { name: "跟随最新日志" });
+  expect(follow).toHaveAttribute("aria-checked", "true");
+  fireEvent.click(follow);
+  expect(follow).toHaveAttribute("aria-checked", "false");
+  expect(screen.getByText("已暂停自动跟随")).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: "详情" }));
+  await waitFor(() => expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=ops$/));
+  expect(await screen.findByRole("heading", { name: "api" })).toBeVisible();
+
+  fireEvent.click(screen.getByRole("button", { name: /worker/ }));
+  await waitFor(() =>
+    expect(screen.getByTestId("test-url")).toHaveTextContent(
+      `/?view=ops&app=${stoppedService.targetId}`,
+    ),
+  );
+  expect(await screen.findByRole("heading", { name: "worker" })).toBeVisible();
+  expect(await screen.findByText("worker ready")).toBeVisible();
+  expect(screen.queryByText("api ready")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "查看全部" }));
+  const workerLogs = await screen.findByTestId("ops-logs-page");
+  expect(within(workerLogs).getByText("worker")).toBeVisible();
+  expect(await within(workerLogs).findByText("worker ready")).toBeVisible();
+  expect(within(workerLogs).queryByText("api ready")).toBeNull();
+  expect(screen.getByRole("switch", { name: "跟随最新日志" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+});
+
+it("does not read or show another service's logs when the logs target is missing", async () => {
+  renderOps("/?view=ops&app=tgt_missing&mode=logs", 1440);
+  expect(await screen.findByText("找不到该服务")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "日志" })).toBeVisible();
+  expect(readFormalLogs).not.toHaveBeenCalled();
+  expect(screen.queryByText("api ready")).toBeNull();
+  expect(screen.queryByText("ready")).toBeNull();
+});
+
+it("binds stop confirmation to the chosen target and maps permission errors without cross-target actions", async () => {
+  const gateway: ServiceOpsServiceDto = {
+    ...runningService,
+    targetId: "tgt_44444444-4444-4444-8444-444444444444",
+    name: "gateway",
+    pm2Name: "larness:prj_one:gateway",
+  };
+  vi.mocked(listFormalServices).mockResolvedValue({
+    items: [runningService, gateway],
+    unassociated: [],
+    pm2Home: "/runtime/larness/pm2",
+  });
+  const view = renderOps(`/?view=ops&app=${targetId}`, 1440);
+  await screen.findByRole("heading", { name: "api" });
+  fireEvent.click(screen.getByRole("button", { name: "停止应用" }));
+  const dialog = await screen.findByRole("alertdialog", { name: "停止服务？" });
+  expect(dialog).toHaveTextContent("api");
+  expect(dialog).toHaveTextContent("示例项目");
+  expect(dialog).toHaveTextContent("larness:prj_one:api");
+
+  vi.mocked(listFormalServices).mockResolvedValue({
+    items: [
+      gateway,
+      {
+        ...runningService,
+        name: "api-renamed",
+        pm2Name: "larness:prj_one:api-renamed",
+      },
+    ],
+    unassociated: [],
+    pm2Home: "/runtime/larness/pm2",
+  });
+  await act(async () => {
+    await view.client.invalidateQueries({ queryKey: ["service-ops", "services"] });
+  });
+  await waitFor(() =>
+    expect(screen.getByTestId("ops-detail").querySelector("h1")).toHaveTextContent("api-renamed"),
+  );
+  expect(dialog).toHaveTextContent("api");
+  expect(dialog).toHaveTextContent("larness:prj_one:api");
+  expect(dialog).not.toHaveTextContent("gateway");
+  fireEvent.click(within(dialog).getByRole("button", { name: "确认停止" }));
+  await waitFor(() =>
+    expect(controlFormalService).toHaveBeenCalledWith(
+      targetId,
+      expect.objectContaining({
+        action: "stop",
+        expectedPm2Name: "larness:prj_one:api",
+        confirmed: true,
+      }),
+    ),
+  );
+  expect(controlFormalService).toHaveBeenCalledTimes(1);
+
+  vi.mocked(controlFormalService).mockRejectedValueOnce(
+    new ApiError(403, "FORBIDDEN", "raw permission details"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /gateway/ }));
+  await waitFor(() =>
+    expect(screen.getByTestId("test-url")).toHaveTextContent(`/?view=ops&app=${gateway.targetId}`),
+  );
+  expect(await screen.findByRole("heading", { name: "gateway" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "停止应用" }));
+  const gatewayDialog = await screen.findByRole("alertdialog", { name: "停止服务？" });
+  expect(gatewayDialog).toHaveTextContent("gateway");
+  expect(gatewayDialog).toHaveTextContent("larness:prj_one:gateway");
+  expect(gatewayDialog).not.toHaveTextContent("larness:prj_one:api");
+  fireEvent.click(within(gatewayDialog).getByRole("button", { name: "取消" }));
+  expect(controlFormalService).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "停止应用" }));
+  const permissionDialog = await screen.findByRole("alertdialog", { name: "停止服务？" });
+  fireEvent.click(within(permissionDialog).getByRole("button", { name: "确认停止" }));
+  expect(await screen.findByText("当前操作没有权限。")).toBeVisible();
+  expect(screen.queryByText("raw permission details")).toBeNull();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await waitFor(() =>
+    expect(controlFormalService).toHaveBeenCalledWith(
+      gateway.targetId,
+      expect.objectContaining({
+        action: "stop",
+        expectedPm2Name: "larness:prj_one:gateway",
+        confirmed: true,
+      }),
+    ),
+  );
+  expect(controlFormalService).toHaveBeenCalledTimes(2);
 });
