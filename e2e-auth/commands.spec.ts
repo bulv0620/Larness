@@ -42,8 +42,8 @@ test("M2 command approval runs real bytes, streams redacted output, survives ref
       })
       .toBe(true);
     await expect(
-      page.getByRole("log", { name: "会话时间线" }).getByRole("button", { name: "批准执行" }),
-    ).toHaveCount(0);
+      page.getByRole("log", { name: "会话时间线" }).getByRole("region", { name: "待处理审批" }),
+    ).toBeVisible();
     expect(() => readFileSync(path.join(root, "command-effect"))).toThrow();
     await page.getByRole("button", { name: "批准执行" }).click();
     const currentTurn = () => page.getByRole("region", { name: "对话轮次" }).last();

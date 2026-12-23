@@ -727,10 +727,10 @@ function buildStates(fixture) {
           theme,
           matrix: "conversation-state",
           selector: '[aria-label="待处理审批"]',
-          readyTexts: ["需要批准"],
+          readyTexts: ["需要你批准"],
           nav: convNav("approval"),
           sessionName: "approval",
-          expectTexts: ["需要批准"],
+          expectTexts: ["需要你批准"],
         }),
       );
       add(
@@ -1183,10 +1183,10 @@ function buildStates(fixture) {
         theme: "light",
         matrix: "short-viewport",
         selector: '[aria-label="待处理审批"]',
-        readyTexts: ["需要批准"],
+        readyTexts: ["需要你批准"],
         nav: convNav("approval"),
         sessionName: "approval",
-        expectTexts: ["需要批准"],
+        expectTexts: ["需要你批准"],
       }),
     );
     add(
@@ -1403,7 +1403,7 @@ function buildStates(fixture) {
       theme: "light",
       matrix: "failure-state",
       selector: '[aria-label="待处理审批"]',
-      readyTexts: ["需要批准"],
+      readyTexts: ["需要你批准"],
       nav: convNav("approval"),
       sessionName: "approval",
       overrides: ["expire-approval"],
@@ -2372,7 +2372,7 @@ async function collectGeometry(page, state) {
         drawerAddProject: ".ws321-drawer-panel .ws321-label-action",
         drawerProjectAdd: ".ws321-drawer-panel .ws321-project-add",
         drawerLogout: ".ws321-drawer-panel .ws321-logout",
-        pendingPrimary: ".ws321-pending-actions button:last-child",
+        pendingPrimary: ".ws321-pending-primary",
         pendingSkip: ".ws321-pending-skip",
         pendingOption: ".ws321-q-option",
         pendingTab: ".ws321-pending-tab",
@@ -3139,10 +3139,10 @@ function validateStateGeometry(state, resolvedTheme, geometry) {
             for (const option of g.timeline.pendingCard.options) {
               ge(
                 option.height,
-                height <= 520 ? 44 : 54,
+                height <= 520 ? 44 : 52,
                 "question option height",
               );
-              near(option.radius, shortHeight ? 14 : 14, 0.6, "question option radius");
+              near(option.radius, 13, 0.6, "question option radius");
             }
           }
         }
@@ -3736,7 +3736,7 @@ async function writeEvidence(states, results, failures, options = { partial: fal
       conversation:
         "dock bottom; desktop header 54px, title 15.5/20/600; user bubble uses --ds-bg-secondary radius 20/20/7/20 padding 11px 15px; assistant body transparent with 0 border; status from real timeline",
       pending:
-        "card radius 18px/padding 16, inside pending-zone; primary action >=38 desktop / >=44 mobile; question options >=54px radius 14px",
+        "card radius 18px/padding 16, pending zone inside the timeline thread; primary action >=38 desktop / >=44 mobile; question options >=52px radius 13px",
       process: "expanded process detail max-height <= min(50dvh, 420px)",
       settle: "failed settle notice data-tone=danger; stopped notice data-tone=neutral",
       reconnect: "reconnect banner min-height >=52px, radius 14px, real copy",

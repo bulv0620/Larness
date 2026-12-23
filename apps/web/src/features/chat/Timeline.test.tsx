@@ -5,6 +5,18 @@ import { applyServerEvent, eventsToTimeline } from "@/lib/eventReducer";
 import { turnState, useTimelineStore } from "@/stores/timelineStore";
 import { Timeline } from "./Timeline";
 
+vi.mock("@/lib/queries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/queries")>()),
+  useSnapshot: () => ({
+    data: { projects: [], sessions: [], models: [] },
+    status: "ready",
+    isPending: false,
+    isError: false,
+    isRefetchError: false,
+    refetch: async () => undefined,
+  }),
+}));
+
 vi.mock("./CommandCard", () => ({
   CommandCard: ({ commandId }: { commandId: string }) => (
     <div role="log" aria-label="命令输出">
@@ -672,11 +684,13 @@ it.each(settledTerminals)("keeps a settled plan honest on %s and on replay", (te
     .getState()
     .items.find((entry): entry is PlanItem => entry.kind === "plan");
   expect(stored?.steps[1]?.detail).toBe("改动 12 行");
-  // A row shows the step title alone: the optional step detail stays out of the card.
-  expect(within(plan).queryByText("改动 12 行")).toBeNull();
+  // Real step detail and the plan header now carry the hierarchy of the prototype plan.
+  expect(screen.getByText("执行计划")).toBeVisible();
+  expect(screen.getByText("1 / 3 步")).toBeVisible();
+  expect(within(plan).getByText("改动 12 行")).toBeVisible();
   // The running step is the current one, not a failure and not a second glow.
   expect(plan.querySelector('li[aria-current="step"]')).toHaveTextContent("修改样式");
-  expect(plan.querySelector(".animate-spin")).toBeInTheDocument();
+  expect(plan.querySelector(".ws321-plan-orb")).toBeInTheDocument();
   // While the turn runs, the step is just in progress.
   expect(within(plan).queryByText(label, { exact: true })).toBeNull();
 
@@ -692,7 +706,7 @@ it.each(settledTerminals)("keeps a settled plan honest on %s and on replay", (te
     screen.getByRole("list", { name: "计划 · 1/3 · 样式调整 · 另有 2 步未完成" }),
   ).toBeTruthy();
   const finishedPlan = screen.getByRole("list", { name: /^计划 · 1\/3 · 样式调整/ });
-  expect(finishedPlan.querySelector(".animate-spin")).not.toBeInTheDocument();
+  expect(finishedPlan.querySelector(".ws321-plan-orb")).not.toBeInTheDocument();
   expect(within(finishedPlan).getByText(label, { exact: true })).toBeVisible();
   expect(finishedPlan.querySelector('[data-status="failed"]')).toBeNull();
   expect(within(finishedPlan).getByText("已完成：", { exact: true })).toBeInTheDocument();
@@ -705,9 +719,55 @@ it.each(settledTerminals)("keeps a settled plan honest on %s and on replay", (te
   });
   render(<Timeline />);
   const replayedPlan = screen.getByRole("list", { name: /^计划 · 1\/3 · 样式调整/ });
-  expect(replayedPlan.querySelector(".animate-spin")).not.toBeInTheDocument();
+  expect(replayedPlan.querySelector(".ws321-plan-orb")).not.toBeInTheDocument();
   expect(within(replayedPlan).getByText(label, { exact: true })).toBeVisible();
   expect(replayedPlan.querySelector('[data-status="failed"]')).toBeNull();
+});
+
+it("shows the current plan step as waiting while a pending approval blocks the turn", () => {
+  useTimelineStore.setState({
+    turn: turnState("waiting_approval", "turn-wait", 1),
+    items: [
+      {
+        id: "user-wait",
+        kind: "message",
+        role: "user",
+        text: "等待批准",
+        createdAt: 1,
+        turnId: "turn-wait",
+      },
+      {
+        id: "plan-wait",
+        kind: "plan",
+        title: "样式调整",
+        turnId: "turn-wait",
+        createdAt: 2,
+        steps: [
+          { id: "read", title: "读取样式", status: "done" },
+          { id: "edit", title: "修改样式", detail: "改动 12 行", status: "running" },
+        ],
+      },
+      {
+        id: "approval-wait",
+        kind: "approval",
+        turnId: "turn-wait",
+        toolName: "run_command",
+        summary: "pnpm check",
+        status: "pending",
+        createdAt: 3,
+      },
+    ],
+  });
+  render(<Timeline />);
+
+  const plan = screen.getByRole("list", { name: /^计划 · 1\/2 · 样式调整/ });
+  const current = plan.querySelector('li[aria-current="step"]');
+  expect(current).toHaveTextContent("修改样式");
+  expect(current).toHaveClass("is-waiting");
+  expect(current).not.toHaveClass("is-running");
+  expect(within(plan).getByText("等待你批准")).toBeVisible();
+  expect(plan.querySelector(".ws321-plan-orb")).toBeNull();
+  expect(plan.querySelector(".ws321-plan-wait")).not.toBeNull();
 });
 
 it("counts only open steps in the summary and keeps a failure a failure", () => {
@@ -884,6 +944,48 @@ it("shows 思考中… without rendering reasoning text", () => {
   expect(screen.queryByText("先分析目录结构。")).toBeNull();
 });
 
+it("renders pending approvals and questions inside the timeline thread above the composer", () => {
+  useTimelineStore.setState({
+    turn: turnState("waiting_input", "turn-question", 1),
+    items: [
+      {
+        id: "user-question",
+        kind: "message",
+        role: "user",
+        text: "用哪个包管理器？",
+        createdAt: 1,
+        turnId: "turn-question",
+      },
+      {
+        id: "question-live",
+        kind: "question",
+        turnId: "turn-question",
+        status: "pending",
+        expiresAt: Date.now() + 60_000,
+        createdAt: 2,
+        questions: [
+          {
+            index: 0,
+            header: "包管理器",
+            question: "用哪个包管理器？",
+            options: [{ label: "pnpm" }, { label: "npm" }],
+          },
+        ],
+      },
+    ],
+  });
+  render(<Timeline />);
+
+  const log = screen.getByRole("log", { name: "会话时间线" });
+  const question = within(log).getByRole("region", { name: "需要你的选择" });
+  expect(question).toBeVisible();
+  expect(within(question).getByText(/^\d+s$/)).toBeVisible();
+  expect(within(question).getByRole("heading", { name: "用哪个包管理器？" })).toBeVisible();
+  const submit = within(question).getByRole("button", { name: "提交" });
+  const skip = within(question).getByRole("button", { name: "跳过" });
+  expect(submit.compareDocumentPosition(skip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it("settles an interrupted turn with a neutral line that carries the retry", () => {
   useTimelineStore.setState({
     items: [
@@ -915,15 +1017,15 @@ it("settles an interrupted turn with a neutral line that carries the retry", () 
   // What happened and why are separate nodes, so the copy cannot drift apart.
   expect(within(notice).getByText("上次执行被中断")).toBeTruthy();
   expect(within(notice).getByText("服务重启或退出")).toBeTruthy();
-  // The notice hugs its own sentence instead of stretching to a fixed width
-  // with the retry pushed to the far edge of the card.
+  // Neutral notices are full settlement blocks with an icon, title and reason.
   expect(notice).toHaveAttribute("data-tone", "neutral");
-  expect(notice.className).toContain("bg-ds-secondary");
-  expect(notice.className).toContain("w-fit");
-  expect(notice.className).toContain("sm:max-w-[22rem]");
+  expect(notice.className).toContain("ws321-settle");
+  expect(notice.className).toContain("is-neutral");
+  expect(notice.querySelector(".ws321-settle-icon")).not.toBeNull();
+  expect(notice.querySelector(".ws321-settle-copy strong")).toHaveTextContent("上次执行被中断");
   expect(within(notice).getByRole("button", { name: "重试" })).toBeTruthy();
   expect(within(notice).getByRole("button", { name: "重试" }).className).toContain(
-    "text-ds-accent",
+    "ws321-settle-retry",
   );
 });
 
@@ -1036,12 +1138,17 @@ it("presents a manually stopped turn with the failure effect", () => {
   expect(screen.getByRole("button", { name: /执行过程 · 已停止/ })).toBeTruthy();
   // The stop notice keeps its wording, but the user pressed stop: the card
   // stays neutral instead of spending the failure tint on their own action.
-  const notice = screen.getByText("已停止当前执行。").closest('[data-testid="timeline-error"]');
+  const notice = screen
+    .getByText("已停止当前执行。", { exact: true })
+    .closest('[data-testid="timeline-error"]');
   expect(notice?.getAttribute("role")).toBe("alert");
   expect(notice?.getAttribute("data-tone")).toBe("neutral");
-  expect(notice?.className).toContain("bg-ds-secondary");
-  expect(notice?.className).not.toContain("bg-ds-danger");
-  expect(notice?.className).not.toContain("border");
+  expect(notice?.className).toContain("ws321-settle");
+  expect(notice?.className).toContain("is-neutral");
+  expect(notice?.className).not.toContain("is-danger");
+  expect(notice?.querySelector(".ws321-settle-icon")).not.toBeNull();
+  expect(notice?.querySelector(".ws321-settle-copy strong")).toHaveTextContent("已停止当前执行。");
+  expect(notice?.textContent).toContain("本轮已完成的步骤与文件修改已保留。");
   expect(screen.queryByRole("button", { name: "继续这个任务" })).toBeNull();
   expect(within(notice as HTMLElement).getByRole("button", { name: "重试" })).toBeTruthy();
 });
@@ -1071,10 +1178,12 @@ it("keeps the retry entry when a turn failed", () => {
   render(<Timeline />);
 
   const notice = screen.getByRole("alert");
-  // Only a real failure spends the red tint; the machine code drops to the body
-  // row so the provider's long message stops competing with the verdict.
+  // Only a real failure spends the danger block; the machine code drops to the
+  // body row so the provider's long message stops competing with the verdict.
   expect(notice).toHaveAttribute("data-tone", "danger");
-  expect(notice.className).toContain("bg-ds-danger-surface");
+  expect(notice.className).toContain("ws321-settle");
+  expect(notice.className).toContain("is-danger");
+  expect(notice.querySelector(".ws321-settle-copy strong")).toHaveTextContent("执行失败");
   expect(within(notice).getByText("执行失败")).toBeTruthy();
   expect(within(notice).getByText("PROVIDER_UNAVAILABLE")).toBeTruthy();
   expect(within(notice).getByText(/provider request timed out/)).toBeTruthy();

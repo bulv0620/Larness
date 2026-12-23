@@ -23,6 +23,8 @@ import {
 } from "@/stores/timelineStore";
 import { MessageNavigator } from "./MessageNavigator";
 import { navigatorTurns } from "./navigatorModel";
+import { PendingApproval } from "./PendingApproval";
+import { PendingQuestion } from "./PendingQuestion";
 import { MessageBubble, TimelineItemView } from "./TimelineItemView";
 
 /**
@@ -294,6 +296,8 @@ function TurnView({
   const elapsed = useElapsedSeconds(turnActive);
   const waiting = turnActive && pendingApprovals(items).length > 0;
   const waitingInput = turnActive && pendingInputRequests(items).length > 0;
+  const waitingLabel = waiting ? "等待你批准" : waitingInput ? "等待你回答" : null;
+  const reconnecting = useTimelineStore((state) => state.connection !== "connected");
   const runningTool = [...items]
     .reverse()
     .find(
@@ -452,6 +456,8 @@ function TurnView({
           item={plan}
           turnActive={turnActive}
           turnOutcome={stateUser?.turnOutcome}
+          waitingLabel={waitingLabel}
+          reconnecting={reconnecting}
         />
       ) : null}
       <div className="space-y-2">
@@ -556,8 +562,14 @@ export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: str
   const sessionId = useNavigationStore((state) => state.sessionId);
   const scrollRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const pendingRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
   const [showJump, setShowJump] = useState(false);
+  const pendingKey = `${pendingApprovals(items)
+    .map((item) => item.id)
+    .join(",")}|${pendingInputRequests(items)
+    .map((item) => item.id)
+    .join(",")}`;
   const follow = useCallback(() => {
     const element = scrollRef.current;
     if (!element) return;
@@ -580,6 +592,33 @@ export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: str
     .join("|");
   // biome-ignore lint/correctness/useExhaustiveDependencies: non-reasoning content is the scroll trigger
   useLayoutEffect(follow, [contentSignature, loading]);
+  // A pending decision becomes the primary action even when the reader had
+  // scrolled up; reveal it inside the thread below the mobile top bar.
+  const previousPendingKeyRef = useRef(pendingKey);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: switching sessions also reveals a pending decision
+  useLayoutEffect(() => {
+    const previous = previousPendingKeyRef.current;
+    previousPendingKeyRef.current = pendingKey;
+    if (pendingKey === "|") {
+      if (previous !== "|") pinnedRef.current = true;
+      return;
+    }
+    const scroller = scrollRef.current;
+    const zone = pendingRef.current;
+    if (scroller === null || zone === null) return;
+    const scrollerRect = scroller.getBoundingClientRect();
+    const topbar = scroller.closest(".ws321-conv")?.querySelector<HTMLElement>(".ws321-mtopbar");
+    const overlayBottom =
+      topbar !== null && topbar !== undefined && topbar.getClientRects().length > 0
+        ? topbar.getBoundingClientRect().bottom
+        : scrollerRect.top;
+    const topInset = Math.max(scrollerRect.top, overlayBottom) + 8;
+    const zoneRect = zone.getBoundingClientRect();
+    const delta = zoneRect.top - topInset;
+    if (Math.abs(delta) > 1) scroller.scrollTop += delta;
+    pinnedRef.current = false;
+    setShowJump(false);
+  }, [pendingKey, sessionId]);
   // Sending from a scrolled position re-attaches the transcript to the latest output.
   useLayoutEffect(() => {
     if (scrollToLatestNonce === 0) return;
@@ -616,7 +655,7 @@ export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: str
           pinnedRef.current = distance < 70;
           setShowJump(distance > 140);
         }}
-        className="ws321-timeline-scroll min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+        className="ws321-timeline-scroll min-h-0 flex-1 overflow-y-auto"
       >
         <div ref={contentRef} className="ws321-thread mx-auto w-full max-w-[820px]">
           {contextNotice ? (
@@ -655,6 +694,15 @@ export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: str
               />
             ))
           )}
+          <div
+            ref={pendingRef}
+            data-testid="pending-zone"
+            tabIndex={-1}
+            className="ws321-pending-zone"
+          >
+            <PendingApproval />
+            <PendingQuestion />
+          </div>
         </div>
       </div>
       <div aria-hidden="true" className="conversation-scroll-edge conversation-scroll-edge-top" />

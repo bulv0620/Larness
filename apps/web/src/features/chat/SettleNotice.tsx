@@ -1,5 +1,6 @@
 import type { ErrorItem, MessageItem } from "@larness/shared";
 import { cn } from "@larness/ui";
+import { AlertTriangle, Square } from "lucide-react";
 
 type SettledOutcome = MessageItem["turnOutcome"];
 
@@ -16,6 +17,8 @@ interface NoticeCopy {
   label: string;
   /** Why it happened: the stored cause, or the provider's own detail. */
   reason?: string;
+  /** Plain explanation for a voluntary stop; never invents counts or files. */
+  description?: string;
   /** Stable error code from `turn.failed`, shown in mono ahead of the detail. */
   code?: string;
   tone: NoticeTone;
@@ -53,17 +56,23 @@ function describe(item: ErrorItem, outcome: SettledOutcome): NoticeCopy {
   if (outcome === "interrupted") {
     return { label: "上次执行被中断", reason: item.message || undefined, tone: "neutral" };
   }
-  if (outcome === "cancelled") return { label: item.message, tone: "neutral" };
+  if (outcome === "cancelled") {
+    return {
+      label: item.message,
+      ...(item.message === "已停止当前执行。"
+        ? { description: "本轮已完成的步骤与文件修改已保留。" }
+        : {}),
+      tone: "neutral",
+    };
+  }
   return failureCopy(item.message);
 }
 
 /**
- * A settled turn closes the step, it does not open a document: the notice is a
- * small block that hugs its own text instead of a full-width band, so it reads
- * as one more record in the turn. A notice without an error code stays a single
- * sentence with the retry at the end of it; only a failed turn spends a second
- * row on the machine code. Still `role="alert"` and still in the document flow:
- * a settled turn is region state, not a transient toast.
+ * A settled turn closes the step with a full-width settlement block: icon,
+ * verdict and reason share one row, and recovery stays a secondary action
+ * rather than competing with the answer. Still `role="alert"` and still in the
+ * document flow: a settled turn is region state, not a transient toast.
  */
 export function SettleNotice({
   item,
@@ -81,53 +90,60 @@ export function SettleNotice({
   // A code already owns the second row, so keep the reason there with it; a
   // reason on its own rides along in the sentence instead of doubling the card.
   const inlineReason = notice.code === undefined ? notice.reason : undefined;
+  const danger = notice.tone === "danger";
   return (
     <div
       role="alert"
       data-testid="timeline-error"
       data-tone={notice.tone}
-      className={cn(
-        "mb-2 w-fit min-w-0 max-w-full rounded-lg px-2.5 py-1.5 text-[12px] leading-5 text-ds-ink-2 sm:max-w-[22rem]",
-        notice.tone === "danger" ? "bg-ds-danger-surface" : "bg-ds-secondary",
-      )}
+      className={cn("ws321-settle", danger ? "is-danger" : "is-neutral")}
     >
-      <p className="min-w-0 [overflow-wrap:anywhere]">
-        <span className="text-ds-ink">{notice.label}</span>
-        {inlineReason === undefined ? null : (
-          <>
-            <span aria-hidden="true" className="text-ds-ink-2">
-              {" · "}
-            </span>
-            <span className="text-ds-ink-2">{inlineReason}</span>
-          </>
-        )}
-        {onRetry === undefined ? null : (
-          <button
-            type="button"
-            onClick={onRetry}
-            disabled={retryBlocked}
-            title={retryBlocked ? retryDisabledReason : undefined}
-            className="ws321-settle-retry ml-2 align-baseline text-[12px] text-ds-accent transition-colors enabled:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ds-focus disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            重试
-          </button>
-        )}
-        {retryBlocked ? (
-          <span className="ml-2 align-baseline text-[11.5px] text-ds-ink-2">
-            {retryDisabledReason}
-          </span>
-        ) : null}
-      </p>
-      {notice.code === undefined ? null : (
-        <p className="mt-0.5 min-w-0 text-[11.5px] leading-[1.5] text-ds-ink-2 [overflow-wrap:anywhere]">
-          <span className="font-mono">{notice.code}</span>
-          {notice.reason === undefined ? null : (
-            <>
-              <span aria-hidden="true"> · </span>
-              {notice.reason}
-            </>
+      <div className="ws321-settle-head">
+        <span className="ws321-settle-icon" aria-hidden="true">
+          {danger ? (
+            <AlertTriangle size={16} strokeWidth={1.9} />
+          ) : (
+            <Square size={12} fill="currentColor" strokeWidth={0} />
           )}
-        </p>
+        </span>
+        <div className="ws321-settle-copy">
+          <strong>{notice.label}</strong>
+          {notice.description === undefined ? null : (
+            <span className="ws321-settle-reason">{notice.description}</span>
+          )}
+          {inlineReason === undefined ? null : (
+            <span className="ws321-settle-reason">{inlineReason}</span>
+          )}
+          {notice.code === undefined ? null : (
+            <span className="ws321-settle-code">
+              <code>{notice.code}</code>
+              {notice.reason === undefined ? null : (
+                <>
+                  <span aria-hidden="true"> · </span>
+                  {notice.reason}
+                </>
+              )}
+            </span>
+          )}
+        </div>
+      </div>
+      {onRetry === undefined && !retryBlocked ? null : (
+        <div className="ws321-settle-actions">
+          {onRetry === undefined ? null : (
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={retryBlocked}
+              title={retryBlocked ? retryDisabledReason : undefined}
+              className="ws321-settle-retry"
+            >
+              重试
+            </button>
+          )}
+          {retryBlocked ? (
+            <span className="ws321-settle-blocked">{retryDisabledReason}</span>
+          ) : null}
+        </div>
       )}
     </div>
   );

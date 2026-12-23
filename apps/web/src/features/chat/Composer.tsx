@@ -124,6 +124,8 @@ export function Composer({
   const stop = useTimelineStore((state) => state.stop);
   const focusNonce = useNavigationStore((state) => state.focusComposerNonce);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const stopHadFocus = useRef(false);
+  const wasStreaming = useRef(isStreaming);
   const policyTriggerRef = useRef<HTMLButtonElement>(null);
   const refocusPolicyAfterConfirm = useRef(false);
   const wasConfirmingAutonomous = useRef(false);
@@ -504,6 +506,20 @@ export function Composer({
   useEffect(() => {
     if (focusNonce > 0) textareaRef.current?.focus();
   }, [focusNonce]);
+
+  useEffect(() => {
+    if (wasStreaming.current && !isStreaming && stopHadFocus.current) {
+      stopHadFocus.current = false;
+      const active = document.activeElement;
+      const actionFocused =
+        active instanceof HTMLElement && active.closest(".ws321-composer-tools") !== null;
+      if (active === null || active === document.body || actionFocused) {
+        textareaRef.current?.focus({ preventScroll: true });
+      }
+    }
+    if (!isStreaming) stopHadFocus.current = false;
+    wasStreaming.current = isStreaming;
+  }, [isStreaming]);
 
   useEffect(() => {
     const onLayoutChange = () => setLayoutRevision((value) => value + 1);
@@ -981,7 +997,10 @@ export function Composer({
           {isStreaming ? (
             <button
               type="button"
-              onClick={stop}
+              onClick={() => {
+                stopHadFocus.current = true;
+                stop();
+              }}
               aria-label="停止执行"
               title="停止执行"
               className="ws321-comp-action is-stop"

@@ -2,6 +2,7 @@ import type { QuestionItem } from "@larness/shared";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { useNavigationStore } from "@/stores/navigationStore";
 import { useTimelineStore } from "@/stores/timelineStore";
 import { PendingQuestion } from "./PendingQuestion";
 
@@ -33,13 +34,19 @@ const question: QuestionItem = {
 };
 
 beforeEach(() => {
+  useNavigationStore.setState({ focusComposerNonce: 0 });
   useTimelineStore.setState({ items: [question], sessionId: "ses_1" });
 });
 
 it("walks multiple questions one at a time and submits on the last step", async () => {
   render(<PendingQuestion />);
 
-  expect(screen.getByText("用哪个包管理器？")).toBeVisible();
+  expect(screen.getByRole("heading", { name: "用哪个包管理器？" })).toBeVisible();
+  expect(screen.getByText("需要你回答")).toBeVisible();
+  expect(screen.getByText(/^\d+s$/)).toBeVisible();
+  const primary = screen.getByRole("button", { name: "下一个" });
+  const skip = screen.getByRole("button", { name: "跳过" });
+  expect(primary.compareDocumentPosition(skip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.queryByRole("button", { name: "上一个" })).toBeNull();
   expect(screen.queryByRole("button", { name: "提交" })).toBeNull();
 
@@ -200,6 +207,19 @@ it("moves real keyboard focus with arrow navigation so Enter activates the highl
         { questionIndex: 1, selected: [] },
       ],
     });
+  });
+});
+
+it("returns focus to the composer after the pending question is answered", async () => {
+  render(<PendingQuestion />);
+  fireEvent.click(screen.getByRole("button", { name: /pnpm/ }));
+  fireEvent.click(screen.getByRole("button", { name: "下一个" }));
+  fireEvent.click(screen.getByRole("button", { name: "提交" }));
+  await waitFor(() => {
+    expect(useTimelineStore.getState().items[0]).toMatchObject({ status: "answered" });
+  });
+  await waitFor(() => {
+    expect(useNavigationStore.getState().focusComposerNonce).toBe(1);
   });
 });
 

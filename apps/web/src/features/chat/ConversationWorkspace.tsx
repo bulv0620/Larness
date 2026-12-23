@@ -16,7 +16,7 @@ import {
   MoreHorizontal,
   PanelRight,
 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ResourceWorkspaceLayout } from "@/components/resource/ResourceWorkspace";
 import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
@@ -34,8 +34,6 @@ import { selectIsStreaming, useTimelineStore } from "@/stores/timelineStore";
 import { Composer } from "./Composer";
 import { ConversationDropOverlay } from "./ConversationDropOverlay";
 import { conversationDurationLabel, conversationStatus } from "./conversationStatus";
-import { PendingApproval } from "./PendingApproval";
-import { PendingQuestion } from "./PendingQuestion";
 import { ProjectControl } from "./ProjectControl";
 import { RenameSessionDialog } from "./RenameSessionDialog";
 import { Timeline } from "./Timeline";
@@ -147,6 +145,8 @@ export function ConversationWorkspace({
         ? "同步失败，请重试。"
         : "连接已断开，正在同步最新进度…";
   const composerRef = useRef<HTMLDivElement>(null);
+  const restoreFocusAfterReconnect = useRef(false);
+  const wasReconnecting = useRef(reconnecting);
   const departure = useRef<{ sessionId: string; top: number } | null>(null);
   const movement = useRef<Animation | null>(null);
   const isStreaming = useTimelineStore(selectIsStreaming);
@@ -164,6 +164,27 @@ export function ConversationWorkspace({
       departure.current = { sessionId, top: composerRef.current.getBoundingClientRect().top };
     }
   };
+
+  useEffect(() => {
+    if (wasReconnecting.current && !reconnecting && restoreFocusAfterReconnect.current) {
+      restoreFocusAfterReconnect.current = false;
+      const active = document.activeElement;
+      if (active === null || active === document.body) {
+        const pendingControl = document.querySelector<HTMLElement>(
+          '[data-testid="pending-zone"] [data-pending-primary]',
+        );
+        if (
+          pendingControl !== null &&
+          !(pendingControl instanceof HTMLButtonElement && pendingControl.disabled)
+        ) {
+          pendingControl.focus({ preventScroll: true });
+        } else {
+          useNavigationStore.getState().focusComposer();
+        }
+      }
+    }
+    wasReconnecting.current = reconnecting;
+  }, [reconnecting]);
 
   useLayoutEffect(() => {
     if (centered) {
@@ -338,7 +359,15 @@ export function ConversationWorkspace({
         >
           <AlertTriangle size={16} aria-hidden="true" />
           <span>{reconnectText}</span>
-          <button type="button" onClick={() => retryConnection()}>
+          <button
+            type="button"
+            onClick={(event) => {
+              const active = document.activeElement;
+              restoreFocusAfterReconnect.current =
+                active === null || active === document.body || active === event.currentTarget;
+              retryConnection();
+            }}
+          >
             重试
           </button>
         </div>
@@ -390,12 +419,7 @@ export function ConversationWorkspace({
               <h1 className="ws321-newchat-title">今天想做什么？</h1>
               <ProjectControl variant="chip" className="ws321-newchat-project" />
             </div>
-          ) : (
-            <div data-testid="pending-zone" tabIndex={-1} className="ws321-pending-zone">
-              <PendingApproval />
-              <PendingQuestion />
-            </div>
-          )}
+          ) : null}
           <div ref={composerRef} data-composer-motion className="relative z-10 min-w-0">
             <Composer centered={centered} onSubmit={captureComposerPosition} />
           </div>

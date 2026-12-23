@@ -127,7 +127,7 @@ function Row({ children }: { children: ReactNode }) {
     <div
       role="status"
       aria-label="会话用量"
-      className="mt-1 flex min-h-[18px] flex-wrap items-center gap-1 px-1 text-[11.5px] text-ds-ink-2"
+      className="ws321-usage-row flex min-h-[14px] flex-wrap items-center gap-1 px-1 text-[11px] leading-[14px] text-ds-ink-2"
     >
       {children}
     </div>

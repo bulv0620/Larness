@@ -1,6 +1,6 @@
 import { TooltipProvider } from "@larness/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { queryClient, useSessionDetail, useWebSearchSettings } from "@/lib/queries";
@@ -200,9 +200,9 @@ it("puts context usage in the row under the composer and the attachment button b
     "aria-valuetext",
     expect.stringContaining("本轮请求输入：32,000 / 128,000"),
   );
-  expect(within(screen.getByRole("status", { name: "会话用量" })).getByRole("progressbar")).toBe(
-    ring,
-  );
+  const usageRow = screen.getByRole("status", { name: "会话用量" });
+  expect(usageRow).toHaveClass("ws321-usage-row");
+  expect(within(usageRow).getByRole("progressbar")).toBe(ring);
   const attachment = screen.getByRole("button", { name: "添加附件" });
   const send = screen.getByRole("button", { name: "发送消息" });
   expect(attachment.parentElement).toBe(send.parentElement);
@@ -244,6 +244,19 @@ it("keeps the usage row out of a session before its first request", () => {
     "aria-valuetext",
     expect.stringContaining("本轮请求输入：12,000 / 128,000"),
   );
+});
+
+it("returns focus to the composer after stopping when the stop button had focus", () => {
+  const stop = vi.fn();
+  useTimelineStore.setState({ turn: turnState("running", "turn_stop", 1), stop });
+  renderComposer();
+  const stopButton = screen.getByRole("button", { name: "停止执行" });
+  stopButton.focus();
+  expect(stopButton).toHaveFocus();
+  fireEvent.click(stopButton);
+  expect(stop).toHaveBeenCalledTimes(1);
+  act(() => useTimelineStore.setState({ turn: turnState() }));
+  expect(screen.getByRole("textbox", { name: "对话输入" })).toHaveFocus();
 });
 
 it("requires risk confirmation before switching to autonomous, with cancellation preserving policy", async () => {

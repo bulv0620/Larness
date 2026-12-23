@@ -391,3 +391,60 @@
 
 - 按精简验收未重跑完整 Auth / Prod 全量套件（留 VA-12 联合验收）、阶段 1–5 全量视觉矩阵与历史基线、全量 `visual-stage4` 矩阵；只验证了服务/预览相关 14 个 partial 状态与真实 Server 定向 E2E；未做真机、软键盘、读屏、Windows/Ubuntu 及其他浏览器验证。
 - 本项不修改路由语义、冻结 ADR、业务字段、权限/审批/数据库或依赖；阶段 7 未收口，下一项 VA-3 不在本提交实施。
+
+### VA-3 对话时间线与执行反馈（2026-12-23）
+
+状态：`done`（阶段 7 保持 `active`，VA-1 尚未开始；159 保持 `review`，不随本项收口）。分支 `task/160-web-visual-alignment`，实施基线 `86ae8754`；VA-3 代码、测试与文档为独立提交（提交 SHA 见分支历史）。对照证据 D03、M21–M27，验收场景 A4、A13。
+
+**实现摘要**
+
+- 待处理卡回归正文：`PendingApproval` 与 `PendingQuestion` 从底部停靠区迁入时间线正文（`Timeline` 末尾的 `ws321-pending-zone`，仍在 `role=log` 会话时间线内、Composer 上方）；停靠区只保留 Composer。待处理项出现、切换或恢复时自动滚动到手机顶栏下方；抽屉「待处理」仍定位并聚焦卡片控件；短视口下卡片保留内部滚动与 38dvh 上限（普通视口 72dvh/600px 且不超过剩余高度），不挤压 Composer 或顶栏。
+- 问题卡与动作：`h3` 标题 17.5/24/600、中性 kicker（含倒计时与多题 `1/2`）、选项 52px 最小高/圆角 13px/10×12 内边距/7px 间距，标题、倒计时、选项、跳过二次确认、其他输入、多题标签与键盘/IME 逻辑全部保留；主操作「提交/下一个」移到左侧，后接跳过/取消，上一个靠右，不再让次操作先于主操作。
+- 审批卡与风险摘要：按真实 `toolName`/`serviceName` 区分命令、文件修改/补丁、进程/终端、运维、远端 Git、部署等标题（如「允许运行本机命令？」「允许修改项目文件？」「允许部署服务？」）；解析真实命令（含 `run_command` 的 executable/args 与 `cwd=项目根目录`，保留原安全摘要为「可能影响」），展开显示真实项目、操作、风险映射（`L1` 项目内修改 · 需本次批准、`L2` 高权限 · 逐次批准、`L3` 受限 · 默认拒绝）、服务/端口/版本、影响与有效至；保留「查看操作详情」查看原始 scope；主操作「批准本次」在左、「拒绝」在右，保留既有 aria 名称、多审批前后切换/过期/重连禁用与失败就地提示。
+- 焦点与切换：多审批前后切换后焦点落在可用的导航按钮或新主操作；当前审批/问答被解析后若有下一项待处理则聚焦其主操作，全部消失或操作完成且焦点丢失时回 Composer；重连横幅的手动「重试」成功后焦点回到待处理主操作（无待处理则回 Composer），断线期间不抢焦点且待处理动作保持禁用；停止执行按钮被聚焦时停止完成后焦点回到 Composer；失败结算出现不抢当前输入焦点。
+- 计划与执行反馈（M21）：`PlanCard` 增加可见「执行计划 / N / M 步」头部（保留原可访问名称）、展示真实 `PlanStep.detail`（pending 步骤不显示）、当前步骤运行态改为呼吸圆点（20px orb），等待回答/批准时当前步骤为等待环并显示「等待你回答/等待你批准」，中断/未标记保留文案并以实心 stop 标记，失败步骤使用警示图标；重连时当前步骤标题标注「（最后已知状态）」；停止按钮仍在 Composer 中按真实运行时出现/可用。
+- 结算块（M24、M25）：`SettleNotice` 改为全宽结算块（14px 圆角、12×14 内边距）——中性块（`--ds-bg-secondary`）带方形停止/中断图标、14/20 标题、真实原因/说明与重试入口；失败块（`--ds-danger-surface` + `--ds-danger-border`）带警示图标、标题、错误码与原因；保留 `role=alert`、`data-testid=timeline-error`、`data-tone`、重试可用条件与受阻原因说明。手动停止保留原文「已停止当前执行。」及说明「本轮已完成的步骤与文件修改已保留。」，不伪造文件/测试计数。
+- 重连（M26）：横幅改为顶栏下的文档流条（宽 `calc(100% - 24px - 安全区)`、最大 520px、最小高 52px、58px 实测、14px 圆角、warning 软底与 22% 边框、44px 重试按钮），不再绝对定位覆盖时间线或待处理卡；移除旧 `has-reconnect` 时间线/停靠区补偿。
+- 用量行（D03）：`SessionUsageLine` 收紧为 11/14 紧凑行（`ws321-usage-row`），出现时占用停靠区底部内边距而非新增整行（`:has(.ws321-usage-row)`）；桌面 Composer 保持 y772–876（104px，与原型 D03 一致），无用量状态的手机 Composer y732–834（与原型一致），有用量状态 y728–830（4px 容差内）。保留总计、缓存命中、速度、上下文圆环、Hint 与加载/部分统计语义。
+- 结果入口（M27）：保留原有文件/预览/终端结果卡、展开全部、打开动作与无障碍名称；未补造原型中的验证列表、增删统计、多类成果或预览指标。
+- 删除移动时间线 `scrollbar-gutter` 的 10px 预留以对齐 350px 正文宽度（桌面保留）；未改服务端、REST/WS/IPC、数据库、配置键、权限/审批/项目锁、预览隔离、依赖或冻结原型；`scripts/visual-stage3.mjs` 仅同步审批 kicker 文案、主操作选择器与问题选项几何规则（状态 ID 集合未变）。
+
+**同状态修前 / 修后实测（Chromium 1440×900 / 390×844，DPR 1，减少动态效果，浅色；单位 CSS px）**
+
+原型测量 `.artifacts/reports/160/va3-proto-measure.json`；修后测量 `.artifacts/reports/160/va3-after-390.json` 与 `va3-after-1440.json`，截图在 `.artifacts/visual/156-partial/screens/`（均本地不提交，宽屏单状态运行见 `mx-conversation-1440x900-light`）。修前采用审计 `p-m-*.png`、`c3-*.png`、`stop-390x844-light.png`、`running-390x844-light.png` 与 `.artifacts/reports/160/a4-files-editor-1440x900-light.json`。
+
+| 关键尺寸 / 状态 | 原型 | 修前（审计 / 代码） | 修后实测 |
+|---|---:|---:|---:|
+| D03 桌面 Composer y / 底部用量 | y772–876 / 无独立行 | y750–854，底部用量另占 22px 整行（`a4` 报告 y750 h104） | **y772–876（h104）；用量行 14px 位于停靠区底部 876–890 内边距，无额外行** |
+| M21 计划头 / 步骤 / 当前步骤 | 头 12.5/18，`4 / 5 步`；步骤行 desktop 44、mobile 65（含 meta）；running orb | 无可见计划头；步骤 30px 压缩；running 旋转图标；detail 不显示 | **可见「执行计划 / N / M 步」12.5/18；步骤行最小 44px、真实 detail 12/17（mobile）/12.5/20（desktop）；running 20px orb，waiting 环 + 等待文案，interrupted stop 标记** |
+| M22 问题卡位置 / 几何 | 正文 x20 w350，y268 h400，r18 p16，标题 17.5/24，选项 r13，主操作左置 69×44 | 停靠区卡片贴近输入框；标题 17/25；选项 r14 min54；跳过在左、提交在右 | **正文 x20 w350（手机），y187 h342（真实样本无 reason/plan 差异），r18 p16；标题 17.5/24/600；选项 62/62/52 高、r13、10×12；主「提交」50×44 在左，次「跳过」46×44 紧随；倒计时 287s 保留** |
+| M23 审批卡 / 风险摘要 | 正文 x20 w350，r18 p16，命令盒 39h r12，主操作左置 44h，facts 与 meta 可见 | 停靠区卡片仅命令 + 「查看操作详情」，风险/项目/有效至折叠 | **正文 x20 w350，r18 p16（补丁样本 h386）；标题区分命令/补丁；命令盒 r12；可见项目/操作/风险/工作目录/有效至/可能影响 facts（68px 标签列）与授权范围 meta；主 76×44 左置、拒绝 50×44；保留「查看操作详情」原始 scope** |
+| M24 已停止结算块 | 350×85 r14 p12×14，bg secondary，图标 17，strong 14/20，span 13/20 | 紧凑内联提示（`w-fit` 12px 两行）带重试 | **全宽中性块 r14 bg `rgb(240,242,245)` p12×14，实心停止图标，strong 14/20「已停止当前执行。」+ 12.5/18 说明 + 重试；保留可重试条件** |
+| M25 执行错误块 | 350×136 r14 bg danger surface，图标+标题 14/20+原因 12.5/18 | 紧凑红色提示条，标题/代码/原因混排 | **全宽危险块 r14 bg `rgb(252,241,242)` + danger 边框，警示图标，标题 14/20「执行失败」，代码 `PROVIDER_UNAVAILABLE` 与原因 12.5/18，重试入口；不展示底层异常** |
+| M26 重连横幅 | x12 w366 h58 @ y58，r14，warning soft，重试按钮 44 | 绝对定位覆盖内容，需要 `has-reconnect` 补偿内边距 | **文档流条 h58（min-height 52）、r14、宽 `calc(100% - 24px - 安全区)`、44px 重试；桌面/手机均在顶栏下，不覆盖时间线/待处理卡** |
+| M27 已完成结果入口 | 350×439 成果卡（验证/代码变更/预览多类数据） | 单文件结果入口（数据类别不同） | **保留原有文件结果按钮与打开/展开逻辑；未补造多类成果数据（见保留偏差）** |
+| 焦点 / 动作切换 | 选择、批准/拒绝、停止、重试后焦点可继续 | 多审批切换/解析/停止/重试后焦点落空；待处理卡不在正文 | **多审批导航与解析、问答提交、停止完成、重连重试均有单测断言；抽屉待处理定位焦点保留；真实 E2E P1-02/P2-02/S3 及 29 项 phase3 纠偏通过** |
+| A13 溢出 / 对比度 / 触控 | 无横向溢出、危险/文字可读、触控 44 | — | **390 宽无页面横溢；问题选项/审批/停止/重试操作 ≥44；partial 84 项对比度 0 失败；秘密扫描 0 命中** |
+
+**保留偏差与依据**
+
+- 问题卡真实数据没有原型 `q-reason` 说明字段与示例计划内容，故只显示真实 `InputQuestion` 的标题、选项、倒计时与操作；不补造说明或步骤。倒计时在原型静态样本未展示，按任务要求保留。
+- 审批卡的真实事实取自 `ApprovalItem`（`toolName`/`risk`/`summary`/`scope`/`expiresAt` 及快照项目）；没有原型演示的「预计耗时」和完整绝对工作目录，改用项目内相对 `cwd`（`.` 显示「项目根目录」）与真实风险映射；原始 `scope` 仍可在「查看操作详情」展开。命令安全摘要作为「可能影响」保留，不弱化提示。
+- 计划卡数据只有 turn 级工具记录，没有原型按步骤分组的记录展开，故保留 `PlanCard` 步骤列表 + 现有执行过程折叠行（过程最多 50dvh/420px）；步骤数、detail 与状态来自真实 `PlanItem`，不补造示例步骤/统计。
+- 审批与问答主操作按钮保留真实业务文案与 aria 名称（批准本次/拒绝、提交/下一个/跳过/确认跳过），不改为原型演示的「允许运行/暂不运行/继续/稍后决定」；顺序与主次已按原型调整。
+- M27 多类成果卡（验证表、多文件增删、预览行）依赖当前真实数据不提供的字段；保留既有单文件/预览/终端入口与展开逻辑，不补造指标。
+- 重连横幅保留仓库既有 `min-height: 52px` 守卫与 44px 移动重试触控，实测高度 58px；短视口下仍在文档流中，不覆盖控件，极端组合（短视口 + 安全区 + 长草稿）由真实 E2E S3 验证可滚动到达。
+- 未改冻结原型、历史基线、路由语义、权限/审批/项目锁/预览隔离与依赖；阶段 7 未收口，159 保持 `review`。
+
+**验证**
+
+- 先红后绿：先新增/更新 `PendingApproval.test.tsx`、`PendingQuestion.test.tsx`、`Timeline.test.tsx`、`Conversation.test.tsx`、`Composer.test.tsx`、`SessionUsageLine.test.tsx`、`WorkspaceShell.test.tsx`；实现前目标测试复现失败（PendingApproval 3 项、PendingQuestion 2 项、Timeline 9 项等：卡片不在时间线正文、缺少标题/facts/主操作顺序/焦点回收、计划头与结算块结构、停止焦点与紧凑用量行），实现后目标 6 文件 91 项通过、全量 Web 154 文件 / 1077 项通过（详见门禁）。
+- `pnpm --filter @larness/web test`：154 文件 / 1077 项全部通过（输出中的 happy-dom iframe/连接警告为既有环境噪声）；`pnpm --filter @larness/web typecheck` 通过；改动文件 `pnpm exec biome check` 0 error。
+- `pnpm test:e2e --workers=1`（Mock）：31/31 通过；`LARNESS_E2E_PORT=3792 LARNESS_E2E_PREVIEW_PORT=3793 pnpm exec playwright test -c playwright.auth.config.ts e2e-auth/commands.spec.ts e2e-auth/conversation-workspace.spec.ts`：3/3 通过；`... e2e-auth/phase3-corrective.spec.ts`：29/29 通过（含 P1-02 短视口、P2-02 抽屉焦点、S3 长输入/安全区/重连、S4 断线/409 锁定、Q1 失败脱敏、Q2 触控与 S5 过期边界）。
+- `pnpm build`：通过（server 四入口 + web production；仅既有 >500 kB chunk 提示）；`PATH=/opt/anaconda3/bin:$PATH node scripts/visual-stage3.mjs --skip-build --only 390x844-light`：VA-3 相关的 pending-question/approval、stopped、error、reconnect、reconnect-question、long-text、process、mx-conversation 等状态全部通过（33 状态中 31 通过；另 2 项为 VA-2 移动模型选择器/空目录的既有视觉守卫，不在本项范围），对比度 84 项 0 失败、秘密扫描 0 命中；`--only mx-conversation-1440x900-light`：1 状态 `partial-pass`。完整阶段 1–5 视觉矩阵与全量 E2E 留 VA-12 联合验收。
+- `pnpm check`（2026-12-23）：退出码 0（`check:artifacts`、artifacts 单测、Biome 1119 文件 0 error、全量 typecheck、Web 154 文件 / 1077 项、Agent 8 文件 / 80 通过 + 1 跳过、Server 229 文件 / 1384 通过 / 15 跳过）。提交前复核 `pnpm check:artifacts`、`git diff --cached` 与 `git status`（无构建产物、秘密或无关文件）。
+
+**未验证 / 约束**
+
+- 按精简验收未重跑完整 Auth / Prod 套件、阶段 1–5 全量视觉矩阵与历史基线；未做真机（iOS Safari / Android Chrome）、软键盘、读屏、Windows/Ubuntu 与其他浏览器验证；真实斩网重连仅由现有真实 E2E 的 WebSocket 故障注入覆盖，原型静态样本不替代。
+- 本项不修改路由语义、冻结 ADR、业务字段、权限/审批/数据库或依赖；阶段 7 未收口，下一项 VA-1 不在本提交实施。

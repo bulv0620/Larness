@@ -8,13 +8,13 @@ import type {
 } from "@larness/shared";
 import { cn } from "@larness/ui";
 import {
+  AlertTriangle,
   Check,
   ChevronRight,
-  Circle,
   CircleHelp,
   Copy,
   CornerDownRight,
-  Loader2,
+  Square,
   X,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -34,6 +34,8 @@ export function TimelineItemView({
   item,
   turnActive = false,
   turnOutcome,
+  waitingLabel = null,
+  reconnecting = false,
   commentary = false,
   onRetry,
   retryDisabledReason,
@@ -42,6 +44,8 @@ export function TimelineItemView({
   turnActive?: boolean;
   /** Which way this turn settled; a plan reads its open steps from it. */
   turnOutcome?: MessageItem["turnOutcome"];
+  waitingLabel?: string | null;
+  reconnecting?: boolean;
   commentary?: boolean;
   onRetry?: () => void;
   retryDisabledReason?: string | null;
@@ -50,7 +54,15 @@ export function TimelineItemView({
     case "message":
       return <MessageBubble item={item} commentary={commentary} />;
     case "plan":
-      return <PlanCard item={item} turnActive={turnActive} turnOutcome={turnOutcome} />;
+      return (
+        <PlanCard
+          item={item}
+          turnActive={turnActive}
+          turnOutcome={turnOutcome}
+          waitingLabel={waitingLabel}
+          reconnecting={reconnecting}
+        />
+      );
     case "tool":
       return <ToolCard item={item} />;
     case "reasoning":
@@ -225,7 +237,7 @@ function LegacyScreenshot({ src }: { src: string }) {
 
 type PlanStepStatus = PlanItem["steps"][number]["status"];
 /** A settled step keeps the model's status or explains why it stayed open. */
-type PlanStepDisplay = PlanStepStatus | "interrupted" | "unmarked";
+type PlanStepDisplay = PlanStepStatus | "interrupted" | "unmarked" | "waiting";
 
 /**
  * A settled turn keeps the model's last report. A step still `running` then was
@@ -255,6 +267,7 @@ const planStepLabels: Record<PlanStepDisplay, string> = {
   pending: "待做：",
   interrupted: "已中断",
   unmarked: "未标记完成",
+  waiting: "等待中：",
 };
 
 /** Why a step is still open is stated in words, so it also reads out loud. */
@@ -264,10 +277,14 @@ function PlanCard({
   item,
   turnActive,
   turnOutcome,
+  waitingLabel,
+  reconnecting,
 }: {
   item: PlanItem;
   turnActive: boolean;
   turnOutcome?: MessageItem["turnOutcome"];
+  waitingLabel: string | null;
+  reconnecting: boolean;
 }) {
   const total = item.steps.length;
   const done = item.steps.filter((step) => step.status === "done").length;
@@ -283,13 +300,29 @@ function PlanCard({
   }`;
   return (
     <div className="ws321-plan min-w-0">
+      <div aria-hidden="true" className="ws321-plan-head">
+        <span className="ws321-plan-kicker">执行计划</span>
+        <span className="ws321-plan-count">{`${done} / ${total} 步`}</span>
+      </div>
       <ol aria-label={summary} className="ws321-plan-steps">
         {item.steps.map((step) => {
-          const status = displayStepStatus(step.status, turnActive, turnOutcome);
+          const base = displayStepStatus(step.status, turnActive, turnOutcome);
+          const status: PlanStepDisplay =
+            base === "running" && waitingLabel !== null ? "waiting" : base;
+          const statedLabel = planStepStated.has(status) ? planStepLabels[status] : null;
+          const meta =
+            status === "waiting"
+              ? (waitingLabel ?? "等待中")
+              : status === "pending"
+                ? null
+                : (statedLabel ?? step.detail ?? null);
+          const srLabel = statedLabel === null ? planStepLabels[status] : null;
+          const title =
+            status === "running" && reconnecting ? `${step.title}（最后已知状态）` : step.title;
           return (
             <li
               key={step.id}
-              aria-current={status === "running" ? "step" : undefined}
+              aria-current={status === "running" || status === "waiting" ? "step" : undefined}
               data-status={status}
               className={cn("ws321-plan-step", `is-${status}`)}
             >
@@ -297,23 +330,21 @@ function PlanCard({
                 {status === "done" ? (
                   <Check size={14} strokeWidth={2} />
                 ) : status === "running" ? (
-                  <Loader2 size={14} className="animate-spin motion-reduce:animate-none" />
+                  <span className="ws321-plan-orb" />
+                ) : status === "waiting" ? (
+                  <span className="ws321-plan-wait" />
                 ) : status === "failed" ? (
-                  <X size={14} strokeWidth={2} />
+                  <AlertTriangle size={15} strokeWidth={2} />
+                ) : status === "interrupted" ? (
+                  <Square size={11} strokeWidth={0} fill="currentColor" />
                 ) : (
-                  <Circle size={13} />
+                  <span className="ws321-plan-pending-dot" />
                 )}
               </span>
               <span className="ws321-plan-main">
-                <span className="ws321-plan-title">{step.title}</span>
-                <span
-                  className={cn(
-                    planStepStated.has(status) ? "ml-2 inline" : "sr-only",
-                    "text-[12px] text-ds-ink-2",
-                  )}
-                >
-                  {planStepLabels[status]}
-                </span>
+                <span className="ws321-plan-title">{title}</span>
+                {meta === null ? null : <span className="ws321-plan-meta">{meta}</span>}
+                {srLabel === null ? null : <span className="sr-only">{srLabel}</span>}
               </span>
             </li>
           );

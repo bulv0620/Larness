@@ -76,6 +76,7 @@ it("renders a reported zero as a real value", () => {
   );
   const row = view.getByRole("status", { name: "会话用量" });
   const ring = within(row).getByRole("progressbar", { name: "上下文用量" });
+  expect(row).toHaveClass("ws321-usage-row");
 
   expect(within(row).getByText("本轮 0 / 128k · 0%")).toBeVisible();
   expect(ring).toHaveAttribute("aria-valuenow", "0");

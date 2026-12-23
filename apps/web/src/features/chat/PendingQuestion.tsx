@@ -4,6 +4,7 @@ import { CircleHelp } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { operationError } from "@/lib/api";
 import { pendingInputRequests } from "@/lib/pendingInputRequests";
+import { useNavigationStore } from "@/stores/navigationStore";
 import { useTimelineStore } from "@/stores/timelineStore";
 
 type Selected = Record<number, string[]>;
@@ -14,6 +15,34 @@ export function PendingQuestion() {
   const sessionId = useTimelineStore((state) => state.sessionId);
   const pending = pendingInputRequests(items);
   const item = pending[0];
+  const previousIdRef = useRef<string | null>(item?.id ?? null);
+
+  useEffect(() => {
+    const previous = previousIdRef.current;
+    const current = item?.id ?? null;
+    previousIdRef.current = current;
+    if (previous === current) return;
+    const active = document.activeElement;
+    const lostFocus = active === null || active === document.body;
+    if (current === null) {
+      if (previous !== null && lostFocus) {
+        const nextPrimary = document.querySelector<HTMLButtonElement>(
+          '[data-testid="pending-zone"] [data-pending-primary]',
+        );
+        if (nextPrimary !== null && !nextPrimary.disabled) {
+          nextPrimary.focus({ preventScroll: true });
+        } else {
+          useNavigationStore.getState().focusComposer();
+        }
+      }
+      return;
+    }
+    if (previous !== null && lostFocus) {
+      document
+        .querySelector<HTMLElement>('[aria-label="需要你的选择"] .ws321-q-option')
+        ?.focus({ preventScroll: true });
+    }
+  }, [item?.id]);
 
   if (!item) return null;
 
@@ -245,7 +274,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
         </div>
       ) : null}
 
-      <p className="ws321-pending-title">{question.question}</p>
+      <h3 className="ws321-pending-title">{question.question}</h3>
 
       <fieldset aria-label={question.header} className="ws321-pending-options">
         {(question.options ?? []).map((option, index) => {
@@ -325,6 +354,18 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
       <ErrorMessage message={error} onDismiss={() => setError(null)} />
 
       <div className="ws321-pending-actions">
+        <Button
+          appearance="v321"
+          variant="primary"
+          size="sm"
+          className="ws321-pending-primary"
+          data-pending-primary="true"
+          disabled={busy || expired || syncing}
+          title={syncing ? "正在同步最新状态，恢复连接后可提交。" : undefined}
+          onClick={primary}
+        >
+          {busy ? "提交中…" : last ? "提交" : "下一个"}
+        </Button>
         <button
           type="button"
           disabled={busy || expired || syncing}
@@ -355,16 +396,6 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
             上一个
           </button>
         ) : null}
-        <Button
-          appearance="v321"
-          variant="primary"
-          size="sm"
-          disabled={busy || expired || syncing}
-          title={syncing ? "正在同步最新状态，恢复连接后可提交。" : undefined}
-          onClick={primary}
-        >
-          {busy ? "提交中…" : last ? "提交" : "下一个"}
-        </Button>
       </div>
     </section>
   );

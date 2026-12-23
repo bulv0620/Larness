@@ -2685,10 +2685,10 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
 
     const scrollPendingToBottom = async () =>
       page.evaluate(async () => {
-        const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
+        const log = document.querySelector<HTMLElement>('[role="log"][aria-label="会话时间线"]');
         const card = document.querySelector<HTMLElement>(".ws321-pending-card");
         for (let pass = 0; pass < 2; pass += 1) {
-          if (zone) zone.scrollTop = zone.scrollHeight;
+          if (log) log.scrollTop = log.scrollHeight;
           if (card) card.scrollTop = card.scrollHeight;
           await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
         }
@@ -2725,6 +2725,7 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
           'textarea[aria-label="对话输入"]',
         );
         const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
+        const card = document.querySelector<HTMLElement>(".ws321-pending-card");
         const surface = document.querySelector<HTMLElement>('[data-testid="composer-surface"]');
         const bannerBox = document.querySelector<HTMLElement>('[data-testid="reconnect-banner"]');
         const isVisible = (element: Element) => {
@@ -2737,12 +2738,50 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
             style.visibility !== "hidden"
           );
         };
-        const overlaps = (a: DOMRect, b: DOMRect) =>
+        const overlaps = (
+          a: { left: number; right: number; top: number; bottom: number },
+          b: { left: number; right: number; top: number; bottom: number },
+        ) =>
           a.left < b.right - 0.5 &&
           a.right > b.left + 0.5 &&
           a.top < b.bottom - 0.5 &&
           a.bottom > b.top + 0.5;
         const bannerRect = bannerBox?.getBoundingClientRect() ?? null;
+        const visibleRect = (element: Element | null) => {
+          if (element === null) return null;
+          const rect = element.getBoundingClientRect();
+          let left = Math.max(rect.left, 0);
+          let top = Math.max(rect.top, 0);
+          let right = Math.min(rect.right, window.innerWidth);
+          let bottom = Math.min(rect.bottom, window.innerHeight);
+          let ancestor: Element | null = element.parentElement;
+          while (ancestor !== null && ancestor !== document.documentElement) {
+            const style = getComputedStyle(ancestor);
+            const clipsX = ["hidden", "auto", "scroll", "clip"].includes(style.overflowX);
+            const clipsY = ["hidden", "auto", "scroll", "clip"].includes(style.overflowY);
+            if (clipsX || clipsY) {
+              const box = ancestor.getBoundingClientRect();
+              if (clipsX) {
+                left = Math.max(left, box.left);
+                right = Math.min(right, box.right);
+              }
+              if (clipsY) {
+                top = Math.max(top, box.top);
+                bottom = Math.min(bottom, box.bottom);
+              }
+            }
+            ancestor = ancestor.parentElement;
+          }
+          return {
+            left,
+            top,
+            right,
+            bottom,
+            width: Math.max(0, right - left),
+            height: Math.max(0, bottom - top),
+          };
+        };
+        const pendingVisible = visibleRect(zone);
         const avoidRect = (selector: string) => {
           const elements = Array.from(document.querySelectorAll<HTMLElement>(selector)).filter(
             isVisible,
@@ -2754,11 +2793,13 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
         };
         return {
           logHeight: log?.getBoundingClientRect().height ?? 0,
+          logScrollable: log ? log.scrollHeight > log.clientHeight : false,
           inputHeight: input?.getBoundingClientRect().height ?? 0,
           inputScrollHeight: input?.scrollHeight ?? 0,
           inputClientHeight: input?.clientHeight ?? 0,
           zoneHeight: zone?.getBoundingClientRect().height ?? 0,
           zoneScrollable: zone ? zone.scrollHeight > zone.clientHeight : false,
+          cardScrollable: card ? card.scrollHeight > card.clientHeight : false,
           surfaceBottom: surface?.getBoundingClientRect().bottom ?? 0,
           surfaceTop: surface?.getBoundingClientRect().top ?? 0,
           surfaceHeight: surface?.getBoundingClientRect().height ?? 0,
@@ -2766,9 +2807,15 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
           bannerTop: bannerBox?.getBoundingClientRect().top ?? 0,
           zoneTop: zone?.getBoundingClientRect().top ?? 0,
           zoneBottom: zone?.getBoundingClientRect().bottom ?? 0,
+          zoneVisibleTop: pendingVisible?.top ?? 0,
           bannerOverlapsNav: avoidRect('button[aria-label="打开导航"]'),
           bannerOverlapsMenu: avoidRect('button[aria-label="会话操作"]'),
-          bannerOverlapsPending: avoidRect('[data-testid="pending-zone"]'),
+          bannerOverlapsPending:
+            bannerRect !== null &&
+            pendingVisible !== null &&
+            pendingVisible.width > 0 &&
+            pendingVisible.height > 0 &&
+            overlaps(bannerRect, pendingVisible),
           bannerOverlapsComposer: avoidRect('[data-testid="composer-surface"]'),
         };
       });
@@ -2780,12 +2827,15 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
         layout.inputClientHeight,
       );
       expect(layout.zoneHeight, `${width}x${height} pending zone`).toBeGreaterThanOrEqual(40);
-      expect(layout.zoneScrollable, `${width}x${height} pending scrollable`).toBe(true);
+      expect(
+        layout.zoneScrollable || layout.cardScrollable || layout.logScrollable,
+        `${width}x${height} pending scrollable`,
+      ).toBe(true);
       expect(layout.surfaceBottom, `${width}x${height} composer visible`).toBeLessThanOrEqual(
         height - 34 + 1,
       );
       expect(layout.bannerBottom, `${width}x${height} banner clear of pending`).toBeLessThanOrEqual(
-        layout.zoneTop + 1,
+        layout.zoneVisibleTop + 1,
       );
       expect(layout.bannerOverlapsNav, `${width}x${height} banner overlaps nav`).toBe(false);
       expect(layout.bannerOverlapsMenu, `${width}x${height} banner overlaps menu`).toBe(false);
@@ -2812,6 +2862,7 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
 
       await scrollPendingToBottom();
       const primary = question.getByRole("button", { name: "下一个" });
+      await primary.scrollIntoViewIfNeeded();
       const primaryMetrics = await visibleMetrics(primary);
       expect(
         primaryMetrics.visibleWidth,

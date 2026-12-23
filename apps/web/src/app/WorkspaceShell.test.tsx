@@ -193,6 +193,58 @@ describe("V3.2.1 workspace shell", () => {
     await waitFor(() => expect(screen.queryByTestId("reconnect-banner")).toBeNull());
     expect(useTimelineStore.getState().connection).toBe("connected");
   });
+
+  it("returns focus to the pending primary action after retrying a reconnect banner", async () => {
+    authorize();
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    await waitFor(() => {
+      expect(useTimelineStore.getState().sessionId).toBe("ses_fixture");
+      expect(useTimelineStore.getState().loading).toBe(false);
+    });
+    act(() => {
+      useTimelineStore.setState({
+        sessionId: "ses_fixture",
+        items: [
+          {
+            id: "apv_pending",
+            kind: "approval",
+            toolName: "run_command",
+            status: "pending",
+            summary: "pnpm check",
+            createdAt: 1,
+          },
+        ],
+      });
+    });
+    await waitFor(() => {
+      openAllSockets();
+      expect(useTimelineStore.getState().connection).toBe("connected");
+    });
+    const primary = await screen.findByRole("button", { name: "批准执行" });
+    expect(primary).toBeVisible();
+    const socket = MockWebSocket.instances.find((candidate) =>
+      candidate.subscriptions().some((item) => item.topic === "agent"),
+    );
+    if (!socket) throw new Error("missing agent socket");
+    act(() => {
+      socket.serverClose(1006);
+    });
+    await waitFor(() => expect(useTimelineStore.getState().connection).toBe("reconnecting"));
+    expect(await screen.findByTestId("reconnect-banner")).toBeVisible();
+    const retry = screen.getByRole("button", { name: "重试" });
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(MockWebSocket.instances.length).toBeGreaterThan(1));
+    const next = MockWebSocket.instances.at(-1);
+    if (!next) throw new Error("missing retry socket");
+    act(() => {
+      next.serverOpen();
+      next.serverMessage({ kind: "subscribed", currentSequence: 0 });
+    });
+    await waitFor(() => expect(screen.queryByTestId("reconnect-banner")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: "批准执行" })).toHaveFocus());
+  });
 });
 
 function installMobileMedia(initial: boolean) {

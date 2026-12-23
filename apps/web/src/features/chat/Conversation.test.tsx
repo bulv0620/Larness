@@ -138,7 +138,7 @@ it("shows no empty process for a plain answer and renders a real collapsible pla
   expect(screen.getByText("检查")).toBeVisible();
   view.unmount();
 });
-it("puts interactive approval only above composer; retains it until confirmed and on failure", async () => {
+it("puts interactive approval in the timeline thread above the composer and retains it until confirmed", async () => {
   let confirm: (() => void) | undefined;
   const resolve = vi.fn(
     () =>
@@ -155,7 +155,6 @@ it("puts interactive approval only above composer; retains it until confirmed an
     <>
       <Timeline />
       <footer>
-        <PendingApproval />
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <Composer />
@@ -164,12 +163,11 @@ it("puts interactive approval only above composer; retains it until confirmed an
       </footer>
     </>,
   );
-  const panel = screen.getByRole("region", { name: "待处理审批" });
-  expect(
-    within(screen.getByRole("log", { name: "会话时间线" })).queryByRole("button", {
-      name: "批准执行",
-    }),
-  ).toBeNull();
+  const log = screen.getByRole("log", { name: "会话时间线" });
+  const panel = within(log).getByRole("region", { name: "待处理审批" });
+  expect(within(panel).getByRole("button", { name: "批准执行" })).toBeVisible();
+  const pendingZone = screen.getByTestId("pending-zone");
+  expect(pendingZone.contains(panel)).toBe(true);
   fireEvent.click(within(panel).getByRole("button", { name: "批准执行" }));
   expect(panel).toBeVisible();
   expect(within(panel).getByRole("button", { name: "批准执行" })).toBeDisabled();
@@ -193,6 +191,51 @@ it("shows approval failure inline, disables expired requests and navigates multi
   expect(screen.getByText("other")).toBeVisible();
   expect(screen.getByRole("button", { name: "批准执行" })).toBeDisabled();
 });
+it("keeps composer focus when a failure notice settles into the timeline", () => {
+  useTimelineStore.setState({
+    items: [
+      {
+        id: "user-fail",
+        kind: "message",
+        role: "user",
+        text: "跑测试",
+        createdAt: 1,
+        turnId: "turn-fail",
+        turnOutcome: "failed",
+      },
+    ],
+    turn: turnState(),
+  });
+  render(
+    <>
+      <Timeline />
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Composer />
+        </TooltipProvider>
+      </QueryClientProvider>
+    </>,
+  );
+  const input = screen.getByRole("textbox", { name: "对话输入" });
+  input.focus();
+  act(() =>
+    useTimelineStore.setState((state) => ({
+      items: [
+        ...state.items,
+        {
+          id: "error_turn-fail",
+          kind: "error",
+          turnId: "turn-fail",
+          message: "PROVIDER_UNAVAILABLE: 模型服务暂时不可用，请稍后重试。",
+          createdAt: 2,
+        },
+      ],
+    })),
+  );
+  expect(screen.getByTestId("timeline-error")).toBeVisible();
+  expect(input).toHaveFocus();
+});
+
 it("Enter never stops a running turn and IME Enter never sends; stop stays explicit", async () => {
   const stop = vi.fn();
   const send = vi.fn();
@@ -250,13 +293,9 @@ it("hides approval history from the conversation while retaining the live approv
       { ...approval, id: "rejected", status: "rejected", summary: "拒绝动作" },
     ],
   });
-  render(
-    <>
-      <Timeline />
-      <PendingApproval />
-    </>,
-  );
+  render(<Timeline />);
   const log = screen.getByRole("log", { name: "会话时间线" });
-  expect(within(log).queryByText(/待批动作|已批动作|拒绝动作/)).toBeNull();
-  expect(screen.getByRole("region", { name: "待处理审批" })).toHaveTextContent("待批动作");
+  const panel = within(log).getByRole("region", { name: "待处理审批" });
+  expect(panel).toHaveTextContent("待批动作");
+  expect(within(log).queryByText(/已批动作|拒绝动作/)).toBeNull();
 });
