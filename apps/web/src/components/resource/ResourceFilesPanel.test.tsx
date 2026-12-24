@@ -116,11 +116,20 @@ function openFiles() {
   });
 }
 
-function renderPanel(layout: "split" | "narrow" | "mobile" = "split", treeVisible = true) {
+function renderPanel(
+  layout: "split" | "narrow" | "mobile" = "split",
+  treeVisible = true,
+  onFileHeaderSlot?: (element: HTMLDivElement | null) => void,
+) {
   return render(
     <QueryClientProvider client={queryClient}>
       <section data-testid="resource-panel-files">
-        <ResourceFilesPanel layout={layout} treeVisible={treeVisible} visible />
+        <ResourceFilesPanel
+          layout={layout}
+          treeVisible={treeVisible}
+          visible
+          onFileHeaderSlot={onFileHeaderSlot}
+        />
       </section>
     </QueryClientProvider>,
   );
@@ -137,14 +146,26 @@ beforeEach(() => {
 });
 
 describe("ResourceFilesPanel", () => {
-  it("shows the tree and active editor side by side without a second tab row on desktop", () => {
-    renderPanel("split");
+  it("moves the desktop file tabs and their action slot to the top of the editor pane", () => {
+    const slot = vi.fn();
+    renderPanel("split", true, slot);
     const panel = screen.getByTestId("resource-panel-files");
     expect(within(panel).getByTestId("fake-file-tree")).toBeVisible();
     expect(within(panel).getByTestId("fake-file-window")).toHaveTextContent("b.txt");
-    expect(within(panel).queryByTestId("fake-window-tabs")).toBeNull();
+    const tabs = within(panel).getByTestId("fake-window-tabs");
+    expect(tabs).toBeVisible();
+    expect(tabs).toHaveTextContent("a.txt");
+    expect(tabs).toHaveTextContent("b.txt");
+    const head = panel.querySelector<HTMLElement>(".res321-file-editor-head");
+    expect(head).not.toBeNull();
+    expect(head?.contains(tabs)).toBe(true);
+    expect(head?.querySelector(".res321-head-file-actions")).toBeInTheDocument();
+    const body = panel.querySelector<HTMLElement>(".res321-file-editor-body");
+    expect(body).not.toBeNull();
+    if (!head || !body) throw new Error("missing editor chrome");
+    expect(head.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(slot).toHaveBeenCalledWith(expect.any(HTMLDivElement));
     expect(within(panel).queryByTestId("open-files-strip")).toBeNull();
-    expect(panel.querySelector(".res321-file-tabs-row")).toBeNull();
     expect(panel.querySelector("[data-file-tree-scroll]")).toBeInTheDocument();
   });
 

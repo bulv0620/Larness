@@ -1,8 +1,8 @@
 import { createContext } from "react";
 
 /**
- * Desktop resource workspace header slot. When present, FileWindow portals its
- * path/action controls into the 54px workspace header so the editor starts at
- * the top of the workspace body instead of stacking tab and path rows.
+ * Desktop file editor tab-row slot. When present, FileWindow portals its
+ * per-file action controls next to the file tabs at the top of the editor pane
+ * instead of stacking another path/action row above the code.
  */
 export const FileHeaderSlotContext = createContext<HTMLElement | null>(null);

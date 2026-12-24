@@ -11,8 +11,8 @@
 | 03 | 逐页检查空态，图标与短句作为整体水平垂直居中，无副文，有新增操作时仅下置一个按钮 | WP-3 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 04 | 双端新聊天项目置顶，工具行左侧仅加号与模型，加号可上传、开关联网搜索及选择策略 | WP-4 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 05 | 长会话输入区无顶部横线、底部统计或空槽，核对用量仍被记录 | WP-4 已实施并记录（见下），待人工复核与 WP-10 复测 |
-| 06 | 桌面打开多个文件，标签在右侧编辑区顶部，可切换与关闭 | 待验 |
-| 07 | 文件树上方只显示工具栏，选中文件不再增加路径行 | 待验 |
+| 06 | 桌面打开多个文件，标签在右侧编辑区顶部，可切换与关闭 | WP-7 已实施并记录（见下），待人工复核与 WP-10 复测 |
+| 07 | 文件树上方只显示工具栏，选中文件不再增加路径行 | WP-7 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 08 | 长分支和窄分栏下 Git 头部不挤压，分支、同步与更多操作可达 | 待验 |
 | 09 | 同页显示已暂存与未暂存，底部单行输入，提交后未暂存修改留在工作树 | 待验 |
 | 10 | 桌面分栏只在工作区右上角出现全宽入口，能恢复原布局 | WP-6 已实施并记录（见下），待人工复核与 WP-10 复测 |
@@ -140,3 +140,15 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 - **自动化验证**：新增 `e2e/workspace-polish.spec.ts`（单入口+键盘项目折叠+全宽往返、1440/1280/1024 设置居中与内部左对齐、手机无入口无溢出）；`ProjectSidebar.test.tsx` 增“去箭头但仍可键盘展开折叠”；`WorkspaceShell.test.tsx` 增“资源顶栏仅一个全宽入口”并核对对话区无重复；`e2e-auth/settings-alignment.spec.ts` 改相对居中几何断言。无接口、存储、依赖、服务端变更。
 - **已执行命令**：`pnpm check` 通过（Web 157 文件 / 1109 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 229 文件 / 1384 通过 + 15 跳过；biome / typecheck 通过；过程中两次既有环境抖动——Web Vitest worker 堆上限退出 1 次、同时开着临时 Vite 时 server 的 m3-poc/m2-poc 监听等待超时——分别隔离复跑通过并在停止临时 Vite 后整仓复跑通过）；`pnpm build` 通过；`pnpm exec playwright test --workers=1` Mock 43/43；Auth `settings-alignment` 2/2；完整 Auth 89/89（15.0m）。
 - **未验证 / 待人工**：完整 Prod E2E 与 WP-10 双端复测留后续；手机为 Chromium 模拟（未上真机）；已人工实看截图，最终人工复核待 WP-10。
+
+
+## WP-7 文件标签与树工具栏（2026-12-25）
+
+- **文件标签移到右侧编辑区顶部**：`ResourceWorkspace` 顶栏移除 `fileContext`（桌面文件 `WindowTabs` 与文件动作插槽）和 “关闭当前文件” 图标按钮；桌面文件标签与 `FileWindow` 的 在文件树中定位 / 刷新文件 / 保存文件 动作统一放进 `ResourceFilesPanel` 编辑区顶部的新 `.res321-file-editor-head`（`.res321-file-editor-tabs` + 原 `FileHeaderSlotContext` 的 `.res321-head-file-actions` 插槽；`onFileHeaderSlot` 由 `ResourceWorkspace` 传入）。视图主 Tab（文件/Git/终端/预览/服务）、文件树显隐与全宽入口仍在 44px 顶栏；顶栏不再出现窗口 Tab。文件关闭只保留每个 Tab 的 `关闭 <文件名>` 按钮（共用原脏稿 confirm 流程），空文件仍为 EmptyState。移动端不改：仍用 “已打开” 条、返回文件/对话与底部 Tab 导航，不渲染桌面 `.res321-file-editor-head`。
+- **文件树顶部只留工具栏**：`FileTreePanel` 与 `DemoFileTreePanel` 删除桌面 scope 行（`[data-testid=file-tree-scope]`，原会显示项目名/选中路径）与移动端 当前路径 面包屑（`nav[aria-label=当前路径]`）；移除 `scopeLabel` / `label` / `crumbs` / `shortenPath` 及对应 `.res321-tree-scope*`、`.res321-m-crumb*` CSS。工具栏仍 sticky，单击空白仍清除选中（组件测试点 scroll container；Auth 测试改用 container 的 blank click）。文件完整路径仍在编辑区底部（以及 Tab 的 `title` 现为 `项目 · 完整相对路径`）和移动端文件标题下的路径行，长路径可查看。重复的路径文本不再在树顶部出现。
+- **窄分栏 / 多标签 / 长文件名**：`WindowTabs` 溢出判定沿用；桌面 1440、5 个文件时标签条 713px 内容/414px 可视（出现左右箭头）；1280 视口把对话拖到最大（资源 424，仍为 split）时编辑区 183px 宽，标签条 115px 可视、713px 内容，左右箭头均出现，5 个 Tab 都在 DOM 中，点击/键盘可切换选中，页面无横向溢出。长文件 tab 的 `title` 暴露完整相对路径，文字省略号不变。文件动作在窄宽下仍为 icon-only（原有 label 隐藏规则改为 `.res321-head-file-actions` 通用作用域）。
+- **编辑面积 / 顶栏拥挤**：桌面 1440：`.res321-head` 44px、滚动宽=客户宽 718（不再溢出）；旧 8px `res321-editor-pane` 上内边距与旧树 scope 行（约 20px 树高）移除；新编辑头 40px 一行（`heads` y52→92，`.monaco-editor` 772px 高、`.res321-file-editor-body` 800px 高），标签行+文件动作共用一行，不再多叠加一行文件头/路径。窄分栏时 `.res321-head` 仍 44px 且无溢出。注：编辑正文顶部较旧 60px 后移 32px 是单行标签栏的净成本（含删去的 8px 顶部留白；待 WP-10 按尺寸复核样本复测）。
+- **视觉验收**：`VITE_USE_MOCKS=1` dev server + Chromium；`.artifacts/visual/161/wp7/after/` 7 张（desktop-file-tabs / desktop-tree-toolbar / desktop-many-tabs / desktop-narrow-tabs / mobile-tree-toolbar / mobile-file-tabs / mobile-opened-strip，另有 before 基线）；`.artifacts/reports/161/wp7-visual.json` 22/22 断言：标签离开顶栏并位于编辑区顶、树顶无 scope/当前路径且选行后也不出现、5 标签溢出箭头+可选中、窄栏无页面溢出、移动端无桌面标签栏且保留已打开条/返回文件/返回对话。已人工实看桌面多标签、窄分栏与移动端截图。
+- **自动化验证**：新增 `e2e/file-tabs.spec.ts`（3：桌面标签位置/树工具栏、窄分栏多标签溢出+键盘、移动端导航）；新增 `e2e-auth/files.spec.ts` 「WP-7 file tabs stay inside the narrow editor top with long paths and real actions」真实项目 5 文件（含长路径）+ 真实保存/定位/刷新动作 + 窄分栏；`e2e-auth/phase4-resources.spec.ts` VA-4 布局断言改为编辑区顶标签+动作、34/44 高度与 monaco 起点、改用「关闭 note.txt」Tab 按钮；VA-5 移除 pathNav 断言；`ResourceFilesPanel.test.tsx` 改为桌面标签+动作插槽在编辑区顶部；`ResourceWorkspace.test.tsx` 多文件/脏关闭/净关闭改走 Tab；`FileTreePanel.test.tsx` 把 scope/路径标签断言改为「只有工具栏」；`e2e/demo.spec.ts` 同步。无接口/存储/服务端变更。
+- **已执行命令**：`pnpm check` 通过（Web 157 文件 / 1109；Agent 8 / 80+1；Server 229 / 1384+15；biome / typecheck 通过；首次 check 因新增 e2e 断言未 await 被 biome 拦下已修，之后一次 server `m2-poc` 监听等待偶发超时、隔离复跑 5/5 通过后整仓复跑通过）；`pnpm build` 通过；Mock E2E `pnpm exec playwright test --workers=1` 46/46；Auth 全量 90/90（15.1m）。首轮 `files+phase4-resources` 定向 7/9：`files` 旧空白点击坐标落在新 sticky 工具栏上（按新布局改为对 scroll container 的 blank click 后 3/3）、`phase4` services 隐藏后 2.3s 无 process 请求断言偶发多 1 次，单独复跑 6/6 且完整 Auth 通过。
+- **未验证 / 待人工**：WP-8（Git 头/双分组）不做；完整 Prod E2E 与 WP-10 双端尺寸复测留后续；手机为 Chromium 模拟，未上真机；人工实看已做，最终人工复核待 WP-10。

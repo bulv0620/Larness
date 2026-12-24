@@ -1,6 +1,7 @@
 import { cn, EmptyState } from "@larness/ui";
 import { ChevronLeft, FileText } from "lucide-react";
 import { FileTreePanel } from "@/components/sections/FileTreePanel";
+import { WindowTabs } from "@/components/windows/WindowTabs";
 import { useFileDraftStore } from "@/features/files/drafts";
 import { useTransferStore } from "@/features/transfers/store";
 import { TransferStatusBar, TransferWindow } from "@/features/transfers/TransferWindow";
@@ -57,11 +58,14 @@ export function ResourceFilesPanel({
   onQuickOpen,
   treeVisible,
   visible,
+  onFileHeaderSlot,
 }: {
   layout: ResourceWorkspaceLayout;
   onQuickOpen?: () => void;
   treeVisible: boolean;
   visible: boolean;
+  /** Desktop host for FileWindow's per-file actions in the editor tab row. */
+  onFileHeaderSlot?: (element: HTMLDivElement | null) => void;
 }) {
   const { data } = useSnapshot();
   const projectId = useNavigationStore((state) => state.projectId);
@@ -151,6 +155,14 @@ export function ResourceFilesPanel({
           </div>
         </div>
         <div className="res321-editor-pane" hidden={editorHidden}>
+          {!mobile && filesWindow ? (
+            <div className="res321-file-editor-head">
+              <div className="res321-file-editor-tabs">
+                <WindowTabs window={filesWindow} />
+              </div>
+              <div ref={onFileHeaderSlot} className="res321-head-file-actions" />
+            </div>
+          ) : null}
           <div className="res321-file-editor-body">
             {activeTab ? (
               <FileWindow

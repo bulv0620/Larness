@@ -119,9 +119,10 @@ test.describe("Larness S0 视觉 Demo", () => {
     await expect(page.getByRole("button", { name: "添加上下文" })).toHaveCount(0);
 
     const tree = resourceWorkspace(page);
-    // The toolbar names the scope on the left instead of leaving it empty.
-    const scope = tree.getByTestId("file-tree-scope");
-    await expect(scope).toHaveText("larness-web");
+    // WP-7: the tree top is the toolbar only, without a scope or selected-path label.
+    await expect(tree.getByTestId("file-tree-scope")).toHaveCount(0);
+    await expect(tree.getByRole("navigation", { name: "当前路径" })).toHaveCount(0);
+    await expect(tree.getByText("larness-web", { exact: true })).toHaveCount(0);
     const toolbar = tree.getByTestId("file-tree-header");
     const toolbarBox = await toolbar.boundingBox();
     expect(Math.round(toolbarBox?.height ?? 0)).toBe(32);
@@ -145,10 +146,11 @@ test.describe("Larness S0 视觉 Demo", () => {
     await expect(tree.getByText("AppShell.tsx", { exact: true })).toHaveCount(0);
     await apps.click();
     await expect(tree.getByText("AppShell.tsx", { exact: true })).toBeVisible();
-    // Blank space in the file panel clears the selected row and restores the scope label.
+    // Blank space in the file panel clears the selected row; the toolbar stays the only header.
     await tree.locator("[data-file-tree-scroll]").click({ position: { x: 4, y: 200 } });
     await expect(apps).not.toHaveAttribute("aria-current");
-    await expect(scope).toHaveText("larness-web");
+    await expect(tree.getByTestId("file-tree-scope")).toHaveCount(0);
+    await expect(toolbar).toBeVisible();
   });
 
   test("切到 Git 更改后文件面板隐藏且 Git 面板填满资源区", async ({ page }) => {

@@ -312,7 +312,7 @@ describe("ResourceWorkspace desktop shell", () => {
     expect(useWindowStore.getState().windows[0]?.activeTabId).not.toBe(beta?.id);
   });
 
-  it("routes the header close action for a dirty file through confirmation and keeps it on failure", async () => {
+  it("routes a dirty file tab close through confirmation and keeps it on failure", async () => {
     useWindowStore.getState().open({
       kind: "files",
       resourceId: "/prj_a/a.txt",
@@ -337,7 +337,7 @@ describe("ResourceWorkspace desktop shell", () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "关闭当前文件" }));
+    fireEvent.click(screen.getByRole("button", { name: "关闭 a.txt" }));
     expect(await screen.findByText("未保存的文件")).toBeVisible();
     expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
     expect(useFileDraftStore.getState().closeRequest).toEqual({
@@ -350,7 +350,7 @@ describe("ResourceWorkspace desktop shell", () => {
     expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
     expect(useFileDraftStore.getState().drafts[tab.resourceId]?.text).toBe("changed");
 
-    fireEvent.click(screen.getByRole("button", { name: "关闭当前文件" }));
+    fireEvent.click(screen.getByRole("button", { name: "关闭 a.txt" }));
     fireEvent.click(await screen.findByRole("button", { name: "保存并关闭" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("本地草稿已保留");
     expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
@@ -361,7 +361,7 @@ describe("ResourceWorkspace desktop shell", () => {
     expect(useFileDraftStore.getState().drafts[tab.resourceId]).toBeUndefined();
   });
 
-  it("hosts multi-file tabs and the file action slot in the desktop workspace header", () => {
+  it("places multi-file tabs and the file action slot at the top of the editor pane", () => {
     useWindowStore.getState().open({
       kind: "files",
       resourceId: "/prj_a/a.txt",
@@ -382,15 +382,25 @@ describe("ResourceWorkspace desktop shell", () => {
     const region = screen.getByLabelText("项目资源");
     const header = region.querySelector(".res321-head");
     expect(header).not.toBeNull();
-    if (!header) throw new Error("missing workspace header");
-    expect(within(header as HTMLElement).getByRole("tablist", { name: "窗口 Tab" })).toBeVisible();
-    expect(within(header as HTMLElement).getByRole("tab", { name: /a\.txt/ })).toBeVisible();
-    expect(within(header as HTMLElement).getByRole("tab", { name: /b\.txt/ })).toBeVisible();
-    expect(header.querySelector(".res321-head-file-actions")).toBeInTheDocument();
-    expect(region.querySelector(".res321-file-tabs-row")).toBeNull();
+    expect(within(header as HTMLElement).queryByRole("tablist", { name: "窗口 Tab" })).toBeNull();
+    expect(header?.querySelector(".res321-head-file-actions")).toBeNull();
+    const editorPane = region.querySelector<HTMLElement>(".res321-editor-pane");
+    expect(editorPane).not.toBeNull();
+    if (!editorPane) throw new Error("missing editor pane");
+    const head = editorPane.querySelector(".res321-file-editor-head");
+    expect(head).not.toBeNull();
+    const tabs = within(editorPane).getByRole("tablist", { name: "窗口 Tab" });
+    expect(tabs).toBeVisible();
+    expect(within(tabs).getByRole("tab", { name: /a\.txt/ })).toBeVisible();
+    expect(within(tabs).getByRole("tab", { name: /b\.txt/ })).toBeVisible();
+    expect(head?.querySelector(".res321-head-file-actions")).toBeInTheDocument();
+    const body = editorPane.querySelector(".res321-file-editor-body");
+    expect(body).not.toBeNull();
+    if (!head || !body) throw new Error("missing editor head or body");
+    expect(head.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("closes a clean active file directly from the header without a close request", () => {
+  it("closes a clean active file directly from its tab without a close request", () => {
     useWindowStore.getState().open({
       kind: "files",
       resourceId: "/prj_a/a.txt",
@@ -400,7 +410,7 @@ describe("ResourceWorkspace desktop shell", () => {
       file: { scope: { projectId: "prj_a" }, path: "a.txt" },
     });
     renderWorkspace("split");
-    fireEvent.click(screen.getByRole("button", { name: "关闭当前文件" }));
+    fireEvent.click(screen.getByRole("button", { name: "关闭 a.txt" }));
     expect(useWindowStore.getState().windows).toHaveLength(0);
     expect(useFileDraftStore.getState().closeRequest).toBeNull();
   });

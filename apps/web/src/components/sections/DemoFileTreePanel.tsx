@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { useDeselectOnBlank } from "@/features/files/useDeselectOnBlank";
-import { fileTree, projects as projectFixtures } from "@/mocks/fixtures";
+import { fileTree } from "@/mocks/fixtures";
 import { useWindowStore } from "@/stores/windowStore";
 
 function iconFor(path: string) {
@@ -20,29 +20,19 @@ function iconFor(path: string) {
 
 /** Same header the real tree uses, so the demo keeps the same rhythm. */
 function DemoTreeHeader({
-  projectId,
   onQuickOpen,
   onOpenTransfers,
   transferActive = 0,
 }: {
-  projectId: string | null;
   onQuickOpen?: () => void;
   onOpenTransfers?: () => void;
   transferActive?: number;
 }) {
-  const name = projectFixtures.find((project) => project.id === projectId)?.name ?? "";
   return (
     <div
       data-testid="file-tree-header"
       className="file-tree-toolbar sticky top-0 isolate z-10 -mt-1.5 -mx-1.5 mb-1 flex min-h-8 items-center px-1.5"
     >
-      <span
-        data-testid="file-tree-scope"
-        title={name}
-        className="res321-tree-scope min-w-0 flex-1 truncate pl-1.5"
-      >
-        {name}
-      </span>
       <div className="flex shrink-0 items-center gap-0.5">
         {onOpenTransfers ? (
           <button
@@ -99,7 +89,6 @@ export function DemoFileTreePanel({
   const panel = useRef<HTMLDivElement>(null);
   const clearSelection = useCallback(() => setSelected(null), []);
   useDeselectOnBlank(panel, clearSelection);
-  const name = projectFixtures.find((project) => project.id === projectId)?.name ?? "";
 
   const toggleDirectory = (path: string) => {
     setCollapsed((current) => {
@@ -114,23 +103,8 @@ export function DemoFileTreePanel({
     (node) => ![...collapsed].some((directory) => node.path.startsWith(`${directory}/`)),
   );
 
-  const crumbs = selected ? selected.split("/") : [];
-
   const mobileHeader = mobile ? (
     <div className="res321-tree-head">
-      <nav className="res321-m-crumbs" aria-label="当前路径" title={selected ?? name}>
-        <span className={cn("res321-m-crumb", crumbs.length === 0 && "is-current")}>{name}</span>
-        {crumbs.map((segment, index) => (
-          <span key={`${index}-${segment}`} className="res321-m-crumb-group">
-            <span className="res321-m-crumb-sep" aria-hidden="true">
-              /
-            </span>
-            <span className={cn("res321-m-crumb", index === crumbs.length - 1 && "is-current")}>
-              {segment}
-            </span>
-          </span>
-        ))}
-      </nav>
       <div
         role="toolbar"
         aria-label="文件操作"
@@ -168,7 +142,6 @@ export function DemoFileTreePanel({
     </div>
   ) : (
     <DemoTreeHeader
-      projectId={projectId}
       onQuickOpen={onQuickOpen}
       onOpenTransfers={onOpenTransfers}
       transferActive={transferActive}

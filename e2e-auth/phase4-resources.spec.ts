@@ -276,12 +276,18 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     await expect(page.getByRole("textbox", { name: "文件内容", exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    // VA-4: file tabs and actions share the 44px workspace header; the code
-    // region begins 8px below it with the V3.2.1 13px/21px scale and surface.
+    // WP-7: file tabs and their actions live at the top of the right editor
+    // area, not in the 44px workspace header whose primary tabs stay uncrowded.
     await expect(
       page.locator(".res321-head").getByRole("tablist", { name: "窗口 Tab" }),
-    ).toBeVisible();
-    await expect(restored.locator(".res321-file-tabs-row")).toHaveCount(0);
+    ).toHaveCount(0);
+    const editorHead = restored.locator(".res321-file-editor-head");
+    await expect(editorHead).toBeVisible();
+    await expect(editorHead.getByRole("tablist", { name: "窗口 Tab" })).toBeVisible();
+    await expect(editorHead.getByRole("tab", { name: /^note\.txt/ })).toBeVisible();
+    await expect(editorHead.getByRole("button", { name: "保存文件", exact: true })).toBeVisible();
+    await expect(editorHead.getByRole("button", { name: "刷新文件" })).toBeVisible();
+    await expect(editorHead.getByRole("button", { name: "在文件树中定位" })).toBeVisible();
     await expect(restored.getByRole("button", { name: "向左滚动 Tab" })).toHaveCount(0);
     await expect(restored.getByRole("button", { name: "向右滚动 Tab" })).toHaveCount(0);
     const va4 = await page.evaluate(() => {
@@ -299,6 +305,7 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
         conversation: rect("[data-conversation-pane]"),
         tree: rect(".res321-tree-pane"),
         editorPane: rect(".res321-editor-pane"),
+        editorHead: rect(".res321-file-editor-head"),
         monaco: rect(".monaco-editor"),
         lines: rect(".monaco-editor .view-lines"),
         fontSize: lines ? getComputedStyle(lines).fontSize : null,
@@ -312,7 +319,13 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     expect(va4.tree?.width).toBeCloseTo(236, 0);
     expect(va4.tree?.x).toBeCloseTo((va4.conversation?.x ?? 0) + 441, 0);
     expect(va4.editorPane?.x).toBeCloseTo((va4.tree?.x ?? 0) + 236, 0);
-    expect(va4.monaco?.y).toBeCloseTo(60, 0);
+    expect(va4.editorHead?.x).toBeCloseTo(va4.editorPane?.x ?? 0, 0);
+    expect(va4.editorHead?.width).toBeCloseTo(va4.editorPane?.width ?? 0, 0);
+    expect(va4.editorHead?.y).toBeCloseTo(va4.editorPane?.y ?? 0, 0);
+    expect(va4.editorHead?.height ?? 0).toBeLessThanOrEqual(44);
+    expect(va4.monaco?.y ?? 0).toBeGreaterThanOrEqual(
+      (va4.editorHead?.y ?? 0) + (va4.editorHead?.height ?? 0) - 1,
+    );
     expect(va4.lines?.x).toBeCloseTo((va4.editorPane?.x ?? 0) + 46, 0);
     expect(va4.monaco?.y).toBeCloseTo(va4.lines?.y ?? 0, 0);
     expect(va4.fontSize).toBe("13px");
@@ -323,10 +336,10 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     await page.getByRole("button", { name: "保存文件", exact: true }).click();
     await expect.poll(() => readFileSync(note, "utf8")).toBe("phase 4 saved\n");
 
-    // Closing the active dirty file through the workspace header uses the
-    // existing save/discard/cancel confirmation and keeps it on save failure.
+    // Closing the active dirty file from its tab uses the existing
+    // save/discard/cancel confirmation and keeps it on save failure.
     await replaceEditor(page, "phase 4 dirty draft\n");
-    const closeCurrent = restored.getByRole("button", { name: "关闭当前文件" });
+    const closeCurrent = restored.getByRole("button", { name: "关闭 note.txt", exact: true });
     await closeCurrent.click();
     const unsaved = page.getByRole("dialog", { name: "未保存的文件" });
     await expect(unsaved).toBeVisible();
@@ -909,9 +922,9 @@ test("VA-5 mobile files keep paths, opened items, long drafts and transfer actio
     const files = aside.locator(".res321-files");
     await expect(files).toBeVisible();
 
-    // M01/M02: path row, consolidated tools, 52px rows and no horizontal page overflow.
-    const pathNav = aside.getByRole("navigation", { name: "当前路径" });
-    await expect(pathNav).toContainText(projectName);
+    // WP-7: the tree top is only the toolbar; the old path breadcrumb is gone.
+    await expect(aside.getByRole("navigation", { name: "当前路径" })).toHaveCount(0);
+    await expect(aside.getByTestId("file-tree-scope")).toHaveCount(0);
     const toolbar = aside.getByRole("toolbar", { name: "文件操作" });
     await expect(toolbar.getByRole("button", { name: "快速打开文件" })).toBeVisible();
     await expect(toolbar.getByRole("button", { name: "文件传输" })).toBeVisible();
@@ -938,7 +951,7 @@ test("VA-5 mobile files keep paths, opened items, long drafts and transfer actio
     await folderRow.click();
     await aside.getByRole("button", { name: "目录 guides", exact: true }).click();
     await aside.getByRole("button", { name: `目录 ${longDir}`, exact: true }).click();
-    await expect(pathNav).toContainText(longDir);
+    await expect(aside.getByRole("navigation", { name: "当前路径" })).toHaveCount(0);
     const longRow = aside.getByRole("button", { name: `打开文件 ${longName}`, exact: true });
     await expect(longRow).toBeVisible();
     expect(Math.round(await rowHeight(longRow))).toBe(52);

@@ -62,7 +62,7 @@ it("opens the transfers view from the file toolbar and shows active count", asyn
   expect(open).toHaveBeenCalledTimes(1);
 });
 
-it("labels the toolbar with the scope and the selected path", async () => {
+it("keeps the tree top to the toolbar without a scope or selected-path label", async () => {
   const deep = {
     path: "apps/web/src/components/sections/FileTreePanel.tsx",
     name: "FileTreePanel.tsx",
@@ -74,25 +74,27 @@ it("labels the toolbar with the scope and the selected path", async () => {
     nextCursor: null,
   });
   render(tree("p1"));
-  const label = await screen.findByTestId("file-tree-scope");
-  expect(label).toHaveTextContent("alpha-project");
-  expect(label).toHaveAttribute("title", "alpha-project");
+  const toolbar = await screen.findByRole("toolbar", { name: "文件操作" });
+  expect(screen.queryByTestId("file-tree-scope")).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "当前路径" })).toBeNull();
+  expect(screen.queryByText("alpha-project")).toBeNull();
+  expect(toolbar).toBeVisible();
 
   fireEvent.click(await screen.findByRole("button", { name: "打开文件 FileTreePanel.tsx" }));
-  expect(label).toHaveTextContent("…/sections/FileTreePanel.tsx");
-  expect(label).toHaveAttribute("title", deep.path);
-  // A label is not a control: it must stay out of the tab order.
-  expect(label).not.toHaveAttribute("tabindex");
+  expect(screen.queryByText("…/sections/FileTreePanel.tsx")).toBeNull();
+  expect(screen.queryByTestId("file-tree-scope")).toBeNull();
+  expect(toolbar).toBeVisible();
 
   // The row menu still copies; the toolbar no longer duplicates it.
   expect(screen.queryByRole("button", { name: "复制相对路径" })).toBeNull();
 });
 
-it("falls back to the session title for a session workspace", async () => {
+it("uses the toolbar as the tree top for a session workspace without a title label", async () => {
   vi.mocked(api.listDirectory).mockResolvedValue({ revision, items: [], nextCursor: null });
   useNavigationStore.setState({ sessionId: "ses_1" });
   render(tree(null));
-  expect(await screen.findByTestId("file-tree-scope")).toHaveTextContent("审批流");
+  expect(await screen.findByRole("toolbar", { name: "文件操作" })).toBeVisible();
+  expect(screen.queryByTestId("file-tree-scope")).toBeNull();
   useNavigationStore.setState({ sessionId: "" });
 });
 
@@ -312,13 +314,12 @@ it("clears the selection when the blank area of the file panel is clicked", asyn
   });
   const view = render(tree("p1"));
   const row = await screen.findByRole("button", { name: "打开文件 note.txt" });
-  const scope = screen.getByTestId("file-tree-scope");
+  expect(screen.queryByTestId("file-tree-scope")).toBeNull();
 
   fireEvent.click(row);
   expect(row).toHaveAttribute("aria-current", "true");
-  expect(scope).toHaveTextContent("folder/note.txt");
 
-  // The toolbar names the selection; it is not blank and must keep it.
+  // The toolbar is not blank and must keep the selection.
   fireEvent.click(screen.getByTestId("file-tree-header"));
   expect(row).toHaveAttribute("aria-current", "true");
 
@@ -326,8 +327,7 @@ it("clears the selection when the blank area of the file panel is clicked", asyn
   if (!panel) throw new Error("missing scroll container");
   fireEvent.click(panel);
   expect(row).not.toHaveAttribute("aria-current");
-  expect(scope).toHaveTextContent("alpha-project");
-  expect(scope).toHaveAttribute("title", "alpha-project");
+  expect(screen.queryByTestId("file-tree-scope")).toBeNull();
 });
 
 it("offers uploads on folders and downloads on files", async () => {
@@ -475,14 +475,14 @@ it("clears a selection that belongs to hidden ignored entries", async () => {
   useNavigationStore.setState({ showIgnoredFiles: true });
   render(tree("p1"));
   fireEvent.click(await screen.findByRole("button", { name: "目录 node_modules" }));
-  expect(screen.getByTestId("file-tree-scope")).toHaveTextContent("node_modules");
+  expect(screen.queryByTestId("file-tree-scope")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "隐藏忽略项" }));
   expect(await screen.findByRole("button", { name: "显示忽略项" })).toHaveAttribute(
     "aria-pressed",
     "false",
   );
-  expect(screen.getByTestId("file-tree-scope")).toHaveTextContent("alpha-project");
+  expect(screen.queryByTestId("file-tree-scope")).toBeNull();
   expect(screen.queryByRole("button", { name: "目录 node_modules" })).toBeNull();
 });
 
@@ -822,7 +822,7 @@ it("cancels a drag on Escape and when the pointer leaves the panel", async () =>
   expect(folder).toHaveAttribute("aria-expanded", "true");
 });
 
-it("renders the mobile path, consolidated tools, open-file strip slot and 52px-sized rows", async () => {
+it("renders the mobile toolbar, open-file strip slot and 52px-sized rows without a path row", async () => {
   const user = userEvent.setup();
   vi.mocked(api.listDirectory).mockImplementation(async (_scope, path) => ({
     revision,
@@ -851,8 +851,8 @@ it("renders the mobile path, consolidated tools, open-file strip slot and 52px-s
     </QueryClientProvider>,
   );
 
-  const path = await screen.findByRole("navigation", { name: "当前路径" });
-  expect(path).toHaveTextContent("alpha-project");
+  expect(screen.queryByRole("navigation", { name: "当前路径" })).toBeNull();
+  expect(screen.queryByTestId("file-tree-scope")).toBeNull();
   const toolbar = screen.getByRole("toolbar", { name: "文件操作" });
   expect(within(toolbar).getByRole("button", { name: "快速打开文件" })).toBeVisible();
   expect(within(toolbar).getByRole("button", { name: "文件传输，2 项进行中" })).toBeVisible();
@@ -875,7 +875,7 @@ it("renders the mobile path, consolidated tools, open-file strip slot and 52px-s
   expect(useNavigationStore.getState().showIgnoredFiles).toBe(true);
 
   fireEvent.click(await screen.findByRole("button", { name: "目录 src" }));
-  expect(path).toHaveTextContent("alpha-project/src");
+  expect(screen.queryByTestId("file-tree-scope")).toBeNull();
   expect(await screen.findByRole("button", { name: "打开文件 note.txt" })).toBeVisible();
 
   await user.click(within(toolbar).getByRole("button", { name: "更多文件操作" }));

@@ -193,7 +193,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                       }
                     }}
                     onClick={() => setActiveTab(win.id, tab.id)}
-                    title={`${label} · ${tab.title}${tab.kind === "terminal" ? " · 双击或 F2 改名" : tab.preview ? " · 预览，双击保留" : ""}`}
+                    title={`${label} · ${tab.file?.path ?? tab.title}${tab.kind === "terminal" ? " · 双击或 F2 改名" : tab.preview ? " · 预览，双击保留" : ""}`}
                     className="res321-window-tab-main"
                   >
                     <TabIcon kind={tab.kind} path={tab.file?.path ?? tab.title} />

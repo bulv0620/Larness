@@ -7,7 +7,6 @@ import {
   Layers,
   Maximize2,
   Minimize2,
-  X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { WindowTabs } from "@/components/windows/WindowTabs";
@@ -79,7 +78,6 @@ export function ResourceWorkspace({
   const toggleTree = useResourceLayoutStore((state) => state.toggleTree);
   const toggleWorkspaceExpanded = useResourceLayoutStore((state) => state.toggleWorkspaceExpanded);
   const windows = useWindowStore((state) => state.windows);
-  const transfersOpen = useResourceWorkspaceStore((state) => state.transfersOpen);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [fileHeaderSlot, setFileHeaderSlot] = useState<HTMLElement | null>(null);
   const [gitHeaderSlot, setGitHeaderSlot] = useState<HTMLElement | null>(null);
@@ -239,40 +237,6 @@ export function ResourceWorkspace({
     dismissSheet();
   };
 
-  const closeActiveFile =
-    layout !== "mobile" && resolvedTab === "files" ? (
-      <IconButton
-        appearance="v321"
-        size="md"
-        label="关闭当前文件"
-        disabled={!fileWindow}
-        onClick={() => {
-          if (!fileWindow) return;
-          const activeTabId =
-            fileWindow.tabs.find((tab) => tab.id === fileWindow.activeTabId)?.id ??
-            fileWindow.tabs[0]?.id;
-          if (!activeTabId) return;
-          const tab = fileWindow.tabs.find((item) => item.id === activeTabId);
-          if (!tab) return;
-          if (tab.file && useFileDraftStore.getState().drafts[tab.resourceId]) {
-            useFileDraftStore.setState({
-              closeRequest: { windowId: fileWindow.id, tabId: tab.id },
-            });
-          } else {
-            useWindowStore.getState().closeTab(fileWindow.id, tab.id);
-          }
-        }}
-      >
-        <X size={16} aria-hidden="true" />
-      </IconButton>
-    ) : null;
-  const fileContext =
-    layout !== "mobile" && resolvedTab === "files" && !transfersOpen && fileWindow ? (
-      <div className="res321-head-context">
-        <WindowTabs window={fileWindow} />
-        <div ref={setFileHeaderSlot} className="res321-head-file-actions" />
-      </div>
-    ) : null;
   const previewContext =
     layout !== "mobile" &&
     resolvedTab === "preview" &&
@@ -306,7 +270,6 @@ export function ResourceWorkspace({
               onSelect={selectTab}
               variant="desktop"
             />
-            {fileContext}
             {previewContext}
             {resolvedTab === "git" ? (
               <div className="res321-head-context res321-git-context">
@@ -340,7 +303,6 @@ export function ResourceWorkspace({
                   <FolderTree size={16} aria-hidden="true" />
                 </IconButton>
               ) : null}
-              {closeActiveFile}
               {layout !== "narrow" && layout !== "compact" ? (
                 <IconButton
                   appearance="v321"
@@ -371,6 +333,7 @@ export function ResourceWorkspace({
                     onQuickOpen={onQuickOpen}
                     treeVisible={treeVisible}
                     visible={visible && resolvedTab === "files"}
+                    onFileHeaderSlot={setFileHeaderSlot}
                   />
                 </ResourcePanel>
                 <ResourcePanel

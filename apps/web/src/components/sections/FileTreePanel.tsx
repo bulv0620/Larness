@@ -1,4 +1,4 @@
-import type { FileAction, FileScope, GatewaySnapshot } from "@larness/shared";
+import type { FileAction, FileScope } from "@larness/shared";
 import {
   cn,
   DropdownMenu,
@@ -50,7 +50,6 @@ import {
   MoveFileDialog,
 } from "@/features/files/FileTreeActions";
 import { FileTypeIcon } from "@/features/files/FileTypeIcon";
-import { shortenPath } from "@/features/files/pathLabel";
 import { useDeselectOnBlank } from "@/features/files/useDeselectOnBlank";
 import { type DragPhase, useFileDragMove } from "@/features/files/useFileDragMove";
 import { useFileDrop, useFilePaste } from "@/features/files/useFileDrop";
@@ -61,7 +60,7 @@ import { ApiError } from "@/lib/api";
 import { copyText, randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
 import { queryClient, useSnapshot } from "@/lib/queries";
-import { activeWorkspaceScope, unassignedWorkspaceLabel } from "@/lib/workspaceScope";
+import { activeWorkspaceScope } from "@/lib/workspaceScope";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore } from "@/stores/windowStore";
@@ -114,7 +113,6 @@ export function FileTreePanel({
     <RealFileTree
       key={scopeId(scope)}
       scope={scope}
-      label={scopeLabel(scope, sessionId, data)}
       onQuickOpen={onQuickOpen}
       onOpenTransfers={onOpenTransfers}
       transferActive={transferActive}
@@ -125,21 +123,8 @@ export function FileTreePanel({
   );
 }
 
-/**
- * Name the workspace the tree is scoped to. The toolbar shows it while no row is
- * selected, which used to be the emptiest spot of the resource sidebar.
- */
-function scopeLabel(scope: FileScope, sessionId: string, snapshot: GatewaySnapshot) {
-  if ("projectId" in scope)
-    return snapshot.projects.find((project) => project.id === scope.projectId)?.name ?? "";
-  if ("sessionId" in scope)
-    return snapshot.sessions.find((session) => session.id === scope.sessionId)?.title ?? "";
-  return unassignedWorkspaceLabel(sessionId, snapshot.sessions);
-}
-
 function RealFileTree({
   scope,
-  label,
   onQuickOpen,
   onOpenTransfers,
   transferActive = 0,
@@ -148,7 +133,6 @@ function RealFileTree({
   openFiles,
 }: {
   scope: FileScope;
-  label: string;
   onQuickOpen?: () => void;
   onOpenTransfers?: () => void;
   transferActive?: number;
@@ -606,10 +590,6 @@ function RealFileTree({
     }
   };
 
-  // A selected row names itself; otherwise the toolbar names the workspace.
-  const selectedPath = selected && selected !== "." ? selected : null;
-  const scopeTitle = selectedPath ?? label;
-  const crumbs = selectedPath ? selectedPath.split("/") : [];
   const toggleIgnored = () => {
     if (showIgnored && selected) setSelected(null);
     useNavigationStore.getState().toggleIgnoredFiles();
@@ -624,23 +604,6 @@ function RealFileTree({
       <div className="res321-tree-head">
         {mobile ? (
           <>
-            <nav className="res321-m-crumbs" aria-label="当前路径" title={scopeTitle}>
-              <span className={cn("res321-m-crumb", crumbs.length === 0 && "is-current")}>
-                {label}
-              </span>
-              {crumbs.map((segment, index) => (
-                <span key={`${index}-${segment}`} className="res321-m-crumb-group">
-                  <span className="res321-m-crumb-sep" aria-hidden="true">
-                    /
-                  </span>
-                  <span
-                    className={cn("res321-m-crumb", index === crumbs.length - 1 && "is-current")}
-                  >
-                    {segment}
-                  </span>
-                </span>
-              ))}
-            </nav>
             <div
               role="toolbar"
               aria-label="文件操作"
@@ -708,15 +671,6 @@ function RealFileTree({
           </>
         ) : (
           <>
-            <div className="res321-tree-scope-row">
-              <span
-                data-testid="file-tree-scope"
-                title={scopeTitle}
-                className="res321-tree-scope min-w-0 flex-1 truncate pl-1.5"
-              >
-                {selectedPath ? shortenPath(selectedPath) : label}
-              </span>
-            </div>
             <div
               role="toolbar"
               aria-label="文件操作"

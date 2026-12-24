@@ -109,8 +109,7 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
         Number.parseFloat(style.paddingRight)
       );
     });
-    // 120: the toolbar spans the tree content — scope label on the left, actions
-    // on the right — instead of hugging the buttons to the edge.
+    // 120: the toolbar spans the tree content edge to edge without a path row.
     expect(toolbarBounds?.width).toBeGreaterThan(panelContentWidth * 0.9);
     expect(
       await tools.evaluate((element) => getComputedStyle(element, "::before").background),
@@ -203,9 +202,10 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await noteRow.click();
     await expect(page.getByRole("tab", { name: /^note\.txt/ })).toHaveCount(0);
     await expect(noteRow).toHaveAttribute("aria-current", "true");
-    // 128: clicking the tree's blank top padding clears the selected row
-    // without opening it; x=12 avoids the adjacent splitter hit band.
-    await filePanel.click({ position: { x: 12, y: 4 } });
+    // WP-7 removed the tree's top path row, so its top padding is now the
+    // sticky toolbar. Click the scroll container itself (a blank target that is
+    // not an interactive control) to clear the selected row without opening it.
+    await filePanel.dispatchEvent("click");
     await expect(noteRow).not.toHaveAttribute("aria-current");
     await noteRow.dblclick();
     const noteTab = page.getByRole("tab", { name: /^note\.txt/ });
@@ -673,6 +673,115 @@ test("129 transfers download, upload, drop, paste and minimize to the dock", asy
     await expectFile(path.join(root, "rooted.txt"), "rooted");
     await expectCounts(8, 0, 0);
     expect(errors).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("WP-7 file tabs stay inside the narrow editor top with long paths and real actions", async ({
+  page,
+}) => {
+  const root = mkdtempSync(path.join(tmpdir(), "larness-wp7-file-tabs-"));
+  const names = ["alpha-tab-one.ts", "beta-tab-two.ts", "gamma-tab-three.ts", "delta-tab-four.ts"];
+  const longName = "notes-with-a-very-long-file-name-for-the-narrow-split-editor.ts";
+  const longPath = `deeply/nested/section/${longName}`;
+  mkdirSync(path.join(root, "deeply", "nested", "section"), { recursive: true });
+  for (const name of names)
+    writeFileSync(path.join(root, name), `export const name = "${name}";\n`);
+  writeFileSync(path.join(root, longPath), "export const longPath = true;\n");
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await registerPasskey(page);
+    await page.getByRole("button", { name: "添加项目" }).click();
+    await page.getByLabel("项目目录").fill(root);
+    await page.getByRole("dialog").getByRole("button", { name: "添加项目" }).click();
+    await page.getByRole("button", { name: `在 ${path.basename(root)} 中新建会话` }).click();
+    const resources = await showResourceWorkspace(page);
+    const editorHead = resources.locator(".res321-file-editor-head");
+
+    // WP-7: the tree has only its toolbar; no separate scope or path label.
+    const treeHead = resources.locator(".res321-tree-head");
+    await expect(treeHead).toBeVisible();
+    await expect(treeHead.getByRole("toolbar", { name: "文件操作" })).toBeVisible();
+    await expect(resources.getByTestId("file-tree-scope")).toHaveCount(0);
+    await expect(resources.getByRole("navigation", { name: "当前路径" })).toHaveCount(0);
+
+    for (const name of names) {
+      await resources.getByRole("button", { name: `打开文件 ${name}`, exact: true }).dblclick();
+      await expect(
+        page.getByRole("tab", { name: new RegExp(`^${name.replace(".", "\\.")}`) }),
+      ).toBeVisible();
+    }
+    await resources.getByRole("button", { name: "目录 deeply", exact: true }).click();
+    await resources.getByRole("button", { name: "目录 nested", exact: true }).click();
+    await resources.getByRole("button", { name: "目录 section", exact: true }).click();
+    await resources.getByRole("button", { name: `打开文件 ${longName}`, exact: true }).dblclick();
+    const longTab = page.getByRole("tab", { name: new RegExp(`^${longName.replace(".", "\\.")}`) });
+    await expect(longTab).toBeVisible();
+    // The tab tooltip exposes the full relative path for long names.
+    await expect(longTab).toHaveAttribute("title", new RegExp(longPath.replaceAll("/", "\\/")));
+
+    // File tabs and the per-file actions share the top of the right editor pane.
+    await expect(editorHead).toBeVisible();
+    await expect(
+      resources.locator(".res321-head").getByRole("tablist", { name: "窗口 Tab" }),
+    ).toHaveCount(0);
+    const tabs = editorHead.getByRole("tablist", { name: "窗口 Tab" });
+    await expect(tabs).toBeVisible();
+    await expect(editorHead.getByRole("button", { name: "在文件树中定位" })).toBeVisible();
+    await expect(editorHead.getByRole("button", { name: "刷新文件" })).toBeVisible();
+    await expect(editorHead.getByRole("button", { name: "保存文件", exact: true })).toBeVisible();
+    const headBox = await editorHead.boundingBox();
+    const paneBox = await resources.locator(".res321-editor-pane").boundingBox();
+    const editorBox = await resources.locator(".monaco-editor").boundingBox();
+    expect(headBox && paneBox && editorBox).toBeTruthy();
+    expect(Math.round(headBox?.x ?? -1)).toBe(Math.round(paneBox?.x ?? -2));
+    expect(Math.round(headBox?.width ?? 0)).toBe(Math.round(paneBox?.width ?? -1));
+    expect((headBox?.y ?? 1) + (headBox?.height ?? 0)).toBeLessThanOrEqual(editorBox?.y ?? 0);
+
+    // Narrowing the split keeps tabs switchable through the overflow arrows.
+    const separator = page.getByRole("separator", { name: "调整对话与工作空间宽度" });
+    await separator.focus();
+    for (let index = 0; index < 40; index += 1) await page.keyboard.press("ArrowRight");
+    await expect(resources).toHaveAttribute("data-resource-layout", "split");
+    const widths = await tabs.evaluate((element) => [element.scrollWidth, element.clientWidth]);
+    expect(widths[0]).toBeGreaterThan(widths[1]);
+    await expect(editorHead.getByRole("button", { name: "向左滚动 Tab" })).toBeVisible();
+    await expect(editorHead.getByRole("button", { name: "向右滚动 Tab" })).toBeVisible();
+    const headerOverflow = await resources
+      .locator(".res321-head")
+      .evaluate((element) => [element.scrollWidth, element.clientWidth]);
+    expect(headerOverflow[0]).toBeLessThanOrEqual(headerOverflow[1] + 1);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+
+    // The long-name tab is still reachable and selected content is readable.
+    await tabs.getByRole("tab", { name: new RegExp(`^${longName.replace(".", "\\.")}`) }).click();
+    await expect(longTab).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("textbox", { name: "文件内容", exact: true })).toBeVisible();
+    await expect(page.locator(".view-lines").first()).toContainText("longPath");
+    const editorBody = await resources.locator(".res321-file-editor-body").boundingBox();
+    expect(editorBody?.height ?? 0).toBeGreaterThan(600);
+    const tabBox = await longTab.boundingBox();
+    const headWidth = headBox?.width ?? 0;
+    expect(tabBox?.x ?? 0).toBeGreaterThanOrEqual(headBox?.x ?? 0);
+    expect((tabBox?.x ?? 0) + (tabBox?.width ?? 0)).toBeLessThanOrEqual(
+      (headBox?.x ?? 0) + headWidth + 1,
+    );
+
+    // Keyboard tab navigation and the tab close action still work in the narrow row.
+    await longTab.focus();
+    await page.keyboard.press("ArrowLeft");
+    await expect(tabs.getByRole("tab", { name: /^delta-tab-four\.ts/ })).toBeFocused();
+    await tabs.getByRole("tab", { name: /^delta-tab-four\.ts/ }).click();
+    await editorHead.getByRole("button", { name: "关闭 delta-tab-four.ts", exact: true }).click();
+    await expect(tabs.getByRole("tab", { name: /^delta-tab-four\.ts/ })).toHaveCount(0);
+    await expect(
+      tabs.getByRole("tab", { name: new RegExp(`^${longName.replace(".", "\\.")}`) }),
+    ).toBeVisible();
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
