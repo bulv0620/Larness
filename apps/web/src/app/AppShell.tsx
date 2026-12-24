@@ -1,4 +1,4 @@
-import { ErrorMessage } from "@larness/ui";
+import { ErrorMessage, Toast } from "@larness/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ProjectSidebar } from "@/components/layout/ProjectSidebar";
 import { SidebarResizeHandle } from "@/components/layout/SidebarResizeHandle";
@@ -25,6 +25,7 @@ import { useNewSession } from "@/lib/useNewSession";
 import { activeWorkspaceScope } from "@/lib/workspaceScope";
 import { useNormalizedAppRoute } from "@/navigation/useAppNavigation";
 import { useOverlayHistory } from "@/navigation/useOverlayHistory";
+import { useConnectionNoticeStore } from "@/stores/connectionNoticeStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import {
   clampConversationWidth,
@@ -111,6 +112,13 @@ function WorkspacePresentation({ version }: { version?: string }) {
     : singlePage
       ? narrowView !== "workspace"
       : !workspaceExpanded;
+
+  // While a conversation title is visible its anomaly badge owns every
+  // persistent connection fault. Pages without that title (management, new
+  // chat hero, workspace-only, collapsed sidebar-only views) keep the
+  // original standalone recovery entries.
+  const titleAnomalyVisible = !inManagement && conversationVisible && !centeredDraft;
+  const authNotice = useConnectionNoticeStore((state) => state.authNotice);
 
   const splitVisible =
     !isMobile &&
@@ -240,7 +248,7 @@ function WorkspacePresentation({ version }: { version?: string }) {
         className="h-full min-h-0"
       >
         <div data-workspace-shell className="ws321-root">
-          <ProjectSidebar collapsed={sidebarCollapsed} />
+          <ProjectSidebar collapsed={sidebarCollapsed} showWorkspaceErrors={!titleAnomalyVisible} />
           <SidebarResizeHandle
             side="left"
             label="调整项目侧栏宽度"
@@ -268,7 +276,10 @@ function WorkspacePresentation({ version }: { version?: string }) {
                 style={conversationStyle}
               >
                 <FileLinkProvider onOpen={USE_MOCKS ? null : openLinkedFile}>
-                  <ConversationWorkspace resourceLayout={layout} />
+                  <ConversationWorkspace
+                    resourceLayout={layout}
+                    conversationVisible={conversationVisible && !inManagement}
+                  />
                 </FileLinkProvider>
               </div>
               {splitVisible ? (
@@ -306,12 +317,26 @@ function WorkspacePresentation({ version }: { version?: string }) {
           {mobileSidebarOpen ? (
             <WorkspaceMobileDrawer onClose={() => setMobileSidebar(false)}>
               {(close, navigate) => (
-                <ProjectSidebar mobile onCloseMobile={close} onNavigateMobile={navigate} />
+                <ProjectSidebar
+                  mobile
+                  showWorkspaceErrors={!titleAnomalyVisible}
+                  onCloseMobile={close}
+                  onNavigateMobile={navigate}
+                />
               )}
             </WorkspaceMobileDrawer>
           ) : null}
         </div>
       </div>
+      {!titleAnomalyVisible && authNotice ? (
+        <Toast
+          appearance="v321"
+          tone="error"
+          message={authNotice.message}
+          retry={{ label: "重试", run: authNotice.retry }}
+          onDismiss={authNotice.dismiss}
+        />
+      ) : null}
       {inManagement ? <ManagementPage route={route} version={version} /> : null}
     </div>
   );

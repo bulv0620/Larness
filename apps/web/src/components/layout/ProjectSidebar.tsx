@@ -74,11 +74,14 @@ type SidebarDialog =
 export function ProjectSidebar({
   mobile = false,
   collapsed = false,
+  showWorkspaceErrors = true,
   onCloseMobile,
   onNavigateMobile,
 }: {
   mobile?: boolean;
   collapsed?: boolean;
+  /** When the conversation title owns persistent faults, keep the list quiet. */
+  showWorkspaceErrors?: boolean;
   onCloseMobile?: () => void;
   onNavigateMobile?: (mode: "history" | "replace") => void;
 }) {
@@ -728,7 +731,7 @@ export function ProjectSidebar({
                 >
                   正在加载项目与会话…
                 </div>
-              ) : (
+              ) : showWorkspaceErrors ? (
                 <div
                   role="alert"
                   data-testid="sidebar-workspace-error"
@@ -743,10 +746,10 @@ export function ProjectSidebar({
                     重试加载
                   </button>
                 </div>
-              )
+              ) : null
             ) : (
               <>
-                {workspaceRefreshError ? (
+                {showWorkspaceErrors && workspaceRefreshError ? (
                   <div
                     role="status"
                     data-testid="sidebar-refresh-error"

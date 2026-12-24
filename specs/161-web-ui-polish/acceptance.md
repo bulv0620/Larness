@@ -22,7 +22,7 @@
 | 14 | 模型与策略面板不再常驻“下一轮生效”，逐页核对同类说明及保留的风险提示 | WP-1 已清理并记录（见下），待人工复核 |
 | 15 | 手机工作区内容与底栏之间无额外空带，最后一行可点，键盘弹起不遮挡输入 | 待验 |
 | 16 | 手机展开 Git 历史详情，外层间距不叠加，长提交信息可读 | 待验 |
-| 17 | 模拟断线，多处横幅收为标题旁一个红色圆形感叹号，点开可查看并重试，恢复后消失 | 待验 |
+| 17 | 模拟断线，多处横幅收为标题旁一个红色圆形感叹号，点开可查看并重试，恢复后消失 | WP-5 已实施并记录（见下），待人工复核与 WP-10 复测 |
 
 ## 尺寸复核
 
@@ -117,3 +117,15 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 - **真实浏览器检查**：`VITE_USE_MOCKS=1` Vite dev server（Chromium 1.65.0），1440×900 与 390×844 共 10 张截图，`.artifacts/visual/161/wp4/` + `.artifacts/reports/161/wp4-visual.json` 的 12/12 断言通过：工具栏恰好为 消息选项/模型/发送；dock 透明、无阴影、无 backdrop-filter；桌面选项面板在加号上方且完全位于视口内；Esc 焦点回加号；注入 52 条消息的长会话滚到底后末条完整位于 dock 上沿之上，统计行数量 0；运行中加号可用、上传文件禁用且原因正确；手机面板宽 390 且三行均 ≥44px、项目 chip 在输入框上方。已人工实看桌面分栏、全宽、选项面板/策略子视图、长会话首尾、手机会话/选项/新聊天截图。
 - **自动化验证**：`pnpm check` 通过（Web 156 文件 / 1103 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 229 文件 / 1384 通过 + 15 跳过；biome/typecheck 通过）；`pnpm build` 通过；`pnpm exec playwright test --workers=1`（Mock）40/40；Auth 定向 44/44：`composer-options` 1/1、`m1` 5/5、`policy-continuity` 1/1、`conversation-workspace` 1/1、`phase4-resources` 6/6、`conversation` 1/1、`phase3-corrective` 29/29（首轮 28/29：P1-01 仍断言项目控件位于工具行内，改为在 `composer-dock` 内检查后定向重跑通过。Auth 因本机 3210 已被 `pnpm dev` 占用，使用 3260/3261 端口）。Mock 首轮首次因旧 `new-chat` 绝对坐标与旧 `demo` 停靠层样式断言失败，按新规格更新后全量复跑通过。
 - **未验证 / 待人工**：未运行完整 Auth/Prod E2E 与全阶段双端矩阵（留 WP-10）；手机为 Chromium 模拟，未上真机软键盘；桌面全宽沿用现有入口截图（其收敛属 WP-6）；人工观感复核待 WP-10。
+
+
+## WP-5 会话标题异常入口与故障恢复（2026-12-24）
+
+- **单一标题入口**：新增 `SessionAnomalyBadge.tsx`，桌面位于 `.ws321-conv-title` 的标题行、手机位于 `.ws321-mtopbar-title` 的标题行（`CircleAlert` 16px 红色圆形感叹号；桌面 28px、手机 44px 点击区）。无异常时不渲染；有异常时按钮 `aria-label="会话异常，N 项"` 并带 `aria-haspopup=dialog`、`aria-expanded`。面板为桌面锚定 popover（宽 340、高 ≤480、视口内定位并自动翻转）或手机底部弹层；每项按“来源标题 / 最新状态 / 影响 / 对应重试”四级展示，动作分别为实时通道“重试”、会话内容“重试加载”、工作区“重试加载”或“重试刷新”、本机服务“重试”。键盘可 Enter 打开（聚焦第一个重试）、Tab 循环、方向键在按钮间移动、Esc 关闭并把焦点还给标题入口；外部点击关闭；切会话会关闭并重置面板，会话不可见/进入管理页时徽标卸载，恢复为空时面板自动收起。切换一个来源只移除该项，其余独立故障保留；同文案不同来源不合并（测试用“同步失败，请重试。”同时来自实时通道和会话加载仍为两行）。
+- **去重与保留**：删除会话内 `reconnect-banner`（及 `.ws321-reconnect-banner` / `.has-reconnect` CSS）、`Timeline` 的 `session-load-error` 内联卡、会话页的 `workspace-load-error` / `workspace-refresh-error` 横幅（后两者仅在无标题的居中新建会话保留）；`ProjectSidebar` 新增 `showWorkspaceErrors`，会话标题入口可见时隐藏侧栏的 `sidebar-workspace-error` / `sidebar-refresh-error`，管理页、全宽/仅工作区视图、居中新建会话仍保留侧栏与其他原恢复入口。`HomeRoute` 的登录态后台连接提示从 Toast 改为写入 `connectionNoticeStore`：有会话标题时作为“本机服务”一项进入同一徽标，无标题页面（管理页、居中新建会话等）继续由 `AppShell` 渲染原位置的原 Toast（同样一条、可重试/关闭）。用户动作成功/失败/404 等真实错误态、`ErrorMessage`、`Toast` 和重试能力不变；回退时不改服务端协议与重试请求。
+- **恢复与焦点**：实时通道重试仍调用 `retryConnection()`；连接恢复且用户从本页重试时按原行为聚焦待处理主操作或输入框（逻辑移到 `SessionAnomalyBadge` 的恢复 effect），重试后仍断线则保持入口。会话加载重试调用 `load(sessionId)`，成功后 `loadError` 清空并保留草稿；工作区错误/刷新错误各自 `refetch`；本机服务重试沿用 bootstrap/session 重新校验（含 online 事件）。所有状态派生自当前会话的 timeline 与共享 workspace/auth 查询，按 `sessionId` 过滤，不跨会话串状态。
+- **真实浏览器检查**：`VITE_USE_MOCKS=1` Vite dev server，Chromium 1440×900 与 390×844，共 6 张截图（`.artifacts/visual/161/wp5/`）与 `.artifacts/reports/161/wp5-visual.json` 的 15/15 断言通过：正常无徽标；桌面徽标与标题同行且为红色圆形感叹号；键盘打开单一面板列出 3 个独立来源（实时通道 / 会话内容 / 本机服务），各含最新状态与影响，面板 340×427 在视口内，Esc 后焦点回入口；清除 loadError 后计数 3→2 且面板关闭；手机徽标 44×44、底部弹层 390 宽、重试目标高 44；居中新建会话无徽标并保留独立的本机服务 Toast（可见可重试/关闭）。截图已人工实看。真实断线/重连、恢复后清除与焦点回待处理主操作由 `e2e-auth/phase3-corrective.spec.ts` 的真实 WebSocket 故障注入覆盖。
+- **自动化验证**：新增 `apps/web/src/app/SessionAnomalyEntry.test.tsx`（同文案独立来源不合并、仅一个入口、Esc 焦点、切会话不串、会话加载恢复、无标题页保留独立 Toast）；更新 `WorkspaceShell.test.tsx`（连接异常入口与重连后焦点回主操作）、`SessionLoadError.test.tsx`（文案/脱敏/重试经异常面板）、`WorkspaceSnapshotUi.test.tsx`（有标题时不再出现旧横幅，居中仍保留原入口）、`auth-continuity.test.tsx`（后台登录态失败显示为异常面板一项、恢复清除）；Auth `e2e-auth/support.ts` 新增 `openSessionAnomalies`，`phase3-corrective.spec.ts` 的 P1-03 故障矩阵、S2/S3/S4/S5 场景改为标题异常面板交互（含手机弹层关闭后再操作、重连后焦点回主操作、独立来源与恢复）；新增 `SessionAnomalyEntry` 4 项、无新增接口/存储/配置键/依赖。
+- **已执行命令**：`pnpm check` 通过（Web 157 文件 / 1107 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 229 文件 / 1384 通过 + 15 跳过；biome / typecheck 通过）；`pnpm build` 通过；`pnpm exec playwright test --workers=1` Mock 40/40；Auth 定向：`phase3-corrective` 29/29（首轮 10.6m 因旧横幅断言与 S3 首开面板定位时序失败，更新断言并加打开后的可见性等待后 29/29；其中 S3 在完整串行中稳定复跑）、`m1/policy-continuity/conversation-workspace/phase4-resources/conversation/composer-options` 16/16；完整 Auth 89/89（15.0m）。
+- **跨测试隔离修正**：完整 Auth 两次出现 88/89，唯一失败为 `P2-03` 在完整串行中超时（页面停在已打开的消息选项弹层）。根因是 WP-4 新增的 Auth `composer-options` 测试在“默认工作区”切换过策略——服务端 `rememberDefaultApprovalPolicy` 会把会话内显式策略记为所在作用域的默认策略，于是后续 P2-03 的新聊天选项面板显示“严格审批”，该测试等待“标准审批”定位直至超时（隔离运行或仅阶段三套件时通过）。已让该测试使用独立临时项目并在 finally 删除项目/会话，随后完整 Auth 89/89（15.0m）通过；同时 `chooseApprovalPolicy` 在选中后等待选项弹层关闭，避免下一步动作与关闭竞争。
+- **未验证 / 待人工**：完整 Prod E2E 与全阶段视觉矩阵留 WP-10；手机为 Chromium 模拟，未上真机；视觉核验中部分异常态通过开发模块注入（真实断线由 Auth E2E 覆盖）；人工观感复核待 WP-10。

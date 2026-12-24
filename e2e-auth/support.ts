@@ -151,9 +151,23 @@ export async function chooseApprovalPolicy(page: Page, label: string | RegExp) {
   const dialog = await openMessageOptions(page);
   await dialog.getByRole("button", { name: /^审批策略/ }).click();
   await dialog.getByRole("menuitemradio", { name: label }).click();
+  // The panel closes on selection (an autonomous choice opens its own
+  // confirmation dialog next). Wait for that close so the next action never
+  // races the closing BottomSheet.
+  await expect(dialog).toHaveCount(0);
 }
 
 /** Reads the visually hidden policy summary so state checks stay text based. */
 export async function expectApprovalPolicy(page: Page, label: string) {
   await expect(page.getByTestId("composer-policy-summary")).toHaveText(`审批策略：${label}`);
+}
+
+/** Opens the title-adjacent anomaly entry and returns its dialog/panel. */
+export async function openSessionAnomalies(page: Page) {
+  const trigger = page.getByRole("button", { name: /^会话异常/ });
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "会话异常" });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }

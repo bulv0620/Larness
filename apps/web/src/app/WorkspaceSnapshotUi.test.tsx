@@ -269,5 +269,10 @@ it("keeps an existing session titled from its detail instead of presenting a new
   expect(title?.textContent).toBe("检查对话工作区");
   expect(title?.textContent).not.toMatch(/新会话|新对话/);
   expect(screen.getByRole("button", { name: "发送消息" })).toBeDisabled();
-  expect(screen.getByTestId("workspace-load-error")).toBeVisible();
+  expect(screen.queryByTestId("workspace-load-error")).toBeNull();
+  const trigger = (await screen.findAllByRole("button", { name: /会话异常/ }))[0];
+  fireEvent.click(trigger);
+  const dialog = await screen.findByRole("dialog", { name: "会话异常" });
+  expect(dialog).toHaveTextContent("项目与会话加载失败，请稍后重试。");
+  expect(document.querySelector('[data-testid="sidebar-workspace-error"]')).toBeNull();
 });

@@ -8,15 +8,8 @@ import {
   IconButton,
 } from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  Maximize2,
-  Menu,
-  Minimize2,
-  MoreHorizontal,
-  PanelRight,
-} from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Maximize2, Menu, Minimize2, MoreHorizontal, PanelRight } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ResourceWorkspaceLayout } from "@/components/resource/ResourceWorkspace";
 import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
@@ -36,6 +29,7 @@ import { ConversationDropOverlay } from "./ConversationDropOverlay";
 import { conversationDurationLabel, conversationStatus } from "./conversationStatus";
 import { ProjectControl } from "./ProjectControl";
 import { RenameSessionDialog } from "./RenameSessionDialog";
+import { SessionAnomalyBadge } from "./SessionAnomalyBadge";
 import { Timeline } from "./Timeline";
 import { useConversationFileDrop } from "./useConversationFileDrop";
 
@@ -43,8 +37,10 @@ const EMPTY_TIMELINE_ITEMS: import("@larness/shared").TimelineItem[] = [];
 
 export function ConversationWorkspace({
   resourceLayout = "split",
+  conversationVisible = true,
 }: {
   resourceLayout?: ResourceWorkspaceLayout;
+  conversationVisible?: boolean;
 }) {
   const snapshot = useSnapshot();
   const { data } = snapshot;
@@ -84,6 +80,7 @@ export function ConversationWorkspace({
     draftSession?.id === sessionId;
   const sessionDetail = useSessionDetail(draftLike ? null : sessionId || null);
   const centered = emptyTimeline && draftLike;
+  const showAnomalyBadge = conversationVisible && !centered;
   const singlePage = resourceLayout === "narrow" || resourceLayout === "compact";
   const desktopResourceHidden = singlePage
     ? narrowView !== "workspace"
@@ -128,7 +125,6 @@ export function ConversationWorkspace({
     projectId: draftSession?.id === sessionId ? draftSession.projectId : projectId,
     workspace: workspaceTrustFromSnapshot(snapshot),
   });
-  const retryConnection = useTimelineStore((state) => state.retryConnection);
   const pendingCount =
     pendingApprovals(timelineItems).length + pendingInputRequests(timelineItems).length;
   const status = conversationStatus(timelineItems, turnPhase, connection, {
@@ -137,16 +133,7 @@ export function ConversationWorkspace({
   });
   const durationLabel = conversationDurationLabel(timelineItems);
   const statusText = `${status.text}${durationLabel ? ` · ${durationLabel}` : ""}`;
-  const reconnecting = connection !== "connected";
-  const reconnectText =
-    connection === "connecting" || connection === "awaiting_subscribe"
-      ? "正在连接实时通道…"
-      : connection === "sync_failed"
-        ? "同步失败，请重试。"
-        : "连接已断开，正在同步最新进度…";
   const composerRef = useRef<HTMLDivElement>(null);
-  const restoreFocusAfterReconnect = useRef(false);
-  const wasReconnecting = useRef(reconnecting);
   const departure = useRef<{ sessionId: string; top: number } | null>(null);
   const movement = useRef<Animation | null>(null);
   const isStreaming = useTimelineStore(selectIsStreaming);
@@ -164,27 +151,6 @@ export function ConversationWorkspace({
       departure.current = { sessionId, top: composerRef.current.getBoundingClientRect().top };
     }
   };
-
-  useEffect(() => {
-    if (wasReconnecting.current && !reconnecting && restoreFocusAfterReconnect.current) {
-      restoreFocusAfterReconnect.current = false;
-      const active = document.activeElement;
-      if (active === null || active === document.body) {
-        const pendingControl = document.querySelector<HTMLElement>(
-          '[data-testid="pending-zone"] [data-pending-primary]',
-        );
-        if (
-          pendingControl !== null &&
-          !(pendingControl instanceof HTMLButtonElement && pendingControl.disabled)
-        ) {
-          pendingControl.focus({ preventScroll: true });
-        } else {
-          useNavigationStore.getState().focusComposer();
-        }
-      }
-    }
-    wasReconnecting.current = reconnecting;
-  }, [reconnecting]);
 
   useLayoutEffect(() => {
     if (centered) {
@@ -250,10 +216,7 @@ export function ConversationWorkspace({
 
   return (
     <main
-      className={cn(
-        "ws321-conv relative flex min-h-0 min-w-0 flex-1 flex-col",
-        reconnecting && "has-reconnect",
-      )}
+      className={cn("ws321-conv relative flex min-h-0 min-w-0 flex-1 flex-col")}
       data-conversation-surface
       data-timeline-connection={centered ? "idle" : connection}
       {...fileDrop.handlers}
@@ -261,7 +224,10 @@ export function ConversationWorkspace({
       <header className={cn("ws321-conv-head hidden md:flex", centered && "is-hidden")}>
         <div className="ws321-conv-head-inner">
           <div className="ws321-conv-title">
-            <h1>{headerTitle}</h1>
+            <div className="ws321-conv-title-row">
+              <h1>{headerTitle}</h1>
+              {showAnomalyBadge ? <SessionAnomalyBadge /> : null}
+            </div>
             <p className="ws321-conv-status">
               <span aria-hidden="true" className="ws321-status-dot" data-tone={status.tone} />
               <span>Larness · {statusText}</span>
@@ -320,7 +286,10 @@ export function ConversationWorkspace({
             </button>
           </div>
           <div className="ws321-mtopbar-title">
-            <h1>{centered ? "新对话" : headerTitle}</h1>
+            <div className="ws321-mtopbar-title-row">
+              <h1>{centered ? "新对话" : headerTitle}</h1>
+              {showAnomalyBadge ? <SessionAnomalyBadge /> : null}
+            </div>
             {centered ? null : (
               <p className="ws321-mtopbar-status">
                 <span aria-hidden="true" className="ws321-status-dot" data-tone={status.tone} />
@@ -350,36 +319,16 @@ export function ConversationWorkspace({
         </div>
       </header>
 
-      {reconnecting ? (
-        <div
-          className="ws321-reconnect-banner"
-          role="status"
-          data-testid="reconnect-banner"
-          data-connection={connection}
-        >
-          <AlertTriangle size={16} aria-hidden="true" />
-          <span>{reconnectText}</span>
-          <button
-            type="button"
-            onClick={(event) => {
-              const active = document.activeElement;
-              restoreFocusAfterReconnect.current =
-                active === null || active === document.body || active === event.currentTarget;
-              retryConnection();
-            }}
-          >
-            重试
-          </button>
-        </div>
-      ) : null}
-      {workspaceError ? (
+      {/* Pages without a session title (centered new chat) keep the original
+          inline recovery entries; with a title the anomaly badge owns them. */}
+      {centered && workspaceError ? (
         <section role="alert" data-testid="workspace-load-error" className="ws321-workspace-error">
           <span>项目与会话加载失败，请稍后重试。</span>
           <button type="button" onClick={() => void refetchWorkspace?.()}>
             重试加载
           </button>
         </section>
-      ) : workspaceRefreshError ? (
+      ) : centered && workspaceRefreshError ? (
         <section
           role="status"
           data-testid="workspace-refresh-error"

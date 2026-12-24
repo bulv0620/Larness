@@ -5,6 +5,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   chooseApprovalPolicy,
   expectApprovalPolicy,
+  openSessionAnomalies,
   registerPasskey,
   selectResourceTab,
 } from "./support";
@@ -582,7 +583,7 @@ test("P1-03 stalled subscription keeps recovering banner and manual retry restor
     const session = await latestSession(page, fixture.id);
     if (!session) throw new Error("session missing");
     // Wait until the initial subscription is really live before injecting the fault.
-    await expect(page.getByTestId("reconnect-banner")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^会话异常/ })).toHaveCount(0);
 
     // HTTP stays healthy, but no further WebSocket can subscribe.
     let blockWebSocket = true;
@@ -596,13 +597,19 @@ test("P1-03 stalled subscription keeps recovering banner and manual retry restor
     await page.evaluate(() =>
       (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets(),
     );
-    const banner = page.getByTestId("reconnect-banner");
-    await expect(banner).toBeVisible({ timeout: 10_000 });
+    const banner = await openSessionAnomalies(page);
     await page.waitForTimeout(1_300);
     await banner.getByRole("button", { name: "重试" }).click();
     await page.waitForTimeout(700);
     await expect(banner).toBeVisible();
-    await expect(banner).not.toHaveAttribute("data-connection", "connected");
+    await expect(page.locator("[data-conversation-surface]")).not.toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+    // The mobile anomaly panel is a modal sheet; close it before operating on
+    // the page underneath, as a user would.
+    await page.keyboard.press("Escape");
+    await expect(banner).toHaveCount(0);
 
     // Stale pending actions stay disabled while disconnected; the old page must
     // send zero expired POSTs even though the selection remains editable.
@@ -643,8 +650,14 @@ test("P1-03 stalled subscription keeps recovering banner and manual retry restor
     } finally {
       await second.close();
     }
+    await openSessionAnomalies(page);
     await expect(banner).toBeVisible();
-    await expect(banner).not.toHaveAttribute("data-connection", "connected");
+    await expect(page.locator("[data-conversation-surface]")).not.toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
+    await page.keyboard.press("Escape");
+    await expect(banner).toHaveCount(0);
     await expect(question.getByRole("button", { name: "提交" })).toBeDisabled();
     expect(stalePosts).toBe(0);
     await expect
@@ -659,6 +672,7 @@ test("P1-03 stalled subscription keeps recovering banner and manual retry restor
 
     // Original page still shows recovery; manual retry after network recovery rejoins and backfills.
     blockWebSocket = false;
+    await openSessionAnomalies(page);
     await banner.getByRole("button", { name: "重试" }).click();
     await expect(banner).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByText("已按选择继续。", { exact: true })).toBeVisible({
@@ -678,8 +692,9 @@ test("P1-03 stalled subscription keeps recovering banner and manual retry restor
     await page.evaluate(() =>
       (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets(),
     );
-    await expect(banner).toBeVisible({ timeout: 10_000 });
-    await expect(banner).toHaveCount(0, { timeout: 10_000 });
+    const autoTrigger = page.getByRole("button", { name: /^会话异常/ });
+    await expect(autoTrigger).toBeVisible({ timeout: 10_000 });
+    await expect(autoTrigger).toHaveCount(0, { timeout: 10_000 });
     await expect(input).toHaveValue("断线草稿保留");
     await input.fill("恢复后继续发送");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
@@ -742,9 +757,8 @@ test("P2-01 load failure is sanitized and retry loads the session without losing
       .locator(`[data-session-id="${session.id}"]`);
     await expect(target).toHaveCount(1);
     await target.click();
-    await expect(page.getByTestId("session-load-error")).toContainText(
-      "服务暂时不可用，请稍后重试。",
-    );
+    const loadAnomaly = await openSessionAnomalies(page);
+    await expect(loadAnomaly).toContainText("服务暂时不可用，请稍后重试。");
     await expect(page.getByLabel("对话输入")).toHaveValue("失败时保留的草稿");
     await expect(page.getByRole("button", { name: "keep-draft.txt", exact: true })).toBeVisible();
     const body = (await page.locator("body").textContent()) ?? "";
@@ -759,8 +773,10 @@ test("P2-01 load failure is sanitized and retry loads the session without losing
     }));
     expect(JSON.stringify(stored)).not.toContain(marker);
     await page.unroute("**/api/sessions/*/events?**");
-    await page.getByRole("button", { name: "重试加载" }).click();
-    await expect(page.getByTestId("session-load-error")).toHaveCount(0, { timeout: 20_000 });
+    await loadAnomaly.getByRole("button", { name: "重试加载" }).click();
+    await expect(page.getByRole("dialog", { name: "会话异常" })).toHaveCount(0, {
+      timeout: 20_000,
+    });
     await expect(page.getByText("项目文件已列出。", { exact: true })).toBeVisible({
       timeout: 20_000,
     });
@@ -1133,8 +1149,7 @@ test("P1-03 additional fault matrix: unsubscribed socket, backfill failure and o
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const question = page.getByRole("region", { name: "需要你的选择" });
     await expect(question).toBeVisible({ timeout: 20_000 });
-    const banner = page.getByTestId("reconnect-banner");
-    await expect(banner).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^会话异常/ })).toHaveCount(0);
     const session = await latestSession(page, fixture.id);
     if (!session) throw new Error("session missing");
     const postJson = async (path: string, body: unknown) =>
@@ -1168,11 +1183,14 @@ test("P1-03 additional fault matrix: unsubscribed socket, backfill failure and o
     await page.evaluate(() =>
       (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets(),
     );
-    await expect(banner).toBeVisible({ timeout: 10_000 });
+    let banner = await openSessionAnomalies(page);
     await banner.getByRole("button", { name: "重试" }).click();
     await page.waitForTimeout(700);
     await expect(banner).toBeVisible();
-    await expect(banner).not.toHaveAttribute("data-connection", "connected");
+    await expect(page.locator("[data-conversation-surface]")).not.toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
 
     // 2) Another client advances the waiting question while this page is disconnected.
     const before = await apiEvents(page, session.id);
@@ -1191,7 +1209,10 @@ test("P1-03 additional fault matrix: unsubscribed socket, backfill failure and o
       })
       .toEqual(expect.arrayContaining(["input.resolved", "assistant.message", "turn.completed"]));
     await expect(banner).toBeVisible();
-    await expect(banner).not.toHaveAttribute("data-connection", "connected");
+    await expect(page.locator("[data-conversation-surface]")).not.toHaveAttribute(
+      "data-timeline-connection",
+      "connected",
+    );
 
     allowWebSocket = true;
     await banner.getByRole("button", { name: "重试" }).click();
@@ -1208,7 +1229,7 @@ test("P1-03 additional fault matrix: unsubscribed socket, backfill failure and o
     await page.evaluate(() =>
       (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets(),
     );
-    await expect(banner).toBeVisible({ timeout: 10_000 });
+    banner = await openSessionAnomalies(page);
     expect(await postJson(`/api/sessions/${session.id}/turns`, { input: "list" })).toBe(202);
     await expect
       .poll(
@@ -1233,7 +1254,11 @@ test("P1-03 additional fault matrix: unsubscribed socket, backfill failure and o
     });
     allowWebSocket = true;
     await banner.getByRole("button", { name: "重试" }).click();
-    await expect(banner).toHaveAttribute("data-connection", "sync_failed", { timeout: 15_000 });
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "sync_failed",
+      { timeout: 15_000 },
+    );
     await expect(banner).toBeVisible();
     await banner.getByRole("button", { name: "重试" }).click();
     await banner.getByRole("button", { name: "重试" }).click();
@@ -1523,7 +1548,7 @@ test("S2 existing session keeps its real title and blocks send under list failur
     );
     await expect(page.locator(".ws321-conv-title h1")).toHaveText("已有真实标题");
     await expect(page.locator(".ws321-conv-title h1")).not.toHaveText(/新会话|新对话/);
-    await expect(page.getByTestId("workspace-load-error")).toBeVisible();
+    await openSessionAnomalies(page);
     await page.getByLabel("对话输入").fill("列表失败时不可发送");
     await expect(page.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
     expect(turns).toBe(0);
@@ -1597,10 +1622,9 @@ test("S2 workspace failure disables attachments, keeps drafts and restores files
     await expect(input).toHaveValue("恢复后保留的草稿");
 
     await page.unroute("**/api/sessions?limit=100");
-    await page
-      .getByTestId("workspace-load-error")
-      .getByRole("button", { name: "重试加载" })
-      .click();
+    const workspaceAnomaly = await openSessionAnomalies(page);
+    await expect(workspaceAnomaly).toContainText("项目与会话加载失败");
+    await workspaceAnomaly.getByRole("button", { name: "重试加载" }).click();
     await expect(page.getByTestId("workspace-home")).toHaveAttribute(
       "data-workspace-status",
       "ready",
@@ -1718,12 +1742,12 @@ test("S4 stale pending approval and question are blocked while disconnected and 
     await page.evaluate(() =>
       (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets(),
     );
-    const banner = page.getByTestId("reconnect-banner");
-    await expect(banner).toBeVisible({ timeout: 10_000 });
+    const banner = await openSessionAnomalies(page);
     await page.getByRole("button", { name: "设置" }).click();
     await expect(page.getByTestId("settings-root")).toBeVisible();
     await page.goBack();
     await expect(page.getByTestId("workspace-home")).toBeVisible();
+    await openSessionAnomalies(page);
     await expect(banner).toBeVisible();
     await expect(approval).toContainText("正在同步最新状态，暂不能提交审批。");
     await expect(approval.getByRole("button", { name: "批准执行" })).toBeDisabled();
@@ -1956,8 +1980,12 @@ test("S4 approval 409 stays locked through failed backfill retries and sends no 
 
     releaseSecondBackfill?.();
     releaseSecondBackfill = null;
-    const banner = page.getByTestId("reconnect-banner");
-    await expect(banner).toHaveAttribute("data-connection", "sync_failed", { timeout: 10_000 });
+    const banner = await openSessionAnomalies(page);
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "sync_failed",
+      { timeout: 10_000 },
+    );
     await expect(approval.getByRole("button", { name: "批准执行" })).toBeDisabled();
     await approval
       .getByRole("button", { name: "批准执行" })
@@ -2094,8 +2122,12 @@ test("S4 question 409 stays locked through failed backfill retries and preserves
 
     releaseSecondBackfill?.();
     releaseSecondBackfill = null;
-    const banner = page.getByTestId("reconnect-banner");
-    await expect(banner).toHaveAttribute("data-connection", "sync_failed", { timeout: 10_000 });
+    const banner = await openSessionAnomalies(page);
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "sync_failed",
+      { timeout: 10_000 },
+    );
     await expect(question.getByRole("button", { name: "提交" })).toBeDisabled();
     await question.getByRole("button", { name: /^npm/ }).click();
     await expect(question.getByRole("button", { name: /^npm/ })).toHaveAttribute(
@@ -2109,6 +2141,7 @@ test("S4 question 409 stays locked through failed backfill retries and preserves
     expect(questionPosts).toBe(1);
 
     failEvents = false;
+    await openSessionAnomalies(page);
     await banner.getByRole("button", { name: "重试" }).click();
     await expect(banner).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByText("已按选择继续。", { exact: true })).toBeVisible({
@@ -2334,8 +2367,12 @@ test("S4 calibration lock survives same-sequence socket replacement after failed
     });
     const submit = approval.getByRole("button", { name: "批准执行" });
     await submit.click();
-    const banner = page.getByTestId("reconnect-banner");
-    await expect(banner).toHaveAttribute("data-connection", "sync_failed", { timeout: 10_000 });
+    const banner = await openSessionAnomalies(page);
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "sync_failed",
+      { timeout: 10_000 },
+    );
     await expect(submit).toBeDisabled();
     await expect(approval.getByRole("button", { name: "拒绝", exact: true })).toBeDisabled();
     expect(approvalPosts).toBe(1);
@@ -2351,7 +2388,11 @@ test("S4 calibration lock survives same-sequence socket replacement after failed
       .toBeGreaterThan(sequenceCountBefore);
     expect(subscribedSequences.at(-1)).toBe(sequenceBefore);
     await expect.poll(() => eventReads, { timeout: 10_000 }).toBeGreaterThanOrEqual(6);
-    await expect(banner).toHaveAttribute("data-connection", "sync_failed", { timeout: 10_000 });
+    await expect(page.locator("[data-conversation-surface]")).toHaveAttribute(
+      "data-timeline-connection",
+      "sync_failed",
+      { timeout: 10_000 },
+    );
     await expect(submit).toBeDisabled();
     await submit.evaluate((element) => (element as HTMLButtonElement).click());
     expect(approvalPosts).toBe(1);
@@ -2459,7 +2500,7 @@ test("S4 delayed approval 409 after switching to a new draft does not lock or fe
     expect(draftEventRequests).toEqual([]);
     await expect(input).toHaveValue("新的草稿");
     await expect(page.getByTestId("composer-dock")).toHaveAttribute("data-placement", "center");
-    await expect(page.getByTestId("reconnect-banner")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^会话异常/ })).toHaveCount(0);
     await expect(page.getByTestId("timeline-error")).toHaveCount(0);
   } finally {
     if (fixture) rmSync(fixture.root, { recursive: true, force: true });
@@ -2547,7 +2588,7 @@ test("S4 delayed question 409 after switching to a new draft does not lock or fe
     expect(draftEventRequests).toEqual([]);
     await expect(input).toHaveValue("新的草稿");
     await expect(page.getByTestId("composer-dock")).toHaveAttribute("data-placement", "center");
-    await expect(page.getByTestId("reconnect-banner")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^会话异常/ })).toHaveCount(0);
     await expect(page.getByTestId("timeline-error")).toHaveCount(0);
   } finally {
     if (fixture) rmSync(fixture.root, { recursive: true, force: true });
@@ -2640,8 +2681,8 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
     await page.evaluate(() =>
       (window as unknown as { __closeAgentSockets: () => number }).__closeAgentSockets(),
     );
-    const banner = page.getByTestId("reconnect-banner");
-    await expect(banner).toBeVisible({ timeout: 10_000 });
+    const anomalyTrigger = page.getByRole("button", { name: /^会话异常/ });
+    await expect(anomalyTrigger).toBeVisible({ timeout: 10_000 });
 
     const setSafeArea = async (enabled: boolean) =>
       page.evaluate((on) => {
@@ -2692,6 +2733,18 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
           height: rect.height,
           visibleWidth: width,
           visibleHeight: height,
+          cx,
+          cy,
+          hitLabel:
+            hit instanceof HTMLElement
+              ? `${hit.tagName}.${hit.className}:${hit.getAttribute("aria-label") ?? hit.textContent?.trim().slice(0, 20) ?? ""}`
+              : String(hit),
+          stack: (width > 0 && height > 0 ? document.elementsFromPoint(cx, cy) : [])
+            .slice(0, 5)
+            .map(
+              (node) => `${node.tagName}.${(node as HTMLElement).className?.slice?.(0, 40) ?? ""}`,
+            )
+            .join(" | "),
           centerHit:
             hit !== null &&
             (hit === element || element.contains(hit) || hit.closest("button") === element),
@@ -2723,7 +2776,7 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
       expect(metrics.height, `${label} height`).toBeGreaterThanOrEqual(min);
       expect(metrics.visibleWidth, `${label} visible width`).toBeGreaterThanOrEqual(min);
       expect(metrics.visibleHeight, `${label} visible height`).toBeGreaterThanOrEqual(min);
-      expect(metrics.centerHit, `${label} center hit`).toBe(true);
+      expect(metrics.centerHit, `${label} center hit ${JSON.stringify(metrics)}`).toBe(true);
     };
 
     const scenarios: Array<[number, number, boolean]> = [
@@ -2742,7 +2795,7 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
         const zone = document.querySelector<HTMLElement>('[data-testid="pending-zone"]');
         const card = document.querySelector<HTMLElement>(".ws321-pending-card");
         const surface = document.querySelector<HTMLElement>('[data-testid="composer-surface"]');
-        const bannerBox = document.querySelector<HTMLElement>('[data-testid="reconnect-banner"]');
+        let bannerBox: HTMLElement | null = null;
         const isVisible = (element: Element) => {
           const rect = element.getBoundingClientRect();
           const style = getComputedStyle(element);
@@ -2753,6 +2806,10 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
             style.visibility !== "hidden"
           );
         };
+        bannerBox =
+          Array.from(
+            document.querySelectorAll<HTMLElement>('[data-testid="session-anomaly-trigger"]'),
+          ).find((element) => isVisible(element)) ?? null;
         const overlaps = (
           a: { left: number; right: number; top: number; bottom: number },
           b: { left: number; right: number; top: number; bottom: number },
@@ -2849,21 +2906,18 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
       expect(layout.surfaceBottom, `${width}x${height} composer visible`).toBeLessThanOrEqual(
         height - 34 + 1,
       );
-      expect(layout.bannerBottom, `${width}x${height} banner clear of pending`).toBeLessThanOrEqual(
-        layout.zoneVisibleTop + 1,
-      );
       expect(layout.bannerOverlapsNav, `${width}x${height} banner overlaps nav`).toBe(false);
       expect(layout.bannerOverlapsMenu, `${width}x${height} banner overlaps menu`).toBe(false);
-      expect(layout.bannerOverlapsPending, `${width}x${height} banner overlaps pending`).toBe(
-        false,
-      );
       expect(
         layout.bannerOverlapsComposer,
         `${width}x${height} banner overlaps composer ${JSON.stringify(layout)}`,
       ).toBe(false);
 
-      const retry = banner.getByRole("button", { name: "重试" });
-      await expectCenterHit(retry, `${width}x${height} banner retry`);
+      await expectCenterHit(
+        anomalyTrigger,
+        `${width}x${height} anomaly trigger`,
+        width < 768 ? 44 : 24,
+      );
       const sessionMenu = page.getByRole("button", { name: "会话操作" });
       await expectCenterHit(sessionMenu, `${width}x${height} session menu`, width < 768 ? 44 : 32);
       if (width < 768) {
@@ -2904,8 +2958,16 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
         await page.keyboard.press("Escape");
         await expect(menu).toHaveCount(0);
       } else {
+        await anomalyTrigger.click();
+        const dialog = page.getByRole("dialog", { name: "会话异常" });
+        await expect(dialog).toBeVisible();
+        await page.waitForTimeout(120);
+        const retry = dialog.getByRole("button", { name: "重试" });
+        await expectCenterHit(retry, `${width}x${height} anomaly retry`, width < 768 ? 44 : 32);
         await clickCenter(retry);
-        await expect(banner).toBeVisible();
+        await expect(dialog).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(dialog).toHaveCount(0);
       }
     }
 
@@ -2914,10 +2976,14 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
     await page.setViewportSize({ width: 844, height: 390 });
     await setSafeArea(true);
     blockWebSocket = false;
-    const retry = banner.getByRole("button", { name: "重试" });
-    await expectCenterHit(retry, "844x390 recovery retry");
+    await anomalyTrigger.click();
+    const recoveryDialog = page.getByRole("dialog", { name: "会话异常" });
+    await expect(recoveryDialog).toBeVisible();
+    await page.waitForTimeout(120);
+    const retry = recoveryDialog.getByRole("button", { name: "重试" });
+    await expectCenterHit(retry, "844x390 recovery retry", 32);
     await clickCenter(retry);
-    await expect(banner).toHaveCount(0, { timeout: 15_000 });
+    await expect(recoveryDialog).toHaveCount(0, { timeout: 15_000 });
     await expect(page.getByRole("button", { name: "停止执行" })).toBeVisible();
     const pnpm = question.getByRole("button", { name: /pnpm/ });
     await pnpm.scrollIntoViewIfNeeded();
@@ -3066,10 +3132,8 @@ for (const kind of ["missing", "list"] as const) {
         await expect(card).toContainText("PROVIDER_UNAVAILABLE");
       } else {
         await page.unroute("**/api/sessions?limit=100");
-        await page
-          .getByTestId("workspace-load-error")
-          .getByRole("button", { name: "重试加载" })
-          .click();
+        const snapshotAnomaly = await openSessionAnomalies(page);
+        await snapshotAnomaly.getByRole("button", { name: "重试加载" }).click();
         await expect(page.getByTestId("workspace-home")).toHaveAttribute(
           "data-workspace-status",
           "ready",
@@ -3168,8 +3232,7 @@ test("S5 failed snapshot retry stays blocked on session load failure across same
       }),
     );
     await originalItem.click();
-    const error = page.getByTestId("session-load-error");
-    await expect(error).toBeVisible();
+    const error = await openSessionAnomalies(page);
     await expect(input).toHaveValue("新输入");
     await expect(surface.getByRole("button", { name: "消息选项" })).toBeDisabled();
     await expect(surface.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
@@ -3191,6 +3254,7 @@ test("S5 failed snapshot retry stays blocked on session load failure across same
     await expect(input).toHaveValue("新输入");
 
     await page.unroute("**/api/sessions/*/events?**");
+    await openSessionAnomalies(page);
     await error.getByRole("button", { name: "重试加载" }).click();
     await expect(error).toHaveCount(0, { timeout: 20_000 });
     await expect(blockedRetry).toBeEnabled();
@@ -3281,8 +3345,7 @@ test("S5 attachment tray retry stays blocked on session load failure and uploads
     await sidebar
       .locator(`[data-project-id="${fixture.id}"] [data-session-id="${session.id}"]`)
       .click();
-    const error = page.getByTestId("session-load-error");
-    await expect(error).toBeVisible();
+    const error = await openSessionAnomalies(page);
     await expect(input).toHaveValue("新输入");
     await expect(surface.getByRole("button", { name: "消息选项" })).toBeDisabled();
     await expect(surface.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
@@ -3306,6 +3369,7 @@ test("S5 attachment tray retry stays blocked on session load failure and uploads
     await expect(surface.getByRole("button", { name: "retry.txt", exact: true })).toBeVisible();
 
     await page.unroute("**/api/sessions/*/events?**");
+    await openSessionAnomalies(page);
     await error.getByRole("button", { name: "重试加载" }).click();
     await expect(error).toHaveCount(0, { timeout: 20_000 });
     await expect(blockedRetry).toBeEnabled();

@@ -553,9 +553,8 @@ function TurnView({
 export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: string | null } = {}) {
   const items = useTimelineStore((state) => state.items);
   const loading = useTimelineStore((state) => state.loading);
-  const loadError = useTimelineStore((state) => state.loadError);
-  const load = useTimelineStore((state) => state.load);
   const isStreaming = useTimelineStore(selectIsStreaming);
+  const loadError = useTimelineStore((state) => state.loadError);
   const contextNotice = useTimelineStore((state) => state.contextNotice);
   const activeTurnId = useTimelineStore(selectActiveTurnId);
   const scrollToLatestNonce = useTimelineStore((state) => state.scrollToLatestNonce);
@@ -663,28 +662,11 @@ export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: str
               上下文已压缩{contextNotice.degraded ? "（降级：超出部分已截断）" : ""}
             </p>
           ) : null}
-          {loadError !== null ? (
-            <section
-              role="alert"
-              data-testid="session-load-error"
-              className="mx-auto my-8 flex w-full max-w-md flex-col items-center gap-3 rounded-[18px] border border-ds-divider bg-ds-content p-6 text-center"
-            >
-              <p className="text-[14px] leading-6 text-ds-ink">{loadError}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  if (sessionId) void load(sessionId);
-                }}
-                className="min-h-11 rounded-[12px] bg-ds-action px-4 text-[13px] font-medium text-ds-action-ink transition-colors hover:bg-ds-action-hover ds-focus-ring"
-              >
-                重试加载
-              </button>
-            </section>
-          ) : loading ? (
+          {loading ? (
             <div role="status" className="py-8 text-[13px] text-ds-ink-2">
               正在加载对话…
             </div>
-          ) : (
+          ) : loadError === null ? (
             groups.map((group) => (
               <TurnView
                 key={`${sessionId}:${group.id}`}
@@ -693,7 +675,7 @@ export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: str
                 retryBlockedReason={sendBlockedReason}
               />
             ))
-          )}
+          ) : null}
           <div
             ref={pendingRef}
             data-testid="pending-zone"

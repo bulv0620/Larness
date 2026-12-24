@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -46,9 +46,12 @@ describe("conversation load failure recovery", () => {
     );
     renderAppShellFixture();
     await screen.findByTestId("workspace-home");
-    const errorRegion = await screen.findByTestId("session-load-error");
+    const trigger = (await screen.findAllByRole("button", { name: /会话异常/ }))[0];
+    fireEvent.click(trigger);
+    const errorRegion = await screen.findByRole("dialog", { name: "会话异常" });
     expect(errorRegion).toHaveTextContent("服务暂时不可用，请稍后重试。");
     expect(document.body.textContent).not.toContain(MARKER);
+    expect(screen.queryByTestId("session-load-error")).toBeNull();
     expect(localStorage.getItem("larness.draft")).toBeNull();
     expect(screen.queryByText(/空闲/)).toBeNull();
     expect(document.querySelector(".ws321-conv-status")).toHaveTextContent("Larness · 加载失败");
@@ -62,8 +65,9 @@ describe("conversation load failure recovery", () => {
     expect(await screen.findByText("keep.txt")).toBeInTheDocument();
 
     fail = false;
-    fireEvent.click(screen.getByRole("button", { name: "重试加载" }));
-    await waitFor(() => expect(screen.queryByTestId("session-load-error")).toBeNull());
+    fireEvent.click(within(errorRegion).getByRole("button", { name: "重试加载" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "会话异常" })).toBeNull());
+    await waitFor(() => expect(screen.queryByText("服务暂时不可用，请稍后重试。")).toBeNull());
     expect(useTimelineStore.getState().loading).toBe(false);
     expect(useTimelineStore.getState().loadError).toBeNull();
     expect(screen.getByText("keep.txt")).toBeInTheDocument();
@@ -77,7 +81,9 @@ describe("conversation load failure recovery", () => {
   ])("shows stable copy for HTTP %s", async (status, code, expected) => {
     authorize(() => jsonResponse({ error: { code, message: MARKER } }, status));
     renderAppShellFixture();
-    const errorRegion = await screen.findByTestId("session-load-error");
+    const trigger = (await screen.findAllByRole("button", { name: /会话异常/ }))[0];
+    fireEvent.click(trigger);
+    const errorRegion = await screen.findByRole("dialog", { name: "会话异常" });
     expect(errorRegion).toHaveTextContent(expected);
     expect(document.body.textContent).not.toContain(MARKER);
   });
@@ -91,7 +97,9 @@ describe("conversation load failure recovery", () => {
         }),
     );
     renderAppShellFixture();
-    const errorRegion = await screen.findByTestId("session-load-error");
+    const trigger = (await screen.findAllByRole("button", { name: /会话异常/ }))[0];
+    fireEvent.click(trigger);
+    const errorRegion = await screen.findByRole("dialog", { name: "会话异常" });
     expect(errorRegion).toHaveTextContent("服务暂时不可用，请稍后重试。");
     expect(document.body.textContent).not.toContain(MARKER);
   });
@@ -99,7 +107,9 @@ describe("conversation load failure recovery", () => {
   it("handles a dropped network request without leaking exception text", async () => {
     authorize(() => Promise.reject(new TypeError(`Failed to fetch ${MARKER}`)));
     renderAppShellFixture();
-    const errorRegion = await screen.findByTestId("session-load-error");
+    const trigger = (await screen.findAllByRole("button", { name: /会话异常/ }))[0];
+    fireEvent.click(trigger);
+    const errorRegion = await screen.findByRole("dialog", { name: "会话异常" });
     expect(errorRegion).toHaveTextContent("无法连接到服务器，请检查网络后重试。");
     expect(document.body.textContent).not.toContain(MARKER);
   });

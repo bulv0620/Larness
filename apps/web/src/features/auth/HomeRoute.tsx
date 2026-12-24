@@ -1,7 +1,7 @@
-import { Toast } from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WorkspaceHome } from "@/features/workspace/WorkspaceHome";
+import { useConnectionNoticeStore } from "@/stores/connectionNoticeStore";
 import { AccessNotice, accessNoticeFor } from "./AccessNotice";
 import { AuthErrorState } from "./AuthFrame";
 import { AuthScreen } from "./AuthScreen";
@@ -75,9 +75,11 @@ function useBackgroundConnectionNotice(
     setVisible(current.session.failures >= 2 || current.bootstrap.failures >= 2);
   }, [active, sessionError, sessionErrorCount, bootstrapError, bootstrapErrorCount]);
 
+  const dismiss = useCallback(() => setDismissed(true), []);
+
   return {
     message: visible && !dismissed ? BACKGROUND_CONNECTION_MESSAGE : null,
-    dismiss: () => setDismissed(true),
+    dismiss,
   };
 }
 
@@ -117,6 +119,23 @@ export function HomeRoute() {
     );
   }, [queryClient]);
 
+  const setAuthNotice = useConnectionNoticeStore((state) => state.setAuthNotice);
+  const authNotice = useMemo(
+    () =>
+      backgroundNotice.message === null
+        ? null
+        : {
+            message: backgroundNotice.message,
+            retry: revalidateAuth,
+            dismiss: backgroundNotice.dismiss,
+          },
+    [backgroundNotice.message, backgroundNotice.dismiss, revalidateAuth],
+  );
+  useEffect(() => {
+    setAuthNotice(authNotice);
+    return () => setAuthNotice(null);
+  }, [authNotice, setAuthNotice]);
+
   const retryMissingAuth = useCallback(() => {
     void queryClient.refetchQueries(
       {
@@ -153,18 +172,7 @@ export function HomeRoute() {
   }
 
   if (session.data) {
-    return (
-      <>
-        <WorkspaceHome version={bootstrap.data.app?.version} />
-        <Toast
-          appearance="v321"
-          tone="error"
-          message={backgroundNotice.message}
-          retry={{ label: "重试", run: revalidateAuth }}
-          onDismiss={backgroundNotice.dismiss}
-        />
-      </>
-    );
+    return <WorkspaceHome version={bootstrap.data.app?.version} />;
   }
 
   return <AuthScreen bootstrap={bootstrap.data} />;

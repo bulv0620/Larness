@@ -200,7 +200,7 @@ describe("V3.2.1 workspace shell", () => {
     });
   });
 
-  it("shows the reconnect banner on transport loss and clears it after resubscription", async () => {
+  it("collects transport loss into the title anomaly entry and clears it after resubscription", async () => {
     authorize();
     renderAppShellFixture();
     await screen.findByTestId("workspace-home");
@@ -220,12 +220,14 @@ describe("V3.2.1 workspace shell", () => {
     act(() => {
       socket.serverClose(1006);
     });
-    expect(await screen.findByTestId("reconnect-banner")).toHaveTextContent(
-      "连接已断开，正在同步最新进度…",
-    );
+    const trigger = (await screen.findAllByRole("button", { name: /会话异常/ }))[0];
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "会话异常" });
+    expect(dialog).toHaveTextContent("连接已断开，正在同步最新进度…");
+    expect(screen.queryByTestId("reconnect-banner")).toBeNull();
     await waitFor(() => expect(useTimelineStore.getState().connection).toBe("reconnecting"));
 
-    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "重试" }));
     await waitFor(() => expect(MockWebSocket.instances.length).toBeGreaterThan(1));
     const next = MockWebSocket.instances.at(-1);
     if (!next) throw new Error("missing retry socket");
@@ -233,11 +235,14 @@ describe("V3.2.1 workspace shell", () => {
       next.serverOpen();
       next.serverMessage({ kind: "subscribed", currentSequence: 0 });
     });
-    await waitFor(() => expect(screen.queryByTestId("reconnect-banner")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "会话异常" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryAllByRole("button", { name: /会话异常/ })).toHaveLength(0),
+    );
     expect(useTimelineStore.getState().connection).toBe("connected");
   });
 
-  it("returns focus to the pending primary action after retrying a reconnect banner", async () => {
+  it("returns focus to the pending primary action after retrying the reconnect anomaly", async () => {
     authorize();
     renderAppShellFixture();
     await screen.findByTestId("workspace-home");
@@ -274,8 +279,10 @@ describe("V3.2.1 workspace shell", () => {
       socket.serverClose(1006);
     });
     await waitFor(() => expect(useTimelineStore.getState().connection).toBe("reconnecting"));
-    expect(await screen.findByTestId("reconnect-banner")).toBeVisible();
-    const retry = screen.getByRole("button", { name: "重试" });
+    const trigger = (await screen.findAllByRole("button", { name: /会话异常/ }))[0];
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "会话异常" });
+    const retry = within(dialog).getByRole("button", { name: "重试" });
     retry.focus();
     fireEvent.click(retry);
     await waitFor(() => expect(MockWebSocket.instances.length).toBeGreaterThan(1));
@@ -285,7 +292,7 @@ describe("V3.2.1 workspace shell", () => {
       next.serverOpen();
       next.serverMessage({ kind: "subscribed", currentSequence: 0 });
     });
-    await waitFor(() => expect(screen.queryByTestId("reconnect-banner")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "会话异常" })).toBeNull());
     await waitFor(() => expect(screen.getByRole("button", { name: "批准执行" })).toHaveFocus());
   });
 });

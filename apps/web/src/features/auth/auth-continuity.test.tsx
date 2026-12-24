@@ -1,5 +1,5 @@
 import { startAuthentication } from "@simplewebauthn/browser";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useFileDraftStore } from "@/features/files/drafts";
@@ -215,18 +215,21 @@ describe("P1-01/Q15 logged-in background failures and revalidation", () => {
     assertStatePreserved();
     expect(screen.queryByText(CONNECTION_MESSAGE)).not.toBeInTheDocument();
 
-    // Second consecutive failure: one deduped v321 Toast, workspace untouched.
+    // Second consecutive failure: the title anomaly entry lists the auth
+    // notice once, with no second toast or banner.
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: ["session"], exact: true });
     });
-    const alert = (await screen.findByText(CONNECTION_MESSAGE)).closest('[role="alert"]');
-    expect(alert).not.toBeNull();
+    const trigger = (await screen.findAllByRole("button", { name: /会话异常/ }))[0];
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "会话异常" });
+    expect(dialog).toHaveTextContent(CONNECTION_MESSAGE);
     expect(screen.getAllByText(CONNECTION_MESSAGE)).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "重试" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "重试" })).toBeInTheDocument();
     assertStatePreserved();
     expect(sessionCalls).toBeGreaterThanOrEqual(3);
 
-    // Background bootstrap failure also stays mounted; two failures keep one deduped Toast.
+    // Background bootstrap failure also stays mounted; two failures keep one deduped entry.
     failBootstrap = true;
     await act(async () => {
       await queryClient.refetchQueries({ queryKey: ["bootstrap"], exact: true });
