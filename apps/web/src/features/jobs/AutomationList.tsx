@@ -97,7 +97,7 @@ export function AutomationList({
                   {index > 0 && !selected && !previousSelected ? (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-[58px] right-0 top-0 h-px bg-ds-divider"
+                      className="pointer-events-none absolute left-[54px] right-0 top-0 h-px bg-ds-divider"
                     />
                   ) : null}
                   <div

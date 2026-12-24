@@ -98,10 +98,10 @@ export function ManagementSidebar({ route }: { route: AppRoute }) {
         </div>
       </div>
 
-      <nav aria-label="管理导航项" className="flex min-h-0 flex-1 flex-col gap-3">
+      <nav aria-label="管理导航项" className="flex min-h-0 flex-1 flex-col gap-4">
         {groups.map((group) => (
           <div key={group.label}>
-            <p className="mb-1.5 px-1 font-ds ds-type-group-label text-ds-ink-2">{group.label}</p>
+            <p className="mb-2 px-1 font-ds ds-type-group-label text-ds-ink-2">{group.label}</p>
             <div className="flex flex-col gap-0.5">
               {group.entries.map((entry) => {
                 const Icon = entry.icon;

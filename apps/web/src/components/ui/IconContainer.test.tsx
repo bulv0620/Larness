@@ -11,7 +11,7 @@ describe("IconContainer", () => {
     );
     const box = container.firstElementChild;
     expect(box).toHaveAttribute("aria-hidden", "true");
-    expect(box?.className).toContain("size-[30px]");
+    expect(box?.className).toContain("size-[26px]");
     expect(box?.className).toContain("[&>svg]:size-4");
     expect(box?.className).toContain("rounded-ds-icon");
     expect(box?.className).toContain("bg-[var(--ds-tone-blue-bg)]");

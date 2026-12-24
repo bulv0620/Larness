@@ -118,7 +118,7 @@ export function SettingsRoot() {
         }}
       />
 
-      <div className="flex flex-col gap-5 min-[900px]:gap-4">
+      <div className="flex flex-col gap-5 min-[900px]:gap-5">
         <section>
           <SectionHeader title="个性化" />
           <GroupedList aria-label="个性化">{row("appearance")}</GroupedList>

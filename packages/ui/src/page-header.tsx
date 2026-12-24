@@ -70,7 +70,7 @@ export function PageHeader({
               <BackAction back={back} />
             </div>
           ) : null}
-          <div className="mb-6 mt-1 flex min-h-11 items-center justify-between gap-3 min-[900px]:mb-4 min-[900px]:mt-0 min-[900px]:min-h-8">
+          <div className="mb-6 mt-1 flex min-h-11 items-center justify-between gap-3 min-[900px]:mb-5 min-[900px]:mt-0 min-[900px]:min-h-8">
             <Heading className={titlePrimaryClasses}>{title}</Heading>
             {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
           </div>

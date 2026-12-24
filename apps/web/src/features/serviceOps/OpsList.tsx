@@ -92,7 +92,7 @@ export function OpsList({
                       {index > 0 && !selected && !previousSelected ? (
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none absolute left-[58px] right-0 top-0 h-px bg-ds-divider"
+                          className="pointer-events-none absolute left-[54px] right-0 top-0 h-px bg-ds-divider"
                         />
                       ) : null}
                       <button
@@ -108,7 +108,7 @@ export function OpsList({
                         {failed ? (
                           <div
                             aria-hidden="true"
-                            className="grid size-[30px] shrink-0 place-items-center rounded-ds-icon bg-ds-danger-soft text-ds-danger [&>svg]:size-4"
+                            className="grid size-[26px] shrink-0 place-items-center rounded-ds-icon bg-ds-danger-soft text-ds-danger [&>svg]:size-4"
                           >
                             <Server />
                           </div>

@@ -52,7 +52,9 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 | 设置 / 运维 | 普通正文、信息行 | 15 | 14 | `ds-type-body`、`DetailRow` |
 | 设置 / 模型 / 运维 | 辅助文字、分组标题 | 13 | 12 | 计算字号；移动保持 13 |
 | 设置页桌面 | 单行列表整行外框 | 54 | 36 | 移动保持 54，双行 68→56 |
-| 设置页桌面 | 内容起点 y | 122 | 92 | 1440×900，同内容 |
+| 设置页桌面 | 内容起点 y | 122 | 102 | 1440×900，同内容；复核后由 92 放宽 10px |
+| 设置页桌面 | 分组间距 / 页顶内距 / 标题下边距 | 24 / 28 / 24 | 20 / 24 / 20 | 复核后放宽，避免过于拥挤 |
+| 设置页桌面 | 列表图标容器（主图标仍 16×16） | 30 | 26 | 复核后收缩容器，分隔线起点 58→54 |
 | 设置页桌面 | 首屏可容纳完整单行（900-y / 行高） | 14 | 22 | 按整行外框计算，增加 57% |
 | 运维详情桌面 | 信息行 / 常规按钮 | 54 / 38 | 36 / 32 | 列表两行 68→57 |
 | 模型与凭据桌面 | 连接列表两行行高 | 68 | 56 | `ListRow` / 管理列表两行桌面 56 |
@@ -74,6 +76,7 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 
 - **语义 token**：`design-tokens.css` 更新桌面一级 22/28、二级 18/24、列表 14/20、正文 14/20、输入 14/20、辅助/分组/工具栏 12/18、`--ds-space-page-desktop` 24；`global.css` 以 `max-width: 899px` 覆盖恢复移动端 16/15/13/13.5 层级，桌面 body 14。
 - **共享组件**：`Button` / `IconButton`（桌面 32、移动 44）、`ListRow`（桌面 36/56，移动 54/68）、`DetailRow`、`PageHeader`（22/18 与 16 图标）、`SectionHeader`、`SelectorOption`（popover 36/14/12，sheet 保持 52/15.5）、`FormSelect`、`Input` / `Textarea`、`Switch`、`Checkbox`、`Radio`、`DropdownMenu`、`ConfirmDialog`、`CompactNavigation`、`Field`、`ErrorState`、`StatusIndicator`、`Toast`、`Tabs`、`IconContainer`。
+- **复核调整（2026-12-24，人工反馈设置页偏挤）**：列表/侧栏图标容器 30→26（主图标仍 16，分隔线起点 58→54）；设置页桌面分组间距 16→20、页顶内距 20→24、标题下边距 16→20、侧栏分组间距 12→16；36px 单行列表与 32px 按钮标准不放宽。同步刷新 `.artifacts/visual/161/after/` 与 `comparisons/` 截图及实测值。
 - **局部覆盖排查**：管理页 `MANAGEMENT_*`、侧栏、设置/自动化/运维列表与详情行、工作区侧栏/顶栏/Composer/时间线、资源顶栏/文件树/Git/服务/预览统一使用共享尺度；移动端显式覆盖保留原字号、行高与触控。
 - **重复说明清理**：移除 `ModelControl`“切换仅对下一轮生效，当前轮次保持原配置。”、`PolicyControl` 移动弹层“策略仅对下一轮生效；完全自主会跳过逐次工具审批。”、`WebSearchPage`“会话内的开关只影响当前会话，并在下一轮生效。”、`AppearancePage` 桌面页脚主题说明（移动 BottomSheet 说明保留）；保留模型/策略确认弹窗中的完全自主风险说明、审批与操作错误反馈、字段错误、`sr-only` 文案与无障碍名称。
 - **例外与未变项**：聊天正文 15px；代码、Diff、日志、终端等宽字体与字号独立保留；品牌标识与空态插图不受 16px 图标限制；未新增 REST / WS / DB / 配置 / 依赖。
@@ -83,4 +86,5 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 - 新增/更新断言：共享组件单测与 `apps/web/src/app/designTokens.test.ts`（桌面/移动 token 与移动覆盖）；浏览器断言 `e2e/compact-scale.spec.ts`（设置/外观一级标题、侧栏与列表行、图标、工作区/资源顶栏、文件/Git 树行、Composer/按钮、无整体缩放、模型/策略面板无“下一轮生效”且保留风险说明、移动输入 16 与 44 触控）；同步更新受标尺变化影响的既有断言（`e2e/new-chat`、`e2e/selectors`、`e2e-auth/{jobs,ops-alignment,phase3-corrective,phase4-resources,settings-alignment,terminals}`）。
 - 已执行命令：`pnpm check` 通过（Web 155 文件 / 1096 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 229 文件 / 1384 通过 + 15 跳过；biome / typecheck 通过）；`pnpm build` 通过；`pnpm test:e2e`（Mock，Chromium，workers=1）37/37 通过。全量运行中曾出现 `FileTreePanel.test.tsx` worker SIGABRT / 堆上限（单测独立复跑 24/24 通过），随后整仓复跑通过；Mock 末次复跑曾出现 `conversation-theme.spec.ts` 320px 宽度断言瞬时失败，隔离复跑与随后完整 `pnpm test:e2e` 37/37 通过。
 - Auth E2E：首轮完整运行 79/87，8 项失败为标尺/说明/窄桌面触控断言与 2 处实现回退（历史行高 49>48、终端外壳 padding 10≠12）；已修复并定向复跑通过（git、phase3 P1/S3/S5、settings-alignment、terminal-alignment）；最终完整 Auth 套件 87/87 通过（14.8m，phase3-corrective S5 首轮失败项在定向复跑中通过）；末次小幅按钮高度收尾后，settings-alignment / memory / jobs / ops-alignment / service-ops 定向复跑 16/16 通过。
-- **未验证 / 待人工**：移动端仅做浏览器模拟（未上真机触控/软键盘），Prod E2E 与全阶段双端复测留在 WP-10；代表性前后对比截图待人工负责人复核。
+- **复核调整后验证**：设置页/图标复核调整后再次执行 `pnpm check`（Web 155 文件 / 1096 项；Agent 80 通过 + 1 跳过；Server 1384 通过 + 15 跳过）、`pnpm build`、Mock E2E 37/37、定向 Auth（settings-alignment / memory / jobs / ops-alignment / service-ops）16/16 通过。
+- **未验证 / 待人工**：移动端仅做浏览器模拟（未上真机触控/软键盘），Prod E2E 与全阶段双端复测留在 WP-10；复核后的代表性对比截图（设置页、运维、对话文件、Git、手机）待人工负责人检查。

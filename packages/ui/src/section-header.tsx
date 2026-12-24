@@ -19,7 +19,7 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        "mb-2 flex items-end justify-between gap-3 pl-1 font-ds text-ds-ink-2 min-[900px]:mb-1.5",
+        "mb-2 flex items-end justify-between gap-3 pl-1 font-ds text-ds-ink-2",
         className,
       )}
     >
