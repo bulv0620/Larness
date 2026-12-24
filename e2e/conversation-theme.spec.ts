@@ -7,8 +7,10 @@ test("keeps the autonomous confirmation readable on hover and keyboard focus", a
   await page.goto("/");
   for (const theme of ["浅色", "深色"] as const) {
     await setThemeThroughSettings(page, theme);
-    await page.getByRole("button", { name: "审批策略：标准审批" }).click();
-    await page.getByRole("menuitemradio", { name: /完全自主/ }).click();
+    await page.getByRole("button", { name: "消息选项" }).click();
+    const options = page.getByRole("dialog", { name: "消息选项" });
+    await options.getByRole("button", { name: "审批策略：标准审批" }).click();
+    await options.getByRole("menuitemradio", { name: /完全自主/ }).click();
 
     const dialog = page.getByRole("dialog", { name: "启用完全自主？" });
     const confirm = dialog.getByRole("button", { name: "确认启用" });

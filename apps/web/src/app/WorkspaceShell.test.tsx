@@ -62,7 +62,7 @@ describe("V3.2.1 workspace shell", () => {
     expect(dock).toHaveAttribute("data-placement", "center");
     expect(screen.queryByTestId("welcome-backdrop")).toBeNull();
     expect(screen.getByTestId("composer-surface")).toHaveAttribute("data-layout", "centered");
-    expect(screen.getAllByRole("button", { name: "目标项目：fixture-project" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "目标项目：fixture-project" })).toHaveLength(1);
     // Centered new chats collapse the resource workspace by default like the
     // V3.2.1 home; the toggle re-expands it visibly for this draft.
     const resource = screen.getByLabelText("项目资源");
@@ -85,28 +85,34 @@ describe("V3.2.1 workspace shell", () => {
     expect(useResourceWorkspaceStore.getState().centeredWorkspaceOpen).toBe(false);
   });
 
-  it("orders centered composer tools as attachment, project, model, policy, send", async () => {
+  it("keeps the centered composer toolbar to plus, model and send with the project above the box", async () => {
     authorize();
     useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "" });
     useNavigationStore.getState().startDraft("prj_fixture");
     renderAppShellFixture();
     await screen.findByTestId("workspace-home");
-    const toolbar = screen.getByTestId("composer-surface").querySelector(".ws321-composer-tools");
+    await screen.findByRole("button", { name: "目标项目：fixture-project" });
+    const surface = screen.getByTestId("composer-surface");
+    const toolbar = surface.querySelector(".ws321-composer-tools");
     if (!(toolbar instanceof HTMLElement)) throw new Error("composer toolbar missing");
     const labels = Array.from(toolbar.querySelectorAll("button")).map(
       (button) => button.getAttribute("aria-label") ?? "",
     );
     const indexOf = (prefix: string) => labels.findIndex((label) => label.startsWith(prefix));
-    const attachment = indexOf("添加附件");
-    const project = indexOf("目标项目：");
+    const plus = indexOf("消息选项");
     const model = indexOf("模型与思考：");
-    const policy = indexOf("审批策略：");
     const send = indexOf("发送消息");
-    expect(attachment).toBeGreaterThanOrEqual(0);
-    expect(project).toBeGreaterThan(attachment);
-    expect(model).toBeGreaterThan(project);
-    expect(policy).toBeGreaterThan(model);
-    expect(send).toBeGreaterThan(policy);
+    expect(plus).toBe(0);
+    expect(model).toBeGreaterThan(plus);
+    expect(send).toBeGreaterThan(model);
+    expect(indexOf("审批策略：")).toBe(-1);
+    expect(indexOf("联网搜索")).toBe(-1);
+    expect(indexOf("目标项目：")).toBe(-1);
+    const dock = screen.getByTestId("composer-dock");
+    const project = screen.getByRole("button", { name: "目标项目：fixture-project" });
+    expect(dock.contains(project)).toBe(true);
+    expect(surface.contains(project)).toBe(false);
+    expect(project.parentElement?.closest(".ws321-newchat-head")).not.toBeNull();
   });
 
   it("collapses via Cmd+B into the 64px rail while keeping the workspace mounted", async () => {

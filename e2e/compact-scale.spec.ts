@@ -122,20 +122,23 @@ test.describe("WP-1 desktop compact scale", () => {
     await expect(modelDialog.getByText(/下一轮生效/)).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: /^审批策略：/ }).click();
-    const policyMenu = page.getByRole("menu").filter({ hasText: "审批策略" });
+    await page.getByRole("button", { name: "消息选项" }).click();
+    const options = page.getByRole("dialog", { name: "消息选项" });
+    await expect(options).toBeVisible();
+    await expect(options.getByText(/下一轮生效/)).toHaveCount(0);
+    await options.getByRole("button", { name: "审批策略：标准审批" }).click();
+    const policyMenu = options.getByRole("menu", { name: "审批策略" });
     await expect(policyMenu).toBeVisible();
     await expect(policyMenu.getByText(/下一轮生效/)).toHaveCount(0);
-    await page.keyboard.press("Escape");
-
-    await page.getByRole("button", { name: /^审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /完全自主/ }).click();
+    await policyMenu.getByRole("menuitemradio", { name: /完全自主/ }).click();
     const confirm = page.getByRole("dialog", { name: "启用完全自主？" });
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText("可自行修改或删除文件、执行命令、进行 Git 推送");
     await expect(confirm).toContainText("可访问项目外文件和网络");
     await expect(confirm).toContainText("完全自主");
     await expect(confirm.getByRole("button", { name: "取消" })).toHaveCSS("height", "32px");
+    await confirm.getByRole("button", { name: "取消" }).click();
+    await page.keyboard.press("Escape");
   });
 });
 
@@ -151,8 +154,14 @@ test.describe("WP-1 mobile touch and readable input", () => {
     const input = page.getByRole("textbox", { name: "对话输入" });
     await expect(input).toBeVisible();
     await expect(input).toHaveCSS("font-size", "16px");
-    const policy = page.getByRole("button", { name: /^审批策略：/ });
-    expect((await boxOf(policy)).height).toBeGreaterThanOrEqual(44);
+    const plus = page.getByRole("button", { name: "消息选项" });
+    expect((await boxOf(plus)).height).toBeGreaterThanOrEqual(44);
+    await plus.click();
+    const options = page.getByRole("dialog", { name: "消息选项" });
+    await expect(options.getByRole("button", { name: "上传文件" })).toBeVisible();
+    const upload = await boxOf(options.getByRole("button", { name: "上传文件" }));
+    expect(upload.height).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
     const send = page.getByRole("button", { name: "发送消息" });
     const sendBox = await boxOf(send);
     expect(sendBox.width).toBeGreaterThanOrEqual(44);

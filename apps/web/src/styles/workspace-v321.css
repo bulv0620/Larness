@@ -1037,12 +1037,12 @@
 }
 
 .ws321-timeline-scroll {
-  padding: calc(64px + var(--ds-safe-top)) var(--ds-safe-right) 20px var(--ds-safe-left);
+  padding: calc(64px + var(--ds-safe-top)) var(--ds-safe-right) 8px var(--ds-safe-left);
 }
 
 @media (min-width: 768px) {
   .ws321-timeline-scroll {
-    padding: 0 var(--ds-safe-right) 14px var(--ds-safe-left);
+    padding: 0 var(--ds-safe-right) 6px var(--ds-safe-left);
     scrollbar-gutter: stable;
   }
 }
@@ -1507,40 +1507,6 @@
   }
 }
 
-.ws321-comp-icon-btn {
-  width: 44px;
-  padding: 0;
-}
-
-@media (min-width: 768px) {
-  .ws321-comp-icon-btn {
-    width: 32px;
-  }
-}
-
-.ws321-comp-icon-btn.is-active {
-  background: var(--ds-accent-soft);
-  color: var(--ds-accent);
-}
-
-.ws321-comp-policy {
-  flex: none;
-  padding: 0 8px;
-  color: var(--ds-text-secondary);
-}
-
-@media (max-width: 389px) {
-  .ws321-comp-policy .ws321-policy-label {
-    display: none;
-  }
-
-  .ws321-comp-policy {
-    width: 44px;
-    padding: 0;
-    justify-content: center;
-  }
-}
-
 @media (max-width: 359px) {
   .ws321-comp-model {
     padding: 0 4px 0 3px;
@@ -1549,22 +1515,6 @@
   .ws321-comp-model > svg {
     display: none;
   }
-}
-
-.ws321-comp-policy svg {
-  width: 16px;
-  height: 16px;
-}
-
-.ws321-comp-policy.is-autonomous,
-.ws321-comp-policy.is-autonomous:hover:not(:disabled) {
-  background: var(--ds-warning-soft);
-  color: var(--ds-warning);
-  font-weight: 600;
-}
-
-.ws321-policy-label {
-  display: inline;
 }
 
 .ws321-comp-spacer {
@@ -1780,12 +1730,8 @@
   flex: 0 1 auto;
   min-height: 0;
   max-height: min(78%, 600px, calc(100% - 54px - 24px));
-  padding: 4px calc(14px + var(--ds-safe-right)) calc(10px + var(--ds-safe-bottom))
+  padding: 0 calc(14px + var(--ds-safe-right)) calc(10px + var(--ds-safe-bottom))
     calc(14px + var(--ds-safe-left));
-  background: color-mix(in srgb, var(--ds-bg-content) 86%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.1);
-  backdrop-filter: blur(18px) saturate(1.1);
-  box-shadow: 0 -1px 0 var(--ds-divider);
 }
 
 @media (max-width: 767px) {
@@ -1796,14 +1742,8 @@
 
 @media (min-width: 768px) {
   .ws321-dock.is-bottom {
-    padding: 6px calc(12px + var(--ds-safe-right)) 10px calc(12px + var(--ds-safe-left));
+    padding: 0 calc(12px + var(--ds-safe-right)) 10px calc(12px + var(--ds-safe-left));
   }
-}
-
-/* The compact usage row borrows the dock's bottom inset instead of adding a
-   second full row under the composer. */
-.ws321-dock.is-bottom:has(.ws321-usage-row) {
-  padding-bottom: var(--ds-safe-bottom);
 }
 
 .ws321-dock-inner {
@@ -1936,7 +1876,7 @@
   text-overflow: ellipsis;
 }
 
-/* Responsive project selector: chip on mobile new chat, toolbar control on desktop. */
+/* The new-chat project selector sits above the composer on both platforms. */
 .ws321-project-chip.ws321-newchat-project {
   display: inline-flex;
 }
@@ -1955,83 +1895,10 @@
   }
 }
 
-.ws321-comp-btn.ws321-comp-project {
-  display: none;
-}
-
 @media (min-width: 768px) {
-  .ws321-project-chip.ws321-newchat-project {
-    display: none;
-  }
-
-  .ws321-comp-btn.ws321-comp-project {
-    display: inline-flex;
-    flex: 0 1 auto;
-    min-width: 72px;
-    max-width: 100%;
-    justify-content: flex-start;
-    overflow: hidden;
-  }
-
-  .ws321-comp-btn.ws321-comp-project .ws321-project-chip-label {
-    flex: 0 1 auto;
-  }
-
-  .ws321-composer.is-centered .ws321-comp-plus {
-    margin-left: -6px;
-  }
-
-  .ws321-composer.is-centered .ws321-comp-project {
-    gap: 4px;
-    margin-left: 4px;
-    padding: 0 8px 0 6px;
-  }
-}
-
-/*
- * The toolbar follows the Composer's own width rather than the viewport:
- * when a project control is present and the Composer is narrow (for example a
- * 768px workspace with a 360px sidebar, or a 1280px workspace with both side
- * panels open), the project selector takes its own row so the model, search,
- * policy and send/stop controls keep their hit areas and stay reachable.
- */
-@container (max-width: 380px) {
-  .ws321-composer-tools.has-project {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 0;
-    row-gap: 2px;
-  }
-
-  .ws321-composer-tools.has-project > .ws321-comp-btn.ws321-comp-project {
-    flex: 0 0 100%;
-    width: 100%;
-    min-width: 0;
-    height: 32px;
-    margin-right: 0;
-    padding: 0 8px;
-  }
-
-  .ws321-composer-tools.has-project > .ws321-comp-btn.ws321-comp-project .ws321-project-chip-label {
-    flex: 1 1 auto;
-    max-width: 100%;
-  }
-
-  .ws321-composer-tools.has-project > .ws321-comp-btn,
-  .ws321-composer-tools.has-project > .ws321-comp-action,
-  .ws321-composer-tools.has-project > .ws321-comp-plus {
-    height: 32px;
-  }
-
-  .ws321-composer-tools.has-project > .ws321-comp-action {
-    width: 32px;
-    height: 32px;
-  }
-
-  .ws321-composer-tools.has-project > .ws321-comp-model-wrap {
-    flex: 0 1 auto;
-    max-width: 180px;
-    height: 32px;
+  .ws321-project-chip {
+    min-height: 32px;
+    padding: 0 10px 0 9px;
   }
 }
 
@@ -2041,13 +1908,13 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 10px 20px 18px;
+  padding: 10px 20px 12px;
 }
 
 @media (min-width: 768px) {
   .ws321-thread {
     gap: 18px;
-    padding: 12px 20px 22px;
+    padding: 12px 20px 14px;
   }
 }
 
@@ -3252,18 +3119,13 @@
     min-height: 44px;
   }
 
-  .ws321-comp-plus,
-  .ws321-comp-icon-btn {
+  .ws321-comp-plus {
     width: 44px;
   }
 
   .ws321-comp-action {
     width: 44px;
     height: 44px;
-  }
-
-  .ws321-comp-policy {
-    min-width: 44px;
   }
 
   .ws321-result-card,
@@ -3337,7 +3199,7 @@
 @media (max-height: 520px) {
   .ws321-dock.is-bottom {
     max-height: min(78%, 600px, calc(100% - 54px - 8px));
-    padding-top: 2px;
+    padding-top: 0;
     padding-bottom: calc(4px + var(--ds-safe-bottom));
   }
 

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { registerPasskey } from "./support";
+import { chooseApprovalPolicy, expectApprovalPolicy, registerPasskey } from "./support";
 
 test.setTimeout(120_000);
 
@@ -98,9 +98,8 @@ test("phase 3 real workspace: sidebar, centered new chat, question, approval, st
     await expect(dock).toHaveAttribute("data-placement", "bottom");
     await expect(page.locator(".ws321-conv-status")).toContainText("Larness · 已完成");
 
-    await page.getByRole("button", { name: /审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
-    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeEnabled();
+    await chooseApprovalPolicy(page, /严格审批/);
+    await expectApprovalPolicy(page, "严格审批");
     await input.fill("approve");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const approval = page.getByRole("region", { name: "待处理审批" });

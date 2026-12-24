@@ -1,7 +1,7 @@
 import { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_BYTES, attachmentRejection } from "@larness/shared";
-import { ConfirmDialog, cn, ErrorMessage, IconButton, Textarea, Toast } from "@larness/ui";
+import { ConfirmDialog, cn, ErrorMessage, Textarea, Toast } from "@larness/ui";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
-import { ArrowUp, Clock, Globe, Plus, Square } from "lucide-react";
+import { ArrowUp, Clock, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, operationError, stableErrorText } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
@@ -14,7 +14,6 @@ import {
   useModelCatalog,
   useProjectDefaultApprovalPolicy,
   useSessionDetail,
-  useSessionUsage,
   useSnapshot,
   useWebSearchSettings,
 } from "@/lib/queries";
@@ -43,10 +42,9 @@ import {
   type PreviewTarget,
 } from "./AttachmentPreview";
 import { AttachmentTray, type DraftAttachmentItem } from "./AttachmentTray";
+import { ComposerOptions } from "./ComposerOptions";
 import { ModelControl } from "./ModelControl";
-import { PolicyControl, STANDARD_APPROVAL_POLICY } from "./PolicyControl";
-import { ProjectControl } from "./ProjectControl";
-import { SessionUsageLine } from "./SessionUsageLine";
+import { approvalPolicyById, STANDARD_APPROVAL_POLICY } from "./PolicyControl";
 
 const EMPTY_TRAY: DraftAttachmentItem[] = [];
 
@@ -124,11 +122,10 @@ export function Composer({
   const stop = useTimelineStore((state) => state.stop);
   const focusNonce = useNavigationStore((state) => state.focusComposerNonce);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const optionsTriggerRef = useRef<HTMLButtonElement>(null);
+  const wasConfirmingAutonomous = useRef(false);
   const stopHadFocus = useRef(false);
   const wasStreaming = useRef(isStreaming);
-  const policyTriggerRef = useRef<HTMLButtonElement>(null);
-  const refocusPolicyAfterConfirm = useRef(false);
-  const wasConfirmingAutonomous = useRef(false);
 
   const sessionId = useNavigationStore((state) => state.sessionId);
   const sessionLoadFailed = useTimelineStore(
@@ -281,9 +278,8 @@ export function Composer({
         item.attachment?.method !== "ocr" &&
         item.attachment?.method !== "vision",
     );
-  const attachmentUnavailableMessage = USE_MOCKS
-    ? null
-    : targetBlockedReason !== null
+  const attachmentUnavailableMessage =
+    targetBlockedReason !== null
       ? targetBlockedReason
       : isStreaming
         ? "正在执行中，暂时不能添加附件。"
@@ -475,21 +471,32 @@ export function Composer({
     }));
     if (present) void uploadItem(bucketKey, sessionId, key, item.file);
   };
-  const modelUsage = useTimelineStore((state) => state.modelUsage);
-  const usage = model ? modelUsage[model.id] : undefined;
-  const sessionUsage = useSessionUsage(hasSession && !isDraftSession ? sessionId : null);
-  // A brand-new session (draft, or created but without a completed turn) has
-  // nothing to report yet, so the row is not rendered at all rather than
-  // showing an empty ring or a fake 0%. It appears with the first recorded
-  // usage: a live `model.usage` step or a session that already has turns.
-  const showUsageLine =
-    hasSession && !isDraftSession && (usage !== undefined || (sessionUsage?.turns ?? 0) > 0);
-  const contextWindow = usage?.contextWindow ?? model?.contextWindow ?? null;
-  const lastStep =
-    usage?.outputTokens !== undefined && usage.durationMs !== undefined
-      ? { outputTokens: usage.outputTokens, durationMs: usage.durationMs }
-      : null;
   const pendingApproval = useTimelineStore((state) => pendingApprovals(state.items).length > 0);
+  const currentPolicy = approvalPolicyById(policy);
+  const settingsBlockedReason = sessionLoadFailed
+    ? "会话加载失败，请稍后重试。"
+    : targetBlockedReason !== null
+      ? targetBlockedReason
+      : !hasSession
+        ? "当前没有可用会话。"
+        : !sessionReady
+          ? "会话尚未就绪，请稍候。"
+          : !(USE_MOCKS || (workspaceReady && projectScopeConfirmed))
+            ? "工作区尚未就绪，请稍候。"
+            : savingSettings
+              ? "正在保存设置，请稍候。"
+              : isStreaming && !activeTurnId
+                ? "本轮正在启动，请稍后调整。"
+                : null;
+  const optionsDisabled = !hasSession || sessionLoadFailed || targetBlockedReason !== null;
+  const webSearchSwitchDisabled =
+    !hasSession || settingsDisabled || !webSearchConfigured || sessionLoadFailed;
+  const webSearchBlockedReason = !webSearchConfigured
+    ? "未配置，请先在设置中添加搜索 Key"
+    : webSearchSwitchDisabled
+      ? (settingsBlockedReason ?? "当前不可调整")
+      : null;
+  const policyDisabled = settingsDisabled || sessionLoadFailed;
 
   useEffect(
     () =>
@@ -553,11 +560,9 @@ export function Composer({
     }
     if (!wasConfirmingAutonomous.current) return;
     wasConfirmingAutonomous.current = false;
-    if (!refocusPolicyAfterConfirm.current) return;
-    refocusPolicyAfterConfirm.current = false;
     const frame = requestAnimationFrame(() => {
-      if (policyTriggerRef.current?.isConnected) {
-        policyTriggerRef.current.focus({ preventScroll: true });
+      if (optionsTriggerRef.current?.isConnected) {
+        optionsTriggerRef.current.focus({ preventScroll: true });
       }
     });
     return () => cancelAnimationFrame(frame);
@@ -782,272 +787,235 @@ export function Composer({
               : targetBlockedReason;
 
   return (
-    <>
-      <div
-        data-testid="composer-surface"
-        data-layout={centered ? "centered" : "dock"}
-        className={cn("ws321-composer", centered && "is-centered")}
-      >
-        {switchNotice?.sessionId === sessionId ? (
-          <p role="status" className="ws321-composer-switch-notice absolute bottom-full">
-            {switchNotice.message}
-          </p>
-        ) : null}
-        {workspaceBlockedMessage ? (
-          <p
-            role="status"
-            data-testid="composer-workspace-status"
-            className="ws321-composer-warning"
-          >
-            {workspaceBlockedMessage}
-          </p>
-        ) : null}
-        <ErrorMessage
-          message={saveError?.sessionId === sessionId ? saveError.message : null}
-          onDismiss={() => setSaveError(null)}
-        />
-        {showFailedSubmission && failedSubmission !== undefined ? (
-          <div role="status" className="ws321-composer-failed">
-            <span>
-              上一条消息发送失败，未发送内容已保留。
-              {retryFailedBlockedReason === null ? "" : ` ${retryFailedBlockedReason}`}
-            </span>
-            {!currentHasDraft ? (
-              <button type="button" onClick={recoverFailed} className="ws321-inline-action">
-                恢复上一条
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={retryFailed}
-              disabled={retryFailedBlockedReason !== null}
-              title={retryFailedBlockedReason ?? undefined}
-              className="ws321-inline-action"
-            >
-              重试上一条
+    <div
+      data-testid="composer-surface"
+      data-layout={centered ? "centered" : "dock"}
+      className={cn("ws321-composer", centered && "is-centered")}
+    >
+      {switchNotice?.sessionId === sessionId ? (
+        <p role="status" className="ws321-composer-switch-notice absolute bottom-full">
+          {switchNotice.message}
+        </p>
+      ) : null}
+      {workspaceBlockedMessage ? (
+        <p role="status" data-testid="composer-workspace-status" className="ws321-composer-warning">
+          {workspaceBlockedMessage}
+        </p>
+      ) : null}
+      <ErrorMessage
+        message={saveError?.sessionId === sessionId ? saveError.message : null}
+        onDismiss={() => setSaveError(null)}
+      />
+      {showFailedSubmission && failedSubmission !== undefined ? (
+        <div role="status" className="ws321-composer-failed">
+          <span>
+            上一条消息发送失败，未发送内容已保留。
+            {retryFailedBlockedReason === null ? "" : ` ${retryFailedBlockedReason}`}
+          </span>
+          {!currentHasDraft ? (
+            <button type="button" onClick={recoverFailed} className="ws321-inline-action">
+              恢复上一条
             </button>
-            <button type="button" onClick={dismissFailed} className="ws321-inline-muted">
-              忽略
-            </button>
-          </div>
-        ) : null}
-        {trayItems.length > 0 ? (
-          <div className="ws321-composer-atts">
-            <AttachmentTray
-              items={trayItems}
-              disabled={trayRetryDisabledReason !== null}
-              retryDisabledReason={trayRetryDisabledReason}
-              onRemove={removeItem}
-              onRetry={retryItem}
-              onPreview={(item) => {
-                if (item.status !== "ready") return;
-                const origin =
-                  document.activeElement instanceof HTMLElement ? document.activeElement : null;
-                if (item.attachment) {
-                  previewOriginRef.current = origin;
-                  setPreview({
-                    id: item.attachment.id,
-                    filename: item.attachment.filename,
-                    kind: item.attachment.kind,
-                    mime: item.attachment.mime,
-                  });
-                  return;
-                }
-                if (localAttachmentPreviewKind(item.file) !== null) {
-                  previewOriginRef.current = origin;
-                  setPreview({
-                    filename: item.file.name,
-                    kind: item.file.type.startsWith("image/") ? "image" : "document",
-                    mime: item.file.type,
-                    localFile: item.file,
-                  });
-                }
-              }}
-            />
-          </div>
-        ) : null}
-        {attachmentError || attachmentBlocked ? (
-          <p role="status" className="ws321-composer-warning">
-            {attachmentError || "当前模型连接未声明图片输入。请切换模型、启用 OCR 或移除图片。"}
-          </p>
-        ) : null}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept={ATTACHMENT_ACCEPT}
-          multiple
-          className="hidden"
-          onChange={(event) => {
-            addFiles([...(event.target.files ?? [])]);
-            event.target.value = "";
-          }}
-        />
-        <Toast
-          message={toast?.message ?? null}
-          tone={toast?.tone}
-          onDismiss={() => setToast(null)}
-        />
-        {preview ? (
-          <AttachmentPreview
-            sessionId={sessionId}
-            target={preview}
-            restoreFocusTo={previewOriginRef.current}
-            onClose={() => {
-              setPreview(null);
-              previewOriginRef.current = null;
-            }}
-          />
-        ) : null}
-        <Textarea
-          variant="bare"
-          appearance="v321"
-          ref={textareaRef}
-          value={draft}
-          rows={1}
-          placeholder={placeholder}
-          onPaste={(event) => {
-            const files = [...event.clipboardData.files];
-            if (!USE_MOCKS && files.length > 0) {
-              event.preventDefault();
-              addFiles(files);
-            }
-          }}
-          aria-label="对话输入"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !mobileComposer) {
-              if (event.nativeEvent.isComposing) return;
-              event.preventDefault();
-              if (!isStreaming) submit();
-            }
-          }}
-          className="ws321-composer-input"
-        />
-        {isStreaming && draft.trim() ? (
-          <p className="ws321-composer-hint">
-            <Clock size={13} aria-hidden="true" />
-            <span>补充要求已保留，本轮结束后可发送</span>
-          </p>
-        ) : null}
-        <div className={cn("ws321-composer-tools", centered && !mobileComposer && "has-project")}>
-          <IconButton
-            label="添加附件"
-            title={attachmentUnavailableMessage ?? "添加 PDF、Office、文本或图片（最大 20 MiB）"}
-            disabled={attachmentUnavailableMessage !== null}
-            onClick={() => fileInputRef.current?.click()}
-            className="ws321-comp-btn ws321-comp-plus"
+          ) : null}
+          <button
+            type="button"
+            onClick={retryFailed}
+            disabled={retryFailedBlockedReason !== null}
+            title={retryFailedBlockedReason ?? undefined}
+            className="ws321-inline-action"
           >
-            <Plus size={16} aria-hidden="true" />
-          </IconButton>
-          {centered ? <ProjectControl className="ws321-comp-project" /> : null}
-
-          <ModelControl
-            key={sessionId}
-            groups={visibleGroups}
-            model={model}
-            credentialProfileId={credentialProfileId}
-            thinking={thinking}
-            catalogError={catalogError}
-            disabled={settingsDisabled || sessionLoadFailed}
-            onSelectModel={selectModel}
-            onSelectThinking={(nextThinking) => {
-              if (model && credentialProfileId) {
-                void select({ model: model.id, credentialProfileId, thinking: nextThinking });
+            重试上一条
+          </button>
+          <button type="button" onClick={dismissFailed} className="ws321-inline-muted">
+            忽略
+          </button>
+        </div>
+      ) : null}
+      {trayItems.length > 0 ? (
+        <div className="ws321-composer-atts">
+          <AttachmentTray
+            items={trayItems}
+            disabled={trayRetryDisabledReason !== null}
+            retryDisabledReason={trayRetryDisabledReason}
+            onRemove={removeItem}
+            onRetry={retryItem}
+            onPreview={(item) => {
+              if (item.status !== "ready") return;
+              const origin =
+                document.activeElement instanceof HTMLElement ? document.activeElement : null;
+              if (item.attachment) {
+                previewOriginRef.current = origin;
+                setPreview({
+                  id: item.attachment.id,
+                  filename: item.attachment.filename,
+                  kind: item.attachment.kind,
+                  mime: item.attachment.mime,
+                });
+                return;
+              }
+              if (localAttachmentPreviewKind(item.file) !== null) {
+                previewOriginRef.current = origin;
+                setPreview({
+                  filename: item.file.name,
+                  kind: item.file.type.startsWith("image/") ? "image" : "document",
+                  mime: item.file.type,
+                  localFile: item.file,
+                });
               }
             }}
           />
-
-          <button
-            type="button"
-            aria-label={
-              !webSearchConfigured
-                ? "联网搜索：未配置"
-                : webSearchActive
-                  ? "联网搜索：已开启"
-                  : "联网搜索：已关闭"
-            }
-            aria-pressed={webSearchActive}
-            title={
-              webSearchConfigured
-                ? webSearchEnabled
-                  ? "关闭联网搜索"
-                  : "开启联网搜索"
-                : "请先在左侧「联网搜索」添加搜索 Key"
-            }
-            disabled={!hasSession || settingsDisabled || !webSearchConfigured || sessionLoadFailed}
-            onClick={() => void toggleWebSearch()}
-            className={cn("ws321-comp-btn ws321-comp-icon-btn", webSearchActive && "is-active")}
-          >
-            <Globe size={16} aria-hidden="true" />
-          </button>
-
-          <span className="ws321-comp-spacer" />
-
-          <PolicyControl
-            key={`policy-${sessionId}`}
-            policy={policy}
-            disabled={settingsDisabled || sessionLoadFailed}
-            triggerRef={policyTriggerRef}
-            onSelectPolicy={(value) => {
-              if (value === "autonomous") setAutonomousSession(sessionId);
-              else void selectPolicy(value);
-            }}
-          />
-
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={() => {
-                stopHadFocus.current = true;
-                stop();
-              }}
-              aria-label="停止执行"
-              title="停止执行"
-              className="ws321-comp-action is-stop"
-            >
-              <Square size={12} fill="currentColor" aria-hidden="true" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={submit}
-              disabled={!hasContent || sendBlocked}
-              aria-label="发送消息"
-              title={targetBlockedReason ?? "发送消息"}
-              className={cn("ws321-comp-action is-send", hasContent && !sendBlocked && "is-ready")}
-            >
-              <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
-            </button>
-          )}
         </div>
-        <ConfirmDialog
-          open={confirmAutonomous}
-          title="启用完全自主？"
-          description="Agent 将不再逐次请求工具审批，可自行修改或删除文件、执行命令、进行 Git 推送等操作。程序以本机账户权限运行，可访问项目外文件和网络。请仅在信任当前任务时启用。此设置从下一轮起在当前会话持续生效，随时可以切回标准审批。"
-          confirmLabel="确认启用"
-          danger
-          onCancel={() => {
-            refocusPolicyAfterConfirm.current = true;
-            setAutonomousSession(null);
-          }}
-          onConfirm={() => {
-            refocusPolicyAfterConfirm.current = true;
-            if (confirmAutonomous) void selectPolicy("autonomous");
-            setAutonomousSession(null);
-          }}
-        />
-      </div>
-      {showUsageLine ? (
-        <SessionUsageLine
-          usage={isDraftSession || USE_MOCKS ? undefined : sessionUsage}
-          streaming={isStreaming}
-          lastStep={lastStep}
-          contextUsage={{
-            used: usage?.inputTokens ?? null,
-            limit: contextWindow,
+      ) : null}
+      {attachmentError || attachmentBlocked ? (
+        <p role="status" className="ws321-composer-warning">
+          {attachmentError || "当前模型连接未声明图片输入。请切换模型、启用 OCR 或移除图片。"}
+        </p>
+      ) : null}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={ATTACHMENT_ACCEPT}
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          addFiles([...(event.target.files ?? [])]);
+          event.target.value = "";
+        }}
+      />
+      <Toast message={toast?.message ?? null} tone={toast?.tone} onDismiss={() => setToast(null)} />
+      {preview ? (
+        <AttachmentPreview
+          sessionId={sessionId}
+          target={preview}
+          restoreFocusTo={previewOriginRef.current}
+          onClose={() => {
+            setPreview(null);
+            previewOriginRef.current = null;
           }}
         />
       ) : null}
-    </>
+      <Textarea
+        variant="bare"
+        appearance="v321"
+        ref={textareaRef}
+        value={draft}
+        rows={1}
+        placeholder={placeholder}
+        onPaste={(event) => {
+          const files = [...event.clipboardData.files];
+          if (!USE_MOCKS && files.length > 0) {
+            event.preventDefault();
+            addFiles(files);
+          }
+        }}
+        aria-label="对话输入"
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey && !mobileComposer) {
+            if (event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            if (!isStreaming) submit();
+          }
+        }}
+        className="ws321-composer-input"
+      />
+      {isStreaming && draft.trim() ? (
+        <p className="ws321-composer-hint">
+          <Clock size={13} aria-hidden="true" />
+          <span>补充要求已保留，本轮结束后可发送</span>
+        </p>
+      ) : null}
+      <div className="ws321-composer-tools">
+        <ComposerOptions
+          triggerRef={optionsTriggerRef}
+          disabled={optionsDisabled}
+          disabledReason={optionsDisabled ? settingsBlockedReason : null}
+          upload={{
+            disabled: attachmentUnavailableMessage !== null,
+            description: attachmentUnavailableMessage ?? "PDF、Office、文本或图片（最大 20 MiB）",
+          }}
+          onUpload={() => fileInputRef.current?.click()}
+          webSearch={{
+            checked: webSearchActive,
+            disabled: webSearchSwitchDisabled,
+            description: webSearchBlockedReason ?? (webSearchActive ? "已开启" : "已关闭"),
+            onToggle: () => void toggleWebSearch(),
+          }}
+          policy={{
+            value: policy,
+            disabled: policyDisabled,
+            description: policyDisabled
+              ? (settingsBlockedReason ?? "当前不可调整")
+              : `${currentPolicy.label} · ${currentPolicy.detail}`,
+            onSelect: (value) => {
+              if (value === "autonomous") setAutonomousSession(sessionId);
+              else void selectPolicy(value);
+            },
+          }}
+        />
+
+        <ModelControl
+          key={sessionId}
+          groups={visibleGroups}
+          model={model}
+          credentialProfileId={credentialProfileId}
+          thinking={thinking}
+          catalogError={catalogError}
+          disabled={settingsDisabled || sessionLoadFailed}
+          onSelectModel={selectModel}
+          onSelectThinking={(nextThinking) => {
+            if (model && credentialProfileId) {
+              void select({ model: model.id, credentialProfileId, thinking: nextThinking });
+            }
+          }}
+        />
+
+        <span className="ws321-comp-spacer" />
+
+        {isStreaming ? (
+          <button
+            type="button"
+            onClick={() => {
+              stopHadFocus.current = true;
+              stop();
+            }}
+            aria-label="停止执行"
+            title="停止执行"
+            className="ws321-comp-action is-stop"
+          >
+            <Square size={12} fill="currentColor" aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={submit}
+            disabled={!hasContent || sendBlocked}
+            aria-label="发送消息"
+            title={targetBlockedReason ?? "发送消息"}
+            className={cn("ws321-comp-action is-send", hasContent && !sendBlocked && "is-ready")}
+          >
+            <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <ConfirmDialog
+        open={confirmAutonomous}
+        title="启用完全自主？"
+        description="Agent 将不再逐次请求工具审批，可自行修改或删除文件、执行命令、进行 Git 推送等操作。程序以本机账户权限运行，可访问项目外文件和网络。请仅在信任当前任务时启用。此设置从下一轮起在当前会话持续生效，随时可以切回标准审批。"
+        confirmLabel="确认启用"
+        danger
+        onCancel={() => setAutonomousSession(null)}
+        onConfirm={() => {
+          if (confirmAutonomous) void selectPolicy("autonomous");
+          setAutonomousSession(null);
+        }}
+      />
+      <span data-testid="composer-policy-summary" className="sr-only">
+        审批策略：{currentPolicy.label}
+      </span>
+      <span data-testid="composer-web-search-summary" className="sr-only">
+        联网搜索：{!webSearchConfigured ? "未配置" : webSearchActive ? "已开启" : "已关闭"}
+      </span>
+    </div>
   );
 }

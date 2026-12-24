@@ -11,6 +11,7 @@ import { useAttachmentDropStore } from "@/stores/attachmentDropStore";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { turnState, useTimelineStore } from "@/stores/timelineStore";
+import { choosePolicy } from "@/test/composerOptions";
 import { Composer } from "./Composer";
 
 const originalSend = useTimelineStore.getState().send;
@@ -237,28 +238,27 @@ it("keeps an unsent draft approval policy with its draft and isolates another dr
   const user = userEvent.setup();
   const view = renderComposer();
 
-  await user.click(screen.getByRole("button", { name: "审批策略：标准审批" }));
-  await user.click(screen.getByRole("menuitemradio", { name: /严格审批/ }));
-  expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+  await choosePolicy(user, "严格审批");
+  expect(screen.getByText("审批策略：严格审批")).toBeVisible();
   expect(updateSession).not.toHaveBeenCalled();
   view.unmount();
 
   renderComposer();
-  expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+  expect(screen.getByText("审批策略：严格审批")).toBeVisible();
   expect(updateSession).not.toHaveBeenCalled();
 
   act(() => {
     useNavigationStore.getState().startDraft("prj_b");
     useTimelineStore.setState({ sessionId: useNavigationStore.getState().sessionId });
   });
-  expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+  expect(screen.getByText("审批策略：标准审批")).toBeVisible();
 
   act(() => {
     useNavigationStore.getState().startDraft("prj_a");
     useTimelineStore.setState({ sessionId: useNavigationStore.getState().sessionId });
   });
   expect(useNavigationStore.getState().sessionId).toBe(draftA);
-  expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+  expect(screen.getByText("审批策略：严格审批")).toBeVisible();
 });
 
 it("ignores a late upload after switching sessions and never resurrects a removed item", async () => {

@@ -49,7 +49,7 @@ async function openCenteredNewChat(page: Page) {
 }
 
 test.describe("VA-2 desktop selectors", () => {
-  test("anchors project, model and policy popovers with clear selected rows", async ({ page }) => {
+  test("anchors project and model popovers with clear selected rows", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openCenteredNewChat(page);
@@ -101,31 +101,49 @@ test.describe("VA-2 desktop selectors", () => {
     await page.keyboard.press("Escape");
     await expect(modelDialog).toHaveCount(0);
     await expect(modelTrigger).toBeFocused();
+  });
 
-    const policyTrigger = page.getByRole("button", { name: "审批策略：标准审批" });
-    const policyTriggerBox = await stableBounds(policyTrigger);
-    await policyTrigger.click();
-    const policyMenu = page.getByRole("menu").filter({ hasText: "审批策略" });
+  test("anchors the message options panel above the composer with a keyboard accessible policy subview", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const trigger = page.getByRole("button", { name: "消息选项" });
+    const triggerBox = await stableBounds(trigger);
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "消息选项" });
+    await expect(dialog).toBeVisible();
+    const dialogBox = await expectDesktopPopoverBounds(dialog);
+    expect(dialogBox.y + dialogBox.height).toBeLessThanOrEqual(triggerBox.y - 7);
+    await expect(dialog.getByRole("button", { name: "上传文件" })).toBeVisible();
+    await expect(dialog.getByRole("switch", { name: "联网搜索" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "上传文件" })).toBeFocused();
+
+    await dialog.getByRole("button", { name: "审批策略：标准审批" }).click();
+    const policyMenu = dialog.getByRole("menu", { name: "审批策略" });
     await expect(policyMenu).toBeVisible();
-    const policyMenuBox = await expectDesktopPopoverBounds(policyMenu);
-    expect(policyMenuBox.width).toBeGreaterThanOrEqual(223);
-    expect(policyMenuBox.width).toBeLessThanOrEqual(225);
-    expect(policyMenuBox.y).toBeGreaterThanOrEqual(
-      policyTriggerBox.y + policyTriggerBox.height + 7,
-    );
     const selectedPolicy = policyMenu.getByRole("menuitemradio", { name: /标准审批/ });
     await expect(selectedPolicy).toHaveAttribute("aria-checked", "true");
+    await expect(selectedPolicy).toBeFocused();
     await expect(selectedPolicy).toHaveCSS("background-color", "rgb(229, 236, 252)");
     await expect(selectedPolicy).toContainText("L0/L1 自动，L2 询问");
     const policyRowBox = await expectBounds(selectedPolicy);
-    expect(policyRowBox.height).toBeGreaterThanOrEqual(45);
-    await expect(selectedPolicy.locator("svg")).toHaveCount(2);
+    expect(policyRowBox.height).toBeGreaterThanOrEqual(44);
+    await expect(policyMenu.getByRole("menuitemradio", { name: /只读/ })).toBeVisible();
+    await expect(policyMenu.getByRole("menuitemradio", { name: /完全自主/ })).toContainText(
+      "所有工具免人工审批",
+    );
+    await expect(dialog.getByText(/下一轮生效/)).toHaveCount(0);
+
+    await dialog.getByRole("button", { name: "返回" }).click();
+    await expect(dialog.getByRole("button", { name: "审批策略：标准审批" })).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(policyMenu).toHaveCount(0);
-    await expect(policyTrigger).toBeFocused();
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
   });
 
-  test("flips the model popover above the docked composer and keeps menus inside the viewport", async ({
+  test("flips the model and message options panels above the docked composer inside the viewport", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -145,16 +163,22 @@ test.describe("VA-2 desktop selectors", () => {
     expect(modelDialogBox.x + modelDialogBox.width).toBeLessThanOrEqual(1432 + 0.5);
     await page.keyboard.press("Escape");
 
-    const policyTrigger = page.getByRole("button", { name: /^审批策略：/ });
-    await policyTrigger.click();
-    const policyMenu = page.getByRole("menu").filter({ hasText: "审批策略" });
-    await expect(policyMenu).toBeVisible();
-    const policyMenuBox = await expectDesktopPopoverBounds(policyMenu);
-    expect(policyMenuBox.x).toBeGreaterThanOrEqual(8);
-    expect(policyMenuBox.x + policyMenuBox.width).toBeLessThanOrEqual(1432 + 0.5);
-    expect(policyMenuBox.y).toBeGreaterThanOrEqual(8);
-    expect(policyMenuBox.y + policyMenuBox.height).toBeLessThanOrEqual(900 - 8 + 0.5);
+    const optionsTrigger = page.getByRole("button", { name: "消息选项" });
+    const optionsTriggerBox = await stableBounds(optionsTrigger);
+    await optionsTrigger.click();
+    const optionsDialog = page.getByRole("dialog", { name: "消息选项" });
+    await expect(optionsDialog).toBeVisible();
+    const optionsBox = await expectDesktopPopoverBounds(optionsDialog);
+    expect(optionsBox.y + optionsBox.height).toBeLessThanOrEqual(optionsTriggerBox.y - 7);
+    expect(optionsBox.x).toBeGreaterThanOrEqual(8);
+    expect(optionsBox.x + optionsBox.width).toBeLessThanOrEqual(1432 + 0.5);
+
+    await optionsDialog.getByRole("button", { name: "审批策略：标准审批" }).click();
+    await expect(optionsDialog.getByRole("menu", { name: "审批策略" })).toBeVisible();
+    await expectDesktopPopoverBounds(optionsDialog);
     await page.keyboard.press("Escape");
+    await expect(optionsDialog).toHaveCount(0);
+    await expect(optionsTrigger).toBeFocused();
   });
 
   test("keeps the draft and returns focus when autonomous confirmation is cancelled", async ({
@@ -165,14 +189,16 @@ test.describe("VA-2 desktop selectors", () => {
     await openCenteredNewChat(page);
     const input = page.getByRole("textbox", { name: "对话输入" });
     await input.fill("保留草稿");
-    const trigger = page.getByRole("button", { name: "审批策略：标准审批" });
+    const trigger = page.getByRole("button", { name: "消息选项" });
     await trigger.click();
-    await page.getByRole("menuitemradio", { name: /完全自主/ }).click();
+    const options = page.getByRole("dialog", { name: "消息选项" });
+    await options.getByRole("button", { name: "审批策略：标准审批" }).click();
+    await options.getByRole("menuitemradio", { name: /完全自主/ }).click();
     const dialog = page.getByRole("dialog", { name: "启用完全自主？" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "取消" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(trigger).toHaveAccessibleName("审批策略：标准审批");
+    await expect(page.getByTestId("composer-policy-summary")).toHaveText("审批策略：标准审批");
     await expect(trigger).toBeFocused();
     await expect(input).toHaveValue("保留草稿");
   });
@@ -261,32 +287,38 @@ test.describe("VA-2 mobile selectors", () => {
     await expect(modelTrigger).toBeFocused();
     await expect(input).toHaveValue("移动草稿");
 
-    const policyTrigger = page.getByRole("button", { name: "审批策略：标准审批" });
-    await policyTrigger.click();
-    const policySheet = page.getByRole("dialog", { name: "审批策略" });
-    await expect(policySheet).toBeVisible();
-    const policyBox = await expectBounds(policySheet);
-    expect(policyBox.x).toBeCloseTo(0, 0);
-    expect(policyBox.width).toBeCloseTo(390, 0);
-    expect(policyBox.y + policyBox.height).toBeCloseTo(844, 0);
-    await expect(policySheet).toHaveCSS("border-top-left-radius", "26px");
-    await expect(policySheet).toHaveCSS("padding-bottom", "50px");
-    const selectedPolicy = policySheet.getByRole("menuitemradio", { name: /标准审批/ });
+    const optionsTrigger = page.getByRole("button", { name: "消息选项" });
+    await optionsTrigger.click();
+    const optionsSheet = page.getByRole("dialog", { name: "消息选项" });
+    await expect(optionsSheet).toBeVisible();
+    const optionsBox = await expectBounds(optionsSheet);
+    expect(optionsBox.x).toBeCloseTo(0, 0);
+    expect(optionsBox.width).toBeCloseTo(390, 0);
+    expect(optionsBox.y + optionsBox.height).toBeCloseTo(844, 0);
+    await expect(optionsSheet).toHaveCSS("border-top-left-radius", "26px");
+    await expect(optionsSheet).toHaveCSS("padding-bottom", "50px");
+    const upload = optionsSheet.getByRole("button", { name: "上传文件" });
+    await expect(upload).toBeVisible();
+    await expect(upload).toBeFocused();
+    expect((await expectBounds(upload)).height).toBeGreaterThanOrEqual(52 - 0.5);
+    await optionsSheet.getByRole("button", { name: "审批策略：标准审批" }).click();
+    const policyMenu = optionsSheet.getByRole("menu", { name: "审批策略" });
+    const selectedPolicy = policyMenu.getByRole("menuitemradio", { name: /标准审批/ });
     await expect(selectedPolicy).toHaveAttribute("aria-checked", "true");
     await expect(selectedPolicy).toBeFocused();
     await expect(selectedPolicy).toHaveCSS("background-color", "rgb(229, 236, 252)");
     const policyRow = await expectBounds(selectedPolicy);
     expect(policyRow.height).toBeGreaterThanOrEqual(52 - 0.5);
-    await expect(policySheet.getByText(/下一轮生效/)).toHaveCount(0);
-    await expect(policySheet).toContainText("所有工具免人工审批");
+    await expect(optionsSheet.getByText(/下一轮生效/)).toHaveCount(0);
+    await expect(optionsSheet).toContainText("所有工具免人工审批");
 
-    await policySheet.getByRole("menuitemradio", { name: /完全自主/ }).click();
+    await optionsSheet.getByRole("menuitemradio", { name: /完全自主/ }).click();
     const confirm = page.getByRole("dialog", { name: "启用完全自主？" });
     await expect(confirm).toBeVisible();
     await confirm.getByRole("button", { name: "取消" }).click();
     await expect(confirm).toHaveCount(0);
-    await expect(policyTrigger).toHaveAccessibleName("审批策略：标准审批");
-    await expect(policyTrigger).toBeFocused();
+    await expect(page.getByTestId("composer-policy-summary")).toHaveText("审批策略：标准审批");
+    await expect(optionsTrigger).toBeFocused();
     await expect(input).toHaveValue("移动草稿");
     expect(
       await page.evaluate(

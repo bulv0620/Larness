@@ -2,7 +2,13 @@ import { mkdtempSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSy
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
-import { hideResourceWorkspace, registerPasskey, showResourceWorkspace } from "./support";
+import {
+  chooseApprovalPolicy,
+  expectApprovalPolicy,
+  hideResourceWorkspace,
+  registerPasskey,
+  showResourceWorkspace,
+} from "./support";
 
 test.setTimeout(120_000);
 
@@ -284,12 +290,12 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await sessionRename.getByRole("button", { name: "保存" }).click();
     await expect(sidebar.getByText("Renamed chat").first()).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("button", { name: /审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
-    const strictPolicy = page.getByRole("button", { name: "审批策略：严格审批" });
-    await expect(strictPolicy).toBeEnabled();
+    await chooseApprovalPolicy(page, /严格审批/);
+    await expectApprovalPolicy(page, "严格审批");
     await page.reload();
-    await expect(strictPolicy).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("composer-policy-summary")).toHaveText("审批策略：严格审批", {
+      timeout: 15_000,
+    });
 
     await composer.fill("approve");
     await page.getByRole("button", { name: "发送消息" }).click();
@@ -315,10 +321,27 @@ test("M1 runs a real turn, approves a patch, restores after refresh, switches mo
     await expect(page.getByTestId("workspace-home")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("补丁已应用。")).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole("button", { name: "批准执行" })).toHaveCount(0);
-    await expect(page.getByRole("progressbar", { name: "上下文用量" })).toHaveAttribute(
-      "aria-valuetext",
-      /本轮请求输入：12,000 \/ 1,048,576/,
-    );
+    // The usage row is gone from the composer, but the recorded statistics
+    // remain queryable for the future stats dashboard.
+    await expect(page.getByRole("progressbar", { name: "上下文用量" })).toHaveCount(0);
+    await expect(page.getByRole("status", { name: "会话用量" })).toHaveCount(0);
+    const recordedUsage = await page.evaluate(async () => {
+      const sessions = (await (await fetch("/api/sessions")).json()) as {
+        sessions: Array<{ id: string; title: string }>;
+      };
+      const session = sessions.sessions.find((item) => item.title === "Renamed chat");
+      if (!session) throw new Error("missing renamed session");
+      const response = await fetch(`/api/sessions/${session.id}/usage`);
+      if (!response.ok) throw new Error(`usage failed: ${response.status}`);
+      return (await response.json()) as {
+        turns: number;
+        inputTokens: number;
+        totalTokens: number;
+      };
+    });
+    expect(recordedUsage.turns).toBeGreaterThan(0);
+    expect(recordedUsage.inputTokens).toBeGreaterThanOrEqual(12_000);
+    expect(recordedUsage.totalTokens).toBeGreaterThan(0);
 
     await page.getByRole("button", { name: /模型与思考：/ }).click();
     const picker = page.getByRole("dialog", { name: "模型与思考" });

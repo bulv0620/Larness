@@ -9,8 +9,8 @@
 | 01 | 限速刷新，应用出现前有品牌加载动画，失败时能退出加载状态 | WP-2 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 02 | 生产构建打开新标签并刷新旧标签，均显示当前品牌图标 | WP-2 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 03 | 逐页检查空态，图标与短句作为整体水平垂直居中，无副文，有新增操作时仅下置一个按钮 | WP-3 已实施并记录（见下），待人工复核与 WP-10 复测 |
-| 04 | 双端新聊天项目置顶，工具行左侧仅加号与模型，加号可上传、开关联网搜索及选择策略 | 待验 |
-| 05 | 长会话输入区无顶部横线、底部统计或空槽，核对用量仍被记录 | 待验 |
+| 04 | 双端新聊天项目置顶，工具行左侧仅加号与模型，加号可上传、开关联网搜索及选择策略 | WP-4 已实施并记录（见下），待人工复核与 WP-10 复测 |
+| 05 | 长会话输入区无顶部横线、底部统计或空槽，核对用量仍被记录 | WP-4 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 06 | 桌面打开多个文件，标签在右侧编辑区顶部，可切换与关闭 | 待验 |
 | 07 | 文件树上方只显示工具栏，选中文件不再增加路径行 | 待验 |
 | 08 | 长分支和窄分栏下 Git 头部不挤压，分支、同步与更多操作可达 | 待验 |
@@ -106,3 +106,14 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 - **真实浏览器检查**：使用 `pnpm build` 后真实 `e2e-server` 生产构建（Chromium 1.65.0），通过隔离 API 空列表响应在 1440×900 与 390×844 浅/深主题检查 35 个状态（自动化、运维、找不到服务、模型、联网搜索、记忆、文件树/编辑器、预览、服务、终端；另含运维列表 503 失败态）。共 43 个可见 `[data-empty-state]` 实例：内容中心偏差全部 0px、无 `.ds-type-caption` 副文、每处最多 1 个操作按钮、无横向溢出、无页面错误；失败态显示“服务加载失败，请重试。”与重试且 `role=alert`，与空态区分。截图与明细在 `.artifacts/visual/161/wp3/`、`.artifacts/reports/161/wp3-check.json`（本地不提交）。
 - **自动化验证**：新增/更新 `EmptyState` 单测与 Models/Ops/Automation/WebSearch/Memory/Git/Diff/ServiceWindow/Resource/ProjectSidebar/ModelControl 等测试，覆盖空态结构、无副文、403 权限文案、Git 失败带重试、移动工作区空态去说明。已执行 `pnpm check` 通过（首次全量出现既有 `FileTreePanel.test.tsx` worker SIGABRT 既有环境抖动，隔离复跑 24/24 通过后整仓复跑通过：Web 156 文件 / 1101 项、Agent 80 通过 + 1 跳过、Server 1384 通过 + 15 跳过，biome/typecheck 通过）；`pnpm build` 通过；定向真实 Auth E2E：`jobs/ops-alignment/memory/web-search/default-workspace/settings-navigation` 18/18、`service-ops` 3/3、`phase4-resources` 6/6（首轮 2 项因本机已有开发服务占用默认预览端口 3211 返回 503，改用隔离端口 3221 复跑全部通过）。
 - **未验证 / 待人工**：移动端仅 Chromium 设备模拟，未上真机触控/软键盘；未运行完整 Mock/Prod E2E 与全阶段视觉矩阵（留 WP-10）；部分内联菜单/弹窗空提示仅由组件测试覆盖；人工观感与最终复核待 WP-10。
+
+
+## WP-4 新聊天项目、加号菜单与会话输入区（2026-12-24）
+
+- **范围与布局**：沿用 WP-1 全局尺寸与 WP-3 空态。新聊天项目选择统一放在输入框上方（桌面 chip 高 32、手机 chip 高 44；移动沿用原 chip 的上下边距以保持既有几何），输入框工具行左侧只保留加号与模型，发送/停止始终在右侧；桌面新聊天标题与输入框的纵向位置随项目 chip 上移 22px（标题 329→307、输入框 383→406）。原桌面工具行中的 `ProjectControl`、联网搜索 globe、审批策略 trigger 与对应容器查询规则已移除。
+- **加号选项面板**：新增 `ComposerOptions.tsx`（沿用 `ModelControl` 的桌面固定定位 popover 与手机关联 `BottomSheet`）：桌面锚定弹出并翻转在加号上方、键盘 Esc/Tab/方向键可达；手机底部弹层占满宽度、行高 ≥ 44。面板包含“上传文件”（点击前不触发 filechooser）、“联网搜索”开关（`role=switch`、`aria-checked`、选中底色与开关轨道，未配置时禁用并说明原因）与“审批策略”二级列表（菜单 `aria-label=审批策略`、`menuitemradio` + `aria-checked` + 高亮/对勾选中态，返回按钮回到选项并把焦点还给策略行）。选策略或关闭后焦点回加号；完全自主仍弹出原风险确认，取消/确认后由 Composer 把焦点还给加号，草稿与风险文案均保留。运行中加号仍可打开：上传文件按原逻辑禁用并说明“正在执行中，暂时不能添加附件。”，审批策略/联网搜索按原会话设置状态禁用或可改（会话详情加载完成后的运行中轮次可切换）。
+- **输入区清理**：Composer 不再渲染 `SessionUsageLine`，并跳过 `useSessionUsage` 查询；`SessionUsageLine` 组件、`useSessionUsage`、store/服务端统计与事件记录原样保留供后续统计看板。dock 去掉 1px 阴影分割线、86% 背景与 18px 背景模糊，顶部内距 6→0；时间线底部留白 22→14、滚动容器底部 14→6（手机 18→12 / 20→8）。新增 `composer-policy-summary` 与 `composer-web-search-summary` 的 `sr-only` 摘要供无障碍与断言使用。无 REST/WS/DB/配置/依赖变更。
+- **文档与测试**：更新 `Composer/SessionModel/SendLifecycle/DraftRecovery/Composer.continuity/AttachmentAvailability/WorkspaceShell/WorkspaceSnapshotUi` 测试到新入口；新增 `apps/web/src/test/composerOptions.ts` 辅助；新增 mock e2e `e2e/composer-options.spec.ts`（加号不触发 filechooser、上传项才触发、无分割带与统计）并更新 `new-chat/selectors/compact-scale/conversation-theme/web-search/demo`；新增真实 Auth `e2e-auth/composer-options.spec.ts`（真实运行中等待回答的轮次可切审批策略，当前 question 继续完成，重载后仍为严格审批），更新 `m1/policy-continuity/conversation-workspace/phase4-resources/phase3-corrective`；`m1` 用 `/api/sessions/:id/usage` 断言统计仍被记录且旧进度条/用量行已移除。
+- **真实浏览器检查**：`VITE_USE_MOCKS=1` Vite dev server（Chromium 1.65.0），1440×900 与 390×844 共 10 张截图，`.artifacts/visual/161/wp4/` + `.artifacts/reports/161/wp4-visual.json` 的 12/12 断言通过：工具栏恰好为 消息选项/模型/发送；dock 透明、无阴影、无 backdrop-filter；桌面选项面板在加号上方且完全位于视口内；Esc 焦点回加号；注入 52 条消息的长会话滚到底后末条完整位于 dock 上沿之上，统计行数量 0；运行中加号可用、上传文件禁用且原因正确；手机面板宽 390 且三行均 ≥44px、项目 chip 在输入框上方。已人工实看桌面分栏、全宽、选项面板/策略子视图、长会话首尾、手机会话/选项/新聊天截图。
+- **自动化验证**：`pnpm check` 通过（Web 156 文件 / 1103 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 229 文件 / 1384 通过 + 15 跳过；biome/typecheck 通过）；`pnpm build` 通过；`pnpm exec playwright test --workers=1`（Mock）40/40；Auth 定向 44/44：`composer-options` 1/1、`m1` 5/5、`policy-continuity` 1/1、`conversation-workspace` 1/1、`phase4-resources` 6/6、`conversation` 1/1、`phase3-corrective` 29/29（首轮 28/29：P1-01 仍断言项目控件位于工具行内，改为在 `composer-dock` 内检查后定向重跑通过。Auth 因本机 3210 已被 `pnpm dev` 占用，使用 3260/3261 端口）。Mock 首轮首次因旧 `new-chat` 绝对坐标与旧 `demo` 停靠层样式断言失败，按新规格更新后全量复跑通过。
+- **未验证 / 待人工**：未运行完整 Auth/Prod E2E 与全阶段双端矩阵（留 WP-10）；手机为 Chromium 模拟，未上真机软键盘；桌面全宽沿用现有入口截图（其收敛属 WP-6）；人工观感复核待 WP-10。

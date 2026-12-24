@@ -223,7 +223,7 @@ it("disables attachment entry points and reports why when workspace fails withou
   renderComposer();
   await screen.findByText("existing.txt");
 
-  const button = screen.getByRole("button", { name: "添加附件" });
+  const button = screen.getByRole("button", { name: "消息选项" });
   expect(button).toBeDisabled();
   expect(button).toHaveAttribute("title", expect.stringContaining("工作区加载失败"));
 
@@ -273,7 +273,7 @@ it("blocks loading, unknown ownership and failed session loads before uploading,
   for (const apply of buttons) {
     act(apply);
     rerender();
-    expect(screen.getByRole("button", { name: "添加附件" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "消息选项" })).toBeDisabled();
     addFile(new File(["blocked"], "blocked.txt", { type: "text/plain" }));
     expect(await screen.findByRole("alert")).toBeVisible();
     expect(vi.mocked(uploadAttachment)).not.toHaveBeenCalled();
@@ -284,10 +284,10 @@ it("blocks loading, unknown ownership and failed session loads before uploading,
     useTimelineStore.setState({ loadError: null });
   });
   rerender();
-  await waitFor(() => expect(screen.getByRole("button", { name: "添加附件" })).toBeEnabled());
-  expect(screen.getByRole("button", { name: "添加附件" })).toHaveAttribute(
+  await waitFor(() => expect(screen.getByRole("button", { name: "消息选项" })).toBeEnabled());
+  expect(screen.getByRole("button", { name: "消息选项" })).toHaveAttribute(
     "title",
-    expect.stringContaining("添加 PDF"),
+    expect.stringContaining("上传文件"),
   );
   addFile(new File(["recovered"], "recovered.txt", { type: "text/plain" }));
   await waitFor(() => expect(vi.mocked(uploadAttachment)).toHaveBeenCalledTimes(1));

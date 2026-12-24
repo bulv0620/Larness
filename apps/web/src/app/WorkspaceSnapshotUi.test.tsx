@@ -202,14 +202,13 @@ it("blocks creation/send while sessions fail, shows Chinese retry and sends once
   expect(screen.queryByTestId("composer-workspace-status")).toBeNull();
 
   const user = userEvent.setup();
-  const policy = await screen.findByRole("button", { name: "审批策略：标准审批" });
-  await waitFor(() => expect(policy).toBeEnabled());
-  await user.click(policy);
-  const menu = await screen.findByRole("menu");
+  await screen.findByText("审批策略：标准审批");
+  await user.click(screen.getByRole("button", { name: "消息选项" }));
+  const options = screen.getByRole("dialog", { name: "消息选项" });
+  await user.click(within(options).getByRole("button", { name: /^审批策略/ }));
+  const menu = within(options).getByRole("menu", { name: "审批策略" });
   await user.click(within(menu).getByRole("menuitemradio", { name: /严格审批/ }));
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible(),
-  );
+  await waitFor(() => expect(screen.getByText("审批策略：严格审批")).toBeVisible());
 
   await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
   await user.click(screen.getByRole("button", { name: "发送消息" }));

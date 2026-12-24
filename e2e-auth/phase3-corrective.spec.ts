@@ -2,7 +2,12 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { registerPasskey, selectResourceTab } from "./support";
+import {
+  chooseApprovalPolicy,
+  expectApprovalPolicy,
+  registerPasskey,
+  selectResourceTab,
+} from "./support";
 
 test.setTimeout(180_000);
 test.beforeEach(({ page }) => {
@@ -203,13 +208,12 @@ function expectComposerControlsReachable(
   minAction = 32,
 ) {
   expect(observed.horizontalOverflow).toBe(false);
-  expect(observed.controls.length).toBeGreaterThanOrEqual(6);
+  expect(observed.controls.length).toBe(3);
   const labels = observed.controls.map((control) => control.label).join(" | ");
-  expect(labels).toContain("添加附件");
+  expect(labels).toContain("消息选项");
   expect(labels).toMatch(/模型与思考/);
-  expect(labels).toMatch(/联网搜索/);
-  expect(labels).toMatch(/审批策略/);
   expect(labels).toMatch(/发送消息|停止执行/);
+  expect(labels).not.toMatch(/审批策略|联网搜索/);
   for (const control of observed.controls) {
     expect(control.left, `${control.label} left`).toBeGreaterThanOrEqual(observed.surface.left - 1);
     expect(control.right, `${control.label} right`).toBeLessThanOrEqual(observed.surface.right + 1);
@@ -325,11 +329,17 @@ test("P1-01 long project/model stay reachable across sidebar widths and real sen
       await newDraftInProject(page, LONG_PROJECT);
       const observed = await composerState(page);
       expectComposerControlsReachable(observed);
-      const projectControl = observed.controls.find((control) =>
-        control.label.startsWith("目标项目："),
-      );
+      const projectControl = await page
+        .getByTestId("composer-dock")
+        .getByRole("button", { name: /^目标项目：/ })
+        .first()
+        .boundingBox();
       expect(projectControl, `${scenario.name} project control`).toBeTruthy();
       expect(projectControl?.height ?? 0).toBeGreaterThanOrEqual(31.5);
+      expect(projectControl?.x ?? 0).toBeGreaterThanOrEqual(0);
+      expect((projectControl?.x ?? 0) + (projectControl?.width ?? 0)).toBeLessThanOrEqual(
+        scenario.width + 0.5,
+      );
     }
 
     // Final narrow scenario: attachment + text + real mouse send.
@@ -902,11 +912,21 @@ test("P2-03 touch targets and all safe-area insets apply to real controls", asyn
     // New chat controls.
     await checkControl(page.getByRole("button", { name: "打开导航" }), "open nav");
     await checkControl(page.getByRole("button", { name: /^目标项目：/ }), "project chip");
-    await checkControl(page.getByRole("button", { name: "添加附件" }), "attach");
+    await checkControl(page.getByRole("button", { name: "消息选项" }), "message options");
     await checkControl(page.getByRole("button", { name: /模型与思考：/ }), "model");
-    await checkControl(page.getByRole("button", { name: /联网搜索：/ }), "web search");
-    await checkControl(page.getByRole("button", { name: /审批策略：/ }), "policy");
     await checkControl(page.getByRole("button", { name: "发送消息", exact: true }), "send");
+    await page.getByRole("button", { name: "消息选项" }).tap();
+    const optionsSheet = page.getByRole("dialog", { name: "消息选项" });
+    for (const label of ["上传文件", "审批策略：标准审批"]) {
+      const option = optionsSheet.getByRole("button", { name: label });
+      const box = await option.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    const searchSwitch = optionsSheet.getByRole("switch", { name: "联网搜索" });
+    const searchBox = await searchSwitch.boundingBox();
+    expect(searchBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+    await expect(optionsSheet).toHaveCount(0);
     const composerBox = await page.getByTestId("composer-surface").boundingBox();
     expect(composerBox?.x ?? 0).toBeGreaterThanOrEqual(24);
     expect((composerBox?.x ?? 0) + (composerBox?.width ?? 0)).toBeLessThanOrEqual(390 - 24 + 0.5);
@@ -943,8 +963,7 @@ test("P2-03 touch targets and all safe-area insets apply to real controls", asyn
     await expect(reopened).toHaveCount(0);
 
     // Completed conversation: result chip, process row, copy and pending controls.
-    await page.getByRole("button", { name: /审批策略：/ }).tap();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).tap();
+    await chooseApprovalPolicy(page, /严格审批/);
     await page.getByLabel("对话输入").fill("approve");
     await page.getByRole("button", { name: "发送消息", exact: true }).tap();
     const approval = page.getByRole("region", { name: "待处理审批" });
@@ -984,9 +1003,8 @@ test("P2-04C rejecting an approval leaves the file untouched, replies honestly a
     await page.reload();
     await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
     await newDraftInProject(page, "拒绝审批工作区");
-    await page.getByRole("button", { name: /审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
-    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeEnabled();
+    await chooseApprovalPolicy(page, /严格审批/);
+    await expectApprovalPolicy(page, "严格审批");
     await page.getByLabel("对话输入").fill("approve");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const approval = page.getByRole("region", { name: "待处理审批" });
@@ -1402,7 +1420,7 @@ test("S2 workspace snapshot failure blocks wrong target/send, retries and recove
       mimeType: "text/plain",
       buffer: Buffer.from("blocked"),
     });
-    await expect(page.getByRole("button", { name: "添加附件" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "消息选项" })).toBeDisabled();
     expect(createsWhileFailed).toBe(0);
     expect(uploadsWhileFailed).toBe(0);
     expect(turnsWhileFailed).toBe(0);
@@ -1421,9 +1439,8 @@ test("S2 workspace snapshot failure blocks wrong target/send, retries and recove
     await expect(page.getByText("归属确认工作区", { exact: true }).first()).toBeVisible();
     await expect(input).toHaveValue("恢复后仍保留的草稿");
 
-    await page.getByRole("button", { name: /审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
-    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await chooseApprovalPolicy(page, /严格审批/);
+    await expectApprovalPolicy(page, "严格审批");
     const creates: Array<{ projectId?: string }> = [];
     const policies: Array<{ approvalPolicyId?: string }> = [];
     let turns = 0;
@@ -1560,7 +1577,7 @@ test("S2 workspace failure disables attachments, keeps drafts and restores files
         uploads.push(path);
       }
     });
-    const attach = page.getByRole("button", { name: "添加附件" });
+    const attach = page.getByRole("button", { name: "消息选项" });
     await expect(attach).toBeDisabled();
     await expect(attach).toHaveAttribute("title", expect.stringContaining("工作区加载失败"));
     const input = page.getByLabel("对话输入");
@@ -1673,9 +1690,8 @@ test("S4 stale pending approval and question are blocked while disconnected and 
     await page.reload();
     await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
     await newDraftInProject(page, "过期审批工作区");
-    await page.getByRole("button", { name: /审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
-    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await chooseApprovalPolicy(page, /严格审批/);
+    await expectApprovalPolicy(page, "严格审批");
     await page.getByLabel("对话输入").fill("approve");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const approval = page.getByRole("region", { name: "待处理审批" });
@@ -1767,9 +1783,8 @@ test("S4 approval 409 race refreshes to the effective rejection instead of retry
     await page.reload();
     await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
     await newDraftInProject(page, "审批竞态工作区");
-    await page.getByRole("button", { name: /审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
-    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await chooseApprovalPolicy(page, /严格审批/);
+    await expectApprovalPolicy(page, "严格审批");
     await page.getByLabel("对话输入").fill("approve");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const approval = page.getByRole("region", { name: "待处理审批" });
@@ -1846,9 +1861,8 @@ test("S4 approval 409 stays locked through failed backfill retries and sends no 
     await page.reload();
     await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
     await newDraftInProject(page, "审批补拉失败工作区");
-    await page.getByRole("button", { name: /审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
-    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await chooseApprovalPolicy(page, /严格审批/);
+    await expectApprovalPolicy(page, "严格审批");
     await page.getByLabel("对话输入").fill("approve");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const approval = page.getByRole("region", { name: "待处理审批" });
@@ -2289,9 +2303,8 @@ test("S4 calibration lock survives same-sequence socket replacement after failed
     await page.reload();
     await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
     await newDraftInProject(page, "换连接校准工作区");
-    await page.getByRole("button", { name: /审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
-    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await chooseApprovalPolicy(page, /严格审批/);
+    await expectApprovalPolicy(page, "严格审批");
     await page.getByLabel("对话输入").fill("approve");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const approval = page.getByRole("region", { name: "待处理审批" });
@@ -2375,9 +2388,8 @@ test("S4 delayed approval 409 after switching to a new draft does not lock or fe
     await page.reload();
     await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
     await newDraftInProject(page, "延迟审批隔离工作区");
-    await page.getByRole("button", { name: /审批策略：/ }).click();
-    await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
-    await expect(page.getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+    await chooseApprovalPolicy(page, /严格审批/);
+    await expectApprovalPolicy(page, "严格审批");
     await page.getByLabel("对话输入").fill("approve");
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const approval = page.getByRole("region", { name: "待处理审批" });
@@ -3016,7 +3028,7 @@ for (const kind of ["missing", "list"] as const) {
       await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
       await expect(card).toContainText("PROVIDER_UNAVAILABLE");
       const expectedReason = kind === "missing" ? /目标项目不可用/ : /工作区加载失败/;
-      const add = surface.getByRole("button", { name: "添加附件" });
+      const add = surface.getByRole("button", { name: "消息选项" });
       await expect(add).toHaveAttribute("title", expectedReason);
       await input.fill("独立验证草稿");
       await expect(surface.getByRole("button", { name: "发送消息" })).toBeDisabled();
@@ -3159,7 +3171,7 @@ test("S5 failed snapshot retry stays blocked on session load failure across same
     const error = page.getByTestId("session-load-error");
     await expect(error).toBeVisible();
     await expect(input).toHaveValue("新输入");
-    await expect(surface.getByRole("button", { name: "添加附件" })).toBeDisabled();
+    await expect(surface.getByRole("button", { name: "消息选项" })).toBeDisabled();
     await expect(surface.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
     const blockedRetry = surface.getByRole("button", { name: "重试上一条", exact: true });
     await expect(blockedRetry).toBeDisabled();
@@ -3272,7 +3284,7 @@ test("S5 attachment tray retry stays blocked on session load failure and uploads
     const error = page.getByTestId("session-load-error");
     await expect(error).toBeVisible();
     await expect(input).toHaveValue("新输入");
-    await expect(surface.getByRole("button", { name: "添加附件" })).toBeDisabled();
+    await expect(surface.getByRole("button", { name: "消息选项" })).toBeDisabled();
     await expect(surface.getByRole("button", { name: "发送消息", exact: true })).toBeDisabled();
     const blockedRetry = surface.getByRole("button", { name: "重试", exact: true });
     await expect(blockedRetry).toBeDisabled();
@@ -3331,8 +3343,7 @@ test("S5 approval and question decisions at the expiry boundary never post befor
       await page.getByTestId("workspace-home").waitFor({ state: "visible", timeout: 20_000 });
       await newDraftInProject(page, name);
       if (kind === "approval") {
-        await page.getByRole("button", { name: /审批策略：/ }).click();
-        await page.getByRole("menuitemradio", { name: /严格审批/ }).click();
+        await chooseApprovalPolicy(page, /严格审批/);
       }
       await page.getByLabel("对话输入").fill(kind === "approval" ? "approve" : "question");
       await page.getByRole("button", { name: "发送消息", exact: true }).click();

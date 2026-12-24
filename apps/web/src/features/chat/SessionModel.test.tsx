@@ -8,6 +8,7 @@ import type { ApiSessionDetail } from "@/lib/workspaceApi";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { turnState, useTimelineStore } from "@/stores/timelineStore";
+import { choosePolicy as choosePolicyFromOptions } from "@/test/composerOptions";
 import { Composer } from "./Composer";
 
 const api = vi.hoisted(() => ({
@@ -272,7 +273,7 @@ it("shows the project's remembered policy on a draft without sending an implicit
   api.createTurn.mockResolvedValue({ turnId: "turn_1" });
   renderComposer();
 
-  expect(await screen.findByRole("button", { name: "审批策略：只读" })).toBeVisible();
+  expect(await screen.findByText("审批策略：只读")).toBeVisible();
   await user.type(screen.getByRole("textbox", { name: "对话输入" }), "第一条消息");
   await user.click(screen.getByRole("button", { name: "发送消息" }));
   await waitFor(() => expect(api.createTurn).toHaveBeenCalled());
@@ -291,8 +292,7 @@ it("uses the draft model and approval overrides for the first turn", async () =>
   renderComposer();
 
   await selectModel(user, "GLM-5.3", "DeepSeek Flash");
-  await user.click(screen.getByRole("button", { name: "审批策略：标准审批" }));
-  await user.click(screen.getByRole("menuitemradio", { name: /只读/ }));
+  await choosePolicyFromOptions(user, "只读");
   expect(api.updateSession).not.toHaveBeenCalled();
   await user.type(screen.getByRole("textbox", { name: "对话输入" }), "首条改选消息");
   await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -356,8 +356,7 @@ describe("draft approval policy keeps explicit choices distinct from the inherit
     user: ReturnType<typeof userEvent.setup>,
     label: keyof typeof policyLabels,
   ) {
-    await user.click(screen.getByRole("button", { name: /审批策略：/ }));
-    await user.click(screen.getByRole("menuitemradio", { name: new RegExp(policyLabels[label]) }));
+    await choosePolicyFromOptions(user, policyLabels[label]);
   }
 
   async function sendDraft(user: ReturnType<typeof userEvent.setup>) {
@@ -376,11 +375,9 @@ describe("draft approval policy keeps explicit choices distinct from the inherit
     const user = userEvent.setup();
     const draftId = await setupDraft(defaultPolicy);
     renderComposer();
-    expect(
-      await screen.findByRole("button", { name: `审批策略：${policyLabels[defaultPolicy]}` }),
-    ).toBeVisible();
+    expect(await screen.findByText(`审批策略：${policyLabels[defaultPolicy]}`)).toBeVisible();
     await choosePolicy(user, next);
-    expect(screen.getByRole("button", { name: `审批策略：${policyLabels[next]}` })).toBeVisible();
+    expect(screen.getByText(`审批策略：${policyLabels[next]}`)).toBeVisible();
     expect(useComposerStore.getState().draftPolicies[draftId]).toBe(next);
     await sendDraft(user);
     expect(api.updateSession).toHaveBeenCalledWith("ses_new", {
@@ -401,12 +398,11 @@ describe("draft approval policy keeps explicit choices distinct from the inherit
     const user = userEvent.setup();
     const draftId = await setupDraft("standard");
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
-    await user.click(screen.getByRole("button", { name: "审批策略：标准审批" }));
-    await user.click(screen.getByRole("menuitemradio", { name: /完全自主/ }));
+    await screen.findByText("审批策略：标准审批");
+    await choosePolicyFromOptions(user, "完全自主");
     const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
     await user.click(within(dialog).getByRole("button", { name: "确认启用" }));
-    expect(screen.getByRole("button", { name: "审批策略：完全自主" })).toBeVisible();
+    expect(screen.getByText("审批策略：完全自主")).toBeVisible();
     expect(useComposerStore.getState().draftPolicies[draftId]).toBe("autonomous");
     await sendDraft(user);
     expect(api.updateSession).toHaveBeenCalledWith("ses_new", {
@@ -419,12 +415,11 @@ describe("draft approval policy keeps explicit choices distinct from the inherit
     const user = userEvent.setup();
     const draftId = await setupDraft("standard");
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
-    await user.click(screen.getByRole("button", { name: "审批策略：标准审批" }));
-    await user.click(screen.getByRole("menuitemradio", { name: /完全自主/ }));
+    await screen.findByText("审批策略：标准审批");
+    await choosePolicyFromOptions(user, "完全自主");
     const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
     await user.click(within(dialog).getByRole("button", { name: "取消" }));
-    expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+    expect(screen.getByText("审批策略：标准审批")).toBeVisible();
     expect(useComposerStore.getState().draftPolicies[draftId]).toBeUndefined();
     await sendDraft(user);
     expect(api.updateSession).toHaveBeenCalledWith("ses_new", {
@@ -437,7 +432,7 @@ describe("draft approval policy keeps explicit choices distinct from the inherit
     const user = userEvent.setup();
     const draftId = await setupDraft("readonly");
     renderComposer();
-    expect(await screen.findByRole("button", { name: "审批策略：只读" })).toBeVisible();
+    expect(await screen.findByText("审批策略：只读")).toBeVisible();
     expect(useComposerStore.getState().draftPolicies[draftId]).toBeUndefined();
     await sendDraft(user);
     expect(api.updateSession).toHaveBeenCalledWith("ses_new", {
@@ -450,13 +445,13 @@ describe("draft approval policy keeps explicit choices distinct from the inherit
     const user = userEvent.setup();
     const draftId = await setupDraft("autonomous");
     const view = renderComposer();
-    expect(await screen.findByRole("button", { name: "审批策略：完全自主" })).toBeVisible();
+    expect(await screen.findByText("审批策略：完全自主")).toBeVisible();
     await choosePolicy(user, "standard");
-    expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+    expect(screen.getByText("审批策略：标准审批")).toBeVisible();
     view.unmount();
 
     renderComposer();
-    expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+    expect(screen.getByText("审批策略：标准审批")).toBeVisible();
     expect(useComposerStore.getState().draftPolicies[draftId]).toBe("standard");
   });
 });
@@ -492,8 +487,7 @@ it("persists thinking during an active turn and waits for saving before another 
 it("saves approval policy without sending and restores it after a reload", async () => {
   const user = userEvent.setup();
   const view = renderComposer();
-  await user.click(await screen.findByRole("button", { name: "审批策略：标准审批" }));
-  await user.click(screen.getByRole("menuitemradio", { name: /严格审批/ }));
+  await choosePolicyFromOptions(user, "严格审批");
   await waitFor(() =>
     expect(api.updateSession).toHaveBeenCalledWith("ses_a", { approvalPolicyId: "strict" }),
   );
@@ -502,12 +496,12 @@ it("saves approval policy without sending and restores it after a reload", async
   queryClient.clear();
 
   renderComposer();
-  expect(await screen.findByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
+  expect(await screen.findByText("审批策略：严格审批")).toBeVisible();
   act(() => useNavigationStore.getState().selectSession("ses_b", null));
-  expect(await screen.findByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+  expect(await screen.findByText("审批策略：标准审批")).toBeVisible();
 });
 
-it("keeps the session token row visible in a real session", async () => {
+it("does not render a token row in a real session", async () => {
   api.getSessionUsage.mockResolvedValue({
     sessionId: "ses_a",
     inputTokens: 1_000,
@@ -522,7 +516,9 @@ it("keeps the session token row visible in a real session", async () => {
     updatedAt: 1,
   });
   renderComposer();
-  expect(await screen.findByText("1.2k tokens")).toBeVisible();
+  expect(await screen.findByText("审批策略：标准审批")).toBeVisible();
+  expect(screen.queryByText(/tokens/)).toBeNull();
+  expect(screen.queryByRole("progressbar", { name: "上下文用量" })).toBeNull();
 });
 
 it("does not show an Agent Profile switch in the composer", async () => {
@@ -548,17 +544,15 @@ it("keeps the saved approval policy on a failed change", async () => {
   sessions.set("ses_a", { ...session("ses_a"), approvalPolicyId: "strict" });
   api.updateSession.mockRejectedValueOnce(new Error("request failed"));
   renderComposer();
-  await user.click(await screen.findByRole("button", { name: "审批策略：严格审批" }));
-  await user.click(screen.getByRole("menuitemradio", { name: /只读/ }));
+  await choosePolicyFromOptions(user, "只读");
   expect(await screen.findByRole("alert")).toHaveTextContent("审批策略保存失败");
-  expect(screen.getByRole("button", { name: "审批策略：严格审批" })).toBeEnabled();
+  expect(screen.getByText("审批策略：严格审批")).toBeVisible();
 });
 
 it("discards an open autonomous confirmation when changing sessions", async () => {
   const user = userEvent.setup();
   renderComposer();
-  await user.click(await screen.findByRole("button", { name: "审批策略：标准审批" }));
-  await user.click(screen.getByRole("menuitemradio", { name: /完全自主/ }));
+  await choosePolicyFromOptions(user, "完全自主");
   expect(await screen.findByRole("dialog", { name: "启用完全自主？" })).toBeVisible();
   act(() => useNavigationStore.getState().selectSession("ses_b", null));
   act(() => useNavigationStore.getState().selectSession("ses_a", null));
@@ -569,18 +563,17 @@ it("discards an open autonomous confirmation when changing sessions", async () =
 it("writes autonomous only after confirmation and restores it as a session setting", async () => {
   const user = userEvent.setup();
   const view = renderComposer();
-  await user.click(await screen.findByRole("button", { name: "审批策略：标准审批" }));
-  await user.click(screen.getByRole("menuitemradio", { name: /完全自主/ }));
+  await choosePolicyFromOptions(user, "完全自主");
   expect(api.updateSession).not.toHaveBeenCalled();
   await user.click(await screen.findByRole("button", { name: "确认启用" }));
   await waitFor(() =>
     expect(api.updateSession).toHaveBeenCalledWith("ses_a", { approvalPolicyId: "autonomous" }),
   );
-  expect(await screen.findByRole("button", { name: "审批策略：完全自主" })).toBeVisible();
+  expect(await screen.findByText("审批策略：完全自主")).toBeVisible();
   view.unmount();
   queryClient.clear();
   renderComposer();
-  expect(await screen.findByRole("button", { name: "审批策略：完全自主" })).toBeVisible();
+  expect(await screen.findByText("审批策略：完全自主")).toBeVisible();
   expect(screen.queryByRole("dialog", { name: "启用完全自主？" })).toBeNull();
 });
 

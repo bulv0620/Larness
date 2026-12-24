@@ -1,6 +1,6 @@
 import { TooltipProvider } from "@larness/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
@@ -175,9 +175,15 @@ function addFile(file: File) {
   fireEvent.change(input, { target: { files: [file] } });
 }
 
+async function waitForComposerReady() {
+  await waitFor(() => expect(screen.getByRole("button", { name: "消息选项" })).toBeEnabled());
+}
+
 async function choosePolicy(user: ReturnType<typeof userEvent.setup>, label: string) {
-  await user.click(screen.getByRole("button", { name: /审批策略：/ }));
-  await user.click(screen.getByRole("menuitemradio", { name: new RegExp(label) }));
+  await user.click(screen.getByRole("button", { name: "消息选项" }));
+  const options = screen.getByRole("dialog", { name: "消息选项" });
+  await user.click(within(options).getByRole("button", { name: /^审批策略/ }));
+  await user.click(within(options).getByRole("menuitemradio", { name: new RegExp(label) }));
 }
 
 async function waitSettled(bucket: string) {
@@ -341,7 +347,7 @@ describe("WC-11 async send lifecycle reproduction", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "第一条消息");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -371,7 +377,7 @@ describe("WC-11 async send lifecycle reproduction", () => {
     const pendingTurn = deferred<CreateTurnResponse>();
     api.createTurn.mockImplementationOnce(() => pendingTurn.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "已经发送的内容");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
     await waitFor(() => expect(api.createTurn).toHaveBeenCalledTimes(1));
@@ -395,7 +401,7 @@ describe("WC-11 async send lifecycle reproduction", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     const first = renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "只发送一次");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
     await waitFor(() => expect(api.createSession).toHaveBeenCalledTimes(1));
@@ -410,7 +416,7 @@ describe("WC-11 async send lifecycle reproduction", () => {
       await useTimelineStore.getState().load(draftId);
     });
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.click(screen.getByRole("button", { name: "发送消息" }));
     await act(async () => {
       await Promise.resolve();
@@ -437,7 +443,7 @@ describe("WC-11 draft send lifecycle", () => {
     const draftId = await openDraft("prj_a");
     api.createSession.mockResolvedValueOnce({ ...session("ses_new"), projectId: "prj_a" });
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await choosePolicy(user, "严格审批");
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "发送完整草稿");
     addFile(new File(["doc"], "doc.txt", { type: "text/plain" }));
@@ -480,7 +486,7 @@ describe("WC-11 draft send lifecycle", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "会被清空");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -503,7 +509,7 @@ describe("WC-11 draft send lifecycle", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "相同文字");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -533,7 +539,7 @@ describe("WC-11 draft send lifecycle", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "项目 A 第一条");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -570,7 +576,7 @@ describe("WC-11 draft send lifecycle", () => {
     const draftId = await openDraft("prj_a");
     api.createSession.mockRejectedValueOnce(new Error("offline"));
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "创建失败重试");
     addFile(new File(["retry"], "retry.txt", { type: "text/plain" }));
@@ -603,7 +609,7 @@ describe("WC-11 draft send lifecycle", () => {
     const draftId = await openDraft("prj_a");
     api.createTurn.mockRejectedValueOnce(new Error("turn failed"));
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "首轮失败");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -639,7 +645,7 @@ describe("WC-11 existing-session send isolation", () => {
     const pendingTurn = deferred<CreateTurnResponse>();
     api.createTurn.mockImplementationOnce(() => pendingTurn.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "A 已发送");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
     await waitFor(() => expect(api.createTurn).toHaveBeenCalledTimes(1));
@@ -665,7 +671,7 @@ describe("WC-11 existing-session send isolation", () => {
     const pendingTurn = deferred<CreateTurnResponse>();
     api.createTurn.mockImplementationOnce(() => pendingTurn.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "第一条原文");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -705,7 +711,7 @@ describe("WC-11 existing-session send isolation", () => {
     const pendingTurn = deferred<CreateTurnResponse>();
     api.createTurn.mockImplementationOnce(() => pendingTurn.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "A 会失败");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
     await waitFor(() => expect(api.createTurn).toHaveBeenCalledTimes(1));
@@ -743,7 +749,7 @@ describe("WC-11 existing-session send isolation", () => {
       .mockImplementationOnce(() => pendingA.promise as never)
       .mockImplementationOnce(() => pendingB.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "会话 A 消息");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
     await waitFor(() => expect(api.createTurn).toHaveBeenCalledTimes(1));
@@ -784,7 +790,7 @@ describe("WC-11 existing-session send isolation", () => {
     const pendingTurn = deferred<CreateTurnResponse>();
     api.createTurn.mockImplementationOnce(() => pendingTurn.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "主动清空");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -806,7 +812,7 @@ describe("WC-11 send deduplication and settlement", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "只发一次");
     await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
@@ -833,7 +839,7 @@ describe("WC-11 send deduplication and settlement", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "回车只发一次");
     await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
@@ -854,7 +860,7 @@ describe("WC-11 send deduplication and settlement", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "切换后防重");
     await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -885,7 +891,7 @@ describe("WC-11 send deduplication and settlement", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "加载期间防重");
     await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -917,7 +923,7 @@ describe("WC-11 attachment lifecycle during async sends", () => {
     const user = userEvent.setup();
     const draftId = await openDraft("prj_a");
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "带附件发送");
     addFile(new File(["a"], "a.txt", { type: "text/plain" }));
     expect(await screen.findByText("a.txt")).toBeVisible();
@@ -943,7 +949,7 @@ describe("WC-11 attachment lifecycle during async sends", () => {
     sessions.set("ses_a", session("ses_a", "prj_a"));
     await openSession("ses_a", "prj_a");
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "会话附件");
     addFile(new File(["a"], "a.txt", { type: "text/plain" }));
     await waitFor(() => expect(useComposerStore.getState().trays.ses_a?.[0]?.status).toBe("ready"));
@@ -969,14 +975,19 @@ describe("WC-11 attachment lifecycle during async sends", () => {
     const pendingCreate = deferred<ApiSessionDetail>();
     api.createSession.mockImplementationOnce(() => pendingCreate.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "发送期间附件");
     addFile(new File(["a"], "a.txt", { type: "text/plain" }));
     await screen.findByText("a.txt");
     await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "发送消息" }));
     await waitFor(() => expect(api.createSession).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole("button", { name: "添加附件" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "消息选项" }));
+    const options = screen.getByRole("dialog", { name: "消息选项" });
+    const upload = within(options).getByRole("button", { name: "上传文件" });
+    expect(upload).toBeDisabled();
+    expect(upload).toHaveAccessibleDescription("正在执行中，暂时不能添加附件。");
+    await user.keyboard("{Escape}");
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
     if (!fileInput) throw new Error("missing file input");
     fireEvent.change(fileInput, {
@@ -1033,7 +1044,7 @@ describe("WC-11 attachment lifecycle during async sends", () => {
       .mockResolvedValueOnce({ ...session("ses_new2"), projectId: "prj_a" });
     api.createTurn.mockRejectedValueOnce(new Error("turn failed"));
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "附件失败重试");
     addFile(new File(["retry"], "retry.txt", { type: "text/plain" }));
     await screen.findByText("retry.txt");
@@ -1070,7 +1081,7 @@ describe("WC-11 attachment lifecycle during async sends", () => {
     api.transcribeAttachment.mockImplementationOnce(() => pendingTranscription.promise as never);
     await openSession("ses_a", "prj_a");
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     addFile(new File(["img"], "shot.png", { type: "image/png" }));
     await screen.findByText("shot.png");
 
@@ -1117,7 +1128,7 @@ describe("WC-11 attachment lifecycle during async sends", () => {
       .mockImplementationOnce(() => pendingCreate.promise as never)
       .mockResolvedValueOnce({ ...session("ses_new"), projectId: "prj_a" });
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "旧消息");
     addFile(new File(["old"], "old.txt", { type: "text/plain" }));
@@ -1160,7 +1171,7 @@ describe("WC-11 attachment lifecycle during async sends", () => {
     api.uploadAttachment.mockImplementationOnce(() => pendingUpload.promise as never);
     await openSession("ses_a", "prj_a");
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     addFile(new File(["late"], "late.txt", { type: "text/plain" }));
     await screen.findByText("late.txt");
     await user.click(screen.getByRole("button", { name: "移除 late.txt" }));
@@ -1183,7 +1194,7 @@ describe("WC-11 attachment lifecycle during async sends", () => {
     const draftId = await openDraft("prj_a");
     api.createSession.mockRejectedValueOnce(new Error("offline"));
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "将放弃");
     addFile(new File(["x"], "x.txt", { type: "text/plain" }));
     await screen.findByText("x.txt");
@@ -1212,7 +1223,7 @@ describe("WC-11 failed recovery and stale settlement", () => {
       .mockImplementationOnce(() => pendingCreate.promise as never)
       .mockResolvedValueOnce({ ...session("ses_new"), projectId: "prj_a" });
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "失败前内容");
     await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
@@ -1245,7 +1256,7 @@ describe("WC-11 failed recovery and stale settlement", () => {
       .mockImplementationOnce(() => firstTurn.promise as never)
       .mockImplementationOnce(() => secondTurn.promise as never);
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await waitForComposerReady();
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "第一版");
     await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
@@ -1303,7 +1314,7 @@ it("sanitizes raw API errors on send failure while keeping the draft and recover
   const marker = "SECRET_SEND_ERROR_156";
   api.createSession.mockRejectedValueOnce(new ApiError(500, "INTERNAL", marker));
   renderComposer();
-  await screen.findByRole("button", { name: "审批策略：标准审批" });
+  await waitForComposerReady();
   const textarea = screen.getByRole("textbox", { name: "对话输入" });
   await user.type(textarea, "发送失败保留");
   await user.click(screen.getByRole("button", { name: "发送消息" }));

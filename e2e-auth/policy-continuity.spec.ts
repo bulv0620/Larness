@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { registerPasskey } from "./support";
+import { chooseApprovalPolicy, expectApprovalPolicy, registerPasskey } from "./support";
 
 test("a draft explicitly lowering autonomous to standard sends and persists standard", async ({
   page,
@@ -33,11 +33,9 @@ test("a draft explicitly lowering autonomous to standard sends and persists stan
     }, root);
     await page.reload();
     await page.getByRole("button", { name: "在 policy-project 中新建会话" }).click();
-    const policyButton = page.getByRole("button", { name: /^审批策略：/ });
-    await expect(policyButton).toHaveAccessibleName("审批策略：完全自主");
-    await policyButton.click();
-    await page.getByRole("menuitemradio", { name: /标准审批/ }).click();
-    await expect(policyButton).toHaveAccessibleName("审批策略：标准审批");
+    await expectApprovalPolicy(page, "完全自主");
+    await chooseApprovalPolicy(page, /标准审批/);
+    await expectApprovalPolicy(page, "标准审批");
 
     const createResponse = page.waitForResponse(
       (response) =>

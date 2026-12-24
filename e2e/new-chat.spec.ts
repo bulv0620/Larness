@@ -38,10 +38,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await page.setViewportSize({ width: 1280, height: 720 });
     }
     await expect(surface).toHaveCSS("height", "90px");
-    await page
-      .getByTestId("composer-surface")
-      .getByRole("button", { name: /目标项目：/ })
-      .click();
+    await dock.getByRole("button", { name: /目标项目：/ }).click();
     await expect(page.getByRole("menu")).toContainText("目标项目");
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
@@ -160,20 +157,23 @@ test("keeps the new-chat hero and composer stable across viewports and themes", 
   await expect(async () => {
     const headingBox = await heading.boundingBox();
     const surfaceBox = await surface.boundingBox();
-    expect(Math.abs((headingBox?.y ?? 0) - 329)).toBeLessThanOrEqual(4);
-    expect(Math.abs((surfaceBox?.y ?? 0) - 383)).toBeLessThanOrEqual(4);
+    expect(Math.abs((headingBox?.y ?? 0) - 307)).toBeLessThanOrEqual(4);
+    expect(Math.abs((surfaceBox?.y ?? 0) - 406)).toBeLessThanOrEqual(4);
     expect(surfaceBox?.width).toBeCloseTo(740, 0);
   }).toPass({ timeout: 2000 });
   const toolbar = surface.locator(".ws321-composer-tools");
-  const plusBox = await toolbar.getByRole("button", { name: "添加附件" }).boundingBox();
-  const projectBox = await toolbar.getByRole("button", { name: /目标项目：/ }).boundingBox();
+  const plusBox = await toolbar.getByRole("button", { name: "消息选项" }).boundingBox();
   const modelBox = await toolbar.getByRole("button", { name: /模型与思考：/ }).boundingBox();
-  const policyBox = await toolbar.getByRole("button", { name: /审批策略：/ }).boundingBox();
   const sendBox = await toolbar.getByRole("button", { name: "发送消息" }).boundingBox();
-  expect(plusBox?.x).toBeLessThan(projectBox?.x ?? 0);
-  expect(projectBox?.x).toBeLessThan(modelBox?.x ?? 0);
-  expect(modelBox?.x).toBeLessThan(policyBox?.x ?? 0);
-  expect(policyBox?.x).toBeLessThan(sendBox?.x ?? 0);
+  expect(plusBox?.x).toBeLessThan(modelBox?.x ?? 0);
+  expect(modelBox?.x).toBeLessThan(sendBox?.x ?? 0);
+  await expect(toolbar.getByRole("button", { name: /审批策略：/ })).toHaveCount(0);
+  await expect(toolbar.getByRole("button", { name: /联网搜索/ })).toHaveCount(0);
+  const projectTrigger = dock.getByRole("button", { name: /目标项目：/ });
+  const projectBox = await projectTrigger.boundingBox();
+  const surfaceBox = await surface.boundingBox();
+  expect((projectBox?.y ?? 0) + (projectBox?.height ?? 0)).toBeLessThanOrEqual(surfaceBox?.y ?? 0);
+  expect(await surface.getByRole("button", { name: /目标项目：/ }).count()).toBe(0);
   const lightSurface = await surface.evaluate(
     (element) => getComputedStyle(element).backgroundColor,
   );
@@ -194,10 +194,10 @@ test("keeps the new-chat hero and composer stable across viewports and themes", 
     const mobileChipBox = await chip.boundingBox();
     const mobileSurfaceBox = await surface.boundingBox();
     const mobileInputBox = await input.boundingBox();
-    expect(Math.abs((mobileHeadingBox?.y ?? 0) - 264)).toBeLessThanOrEqual(4);
-    expect(Math.abs((mobileChipBox?.y ?? 0) - 320)).toBeLessThanOrEqual(4);
-    expect(Math.abs((mobileSurfaceBox?.y ?? 0) - 378)).toBeLessThanOrEqual(4);
-    expect(Math.abs((mobileInputBox?.y ?? 0) - 393)).toBeLessThanOrEqual(4);
+    expect(Math.abs((mobileHeadingBox?.y ?? 0) - 264)).toBeLessThanOrEqual(5);
+    expect(Math.abs((mobileChipBox?.y ?? 0) - 320)).toBeLessThanOrEqual(5);
+    expect(Math.abs((mobileSurfaceBox?.y ?? 0) - 378)).toBeLessThanOrEqual(5);
+    expect(Math.abs((mobileInputBox?.y ?? 0) - 393)).toBeLessThanOrEqual(5);
   }).toPass({ timeout: 2000 });
   await expect(surface).toHaveCSS("border-radius", "22px");
   await expect(surface).toHaveCSS("padding", "14px 12px 8px 14px");

@@ -211,12 +211,13 @@ test.describe("Larness S0 视觉 Demo", () => {
     ).toHaveCount(0);
   });
 
-  test("输入区停靠层使用柔和过渡而非硬分割线", async ({ page }) => {
+  test("输入区停靠层与内容滚动区无边衔接", async ({ page }) => {
     const dock = page.getByTestId("composer-dock");
     await expect(dock).toHaveAttribute("data-placement", "bottom");
     await expect(dock).toHaveCSS("border-top-width", "0px");
-    await expect(dock).toHaveCSS("backdrop-filter", /blur\(/);
-    await expect(dock).toHaveCSS("background-color", "color(srgb 1 1 1 / 0.86)");
+    await expect(dock).toHaveCSS("box-shadow", "none");
+    await expect(dock).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(dock).toHaveCSS("backdrop-filter", "none");
   });
 
   test("左右侧栏可拖动调宽并双击复位", async ({ page }) => {

@@ -4,8 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import {
+  chooseApprovalPolicy,
   e2eIpc,
   execFileSync,
+  expectApprovalPolicy,
   hideResourceWorkspace,
   registerPasskey,
   selectResourceTab,
@@ -159,13 +161,12 @@ async function cleanupProject(page: Page, root: string) {
 }
 
 async function enableAutonomous(page: Page) {
-  await page.getByRole("button", { name: /审批策略：/ }).click();
-  await page.getByRole("menuitemradio", { name: /完全自主/ }).click();
+  await chooseApprovalPolicy(page, /完全自主/);
   const dialog = page.getByRole("dialog", { name: "启用完全自主？" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "确认启用" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "审批策略：完全自主" })).toBeEnabled();
+  await expectApprovalPolicy(page, "完全自主");
 }
 
 test("phase 4 desktop workspace persists layout, edits files and opens transfers", async ({

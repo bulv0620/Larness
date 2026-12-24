@@ -137,3 +137,23 @@ export async function selectGitSegment(page: Page, name: "更改" | "暂存区" 
   await aside.getByRole("tablist", { name: "Git 视图" }).getByRole("tab", { name }).click();
   return aside;
 }
+
+/** Opens the composer's plus options panel (desktop popover or mobile sheet). */
+export async function openMessageOptions(page: Page) {
+  await page.getByRole("button", { name: "消息选项" }).click();
+  const dialog = page.getByRole("dialog", { name: "消息选项" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Chooses a policy from the nested approval-policy view in the options panel. */
+export async function chooseApprovalPolicy(page: Page, label: string | RegExp) {
+  const dialog = await openMessageOptions(page);
+  await dialog.getByRole("button", { name: /^审批策略/ }).click();
+  await dialog.getByRole("menuitemradio", { name: label }).click();
+}
+
+/** Reads the visually hidden policy summary so state checks stay text based. */
+export async function expectApprovalPolicy(page: Page, label: string) {
+  await expect(page.getByTestId("composer-policy-summary")).toHaveText(`审批策略：${label}`);
+}

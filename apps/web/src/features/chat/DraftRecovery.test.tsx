@@ -8,6 +8,7 @@ import type { ApiSessionDetail } from "@/lib/workspaceApi";
 import { useComposerStore } from "@/stores/composerStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { turnState, useTimelineStore } from "@/stores/timelineStore";
+import { choosePolicy as choosePolicyFromOptions } from "@/test/composerOptions";
 import { Composer } from "./Composer";
 
 const api = vi.hoisted(() => ({
@@ -195,8 +196,7 @@ function addFile(file: File) {
 }
 
 async function choosePolicy(user: ReturnType<typeof userEvent.setup>, label: string) {
-  await user.click(screen.getByRole("button", { name: /审批策略：/ }));
-  await user.click(screen.getByRole("menuitemradio", { name: new RegExp(label) }));
+  await choosePolicyFromOptions(user, label);
 }
 
 async function chooseModel(user: ReturnType<typeof userEvent.setup>, from: string, to: string) {
@@ -370,7 +370,7 @@ describe("Composer draft context follows project-scoped draft identity", () => {
     const user = userEvent.setup();
     const draftA = startDraft("prj_a");
     const view = renderComposer();
-    expect(await screen.findByRole("button", { name: "审批策略：完全自主" })).toBeVisible();
+    expect(await screen.findByText("审批策略：完全自主")).toBeVisible();
     await choosePolicy(user, "标准审批");
     await chooseModel(user, "GLM-5.3", "DeepSeek Flash");
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "项目 A 的文字");
@@ -388,7 +388,7 @@ describe("Composer draft context follows project-scoped draft identity", () => {
     expect(screen.getByRole("textbox", { name: "对话输入" })).toHaveValue("项目 A 的文字");
     expect(screen.getByText("a.txt")).toBeVisible();
     expect(screen.queryByText("b.txt")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "审批策略：标准审批" })).toBeVisible();
+    expect(screen.getByText("审批策略：标准审批")).toBeVisible();
     expect(screen.getByRole("button", { name: /模型与思考：DeepSeek Flash/ })).toBeVisible();
     expect(useComposerStore.getState().draftPolicies[draftA]).toBe("standard");
     expect(useNavigationStore.getState().draftSessions).toMatchObject({
@@ -402,7 +402,7 @@ describe("Composer draft context follows project-scoped draft identity", () => {
     const user = userEvent.setup();
     const draftA = startDraft("prj_a");
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await screen.findByText("审批策略：标准审批");
     await choosePolicy(user, "严格审批");
     await user.type(screen.getByRole("textbox", { name: "对话输入" }), "已经发送");
     addFile(new File(["done"], "done.txt", { type: "text/plain" }));
@@ -430,7 +430,7 @@ describe("Composer draft context follows project-scoped draft identity", () => {
     const draftA = startDraft("prj_a");
     api.createSession.mockRejectedValueOnce(new Error("offline"));
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await screen.findByText("审批策略：标准审批");
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "不要丢失");
     await user.click(screen.getByRole("button", { name: "发送消息" }));
@@ -453,7 +453,7 @@ describe("Composer draft context follows project-scoped draft identity", () => {
     const draftA = startDraft("prj_a");
     api.uploadAttachments.mockRejectedValueOnce(new Error("upload offline"));
     renderComposer();
-    await screen.findByRole("button", { name: "审批策略：标准审批" });
+    await screen.findByText("审批策略：标准审批");
     const textarea = screen.getByRole("textbox", { name: "对话输入" });
     await user.type(textarea, "带附件重试");
     addFile(new File(["retry"], "retry.txt", { type: "text/plain" }));

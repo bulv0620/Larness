@@ -1,17 +1,5 @@
-import {
-  BottomSheet,
-  cn,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  SelectorOption,
-} from "@larness/ui";
+import { SelectorOption } from "@larness/ui";
 import { Check, type LucideIcon, Shield, ShieldAlert, ShieldCheck } from "lucide-react";
-import { type RefObject, useEffect, useRef, useState } from "react";
-import { useMediaQuery } from "@/lib/useMediaQuery";
 import type { ApiSession } from "@/lib/workspaceApi";
 
 export interface ApprovalPolicyOption {
@@ -66,191 +54,44 @@ export function approvalPolicyById(id: ApiSession["approvalPolicyId"]): Approval
   return APPROVAL_POLICIES.find((item) => item.id === id) ?? standardPolicy;
 }
 
-export function PolicyControl({
+/**
+ * Approval policy list rendered inside the composer's plus menu subview or
+ * its mobile sheet. The surrounding panel owns back navigation and focus.
+ */
+export function ApprovalPolicyMenu({
   policy,
-  disabled,
-  triggerRef,
-  onSelectPolicy,
+  mobile,
+  onSelect,
 }: {
   policy: ApiSession["approvalPolicyId"];
-  disabled: boolean;
-  triggerRef?: RefObject<HTMLButtonElement | null>;
-  onSelectPolicy: (value: ApiSession["approvalPolicyId"]) => void;
+  mobile: boolean;
+  onSelect: (value: ApiSession["approvalPolicyId"]) => void;
 }) {
-  const mobile = useMediaQuery("(max-width: 899px)");
-  const currentPolicy = approvalPolicyById(policy);
-  const PolicyIcon = currentPolicy.icon;
-  const [open, setOpen] = useState(false);
-  const pendingFocus = useRef(false);
-  const localTriggerRef = useRef<HTMLButtonElement>(null);
-  const trigger = triggerRef ?? localTriggerRef;
-  const selectedOptionRef = useRef<HTMLButtonElement | null>(null);
-
-  useEffect(() => {
-    if (open || !pendingFocus.current) return;
-    pendingFocus.current = false;
-    const frame = requestAnimationFrame(() => {
-      if (trigger.current?.isConnected) trigger.current.focus({ preventScroll: true });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [open, trigger]);
-
-  useEffect(() => {
-    if (disabled && open) setOpen(false);
-  }, [disabled, open]);
-
-  const choose = (value: ApiSession["approvalPolicyId"]) => {
-    if (value === policy) {
-      pendingFocus.current = true;
-      setOpen(false);
-      return;
-    }
-    pendingFocus.current = value !== "autonomous";
-    setOpen(false);
-    onSelectPolicy(value);
-  };
-
-  const triggerContent = (
-    <>
-      <PolicyIcon size={16} className={currentPolicy.tone} aria-hidden="true" />
-      <span className="ws321-policy-label">{currentPolicy.short}</span>
-    </>
-  );
-  const triggerClassName = cn(
-    "ws321-comp-btn ws321-comp-policy",
-    policy === "autonomous" && "is-autonomous",
-  );
-
-  if (mobile) {
-    return (
-      <>
-        <button
-          ref={trigger}
-          type="button"
-          disabled={disabled}
-          aria-label={`审批策略：${currentPolicy.label}`}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          title={`${currentPolicy.label} · ${currentPolicy.detail}`}
-          onClick={() => {
-            if (!disabled) setOpen(true);
-          }}
-          className={triggerClassName}
-        >
-          {triggerContent}
-        </button>
-        <BottomSheet
-          open={open}
-          onOpenChange={(next) => {
-            if (!next) pendingFocus.current = true;
-            setOpen(next);
-          }}
-          title="审批策略"
-          closeLabel="关闭"
-          initialFocusRef={selectedOptionRef}
-        >
-          <div role="menu" aria-label="审批策略" className="-mx-1 mb-1 flex flex-col gap-0.5">
-            <span className="sr-only">审批策略</span>
-            {APPROVAL_POLICIES.map((item) => {
-              const Icon = item.icon;
-              const selected = item.id === policy;
-              return (
-                <SelectorOption
-                  key={item.id}
-                  ref={selected ? selectedOptionRef : undefined}
-                  variant="sheet"
-                  role="menuitemradio"
-                  aria-checked={selected}
-                  selected={selected}
-                  leading={<Icon size={16} aria-hidden="true" />}
-                  title={item.label}
-                  description={item.detail}
-                  trailing={
-                    selected ? (
-                      <Check size={16} aria-hidden="true" className="text-ds-accent" />
-                    ) : undefined
-                  }
-                  onClick={() => choose(item.id)}
-                />
-              );
-            })}
-          </div>
-        </BottomSheet>
-      </>
-    );
-  }
-
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
-        <button
-          ref={trigger}
-          type="button"
-          disabled={disabled}
-          aria-label={`审批策略：${currentPolicy.label}`}
-          aria-haspopup="menu"
-          title={`${currentPolicy.label} · ${currentPolicy.detail}`}
-          className={triggerClassName}
-        >
-          {triggerContent}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        appearance="v321"
-        side="bottom"
-        align="start"
-        sideOffset={8}
-        collisionPadding={8}
-        className="w-[224px] p-1"
-      >
-        <DropdownMenuLabel className="pb-1 pt-2 text-[12px] leading-[17px]">
-          审批策略
-        </DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={policy}
-          className="flex flex-col gap-0.5"
-          onValueChange={(value) => {
-            const next = APPROVAL_POLICIES.find((item) => item.id === value);
-            if (!next || next.id === policy) return;
-            choose(next.id);
-          }}
-        >
-          {APPROVAL_POLICIES.map((item) => {
-            const Icon = item.icon;
-            const selected = item.id === policy;
-            return (
-              <DropdownMenuRadioItem
-                key={item.id}
-                value={item.id}
-                indicatorSize={16}
-                className="min-h-[36px] items-center gap-[11px] rounded-[13px] py-1 pl-2 pr-9 text-[14px] leading-[20px] data-[state=checked]:text-ds-ink"
-              >
-                <span
-                  className={cn(
-                    "inline-flex w-[22px] shrink-0 justify-center [&>svg]:size-4",
-                    selected ? "text-ds-brand" : "text-ds-ink-2",
-                  )}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span
-                    className={cn(
-                      "min-w-0 text-[14px] leading-[20px] font-[450]",
-                      selected && "font-[550]",
-                    )}
-                  >
-                    {item.label}
-                  </span>
-                  <span className="min-w-0 text-[12px] leading-[18px] font-normal text-ds-ink-2">
-                    {item.detail}
-                  </span>
-                </span>
-              </DropdownMenuRadioItem>
-            );
-          })}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div role="menu" aria-label="审批策略" className="flex flex-col gap-0.5">
+      {APPROVAL_POLICIES.map((item) => {
+        const Icon = item.icon;
+        const selected = item.id === policy;
+        return (
+          <SelectorOption
+            key={item.id}
+            variant={mobile ? "sheet" : "popover"}
+            role="menuitemradio"
+            aria-checked={selected}
+            aria-label={item.label}
+            selected={selected}
+            leading={<Icon size={16} aria-hidden="true" />}
+            title={item.label}
+            description={item.detail}
+            trailing={
+              selected ? (
+                <Check size={16} aria-hidden="true" className="text-ds-accent" />
+              ) : undefined
+            }
+            onClick={() => onSelect(item.id)}
+          />
+        );
+      })}
+    </div>
   );
 }
