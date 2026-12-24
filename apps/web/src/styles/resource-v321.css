@@ -367,7 +367,7 @@
 }
 
 .res321-mobile .res321-panel:not([data-testid="resource-panel-terminal"]) {
-  padding-bottom: calc(58px + 8px + var(--ds-safe-bottom) + 28px);
+  padding-bottom: calc(58px + 8px + var(--ds-safe-bottom));
 }
 
 .res321-mobile[data-resource-tab="terminal"] .res321-mobile-body {
@@ -375,7 +375,7 @@
 }
 
 .res321-mobile[data-resource-tab="terminal"] .res321-panel[data-testid="resource-panel-terminal"] {
-  padding-bottom: calc(58px + 8px + var(--ds-safe-bottom) + 28px);
+  padding-bottom: calc(58px + 8px + var(--ds-safe-bottom));
 }
 
 .res321-mobile-tabbar {

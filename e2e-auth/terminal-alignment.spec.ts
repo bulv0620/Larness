@@ -191,7 +191,10 @@ test("VA-7 terminal inset shell, mobile ownership, bottom clearance and resize s
     expect(mobile.screen.height).toBeGreaterThan(120);
     expect(mobile.keys.y).toBeGreaterThanOrEqual(mobile.screen.bottom - 1);
     expect(mobile.footer.y).toBeGreaterThanOrEqual(mobile.keys.bottom - 1);
-    expect(mobile.footer.bottom).toBeLessThanOrEqual(mobile.tabbar.y - 20);
+    // WP-9: the old 28px extra band is gone; the footer ends exactly at the
+    // floating tab bar instead of leaving a second clearance above it.
+    expect(mobile.footer.bottom).toBeLessThanOrEqual(mobile.tabbar.y + 1);
+    expect(mobile.footer.bottom).toBeGreaterThanOrEqual(mobile.tabbar.y - 1);
     expect(mobile.scrollWidth).toBe(mobile.innerWidth);
 
     // Resize sync: a viewport change while holding input fits and posts new grid dimensions.

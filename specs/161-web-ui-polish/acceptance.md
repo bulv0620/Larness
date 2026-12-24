@@ -20,7 +20,7 @@
 | 12 | 项目左侧无箭头，鼠标、键盘均可展开和收起 | WP-6 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 13 | 按下方[尺寸复核](#尺寸复核)检查全局字号、控件与可用空间，核对移动端及等宽文字例外 | WP-1 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 14 | 模型与策略面板不再常驻“下一轮生效”，逐页核对同类说明及保留的风险提示 | WP-1 已清理并记录（见下），待人工复核 |
-| 15 | 手机工作区内容与底栏之间无额外空带，最后一行可点，键盘弹起不遮挡输入 | 待验 |
+| 15 | 手机工作区内容与底栏之间无额外空带，最后一行可点，键盘弹起不遮挡输入 | WP-9 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 16 | 手机展开 Git 历史详情，外层间距不叠加，长提交信息可读 | WP-8 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 17 | 模拟断线，多处横幅收为标题旁一个红色圆形感叹号，点开可查看并重试，恢复后消失 | WP-5 已实施并记录（见下），待人工复核与 WP-10 复测 |
 
@@ -165,3 +165,15 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 - **视觉/尺寸验收**：`.artifacts/visual/161/wp8/before/`（改前桌面 2 + 手机 1）、`.artifacts/visual/161/wp8/after/`（6 张：desktop-git-changes / desktop-git-narrow / mobile-git-changes / real-desktop-git-long-branch / real-desktop-git-long-branch-narrow / real-mobile-git-history-expanded），`.artifacts/reports/161/wp8-visual.json` 17/17 断言（双入口、双分组顺序、单行输入 32、按钮同行、滚动时提交栏固定、窄栏 head 486/486 无溢出、手机两分组/输入/提交栏位于列表下且高于底栏）。已人工实看 desktop 与 mobile Git 截图、展开后的手机历史截图。
 - **已执行命令**：`pnpm check` 通过（Web 157 / 1110；Agent 80+1；Server 1384+15；biome / typecheck 通过；期间一次 Web worker SIGABRT / 堆上限噪声重跑通过）；`pnpm build` 通过；Mock E2E `pnpm exec playwright test --workers=1` 48/48；Auth 定向 `git.spec.ts` 3/3 + 新 `git-polish.spec.ts` 2/2；完整 Auth 92/92（15.3m）。
 - **未验证 / 待人工**：WP-9 移动工作区底部间距后续；完整 Prod E2E 与 WP-10 双端复测留后续；手机为 Chromium 模拟，未上真机；人工实看已做，最终人工复核待 WP-10。
+
+
+## WP-9 移动工作区底部间距与遮挡回归（2026-12-25）
+
+- **统一面板底部预留**：`.res321-mobile .res321-panel`（非终端）与 terminal override 的 `padding-bottom` 从 `calc(58px + 8px + var(--ds-safe-bottom) + 28px)` 改为 `calc(58px + 8px + var(--ds-safe-bottom))`。浮动 Tab Bar 本身占 58px、底部间距 8px + 安全区，原 28px 顶部额外缓冲在手机文件/Git/终端/预览/服务五个页都形成一条空带，予以删除；这是按阶段 8 批准反馈 15 对 V3.2.1 旧规范（`58+8+safe+28`）的有意偏差，冻结原型文档不改。
+- **五个页实测（390×844，VITE_USE_MOCKS=1）**：文件 / Git / 终端 / 预览 / 服务 `resource-panel` 的 padding-bottom 均 94→66；内容可用底部 750→778，tabbar top 778、tabbar 高 58、底距 8，因此内容底 = tabbar 顶，gap 28→0。文件 `.res321-tree-scroll` 视口高 698→726（+28），滚动到底后 `.res321-tree-scroll` 底=778 tabbar 顶，工具栏仍 sticky；终端 `.res321-terminal-panel` 底 750→778 且贴 tabbar 顶（深色底连续无空带）。其余页面不做单独 hack，共享同一条底部预留。
+- **末项可达 / 触控面积**：文件树滚到底后 `README.md` 行可见（bottom≤tabbar top，高≥44），单击可选中（aria-current）；Git `提交说明…` 单行输入和提交按钮仍在 tabbar 上方（gap≤8），输入不不可点；所有面板 `padding-bottom` 仍严格等于 `tabbar 高 + 底距`（66px），未用负 margin 或覆盖隐藏末项。`--ds-safe-bottom:24px` 模拟时 padding 变 90、tabbar top 754，内容底仍=tabbar 顶（安全区只预留一次）。
+- **键盘避让**：模拟软键盘把视口压到 390×520，Git 提交输入仍完整可见且底边≤ tabbar 顶（面板 flex 收缩，无覆盖）；恢复 844 后布局复原。触控目标（文件行 44、提交按钮 44、tabbar 各 tab）未缩小。
+- **回归检查**：新增 `e2e/mobile-workspace-spacing.spec.ts`：五页 padding = tabbar 高+底距且 ≤66.5（无 +28），逐页 content bottom = tabbar top；文件滚底可点 README；Git 键盘缩小视口后输入仍可达；模拟 safe-area 24 时 padding=90 且内容底=tabbar top。`e2e-auth/terminal-alignment.spec.ts` 的 VA-7 底部净空断言按新规范从 `footer.bottom ≤ tabbar.y − 20` 改为 footer 底=tabbar 顶（±1，原先 28px 额外带不再保留）。既有 `e2e/git-chrome.spec.ts`（提交栏紧贴列表）和 Auth `git.spec.ts` 移动端测试同步通过。无组件逻辑、接口、存储、依赖变更。
+- **视觉验收**：`.artifacts/visual/161/wp9/before/`（5 页 × 顶部/滚动底）与 `.artifacts/visual/161/wp9/after/`（5 页 × 滚动底）各 10 张；`.artifacts/reports/161/wp9-spacing-probe.mjs` / `wp9-spacing-probe-after.mjs` 前后测量。人工实看文件、Git、终端在 scroll 后的底部（文件末项贴近 tabbar、Git 提交栏与 tabbar 间从明显 28 空带缩到 8px 列表内边距、终端黑底与 tabbar 连续）。预览/服务列表短时自然空白，与底部预留无关。
+- **已执行命令**：`pnpm check` 通过（Web 157 / 1110；Agent 80+1；Server 1384+15；biome/typecheck 通过）；`pnpm build` 通过；Mock E2E `pnpm exec playwright test --workers=1` 49/49；完整 Auth 92/92（15.3m；首轮 91/92 仅 VA-7 的旧 28px 净空断言失败，按新规范更新该断言后 terminal-alignment 单独 1/1 与完整复跑 92/92 均通过）。
+- **未验证 / 待人工**：完整 Prod E2E、WP-10 双端尺寸复测与逐条人工验收留后续；手机为 Chromium 模拟，未上真机；软键盘为视口缩小模拟，未在真机键盘/横屏实测。
