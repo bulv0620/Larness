@@ -6,8 +6,8 @@
 
 | 编号 | 复核操作与预期 | 结果 |
 |---|---|---|
-| 01 | 限速刷新，应用出现前有品牌加载动画，失败时能退出加载状态 | 待验 |
-| 02 | 生产构建打开新标签并刷新旧标签，均显示当前品牌图标 | 待验 |
+| 01 | 限速刷新，应用出现前有品牌加载动画，失败时能退出加载状态 | WP-2 已实施并记录（见下），待人工复核与 WP-10 复测 |
+| 02 | 生产构建打开新标签并刷新旧标签，均显示当前品牌图标 | WP-2 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 03 | 逐页检查空态，图标与短句作为整体水平垂直居中，无副文，有新增操作时仅下置一个按钮 | 待验 |
 | 04 | 双端新聊天项目置顶，工具行左侧仅加号与模型，加号可上传、开关联网搜索及选择策略 | 待验 |
 | 05 | 长会话输入区无顶部横线、底部统计或空槽，核对用量仍被记录 | 待验 |
@@ -88,3 +88,11 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 - Auth E2E：首轮完整运行 79/87，8 项失败为标尺/说明/窄桌面触控断言与 2 处实现回退（历史行高 49>48、终端外壳 padding 10≠12）；已修复并定向复跑通过（git、phase3 P1/S3/S5、settings-alignment、terminal-alignment）；最终完整 Auth 套件 87/87 通过（14.8m，phase3-corrective S5 首轮失败项在定向复跑中通过）；末次小幅按钮高度收尾后，settings-alignment / memory / jobs / ops-alignment / service-ops 定向复跑 16/16 通过。
 - **复核调整后验证**：设置页/图标复核调整后再次执行 `pnpm check`（Web 155 文件 / 1096 项；Agent 80 通过 + 1 跳过；Server 1384 通过 + 15 跳过）、`pnpm build`、Mock E2E 37/37、定向 Auth（settings-alignment / memory / jobs / ops-alignment / service-ops）16/16 通过。
 - **未验证 / 待人工**：移动端仅做浏览器模拟（未上真机触控/软键盘），Prod E2E 与全阶段双端复测留在 WP-10；复核后的代表性对比截图（设置页、运维、对话文件、Git、手机）待人工负责人检查。
+
+## WP-2 启动动画与浏览器图标（2026-12-24）
+
+- **范围**：沿用 WP-1 尺寸与语义 token；`apps/web/index.html` 启动占位改为 `ds` 页面底色上的 64×64 圆角品牌容器（圆角 19、`--ds-bg-content` 底、auth logo 阴影）+ 34×34 折叠页品牌图形，图形以 1.6s 轻微明暗呼吸指示加载；不引入人为最短展示时长。减少动效或 forced-colors 下静态展示，支持系统深浅预加载（脚本加载前由 `prefers-color-scheme` 与 `:root:not([data-theme])` 兜底，脚本到达后按 `larness.theme` 设置 `data-theme`）。主模块失败显示“页面加载失败，请重新加载。”与重载链接，15s 未完成同样退出加载态。
+- **浏览器图标与缓存**：`apps/web/public/favicon.svg` 由旧蓝底白 L 改为与 `LarnessLogo` 同路径的折叠页负形 L 品牌图标（白底圆角、深色图形、浅描边），`index.html` 引用 `/favicon.svg?v=2` 以绕开旧 URL 缓存；`apps/server/src/api/static.ts` 的 `/favicon.svg` 响应改为 `cache-control: no-cache`（允许条件请求重验证），生产 `dist/index.html` 与 `dist/favicon.svg` 已核对为新内容。
+- **真实浏览器检查**：使用 `pnpm build` 后的真实 `e2e-server` 生产构建（Chromium 1.65.0），分别在 1440×900 与 390×844、浅/深主题及深色减少动效下延迟主脚本截图检查：启动容器中心偏差 0px、加载后启动层隐藏；浅色背景 `rgb(245,246,248)` / 容器 `rgb(255,255,255)` / 图形 `rgb(29,29,31)`，深色 `rgb(16,17,20)` / `rgb(25,27,31)` / `rgb(245,245,247)`；正常动效 `startup-breathe`（1 个动画），减少动效 `animation-name: none`（0 个动画）；`/favicon.svg?v=2` 返回 200、`image/svg+xml`、`cache-control: no-cache`。截图与明细在 `.artifacts/visual/161/wp2/`、`.artifacts/reports/161/wp2-check.json`（本地不提交）。
+- **自动化验证**：新增 `apps/web/src/app/startupAssets.test.ts`（三处品牌路径一致、旧图标移除、版本化链接、无 LARNESS 字标、减少动效与失败入口）；更新 `e2e-auth/startup.spec.ts`（脚本加载前品牌图形、居中几何、深色与减少动效、bootstrap 失败重试、主模块失败重载、favicon 内容与链接）；更新 `apps/server/test/api/static.test.ts`（favicon `no-cache` 与版本查询）。已执行 `pnpm check`（Web 156 文件 / 1099 项、Agent 80 通过 + 1 跳过、Server 1384 通过 + 15 跳过，biome/typecheck 通过）、`pnpm build`、`pnpm exec playwright test -c playwright.auth.config.ts startup.spec.ts` 4/4、`pnpm exec playwright test -c playwright.prod.config.ts startup.spec.ts` 4/4。
+- **未验证 / 待人工**：未在真实旧缓存浏览器配置上做多版本升级目视；旧缓存绕过依赖版本化 URL 与新标签/刷新加载；浏览器标签页图标外观与人工复核留在 WP-10。

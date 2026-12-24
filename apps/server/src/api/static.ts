@@ -50,7 +50,8 @@ export function registerStaticRoutes(app: FastifyInstance, options: StaticRoutes
   });
 
   app.get("/favicon.svg", async (_request, reply) => {
-    return reply.sendFile("favicon.svg", { maxAge: "1d" });
+    reply.header("cache-control", "no-cache");
+    return reply.sendFile("favicon.svg", { cacheControl: false });
   });
 
   const indexHandler = async (request: FastifyRequest, reply: FastifyReply): Promise<unknown> => {

@@ -127,6 +127,12 @@ describe("static hosting", () => {
         const favicon = await app.inject({ method: "GET", url: "/favicon.svg" });
         expect(favicon.statusCode).toBe(200);
         expect(favicon.headers["content-type"]).toContain("svg");
+        expect(favicon.headers["cache-control"]).toBe("no-cache");
+        expect(favicon.body).toContain("<svg");
+
+        const versionedFavicon = await app.inject({ method: "GET", url: "/favicon.svg?v=2" });
+        expect(versionedFavicon.statusCode).toBe(200);
+        expect(versionedFavicon.headers["cache-control"]).toBe("no-cache");
 
         const deepLink = await app.inject({ method: "GET", url: "/sessions/ses_1" });
         expect(deepLink.statusCode).toBe(200);
