@@ -1,7 +1,7 @@
 import type { GitAction } from "@larness/shared";
-import { ConfirmDialog, ErrorMessage, Textarea } from "@larness/ui";
+import { Button, ConfirmDialog, EmptyState, ErrorMessage, ErrorState, Textarea } from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, CheckCircle2, Layers } from "lucide-react";
+import { Check, CheckCircle2, GitBranch, Layers } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ResourceWorkspaceLayout } from "@/components/resource/ResourceWorkspace";
 import { createGitAction, executeGitAction } from "@/features/git/api";
@@ -64,20 +64,29 @@ function diffId(projectId: string, path: string) {
   return `diff:${projectId}:${path}`;
 }
 
-function EmptyMobileState({
-  kind,
-  icon: Icon,
-}: {
-  kind: "worktree" | "staged";
-  icon: typeof CheckCircle2;
-}) {
+function GitEmptyState({ view }: { view: "worktree" | "staged" | "all" }) {
+  const worktree = view !== "staged";
   return (
-    <div className="res321-git-mobile-empty">
-      <Icon size={30} aria-hidden="true" />
-      <strong>{kind === "worktree" ? "工作区没有未暂存更改" : "暂存区为空"}</strong>
-      <span>
-        {kind === "worktree" ? "新的修改会出现在这里。" : "先在「更改」中暂存要提交的文件。"}
-      </span>
+    <EmptyState
+      icon={worktree ? <CheckCircle2 /> : <Layers />}
+      title={worktree ? "工作区干净" : "暂存区为空"}
+      className="h-full py-6"
+    />
+  );
+}
+
+function GitUnavailableState({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div role="alert" className="p-3">
+      <ErrorState
+        title="Git 暂不可用"
+        description="无法读取 Git 状态，请稍后重试。"
+        action={
+          <Button appearance="v321" variant="secondary" size="sm" onClick={onRetry}>
+            重试
+          </Button>
+        }
+      />
     </div>
   );
 }
@@ -118,9 +127,16 @@ function RealGitChangesPanel({
     setError("");
   };
 
-  if (projectId === null) return <p className="res321-git-empty">暂无 Git 仓库</p>;
-  if (status.isPending) return <p className="res321-git-empty">读取 Git 状态…</p>;
-  if (status.isError && !status.data) return <p className="res321-git-empty">Git 暂不可用</p>;
+  if (projectId === null)
+    return <EmptyState icon={<GitBranch />} title="暂无 Git 仓库" className="h-full py-6" />;
+  if (status.isPending)
+    return (
+      <p role="status" className="m-0 p-3 font-ds ds-type-caption text-ds-ink-2">
+        读取 Git 状态…
+      </p>
+    );
+  if (status.isError && !status.data)
+    return <GitUnavailableState onRetry={() => void status.refetch()} />;
   const data = status.data;
   if (!data) return null;
   const { staged, worktree } = splitGitChanges(data);
@@ -188,11 +204,7 @@ function RealGitChangesPanel({
 
   const renderRows = (rows: GitTreeChange[], view: "worktree" | "staged") => {
     if (!rows.length) {
-      return mobile ? (
-        <EmptyMobileState kind={view} icon={view === "worktree" ? CheckCircle2 : Layers} />
-      ) : (
-        <p className="res321-git-empty">{view === "worktree" ? "工作区干净" : "暂存区为空"}</p>
-      );
+      return <GitEmptyState view={view} />;
     }
     return mobile ? (
       <GitMobileChangeList changes={rows} {...treeActions} />
@@ -231,7 +243,7 @@ function RealGitChangesPanel({
                 <GitChangeTree changes={group.rows} {...treeActions} />
               </details>
             ))}
-            {!totalChanges ? <p className="res321-git-empty">工作区干净</p> : null}
+            {!totalChanges ? <GitEmptyState view="all" /> : null}
           </>
         ) : mode === "worktree" ? (
           renderRows(worktree, "worktree")
@@ -330,7 +342,7 @@ function DemoGitChangesPanel({
 
   if (!active) return null;
   if (!project?.git) {
-    return <p className="res321-git-empty">暂无 Git 仓库</p>;
+    return <EmptyState icon={<GitBranch />} title="暂无 Git 仓库" className="h-full py-6" />;
   }
   const rows: GitTreeChange[] = changes.map((change) => ({
     path: change.path,
@@ -353,11 +365,7 @@ function DemoGitChangesPanel({
     });
   const list = (items: GitTreeChange[], view: "worktree" | "staged") => {
     if (!items.length) {
-      return layout === "mobile" ? (
-        <EmptyMobileState kind={view} icon={view === "worktree" ? CheckCircle2 : Layers} />
-      ) : (
-        <p className="res321-git-empty">{view === "worktree" ? "工作区干净" : "暂存区为空"}</p>
-      );
+      return <GitEmptyState view={view} />;
     }
     return layout === "mobile" ? (
       <GitMobileChangeList
@@ -406,7 +414,7 @@ function DemoGitChangesPanel({
               </summary>
               {list(staged, "staged")}
             </details>
-            {!rows.length ? <p className="res321-git-empty">工作区干净</p> : null}
+            {!rows.length ? <GitEmptyState view="all" /> : null}
           </>
         ) : mode === "worktree" ? (
           list(worktree, "worktree")

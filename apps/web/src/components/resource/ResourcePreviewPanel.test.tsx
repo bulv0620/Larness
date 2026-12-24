@@ -261,6 +261,7 @@ describe("ResourceServicesPanel", () => {
       </QueryClientProvider>,
     );
     expect(screen.getByText("选择一个项目后查看服务")).toBeVisible();
+    expect(screen.getByText("选择一个项目后查看服务").closest("[data-empty-state]")).not.toBeNull();
     expect(listProcesses).not.toHaveBeenCalled();
   });
 

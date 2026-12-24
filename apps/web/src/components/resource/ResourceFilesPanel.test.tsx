@@ -160,6 +160,7 @@ describe("ResourceFilesPanel", () => {
     renderPanel("split");
     expect(screen.getByTestId("fake-file-tree")).toBeVisible();
     expect(screen.getByText("从文件树打开文件")).toBeVisible();
+    expect(screen.getByText("从文件树打开文件").closest("[data-empty-state]")).not.toBeNull();
   });
 
   it("switches mobile between file list, editor and transfers subviews", () => {

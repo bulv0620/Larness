@@ -542,7 +542,10 @@ describe("MemoryPage scopes and list states", () => {
         limit: 200,
       }),
     );
-    expect(await within(page).findByText("还没有记忆")).toBeVisible();
+    const emptyTitle = await within(page).findByText("还没有记忆");
+    expect(emptyTitle).toBeVisible();
+    expect(emptyTitle.closest("[data-empty-state]")).not.toBeNull();
+    expect(within(page).getAllByRole("button", { name: "新建记忆" })).toHaveLength(1);
 
     await user.click(within(page).getByRole("button", { name: "跨项目偏好" }));
     await waitFor(() =>
@@ -653,6 +656,7 @@ describe("MemoryPage scopes and list states", () => {
       "/?view=settings&section=memory&scope=project&project=prj_1&memory=mem_missing",
     );
     expect(await screen.findByText("找不到该记忆")).toBeVisible();
+    expect(screen.getByText("找不到该记忆").closest("[data-empty-state]")).not.toBeNull();
     expect(api.listProjectMemories).toHaveBeenCalledWith("prj_1", { limit: 200 });
     await user.click(screen.getByRole("button", { name: "返回记忆与偏好" }));
     await waitFor(() =>

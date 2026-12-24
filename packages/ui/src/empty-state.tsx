@@ -4,26 +4,32 @@ import { cn } from "./cn";
 export interface EmptyStateProps {
   icon?: ReactNode;
   title: ReactNode;
-  description?: ReactNode;
+  /** Necessary reason for non-empty states such as missing or unavailable targets. */
+  reason?: ReactNode;
   action?: ReactNode;
   size?: "compact" | "default";
+  tone?: "default" | "inverse";
   className?: string;
 }
 
 export function EmptyState({
   icon,
   title,
-  description,
+  reason,
   action,
   size = "default",
+  tone = "default",
   className,
 }: EmptyStateProps) {
   const compact = size === "compact";
+  const inverse = tone === "inverse";
   return (
     <div
+      data-empty-state="true"
       className={cn(
-        "flex flex-col items-center justify-center gap-2 text-center font-ds text-ds-ink",
-        compact ? "px-5 py-6" : "px-5 pb-6 pt-[52px]",
+        "flex min-h-[240px] w-full flex-1 flex-col items-center justify-center gap-3 px-5 py-8 text-center font-ds",
+        inverse ? "[color:var(--res-term-ink,#e6e9ef)]" : "text-ds-ink",
+        compact && "min-h-[180px] gap-2 px-4 py-6",
         className,
       )}
     >
@@ -31,7 +37,10 @@ export function EmptyState({
         <div
           aria-hidden="true"
           className={cn(
-            "grid shrink-0 place-items-center bg-ds-secondary text-ds-ink-2",
+            "grid shrink-0 place-items-center",
+            inverse
+              ? "[background:rgba(255,255,255,0.08)] [color:var(--res-term-dim,#8c93a0)]"
+              : "bg-ds-secondary text-ds-ink-2",
             compact
               ? "size-10 rounded-[13px] [&>svg]:size-5"
               : "size-[52px] rounded-[16px] [&>svg]:size-6",
@@ -40,13 +49,22 @@ export function EmptyState({
           {icon}
         </div>
       ) : null}
-      <p className="font-ds text-[17px] leading-[23px] font-semibold text-ds-ink">{title}</p>
-      {description ? (
-        <p className="max-w-[300px] font-ds ds-type-caption ds-wrap-pretty text-ds-ink-2">
-          {description}
+      <p
+        className={cn(
+          "max-w-[min(100%,380px)] font-ds ds-wrap-pretty text-current",
+          compact
+            ? "text-[14px] leading-[20px] font-medium"
+            : "text-[17px] leading-[23px] font-semibold",
+        )}
+      >
+        {title}
+      </p>
+      {reason ? (
+        <p className="max-w-[min(100%,380px)] font-ds ds-type-caption ds-wrap-pretty text-current opacity-70">
+          {reason}
         </p>
       ) : null}
-      {action ? <div className="mt-2">{action}</div> : null}
+      {action ? <div className="mt-1">{action}</div> : null}
     </div>
   );
 }

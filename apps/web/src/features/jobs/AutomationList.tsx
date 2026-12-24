@@ -19,6 +19,7 @@ export function AutomationList({
   jobs,
   loading,
   error,
+  errorMessage,
   onRetry,
   onCreate,
   onOpen,
@@ -32,6 +33,7 @@ export function AutomationList({
   jobs: ScheduledJobListItemDto[];
   loading: boolean;
   error: boolean;
+  errorMessage?: string;
   onRetry: () => void;
   onCreate: () => void;
   onOpen: (id: string) => void;
@@ -43,7 +45,7 @@ export function AutomationList({
   onBack: () => void;
 }) {
   return (
-    <div className="min-w-0">
+    <div className="flex min-h-[calc(100dvh-64px)] min-w-0 flex-col">
       <PageHeader
         title="自动化"
         variant="primary"
@@ -58,7 +60,7 @@ export function AutomationList({
       ) : error && jobs.length === 0 ? (
         <div role="alert">
           <ManagementErrorBlock
-            title="任务列表读取失败，请刷新重试。"
+            title={errorMessage ?? "任务列表读取失败，请刷新重试。"}
             onRetry={onRetry}
             retryLabel="重试"
           />
@@ -67,7 +69,6 @@ export function AutomationList({
         <EmptyState
           icon={<Workflow />}
           title="还没有自动化任务"
-          description="按计划运行项目任务，并保留最近执行记录。"
           action={
             <Button appearance="v321" variant="primary" size="sm" onClick={onCreate}>
               新建任务

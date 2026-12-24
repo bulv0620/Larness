@@ -6,10 +6,21 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  EmptyState,
   IconButton,
 } from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronRight, Layers, Lock, Monitor, RefreshCw, ServerOff, X } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  FolderOpen,
+  Layers,
+  Lock,
+  Monitor,
+  RefreshCw,
+  ServerOff,
+  X,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { listProcesses, processesKey } from "@/features/processes/api";
 import { BrowserView } from "@/features/windows/BrowserView";
@@ -245,7 +256,7 @@ export function ResourcePreviewPanel({
           </span>
         </div>
         {!USE_MOCKS && projectId === null ? (
-          <p className="res321-preview-empty">选择一个项目后查看服务</p>
+          <EmptyState icon={<FolderOpen />} title="选择一个项目后查看服务" />
         ) : !USE_MOCKS && query.isPending ? (
           <p role="status" className="res321-preview-empty">
             正在读取服务…
@@ -262,7 +273,7 @@ export function ResourcePreviewPanel({
             </button>
           </div>
         ) : targets.length === 0 ? (
-          <p className="res321-preview-empty">暂无已登记的服务</p>
+          <EmptyState icon={<Monitor />} title="暂无已登记的服务" />
         ) : (
           <ul className="res321-preview-list">
             {targets.map((target) => (

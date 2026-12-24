@@ -1,4 +1,4 @@
-import { BottomSheet, cn, SelectorOption } from "@larness/ui";
+import { BottomSheet, cn, EmptyState, SelectorOption } from "@larness/ui";
 import {
   Box,
   Check,
@@ -363,16 +363,21 @@ export function ModelControl({
   const modelsContent = (
     <>
       {groups.length === 0 ? (
-        <div className="px-2.5 py-2 text-[12.5px] leading-[18px] text-ds-ink-2">
-          <p>{catalogError ? "目录暂不可用。" : "还没有模型连接。"}</p>
-          <AppLink
-            to={modelsSettingsUrl}
-            onNavigate={() => close(false)}
-            className="mt-1 inline-flex min-h-11 items-center rounded-ds-control px-1 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus md:min-h-8"
-          >
-            打开模型与凭据
-          </AppLink>
-        </div>
+        <EmptyState
+          size="compact"
+          icon={<Box />}
+          title={catalogError ? "目录暂不可用" : "还没有模型连接"}
+          action={
+            <AppLink
+              to={modelsSettingsUrl}
+              onNavigate={() => close(false)}
+              className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus md:min-h-8"
+            >
+              打开模型与凭据
+            </AppLink>
+          }
+          className="min-h-0 py-4"
+        />
       ) : null}
       {groups.map((group) => {
         const headingId = `${panelId}-${group.credentialProfileId}`;
@@ -391,15 +396,22 @@ export function ModelControl({
             </p>
             <ul aria-labelledby={headingId} className="m-0 flex list-none flex-col gap-0.5 p-0">
               {group.models.length === 0 ? (
-                <li className="px-2.5 py-2 text-[12.5px] leading-[18px] text-ds-ink-2">
-                  <span>{group.lastRefreshError ? "目录读取失败。" : "此 Key 暂无可选模型"}</span>
-                  <AppLink
-                    to={modelsSettingsUrl}
-                    onNavigate={() => close(false)}
-                    className="ml-1 inline-flex min-h-11 items-center rounded px-0.5 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus md:min-h-7"
-                  >
-                    打开模型与凭据
-                  </AppLink>
+                <li>
+                  <EmptyState
+                    size="compact"
+                    icon={<Box />}
+                    title={group.lastRefreshError ? "目录读取失败。" : "此 Key 暂无可选模型"}
+                    action={
+                      <AppLink
+                        to={modelsSettingsUrl}
+                        onNavigate={() => close(false)}
+                        className="inline-flex min-h-11 items-center rounded px-0.5 font-medium text-ds-brand outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ds-focus md:min-h-7"
+                      >
+                        打开模型与凭据
+                      </AppLink>
+                    }
+                    className="min-h-0 py-3"
+                  />
                 </li>
               ) : null}
               {group.models.map((item) => {

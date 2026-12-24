@@ -1,5 +1,5 @@
 import { DEFAULT_PROJECT_ID, type GatewaySnapshot, type SessionSummary } from "@larness/shared";
-import { ConfirmDialog, cn, ErrorMessage, Input } from "@larness/ui";
+import { Button, ConfirmDialog, cn, EmptyState, ErrorMessage, Input } from "@larness/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
@@ -922,7 +922,10 @@ export function ProjectSidebar({
                                 />
                               ))
                             ) : hasDraft ? null : (
-                              <div className="ws321-empty-row">暂无会话</div>
+                              <div className="ws321-empty-row">
+                                <Inbox size={14} aria-hidden="true" />
+                                <span>暂无会话</span>
+                              </div>
                             )}
                             {canExpandSessions ? (
                               <button
@@ -981,11 +984,31 @@ export function ProjectSidebar({
                 ) : null}
 
                 {visibleProjects.length === 0 && standaloneSessions.length === 0 ? (
-                  <div className="ws321-empty-card">
-                    {normalized
-                      ? "没有匹配的项目或会话"
-                      : "还没有登记项目。点击项目标题旁的 + 添加本机目录。"}
-                  </div>
+                  normalized ? (
+                    <EmptyState
+                      size="compact"
+                      icon={<Search />}
+                      title="没有匹配的项目或会话"
+                      className="min-h-[160px] px-3 py-4"
+                    />
+                  ) : (
+                    <EmptyState
+                      size="compact"
+                      icon={<FolderOpen />}
+                      title="还没有登记项目"
+                      action={
+                        <Button
+                          appearance="v321"
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setProjectDialogOpen(true)}
+                        >
+                          添加项目目录
+                        </Button>
+                      }
+                      className="min-h-[200px] px-3 py-4"
+                    />
+                  )
                 ) : null}
               </>
             )}

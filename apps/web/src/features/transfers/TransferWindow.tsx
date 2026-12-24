@@ -1,4 +1,4 @@
-import { cn } from "@larness/ui";
+import { cn, EmptyState } from "@larness/ui";
 import {
   ArrowDown,
   ArrowDownToLine,
@@ -342,11 +342,9 @@ export function TransferWindow({ mobile = false }: { mobile?: boolean }) {
 
   return (
     <div className={cn("res321-transfer-window", mobile && "is-mobile")}>
-      {mobile ? null : (
+      {mobile || transfers.length === 0 ? null : (
         <div className="res321-transfer-head">
-          <span className="text-ink">
-            {active ? `${active} 项进行中` : transfers.length ? "没有进行中的传输" : "暂无传输"}
-          </span>
+          <span className="text-ink">{active ? `${active} 项进行中` : "没有进行中的传输"}</span>
           <span className="text-ink-3">共 {transfers.length} 项</span>
           <button
             type="button"
@@ -480,7 +478,12 @@ export function TransferWindow({ mobile = false }: { mobile?: boolean }) {
           })}
         </ul>
       ) : (
-        <div className="res321-transfer-empty">拖入或粘贴文件即可上传</div>
+        <EmptyState
+          size="compact"
+          icon={<ArrowUpFromLine />}
+          title="暂无传输"
+          className="min-h-0 flex-1 py-6"
+        />
       )}
     </div>
   );

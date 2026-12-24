@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ManagementPage } from "@/features/management/ManagementPage";
+import { ApiError } from "@/lib/api";
 import type { ApiCredential, ApiModelCatalog } from "@/lib/workspaceApi";
 import { useNormalizedAppRoute } from "@/navigation/useAppNavigation";
 
@@ -241,9 +242,31 @@ describe("ModelsPage read states", () => {
     second.unmount();
 
     api.listCredentials.mockResolvedValue([]);
-    renderModels();
+    const emptyPage = renderModels();
     expect(await screen.findByText("还没有模型连接")).toBeVisible();
+    expect(screen.getByText("还没有模型连接").closest("[data-empty-state]")).not.toBeNull();
+    expect(screen.getAllByRole("button", { name: "添加连接" })).toHaveLength(1);
+    expect(screen.queryByText(/添加连接前/)).toBeNull();
     expect(screen.queryByRole("button", { name: /DeepSeek/ })).toBeNull();
+    emptyPage.unmount();
+
+    api.listCredentials.mockResolvedValue([]);
+    api.listModelCatalog.mockRejectedValue(new Error("catalog unavailable"));
+    renderModels();
+    expect(await screen.findByText("模型目录读取失败")).toBeVisible();
+    expect(screen.queryByText("还没有模型连接")).toBeNull();
+    expect(screen.getByRole("button", { name: "重试" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "添加连接" })).toBeVisible();
+  });
+
+  it("shows a permission failure instead of an empty state when reads are forbidden", async () => {
+    api.listCredentials.mockRejectedValue(new ApiError(403, "FORBIDDEN", "raw forbidden"));
+    api.listModelCatalog.mockResolvedValue(catalogFixture());
+    renderModels();
+    expect(await screen.findByText("当前操作没有权限。")).toBeVisible();
+    expect(screen.queryByText("还没有模型连接")).toBeNull();
+    expect(screen.queryByText(/raw forbidden/)).toBeNull();
+    expect(screen.getByRole("button", { name: "重试" })).toBeVisible();
   });
 
   it("keeps saved keys selectable when the catalog is unavailable and shows the warning", async () => {

@@ -194,7 +194,7 @@ it("keeps the commit draft and expanded commits while switching Git segments", a
   expect(calls(fetchMock, `/git/commits/${mergeHash}`)).toBe(detailCalls);
 });
 
-it("shows the same quiet empty state in both Git segments", async () => {
+it("shows the same failure state with retry in both Git segments", async () => {
   const fetchMock = vi.fn(async (url: string) => {
     if (url.includes("/git/presence")) return json({ available: true, repository: true });
     if (url.includes("/git/status")) return json({ error: { code: "GIT_UNAVAILABLE" } }, 503);
@@ -208,12 +208,17 @@ it("shows the same quiet empty state in both Git segments", async () => {
   const changesPanel = document.getElementById("git-segment-panel-changes");
   if (!changesPanel) throw new Error("Missing git-segment-panel-changes");
   expect(await within(changesPanel).findByText("Git 暂不可用")).toBeVisible();
+  expect(within(changesPanel).getByRole("alert")).toBeVisible();
+  expect(within(changesPanel).getByRole("button", { name: "重试" })).toBeVisible();
+  expect(changesPanel.querySelector("[data-empty-state]")).toBeNull();
 
   fireEvent.click(segmentTab("历史"));
   const historyPanel = document.getElementById("git-segment-panel-history");
   if (!historyPanel) throw new Error("Missing git-segment-panel-history");
   expect(await within(historyPanel).findByText("Git 暂不可用")).toBeVisible();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(within(historyPanel).getByRole("alert")).toBeVisible();
+  expect(within(historyPanel).getByRole("button", { name: "重试" })).toBeVisible();
+  expect(historyPanel.querySelector("[data-empty-state]")).toBeNull();
   expect(calls(fetchMock, "/git/log")).toBe(0);
 });
 

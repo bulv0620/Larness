@@ -1,6 +1,7 @@
 import {
   Button,
   ConfirmDialog,
+  EmptyState,
   ErrorState,
   Field,
   GroupedList,
@@ -12,6 +13,7 @@ import {
 } from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  Box,
   ChevronRight,
   KeyRound,
   Pencil,
@@ -490,16 +492,15 @@ export function ConnectionDetail({
           back={{ label: "模型与凭据", onClick: () => nav.goBack() }}
         />
         <div className="pt-1">
-          <div className="rounded-ds-group bg-ds-content p-5 text-center">
-            <p className="font-ds text-[17px] leading-[23px] font-semibold text-ds-ink">
-              找不到该连接
-            </p>
-            <div className="mt-3">
+          <EmptyState
+            icon={<KeyRound />}
+            title="找不到该连接"
+            action={
               <Button appearance="v321" variant="secondary" size="sm" onClick={backToList}>
                 返回模型与凭据
               </Button>
-            </div>
-          </div>
+            }
+          />
         </div>
       </div>
     );
@@ -827,9 +828,34 @@ export function ConnectionDetail({
             }
           />
           {group === undefined ? (
-            <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
-              {catalogPending ? "正在读取模型目录…" : "目录暂不可用"}
-            </div>
+            catalogPending ? (
+              <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
+                正在读取模型目录…
+              </p>
+            ) : catalogError || directoryUnavailable ? (
+              <ErrorState
+                title="目录暂不可用"
+                description="无法读取此 Key 的模型目录，可稍后刷新重试。"
+              />
+            ) : (
+              <EmptyState size="compact" icon={<Box />} title="目录尚未同步" />
+            )
+          ) : models.length === 0 ? (
+            <EmptyState
+              icon={<Box />}
+              title="此 Key 暂无模型"
+              action={
+                <Button
+                  appearance="v321"
+                  variant="secondary"
+                  size="sm"
+                  leading={<Plus size={16} aria-hidden="true" />}
+                  onClick={() => setCapabilityEdit(emptyCapabilityEdit())}
+                >
+                  登记模型
+                </Button>
+              }
+            />
           ) : (
             <>
               <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -858,14 +884,8 @@ export function ConnectionDetail({
                   登记模型
                 </Button>
               </div>
-              {models.length === 0 ? (
-                <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
-                  此 Key 暂无模型
-                </div>
-              ) : filteredModels.length === 0 ? (
-                <div className="rounded-ds-group bg-ds-content px-4 py-6 text-center font-ds ds-type-caption text-ds-ink-2">
-                  没有匹配的模型
-                </div>
+              {filteredModels.length === 0 ? (
+                <EmptyState size="compact" icon={<Search />} title="没有匹配的模型" />
               ) : (
                 <ul className="m-0 list-none overflow-hidden rounded-ds-group bg-ds-content p-0">
                   {filteredModels.map((model) => (

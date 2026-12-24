@@ -1,6 +1,7 @@
-import { Button, IconContainer, PageHeader, Toast } from "@larness/ui";
-import { KeyRound, TriangleAlert } from "lucide-react";
+import { Button, cn, EmptyState, ErrorState, PageHeader, Toast } from "@larness/ui";
+import { KeyRound } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { operationError } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
 import type { ApiCredential } from "@/lib/workspaceApi";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
@@ -10,24 +11,12 @@ import { ModelsList } from "./ModelsList";
 import type { ModelNotice } from "./modelHelpers";
 import { useCredentialsQuery, useModelCatalogQuery } from "./modelQueries";
 
-export function NoModelsState({
-  catalogError,
-  onRetry,
-  onAdd,
-}: {
-  catalogError: boolean;
-  onRetry: () => void;
-  onAdd: () => void;
-}) {
+export function NoModelsState({ onAdd }: { onAdd: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-5 py-8 text-center">
-      <IconContainer tone={catalogError ? "gray" : "blue"} size="lg">
-        {catalogError ? <TriangleAlert /> : <KeyRound />}
-      </IconContainer>
-      <p className="font-ds text-[17px] leading-[23px] font-semibold text-ds-ink">
-        {catalogError ? "目录暂不可用" : "还没有模型连接"}
-      </p>
-      <div className="mt-2 flex flex-wrap justify-center gap-2">
+    <EmptyState
+      icon={<KeyRound />}
+      title="还没有模型连接"
+      action={
         <Button
           appearance="v321"
           variant="primary"
@@ -37,13 +26,8 @@ export function NoModelsState({
         >
           添加连接
         </Button>
-        {catalogError ? (
-          <Button appearance="v321" variant="secondary" size="sm" onClick={onRetry}>
-            重试
-          </Button>
-        ) : null}
-      </div>
-    </div>
+      }
+    />
   );
 }
 
@@ -102,6 +86,9 @@ export function ModelsPage() {
   const catalog = USE_MOCKS ? undefined : catalogQuery.data;
   const loading = !USE_MOCKS && credentialsQuery.isPending;
   const loadError = !USE_MOCKS && credentialsQuery.isError;
+  const loadErrorText = loadError
+    ? operationError(credentialsQuery.error, "模型连接读取失败，请重试。")
+    : "";
   const retry = (): void => {
     void credentialsQuery.refetch();
     void catalogQuery.refetch();
@@ -115,14 +102,14 @@ export function ModelsPage() {
       正在读取模型连接…
     </p>
   ) : loadError ? (
-    <div className="rounded-ds-group bg-ds-content p-5 text-center">
-      <p className="font-ds ds-type-body text-ds-ink">模型连接读取失败，请重试。</p>
-      <div className="mt-3">
+    <ErrorState
+      title={loadErrorText}
+      action={
         <Button appearance="v321" variant="secondary" size="sm" onClick={retry}>
           重试
         </Button>
-      </div>
-    </div>
+      }
+    />
   ) : hasCredentials ? (
     <ModelsList
       credentials={credentials}
@@ -133,8 +120,29 @@ export function ModelsPage() {
       onOpenConnection={openConnection}
       onAddConnection={openAdd}
     />
+  ) : catalogQuery.isError ? (
+    <ErrorState
+      title="模型目录读取失败"
+      description="无法读取可用的模型目录，请稍后重试。"
+      action={
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            appearance="v321"
+            variant="primary"
+            size="sm"
+            data-connection-focus="add"
+            onClick={openAdd}
+          >
+            添加连接
+          </Button>
+          <Button appearance="v321" variant="secondary" size="sm" onClick={retry}>
+            重试
+          </Button>
+        </div>
+      }
+    />
   ) : (
-    <NoModelsState catalogError={catalogQuery.isError} onRetry={retry} onAdd={openAdd} />
+    <NoModelsState onAdd={openAdd} />
   );
 
   const detailState = loading ? (
@@ -142,14 +150,14 @@ export function ModelsPage() {
       正在读取模型连接…
     </p>
   ) : loadError ? (
-    <div className="rounded-ds-group bg-ds-content p-5 text-center">
-      <p className="font-ds ds-type-body text-ds-ink">模型连接读取失败，请重试。</p>
-      <div className="mt-3">
+    <ErrorState
+      title={loadErrorText}
+      action={
         <Button appearance="v321" variant="secondary" size="sm" onClick={retry}>
           重试
         </Button>
-      </div>
-    </div>
+      }
+    />
   ) : connection === "new" ? (
     <AddConnectionPage notify={notify} />
   ) : (
@@ -168,7 +176,10 @@ export function ModelsPage() {
     <div
       data-testid="models-page"
       data-layout={connection === null ? "list" : "detail"}
-      className="w-full max-w-[800px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12"
+      className={cn(
+        "w-full max-w-[800px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12",
+        connection === null && "flex min-h-[calc(100dvh-64px)] flex-col",
+      )}
     >
       {connection === null ? (
         <>

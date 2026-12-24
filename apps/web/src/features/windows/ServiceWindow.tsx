@@ -1,5 +1,5 @@
 import type { ProcessDto } from "@larness/shared";
-import { Button, ConfirmDialog, ErrorMessage, IconButton } from "@larness/ui";
+import { Button, ConfirmDialog, EmptyState, ErrorMessage, IconButton } from "@larness/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -69,7 +69,7 @@ function MockServiceWindow({ tab, layout }: { tab: WindowTab; layout: ServiceWin
       </div>
       <div className="res321-service-body">
         {services.length === 0 ? (
-          <p className="res321-service-empty">当前项目暂无后台服务</p>
+          <EmptyState icon={<Server />} title="当前项目暂无后台服务" className="h-full py-6" />
         ) : (
           <ul className="res321-service-list">
             {services.map((service) => (
@@ -104,7 +104,7 @@ export function ServiceWindow({
   if (USE_MOCKS) return <MockServiceWindow tab={tab} layout={layout} />;
   const projectId = tab.projectId;
   if (!projectId) {
-    return <div className="res321-service-empty-state">选择一个项目后查看服务</div>;
+    return <EmptyState icon={<Server />} title="选择一个项目后查看服务" className="h-full py-6" />;
   }
   return (
     <ProcessServiceWindow
@@ -181,12 +181,7 @@ function ProcessServiceWindow({
           </div>
           <ErrorMessage message={query.isError ? "服务读取失败，请刷新重试。" : null} />
           {processes.length === 0 && !query.isError ? (
-            <div className="res321-service-empty">
-              <span className="res321-service-empty-icon" aria-hidden="true">
-                <Server size={24} />
-              </span>
-              <p>当前项目暂无后台服务</p>
-            </div>
+            <EmptyState icon={<Server />} title="当前项目暂无后台服务" className="h-full py-6" />
           ) : (
             <ul className="res321-service-list">
               {processes.map((process) => (
@@ -251,12 +246,7 @@ function ProcessServiceWindow({
       <div className="res321-service-body">
         <ErrorMessage message={query.isError ? "服务读取失败，请刷新重试。" : null} />
         {processes.length === 0 && !query.isError ? (
-          <div className="res321-service-empty">
-            <span className="res321-service-empty-icon" aria-hidden="true">
-              <Server size={24} />
-            </span>
-            <p>当前项目暂无后台服务</p>
-          </div>
+          <EmptyState icon={<Server />} title="当前项目暂无后台服务" className="h-full py-6" />
         ) : (
           <ul className="res321-service-list">
             {processes.map((process) => (

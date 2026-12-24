@@ -306,6 +306,8 @@ it("shows the empty state with a create action and creates a script job", async 
   vi.mocked(listJobs).mockResolvedValue({ items: [] });
   renderAt("/?view=automation");
   expect(await screen.findByText("还没有自动化任务")).toBeVisible();
+  expect(screen.getByText("还没有自动化任务").closest("[data-empty-state]")).not.toBeNull();
+  expect(screen.queryByText(/按计划运行项目任务/)).toBeNull();
   await expect
     .poll(() => screen.getAllByRole("button", { name: "新建任务" }).length)
     .toBeGreaterThan(0);
@@ -553,7 +555,9 @@ it("keeps the split placeholder when the list is empty, fails, is stacked, or an
   vi.mocked(listJobs).mockResolvedValueOnce({ items: [] });
   const empty = renderAt("/?view=automation", 1100);
   expect(await screen.findByText("还没有自动化任务")).toBeVisible();
+  expect(screen.getByText("还没有自动化任务").closest("[data-empty-state]")).not.toBeNull();
   expect(screen.getByText("选择一个自动化任务")).toBeVisible();
+  expect(screen.getByText("选择一个自动化任务").closest("[data-empty-state]")).not.toBeNull();
   expect(screen.queryByTestId("automation-detail")).toBeNull();
   empty.unmount();
 
@@ -571,6 +575,8 @@ it("keeps the split placeholder when the list is empty, fails, is stacked, or an
 
   renderAt("/?view=automation&task=job_missing", 1100);
   expect(await screen.findByText("找不到该自动化任务")).toBeVisible();
+  expect(screen.getByText("找不到该自动化任务").closest("[data-empty-state]")).not.toBeNull();
+  expect(screen.queryByText("任务不存在或已被删除。")).toBeNull();
   expect(screen.queryByRole("heading", { name: "每日检查" })).toBeNull();
   expect(screen.getByRole("button", { name: /每日检查/ })).not.toHaveAttribute("aria-current");
   fireEvent.click(screen.getByRole("button", { name: "返回任务列表" }));
@@ -596,6 +602,7 @@ it("does not switch to another task after deleting the auto-displayed task", asy
     expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=automation$/),
   );
   expect(await screen.findByText("选择一个自动化任务")).toBeVisible();
+  expect(screen.getByText("选择一个自动化任务").closest("[data-empty-state]")).not.toBeNull();
   expect(screen.queryByRole("heading", { name: "文档链接巡检" })).toBeNull();
 });
 

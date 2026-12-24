@@ -1,5 +1,5 @@
 import type { GitDiffView } from "@larness/shared";
-import { cn, ErrorMessage } from "@larness/ui";
+import { cn, EmptyState, ErrorMessage } from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
 import { FileCode2, Loader2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -114,11 +114,6 @@ function RealDiffView({
             ? "暂存区与 HEAD 没有文本差异。"
             : "工作区没有未暂存的文本差异。"
       }
-      hint={
-        commit
-          ? "重命名但没有内容变化、仅权限变化或二进制内容不会显示在这里。"
-          : "未跟踪文件、仅权限或行尾变化、以及只存在于另一侧的改动不会显示在这里；可切换“已暂存 / 工作区”，或直接打开工作区文件。"
-      }
       layout={layout}
       tabs={tabs}
       action={openButton}
@@ -132,7 +127,6 @@ function DiffBody({
   data,
   label,
   empty,
-  hint,
   layout,
   tabs,
   action,
@@ -142,7 +136,6 @@ function DiffBody({
   data: DiffData;
   label: string;
   empty: string;
-  hint: string;
   layout: DiffViewLayout;
   tabs?: ReactNode;
   action?: ReactNode;
@@ -192,10 +185,7 @@ function DiffBody({
           Diff 超过 1 MiB，已截断；不自动写入或覆盖文件。
         </p>
       ) : data.diff.trim() === "" ? (
-        <div className="res321-diff-empty">
-          <p>{empty}</p>
-          <p>{hint}</p>
-        </div>
+        <EmptyState icon={<FileCode2 />} title={empty} className="h-full py-6" />
       ) : (
         <div className="res321-diff-scroll">
           <div className="res321-diff-code">

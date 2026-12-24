@@ -1,6 +1,7 @@
 import type { ServiceOpsServiceDto } from "@larness/shared";
-import { CompactNavigation, Switch } from "@larness/ui";
+import { CompactNavigation, EmptyState, Switch } from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
+import { Terminal } from "lucide-react";
 import { useEffect } from "react";
 import {
   ManagementErrorBlock,
@@ -96,7 +97,12 @@ export function OpsLogs({
         ) : logsText ? (
           logsText
         ) : (
-          <span>暂无日志</span>
+          <EmptyState
+            tone="inverse"
+            icon={<Terminal />}
+            title="暂无日志"
+            className="min-h-[180px] py-6"
+          />
         )}
       </ManagementLogSurface>
 

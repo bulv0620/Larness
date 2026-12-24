@@ -181,7 +181,8 @@ describe("ModelControl desktop anchoring and two-level selection", () => {
     const dialog = screen.getByRole("dialog", { name: "模型与思考" });
     expect(within(dialog).getByRole("button", { name: "思考强度：不支持" })).toBeDisabled();
     await user.click(within(dialog).getByRole("button", { name: "模型：选择模型" }));
-    expect(within(dialog).getByText("还没有模型连接。")).toBeVisible();
+    expect(within(dialog).getByText("还没有模型连接")).toBeVisible();
+    expect(within(dialog).getByText("还没有模型连接").closest("[data-empty-state]")).not.toBeNull();
     expect(within(dialog).getByRole("link", { name: "打开模型与凭据" })).toHaveAttribute(
       "href",
       "/?view=settings&section=models",
@@ -267,7 +268,8 @@ describe("ModelControl mobile bottom sheet", () => {
     await user.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "模型与思考" });
     await user.click(within(dialog).getByRole("button", { name: "模型：选择模型" }));
-    expect(within(dialog).getByText("还没有模型连接。")).toBeVisible();
+    expect(within(dialog).getByText("还没有模型连接")).toBeVisible();
+    expect(within(dialog).getByText("还没有模型连接").closest("[data-empty-state]")).not.toBeNull();
     expect(within(dialog).queryByRole("button", { name: "选择模型" })).toBeNull();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "模型与思考" })).toBeNull();

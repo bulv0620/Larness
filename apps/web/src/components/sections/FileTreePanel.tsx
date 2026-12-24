@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  EmptyState,
   ErrorMessage,
 } from "@larness/ui";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -17,6 +18,7 @@ import {
   FilePlus2,
   Folder,
   FolderInput,
+  FolderOpen,
   FolderPlus,
   Funnel,
   FunnelX,
@@ -1183,9 +1185,12 @@ function Directory(props: DirectoryProps) {
         );
       })}
       {path === "." && query.isSuccess && !entries.length ? (
-        <p className="res321-mobile-tree-empty px-2 py-3 text-[10.5px] text-ink-3">
-          当前工作区暂无文件
-        </p>
+        <EmptyState
+          size="compact"
+          icon={<FolderOpen />}
+          title="当前工作区暂无文件"
+          className="min-h-[160px] flex-1 py-6"
+        />
       ) : null}
       {query.hasNextPage ? (
         <button

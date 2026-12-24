@@ -7,6 +7,7 @@ import {
   ManagementErrorBlock,
 } from "@/features/management/ManagementPrimitives";
 import { useManagementLayout } from "@/features/management/ManagementShell";
+import { operationError } from "@/lib/api";
 import { buildOpsUrl, OPS_ROOT_URL } from "@/navigation/appRoute";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
 import { useComposerStore } from "@/stores/composerStore";
@@ -52,6 +53,9 @@ export function OpsPage() {
   const items = servicesQuery.data?.items ?? [];
   const hasData = servicesQuery.data !== undefined;
   const loading = servicesQuery.isPending;
+  const listErrorMessage = servicesQuery.isError
+    ? operationError(servicesQuery.error, "服务加载失败，请重试。")
+    : undefined;
   const parentLabel = nav.meta?.parent?.label ?? "工作空间";
 
   const savedListScrollRef = useRef(0);
@@ -180,6 +184,7 @@ export function OpsPage() {
       unassociated={servicesQuery.data?.unassociated ?? []}
       loading={loading}
       error={servicesQuery.isError}
+      errorMessage={listErrorMessage}
       hasData={hasData}
       onRetry={() => void servicesQuery.refetch()}
       onOpen={openService}
@@ -238,7 +243,7 @@ export function OpsPage() {
           ) : null}
           <div role="alert">
             <ManagementErrorBlock
-              title="服务加载失败，请重试。"
+              title={listErrorMessage ?? "服务加载失败，请重试。"}
               onRetry={() => void servicesQuery.refetch()}
             />
           </div>
@@ -259,7 +264,6 @@ export function OpsPage() {
         <EmptyState
           icon={<Server />}
           title="找不到该服务"
-          description="服务不存在或已被移除。"
           action={
             <Button appearance="v321" variant="primary" size="sm" onClick={returnToList}>
               返回服务列表
@@ -302,9 +306,11 @@ export function OpsPage() {
                 {displayedServiceId !== null ? (
                   detailState
                 ) : (
-                  <div className="px-1 py-2 font-ds text-ds-ink-2">
-                    <p className="m-0 ds-type-body [font-weight:450]">选择一个正式应用</p>
-                  </div>
+                  <EmptyState
+                    icon={<Server />}
+                    title="选择一个正式应用"
+                    className="min-h-[calc(100dvh-64px)]"
+                  />
                 )}
               </div>
             </div>

@@ -614,6 +614,10 @@ describe("WebSearchPage read states", () => {
     const retry = screen.getByRole("button", { name: "重试" });
     expect(retry).toBeEnabled();
     await userEvent.setup().click(retry);
-    expect(await screen.findByText("还没有搜索 Key")).toBeVisible();
+    const emptyTitle = await screen.findByText("还没有搜索 Key");
+    expect(emptyTitle).toBeVisible();
+    expect(emptyTitle.closest("[data-empty-state]")).not.toBeNull();
+    expect(screen.queryByText(/添加 DeepSeek 或 GLM 的搜索 Key/)).toBeNull();
+    expect(screen.getAllByRole("button", { name: "添加搜索 Key" })).toHaveLength(1);
   });
 });

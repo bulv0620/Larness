@@ -1,4 +1,4 @@
-import { cn } from "@larness/ui";
+import { cn, EmptyState } from "@larness/ui";
 import {
   ArrowUpFromLine,
   ChevronDown,
@@ -6,6 +6,7 @@ import {
   FileCode2,
   FileText,
   Folder,
+  FolderOpen,
 } from "lucide-react";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { useDeselectOnBlank } from "@/features/files/useDeselectOnBlank";
@@ -179,7 +180,12 @@ export function DemoFileTreePanel({
       <div ref={panel} className="res321-tree-wrap">
         {mobileHeader}
         {mobile ? openFiles : null}
-        <p className="res321-tree-empty">当前项目暂无文件</p>
+        <EmptyState
+          size="compact"
+          icon={<FolderOpen />}
+          title="当前项目暂无文件"
+          className="min-h-[200px] py-6"
+        />
       </div>
     );
   }

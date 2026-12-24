@@ -41,7 +41,10 @@ it("explains an empty diff instead of rendering a blank panel", async () => {
   vi.stubGlobal("fetch", fetchMock);
   renderDiff();
   expect(await screen.findByText("工作区没有未暂存的文本差异。")).toBeVisible();
-  expect(screen.getByText(/未跟踪文件、仅权限或行尾变化/)).toBeVisible();
+  expect(
+    screen.getByText("工作区没有未暂存的文本差异。").closest("[data-empty-state]"),
+  ).not.toBeNull();
+  expect(screen.queryByText(/未跟踪文件、仅权限或行尾变化/)).toBeNull();
   expect(screen.queryByText("Diff 超过 1 MiB，已截断；不自动写入或覆盖文件。")).toBeNull();
 });
 

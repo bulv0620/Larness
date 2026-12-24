@@ -22,6 +22,7 @@ export function OpsList({
   unassociated,
   loading,
   error,
+  errorMessage,
   hasData,
   onRetry,
   onOpen,
@@ -34,6 +35,7 @@ export function OpsList({
   unassociated: { pm2Name: string; reason: string }[];
   loading: boolean;
   error: boolean;
+  errorMessage?: string;
   hasData: boolean;
   onRetry: () => void;
   onOpen: (id: string) => void;
@@ -43,7 +45,7 @@ export function OpsList({
   onBack: () => void;
 }) {
   return (
-    <div className="min-w-0">
+    <div className="flex min-h-[calc(100dvh-64px)] min-w-0 flex-col">
       <PageHeader title="运维" variant="primary" back={{ label: parentLabel, onClick: onBack }} />
 
       {loading && !hasData ? (
@@ -52,7 +54,10 @@ export function OpsList({
         </p>
       ) : error && !hasData ? (
         <div role="alert">
-          <ManagementErrorBlock title="服务加载失败，请重试。" onRetry={onRetry} />
+          <ManagementErrorBlock
+            title={errorMessage ?? "服务加载失败，请重试。"}
+            onRetry={onRetry}
+          />
         </div>
       ) : (
         <>
@@ -67,11 +72,7 @@ export function OpsList({
             </div>
           ) : null}
           {items.length === 0 ? (
-            <EmptyState
-              icon={<Server />}
-              title="暂无正式服务"
-              description="在项目会话中部署后，在这里启停和查看日志。"
-            />
+            <EmptyState icon={<Server />} title="暂无正式服务" />
           ) : (
             <section aria-label="正式应用">
               <SectionHeader title="正式应用" />

@@ -1,7 +1,7 @@
 import type { GitCommitFileView, GitCommitView } from "@larness/shared";
-import { ErrorMessage } from "@larness/ui";
+import { EmptyState, ErrorMessage } from "@larness/ui";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, GitMerge, Loader2 } from "lucide-react";
+import { ChevronDown, ChevronRight, FileText, GitBranch, GitMerge, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { readGitCommit, readGitLog } from "./api";
@@ -74,7 +74,8 @@ export function GitHistoryList({
       return next;
     });
 
-  if (head === null) return <p className="px-2 py-3 text-[11px] text-ink-3">还没有提交</p>;
+  if (head === null)
+    return <EmptyState icon={<GitBranch />} title="还没有提交" className="h-full py-6" />;
   if (history.isPending)
     return (
       <p className="flex items-center gap-2 px-2 py-3 text-[11px] text-ink-3">
@@ -94,7 +95,8 @@ export function GitHistoryList({
     seen.add(item.hash);
     return true;
   });
-  if (!items.length) return <p className="px-2 py-3 text-[11px] text-ink-3">还没有提交</p>;
+  if (!items.length)
+    return <EmptyState icon={<GitBranch />} title="还没有提交" className="h-full py-6" />;
   const indent = SUBJECT_OFFSET;
   return (
     <div className="min-h-0">
@@ -255,9 +257,12 @@ function CommitFiles({
   const value: GitCommitView = commit.data;
   if (!value.files.length)
     return (
-      <p style={{ paddingLeft: indent }} className="py-1 pr-2 text-[10.5px] text-ink-3">
-        {value.parents.length > 1 ? "该合并未引入额外文件改动" : "该提交没有文件改动"}
-      </p>
+      <EmptyState
+        size="compact"
+        icon={<FileText />}
+        title={value.parents.length > 1 ? "该合并未引入额外文件改动" : "该提交没有文件改动"}
+        className="min-h-0 py-3"
+      />
     );
   return (
     <div className="pb-1">

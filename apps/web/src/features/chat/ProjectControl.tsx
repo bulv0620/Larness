@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
+  EmptyState,
   SelectorOption,
 } from "@larness/ui";
 import { Check, ChevronDown, Folder } from "lucide-react";
@@ -150,12 +151,11 @@ export function ProjectControl({
               />
             ) : null}
             {projects.length === 0 ? (
-              <SelectorOption
-                variant="sheet"
-                role="menuitem"
-                disabled
-                leading={<Folder size={16} aria-hidden="true" />}
+              <EmptyState
+                size="compact"
+                icon={<Folder />}
                 title="暂无可用项目"
+                className="min-h-0 py-4"
               />
             ) : null}
             {projects.map((project) => {
@@ -224,9 +224,12 @@ export function ProjectControl({
           </DropdownMenuItem>
         ) : null}
         {projects.length === 0 ? (
-          <DropdownMenuItem disabled className="min-h-[36px] rounded-[13px] px-2">
-            暂无可用项目
-          </DropdownMenuItem>
+          <EmptyState
+            size="compact"
+            icon={<Folder />}
+            title="暂无可用项目"
+            className="min-h-0 py-4"
+          />
         ) : null}
         <div className="flex flex-col gap-0.5">
           {projects.map((project) => {

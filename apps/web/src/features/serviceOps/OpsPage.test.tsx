@@ -183,6 +183,19 @@ it("shows a list read error without presenting it as an empty list and retries",
   expect(await screen.findByRole("button", { name: /api/ })).toBeVisible();
 });
 
+it("shows a permission failure instead of an empty list when reads are forbidden", async () => {
+  vi.mocked(listFormalServices).mockRejectedValueOnce(
+    new ApiError(403, "FORBIDDEN", "raw forbidden"),
+  );
+  renderOps("/?view=ops");
+  expect(await screen.findByText("当前操作没有权限。")).toBeVisible();
+  expect(screen.queryByText("暂无正式服务")).toBeNull();
+  expect(screen.queryByText(/raw forbidden/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "重试" }));
+  expect(await screen.findByRole("button", { name: /api/ })).toBeVisible();
+  expect(screen.queryByText("暂无正式服务")).toBeNull();
+});
+
 it("shows the empty state with unassociated services and the safe PM2 command", async () => {
   vi.mocked(listFormalServices).mockResolvedValue({
     items: [],
@@ -191,6 +204,8 @@ it("shows the empty state with unassociated services and the safe PM2 command", 
   });
   renderOps("/?view=ops");
   expect(await screen.findByText("暂无正式服务")).toBeVisible();
+  expect(screen.getByText("暂无正式服务").closest("[data-empty-state]")).not.toBeNull();
+  expect(screen.queryByText(/在项目会话中部署后/)).toBeNull();
   expect(screen.getByText("未关联项目的 PM2 服务")).toBeVisible();
   expect(screen.getByText("other-app")).toBeVisible();
   expect(screen.getByText("命名空间不受 Larness 管理")).toBeVisible();
@@ -257,12 +272,14 @@ it("renders the split list/detail with real fields, deployments and log preview"
 it("shows not found instead of another service when the selected app is missing", async () => {
   renderOps("/?view=ops&app=tgt_missing", 1440);
   expect(await screen.findByText("找不到该服务")).toBeVisible();
+  expect(screen.getByText("找不到该服务").closest("[data-empty-state]")).not.toBeNull();
+  expect(screen.queryByText("服务不存在或已被移除。")).toBeNull();
   expect(screen.queryByRole("heading", { name: "api" })).toBeNull();
   expect(screen.getByRole("button", { name: /api/ })).not.toHaveAttribute("aria-current");
   fireEvent.click(screen.getByRole("button", { name: "返回服务列表" }));
   await waitFor(() => expect(screen.getByTestId("test-url")).toHaveTextContent(/^\/\?view=ops$/));
   expect(screen.queryByRole("heading", { name: "api" })).toBeNull();
-  expect(screen.getByText("选择一个正式应用")).toBeVisible();
+  expect(screen.getByText("选择一个正式应用").closest("[data-empty-state]")).not.toBeNull();
 });
 
 it("makes a stopped service start immediately with the strict control body", async () => {
@@ -380,6 +397,7 @@ it("shows deployment history loading/error/empty states with retry", async () =>
   vi.mocked(listFormalDeployments).mockResolvedValueOnce([]);
   renderOps(`/?view=ops&app=${targetId}`, 1440);
   expect(await screen.findByText("暂无部署记录")).toBeVisible();
+  expect(screen.getByText("暂无部署记录").closest("[data-empty-state]")).not.toBeNull();
 });
 
 it("shows log preview errors with retry, truncation notice and opens the logs page", async () => {

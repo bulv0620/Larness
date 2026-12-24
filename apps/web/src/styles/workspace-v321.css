@@ -524,6 +524,7 @@
 .ws321-more-row {
   display: flex;
   align-items: center;
+  gap: 6px;
   width: 100%;
   height: 36px;
   padding: 0 9px 0 30px;
@@ -532,6 +533,11 @@
   font-size: 12px;
   line-height: 18px;
   text-align: left;
+}
+
+.ws321-empty-row {
+  justify-content: center;
+  padding: 0 9px;
 }
 
 .ws321-more-row {
@@ -1204,6 +1210,11 @@
   min-height: 36px;
   padding-left: 34px;
   font-size: 13px;
+}
+
+.ws321-drawer-panel .ws321-empty-row {
+  justify-content: center;
+  padding: 0 12px;
 }
 
 .ws321-drawer-panel .ws321-more-row {

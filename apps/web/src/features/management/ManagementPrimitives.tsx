@@ -180,9 +180,9 @@ export function ManagementLogSurface({
         className,
       )}
     >
-      <pre className="m-0 whitespace-pre-wrap break-words font-[inherit] text-[inherit] [overflow-wrap:anywhere]">
+      <div className="m-0 whitespace-pre-wrap break-words font-[inherit] text-[inherit] [overflow-wrap:anywhere]">
         {children}
-      </pre>
+      </div>
     </section>
   );
 }

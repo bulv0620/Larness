@@ -11,7 +11,7 @@ import {
   StatusIndicator,
 } from "@larness/ui";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Clock, Pause, Play, Trash2, TriangleAlert } from "lucide-react";
+import { Check, Clock, History, Pause, Play, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   ManagementActionRow,
@@ -302,7 +302,6 @@ export function AutomationDetail({
           <EmptyState
             icon={<TriangleAlert />}
             title="找不到该自动化任务"
-            description="任务不存在或已被删除。"
             action={
               <Button appearance="v321" variant="primary" size="sm" onClick={backToList}>
                 返回任务列表
@@ -488,9 +487,7 @@ export function AutomationDetail({
             />
           </div>
         ) : runItems.length === 0 ? (
-          <div className="rounded-ds-group bg-ds-content px-3.5 py-4 font-ds ds-type-caption text-ds-ink-2">
-            还没有运行记录。
-          </div>
+          <EmptyState size="compact" icon={<History />} title="还没有运行记录。" />
         ) : (
           <>
             {runs.isError ? (

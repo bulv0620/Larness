@@ -1,9 +1,11 @@
-import { cn, Toast } from "@larness/ui";
+import { cn, EmptyState, Toast } from "@larness/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Workflow } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LeaveGuardDialog } from "@/features/management/LeaveGuardDialog";
 import { MANAGEMENT_CONTENT_CLASS } from "@/features/management/ManagementPrimitives";
 import { useManagementLayout } from "@/features/management/ManagementShell";
+import { operationError } from "@/lib/api";
 import { listProjects } from "@/lib/workspaceApi";
 import { AUTOMATION_ROOT_URL } from "@/navigation/appRoute";
 import { useAppNavigation } from "@/navigation/useAppNavigation";
@@ -219,6 +221,11 @@ export function AutomationPage() {
       jobs={jobs}
       loading={listQuery.isPending}
       error={listQuery.isError}
+      errorMessage={
+        listQuery.isError
+          ? operationError(listQuery.error, "任务列表读取失败，请刷新重试。")
+          : undefined
+      }
       onRetry={() => void listQuery.refetch()}
       onCreate={openCreate}
       onOpen={openTask}
@@ -268,9 +275,11 @@ export function AutomationPage() {
                     onBackToList={returnToList}
                   />
                 ) : (
-                  <div className="px-1 py-2 font-ds text-ds-ink-2">
-                    <p className="m-0 ds-type-body [font-weight:450]">选择一个自动化任务</p>
-                  </div>
+                  <EmptyState
+                    icon={<Workflow />}
+                    title="选择一个自动化任务"
+                    className="min-h-[calc(100dvh-64px)]"
+                  />
                 )}
               </div>
             </div>

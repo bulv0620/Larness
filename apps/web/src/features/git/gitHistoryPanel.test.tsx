@@ -112,6 +112,7 @@ it("treats an empty repository as no history and never calls the log endpoint", 
   vi.stubGlobal("fetch", fetchMock);
   renderPanel();
   expect(await screen.findByText("还没有提交")).toBeVisible();
+  expect(screen.getByText("还没有提交").closest("[data-empty-state]")).not.toBeNull();
   expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/git/log"))).toHaveLength(0);
 });
 

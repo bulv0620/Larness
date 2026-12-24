@@ -1,3 +1,5 @@
+import { Button, EmptyState, ErrorState } from "@larness/ui";
+import { GitBranch } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { type GitHistoryFile, GitHistoryList } from "@/features/git/GitHistoryList";
 import { useGitStatus } from "@/features/git/useGitStatus";
@@ -15,7 +17,7 @@ export function GitHistoryPanel({
   if (USE_MOCKS) {
     return (
       <div data-testid="git-history-panel" className="res321-git-history-empty">
-        <p className="text-[10.5px] leading-5 text-ink-3">示例模式不提供提交历史</p>
+        <EmptyState icon={<GitBranch />} title="示例模式不提供提交历史" className="h-full py-6" />
       </div>
     );
   }
@@ -46,10 +48,33 @@ function RealGitHistoryPanel({ projectId, active }: { projectId: string | null; 
       },
     });
 
-  if (projectId === null) return <p className="res321-git-history-empty">暂无 Git 仓库</p>;
-  if (status.isPending) return <p className="res321-git-history-empty">读取 Git 状态…</p>;
+  if (projectId === null)
+    return <EmptyState icon={<GitBranch />} title="暂无 Git 仓库" className="h-full py-6" />;
+  if (status.isPending)
+    return (
+      <p role="status" className="m-0 p-3 font-ds ds-type-caption text-ds-ink-2">
+        读取 Git 状态…
+      </p>
+    );
   if (status.isError && !status.data)
-    return <p className="res321-git-history-empty">Git 暂不可用</p>;
+    return (
+      <div role="alert" className="p-3">
+        <ErrorState
+          title="Git 暂不可用"
+          description="无法读取 Git 状态，请稍后重试。"
+          action={
+            <Button
+              appearance="v321"
+              variant="secondary"
+              size="sm"
+              onClick={() => void status.refetch()}
+            >
+              重试
+            </Button>
+          }
+        />
+      </div>
+    );
   const data = status.data;
   if (!data) return null;
 

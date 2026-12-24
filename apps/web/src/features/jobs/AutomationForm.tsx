@@ -117,10 +117,10 @@ function MissingJobError({ taskId, onBack }: { taskId: string | null; onBack: ()
       <EmptyState
         icon={<TriangleAlert />}
         title="找不到该自动化任务"
-        description={
+        reason={
           taskId === null
             ? "缺少有效的任务 ID，无法打开编辑页面。"
-            : `任务 ID「${taskId}」不存在或已被删除，无法打开编辑页面。`
+            : `任务 ID「${taskId}」不存在或已被删除。`
         }
         action={
           <Button appearance="v321" variant="primary" size="sm" onClick={onBack}>
@@ -375,7 +375,7 @@ export function AutomationForm({
       editQuery.error instanceof ApiError &&
       (editQuery.error.code === "NOT_FOUND" || editQuery.error.status === 404);
     if (notFound) {
-      return <MissingJobError taskId={taskId} onBack={() => nav.goBack(AUTOMATION_ROOT_URL)} />;
+      return <MissingJobError taskId={null} onBack={() => nav.goBack(AUTOMATION_ROOT_URL)} />;
     }
     return (
       <div className="mx-auto w-full max-w-[760px] min-w-0">

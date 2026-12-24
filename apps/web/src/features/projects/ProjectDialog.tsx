@@ -8,6 +8,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  EmptyState,
   ErrorMessage,
   Input,
 } from "@larness/ui";
@@ -179,7 +180,12 @@ function ProjectForm({ onClose }: { onClose: () => void }) {
               <Loader2 size={12} className="animate-spin" /> 正在读取目录…
             </div>
           ) : listingError ? null : listing?.entries.length === 0 ? (
-            <p className="px-2 py-3 text-[11px] text-ink-3">没有子目录</p>
+            <EmptyState
+              size="compact"
+              icon={<Folder />}
+              title="没有子目录"
+              className="min-h-0 py-4"
+            />
           ) : (
             listing?.entries.map((entry) => (
               <button

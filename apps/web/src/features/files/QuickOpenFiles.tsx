@@ -5,6 +5,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  EmptyState,
   ErrorMessage,
   Input,
 } from "@larness/ui";
@@ -223,20 +224,29 @@ function FileSearch({
       </div>
       {current &&
       !error &&
-      (opening ||
-        current !== term ||
-        query.isFetching ||
-        query.data?.partial ||
-        (query.isSuccess && !items.length)) ? (
+      (opening || current !== term || query.isFetching || query.data?.partial) ? (
         <p role="status" className="border-t border-line px-5 py-2.5 text-[11px] text-ink-3">
           {opening
             ? "正在打开文件…"
             : current !== term || query.isFetching
               ? "正在搜索…"
-              : query.data?.partial
-                ? "结果受限，请缩小关键词。"
-                : "没有匹配的文件。"}
+              : "结果受限，请缩小关键词。"}
         </p>
+      ) : null}
+      {current &&
+      !error &&
+      !opening &&
+      current === term &&
+      !query.isFetching &&
+      query.isSuccess &&
+      !query.data?.partial &&
+      !items.length ? (
+        <EmptyState
+          size="compact"
+          icon={<Search />}
+          title="没有匹配的文件"
+          className="min-h-0 border-t border-line py-5"
+        />
       ) : null}
     </DialogContent>
   );

@@ -1,4 +1,5 @@
 import { DEFAULT_PROJECT_ID, type FileScope, type LiveTerminal } from "@larness/shared";
+import { EmptyState } from "@larness/ui";
 import { useQuery } from "@tanstack/react-query";
 import { SquareTerminal } from "lucide-react";
 import { useEffect } from "react";
@@ -92,11 +93,15 @@ export function TerminalPicker({
           正在读取终端…
         </p>
       ) : (
-        <>
-          <SquareTerminal size={24} aria-hidden="true" className="res321-terminal-picker-icon" />
-          <p className="res321-terminal-picker-status">暂无运行中的终端</p>
-          <CreateTerminalButton scope={scope} className="res321-terminal-picker-btn is-primary" />
-        </>
+        <EmptyState
+          tone="inverse"
+          icon={<SquareTerminal />}
+          title="暂无运行中的终端"
+          action={
+            <CreateTerminalButton scope={scope} className="res321-terminal-picker-btn is-primary" />
+          }
+          className="h-full py-6"
+        />
       )}
     </div>
   );

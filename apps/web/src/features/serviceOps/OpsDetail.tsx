@@ -3,13 +3,14 @@ import {
   Button,
   CompactNavigation,
   ConfirmDialog,
+  EmptyState,
   ErrorState,
   GroupedList,
   SectionHeader,
   StatusIndicator,
 } from "@larness/ui";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Play, RotateCw, Square } from "lucide-react";
+import { History, Play, RotateCw, Square, Terminal } from "lucide-react";
 import { useState } from "react";
 import {
   ManagementErrorBlock,
@@ -269,7 +270,13 @@ export function OpsDetail({
           ) : logsText ? (
             logsText
           ) : (
-            <span>暂无日志</span>
+            <EmptyState
+              size="compact"
+              tone="inverse"
+              icon={<Terminal />}
+              title="暂无日志"
+              className="min-h-[120px] py-4"
+            />
           )}
         </ManagementLogSurface>
         {logs.data?.truncated ? (
@@ -350,9 +357,7 @@ export function OpsDetail({
               />
             </div>
           ) : (deployments.data ?? []).length === 0 ? (
-            <div className="rounded-ds-group bg-ds-content px-4 py-3.5 font-ds ds-type-caption text-ds-ink-2">
-              暂无部署记录
-            </div>
+            <EmptyState size="compact" icon={<History />} title="暂无部署记录" />
           ) : (
             <GroupedList as="ul" aria-label="部署历史">
               {(deployments.data ?? []).map((deployment, index) => {

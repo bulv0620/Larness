@@ -568,7 +568,7 @@ export function WebSearchPage() {
   return (
     <div
       data-testid="web-search-page"
-      className="w-full max-w-[800px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12"
+      className="flex min-h-[calc(100dvh-64px)] w-full max-w-[800px] flex-col px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12"
     >
       <PageHeader
         title="联网搜索"
@@ -603,7 +603,7 @@ export function WebSearchPage() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-5 min-[900px]:gap-4">
+        <div className="flex flex-1 flex-col gap-5 min-[900px]:gap-4">
           <section>
             <GroupedList aria-label="联网搜索状态">
               <div className="flex min-h-[58px] items-center justify-between gap-4 px-4 py-2.5 min-[900px]:min-h-[56px] min-[900px]:px-3.5 min-[900px]:py-2">
@@ -637,7 +637,7 @@ export function WebSearchPage() {
             </GroupedList>
           </section>
 
-          <section>
+          <section className="flex flex-1 flex-col">
             <SectionHeader
               title="搜索连接"
               action={
@@ -659,12 +659,10 @@ export function WebSearchPage() {
               <EmptyState
                 icon={<KeyRound />}
                 title="还没有搜索 Key"
-                description="添加 DeepSeek 或 GLM 的搜索 Key 后即可开启联网搜索。"
-                size="compact"
                 action={
                   <Button
                     appearance="v321"
-                    variant="secondary"
+                    variant="primary"
                     size="sm"
                     leading={<Plus size={16} aria-hidden="true" />}
                     disabled={busy}

@@ -220,7 +220,7 @@ it("shows the missing upstream before enabling remote actions and explains crede
   await waitFor(() => expect(push).toBeEnabled());
 });
 
-it("shows unavailable Git as a muted empty state without repository actions", async () => {
+it("shows unavailable Git as a failure state with retry without repository actions", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(
@@ -232,12 +232,9 @@ it("shows unavailable Git as a muted empty state without repository actions", as
     ),
   );
   renderPanel();
-  const empty = await screen.findByText("Git 暂不可用");
-  expect(empty).toHaveClass("res321-git-empty");
-  expect(empty).not.toHaveClass("text-danger");
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(await screen.findByText("Git 暂不可用")).toBeVisible();
+  expect(screen.getByRole("button", { name: "重试" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "推送" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "重试" })).not.toBeInTheDocument();
 });
 
 it("keeps refresh feedback on the button without inserting a processing row", async () => {
@@ -378,12 +375,17 @@ it("shows mobile empty states for worktree and staged views", async () => {
     }),
   );
   const worktree = renderPanel({ mode: "worktree", layout: "mobile" });
-  expect(await screen.findByText("工作区没有未暂存更改")).toBeVisible();
-  expect(screen.getByText("新的修改会出现在这里。")).toBeVisible();
+  const emptyWorktree = await screen.findByText("工作区干净");
+  expect(emptyWorktree).toBeVisible();
+  expect(emptyWorktree.closest("[data-empty-state]")).not.toBeNull();
+  expect(screen.queryByText("工作区没有未暂存更改")).toBeNull();
+  expect(screen.queryByText("新的修改会出现在这里。")).toBeNull();
   worktree.unmount();
   const staged = renderPanel({ mode: "staged", layout: "mobile" });
-  expect(await screen.findByText("暂存区为空")).toBeVisible();
-  expect(screen.getByText("先在「更改」中暂存要提交的文件。")).toBeVisible();
+  const emptyStaged = await screen.findByText("暂存区为空");
+  expect(emptyStaged).toBeVisible();
+  expect(emptyStaged.closest("[data-empty-state]")).not.toBeNull();
+  expect(screen.queryByText("先在「更改」中暂存要提交的文件。")).toBeNull();
   expect(screen.getByLabelText("提交信息")).toBeVisible();
   expect(staged.container.querySelector(".res321-git-commit")).not.toBeNull();
 });
@@ -398,6 +400,7 @@ it("shows the repository boundary without reading Git when no project is selecte
     </QueryClientProvider>,
   );
   expect(screen.getByText("暂无 Git 仓库")).toBeVisible();
+  expect(screen.getByText("暂无 Git 仓库").closest("[data-empty-state]")).not.toBeNull();
   expect(screen.queryByLabelText("提交信息")).toBeNull();
   expect(fetchMock).not.toHaveBeenCalled();
 });

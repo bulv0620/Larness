@@ -342,7 +342,7 @@ export function MemoryPage() {
     <div
       data-testid="memory-page"
       data-layout={isSplit ? "split" : "stacked"}
-      className={`w-full ${widthClass} px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12`}
+      className={`flex min-h-[calc(100dvh-64px)] w-full ${widthClass} flex-col px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12`}
     >
       {!isNarrowDetail ? (
         <PageHeader
@@ -495,25 +495,40 @@ export function MemoryPage() {
             className={
               splitWithDetail
                 ? "grid grid-cols-[minmax(300px,350px)_minmax(0,1fr)] items-start gap-8"
-                : "block"
+                : "flex flex-1 flex-col"
             }
           >
             {!isNarrowDetail ? (
-              <div key="list" className="min-w-0">
-                <section aria-label="记忆列表" className="min-w-0">
+              <div key="list" className="flex min-w-0 flex-1 flex-col">
+                <section aria-label="记忆列表" className="flex min-w-0 flex-1 flex-col">
                   <SectionHeader
                     title="记忆"
                     action={
-                      <Button
-                        appearance="v321"
-                        variant="secondary"
-                        size="sm"
-                        leading={<Plus size={16} aria-hidden="true" />}
-                        disabled={projectMemoryDisabled}
-                        onClick={openCreate}
-                      >
-                        新建记忆
-                      </Button>
+                      projectMemoryDisabled ||
+                      (!listLoading && !listError && items.length === 0) ? (
+                        projectMemoryDisabled ? (
+                          <Button
+                            appearance="v321"
+                            variant="secondary"
+                            size="sm"
+                            leading={<Plus size={16} aria-hidden="true" />}
+                            disabled
+                            onClick={openCreate}
+                          >
+                            新建记忆
+                          </Button>
+                        ) : undefined
+                      ) : (
+                        <Button
+                          appearance="v321"
+                          variant="secondary"
+                          size="sm"
+                          leading={<Plus size={16} aria-hidden="true" />}
+                          onClick={openCreate}
+                        >
+                          新建记忆
+                        </Button>
+                      )
                     }
                   />
                   {projectMemoryDisabled ? (
@@ -542,10 +557,17 @@ export function MemoryPage() {
                     <EmptyState
                       icon={<Brain />}
                       title={emptyTitle}
-                      description={
-                        status === "active" ? "Agent 会在发现稳定事实时自动学习。" : undefined
+                      action={
+                        <Button
+                          appearance="v321"
+                          variant="primary"
+                          size="sm"
+                          leading={<Plus size={16} aria-hidden="true" />}
+                          onClick={openCreate}
+                        >
+                          新建记忆
+                        </Button>
                       }
-                      size="compact"
                     />
                   ) : (
                     <ul className="m-0 list-none overflow-hidden rounded-ds-group bg-ds-content p-0">
@@ -667,11 +689,10 @@ export function MemoryPage() {
                         back={{ label: "记忆与偏好", onClick: () => nav.goBack() }}
                       />
                     ) : null}
-                    <div className="rounded-ds-group bg-ds-content p-5 text-center">
-                      <p className="font-ds text-[17px] leading-[23px] font-semibold text-ds-ink">
-                        找不到该记忆
-                      </p>
-                      <div className="mt-3">
+                    <EmptyState
+                      icon={<Brain />}
+                      title="找不到该记忆"
+                      action={
                         <Button
                           appearance="v321"
                           variant="secondary"
@@ -680,8 +701,8 @@ export function MemoryPage() {
                         >
                           返回记忆与偏好
                         </Button>
-                      </div>
-                    </div>
+                      }
+                    />
                   </div>
                 ) : (
                   <MemoryDetail

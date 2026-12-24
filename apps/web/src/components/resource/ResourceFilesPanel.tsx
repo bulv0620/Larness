@@ -1,5 +1,5 @@
-import { cn } from "@larness/ui";
-import { ChevronLeft } from "lucide-react";
+import { cn, EmptyState } from "@larness/ui";
+import { ChevronLeft, FileText } from "lucide-react";
 import { FileTreePanel } from "@/components/sections/FileTreePanel";
 import { useFileDraftStore } from "@/features/files/drafts";
 import { useTransferStore } from "@/features/transfers/store";
@@ -161,7 +161,7 @@ export function ResourceFilesPanel({
                 onClose={requestCloseActive}
               />
             ) : (
-              <div className="res321-panel-empty">从文件树打开文件</div>
+              <EmptyState icon={<FileText />} title="从文件树打开文件" className="h-full py-6" />
             )}
           </div>
         </div>
