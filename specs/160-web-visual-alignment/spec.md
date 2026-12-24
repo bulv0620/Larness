@@ -2,7 +2,7 @@
 id: 160-web-visual-alignment
 title: Web 重构阶段 7：V3.2.1 双端视觉对齐
 milestone: 发布后 Web 重构
-status: done
+status: active
 depends_on: [157-web-resources, 158-web-automation-ops]
 owners: [human]
 created: 2026-12-23
@@ -13,7 +13,7 @@ updated: 2026-12-24
 
 [审计与证据](acceptance.md) · [计划](plan.md) · [任务](tasks.md) · [冻结设计](../../docs/prototypes/ui-redesign/v3.2.1/design-freeze.md)
 
-2026-12-23 人类确认规格、任务拆分、P1–P4 及联合验收。实施基于 159 已完成的 WCL-1～WCL-5，WCL-6 保持 review，不阻塞 VA-4。VA-12 已在同一最终代码上联合复核 159 与 160，2026-12-24 经人类负责人确认与阶段 6 一起收口，见 [验收记录](acceptance.md#va-12-双端集成与独立复核2026-12-24)。
+2026-12-23 人类确认规格、任务拆分、P1–P4 及联合验收。实施基于 159 已完成的 WCL-1～WCL-5，WCL-6 保持 review，不阻塞 VA-4。VA-12 已在同一最终代码上完成联合复核并提交 `review`，等待人类负责人确认后与阶段 6 一起收口，见 [验收记录](acceptance.md#va-12-双端集成与独立复核2026-12-24)。
 
 ## 目标与边界
 
