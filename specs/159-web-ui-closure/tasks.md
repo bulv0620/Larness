@@ -50,7 +50,7 @@
 
 ## WCL-6 集成验收与兼容性检查
 
-- 状态：`review`（2026-12-23，文档提交 `docs(web): complete phase 6 acceptance and compatibility checks (WCL-6)`；等待人类最终验收确认）。
+- 状态：`done`（2026-12-23 完成内部验收，文档提交 `docs(web): complete phase 6 acceptance and compatibility checks (WCL-6)`；2026-12-24 与阶段 7 在同一最终代码上联合复核，经人类负责人确认收口）。
 - 按计划完成最终回归和 Git 可回退性预检，在 `acceptance.md` 记录一次结果，同步本切片、`specs/ROADMAP.md`、`STATUS.md`。
 - 测试与验收覆盖 A1–A8。核对工程门禁、三套 E2E、视觉抽查或免图理由、秘密扫描、Git 预检与 WCL-1 旧偏好兼容性结果。未测项明确，提交人类评审，通过后正式收口。
-- 结果：`pnpm check`、`pnpm build`、Mock E2E 27/27、Auth E2E 77/77、Prod E2E 77/77 全部通过；3 张代表截图实看通过且无秘密命中；Git 基线祖先与实现差异反向应用只读预检通过；A1–A8 汇总与未测项见 [acceptance.md](acceptance.md)。
+- 结果：2026-12-23 内部验收通过 `pnpm check`、`pnpm build`、Mock E2E 27/27、Auth E2E 77/77、Prod E2E 77/77 与 3 张代表截图；2026-12-24 联合最终验收通过 `pnpm check`、`pnpm build`、Mock 33/33、Auth 87/87、Prod 87/87、4 张生产截图与秘密扫描 0，Git 基线祖先与实现差异反向应用只读预检通过；A1–A8 汇总、最终联合证据与未测项见 [acceptance.md](acceptance.md) 与 [160 VA-12](../160-web-visual-alignment/acceptance.md#va-12-双端集成与独立复核2026-12-24)。
