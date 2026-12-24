@@ -8,7 +8,7 @@ import {
   IconButton,
 } from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Maximize2, Menu, Minimize2, MoreHorizontal, PanelRight } from "lucide-react";
+import { Menu, MoreHorizontal, PanelRight } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { ResourceWorkspaceLayout } from "@/components/resource/ResourceWorkspace";
 import { operationError } from "@/lib/api";
@@ -52,11 +52,9 @@ export function ConversationWorkspace({
   const refetchWorkspace = snapshot.refetch;
   const { sessionId, projectId, setMobileSidebar, draftSession } = useNavigationStore();
   const workspaceCollapsed = useResourceLayoutStore((state) => state.workspaceCollapsed);
-  const workspaceExpanded = useResourceLayoutStore((state) => state.workspaceExpanded);
   const toggleWorkspaceCollapsed = useResourceLayoutStore(
     (state) => state.toggleWorkspaceCollapsed,
   );
-  const setWorkspaceExpanded = useResourceLayoutStore((state) => state.setWorkspaceExpanded);
   const narrowView = useResourceWorkspaceStore((state) => state.narrowView);
   const setNarrowView = useResourceWorkspaceStore((state) => state.setNarrowView);
   const openMobileWorkspace = useResourceWorkspaceStore((state) => state.openMobileWorkspace);
@@ -241,15 +239,6 @@ export function ConversationWorkspace({
                 onClick={onResourceToggle}
               >
                 <PanelRight size={16} />
-              </IconButton>
-            )}
-            {centered || singlePage ? null : (
-              <IconButton
-                label={workspaceExpanded ? "返回分栏" : "工作空间全宽"}
-                className="hidden md:inline-flex"
-                onClick={() => setWorkspaceExpanded(!workspaceExpanded)}
-              >
-                {workspaceExpanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
               </IconButton>
             )}
             {hasSessionActions ? (

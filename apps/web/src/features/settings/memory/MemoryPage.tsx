@@ -342,7 +342,7 @@ export function MemoryPage() {
     <div
       data-testid="memory-page"
       data-layout={isSplit ? "split" : "stacked"}
-      className={`flex min-h-[calc(100dvh-64px)] w-full ${widthClass} flex-col px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12`}
+      className={`mx-auto flex min-h-[calc(100dvh-64px)] w-full ${widthClass} flex-col px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12`}
     >
       {!isNarrowDetail ? (
         <PageHeader

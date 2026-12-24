@@ -568,7 +568,7 @@ export function WebSearchPage() {
   return (
     <div
       data-testid="web-search-page"
-      className="flex min-h-[calc(100dvh-64px)] w-full max-w-[800px] flex-col px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12"
+      className="mx-auto flex min-h-[calc(100dvh-64px)] w-full max-w-[800px] flex-col px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12"
     >
       <PageHeader
         title="联网搜索"

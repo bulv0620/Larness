@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Archive,
   Brain,
-  ChevronRight,
   Folder,
   FolderOpen,
   FolderPlus,
@@ -838,11 +837,6 @@ export function ProjectSidebar({
                               dragState?.id === project.id ? "is-dragging" : null,
                             )}
                           >
-                            <ChevronRight
-                              size={14}
-                              aria-hidden="true"
-                              className={cn("ws321-project-chev", expanded && "is-open")}
-                            />
                             {expanded ? (
                               <FolderOpen
                                 size={16}

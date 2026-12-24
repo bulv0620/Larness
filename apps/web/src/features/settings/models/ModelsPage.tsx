@@ -177,7 +177,7 @@ export function ModelsPage() {
       data-testid="models-page"
       data-layout={connection === null ? "list" : "detail"}
       className={cn(
-        "w-full max-w-[800px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12",
+        "mx-auto w-full max-w-[800px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12",
         connection === null && "flex min-h-[calc(100dvh-64px)] flex-col",
       )}
     >

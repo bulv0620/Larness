@@ -67,7 +67,7 @@ export function AboutPage({ version }: { version?: string }) {
   return (
     <div
       data-testid="about-page"
-      className="w-full max-w-[800px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12"
+      className="mx-auto w-full max-w-[800px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12"
     >
       <PageHeader
         title="关于 Larness"

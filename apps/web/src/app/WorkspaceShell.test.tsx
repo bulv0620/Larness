@@ -51,6 +51,27 @@ describe("V3.2.1 workspace shell", () => {
     expect(screen.getByRole("separator", { name: "调整项目侧栏宽度" })).toBeVisible();
   });
 
+  it("keeps a single workspace full-width entry in the resource header", async () => {
+    authorize();
+    renderAppShellFixture();
+    await screen.findByTestId("workspace-home");
+    const resource = await screen.findByLabelText("项目资源");
+    expect(within(resource).getByRole("button", { name: "工作空间全宽" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "工作空间全宽" })).toHaveLength(1);
+    const conversation = document.querySelector("[data-conversation-surface]");
+    expect(
+      conversation?.querySelector('[aria-label="工作空间全宽"], [aria-label="返回分栏"]'),
+    ).toBeNull();
+
+    fireEvent.click(within(resource).getByRole("button", { name: "工作空间全宽" }));
+    expect(screen.getAllByRole("button", { name: "返回分栏" })).toHaveLength(1);
+    expect(
+      document.querySelector('[data-conversation-surface] [aria-label="返回分栏"]'),
+    ).toBeNull();
+    fireEvent.click(within(resource).getByRole("button", { name: "返回分栏" }));
+    expect(screen.getAllByRole("button", { name: "工作空间全宽" })).toHaveLength(1);
+  });
+
   it("renders the concise new-chat hero with project selection and no legacy backdrop", async () => {
     authorize();
     useNavigationStore.setState({ projectId: "prj_fixture", sessionId: "" });

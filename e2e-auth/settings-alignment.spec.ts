@@ -115,8 +115,11 @@ test("VA-9 desktop settings hierarchy, forms, dialogs and logout", async ({ page
     ).toBeVisible();
     await expect(page.getByRole("heading", { level: 1, name: "模型与凭据" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /VA9 滚动验收 06/ })).toHaveCount(0);
+    const mainBox = await box(page, '[data-testid="manage-main"]');
     const detailBox = await box(page, '[data-testid="connection-detail"]');
-    expect(detailBox.x).toBeCloseTo(264, 0);
+    // The settings column is centered in the right pane; its inner text stays
+    // left aligned inside the 32px horizontal padding.
+    expect(detailBox.x - mainBox.x).toBeCloseTo((mainBox.width - detailBox.width) / 2, 0);
     expect(detailBox.width).toBeCloseTo(736, 0);
     expect(await scroller.evaluate((element) => element.scrollTop)).toBe(0);
 

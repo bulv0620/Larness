@@ -15,9 +15,9 @@
 | 07 | 文件树上方只显示工具栏，选中文件不再增加路径行 | 待验 |
 | 08 | 长分支和窄分栏下 Git 头部不挤压，分支、同步与更多操作可达 | 待验 |
 | 09 | 同页显示已暂存与未暂存，底部单行输入，提交后未暂存修改留在工作树 | 待验 |
-| 10 | 桌面分栏只在工作区右上角出现全宽入口，能恢复原布局 | 待验 |
-| 11 | 调整宽度，设置内容列相对右侧可用区居中，表单文字仍左对齐 | 待验 |
-| 12 | 项目左侧无箭头，鼠标、键盘均可展开和收起 | 待验 |
+| 10 | 桌面分栏只在工作区右上角出现全宽入口，能恢复原布局 | WP-6 已实施并记录（见下），待人工复核与 WP-10 复测 |
+| 11 | 调整宽度，设置内容列相对右侧可用区居中，表单文字仍左对齐 | WP-6 已实施并记录（见下），待人工复核与 WP-10 复测 |
+| 12 | 项目左侧无箭头，鼠标、键盘均可展开和收起 | WP-6 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 13 | 按下方[尺寸复核](#尺寸复核)检查全局字号、控件与可用空间，核对移动端及等宽文字例外 | WP-1 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 14 | 模型与策略面板不再常驻“下一轮生效”，逐页核对同类说明及保留的风险提示 | WP-1 已清理并记录（见下），待人工复核 |
 | 15 | 手机工作区内容与底栏之间无额外空带，最后一行可点，键盘弹起不遮挡输入 | 待验 |
@@ -129,3 +129,14 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 - **已执行命令**：`pnpm check` 通过（Web 157 文件 / 1107 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 229 文件 / 1384 通过 + 15 跳过；biome / typecheck 通过）；`pnpm build` 通过；`pnpm exec playwright test --workers=1` Mock 40/40；Auth 定向：`phase3-corrective` 29/29（首轮 10.6m 因旧横幅断言与 S3 首开面板定位时序失败，更新断言并加打开后的可见性等待后 29/29；其中 S3 在完整串行中稳定复跑）、`m1/policy-continuity/conversation-workspace/phase4-resources/conversation/composer-options` 16/16；完整 Auth 89/89（15.0m）。
 - **跨测试隔离修正**：完整 Auth 两次出现 88/89，唯一失败为 `P2-03` 在完整串行中超时（页面停在已打开的消息选项弹层）。根因是 WP-4 新增的 Auth `composer-options` 测试在“默认工作区”切换过策略——服务端 `rememberDefaultApprovalPolicy` 会把会话内显式策略记为所在作用域的默认策略，于是后续 P2-03 的新聊天选项面板显示“严格审批”，该测试等待“标准审批”定位直至超时（隔离运行或仅阶段三套件时通过）。已让该测试使用独立临时项目并在 finally 删除项目/会话，随后完整 Auth 89/89（15.0m）通过；同时 `chooseApprovalPolicy` 在选中后等待选项弹层关闭，避免下一步动作与关闭竞争。
 - **未验证 / 待人工**：完整 Prod E2E 与全阶段视觉矩阵留 WP-10；手机为 Chromium 模拟，未上真机；视觉核验中部分异常态通过开发模块注入（真实断线由 Auth E2E 覆盖）；人工观感复核待 WP-10。
+
+
+## WP-6 工作区全宽入口、侧栏项目与设置居中（2026-12-25）
+
+- **全宽入口唯一**：删除 `ConversationWorkspace` 头部重复的“工作空间全宽 / 返回分栏”按钮及不再使用的 `workspaceExpanded` / `setWorkspaceExpanded` / `Maximize2` / `Minimize2`；只保留 `ResourceWorkspace` 头部右上角的一个入口（`aria-label`、`active`、图标不变）。桌面分栏为 1 个“工作空间全宽”，展开后为 1 个“返回分栏”，对话区不再有同名入口；点击后对话隐藏、资源占满、再点恢复原分栏。
+- **项目行去箭头**：`ProjectSidebar` 的项目行移除 `ChevronRight` 与 `.ws321-project-chev`（含 reduced-motion 引用与移动端规则）。项目行仍是原生 `<button>`，保留 `aria-expanded`、整行点击、Enter/Space 键盘切换、上下文右键、拖拽排序、`在新会话 +` 按钮与项目指标。文件夹图标由展开态切换（FolderOpen/Folder），去掉箭头也让项目名称多出约 15px 可用宽度。
+- **设置居中**：`SettingsRoot`、`AppearancePage`、`LoginPage`、`AboutPage`、`ModelsPage`、`WebSearchPage`、`MemoryPage` 的根容器在原有 `w-full max-w-[800px]`（记忆分栏 `max-w-[1120px]`）基础上增加 `mx-auto`。桌面 1440 时 `manage-main` 1208 宽、内容 800 宽，左右留白各 204；1280 时左右各 124；1024 时内容 792 且两侧均为 0；内容内部标题与列表仍从容器内左侧 32px 开始（未居中文字）。移动端内容保持满宽。`e2e-auth/settings-alignment.spec.ts` 中连接详情的绝对 x=264 断言改为相对 `manage-main` 的等距居中 + 736 宽。
+- **真实浏览器检查**：`VITE_USE_MOCKS=1` dev server（Chromium 1440×900 / 390×844），7 张截图 `.artifacts/visual/161/wp6/` 与 `.artifacts/reports/161/wp6-visual.json` 19/19 断言通过：桌面单入口位于资源顶栏右上（x=1394,y=13.5,32×32）、对话区 0 个同名入口；`.ws321-project-chev` 0 个且 Enter/Space 切换 aria-expanded true→false→true；全宽后仅 1 个返回分栏、对话隐藏、返回后恢复；设置 1440/1280/1024 左右留白差 ≤1.5 且标题/列表仍在内容左缘；手机设置满宽无横向溢出、工作区无桌面全宽入口与箭头。截图已人工实看（桌面分栏/全宽/侧栏、设置 1440 与窄 1024、手机设置与工作区）。
+- **自动化验证**：新增 `e2e/workspace-polish.spec.ts`（单入口+键盘项目折叠+全宽往返、1440/1280/1024 设置居中与内部左对齐、手机无入口无溢出）；`ProjectSidebar.test.tsx` 增“去箭头但仍可键盘展开折叠”；`WorkspaceShell.test.tsx` 增“资源顶栏仅一个全宽入口”并核对对话区无重复；`e2e-auth/settings-alignment.spec.ts` 改相对居中几何断言。无接口、存储、依赖、服务端变更。
+- **已执行命令**：`pnpm check` 通过（Web 157 文件 / 1109 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 229 文件 / 1384 通过 + 15 跳过；biome / typecheck 通过；过程中两次既有环境抖动——Web Vitest worker 堆上限退出 1 次、同时开着临时 Vite 时 server 的 m3-poc/m2-poc 监听等待超时——分别隔离复跑通过并在停止临时 Vite 后整仓复跑通过）；`pnpm build` 通过；`pnpm exec playwright test --workers=1` Mock 43/43；Auth `settings-alignment` 2/2；完整 Auth 89/89（15.0m）。
+- **未验证 / 待人工**：完整 Prod E2E 与 WP-10 双端复测留后续；手机为 Chromium 模拟（未上真机）；已人工实看截图，最终人工复核待 WP-10。
