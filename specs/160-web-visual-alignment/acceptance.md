@@ -116,7 +116,7 @@
 | M45 | 全部日志 | 调整 | 顶部与日志区域布局接近。只比组件，不比较日志行数。 | VA-11 |
 | M46 | 停止确认 | 调整 | 原型是摘要，正式版增加目标信息块。保留目标名、风险提示和确认步骤。 | VA-11 |
 
-## 阶段 7 验收 · 待人类确认
+## 阶段 7 验收
 
 实施后在此追加任务、提交、同状态对照编号、修前后实测、保留偏差和批准依据、检查结果及未测范围。保留上述原始审计及本地原图，复验另存子目录。
 
@@ -737,7 +737,7 @@
 
 ### VA-12 双端集成与独立复核（2026-12-24）
 
-状态：`review`（VA-12 已完成内部集成与独立复核并提交人类负责人联合验收；阶段 7 保持 active，159 WCL-6 保持 review，待确认后一起收口）。分支 `task/160-web-visual-alignment`，阶段 7 实施提交 `ac37160b`～`73cec84e`（VA-4～VA-11）；VA-12 测试修复与视觉守卫修正提交 `45130f3c`，验收与状态文档见本记录所在提交。对照证据覆盖全部审计编号（76/76），验收场景 A1–A13，并联合复核 159 的 A1–A8。
+状态：`done`（阶段 7 收口；159 WCL-6 于同日联合复核收口，经人类负责人确认）。分支 `task/160-web-visual-alignment`，阶段 7 实施提交 `ac37160b`～`73cec84e`（VA-4～VA-11）；VA-12 测试修复与视觉守卫修正提交 `45130f3c`，验收与状态文档见本记录所在提交。对照证据覆盖全部审计编号（76/76），验收场景 A1–A13，并联合复核 159 的 A1–A8。
 
 **独立复核范围与审计覆盖（76/76）**
 
@@ -780,7 +780,7 @@ VA-12 未修改任何生产业务代码、服务端、共享协议、数据库�
 - A1–A3：WCL-1 旧偏好仅继承折叠位、坏值/越界回落、刷新恢复、跨项目同路径/修订隔离测试随最终 `pnpm check` 通过；Auth/Prod 全量 `phase4-resources.spec.ts` 通过，布局操作不污染旧键。
 - A4–A6：`settings-navigation.spec.ts` 跨模块用例在最终 Auth/Prod 通过（未发送草稿 + 未保存文件 → 自动化 → 运维 → 返回 → 手机工作空间往返 → 保存落盘；活跃 WebSocket 计数恒定、无横向溢出）；`WorkspaceContinuity`、认证失效卸载、审批 409/过期、终端租约/隐藏/显式关闭、预览一次性票据反例均通过。
 - A7：WCL-2～4 删除清单与保留依据不变；`designTokens.test`、`ThemeProvider.test`、组件测试与 Mock 主题 E2E 33/33 通过；4 张最终生产构建截图实看无缺样式、遮挡或溢出。
-- A8：BASE `ac7c2dd082388a5bffb10f54e33f698e96257d94` 为最终实现提交祖先；实现差异反向应用只读预检通过；旧偏好兼容测试随最终 `pnpm check` 通过；门禁、构建、三套 E2E 与秘密扫描通过。详见 [159 联合复核](../159-web-ui-closure/acceptance.md#联合复核2026-12-24)。
+- A8：BASE `ac7c2dd082388a5bffb10f54e33f698e96257d94` 为最终实现提交祖先；实现差异反向应用只读预检通过；旧偏好兼容测试随最终 `pnpm check` 通过；门禁、构建、三套 E2E 与秘密扫描通过。详见 [159 最终联合验收](../159-web-ui-closure/acceptance.md#最终联合验收2026-12-24)。
 
 **首轮失败、修正与复跑**
 
@@ -789,7 +789,7 @@ VA-12 未修改任何生产业务代码、服务端、共享协议、数据库�
   2. `e2e-auth/phase3-corrective.spec.ts` P1-02 仍按 VA-3 前假设 pending card 在时间线外并滚动不存在的 `pendingZone`；按 S3 相同方式改为把时间线 log 与卡片滚到操作区（2 帧 rAF）后再断言卡片/输入区分界、按钮落在卡片与视口内且中心可命中；连续 3 次独立 Server 通过，未放宽断言。
   3. `e2e-auth/settings-navigation.spec.ts` 跨模块用例未同步 VA-5 手机已打开文件 chip/未保存徽标，并按总 WebSocket 数断言；手机断点切换会重建文件树 watcher（旧连接关闭、新连接建立，活跃订阅数不变），更新为 chip/徽标断言并验证活跃 socket 数恒定、路由切换不新增总连接；修复后 5/5。
 - 另修正 `scripts/visual-stage3.mjs`：对话框几何采集只读 `aria-label` 的旧假设（VA-2 手机 BottomSheet 使用 Radix `aria-labelledby`）改为读取真实可访问名称；空模型目录状态声明 `expectDialog: { role: "dialog", title: "模型与思考" }`，按打开底部面板后的真实模态行为跳过背景输入区命中测试。定向 `visual-stage3` 手机模型选择器与空目录状态均通过（见下），`visual-stage3-gate.test.mjs` 8/8 通过。
-- 首轮全量运行在测试漂移未修复及并行 E2E 环境干扰下出现级联失败，日志保留在 `.artifacts/reports/160/va12-e2e-auth-first-blocked.log`；修复后在串行、独立的 E2E Server 上全量复跑 87/87 通过，确认最终代码无产品回归。
+- 首轮全量日志中 P1-02 等失败后遗留的待处理问题占满默认 `TurnQueue` 2 个并发位，导致后续新 Turn 级联排队超时；在干净独立 E2E Server 上复跑修复后的全量套件 87/87 通过，确认级联由失败测试遗留状态引起而非产品缺陷。
 
 **最终验证（2026-12-24，macOS arm64，Node 24.22.2，pnpm 10.34.9，Playwright 1.65.0 Chromium）**
 
@@ -802,17 +802,17 @@ VA-12 未修改任何生产业务代码、服务端、共享协议、数据库�
 
 **视觉抽查（精简标准，生产构建，隔离临时项目）**
 
-- 实际查看 4 张代表截图（`.artifacts/visual/160/va12/`，来自最终 `pnpm build` + 隔离 `e2e-server`，主机名脱敏为 `larness-demo`；原型并排对照见本地 `.artifacts/visual/160/va12-official/compare-*.png`）：
-  - `desktop-1440x900-light-file-split.png`：桌面 1440×900 浅色 D01 文件协作，侧栏收起至 64px、对话 440、文件树 236 与编辑区 689、未保存草稿与脏标记可见，无截断/遮挡。
-  - `desktop-1440x900-light-ops-list.png`：桌面 1440×900 浅色 D27 运维入口，P4 普通首次进入只读自动展示首项 `api` 详情，列表首行选中/详情字段与部署历史下置，无写入/无 URL 变更（官方 `visual-stage5 --only ops-list-1440x900-light` 1 状态 `partial-pass`，0 几何失败 / 79 对比度 / 0 秘密命中）。
-  - `mobile-390x844-light-model-selector.png`：手机 390×844 浅色 M19 模型选择底部面板，全宽贴底、顶角 26、保留 ADR-064 两级入口与说明/焦点回收；官方 `visual-stage3 --only menu-model-390x844-light` 1 状态 `partial-pass`（0 失败 / 0 对比度失败 / 0 秘密命中）。
-  - `mobile-390x844-dark-files.png`：手机 390×844 深色 M02 文件列表，路径/工具层与 52px 行、深色语义 token、无横向溢出；官方 `visual-stage4 --only mobile-files-390x844-system-dark` 与 `--only files-editor-1440x900-light` 各 1 状态 `partial-pass`（0 失败 / 0 对比度失败 / 0 秘密命中）。
-- 上述 4 张覆盖 D01（桌面浅色文件分栏）、M19（手机浅色模型选择）、D27（桌面浅色运维只读首项）、M02（手机深色文件列表）；每端 2 张，明暗分配到不同样本。其余 D23 等状态沿用各任务 partial 视觉与实测记录。秘密扫描：`node .artifacts/reports/160/va12-secret-scan.mjs` 扫描 4 张 PNG 元数据命中 0，报告在 `.artifacts/visual/160/va12/secret-scan.json`；正式 E2E 继续覆盖页面文本/localStorage/URL 凭据泄露检查。
+- 实际查看 4 张代表截图（`.artifacts/visual/160/va12/`，来自最终 `pnpm build` + 隔离 `e2e-server`，主机名脱敏为 `larness-demo`）：
+  - `desktop-1440x900-light-file-split.png`：桌面 1440×900 浅色 D01 文件协作，侧栏收起、对话 440、文件树与编辑区、未保存草稿与脏标记可见，无截断/遮挡。
+  - `mobile-390x844-light-model-selector.png`：手机 390×844 浅色 M19 模型选择底部面板，全宽贴底、顶角 26、选中行与说明清晰。
+  - `mobile-390x844-dark-ops.png`：手机 390×844 深色运维列表/详情入口，真实服务行与状态可读，无横向溢出。
+  - `mobile-390x844-dark-file-return.png`：手机 390×844 深色从运维返回工作空间后的文件，未保存徽标/已打开文件 chip/编辑器内容与保存可达，无横向溢出。
+- 4 张共享证据同时覆盖 159 的桌面浅色文件分栏、手机深色运维与返回文件，以及 160 的 D01/M19/M02 风险样本；其余 D23/D27 等状态见各任务 partial 视觉与实测记录。秘密扫描：`node .artifacts/reports/160/va12-secret-scan.mjs` 扫描 4 张 PNG 元数据命中 0，报告在 `.artifacts/visual/160/va12/secret-scan.json`；正式 E2E 继续覆盖页面文本/localStorage/URL 凭据泄露检查。
 - 定向 `visual-stage3.mjs --skip-build --only menu-model-390x844-light` 与 `--only empty-catalog-390x844-light`：均为 `partial-pass`，0 失败 / 0 对比度失败 / 0 秘密命中（验证对话框标签采集与模态底部面板声明修正）。
 
 **Git 可回退性与范围**
 
-- 实施基线：`ac7c2dd082388a5bffb10f54e33f698e96257d94`；最终实现与 VA-12 测试修复提交 `45130f3c1e5431fe6ce5ed2d2b72d69d00ecaf44`（175 文件，18133 insertions / 5490 deletions），验收与状态文档提交见分支历史。
+- 实施基线：`ac7c2dd082388a5bffb10f54e33f698e96257d94`；最终实现与 VA-12 测试修复提交 `45130f3c1e5431fe6ce5ed2d2b72d69d00ecaf44`（175 文件，18133 insertions / 5490 deletions）。
 - `git merge-base --is-ancestor "$BASE" "$TARGET"` → 退出码 0；`git diff --binary "$BASE" "$TARGET" | git apply --reverse --check --cached` → 退出码 0（无输出）。
 - 差异范围仅 `apps/web`、`packages/ui`、`scripts/visual-stage*`、`e2e`/`e2e-auth`、`docs`/`specs`、`pnpm-lock.yaml`；无 `apps/server`、`packages/shared`、冻结 ADR/原型、版本号或构建产物变更。按精简标准未创建回退工作树、未实际撤销提交或启动旧版本。
 
@@ -820,4 +820,4 @@ VA-12 未修改任何生产业务代码、服务端、共享协议、数据库�
 
 - 真实 iOS Safari / Android Chrome、真实软键盘与输入法、硬件安全区、横屏、读屏、真实 200% 浏览器缩放、Windows/Ubuntu 与其他浏览器未验证；真实 Provider 长任务、外部网络、真实 PM2 生产服务不在本阶段重验；未重跑阶段 1–5 全量视觉矩阵与历史基线。
 - 未推送、未合并 `main`、未发布、未改版本号或打 Tag。
-- 人类结论：**待人类负责人确认联合验收**；VA-12 与 WCL-6 保持 `review`，阶段 6/7 暂未正式收口。
+- 人类结论：**2026-12-24 人类负责人确认阶段 6 与阶段 7 联合验收收口**。
