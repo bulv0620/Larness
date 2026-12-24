@@ -345,8 +345,8 @@ export function AddConnectionPage({ notify }: { notify: ModelNotify }) {
                   }}
                   className={
                     platform === option
-                      ? "min-h-11 rounded-ds-control border border-ds-accent/35 bg-ds-selected px-3 font-ds text-[13px] leading-[20px] font-semibold text-ds-brand ds-focus-ring"
-                      : "min-h-11 rounded-ds-control border border-transparent bg-ds-secondary px-3 font-ds text-[13px] leading-[20px] font-[450] text-ds-ink-2 transition-colors hover:bg-ds-hover ds-focus-ring"
+                      ? "min-h-11 rounded-ds-control border border-ds-accent/35 bg-ds-selected px-3 font-ds text-[13px] leading-[20px] font-semibold text-ds-brand ds-focus-ring min-[900px]:min-h-8"
+                      : "min-h-11 rounded-ds-control border border-transparent bg-ds-secondary px-3 font-ds text-[13px] leading-[20px] font-[450] text-ds-ink-2 transition-colors hover:bg-ds-hover ds-focus-ring min-[900px]:min-h-8"
                   }
                 >
                   {providerLabel(option)}

@@ -116,7 +116,7 @@ export function ModelsPage() {
     </p>
   ) : loadError ? (
     <div className="rounded-ds-group bg-ds-content p-5 text-center">
-      <p className="font-ds text-[15px] leading-[21px] text-ds-ink">模型连接读取失败，请重试。</p>
+      <p className="font-ds ds-type-body text-ds-ink">模型连接读取失败，请重试。</p>
       <div className="mt-3">
         <Button appearance="v321" variant="secondary" size="sm" onClick={retry}>
           重试
@@ -143,7 +143,7 @@ export function ModelsPage() {
     </p>
   ) : loadError ? (
     <div className="rounded-ds-group bg-ds-content p-5 text-center">
-      <p className="font-ds text-[15px] leading-[21px] text-ds-ink">模型连接读取失败，请重试。</p>
+      <p className="font-ds ds-type-body text-ds-ink">模型连接读取失败，请重试。</p>
       <div className="mt-3">
         <Button appearance="v321" variant="secondary" size="sm" onClick={retry}>
           重试

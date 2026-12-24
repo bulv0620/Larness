@@ -21,6 +21,9 @@ describe("SectionHeader", () => {
     expect(screen.getByRole("button", { name: "编辑" }).parentElement?.className).toContain(
       "min-h-11",
     );
+    expect(screen.getByRole("button", { name: "编辑" }).parentElement?.className).toContain(
+      "min-[900px]:min-h-7",
+    );
 
     const view = render(<SectionHeader title="高级" as="h3" />);
     expect(screen.getByRole("heading", { level: 3, name: "高级" })).toBeInTheDocument();

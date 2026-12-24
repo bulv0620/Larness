@@ -72,13 +72,13 @@ function ActionRow({
       type="button"
       data-leading="false"
       onClick={onClick}
-      className={`ds-list-row flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2 text-left font-ds text-[16px] leading-[22px] font-[450] transition-colors ds-focus-ring-inset ${
+      className={`ds-list-row flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2 text-left font-ds ds-type-list transition-colors ds-focus-ring-inset min-[900px]:min-h-[36px] min-[900px]:py-0 ${
         danger ? "text-ds-danger hover:bg-ds-danger-soft" : "text-ds-ink hover:bg-ds-hover"
       }`}
     >
       <span
         aria-hidden="true"
-        className={`flex size-[18px] shrink-0 items-center justify-center [&>svg]:size-[17px] ${
+        className={`flex size-4 shrink-0 items-center justify-center [&>svg]:size-4 ${
           danger ? "text-ds-danger" : "text-ds-ink-2"
         }`}
       >
@@ -269,7 +269,7 @@ function ReplaceKeyForm({
           }}
         />
       </Field>
-      <p className="pt-2.5 font-ds text-[12.5px] leading-[18px] text-ds-ink-2">
+      <p className="pt-2.5 font-ds text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:text-[12px]">
         取消或离开时清空输入，不写入日志、草稿或截图。
       </p>
       <ManagementFormActions className="pt-1">
@@ -743,7 +743,7 @@ export function ConnectionDetail({
             <KeyRound />
           </IconContainer>
           <div className="min-w-0 flex-1">
-            <h2 className="m-0 break-words font-ds text-[20px] leading-[26px] font-semibold tracking-[-0.015em] text-ds-ink">
+            <h2 className="m-0 break-words font-ds text-[20px] leading-[26px] font-semibold tracking-[-0.015em] text-ds-ink min-[900px]:text-[18px] min-[900px]:leading-[24px]">
               {credential.label}
             </h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-ds ds-type-caption text-ds-ink-2">
@@ -796,7 +796,7 @@ export function ConnectionDetail({
 
         <div className="mt-4 flex items-center justify-between gap-3 rounded-ds-group bg-ds-content px-4 py-3">
           <div className="min-w-0">
-            <p className="font-ds text-[15px] leading-[21px] font-[450] text-ds-ink">连接测试</p>
+            <p className="font-ds ds-type-body font-[450] text-ds-ink">连接测试</p>
             <p className="mt-0.5 font-ds ds-type-caption text-ds-ink-2">{testStatusText}</p>
           </div>
           <Button
@@ -815,7 +815,7 @@ export function ConnectionDetail({
           </Button>
         </div>
 
-        <section className="mt-6">
+        <section className="mt-5 min-[900px]:mt-4">
           <SectionHeader
             title="模型"
             action={
@@ -835,7 +835,7 @@ export function ConnectionDetail({
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <div className="relative min-w-0 flex-1 basis-[180px]">
                   <Search
-                    size={14}
+                    size={16}
                     aria-hidden="true"
                     className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-ds-ink-3"
                   />
@@ -852,7 +852,7 @@ export function ConnectionDetail({
                   appearance="v321"
                   variant="secondary"
                   size="sm"
-                  leading={<Plus size={13} aria-hidden="true" />}
+                  leading={<Plus size={16} aria-hidden="true" />}
                   onClick={() => setCapabilityEdit(emptyCapabilityEdit())}
                 >
                   登记模型
@@ -896,7 +896,7 @@ export function ConnectionDetail({
           )}
         </section>
 
-        <section className="mt-6">
+        <section className="mt-5 min-[900px]:mt-4">
           <SectionHeader title="连接管理" />
           <GroupedList aria-label="连接管理">
             <ActionRow icon={<Pencil />} label="编辑连接名称" onClick={() => setOverlay("name")} />

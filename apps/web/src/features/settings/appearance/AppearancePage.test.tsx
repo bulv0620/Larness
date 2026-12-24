@@ -95,7 +95,7 @@ describe("Appearance desktop page", () => {
     expect(light).toHaveAttribute("aria-checked", "true");
     expect(dark).toHaveAttribute("aria-checked", "false");
     expect(system).toHaveAttribute("aria-checked", "false");
-    expect(page).toHaveTextContent("主题作用于对话、菜单、编辑器、终端与弹层。");
+    expect(page).not.toHaveTextContent("主题作用于对话、菜单、编辑器、终端与弹层。");
 
     await user.click(dark);
     expect(dark).toHaveAttribute("aria-checked", "true");

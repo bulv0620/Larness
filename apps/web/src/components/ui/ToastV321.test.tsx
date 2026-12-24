@@ -26,10 +26,10 @@ describe("Toast v321", () => {
     expect(layer?.className).toContain("z-[360]");
 
     const retry = screen.getByRole("button", { name: "重试" });
-    expect(retry.className).toContain("min-h-[38px]");
+    expect(retry.className).toContain("min-h-8");
     expect(retry.className).toContain("max-[899px]:min-h-11");
     const close = screen.getByRole("button", { name: "关闭错误消息" });
-    expect(close.className).toContain("min-h-[38px]");
+    expect(close.className).toContain("min-h-8");
     expect(close.className).toContain("max-[899px]:min-h-11");
   });
 

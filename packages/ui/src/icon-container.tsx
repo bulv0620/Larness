@@ -22,7 +22,7 @@ const tones: Record<IconContainerTone, string> = {
 };
 
 const sizes: Record<IconContainerSize, string> = {
-  sm: "size-[30px] rounded-ds-icon [&>svg]:size-[17px]",
+  sm: "size-[30px] rounded-ds-icon [&>svg]:size-4",
   md: "size-10 rounded-[12px] [&>svg]:size-5",
   lg: "size-[52px] rounded-[16px] [&>svg]:size-6",
 };

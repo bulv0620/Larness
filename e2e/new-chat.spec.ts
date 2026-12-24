@@ -25,9 +25,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await expect(surface).toHaveAttribute("data-layout", "centered");
     await expect(surface).toHaveCSS("backdrop-filter", "none");
     await expect(surface).toHaveCSS("border-radius", "24px");
-    await expect(surface).toHaveCSS("padding", "16px 12px 12px 16px");
+    await expect(surface).toHaveCSS("padding", "12px 10px 10px 14px");
     await expect(surface).toHaveCSS("border-top-color", "rgb(131, 139, 152)");
-    await expect(heading).toHaveCSS("margin-bottom", "22px");
+    await expect(heading).toHaveCSS("margin-bottom", "18px");
     expect((await input.boundingBox())?.y).toBeLessThan(historyPosition);
     if (reducedMotion === "reduce") {
       await page.setViewportSize({ width: 320, height: 540 });
@@ -37,7 +37,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       ).toBeLessThanOrEqual(1);
       await page.setViewportSize({ width: 1280, height: 720 });
     }
-    await expect(surface).toHaveCSS("height", "104px");
+    await expect(surface).toHaveCSS("height", "90px");
     await page
       .getByTestId("composer-surface")
       .getByRole("button", { name: /目标项目：/ })
@@ -156,12 +156,12 @@ test("keeps the new-chat hero and composer stable across viewports and themes", 
     }).toPass({ timeout: 2000 });
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect(surface).toHaveCSS("height", "104px");
+  await expect(surface).toHaveCSS("height", "90px");
   await expect(async () => {
     const headingBox = await heading.boundingBox();
     const surfaceBox = await surface.boundingBox();
-    expect(Math.abs((headingBox?.y ?? 0) - 318)).toBeLessThanOrEqual(4);
-    expect(Math.abs((surfaceBox?.y ?? 0) - 380)).toBeLessThanOrEqual(4);
+    expect(Math.abs((headingBox?.y ?? 0) - 329)).toBeLessThanOrEqual(4);
+    expect(Math.abs((surfaceBox?.y ?? 0) - 383)).toBeLessThanOrEqual(4);
     expect(surfaceBox?.width).toBeCloseTo(740, 0);
   }).toPass({ timeout: 2000 });
   const toolbar = surface.locator(".ws321-composer-tools");

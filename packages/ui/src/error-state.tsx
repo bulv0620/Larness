@@ -36,23 +36,25 @@ export function ErrorState({
                 ? "border-ds-danger-border bg-ds-danger-surface"
                 : "border-transparent bg-ds-warning-soft",
             )
-          : "rounded-ds-group bg-ds-content p-4",
+          : "rounded-ds-group bg-ds-content p-4 min-[900px]:p-3",
         className,
       )}
     >
       <span
         aria-hidden="true"
         className={cn(
-          "mt-0.5 flex size-[17px] shrink-0 items-center justify-center [&>svg]:size-[17px]",
+          "mt-0.5 flex size-4 shrink-0 items-center justify-center [&>svg]:size-4",
           danger ? "text-ds-danger" : "text-ds-warning",
         )}
       >
         {icon ?? <Icon />}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[13.5px] leading-[20px] font-semibold text-ds-ink">{title}</p>
+        <p className="text-[13.5px] leading-[20px] font-semibold text-ds-ink min-[900px]:text-[14px] min-[900px]:leading-[20px]">
+          {title}
+        </p>
         {description ? (
-          <p className="mt-0.5 font-ds ds-type-caption text-[13px] leading-[19px] text-ds-ink-2 [overflow-wrap:anywhere]">
+          <p className="mt-0.5 font-ds ds-type-caption text-[12px] leading-[18px] text-ds-ink-2 [overflow-wrap:anywhere]">
             {description}
           </p>
         ) : null}

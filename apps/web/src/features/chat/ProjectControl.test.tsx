@@ -133,10 +133,10 @@ describe("ProjectControl", () => {
       "1 个会话",
     );
     expect(selected.className).toContain("bg-ds-selected");
-    expect(selected.className).toContain("min-h-[50px]");
+    expect(selected.className).toContain("min-h-[36px]");
     expect(selected.className).toContain("rounded-[13px]");
-    expect(within(selected).getByText("Alpha").className).toContain("text-[15px]");
-    expect(within(selected).getByText("1 个会话").className).toContain("text-[12.5px]");
+    expect(within(selected).getByText("Alpha").className).toContain("text-[14px]");
+    expect(within(selected).getByText("1 个会话").className).toContain("text-[12px]");
     expect(screen.getByRole("menuitem", { name: "Beta" })).toBeVisible();
     expect(screen.getByRole("menuitem", { name: "Beta" }).querySelector("[id]")?.textContent).toBe(
       "2 个会话",

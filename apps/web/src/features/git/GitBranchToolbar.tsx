@@ -60,7 +60,7 @@ export function GitBranchToolbar({
               : "res321-git-branch-pill is-static"
           }
         >
-          <GitBranch size={13} aria-hidden="true" />
+          <GitBranch size={16} aria-hidden="true" />
           <span>{branch}</span>
         </span>
         <span
@@ -143,7 +143,7 @@ export function GitBranchToolbar({
         branchText
       ) : (
         <>
-          <GitBranch size={13} aria-hidden="true" />
+          <GitBranch size={16} aria-hidden="true" />
           <span>{data.branch}</span>
         </>
       )}
@@ -166,9 +166,9 @@ export function GitBranchToolbar({
         className="res321-git-tool-btn"
       >
         {pending === "pull" ? (
-          <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
+          <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" />
         ) : (
-          <ArrowDown size={13} />
+          <ArrowDown size={16} />
         )}
       </button>
       <button
@@ -181,9 +181,9 @@ export function GitBranchToolbar({
         className="res321-git-tool-btn"
       >
         {pending === "push" ? (
-          <LoaderCircle size={13} className="animate-spin motion-reduce:animate-none" />
+          <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" />
         ) : (
-          <ArrowUp size={13} />
+          <ArrowUp size={16} />
         )}
       </button>
       <button
@@ -196,7 +196,7 @@ export function GitBranchToolbar({
         className="res321-git-tool-btn"
       >
         <RefreshCw
-          size={12}
+          size={16}
           className={pending === "local" ? "animate-spin motion-reduce:animate-none" : ""}
         />
       </button>
@@ -210,7 +210,7 @@ export function GitBranchToolbar({
       <div className="res321-git-branch-title">
         分支
         <button type="button" aria-label="关闭分支管理" onClick={() => setBranchOpen(false)}>
-          <X size={12} />
+          <X size={16} />
         </button>
       </div>
       <p className="res321-git-branch-meta">
@@ -252,7 +252,7 @@ export function GitBranchToolbar({
           disabled={busy || !branchName.trim()}
           className="res321-git-branch-add"
         >
-          <Plus size={13} />
+          <Plus size={16} />
         </button>
       </form>
       {layout === "mobile" ? <div className="res321-git-mobile-actions">{actions}</div> : null}
@@ -264,7 +264,7 @@ export function GitBranchToolbar({
       <>
         <div className="res321-git-toolbar" role="toolbar" aria-label="Git 操作">
           <span aria-hidden className="res321-git-toolbar-icon">
-            <GitBranch size={11} />
+            <GitBranch size={16} />
           </span>
           {branchButton}
           <span aria-hidden className="res321-git-toolbar-sep" />

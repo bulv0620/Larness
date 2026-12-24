@@ -68,7 +68,7 @@ test.describe("VA-2 desktop selectors", () => {
     await expect(selectedProject).toHaveAttribute("aria-current", "true");
     await expect(selectedProject).toHaveCSS("background-color", "rgb(229, 236, 252)");
     const projectRowBox = await expectBounds(selectedProject);
-    expect(projectRowBox.height).toBeGreaterThanOrEqual(49.5);
+    expect(projectRowBox.height).toBeGreaterThanOrEqual(45);
     await expect(projectMenu.getByRole("menuitem", { name: "docs-site" })).toBeVisible();
     await expect(projectMenu.getByText("2 个会话")).toBeVisible();
     await expect(projectMenu.getByText("1 个会话")).toBeVisible();
@@ -93,7 +93,7 @@ test.describe("VA-2 desktop selectors", () => {
     await expect(selectedModel).toHaveAttribute("aria-pressed", "true");
     await expect(selectedModel).toHaveCSS("background-color", "rgb(229, 236, 252)");
     const modelRowBox = await expectBounds(selectedModel);
-    expect(modelRowBox.height).toBeGreaterThanOrEqual(49.5);
+    expect(modelRowBox.height).toBeGreaterThanOrEqual(45);
     await expect(modelDialog.getByText("DeepSeek Key")).toBeVisible();
     await expect(modelDialog.getByText("128K 上下文 · DeepSeek").first()).toBeVisible();
     await modelDialog.getByRole("button", { name: "返回" }).click();
@@ -118,7 +118,7 @@ test.describe("VA-2 desktop selectors", () => {
     await expect(selectedPolicy).toHaveCSS("background-color", "rgb(229, 236, 252)");
     await expect(selectedPolicy).toContainText("L0/L1 自动，L2 询问");
     const policyRowBox = await expectBounds(selectedPolicy);
-    expect(policyRowBox.height).toBeGreaterThanOrEqual(49.5);
+    expect(policyRowBox.height).toBeGreaterThanOrEqual(45);
     await expect(selectedPolicy.locator("svg")).toHaveCount(2);
     await page.keyboard.press("Escape");
     await expect(policyMenu).toHaveCount(0);
@@ -277,7 +277,8 @@ test.describe("VA-2 mobile selectors", () => {
     await expect(selectedPolicy).toHaveCSS("background-color", "rgb(229, 236, 252)");
     const policyRow = await expectBounds(selectedPolicy);
     expect(policyRow.height).toBeGreaterThanOrEqual(52 - 0.5);
-    await expect(policySheet).toContainText("策略仅对下一轮生效；完全自主会跳过逐次工具审批。");
+    await expect(policySheet.getByText(/下一轮生效/)).toHaveCount(0);
+    await expect(policySheet).toContainText("所有工具免人工审批");
 
     await policySheet.getByRole("menuitemradio", { name: /完全自主/ }).click();
     const confirm = page.getByRole("dialog", { name: "启用完全自主？" });

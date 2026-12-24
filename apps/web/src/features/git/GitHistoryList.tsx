@@ -112,9 +112,9 @@ export function GitHistoryList({
                 className={`res321-git-history-row ${open ? "is-open" : ""}`}
               >
                 {open ? (
-                  <ChevronDown size={10} className="mt-2 shrink-0 text-ink-3" />
+                  <ChevronDown size={16} className="mt-1 shrink-0 text-ink-3" />
                 ) : (
-                  <ChevronRight size={10} className="mt-2 shrink-0 text-ink-3" />
+                  <ChevronRight size={16} className="mt-1 shrink-0 text-ink-3" />
                 )}
                 <span className="res321-git-history-main">
                   {/* The graph, one chip and a merge icon frame the subject. */}
@@ -125,7 +125,7 @@ export function GitHistoryList({
                         title="合并提交"
                         className="shrink-0 text-ink-3"
                       >
-                        <GitMerge size={10} aria-hidden="true" />
+                        <GitMerge size={16} aria-hidden="true" />
                         <span className="sr-only">合并提交</span>
                       </span>
                     ) : null}

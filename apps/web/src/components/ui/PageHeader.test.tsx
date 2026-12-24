@@ -42,8 +42,8 @@ describe("PageHeader", () => {
     );
     const detail = screen.getByRole("heading", { level: 2, name: "连接详情" });
     expect(detail.className).toContain("text-[17px]");
-    expect(detail.className).toContain("min-[900px]:text-[22px]");
-    expect(detail.className).toContain("min-[900px]:leading-[28px]");
+    expect(detail.className).toContain("min-[900px]:text-[18px]");
+    expect(detail.className).toContain("min-[900px]:leading-[24px]");
     const link = screen.getByRole("link", { name: "模型与凭据" });
     expect(link).toHaveAttribute("href", "#models");
     const linkLabel = within(link).getByText("模型与凭据");
@@ -62,8 +62,8 @@ describe("PageHeader", () => {
       />,
     );
     const responsive = screen.getByRole("heading", { level: 1, name: "模型与凭据" });
-    expect(responsive.className).toContain("min-[900px]:text-[26px]");
-    expect(responsive.className).toContain("min-[900px]:leading-[32px]");
+    expect(responsive.className).toContain("min-[900px]:text-[22px]");
+    expect(responsive.className).toContain("min-[900px]:leading-[28px]");
     expect(responsive.className).toContain("whitespace-nowrap");
     expect(responsive.className).not.toContain("truncate");
     expect(screen.getByRole("button", { name: "设置" }).parentElement?.className).toContain(

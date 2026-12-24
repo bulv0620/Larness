@@ -78,7 +78,7 @@ export function AboutPage({ version }: { version?: string }) {
         }}
       />
 
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5 min-[900px]:gap-4">
         <section>
           <SectionHeader title="实例" />
           <GroupedList aria-label="实例信息">

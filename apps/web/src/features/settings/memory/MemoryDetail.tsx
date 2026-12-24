@@ -281,7 +281,7 @@ export function MemoryDetail({
   return (
     <div data-testid="memory-detail" className="min-w-0">
       {isSplit ? (
-        <h2 className="m-0 mb-4 font-ds text-[22px] leading-[28px] font-semibold tracking-[-0.018em] text-ds-ink">
+        <h2 className="m-0 mb-4 font-ds text-[18px] leading-[24px] font-semibold tracking-[-0.018em] text-ds-ink">
           记忆详情
         </h2>
       ) : (
@@ -380,7 +380,7 @@ export function MemoryDetail({
               appearance="v321"
               variant="secondary"
               size="sm"
-              leading={<RotateCcw size={13} aria-hidden="true" />}
+              leading={<RotateCcw size={16} aria-hidden="true" />}
               disabled={busy}
               onClick={() => void restore()}
             >
@@ -391,7 +391,7 @@ export function MemoryDetail({
               appearance="v321"
               variant="ghost"
               size="sm"
-              leading={<Trash2 size={13} aria-hidden="true" />}
+              leading={<Trash2 size={16} aria-hidden="true" />}
               disabled={busy}
               onClick={() => setForgetOpen(true)}
               className="text-ds-danger"
@@ -447,7 +447,7 @@ export function MemoryDetail({
             type="submit"
             variant="primary"
             size="md"
-            leading={<Save size={13} aria-hidden="true" />}
+            leading={<Save size={16} aria-hidden="true" />}
             loading={saving}
             loadingLabel="正在保存…"
             disabled={busy}

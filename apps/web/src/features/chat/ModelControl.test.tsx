@@ -111,7 +111,8 @@ describe("ModelControl desktop anchoring and two-level selection", () => {
     expect(dialog.className).toContain("rounded-[15px]");
     expect(dialog.className).toContain("bg-ds-content");
     expect(dialog.className).toContain("shadow-ds-float");
-    expect(within(dialog).getByText("模型与思考").className).toContain("text-[11.5px]");
+    expect(within(dialog).getByText("模型与思考").className).toContain("text-[12px]");
+    expect(within(dialog).queryByText(/下一轮生效/)).toBeNull();
     expect(within(dialog).getAllByRole("button")).toEqual([
       within(dialog).getByRole("button", { name: "模型：DeepSeek Flash" }),
       within(dialog).getByRole("button", { name: "思考强度：中" }),
@@ -126,7 +127,7 @@ describe("ModelControl desktop anchoring and two-level selection", () => {
     const selected = within(dialog).getByRole("button", { name: "DeepSeek Flash" });
     expect(selected).toHaveAttribute("aria-pressed", "true");
     expect(selected.className).toContain("bg-ds-selected");
-    expect(selected.className).toContain("min-h-[50px]");
+    expect(selected.className).toContain("min-h-[36px]");
     expect(selected.className).toContain("rounded-[13px]");
     expect(within(dialog).getAllByText("128K 上下文 · DeepSeek")).toHaveLength(2);
     await waitFor(() => expect(selected).toHaveFocus());

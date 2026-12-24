@@ -91,25 +91,27 @@
   --ds-type-help-body-leading: 21px;
   --ds-type-page-title-mobile-size: 32px;
   --ds-type-page-title-mobile-leading: 38px;
-  --ds-type-page-title-desktop-size: 26px;
-  --ds-type-page-title-desktop-leading: 32px;
-  --ds-type-detail-desktop-size: 22px;
-  --ds-type-detail-desktop-leading: 28px;
+  --ds-type-page-title-desktop-size: 22px;
+  --ds-type-page-title-desktop-leading: 28px;
+  --ds-type-detail-desktop-size: 18px;
+  --ds-type-detail-desktop-leading: 24px;
   --ds-type-detail-size: 20px;
   --ds-type-detail-leading: 26px;
   --ds-type-nav-title-mobile-size: 17px;
   --ds-type-nav-title-mobile-leading: 22px;
-  --ds-type-list-size: 16px;
-  --ds-type-list-leading: 22px;
-  --ds-type-body-size: 15px;
-  --ds-type-body-leading: 22px;
-  --ds-type-input-size: 16px;
-  --ds-type-input-leading: 22px;
-  --ds-type-caption-size: 13px;
+  /* Desktop compact scale (161 WP-1). Mobile keeps its hierarchy via the
+     max-width: 899px overrides in global.css. */
+  --ds-type-list-size: 14px;
+  --ds-type-list-leading: 20px;
+  --ds-type-body-size: 14px;
+  --ds-type-body-leading: 20px;
+  --ds-type-input-size: 14px;
+  --ds-type-input-leading: 20px;
+  --ds-type-caption-size: 12px;
   --ds-type-caption-leading: 18px;
-  --ds-type-group-label-size: 13px;
+  --ds-type-group-label-size: 12px;
   --ds-type-group-label-leading: 18px;
-  --ds-type-toolbar-size: 13px;
+  --ds-type-toolbar-size: 12px;
   --ds-type-toolbar-leading: 18px;
   --ds-type-code-size: 12px;
   --ds-type-code-leading: 19px;
@@ -132,7 +134,7 @@
   --ds-space-10: 40px;
   --ds-space-12: 48px;
   --ds-space-page-mobile: 16px;
-  --ds-space-page-desktop: 32px;
+  --ds-space-page-desktop: 24px;
 
   /* Radius */
   --ds-radius-icon: 8px;

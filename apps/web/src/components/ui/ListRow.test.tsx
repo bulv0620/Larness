@@ -18,6 +18,7 @@ describe("ListRow", () => {
     const title = screen.getByText("自动更新");
     const row = title.closest(".ds-list-row");
     expect(row?.className).toContain("min-h-[68px]");
+    expect(row?.className).toContain("min-[900px]:min-h-[56px]");
     expect(row?.className).toContain("px-3.5");
     expect(row?.className).toContain("gap-3");
     expect(row?.className).toContain("bg-ds-selected");
@@ -35,6 +36,9 @@ describe("ListRow", () => {
 
     rerender(<ListRow title="单行" />);
     expect(screen.getByText("单行").closest(".ds-list-row")?.className).toContain("min-h-[54px]");
+    expect(screen.getByText("单行").closest(".ds-list-row")?.className).toContain(
+      "min-[900px]:min-h-[36px]",
+    );
     expect(
       screen.getByText("单行").closest(".ds-list-row")?.querySelector(".ds-type-caption"),
     ).toBeNull();

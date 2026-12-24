@@ -15,7 +15,7 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
 
 const v321Sizes: Record<IconButtonSize, string> = {
   sm: "h-8 w-8 rounded-ds-control ds-tap-44",
-  md: "h-9 w-9 rounded-ds-control ds-tap-44",
+  md: "h-8 w-8 rounded-ds-control ds-tap-44",
   lg: "h-11 w-11 rounded-full",
 };
 

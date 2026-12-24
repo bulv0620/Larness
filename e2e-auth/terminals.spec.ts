@@ -356,7 +356,7 @@ test("M2-9 project terminal rename, tab overflow and dock restoration", async ({
       scroll: getComputedStyle(el).scrollbarWidth,
       overflow: el.scrollWidth > el.clientWidth,
     }));
-    expect(geometry).toEqual({ height: 46, innerHeight: 46, scroll: "none", overflow: true });
+    expect(geometry).toEqual({ height: 42, innerHeight: 42, scroll: "none", overflow: true });
     await tabs.evaluate((el) => {
       el.scrollLeft = 0;
     });

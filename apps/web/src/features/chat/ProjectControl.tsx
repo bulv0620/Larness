@@ -145,7 +145,7 @@ export function ProjectControl({
                 variant="sheet"
                 role="menuitem"
                 disabled
-                leading={<Folder size={17} aria-hidden="true" />}
+                leading={<Folder size={16} aria-hidden="true" />}
                 title="当前目标不可用"
               />
             ) : null}
@@ -154,7 +154,7 @@ export function ProjectControl({
                 variant="sheet"
                 role="menuitem"
                 disabled
-                leading={<Folder size={17} aria-hidden="true" />}
+                leading={<Folder size={16} aria-hidden="true" />}
                 title="暂无可用项目"
               />
             ) : null}
@@ -174,12 +174,12 @@ export function ProjectControl({
                   aria-describedby={summary ? summaryId : undefined}
                   aria-current={selected ? "true" : undefined}
                   selected={selected}
-                  leading={<Folder size={17} aria-hidden="true" />}
+                  leading={<Folder size={16} aria-hidden="true" />}
                   title={project.name}
                   description={summary ? <span id={summaryId}>{summary}</span> : undefined}
                   trailing={
                     selected ? (
-                      <Check size={17} aria-hidden="true" className="text-ds-accent" />
+                      <Check size={16} aria-hidden="true" className="text-ds-accent" />
                     ) : undefined
                   }
                   onClick={() => chooseProject(project)}
@@ -213,18 +213,18 @@ export function ProjectControl({
         align="start"
         sideOffset={8}
         collisionPadding={8}
-        className="w-[224px] p-1.5"
+        className="w-[224px] p-1"
       >
-        <DropdownMenuLabel className="pb-1 pt-2 text-[11.5px] leading-[17px]">
+        <DropdownMenuLabel className="pb-1 pt-2 text-[12px] leading-[17px]">
           目标项目
         </DropdownMenuLabel>
         {!current && projectId !== null ? (
-          <DropdownMenuItem disabled className="min-h-[50px] rounded-[13px] px-2">
+          <DropdownMenuItem disabled className="min-h-[36px] rounded-[13px] px-2">
             当前目标不可用
           </DropdownMenuItem>
         ) : null}
         {projects.length === 0 ? (
-          <DropdownMenuItem disabled className="min-h-[50px] rounded-[13px] px-2">
+          <DropdownMenuItem disabled className="min-h-[36px] rounded-[13px] px-2">
             暂无可用项目
           </DropdownMenuItem>
         ) : null}
@@ -245,15 +245,15 @@ export function ProjectControl({
                 leading={
                   <span
                     className={cn(
-                      "inline-flex w-[22px] shrink-0 justify-center",
+                      "inline-flex w-[22px] shrink-0 justify-center [&>svg]:size-4",
                       selected ? "text-ds-brand" : "text-ds-ink-2",
                     )}
                   >
-                    <Folder size={17} aria-hidden="true" />
+                    <Folder size={16} aria-hidden="true" />
                   </span>
                 }
                 className={cn(
-                  "min-h-[50px] gap-[11px] rounded-[13px] px-2 py-0 text-[15px] leading-[21px]",
+                  "min-h-[36px] gap-[11px] rounded-[13px] px-2 py-1 text-[14px] leading-[20px]",
                   selected && "bg-ds-selected data-[highlighted]:bg-ds-selected",
                 )}
                 onSelect={() => chooseProject(project)}
@@ -261,7 +261,7 @@ export function ProjectControl({
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span
                     className={cn(
-                      "min-w-0 ds-wrap-anywhere text-[15px] leading-[21px] font-[450]",
+                      "min-w-0 ds-wrap-anywhere text-[14px] leading-[20px] font-[450]",
                       selected && "font-[550]",
                     )}
                   >
@@ -270,14 +270,14 @@ export function ProjectControl({
                   {summary ? (
                     <span
                       id={summaryId}
-                      className="min-w-0 ds-wrap-anywhere text-[12.5px] leading-[18px] font-normal text-ds-ink-2"
+                      className="min-w-0 ds-wrap-anywhere text-[12px] leading-[18px] font-normal text-ds-ink-2"
                     >
                       {summary}
                     </span>
                   ) : null}
                 </span>
                 {selected ? (
-                  <Check size={17} aria-hidden="true" className="shrink-0 text-ds-accent" />
+                  <Check size={16} aria-hidden="true" className="shrink-0 text-ds-accent" />
                 ) : null}
               </DropdownMenuItem>
             );

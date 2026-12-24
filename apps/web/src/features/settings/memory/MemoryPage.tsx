@@ -87,7 +87,7 @@ function BudgetBar({ budget }: { budget: MemoryBudget }) {
 
 function PanelHeader({ isSplit, title }: { isSplit: boolean; title: string }) {
   return isSplit ? (
-    <h2 className="m-0 mb-4 font-ds text-[22px] leading-[28px] font-semibold tracking-[-0.018em] text-ds-ink">
+    <h2 className="m-0 mb-4 font-ds text-[18px] leading-[24px] font-semibold tracking-[-0.018em] text-ds-ink">
       {title}
     </h2>
   ) : null;
@@ -370,7 +370,7 @@ export function MemoryPage() {
                     >
                       作用域
                     </legend>
-                    <div className="flex min-h-11 w-fit items-center rounded-ds-button border border-ds-interactive bg-ds-content min-[900px]:p-0.5">
+                    <div className="flex min-h-11 w-fit items-center rounded-ds-button border border-ds-interactive bg-ds-content min-[900px]:min-h-9 min-[900px]:p-0.5">
                       <button
                         type="button"
                         aria-pressed={scope === "project"}
@@ -378,7 +378,7 @@ export function MemoryPage() {
                         onClick={() =>
                           switchScope("project", projectId ?? selectableProjects[0]?.id ?? null)
                         }
-                        className={`inline-flex min-h-11 items-center justify-center rounded-ds-control px-1.5 font-ds text-[13px] font-medium transition-colors ds-focus-ring min-[900px]:min-h-9 min-[900px]:px-2 disabled:cursor-not-allowed disabled:text-ds-disabled ${
+                        className={`inline-flex min-h-11 items-center justify-center rounded-ds-control px-1.5 font-ds text-[13px] font-medium transition-colors ds-focus-ring min-[900px]:min-h-8 min-[900px]:px-2 disabled:cursor-not-allowed disabled:text-ds-disabled ${
                           scope === "project"
                             ? "bg-ds-selected text-ds-brand"
                             : "text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink"
@@ -390,7 +390,7 @@ export function MemoryPage() {
                         type="button"
                         aria-pressed={scope === "global"}
                         onClick={() => switchScope("global")}
-                        className={`inline-flex min-h-11 items-center justify-center rounded-ds-control px-1.5 font-ds text-[13px] font-medium transition-colors ds-focus-ring min-[900px]:min-h-9 min-[900px]:px-2 ${
+                        className={`inline-flex min-h-11 items-center justify-center rounded-ds-control px-1.5 font-ds text-[13px] font-medium transition-colors ds-focus-ring min-[900px]:min-h-8 min-[900px]:px-2 ${
                           scope === "global"
                             ? "bg-ds-selected text-ds-brand"
                             : "text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink"
@@ -466,7 +466,7 @@ export function MemoryPage() {
                 ) : projectQuery.data !== undefined ? (
                   <GroupedList aria-label="项目记忆设置">
                     <div className="divide-y divide-ds-divider">
-                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1">
+                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1 min-[900px]:min-h-[36px] min-[900px]:py-0">
                         <span className="font-ds ds-type-list text-ds-ink">启用项目记忆</span>
                         <Switch
                           checked={projectQuery.data.settings.memory.enabled}
@@ -475,7 +475,7 @@ export function MemoryPage() {
                           onCheckedChange={() => void toggleProjectSetting("enabled")}
                         />
                       </div>
-                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1">
+                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1 min-[900px]:min-h-[36px] min-[900px]:py-0">
                         <span className="font-ds ds-type-list text-ds-ink">允许跨项目偏好</span>
                         <Switch
                           checked={projectQuery.data.settings.memory.globalEnabled}
@@ -508,7 +508,7 @@ export function MemoryPage() {
                         appearance="v321"
                         variant="secondary"
                         size="sm"
-                        leading={<Plus size={13} aria-hidden="true" />}
+                        leading={<Plus size={16} aria-hidden="true" />}
                         disabled={projectMemoryDisabled}
                         onClick={openCreate}
                       >
@@ -557,7 +557,7 @@ export function MemoryPage() {
                               type="button"
                               aria-current={selected ? "true" : undefined}
                               onClick={() => openMemory(item.id)}
-                              className={`ds-list-row flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink transition-colors ds-focus-ring-inset ${
+                              className={`ds-list-row flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink transition-colors ds-focus-ring-inset min-[900px]:min-h-[56px] min-[900px]:py-1.5 ${
                                 selected
                                   ? "bg-ds-selected hover:bg-ds-selected"
                                   : "hover:bg-ds-hover"

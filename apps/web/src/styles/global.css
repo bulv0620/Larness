@@ -105,7 +105,7 @@
     background: var(--canvas);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 13.5px;
+    font-size: 14px;
     line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -457,6 +457,39 @@
     width: max(100%, var(--ds-tap-min));
     height: max(100%, var(--ds-tap-min));
     transform: translate(-50%, -50%);
+  }
+}
+
+/* Mobile keeps the pre-161 type hierarchy; desktop tokens are the compact
+   161 WP-1 standard (14/14/12 list/body/caption, 16px inputs on touch). */
+@media (max-width: 899px) {
+  body {
+    font-size: 13.5px;
+  }
+
+  .ds-type-list {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .ds-type-body {
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .ds-type-input {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .ds-type-caption {
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .ds-type-group-label {
+    font-size: 13px;
+    line-height: 18px;
   }
 }
 

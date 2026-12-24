@@ -191,7 +191,7 @@ export function ResourcePreviewPanel({
                 className={active ? "is-active" : undefined}
               >
                 <Check
-                  size={15}
+                  size={16}
                   aria-hidden="true"
                   className={active ? "res321-preview-tabs-check" : "opacity-0"}
                 />
@@ -208,7 +208,7 @@ export function ResourcePreviewPanel({
               if (closingLast) setPreviewView("list");
             }}
           >
-            <X size={15} aria-hidden="true" />
+            <X size={16} aria-hidden="true" />
             <span>关闭当前预览</span>
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -239,7 +239,7 @@ export function ResourcePreviewPanel({
                 onClick={() => void query.refetch()}
                 disabled={query.isFetching}
               >
-                <RefreshCw size={15} className={query.isFetching ? "animate-spin" : undefined} />
+                <RefreshCw size={16} className={query.isFetching ? "animate-spin" : undefined} />
               </button>
             ) : null}
           </span>
@@ -276,7 +276,7 @@ export function ResourcePreviewPanel({
                   onClick={() => openPreview(target)}
                 >
                   <span className="res321-preview-row-icon" aria-hidden="true">
-                    {target.eligible ? <Monitor size={18} /> : <ServerOff size={18} />}
+                    {target.eligible ? <Monitor size={16} /> : <ServerOff size={16} />}
                   </span>
                   <span className="res321-preview-row-info">
                     <strong>{target.name}</strong>
@@ -287,7 +287,7 @@ export function ResourcePreviewPanel({
                   </span>
                   {target.eligible ? (
                     <ChevronRight
-                      size={20}
+                      size={16}
                       className="res321-preview-row-chevron"
                       aria-hidden="true"
                     />
@@ -300,7 +300,7 @@ export function ResourcePreviewPanel({
           </ul>
         )}
         <p className="res321-preview-note">
-          <Lock size={14} aria-hidden="true" />
+          <Lock size={16} aria-hidden="true" />
           <span>
             预览只允许访问已登记并绑定 loopback 的本机服务；不加载来源不符或未登记的页面。
           </span>

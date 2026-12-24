@@ -395,12 +395,12 @@ test("compacts automation form fields and keeps save reachable with disabled edi
     expect(Math.abs((desktop.trigger?.y ?? 0) - (desktop.cron?.y ?? 0))).toBeLessThanOrEqual(1);
     expect(Math.abs((desktop.timezone?.y ?? 0) - (desktop.timeout?.y ?? 0))).toBeLessThanOrEqual(1);
     expect(Math.abs((desktop.timezone?.y ?? 0) - (desktop.missed?.y ?? 0))).toBeLessThanOrEqual(1);
-    expect(desktop.project?.height ?? 0).toBeGreaterThanOrEqual(45);
+    expect(desktop.project?.height ?? 0).toBeGreaterThanOrEqual(39.5);
     expect(desktop.source?.y ?? 0).toBeLessThan(desktop.submit?.y ?? 0);
     expect((desktop.submit?.bottom ?? Number.POSITIVE_INFINITY) <= desktop.viewportHeight).toBe(
       true,
     );
-    expect(desktop.submit?.height ?? 0).toBeGreaterThanOrEqual(43);
+    expect(desktop.submit?.height ?? 0).toBeGreaterThanOrEqual(31.5);
     expect(desktop.actionsPosition).toBe("static");
 
     await page.setViewportSize({ width: 390, height: 844 });

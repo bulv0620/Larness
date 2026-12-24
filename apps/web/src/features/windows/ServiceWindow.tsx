@@ -245,7 +245,7 @@ function ProcessServiceWindow({
           onClick={() => void query.refetch()}
           disabled={query.isFetching}
         >
-          <RefreshCw size={15} className={query.isFetching ? "animate-spin" : undefined} />
+          <RefreshCw size={16} className={query.isFetching ? "animate-spin" : undefined} />
         </IconButton>
       </div>
       <div className="res321-service-body">
@@ -267,7 +267,7 @@ function ProcessServiceWindow({
                   className="res321-service-row"
                 >
                   <span className="res321-service-icon" aria-hidden="true">
-                    <Server size={17} />
+                    <Server size={16} />
                   </span>
                   <span className="res321-service-info">
                     <strong>{process.name ?? process.executable}</strong>

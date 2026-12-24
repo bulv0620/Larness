@@ -33,7 +33,9 @@ export function ListRow({
   const tag = as ?? (href !== undefined ? "a" : onClick !== undefined ? "button" : "div");
   const classes = cn(
     "ds-list-row flex w-full items-center gap-3 px-3.5 py-2 text-left font-ds text-ds-ink transition-colors",
-    subtitle ? "min-h-[68px] py-2.5" : "min-h-[54px]",
+    subtitle
+      ? "min-h-[68px] py-2.5 min-[900px]:min-h-[56px] min-[900px]:py-1.5"
+      : "min-h-[54px] min-[900px]:min-h-[36px] min-[900px]:py-0",
     selected ? "bg-ds-selected hover:bg-ds-selected" : "hover:bg-ds-hover",
     disabled && "cursor-not-allowed text-ds-disabled hover:bg-transparent",
     tag === "button" || tag === "a" ? "ds-focus-ring-inset" : undefined,

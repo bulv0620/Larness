@@ -14,7 +14,7 @@ const controlStyle =
 const textStyle = "min-w-0 placeholder:text-ink-3";
 
 const v321FieldStyle =
-  "w-full rounded-ds-button border border-ds-interactive bg-ds-content px-3 py-2.5 font-ds ds-type-input text-ds-ink placeholder:text-ds-ink-3 transition-colors hover:border-ds-focus focus-visible:border-ds-focus focus-visible:shadow-[0_0_0_3px_var(--ds-focus-halo)] ds-focus-ring disabled:cursor-not-allowed disabled:border-ds-control disabled:bg-ds-secondary disabled:text-ds-disabled read-only:bg-ds-content";
+  "w-full rounded-ds-button border border-ds-interactive bg-ds-content px-3 py-2 font-ds ds-type-input text-ds-ink placeholder:text-ds-ink-3 transition-colors hover:border-ds-focus focus-visible:border-ds-focus focus-visible:shadow-[0_0_0_3px_var(--ds-focus-halo)] ds-focus-ring disabled:cursor-not-allowed disabled:border-ds-control disabled:bg-ds-secondary disabled:text-ds-disabled read-only:bg-ds-content max-[899px]:py-2.5";
 
 const v321BareStyle = "min-w-0 font-ds text-ds-ink placeholder:text-ds-ink-3";
 
@@ -44,7 +44,7 @@ export function Input({
           variant === "field"
             ? [
                 v321FieldStyle,
-                "min-h-[46px]",
+                "min-h-10 max-[899px]:min-h-[46px]",
                 invalid && "border-ds-danger hover:border-ds-danger focus-visible:border-ds-danger",
               ]
             : v321BareStyle,
@@ -85,7 +85,7 @@ export function Textarea({
           variant === "field"
             ? [
                 v321FieldStyle,
-                "min-h-[92px] resize-y",
+                "min-h-[80px] resize-y max-[899px]:min-h-[92px]",
                 invalid && "border-ds-danger hover:border-ds-danger focus-visible:border-ds-danger",
               ]
             : v321BareStyle,
@@ -182,13 +182,13 @@ export function Checkbox({
   );
 
   if (label === undefined) {
-    return <span className="inline-flex min-h-11 items-center">{control}</span>;
+    return <span className="inline-flex min-h-8 items-center max-[899px]:min-h-11">{control}</span>;
   }
   return (
     <label
       htmlFor={inputId}
       className={cn(
-        "inline-flex min-h-11 cursor-pointer items-start gap-2.5 py-1.5 font-ds text-ds-ink",
+        "inline-flex min-h-8 cursor-pointer items-start gap-2.5 py-1 font-ds text-ds-ink max-[899px]:min-h-11 max-[899px]:py-1.5",
         disabled && "cursor-not-allowed text-ds-disabled",
       )}
     >
@@ -249,10 +249,10 @@ export function FormSelect<Value extends string>({
         className={
           v321
             ? cn(
-                "flex w-full items-center justify-between gap-2 rounded-ds-button border border-ds-interactive bg-ds-content px-3 py-2.5 text-left font-ds ds-type-input text-ds-ink transition-colors",
+                "flex w-full items-center justify-between gap-2 rounded-ds-button border border-ds-interactive bg-ds-content px-3 py-2 text-left font-ds ds-type-input text-ds-ink transition-colors max-[899px]:py-2.5",
                 "hover:border-ds-focus focus-visible:border-ds-focus focus-visible:shadow-[0_0_0_3px_var(--ds-focus-halo)] ds-focus-ring",
                 "disabled:cursor-not-allowed disabled:border-ds-control disabled:bg-ds-secondary disabled:text-ds-disabled",
-                size === "sm" ? "min-h-9" : "min-h-[46px]",
+                size === "sm" ? "min-h-8" : "min-h-10 max-[899px]:min-h-[46px]",
                 invalid && "border-ds-danger hover:border-ds-danger",
                 className,
               )

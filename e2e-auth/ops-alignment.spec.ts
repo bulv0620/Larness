@@ -110,7 +110,7 @@ test("auto-displays the first service read-only and aligns detail and logs sourc
   expect(geometry).not.toBeNull();
   if (geometry === null) throw new Error("logs title geometry missing");
   expect(geometry.delta).toBeLessThanOrEqual(1);
-  expect(geometry.fontSize).toBe("17px");
+  expect(geometry.fontSize).toBe("18px");
   expect(geometry.textAlign).toBe("center");
 
   await page.getByRole("button", { name: "详情", exact: true }).click();

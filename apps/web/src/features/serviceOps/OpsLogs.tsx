@@ -61,7 +61,7 @@ export function OpsLogs({
       />
 
       <div className="mb-2 mt-1 flex items-center justify-between gap-3 px-1">
-        <strong className="min-w-0 truncate font-ds text-[16px] leading-[22px] font-medium text-ds-ink">
+        <strong className="min-w-0 truncate font-ds text-[16px] leading-[22px] font-medium text-ds-ink min-[900px]:text-[14px] min-[900px]:leading-[20px]">
           {service.name}
         </strong>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -106,13 +106,13 @@ export function OpsLogs({
         </p>
       ) : null}
 
-      <div className="mt-2 flex flex-wrap items-center gap-2 px-1 font-ds text-[12.5px] leading-[18px] text-ds-ink-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2 px-1 font-ds text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:text-[12px]">
         <span>{follow ? "自动跟随最新日志" : "已暂停自动跟随"}</span>
         {!follow ? (
           <button
             type="button"
             onClick={backToLatest}
-            className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] font-medium text-ds-brand ds-focus-ring"
+            className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] font-medium text-ds-brand ds-focus-ring min-[900px]:min-h-8"
           >
             回到最新
           </button>

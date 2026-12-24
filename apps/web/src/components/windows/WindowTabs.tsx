@@ -21,7 +21,7 @@ import type { ManagedWindow, WindowKind } from "@/lib/windowTypes";
 import { useWindowStore } from "@/stores/windowStore";
 
 function TabIcon({ kind, path }: { kind: WindowKind; path: string }) {
-  if (kind === "files") return <FileTypeIcon path={path} size={14} />;
+  if (kind === "files") return <FileTypeIcon path={path} size={16} />;
   const Icon =
     kind === "terminal"
       ? SquareTerminal
@@ -100,7 +100,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
           className="res321-window-tab-scroll"
           onClick={() => tabsRef.current?.scrollBy({ left: -180, behavior: "smooth" })}
         >
-          <ChevronLeft size={13} aria-hidden="true" />
+          <ChevronLeft size={16} aria-hidden="true" />
         </button>
       ) : null}
       <div
@@ -257,7 +257,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
           className="res321-window-tab-scroll"
           onClick={() => tabsRef.current?.scrollBy({ left: 180, behavior: "smooth" })}
         >
-          <ChevronRight size={13} aria-hidden="true" />
+          <ChevronRight size={16} aria-hidden="true" />
         </button>
       ) : null}
       {kind === "terminal" ? (
@@ -274,7 +274,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                   : { workspace: "default" }
             }
           >
-            <Plus size={14} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
           </CreateTerminalButton>
         </>
       ) : null}

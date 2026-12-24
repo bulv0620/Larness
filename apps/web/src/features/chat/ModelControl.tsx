@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  Info,
   SlidersHorizontal,
 } from "lucide-react";
 import {
@@ -319,7 +318,7 @@ export function ModelControl({
         type="button"
         aria-label="返回"
         onClick={() => showView("root")}
-        className="grid size-11 place-items-center rounded-ds-control text-ds-ink-2 outline-none transition-colors hover:bg-ds-hover hover:text-ds-ink ds-focus-ring min-[900px]:size-7"
+        className="grid size-11 place-items-center rounded-ds-control text-ds-ink-2 outline-none transition-colors hover:bg-ds-hover hover:text-ds-ink ds-focus-ring min-[900px]:size-8"
       >
         <ChevronLeft size={16} aria-hidden="true" />
       </button>
@@ -336,7 +335,7 @@ export function ModelControl({
           ref={rootModelRef}
           variant={mobile ? "sheet" : "popover"}
           aria-label={`模型：${model?.label ?? "选择模型"}`}
-          leading={<Box size={17} aria-hidden="true" />}
+          leading={<Box size={16} aria-hidden="true" />}
           title="模型"
           description={
             model ? `${model.label}${modelWindow ? ` · ${modelWindow} 上下文` : ""}` : "选择模型"
@@ -349,7 +348,7 @@ export function ModelControl({
           variant={mobile ? "sheet" : "popover"}
           disabled={levels.length === 0}
           aria-label={`思考强度：${thinkingLabel ?? "不支持"}`}
-          leading={<SlidersHorizontal size={17} aria-hidden="true" />}
+          leading={<SlidersHorizontal size={16} aria-hidden="true" />}
           title="思考强度"
           description={thinkingLabel ?? "不支持"}
           trailing={levels.length > 0 ? <ChevronRight size={16} aria-hidden="true" /> : undefined}
@@ -358,17 +357,6 @@ export function ModelControl({
           }}
         />
       </div>
-      <p
-        className={cn(
-          "flex gap-[7px] rounded-[12px] bg-ds-secondary text-ds-ink-2",
-          mobile
-            ? "mx-1.5 mb-1 mt-2 px-[11px] py-[9px] text-[12.5px] leading-[18px]"
-            : "mx-1 mb-0.5 mt-1.5 px-[9px] py-2 text-[11.5px] leading-[17px]",
-        )}
-      >
-        <Info size={15} aria-hidden="true" className="mt-px shrink-0" />
-        <span>切换仅对下一轮生效，当前轮次保持原配置。</span>
-      </p>
     </>
   );
 
@@ -396,7 +384,7 @@ export function ModelControl({
                 "font-semibold text-ds-ink-2",
                 mobile
                   ? "px-2 pb-1.5 pt-3 text-[12px] leading-4 tracking-[.03em]"
-                  : "px-2.5 pb-0.5 pt-2 text-[11.5px] leading-4 tracking-[.04em]",
+                  : "px-2.5 pb-0.5 pt-2 text-[12px] leading-4 tracking-[.04em]",
               )}
             >
               {group.credentialLabel}
@@ -424,12 +412,12 @@ export function ModelControl({
                       aria-label={item.label}
                       aria-pressed={selected}
                       selected={selected}
-                      leading={<Box size={17} aria-hidden="true" />}
+                      leading={<Box size={16} aria-hidden="true" />}
                       title={item.label}
                       description={modelDescription(group, item)}
                       trailing={
                         selected ? (
-                          <Check size={17} aria-hidden="true" className="text-ds-accent" />
+                          <Check size={16} aria-hidden="true" className="text-ds-accent" />
                         ) : undefined
                       }
                       onClick={() => chooseModel(group, item)}
@@ -454,11 +442,11 @@ export function ModelControl({
             variant={mobile ? "sheet" : "popover"}
             aria-pressed={selected}
             selected={selected}
-            leading={<SlidersHorizontal size={17} aria-hidden="true" />}
+            leading={<SlidersHorizontal size={16} aria-hidden="true" />}
             title={level.label}
             trailing={
               selected ? (
-                <Check size={17} aria-hidden="true" className="text-ds-accent" />
+                <Check size={16} aria-hidden="true" className="text-ds-accent" />
               ) : undefined
             }
             onClick={() => chooseThinking(level)}
@@ -481,11 +469,11 @@ export function ModelControl({
         tabIndex={-1}
         style={position ? { left: position.left, top: position.top } : { left: -9999, top: -9999 }}
         onKeyDown={handlePanelKeyDown}
-        className="fixed z-[200] flex max-h-[min(412px,calc(100dvh-16px))] w-[min(368px,calc(100vw-16px))] flex-col overflow-hidden rounded-[15px] border border-ds-divider bg-ds-content p-1.5 font-ds text-ds-ink shadow-ds-float outline-none"
+        className="fixed z-[200] flex max-h-[min(412px,calc(100dvh-16px))] w-[min(368px,calc(100vw-16px))] flex-col overflow-hidden rounded-[15px] border border-ds-divider bg-ds-content p-1 font-ds text-ds-ink shadow-ds-float outline-none"
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
           {view === "root" ? (
-            <p className="px-2.5 pb-1 pt-2 text-[11.5px] leading-[17px] font-semibold tracking-[.04em] text-ds-ink-2">
+            <p className="px-2.5 pb-1 pt-2 text-[12px] leading-[17px] font-semibold tracking-[.04em] text-ds-ink-2">
               模型与思考
             </p>
           ) : (

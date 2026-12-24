@@ -38,7 +38,7 @@ export const DropdownMenuContent = forwardRef<
           className={
             appearance === "v321"
               ? cn(
-                  "z-[200] min-w-[190px] rounded-[15px] border border-ds-divider bg-ds-content p-1.5 font-ds text-ds-ink shadow-ds-float",
+                  "z-[200] min-w-[190px] rounded-[15px] border border-ds-divider bg-ds-content p-1 font-ds text-ds-ink shadow-ds-float",
                   className,
                 )
               : cn(
@@ -70,7 +70,7 @@ export function DropdownMenuLabel({
       className={
         appearance === "v321"
           ? cn(
-              "px-2.5 pb-1 pt-1.5 font-ds text-[11.5px] leading-4 font-semibold tracking-[.04em] text-ds-ink-2",
+              "px-2.5 pb-1 pt-1.5 font-ds text-[12px] leading-4 font-semibold tracking-[.04em] text-ds-ink-2",
               className,
             )
           : cn("px-2.5 pb-1 pt-1.5 text-[10.5px] font-semibold text-ink-3", className)
@@ -96,7 +96,7 @@ export const DropdownMenuItem = forwardRef<
       className={
         appearance === "v321"
           ? cn(
-              "relative flex min-h-[38px] max-[899px]:min-h-11 cursor-default select-none items-center gap-2 rounded-[var(--ds-radius-control)] px-2.5 py-2 font-ds text-[14px] leading-[20px] text-ds-ink outline-none transition-colors",
+              "relative flex min-h-8 max-[899px]:min-h-11 cursor-default select-none items-center gap-2 rounded-[var(--ds-radius-control)] px-2.5 py-1.5 font-ds text-[14px] leading-[20px] text-ds-ink outline-none transition-colors",
               "data-[highlighted]:bg-ds-hover data-[disabled]:pointer-events-none data-[disabled]:text-ds-disabled data-[disabled]:opacity-100",
               danger && "data-[highlighted]:bg-ds-danger-soft data-[highlighted]:text-ds-danger",
               className,
@@ -124,7 +124,7 @@ export const DropdownMenuRadioItem = forwardRef<
   ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem> & {
     indicatorSize?: number;
   }
->(({ className, children, indicatorSize = 14, ...props }, ref) => {
+>(({ className, children, indicatorSize = 16, ...props }, ref) => {
   const appearance = useContext(DropdownAppearanceContext);
   return (
     <DropdownMenuPrimitive.RadioItem
@@ -132,7 +132,7 @@ export const DropdownMenuRadioItem = forwardRef<
       className={
         appearance === "v321"
           ? cn(
-              "relative flex min-h-[38px] max-[899px]:min-h-11 cursor-default select-none items-center gap-2 rounded-[var(--ds-radius-control)] py-2 pl-2.5 pr-8 font-ds text-[14px] leading-[20px] text-ds-ink outline-none transition-colors",
+              "relative flex min-h-8 max-[899px]:min-h-11 cursor-default select-none items-center gap-2 rounded-[var(--ds-radius-control)] py-1.5 pl-2.5 pr-8 font-ds text-[14px] leading-[20px] text-ds-ink outline-none transition-colors",
               "data-[highlighted]:bg-ds-hover data-[disabled]:pointer-events-none data-[disabled]:text-ds-disabled data-[disabled]:opacity-100",
               "data-[state=checked]:bg-ds-selected data-[state=checked]:text-ds-brand",
               className,

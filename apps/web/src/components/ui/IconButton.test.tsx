@@ -38,8 +38,9 @@ describe("IconButton", () => {
         <span aria-hidden="true">…</span>
       </IconButton>,
     );
-    expect(screen.getByRole("button", { name: "更多" }).className).toContain("h-9");
-    expect(screen.getByRole("button", { name: "更多" }).className).toContain("w-9");
+    expect(screen.getByRole("button", { name: "更多" }).className).toContain("h-8");
+    expect(screen.getByRole("button", { name: "更多" }).className).toContain("w-8");
+    expect(screen.getByRole("button", { name: "更多" }).className).toContain("ds-tap-44");
     expect(screen.getByRole("button", { name: "更多" })).not.toHaveAttribute("aria-pressed");
 
     rerender(

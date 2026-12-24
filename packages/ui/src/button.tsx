@@ -35,8 +35,8 @@ const v321Variants: Record<ButtonVariant, string> = {
 };
 
 const v321Sizes: Record<ButtonSize, string> = {
-  sm: "min-h-[38px] rounded-ds-button px-3 text-[13px] leading-[18px] max-[899px]:min-h-11",
-  md: "min-h-11 rounded-ds-button px-[18px] text-[13px] leading-[18px]",
+  sm: "min-h-8 rounded-ds-button px-2.5 text-[12.5px] leading-[18px] max-[899px]:min-h-11 max-[899px]:px-3 max-[899px]:text-[13px]",
+  md: "min-h-8 rounded-ds-button px-3 text-[13px] leading-[18px] max-[899px]:min-h-11 max-[899px]:px-[18px]",
   "auth-primary":
     "min-h-[52px] w-full rounded-ds-auth-primary px-4 ds-type-auth-action shadow-ds-auth-primary",
   "auth-secondary": "min-h-[46px] w-full rounded-ds-auth-secondary px-4 ds-type-auth-secondary",

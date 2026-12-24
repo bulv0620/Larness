@@ -43,7 +43,8 @@ describe("FormSelect (unique Select)", () => {
     expect(trigger).toHaveAttribute("id", "model-select");
     expect(trigger).toHaveAttribute("aria-describedby", "model-help");
     expect(trigger).not.toHaveAttribute("aria-invalid");
-    expect(trigger.className).toContain("min-h-[46px]");
+    expect(trigger.className).toContain("min-h-10");
+    expect(trigger.className).toContain("max-[899px]:min-h-[46px]");
     expect(trigger.className).toContain("border-ds-interactive");
     expect(trigger.className).toContain("bg-ds-content");
     expect(trigger.className).toContain("ds-type-input");
@@ -60,7 +61,7 @@ describe("FormSelect (unique Select)", () => {
     await user.click(trigger);
     const options = await screen.findAllByRole("menuitemradio");
     expect(options).toHaveLength(2);
-    expect(options[0]?.className).toContain("min-h-[38px]");
+    expect(options[0]?.className).toContain("min-h-8");
     expect(options[0]?.className).toContain("max-[899px]:min-h-11");
     expect(options[0]?.className).toContain("data-[state=checked]:bg-ds-selected");
     await user.click(options[1] as HTMLElement);

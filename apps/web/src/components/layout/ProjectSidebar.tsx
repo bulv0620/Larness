@@ -713,7 +713,7 @@ export function ProjectSidebar({
                 title="添加项目"
                 className="ws321-label-action"
               >
-                <FolderPlus size={14} aria-hidden="true" />
+                <FolderPlus size={16} aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -891,7 +891,7 @@ export function ProjectSidebar({
                               onClick={() => newProjectSession(project.id)}
                               className="ws321-project-add"
                             >
-                              <Plus size={14} aria-hidden="true" />
+                              <Plus size={16} aria-hidden="true" />
                             </button>
                           ) : null}
                         </div>
@@ -1020,7 +1020,7 @@ export function ProjectSidebar({
                 )}
               </div>
               {USE_MOCKS ? (
-                <UserRound size={15} className="text-ds-ink-3" aria-hidden="true" />
+                <UserRound size={16} className="text-ds-ink-3" aria-hidden="true" />
               ) : (
                 <button
                   type="button"
@@ -1030,7 +1030,7 @@ export function ProjectSidebar({
                   onClick={handleLogout}
                   className="ws321-icon-btn ws321-logout"
                 >
-                  <LogOut size={15} aria-hidden="true" />
+                  <LogOut size={16} aria-hidden="true" />
                 </button>
               )}
             </div>
@@ -1062,7 +1062,7 @@ export function ProjectSidebar({
             }}
             className="ws321-context-item"
           >
-            <Pencil size={14} aria-hidden="true" />
+            <Pencil size={16} aria-hidden="true" />
             {context.kind === "project" ? "重命名项目" : "重命名会话"}
           </button>
           {context.kind === "project" ? (
@@ -1079,7 +1079,7 @@ export function ProjectSidebar({
               }}
               className="ws321-context-item"
             >
-              <Brain size={14} aria-hidden="true" />
+              <Brain size={16} aria-hidden="true" />
               项目记忆…
             </button>
           ) : null}
@@ -1097,9 +1097,9 @@ export function ProjectSidebar({
             className="ws321-context-item is-danger"
           >
             {context.kind === "project" ? (
-              <Trash2 size={14} aria-hidden="true" />
+              <Trash2 size={16} aria-hidden="true" />
             ) : (
-              <Archive size={14} aria-hidden="true" />
+              <Archive size={16} aria-hidden="true" />
             )}
             {context.kind === "project" ? "移除项目" : "归档会话"}
           </button>
@@ -1186,7 +1186,7 @@ function SessionRow({
     >
       <span className="ws321-session-mark" aria-hidden="true">
         {running ? (
-          <Loader2 size={12} className="animate-spin motion-reduce:animate-none" />
+          <Loader2 size={16} className="animate-spin motion-reduce:animate-none" />
         ) : (
           <span className={cn("ws321-session-dot", active && "is-active")} />
         )}

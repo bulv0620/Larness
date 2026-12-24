@@ -52,7 +52,7 @@ export function StatusIndicator({
       {icon ? (
         <span
           aria-hidden="true"
-          className="flex size-3.5 shrink-0 items-center justify-center [&>svg]:size-3.5"
+          className="flex size-4 shrink-0 items-center justify-center [&>svg]:size-4"
         >
           {icon}
         </span>

@@ -140,7 +140,7 @@ export function ConfirmDialog({
               loading={pending}
               loadingLabel={pendingLabel}
               disabled={pending || confirmDisabled}
-              className="min-h-[46px] w-full flex-1 rounded-[14px] md:min-h-[42px]"
+              className="min-h-[46px] max-[899px]:min-h-[46px] w-full flex-1 rounded-[14px] min-[900px]:min-h-8 min-[900px]:rounded-[12px]"
               onClick={onConfirm}
             >
               {confirmLabel}
@@ -150,7 +150,7 @@ export function ConfirmDialog({
               appearance="v321"
               variant="secondary"
               disabled={pending}
-              className="min-h-[46px] w-full flex-1 rounded-[14px] md:min-h-[42px]"
+              className="min-h-[46px] max-[899px]:min-h-[46px] w-full flex-1 rounded-[14px] min-[900px]:min-h-8 min-[900px]:rounded-[12px]"
               onClick={onCancel}
             >
               取消

@@ -123,7 +123,7 @@ export function MemoryCreate({
   return (
     <div className="min-w-0" data-testid="memory-create">
       {isSplit ? (
-        <h2 className="m-0 mb-4 font-ds text-[22px] leading-[28px] font-semibold tracking-[-0.018em] text-ds-ink">
+        <h2 className="m-0 mb-4 font-ds text-[18px] leading-[24px] font-semibold tracking-[-0.018em] text-ds-ink">
           新建记忆
         </h2>
       ) : (

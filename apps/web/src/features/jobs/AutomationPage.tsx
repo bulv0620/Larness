@@ -269,9 +269,7 @@ export function AutomationPage() {
                   />
                 ) : (
                   <div className="px-1 py-2 font-ds text-ds-ink-2">
-                    <p className="m-0 text-[15px] leading-[22px] [font-weight:450]">
-                      选择一个自动化任务
-                    </p>
+                    <p className="m-0 ds-type-body [font-weight:450]">选择一个自动化任务</p>
                   </div>
                 )}
               </div>

@@ -937,7 +937,7 @@ export function Composer({
             onClick={() => fileInputRef.current?.click()}
             className="ws321-comp-btn ws321-comp-plus"
           >
-            <Plus size={18} aria-hidden="true" />
+            <Plus size={16} aria-hidden="true" />
           </IconButton>
           {centered ? <ProjectControl className="ws321-comp-project" /> : null}
 
@@ -1005,7 +1005,7 @@ export function Composer({
               title="停止执行"
               className="ws321-comp-action is-stop"
             >
-              <Square size={13} fill="currentColor" aria-hidden="true" />
+              <Square size={12} fill="currentColor" aria-hidden="true" />
             </button>
           ) : (
             <button
@@ -1016,7 +1016,7 @@ export function Composer({
               title={targetBlockedReason ?? "发送消息"}
               className={cn("ws321-comp-action is-send", hasContent && !sendBlocked && "is-ready")}
             >
-              <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
+              <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
             </button>
           )}
         </div>

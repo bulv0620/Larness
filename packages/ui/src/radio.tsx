@@ -67,7 +67,7 @@ export function Radio({ value, label, disabled = false, description, className }
     <label
       htmlFor={generatedId}
       className={cn(
-        "inline-flex min-h-11 cursor-pointer items-start gap-2.5 py-1.5 font-ds text-ds-ink",
+        "inline-flex min-h-8 cursor-pointer items-start gap-2.5 py-1 font-ds text-ds-ink max-[899px]:min-h-11 max-[899px]:py-1.5",
         isDisabled && "cursor-not-allowed text-ds-disabled",
         className,
       )}

@@ -18,8 +18,11 @@ describe("DetailRow", () => {
     expect(value.className).toContain("[overflow-wrap:anywhere]");
     const row = term.parentElement;
     expect(row?.className).toContain("min-h-[54px]");
+    expect(row?.className).toContain("min-[900px]:min-h-[36px]");
     expect(row?.className).toContain("px-4");
     expect(row?.className).toContain("justify-between");
+    expect(row?.className).toContain("min-[900px]:text-[14px]");
+    expect(row?.className).toContain("min-[900px]:leading-[20px]");
 
     rerender(
       <dl>

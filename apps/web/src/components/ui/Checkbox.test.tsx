@@ -21,7 +21,8 @@ describe("Checkbox", () => {
     expect(checkbox.className).toContain("border-ds-interactive");
     expect(checkbox.className).toContain("ds-focus-ring");
     expect(checkbox.className).not.toContain("dark:");
-    expect(checkbox.closest("label")?.className).toContain("min-h-11");
+    expect(checkbox.closest("label")?.className).toContain("min-h-8");
+    expect(checkbox.closest("label")?.className).toContain("max-[899px]:min-h-11");
     await user.click(screen.getByText("记住此设备"));
     expect(onChange).toHaveBeenCalledTimes(1);
 

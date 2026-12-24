@@ -20,7 +20,7 @@ describe("SelectorOption", () => {
     const option = screen.getByRole("button", {
       name: /很长的项目名称用于验证完整可读 3 个会话/,
     });
-    expect(option.className).toContain("min-h-[50px]");
+    expect(option.className).toContain("min-h-[36px]");
     expect(option.className).toContain("rounded-[13px]");
     expect(option.className).toContain("px-2");
     expect(option.className).toContain("bg-ds-selected");
@@ -29,7 +29,8 @@ describe("SelectorOption", () => {
       "ds-wrap-anywhere",
     );
     expect(screen.getByText("很长的项目名称用于验证完整可读").className).toContain("font-[550]");
-    expect(screen.getByText("3 个会话").className).toContain("text-[12.5px]");
+    expect(screen.getByText("很长的项目名称用于验证完整可读").className).toContain("text-[14px]");
+    expect(screen.getByText("3 个会话").className).toContain("text-[12px]");
     expect(screen.getByTestId("check")).toBeInTheDocument();
   });
 

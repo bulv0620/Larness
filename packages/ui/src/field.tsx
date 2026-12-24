@@ -33,7 +33,7 @@ export function FieldError({ id, message, icon, className }: FieldErrorProps) {
       id={id}
       role="alert"
       className={cn(
-        "flex items-start gap-1.5 font-ds text-[12.5px] leading-[18px] font-medium text-ds-danger [overflow-wrap:anywhere]",
+        "flex items-start gap-1.5 font-ds text-[12.5px] leading-[18px] font-medium text-ds-danger [overflow-wrap:anywhere] min-[900px]:text-[12px]",
         className,
       )}
     >
@@ -94,7 +94,7 @@ export function Field({
       : withControlProps(children, controlProps);
 
   return (
-    <div className={cn("flex flex-col gap-1.5 font-ds", className)}>
+    <div className={cn("flex flex-col gap-1.5 font-ds min-[900px]:gap-1", className)}>
       <label htmlFor={controlId} className="font-ds ds-type-group-label text-ds-ink-2">
         {label}
         {required ? (
@@ -108,7 +108,10 @@ export function Field({
       </label>
       {control}
       {description ? (
-        <p id={descriptionId} className="font-ds text-[12.5px] leading-[18px] text-ds-ink-2">
+        <p
+          id={descriptionId}
+          className="font-ds text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:text-[12px]"
+        >
           {description}
         </p>
       ) : null}

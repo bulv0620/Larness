@@ -162,12 +162,12 @@ export function PolicyControl({
                   role="menuitemradio"
                   aria-checked={selected}
                   selected={selected}
-                  leading={<Icon size={17} aria-hidden="true" />}
+                  leading={<Icon size={16} aria-hidden="true" />}
                   title={item.label}
                   description={item.detail}
                   trailing={
                     selected ? (
-                      <Check size={17} aria-hidden="true" className="text-ds-accent" />
+                      <Check size={16} aria-hidden="true" className="text-ds-accent" />
                     ) : undefined
                   }
                   onClick={() => choose(item.id)}
@@ -175,9 +175,6 @@ export function PolicyControl({
               );
             })}
           </div>
-          <p className="px-1 pb-3.5 pt-2 text-[14px] leading-[21px] text-ds-ink-2">
-            策略仅对下一轮生效；完全自主会跳过逐次工具审批。
-          </p>
         </BottomSheet>
       </>
     );
@@ -204,9 +201,9 @@ export function PolicyControl({
         align="start"
         sideOffset={8}
         collisionPadding={8}
-        className="w-[224px] p-1.5"
+        className="w-[224px] p-1"
       >
-        <DropdownMenuLabel className="pb-1 pt-2 text-[11.5px] leading-[17px]">
+        <DropdownMenuLabel className="pb-1 pt-2 text-[12px] leading-[17px]">
           审批策略
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup
@@ -225,27 +222,27 @@ export function PolicyControl({
               <DropdownMenuRadioItem
                 key={item.id}
                 value={item.id}
-                indicatorSize={17}
-                className="min-h-[50px] items-center gap-[11px] rounded-[13px] py-0 pl-2 pr-9 text-[15px] leading-[21px] data-[state=checked]:text-ds-ink"
+                indicatorSize={16}
+                className="min-h-[36px] items-center gap-[11px] rounded-[13px] py-1 pl-2 pr-9 text-[14px] leading-[20px] data-[state=checked]:text-ds-ink"
               >
                 <span
                   className={cn(
-                    "inline-flex w-[22px] shrink-0 justify-center",
+                    "inline-flex w-[22px] shrink-0 justify-center [&>svg]:size-4",
                     selected ? "text-ds-brand" : "text-ds-ink-2",
                   )}
                 >
-                  <Icon size={17} aria-hidden="true" />
+                  <Icon size={16} aria-hidden="true" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span
                     className={cn(
-                      "min-w-0 text-[15px] leading-[21px] font-[450]",
+                      "min-w-0 text-[14px] leading-[20px] font-[450]",
                       selected && "font-[550]",
                     )}
                   >
                     {item.label}
                   </span>
-                  <span className="min-w-0 text-[12.5px] leading-[18px] font-normal text-ds-ink-2">
+                  <span className="min-w-0 text-[12px] leading-[18px] font-normal text-ds-ink-2">
                     {item.detail}
                   </span>
                 </span>

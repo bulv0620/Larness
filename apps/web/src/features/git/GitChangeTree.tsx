@@ -84,7 +84,7 @@ function FolderAction({
       onClick={() => onApply(paths)}
       className="res321-git-tree-action group-hover/folder-row:opacity-100 group-focus-within/folder-row:opacity-100"
     >
-      <Icon size={13} />
+      <Icon size={16} />
     </button>
   );
 }
@@ -150,10 +150,10 @@ export function GitChangeTree({
                     }
                   >
                     <ChevronRight
-                      size={11}
+                      size={16}
                       className={`shrink-0 transition-transform motion-reduce:transition-none ${closed ? "" : "rotate-90"}`}
                     />
-                    <Folder size={13} className="shrink-0 text-ds-warning" />
+                    <Folder size={16} className="shrink-0 text-ds-warning" />
                     <span className="truncate">{label}</span>
                   </button>
                   <FolderAction
@@ -197,7 +197,7 @@ export function GitChangeTree({
                   onClick={() => onOpen(change)}
                   className={`${rowLabelClass} res321-git-tree-label py-1`}
                 >
-                  <FileCode2 size={13} className="col-start-2 text-ds-accent" />
+                  <FileCode2 size={16} className="col-start-2 text-ds-accent" />
                   <span className="truncate">{change.path.split("/").at(-1)}</span>
                 </button>
                 {!change.staged && change.status !== "conflicted" ? (
@@ -209,7 +209,7 @@ export function GitChangeTree({
                     onClick={() => onStage(change.path)}
                     className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
                   >
-                    <Plus size={13} />
+                    <Plus size={16} />
                   </button>
                 ) : null}
                 {change.staged ? (
@@ -221,7 +221,7 @@ export function GitChangeTree({
                     onClick={() => onUnstage(change.path)}
                     className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
                   >
-                    <Minus size={13} />
+                    <Minus size={16} />
                   </button>
                 ) : change.status !== "conflicted" ? (
                   <button
@@ -236,7 +236,7 @@ export function GitChangeTree({
                     onClick={() => onDiscard(change)}
                     className="res321-git-tree-action is-danger group-hover:opacity-100 group-focus-within:opacity-100"
                   >
-                    <Undo2 size={13} />
+                    <Undo2 size={16} />
                   </button>
                 ) : null}
                 <span

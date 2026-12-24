@@ -22,7 +22,8 @@ describe("Switch", () => {
     );
     const control = screen.getByRole("switch", { name: "启用通知" });
     expect(control).toHaveAttribute("aria-checked", "false");
-    expect(control.className).toContain("min-h-11");
+    expect(control.className).toContain("min-h-8");
+    expect(control.className).toContain("max-[899px]:min-h-11");
     expect(control.className).toContain("ds-focus-ring");
     expect(control.querySelector("[data-switch-track]")?.className).toContain("w-[46px]");
     expect(control.querySelector("[data-switch-track]")?.className).toContain("h-7");

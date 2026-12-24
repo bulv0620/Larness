@@ -39,7 +39,7 @@ export function ManagementShell({ route, children }: { route: AppRoute; children
       <div ref={mainRef} data-testid="manage-main" className="relative min-h-0 min-w-0 flex-1">
         <div
           data-testid="manage-scroll"
-          className="h-full w-full overflow-y-auto overscroll-contain pb-[calc(48px+var(--ds-safe-bottom))] pt-[calc(var(--ds-safe-top)+6px)] min-[900px]:pb-14 min-[900px]:pt-7"
+          className="h-full w-full overflow-y-auto overscroll-contain pb-[calc(48px+var(--ds-safe-bottom))] pt-[calc(var(--ds-safe-top)+6px)] min-[900px]:pb-10 min-[900px]:pt-5"
         >
           <ManagementLayoutContext.Provider value={layout}>
             {children}

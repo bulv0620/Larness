@@ -116,7 +116,7 @@ export function TabsTrigger({
               "data-[state=active]:bg-ds-selected data-[state=active]:text-ds-brand",
               "data-[disabled]:pointer-events-none data-[disabled]:text-ds-disabled",
               size === "sm"
-                ? "min-h-7 px-2.5 text-[12px] leading-[18px] max-[899px]:min-h-11"
+                ? "min-h-8 px-2.5 text-[12px] leading-[18px] max-[899px]:min-h-11"
                 : "min-h-8 px-3 text-[13px] leading-[18px] max-[899px]:min-h-11",
               className,
             )

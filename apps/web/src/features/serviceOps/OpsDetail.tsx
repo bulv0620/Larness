@@ -152,7 +152,7 @@ export function OpsDetail({
       ) : null}
 
       <div className={isSplit ? "mb-5" : "mb-5 mt-2"}>
-        <h1 className="m-0 font-ds text-[20px] leading-[26px] font-semibold tracking-[-0.018em] text-ds-ink ds-wrap-anywhere min-[900px]:text-[22px] min-[900px]:leading-[28px]">
+        <h1 className="m-0 font-ds text-[20px] leading-[26px] font-semibold tracking-[-0.018em] text-ds-ink ds-wrap-anywhere min-[900px]:text-[18px] min-[900px]:leading-[24px]">
           {service.name}
         </h1>
         <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 font-ds ds-type-caption text-ds-ink-2">
@@ -212,7 +212,7 @@ export function OpsDetail({
           />
           <div
             data-testid="ops-runtime-summary"
-            className="relative flex min-h-[54px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5 font-ds text-[15px] leading-[22px]"
+            className="relative flex min-h-[54px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5 font-ds text-[15px] leading-[22px] min-[900px]:min-h-[36px] min-[900px]:px-3.5 min-[900px]:py-2 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
           >
             <span
               aria-hidden="true"
@@ -238,14 +238,14 @@ export function OpsDetail({
         </ManagementInfoGroup>
       </section>
 
-      <section className="mt-6">
+      <section className="mt-5 min-[900px]:mt-4">
         <SectionHeader
           title="日志"
           action={
             <button
               type="button"
               onClick={onOpenLogs}
-              className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] leading-[18px] font-medium text-ds-brand ds-focus-ring"
+              className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] leading-[18px] font-medium text-ds-brand ds-focus-ring min-[900px]:min-h-8"
             >
               查看全部
             </button>
@@ -279,7 +279,7 @@ export function OpsDetail({
         ) : null}
       </section>
 
-      <section className="mt-6">
+      <section className="mt-5 min-[900px]:mt-4">
         <SectionHeader title="应用管理" />
         <div className="rounded-ds-group bg-ds-content p-4">
           {control.isPending ? (
@@ -293,7 +293,7 @@ export function OpsDetail({
                 appearance="v321"
                 variant="primary"
                 size="sm"
-                leading={<Play size={14} aria-hidden="true" />}
+                leading={<Play size={16} aria-hidden="true" />}
                 disabled={busy || !opsCanStart(service)}
                 onClick={() => startControl("start")}
               >
@@ -304,7 +304,7 @@ export function OpsDetail({
               appearance="v321"
               variant="primary"
               size="sm"
-              leading={<RotateCw size={14} aria-hidden="true" />}
+              leading={<RotateCw size={16} aria-hidden="true" />}
               disabled={busy || !opsCanRestart(service)}
               onClick={() => startControl("restart")}
             >
@@ -314,7 +314,7 @@ export function OpsDetail({
               appearance="v321"
               variant="secondary"
               size="sm"
-              leading={<Square size={13} aria-hidden="true" />}
+              leading={<Square size={16} aria-hidden="true" />}
               disabled={busy || !opsCanStop(service)}
               onClick={() => startControl("stop")}
             >
@@ -329,14 +329,14 @@ export function OpsDetail({
               在项目会话中处理
             </Button>
           </div>
-          <p className="mt-3 font-ds text-[12.5px] leading-[18px] text-ds-ink-2">
+          <p className="mt-3 font-ds text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:text-[12px]">
             正式服务由 PM2 托管；临时开发服务在工作空间「服务」中管理。
           </p>
         </div>
       </section>
 
       {service.source !== "pm2-cli" ? (
-        <section className="mt-6">
+        <section className="mt-5 min-[900px]:mt-4">
           <SectionHeader title="部署历史" />
           {deployments.isPending ? (
             <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
@@ -360,7 +360,7 @@ export function OpsDetail({
                 return (
                   <li
                     key={deployment.id}
-                    className="relative flex min-h-[54px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 font-ds"
+                    className="relative flex min-h-[54px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 font-ds min-[900px]:min-h-[36px] min-[900px]:px-3.5 min-[900px]:py-2"
                   >
                     {index > 0 ? (
                       <span
@@ -417,13 +417,13 @@ export function OpsDetail({
       >
         {confirmation ? (
           <div className="rounded-ds-button bg-ds-secondary px-3 py-2.5 font-ds">
-            <p className="m-0 text-[13px] leading-[19px] font-medium text-ds-ink">
+            <p className="m-0 text-[14px] leading-[20px] font-medium text-ds-ink">
               {confirmation.service.name}
             </p>
-            <p className="m-0 mt-1 text-[12.5px] leading-[18px] text-ds-ink-2">
+            <p className="m-0 mt-1 text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:text-[12px]">
               {opsProjectLabel(confirmation.service)}
             </p>
-            <p className="m-0 mt-1 break-all font-ds-mono text-[10.5px] leading-[16px] text-ds-ink-2">
+            <p className="m-0 mt-1 break-all font-ds-mono text-[11px] leading-[16px] text-ds-ink-2">
               {confirmation.service.pm2Name}
             </p>
           </div>

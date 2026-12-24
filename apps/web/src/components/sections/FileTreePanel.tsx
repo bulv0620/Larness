@@ -731,7 +731,7 @@ function RealFileTree({
                   onPointerDown={rememberScroll}
                   onClick={() => startCreate("createFile")}
                 >
-                  <FilePlus2 size={14} aria-hidden="true" />
+                  <FilePlus2 size={16} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -742,7 +742,7 @@ function RealFileTree({
                   onPointerDown={rememberScroll}
                   onClick={() => startCreate("createDirectory")}
                 >
-                  <FolderPlus size={14} aria-hidden="true" />
+                  <FolderPlus size={16} aria-hidden="true" />
                 </button>
                 {onOpenTransfers ? (
                   <button
@@ -754,7 +754,7 @@ function RealFileTree({
                     className="res321-tree-tool res321-tree-transfer"
                     onClick={onOpenTransfers}
                   >
-                    <ArrowUpFromLine size={14} aria-hidden="true" />
+                    <ArrowUpFromLine size={16} aria-hidden="true" />
                     {transferActive > 0 ? (
                       <span className="res321-tree-badge" aria-hidden="true">
                         {transferActive}
@@ -771,7 +771,7 @@ function RealFileTree({
                     className="res321-tree-tool"
                     onClick={onQuickOpen}
                   >
-                    <Search size={14} aria-hidden="true" />
+                    <Search size={16} aria-hidden="true" />
                   </button>
                 ) : null}
                 <button
@@ -786,7 +786,7 @@ function RealFileTree({
                   className="res321-tree-tool"
                   onClick={toggleIgnored}
                 >
-                  {showIgnored ? <FunnelX size={13} /> : <Funnel size={13} />}
+                  {showIgnored ? <FunnelX size={16} /> : <Funnel size={16} />}
                 </button>
                 <button
                   type="button"
@@ -796,7 +796,7 @@ function RealFileTree({
                   className="res321-tree-tool disabled:opacity-40"
                   onClick={collapseAll}
                 >
-                  <ChevronsDownUp size={13} />
+                  <ChevronsDownUp size={16} />
                 </button>
               </div>
             </div>
@@ -1106,17 +1106,17 @@ function Directory(props: DirectoryProps) {
               </>
             ) : directory ? (
               <>
-                {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 {dragTarget === entry.path && dragPhase === "move" ? (
-                  <FolderInput size={14} className="text-accent" />
+                  <FolderInput size={16} className="text-accent" />
                 ) : (
-                  <Folder size={14} className="text-ds-ink-2" />
+                  <Folder size={16} className="text-ds-ink-2" />
                 )}
               </>
             ) : (
               <>
                 <span className="w-[11px]" />
-                <FileTypeIcon path={entry.path} />
+                <FileTypeIcon path={entry.path} size={16} />
               </>
             )}
             {mobile ? null : <span className="truncate">{entry.name}</span>}

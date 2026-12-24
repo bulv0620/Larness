@@ -38,7 +38,7 @@ export function Switch({
         if (!disabled) onCheckedChange?.(!checked);
       }}
       className={cn(
-        "inline-flex min-h-11 select-none items-center gap-2.5 rounded-ds-control font-ds text-ds-ink",
+        "inline-flex min-h-8 select-none items-center gap-2.5 rounded-ds-control font-ds text-ds-ink max-[899px]:min-h-11",
         "ds-focus-ring disabled:cursor-not-allowed disabled:text-ds-disabled",
         className,
       )}

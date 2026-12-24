@@ -65,7 +65,7 @@ export function BottomSheet({
                 aria-label={closeLabel}
                 className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ds-ink-2 transition-colors hover:bg-ds-hover hover:text-ds-ink ds-focus-ring"
               >
-                <X size={18} aria-hidden="true" />
+                <X size={16} aria-hidden="true" />
               </button>
             </DialogPrimitive.Close>
           </div>

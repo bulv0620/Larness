@@ -21,12 +21,16 @@ function BackAction({
 }) {
   const content = (
     <>
-      <ChevronLeft size={22} aria-hidden="true" className="shrink-0" />
+      <ChevronLeft
+        size={22}
+        aria-hidden="true"
+        className="size-[22px] shrink-0 min-[900px]:size-4"
+      />
       <span className="whitespace-nowrap">{back.label}</span>
     </>
   );
   const classes = cn(
-    "inline-flex min-h-11 min-w-11 shrink-0 items-center gap-px rounded-ds-control py-0 pl-0.5 pr-1.5 font-ds text-[15.5px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring",
+    "inline-flex min-h-11 min-w-11 shrink-0 items-center gap-px rounded-ds-control py-0 pl-0.5 pr-1.5 font-ds text-[15.5px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring min-[900px]:min-h-8 min-[900px]:min-w-8 min-[900px]:text-[14px] min-[900px]:leading-[20px]",
     className,
   );
   if (back.href) {
@@ -66,7 +70,7 @@ export function PageHeader({
               <BackAction back={back} />
             </div>
           ) : null}
-          <div className="mb-6 mt-1 flex min-h-11 items-center justify-between gap-3 min-[900px]:mt-0">
+          <div className="mb-6 mt-1 flex min-h-11 items-center justify-between gap-3 min-[900px]:mb-4 min-[900px]:mt-0 min-[900px]:min-h-8">
             <Heading className={titlePrimaryClasses}>{title}</Heading>
             {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
           </div>
@@ -75,8 +79,8 @@ export function PageHeader({
         <>
           <div
             className={cn(
-              "grid h-[52px] grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center px-2.5 min-[900px]:flex min-[900px]:h-auto min-[900px]:min-h-11 min-[900px]:gap-3 min-[900px]:px-0",
-              variant === "detail" ? "mb-2 min-[900px]:mb-[18px]" : "mb-2 min-[900px]:mb-6",
+              "grid h-[52px] grid-cols-[minmax(44px,1fr)_auto_minmax(44px,1fr)] items-center px-2.5 min-[900px]:flex min-[900px]:h-auto min-[900px]:min-h-8 min-[900px]:gap-3 min-[900px]:px-0",
+              variant === "detail" ? "mb-2 min-[900px]:mb-3" : "mb-2 min-[900px]:mb-4",
             )}
           >
             <div
@@ -91,8 +95,8 @@ export function PageHeader({
               className={cn(
                 compactHeadingBase,
                 variant === "detail"
-                  ? "text-[17px] leading-[22px] tracking-[-0.012em] min-[900px]:flex-1 min-[900px]:text-left min-[900px]:text-[22px] min-[900px]:leading-[28px] min-[900px]:tracking-[-0.018em] min-[900px]:whitespace-normal min-[900px]:overflow-visible min-[900px]:text-clip"
-                  : "text-[17px] leading-[22px] tracking-[-0.012em] min-[900px]:flex-1 min-[900px]:text-left min-[900px]:text-[26px] min-[900px]:leading-[32px] min-[900px]:tracking-[-0.023em] min-[900px]:whitespace-normal min-[900px]:overflow-visible min-[900px]:text-clip",
+                  ? "text-[17px] leading-[22px] tracking-[-0.012em] min-[900px]:flex-1 min-[900px]:text-left min-[900px]:text-[18px] min-[900px]:leading-[24px] min-[900px]:tracking-[-0.018em] min-[900px]:whitespace-normal min-[900px]:overflow-visible min-[900px]:text-clip"
+                  : "text-[17px] leading-[22px] tracking-[-0.012em] min-[900px]:flex-1 min-[900px]:text-left min-[900px]:text-[22px] min-[900px]:leading-[28px] min-[900px]:tracking-[-0.023em] min-[900px]:whitespace-normal min-[900px]:overflow-visible min-[900px]:text-clip",
               )}
             >
               {title}

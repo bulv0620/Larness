@@ -135,9 +135,22 @@ describe("V3.2.1 design tokens", () => {
     expect(light["--ds-type-help-size"]).toBe("14px");
     expect(light["--ds-type-help-body-size"]).toBe("13.5px");
     expect(light["--ds-type-page-title-mobile-size"]).toBe("32px");
-    expect(light["--ds-type-page-title-desktop-size"]).toBe("26px");
-    expect(light["--ds-type-list-size"]).toBe("16px");
-    expect(light["--ds-type-input-size"]).toBe("16px");
+    expect(light["--ds-type-page-title-desktop-size"]).toBe("22px");
+    expect(light["--ds-type-page-title-desktop-leading"]).toBe("28px");
+    expect(light["--ds-type-detail-desktop-size"]).toBe("18px");
+    expect(light["--ds-type-detail-desktop-leading"]).toBe("24px");
+    expect(light["--ds-type-list-size"]).toBe("14px");
+    expect(light["--ds-type-list-leading"]).toBe("20px");
+    expect(light["--ds-type-body-size"]).toBe("14px");
+    expect(light["--ds-type-body-leading"]).toBe("20px");
+    expect(light["--ds-type-input-size"]).toBe("14px");
+    expect(light["--ds-type-input-leading"]).toBe("20px");
+    expect(light["--ds-type-caption-size"]).toBe("12px");
+    expect(light["--ds-type-caption-leading"]).toBe("18px");
+    expect(light["--ds-type-group-label-size"]).toBe("12px");
+    expect(light["--ds-type-group-label-leading"]).toBe("18px");
+    expect(light["--ds-type-toolbar-size"]).toBe("12px");
+    expect(light["--ds-type-toolbar-leading"]).toBe("18px");
     expect(light["--ds-weight-list"]).toBe("450");
 
     for (const [step, value] of [
@@ -217,7 +230,11 @@ describe("V3.2.1 design tokens", () => {
     expect(globalCss).toContain("--color-canvas: var(--canvas);");
     expect(globalCss).toContain("--color-surface-2: var(--surface-2);");
     expect(globalCss).toContain("--color-accent: var(--accent);");
+    expect(globalCss).toContain("font-size: 14px;");
     expect(globalCss).toContain("font-size: 13.5px;");
+    expect(globalCss).toMatch(
+      /@media \(max-width: 899px\)\s*\{[\s\S]*?\.ds-type-list\s*\{\s*font-size: 16px;[\s\S]*?\.ds-type-body\s*\{\s*font-size: 15px;/,
+    );
     expect(globalCss).toContain(":focus-visible {\n    outline: none;\n  }");
     expect(globalCss).toContain(".ds-focus-ring:focus-visible");
     const themeAdditions = globalCss.slice(

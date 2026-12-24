@@ -337,7 +337,7 @@ export function AutomationDetail({
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[15px] leading-[22px] font-medium text-ds-brand ds-focus-ring"
+              className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[15px] leading-[22px] font-medium text-ds-brand ds-focus-ring min-[900px]:min-h-8 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
             >
               编辑
             </button>
@@ -347,14 +347,14 @@ export function AutomationDetail({
 
       <div className="mb-5">
         <div className="flex items-start justify-between gap-3">
-          <h1 className="m-0 min-w-0 flex-1 font-ds text-[20px] leading-[26px] font-semibold tracking-[-0.018em] text-ds-ink ds-wrap-anywhere min-[900px]:text-[22px] min-[900px]:leading-[28px]">
+          <h1 className="m-0 min-w-0 flex-1 font-ds text-[20px] leading-[26px] font-semibold tracking-[-0.018em] text-ds-ink ds-wrap-anywhere min-[900px]:text-[18px] min-[900px]:leading-[24px]">
             {job.name}
           </h1>
           {isSplit ? (
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex min-h-11 shrink-0 items-center rounded-ds-control px-1 font-ds text-[13px] leading-[18px] font-medium text-ds-brand ds-focus-ring"
+              className="inline-flex min-h-8 shrink-0 items-center rounded-ds-control px-1 font-ds text-[13px] leading-[18px] font-medium text-ds-brand ds-focus-ring"
             >
               编辑
             </button>
@@ -412,7 +412,7 @@ export function AutomationDetail({
                       onClick={() => {
                         if (job.agent?.sessionId) openSession(job.agent.sessionId);
                       }}
-                      className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[15px] font-medium text-ds-brand ds-focus-ring"
+                      className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[15px] font-medium text-ds-brand ds-focus-ring min-[900px]:min-h-8 min-[900px]:text-[13px]"
                     >
                       打开任务会话
                     </button>
@@ -434,7 +434,7 @@ export function AutomationDetail({
         ) : null}
       </section>
 
-      <section className="mt-6">
+      <section className="mt-5 min-[900px]:mt-4">
         <SectionHeader title="执行计划" />
         <ManagementInfoGroup aria-label="执行计划">
           <ManagementInfoRow label="计划" value={scheduleLabel(job)} divider={false} />
@@ -447,7 +447,7 @@ export function AutomationDetail({
           <ManagementInfoRow label="状态" value={job.enabled ? "已启用" : "已暂停"} />
           <div
             data-testid="automation-schedule-limits"
-            className="relative flex min-h-[54px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5 font-ds text-[15px] leading-[22px]"
+            className="relative flex min-h-[54px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3.5 font-ds text-[15px] leading-[22px] min-[900px]:min-h-[36px] min-[900px]:px-3.5 min-[900px]:py-2 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
           >
             <DetailRowDivider />
             <dt className="shrink-0 text-ds-ink-2">超时</dt>
@@ -462,7 +462,7 @@ export function AutomationDetail({
         </ManagementInfoGroup>
       </section>
 
-      <section className="mt-6">
+      <section className="mt-5 min-[900px]:mt-4">
         <SectionHeader
           title="最近运行"
           action={
@@ -470,7 +470,7 @@ export function AutomationDetail({
               type="button"
               onClick={() => runNow.mutate()}
               disabled={runNow.isPending || runBlock !== null}
-              className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] leading-[18px] font-medium text-ds-brand ds-focus-ring disabled:cursor-not-allowed disabled:text-ds-disabled"
+              className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] leading-[18px] font-medium text-ds-brand ds-focus-ring disabled:cursor-not-allowed disabled:text-ds-disabled min-[900px]:min-h-8"
             >
               {runNow.isPending ? "运行中…" : "立即运行"}
             </button>
@@ -537,7 +537,7 @@ export function AutomationDetail({
                         onClick={() => {
                           if (!selected) onSelectRun(run.id);
                         }}
-                        className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink ds-focus-ring-inset"
+                        className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink ds-focus-ring-inset min-[900px]:min-h-[56px] min-[900px]:py-2"
                       >
                         <IconContainer tone={failure ? "danger" : "gray"}>
                           {failure ? (
@@ -549,14 +549,14 @@ export function AutomationDetail({
                           )}
                         </IconContainer>
                         <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                          <span className="min-w-0 text-[16px] leading-[22px] [font-weight:450] ds-wrap-pretty">
+                          <span className="min-w-0 ds-type-list ds-wrap-pretty">
                             {`${formatDateTime(run.startedAt ?? run.createdAt)} · ${JOB_STATUS_LABEL[run.status]}`}
                           </span>
                           <span className="min-w-0 font-ds ds-type-caption text-ds-ink-2 ds-wrap-pretty">
                             {runSummary(run)}
                           </span>
                         </span>
-                        <span className="shrink-0 font-ds text-[12.5px] leading-[18px] text-ds-ink-2 tabular-nums">
+                        <span className="shrink-0 font-ds text-[12.5px] leading-[18px] text-ds-ink-2 tabular-nums min-[900px]:text-[12px]">
                           {formatDuration(run.durationMs)}
                         </span>
                       </button>
@@ -601,7 +601,7 @@ export function AutomationDetail({
             <button
               type="button"
               onClick={() => onSelectRun(latestFailedRun.id)}
-              className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] font-medium text-ds-brand ds-focus-ring"
+              className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] font-medium text-ds-brand ds-focus-ring min-[900px]:min-h-8"
             >
               查看并重试
             </button>
@@ -618,7 +618,7 @@ export function AutomationDetail({
               <button
                 type="button"
                 onClick={() => nav.navigateAutomation({ task: job.id }, { mode: "replace" })}
-                className="mt-1 inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] font-medium text-ds-brand ds-focus-ring"
+                className="mt-1 inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] font-medium text-ds-brand ds-focus-ring min-[900px]:min-h-8"
               >
                 清除选择
               </button>
@@ -644,7 +644,7 @@ export function AutomationDetail({
         ) : null}
       </section>
 
-      <section className="mt-6">
+      <section className="mt-5 min-[900px]:mt-4">
         <SectionHeader title="任务管理" />
         <GroupedList aria-label="任务管理">
           <ManagementActionRow
@@ -719,7 +719,9 @@ function RunDetail({
       data-run-id={run.id}
     >
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h3 className="m-0 font-ds text-[16px] leading-[22px] font-medium text-ds-ink">运行详情</h3>
+        <h3 className="m-0 font-ds text-[16px] leading-[22px] font-medium text-ds-ink min-[900px]:text-[14px] min-[900px]:leading-[20px]">
+          运行详情
+        </h3>
         <StatusIndicator
           tone={jobStatusTone(run.status)}
           label={JOB_STATUS_LABEL[run.status]}
@@ -732,7 +734,7 @@ function RunDetail({
           <DetailRow
             label="开始时间"
             value={formatDateTime(run.startedAt ?? run.createdAt)}
-            className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px]"
+            className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px] min-[900px]:min-h-[36px] min-[900px]:py-2 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
           />
         </div>
         <div className="relative">
@@ -740,7 +742,7 @@ function RunDetail({
           <DetailRow
             label="结束时间"
             value={run.endedAt ? formatDateTime(run.endedAt) : "—"}
-            className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px]"
+            className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px] min-[900px]:min-h-[36px] min-[900px]:py-2 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
           />
         </div>
         <div className="relative">
@@ -748,7 +750,7 @@ function RunDetail({
           <DetailRow
             label="耗时"
             value={formatDuration(run.durationMs)}
-            className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px]"
+            className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px] min-[900px]:min-h-[36px] min-[900px]:py-2 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
           />
         </div>
         <div className="relative">
@@ -756,7 +758,7 @@ function RunDetail({
           <DetailRow
             label="触发方式"
             value={JOB_TRIGGER_LABEL[run.trigger]}
-            className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px]"
+            className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px] min-[900px]:min-h-[36px] min-[900px]:py-2 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
           />
         </div>
         {run.exitCode !== null ? (
@@ -765,7 +767,7 @@ function RunDetail({
             <DetailRow
               label="退出码"
               value={String(run.exitCode)}
-              className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px]"
+              className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px] min-[900px]:min-h-[36px] min-[900px]:py-2 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
             />
           </div>
         ) : null}
@@ -775,7 +777,7 @@ function RunDetail({
             <DetailRow
               label="错误类型"
               value={errorLabel}
-              className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px]"
+              className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px] min-[900px]:min-h-[36px] min-[900px]:py-2 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
             />
           </div>
         ) : null}
@@ -790,12 +792,12 @@ function RunDetail({
                   onClick={() => {
                     if (run.sessionId) onOpenSession(run.sessionId);
                   }}
-                  className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] font-medium text-ds-brand ds-focus-ring"
+                  className="inline-flex min-h-11 items-center rounded-ds-control px-1 font-ds text-[13px] font-medium text-ds-brand ds-focus-ring min-[900px]:min-h-8"
                 >
                   打开会话
                 </button>
               }
-              className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px]"
+              className="min-h-[46px] px-3 py-2.5 font-ds text-[13px] leading-[19px] min-[900px]:min-h-[36px] min-[900px]:py-2 min-[900px]:text-[14px] min-[900px]:leading-[20px]"
             />
           </div>
         ) : null}

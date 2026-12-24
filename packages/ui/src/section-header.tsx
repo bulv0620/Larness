@@ -19,7 +19,7 @@ export function SectionHeader({
   return (
     <div
       className={cn(
-        "mb-2 flex items-end justify-between gap-3 pl-1 font-ds text-ds-ink-2",
+        "mb-2 flex items-end justify-between gap-3 pl-1 font-ds text-ds-ink-2 min-[900px]:mb-1.5",
         className,
       )}
     >
@@ -28,7 +28,9 @@ export function SectionHeader({
         {description ? <p className="mt-0.5 ds-type-caption text-ds-ink-2">{description}</p> : null}
       </div>
       {action ? (
-        <div className="flex min-h-11 shrink-0 items-center justify-end">{action}</div>
+        <div className="flex min-h-11 shrink-0 items-center justify-end min-[900px]:min-h-7">
+          {action}
+        </div>
       ) : null}
     </div>
   );

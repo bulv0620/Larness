@@ -82,23 +82,23 @@ export function ManagementSidebar({ route }: { route: AppRoute }) {
     <aside
       data-testid="manage-side"
       aria-label="管理导航"
-      className="hidden min-[900px]:flex w-[232px] shrink-0 flex-col overflow-y-auto border-r border-ds-divider bg-ds-content px-3 pb-3.5 pt-[18px] font-ds text-ds-ink"
+      className="hidden min-[900px]:flex w-[232px] shrink-0 flex-col overflow-y-auto border-r border-ds-divider bg-ds-content px-3 pb-3 pt-4 font-ds text-ds-ink"
     >
-      <div className="px-1 pb-3.5">
+      <div className="px-1 pb-3">
         <button
           type="button"
           onClick={() => nav.goBackToWorkspace()}
-          className="mb-2 inline-flex min-h-11 items-center gap-2 rounded-ds-control px-1 font-ds text-[15.5px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring"
+          className="mb-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-ds-control px-1 font-ds text-[14px] leading-[20px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring"
         >
-          <ChevronLeft size={22} aria-hidden="true" />
+          <ChevronLeft size={16} aria-hidden="true" />
           <span>返回工作空间</span>
         </button>
-        <div className="px-1 text-[16px] leading-[22px] font-semibold tracking-[-0.01em]">
+        <div className="px-1 text-[15px] leading-[20px] font-semibold tracking-[-0.01em]">
           Larness
         </div>
       </div>
 
-      <nav aria-label="管理导航项" className="flex min-h-0 flex-1 flex-col gap-4">
+      <nav aria-label="管理导航项" className="flex min-h-0 flex-1 flex-col gap-3">
         {groups.map((group) => (
           <div key={group.label}>
             <p className="mb-1.5 px-1 font-ds ds-type-group-label text-ds-ink-2">{group.label}</p>
@@ -112,7 +112,7 @@ export function ManagementSidebar({ route }: { route: AppRoute }) {
                     aria-current={entry.active ? "page" : undefined}
                     onClick={entry.onClick}
                     className={cn(
-                      "flex min-h-11 w-full items-center gap-3 rounded-ds-control px-2 py-1.5 text-left font-ds text-[15px] leading-[22px] font-medium transition-colors ds-focus-ring-inset",
+                      "flex min-h-9 w-full items-center gap-2.5 rounded-ds-control px-2 py-0.5 text-left font-ds text-[14px] leading-[20px] font-medium transition-colors ds-focus-ring-inset",
                       entry.active
                         ? "bg-ds-selected text-ds-brand"
                         : "text-ds-ink hover:bg-ds-hover",
@@ -130,11 +130,11 @@ export function ManagementSidebar({ route }: { route: AppRoute }) {
         ))}
       </nav>
 
-      <div className="mt-4 border-t border-ds-divider px-1 pt-2">
+      <div className="mt-3 border-t border-ds-divider px-1 pt-2">
         <button
           type="button"
           onClick={() => setLogoutOpen(true)}
-          className="flex min-h-11 w-full items-center rounded-ds-control px-1 text-left font-ds text-[15px] leading-[22px] font-medium text-ds-danger transition-colors hover:bg-ds-danger-soft ds-focus-ring-inset"
+          className="flex min-h-9 w-full items-center rounded-ds-control px-1 text-left font-ds text-[14px] leading-[20px] font-medium text-ds-danger transition-colors hover:bg-ds-danger-soft ds-focus-ring-inset"
         >
           退出登录
         </button>

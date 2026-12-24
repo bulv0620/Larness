@@ -517,7 +517,8 @@ it("uses the shared mobile bottom sheet for approval policies and keeps risk con
   expect(selected.className).toContain("rounded-[14px]");
   expect(selected.className).toContain("bg-ds-selected");
   expect(within(selected).getByText("L0/L1 自动，L2 询问")).toBeVisible();
-  expect(within(sheet).getByText("策略仅对下一轮生效；完全自主会跳过逐次工具审批。")).toBeVisible();
+  expect(within(sheet).queryByText(/下一轮生效/)).toBeNull();
+  expect(within(sheet).queryByText(/跳过逐次工具审批/)).toBeNull();
 
   await user.click(within(menu).getByRole("menuitemradio", { name: /严格审批/ }));
   await waitFor(() =>

@@ -145,7 +145,7 @@ function ToastBody({
       className={
         v321
           ? cn(
-              "toast-slide-in pointer-events-none flex w-max max-w-[min(28rem,100%)] items-center gap-2 rounded-ds-button border bg-ds-content px-3 py-2 font-ds text-[12.5px] leading-5 text-ds-ink shadow-ds-float",
+              "toast-slide-in pointer-events-none flex w-max max-w-[min(28rem,100%)] items-center gap-2 rounded-ds-button border bg-ds-content px-3 py-1.5 font-ds text-[12.5px] leading-5 text-ds-ink shadow-ds-float min-[900px]:text-[12px]",
               tone === "error" ? "border-ds-danger-border" : "border-ds-divider",
             )
           : cn(
@@ -156,7 +156,7 @@ function ToastBody({
       }
     >
       <Icon
-        size={v321 ? 14 : 13}
+        size={v321 ? 16 : 13}
         aria-hidden="true"
         className={cn("shrink-0", v321 ? V321_ICON_TONES[tone] : ICON_TONES[tone])}
       />

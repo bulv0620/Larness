@@ -110,7 +110,7 @@ export function ModelRow({
             size="sm"
             variant="ghost"
             disabled={busy || !visible || !selectable || isDefault}
-            leading={<Star size={13} aria-hidden="true" />}
+            leading={<Star size={16} aria-hidden="true" />}
             onClick={makeDefault}
           >
             设为默认
@@ -120,7 +120,7 @@ export function ModelRow({
             size="sm"
             variant="ghost"
             disabled={busy}
-            leading={<Info size={13} aria-hidden="true" />}
+            leading={<Info size={16} aria-hidden="true" />}
             onClick={edit}
           >
             详情
@@ -130,7 +130,7 @@ export function ModelRow({
             size="sm"
             variant="ghost"
             disabled={busy || !selectable}
-            leading={<Play size={13} aria-hidden="true" />}
+            leading={<Play size={16} aria-hidden="true" />}
             onClick={verify}
           >
             测试调用

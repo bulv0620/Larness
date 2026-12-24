@@ -162,7 +162,7 @@ export function OpsPage() {
   const pm2Details = servicesQuery.data?.pm2Home ? (
     <details
       data-testid="pm2-command"
-      className="mt-4 rounded-ds-group bg-ds-content px-4 py-3 font-ds text-[12.5px] leading-[18px] text-ds-ink-2"
+      className="mt-4 rounded-ds-group bg-ds-content px-4 py-3 font-ds text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:mt-3 min-[900px]:px-3.5 min-[900px]:py-2.5 min-[900px]:text-[12px]"
     >
       <summary className="cursor-pointer select-none font-medium text-ds-ink">
         本机 PM2 查询命令
@@ -303,9 +303,7 @@ export function OpsPage() {
                   detailState
                 ) : (
                   <div className="px-1 py-2 font-ds text-ds-ink-2">
-                    <p className="m-0 text-[15px] leading-[22px] [font-weight:450]">
-                      选择一个正式应用
-                    </p>
+                    <p className="m-0 ds-type-body [font-weight:450]">选择一个正式应用</p>
                   </div>
                 )}
               </div>

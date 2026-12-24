@@ -656,10 +656,8 @@ export function AutomationForm({
 
           <div className="flex items-center justify-between gap-3 rounded-[12px] bg-ds-secondary px-3.5 py-3">
             <div className="min-w-0">
-              <div className="font-ds text-[15px] leading-[21px] [font-weight:450] text-ds-ink">
-                启用任务
-              </div>
-              <div className="font-ds text-[12.5px] leading-[18px] text-ds-ink-2">
+              <div className="font-ds ds-type-body [font-weight:450] text-ds-ink">启用任务</div>
+              <div className="font-ds text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:text-[12px]">
                 关闭后保留配置与历史记录，不再按计划运行。
               </div>
             </div>

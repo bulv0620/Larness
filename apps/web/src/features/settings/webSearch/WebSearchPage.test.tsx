@@ -258,7 +258,9 @@ describe("WebSearchPage connections", () => {
     await screen.findByText("在会话中启用联网搜索");
     expect(screen.getByText("已配置", { exact: true })).toBeVisible();
     expect(screen.getByText("当前：DeepSeek 搜索")).toBeVisible();
-    expect(screen.getByText("会话内的开关只影响当前会话，并在下一轮生效。")).toBeVisible();
+    expect(
+      screen.queryByText("会话内的开关只影响当前会话，并在下一轮生效。"),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "编辑 DeepSeek 搜索" })).toBeNull();
     const trigger = screen.getByRole("button", { name: "DeepSeek 搜索 操作" });
     await user.click(trigger);

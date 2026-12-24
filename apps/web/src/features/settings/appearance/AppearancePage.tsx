@@ -55,10 +55,10 @@ export function AppearanceOptions({ variant = "page" }: { variant?: "page" | "sh
             key={option.value}
             data-selected={selected ? "true" : undefined}
             className={cn(
-              "relative flex min-h-[54px] w-full cursor-pointer items-center gap-3 text-left font-ds text-ds-ink transition-colors ds-focus-ring-within",
+              "relative flex min-h-[54px] w-full cursor-pointer items-center gap-3 text-left font-ds text-ds-ink transition-colors ds-focus-ring-within min-[900px]:min-h-[36px]",
               sheet
                 ? "rounded-[14px] px-3 py-0 text-[16px] leading-[22px]"
-                : "ds-list-row px-3.5 py-2",
+                : "ds-list-row px-3.5 py-2 text-[16px] leading-[22px] min-[900px]:py-0 min-[900px]:text-[14px] min-[900px]:leading-[20px]",
               selected
                 ? sheet
                   ? "bg-ds-selected font-[550] hover:bg-ds-selected"
@@ -121,7 +121,7 @@ export function AppearanceOptions({ variant = "page" }: { variant?: "page" | "sh
                 ) : null}
               </span>
             ) : selected ? (
-              <Check size={17} aria-hidden="true" className="shrink-0 text-ds-brand" />
+              <Check size={16} aria-hidden="true" className="shrink-0 text-ds-brand" />
             ) : null}
           </label>
         );
@@ -135,7 +135,6 @@ export function AppearanceOptions({ variant = "page" }: { variant?: "page" | "sh
     <section>
       <SectionHeader title="主题" />
       <GroupedList>{options}</GroupedList>
-      <p className="px-1.5 pt-3 font-ds text-[13px] leading-[20px] text-ds-ink-2">{THEME_NOTE}</p>
     </section>
   );
 }

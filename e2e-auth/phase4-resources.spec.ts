@@ -275,8 +275,8 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     await expect(page.getByRole("textbox", { name: "文件内容", exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    // VA-4: file tabs and actions share the 54px workspace header; the code
-    // region begins 10px below it with the V3.2.1 13px/21px scale and surface.
+    // VA-4: file tabs and actions share the 44px workspace header; the code
+    // region begins 8px below it with the V3.2.1 13px/21px scale and surface.
     await expect(
       page.locator(".res321-head").getByRole("tablist", { name: "窗口 Tab" }),
     ).toBeVisible();
@@ -311,7 +311,7 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     expect(va4.tree?.width).toBeCloseTo(236, 0);
     expect(va4.tree?.x).toBeCloseTo((va4.conversation?.x ?? 0) + 441, 0);
     expect(va4.editorPane?.x).toBeCloseTo((va4.tree?.x ?? 0) + 236, 0);
-    expect(va4.monaco?.y).toBeCloseTo(74, 0);
+    expect(va4.monaco?.y).toBeCloseTo(60, 0);
     expect(va4.lines?.x).toBeCloseTo((va4.editorPane?.x ?? 0) + 46, 0);
     expect(va4.monaco?.y).toBeCloseTo(va4.lines?.y ?? 0, 0);
     expect(va4.fontSize).toBe("13px");

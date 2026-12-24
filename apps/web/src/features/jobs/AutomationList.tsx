@@ -111,15 +111,13 @@ export function AutomationList({
                       type="button"
                       aria-current={selected ? "true" : undefined}
                       onClick={() => onOpen(job.id)}
-                      className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink ds-focus-ring-inset"
+                      className="flex min-h-[68px] min-w-0 flex-1 items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink ds-focus-ring-inset min-[900px]:min-h-[56px] min-[900px]:py-2"
                     >
                       <IconContainer tone="blue">
                         <Workflow aria-hidden="true" />
                       </IconContainer>
                       <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
-                        <span className="min-w-0 text-[16px] leading-[22px] [font-weight:450] ds-wrap-pretty">
-                          {job.name}
-                        </span>
+                        <span className="min-w-0 ds-type-list ds-wrap-pretty">{job.name}</span>
                         <span className="min-w-0 font-ds ds-type-caption text-ds-ink-2 ds-wrap-pretty">
                           {jobListMeta(job)}
                         </span>

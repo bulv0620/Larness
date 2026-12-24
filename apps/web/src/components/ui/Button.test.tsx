@@ -24,7 +24,8 @@ describe("Button", () => {
     expect(primary.className).toContain("bg-ds-action");
     expect(primary.className).toContain("text-ds-action-ink");
     expect(primary.className).toContain("hover:bg-ds-action-hover");
-    expect(primary.className).toContain("min-h-11");
+    expect(primary.className).toContain("min-h-8");
+    expect(primary.className).toContain("max-[899px]:min-h-11");
     expect(primary.className).toContain("rounded-ds-button");
     expect(primary.className).toContain("ds-focus-ring");
     expect(primary.className).not.toContain("dark:");
@@ -57,7 +58,7 @@ describe("Button", () => {
         小按钮
       </Button>,
     );
-    expect(screen.getByRole("button", { name: "小按钮" }).className).toContain("min-h-[38px]");
+    expect(screen.getByRole("button", { name: "小按钮" }).className).toContain("min-h-8");
     expect(screen.getByRole("button", { name: "小按钮" }).className).toContain(
       "max-[899px]:min-h-11",
     );
@@ -108,7 +109,8 @@ describe("Button", () => {
     const loading = screen.getByRole("button", { name: "正在保存…" });
     expect(loading).toBeDisabled();
     expect(loading).toHaveAttribute("aria-busy", "true");
-    expect(loading.className).toContain("min-h-11");
+    expect(loading.className).toContain("min-h-8");
+    expect(loading.className).toContain("max-[899px]:min-h-11");
     expect(loading.className).toContain("rounded-ds-button");
     expect([...loading.classList].sort().filter((name) => name.includes("min-h"))).toEqual(
       idleClasses.filter((name) => name.includes("min-h")),

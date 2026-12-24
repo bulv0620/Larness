@@ -50,7 +50,7 @@ describe("DropdownMenu v321", () => {
     expect(menu.className).not.toContain("dark:");
 
     const item = screen.getByRole("menuitem", { name: /菜单项 A/ });
-    expect(item.className).toContain("min-h-[38px]");
+    expect(item.className).toContain("min-h-8");
     expect(item.className).toContain("max-[899px]:min-h-11");
     expect(item.className).toContain("text-ds-ink");
     expect(item.className).toContain("data-[highlighted]:bg-ds-hover");

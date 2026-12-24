@@ -603,15 +603,15 @@ export function WebSearchPage() {
           }
         />
       ) : (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5 min-[900px]:gap-4">
           <section>
             <GroupedList aria-label="联网搜索状态">
-              <div className="flex min-h-[58px] items-center justify-between gap-4 px-4 py-2.5">
+              <div className="flex min-h-[58px] items-center justify-between gap-4 px-4 py-2.5 min-[900px]:min-h-[56px] min-[900px]:px-3.5 min-[900px]:py-2">
                 <div className="min-w-0 flex-1">
-                  <p className="font-ds text-[15.5px] leading-[22px] [font-weight:450] text-ds-ink">
+                  <p className="font-ds text-[15.5px] leading-[22px] [font-weight:450] text-ds-ink min-[900px]:text-[14px] min-[900px]:leading-[20px]">
                     在会话中启用联网搜索
                   </p>
-                  <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 font-ds text-[12.5px] leading-[18px] text-ds-ink-2">
+                  <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1 font-ds text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:text-[12px]">
                     {activeConnection !== null ? (
                       <>
                         <span>已配置</span>
@@ -635,9 +635,6 @@ export function WebSearchPage() {
                 />
               </div>
             </GroupedList>
-            <p className="px-1.5 pt-3 font-ds text-[13px] leading-[20px] text-ds-ink-2">
-              会话内的开关只影响当前会话，并在下一轮生效。
-            </p>
           </section>
 
           <section>
@@ -649,7 +646,7 @@ export function WebSearchPage() {
                     appearance="v321"
                     variant="secondary"
                     size="sm"
-                    leading={<Plus size={13} aria-hidden="true" />}
+                    leading={<Plus size={16} aria-hidden="true" />}
                     disabled={busy}
                     onClick={() => setEditing("new")}
                   >
@@ -669,7 +666,7 @@ export function WebSearchPage() {
                     appearance="v321"
                     variant="secondary"
                     size="sm"
-                    leading={<Plus size={13} aria-hidden="true" />}
+                    leading={<Plus size={16} aria-hidden="true" />}
                     disabled={busy}
                     onClick={() => setEditing("new")}
                   >
@@ -686,9 +683,9 @@ export function WebSearchPage() {
                     <li
                       key={connection.id}
                       data-leading="true"
-                      className="ds-list-row px-3.5 py-2.5"
+                      className="ds-list-row px-3.5 py-2.5 min-[900px]:py-1.5"
                     >
-                      <div className="flex min-h-[44px] items-center gap-3">
+                      <div className="flex min-h-[44px] items-center gap-3 min-[900px]:min-h-[36px]">
                         <IconContainer tone={isActive ? "teal" : "gray"}>
                           <Globe />
                         </IconContainer>
@@ -735,7 +732,7 @@ export function WebSearchPage() {
                               disabled={busy || isActive}
                               onSelect={() => void activate(connection)}
                             >
-                              <Check size={15} aria-hidden="true" />
+                              <Check size={16} aria-hidden="true" />
                               <span>设为当前</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
@@ -743,7 +740,7 @@ export function WebSearchPage() {
                               disabled={busy}
                               onSelect={() => void test(connection)}
                             >
-                              <Zap size={15} aria-hidden="true" />
+                              <Zap size={16} aria-hidden="true" />
                               <span>测试连接</span>
                             </DropdownMenuItem>
                             <DropdownMenuItem
@@ -751,7 +748,7 @@ export function WebSearchPage() {
                               disabled={busy}
                               onSelect={() => setEditing(connection)}
                             >
-                              <Pencil size={15} aria-hidden="true" />
+                              <Pencil size={16} aria-hidden="true" />
                               <span>编辑</span>
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
@@ -761,7 +758,7 @@ export function WebSearchPage() {
                               disabled={busy}
                               onSelect={() => setConfirmDelete(connection)}
                             >
-                              <Trash2 size={15} aria-hidden="true" />
+                              <Trash2 size={16} aria-hidden="true" />
                               <span>删除</span>
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -770,7 +767,7 @@ export function WebSearchPage() {
                       {isTesting ? (
                         <p
                           role="status"
-                          className="mt-1 pl-[42px] font-ds ds-type-caption text-ds-ink-2"
+                          className="mt-1 pl-[40px] font-ds ds-type-caption text-ds-ink-2"
                         >
                           测试中…
                         </p>
@@ -791,7 +788,7 @@ export function WebSearchPage() {
                   variant="secondary"
                   size="sm"
                   aria-label="调整每轮配额"
-                  leading={<Settings2 size={13} aria-hidden="true" />}
+                  leading={<Settings2 size={16} aria-hidden="true" />}
                   disabled={busy}
                   onClick={() => setQuotaOpen(true)}
                 >

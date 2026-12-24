@@ -19,7 +19,8 @@ describe("Input", () => {
       <Input appearance="v321" aria-label="项目名称" placeholder="输入名称" />,
     );
     const input = screen.getByLabelText("项目名称");
-    expect(input.className).toContain("min-h-[46px]");
+    expect(input.className).toContain("min-h-10");
+    expect(input.className).toContain("max-[899px]:min-h-[46px]");
     expect(input.className).toContain("rounded-ds-button");
     expect(input.className).toContain("border-ds-interactive");
     expect(input.className).toContain("bg-ds-content");
@@ -45,7 +46,8 @@ describe("Input", () => {
   it("provides V3.2.1 textarea styling and preserves browser resizing", () => {
     const { rerender } = render(<Textarea appearance="v321" aria-label="说明" />);
     const textarea = screen.getByLabelText("说明");
-    expect(textarea.className).toContain("min-h-[92px]");
+    expect(textarea.className).toContain("min-h-[80px]");
+    expect(textarea.className).toContain("max-[899px]:min-h-[92px]");
     expect(textarea.className).toContain("rounded-ds-button");
     expect(textarea.className).toContain("border-ds-interactive");
     expect(textarea.className).toContain("resize-y");

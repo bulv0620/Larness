@@ -3,13 +3,13 @@ import { ChevronRight, type LucideIcon, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 
 export const MANAGEMENT_CONTENT_CLASS =
-  "w-full max-w-[1120px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-12";
+  "w-full max-w-[1120px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-10";
 
 export const MANAGEMENT_FORM_PRIMARY_CLASS =
-  "min-h-11 w-auto rounded-[13px] px-[18px] text-[15px] leading-[22px]";
+  "min-h-8 w-auto rounded-[12px] px-3.5 text-[13px] leading-[18px] max-[899px]:min-h-11 max-[899px]:rounded-[13px] max-[899px]:px-[18px] max-[899px]:text-[15px] max-[899px]:leading-[22px]";
 
 export const MANAGEMENT_FORM_TEXT_CLASS =
-  "min-h-11 w-auto rounded-[13px] px-3 text-[15px] leading-[22px]";
+  "min-h-8 w-auto rounded-[12px] px-3 text-[13px] leading-[18px] max-[899px]:min-h-11 max-[899px]:rounded-[13px] max-[899px]:text-[15px] max-[899px]:leading-[22px]";
 
 export function ManagementFormActions({
   children,
@@ -76,15 +76,22 @@ export function ManagementInfoBlock({
   className?: string;
 }) {
   return (
-    <div className={cn("relative px-4 py-3.5 font-ds", className)}>
+    <div
+      className={cn(
+        "relative px-4 py-3.5 font-ds min-[900px]:px-3.5 min-[900px]:py-2.5",
+        className,
+      )}
+    >
       {divider ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-4 top-0 h-px bg-ds-divider"
+          className="pointer-events-none absolute inset-x-4 top-0 h-px bg-ds-divider min-[900px]:inset-x-3.5"
         />
       ) : null}
-      <dt className="text-[15px] leading-[22px] text-ds-ink-2">{label}</dt>
-      <dd className="m-0 mt-2 min-w-0 text-ds-ink [font-weight:450]">{children}</dd>
+      <dt className="ds-type-body text-ds-ink-2">{label}</dt>
+      <dd className="m-0 mt-2 min-w-0 ds-type-body text-ds-ink [font-weight:450] min-[900px]:mt-1.5">
+        {children}
+      </dd>
     </div>
   );
 }
@@ -110,18 +117,18 @@ export function ManagementActionRow({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "relative flex min-h-[54px] w-full items-center gap-3 px-4 text-left font-ds text-[16px] leading-[22px] [font-weight:450] transition-colors hover:bg-ds-hover ds-focus-ring-inset disabled:cursor-not-allowed disabled:text-ds-disabled disabled:hover:bg-transparent",
+        "relative flex min-h-[54px] w-full items-center gap-3 px-4 text-left font-ds ds-type-list transition-colors hover:bg-ds-hover ds-focus-ring-inset disabled:cursor-not-allowed disabled:text-ds-disabled disabled:hover:bg-transparent min-[900px]:min-h-[36px] min-[900px]:px-3.5",
         tone === "danger" ? "text-ds-danger" : "text-ds-ink",
       )}
     >
       {divider ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute left-11 right-0 top-0 h-px bg-ds-divider"
+          className="pointer-events-none absolute left-11 right-0 top-0 h-px bg-ds-divider min-[900px]:left-10"
         />
       ) : null}
       <Icon
-        size={18}
+        size={16}
         aria-hidden="true"
         className={cn("shrink-0", tone === "danger" ? "text-ds-danger" : "text-ds-ink-2")}
       />
@@ -137,10 +144,10 @@ export function ManagementAddButton({ label, onClick }: { label: string; onClick
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-ds-secondary text-ds-ink transition-colors hover:bg-ds-hover ds-focus-ring min-[900px]:h-9 min-[900px]:w-auto min-[900px]:rounded-[11px] min-[900px]:bg-ds-action min-[900px]:px-3 min-[900px]:text-ds-action-ink min-[900px]:hover:bg-ds-action-hover"
+      className="inline-flex size-11 shrink-0 items-center justify-center gap-1.5 rounded-full bg-ds-secondary text-ds-ink transition-colors hover:bg-ds-hover ds-focus-ring min-[900px]:h-8 min-[900px]:w-auto min-[900px]:rounded-[10px] min-[900px]:bg-ds-action min-[900px]:px-3 min-[900px]:text-ds-action-ink min-[900px]:hover:bg-ds-action-hover"
     >
-      <Plus size={20} aria-hidden="true" className="min-[900px]:size-[15px]" />
-      <span className="hidden text-[13px] leading-[18px] font-medium min-[900px]:inline">
+      <Plus size={20} aria-hidden="true" className="min-[900px]:size-4" />
+      <span className="hidden text-[12.5px] leading-[18px] font-medium min-[900px]:inline">
         {label}
       </span>
     </button>

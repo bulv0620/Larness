@@ -109,7 +109,7 @@ test("VA-9 desktop settings hierarchy, forms, dialogs and logout", async ({ page
         const style = getComputedStyle(element);
         return `${style.fontSize}/${style.lineHeight}`;
       }),
-    ).toBe("22px/28px");
+    ).toBe("18px/24px");
     await expect(
       page.getByTestId("manage-main").getByRole("button", { name: "模型与凭据", exact: true }),
     ).toBeVisible();
@@ -148,7 +148,7 @@ test("VA-9 desktop settings hierarchy, forms, dialogs and logout", async ({ page
         const style = getComputedStyle(element);
         return `${style.fontSize}/${style.lineHeight}`;
       }),
-    ).toBe("22px/28px");
+    ).toBe("18px/24px");
     await expect(page.getByRole("heading", { level: 1, name: "模型与凭据" })).toHaveCount(0);
     await expect(page.getByText("用于区分同一提供方的不同凭据。")).toBeVisible();
     await expect(
@@ -169,7 +169,7 @@ test("VA-9 desktop settings hierarchy, forms, dialogs and logout", async ({ page
     });
     expect(inputBox?.width ?? 0).toBeGreaterThan(300);
     expect(inputStyle).toEqual({
-      height: 46,
+      height: 40,
       radius: "12px",
       borderWidth: "1px",
       borderStyle: "solid",
@@ -184,7 +184,7 @@ test("VA-9 desktop settings hierarchy, forms, dialogs and logout", async ({ page
           color: style.color,
         };
       });
-    expect(primaryStyle.height).toBeGreaterThanOrEqual(44);
+    expect(primaryStyle.height).toBeGreaterThanOrEqual(32);
     expect(primaryStyle.background).toBe("rgb(32, 33, 36)");
     const saveBox = await textBox(page, "保存连接");
     const cancelBox = await textBox(page, "取消");
@@ -240,7 +240,7 @@ test("VA-9 desktop settings hierarchy, forms, dialogs and logout", async ({ page
     if (!replaceSave || !replaceCancel) throw new Error("missing replace key actions");
     expect(Math.abs(replaceSave.y - replaceCancel.y)).toBeLessThanOrEqual(2);
     expect(replaceSave.x).toBeLessThan(replaceCancel.x);
-    expect(replaceSave.height).toBeGreaterThanOrEqual(44);
+    expect(replaceSave.height).toBeGreaterThanOrEqual(32);
     await replaceInput.fill("sk-va9-cancel-secret");
     await replace.getByRole("button", { name: "取消" }).click();
     await expect(replace).toBeHidden();
@@ -266,14 +266,14 @@ test("VA-9 desktop settings hierarchy, forms, dialogs and logout", async ({ page
         const style = getComputedStyle(element);
         return `${style.fontSize}/${style.lineHeight}`;
       }),
-    ).toBe("26px/32px");
+    ).toBe("22px/28px");
     await expect(page.getByText("当前来源")).toBeVisible();
     const loginRows = await page
       .getByTestId("login-page")
       .locator("dl > div")
       .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
     expect(loginRows.length).toBeGreaterThanOrEqual(3);
-    expect(Math.min(...loginRows)).toBeGreaterThanOrEqual(53.5);
+    expect(Math.min(...loginRows)).toBeGreaterThanOrEqual(35.5);
 
     await page.getByTestId("manage-side").getByRole("button", { name: "关于 Larness" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "关于 Larness" })).toBeVisible();
@@ -282,7 +282,7 @@ test("VA-9 desktop settings hierarchy, forms, dialogs and logout", async ({ page
       .locator("dl > div")
       .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
     expect(aboutRows.length).toBeGreaterThanOrEqual(2);
-    expect(Math.min(...aboutRows)).toBeGreaterThanOrEqual(53.5);
+    expect(Math.min(...aboutRows)).toBeGreaterThanOrEqual(35.5);
 
     // Logout confirmation geometry, button proportions and unblurred scrim.
     const sidebarLogout = page.getByTestId("manage-side").getByRole("button", { name: "退出登录" });
@@ -305,8 +305,8 @@ test("VA-9 desktop settings hierarchy, forms, dialogs and logout", async ({ page
     const confirmAction = await logout.getByRole("button", { name: "退出登录" }).boundingBox();
     if (!cancelAction || !confirmAction) throw new Error("missing logout actions");
     expect(cancelAction.x).toBeLessThan(confirmAction.x);
-    expect(Math.round(cancelAction.height)).toBe(42);
-    expect(Math.round(confirmAction.height)).toBe(42);
+    expect(Math.round(cancelAction.height)).toBe(32);
+    expect(Math.round(confirmAction.height)).toBe(32);
     expect(Math.abs(cancelAction.width - confirmAction.width)).toBeLessThanOrEqual(1);
     const overlayBackdrop = await page.evaluate(() => {
       const overlays = Array.from(document.querySelectorAll("div")).filter((element) =>
@@ -486,7 +486,7 @@ test("VA-9 mobile appearance, connection pages, web search, memory and logout", 
     await page.goto("/?view=settings&section=web-search");
     await expect(page.getByRole("heading", { level: 1, name: "联网搜索" })).toBeVisible();
     await expect(page.getByText("在会话中启用联网搜索")).toBeVisible();
-    await expect(page.getByText("会话内的开关只影响当前会话，并在下一轮生效。")).toBeVisible();
+    await expect(page.getByText("会话内的开关只影响当前会话，并在下一轮生效。")).toHaveCount(0);
     await expect(page.getByText("当前：VA9 搜索主连接")).toBeVisible();
     await expect(page.getByText("••••••", { exact: true }).first()).toBeVisible();
     await expect(page.locator("body")).not.toContainText("sk-va9-search-secret");

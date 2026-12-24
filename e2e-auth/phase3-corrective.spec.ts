@@ -200,7 +200,7 @@ async function composerState(page: Page) {
 
 function expectComposerControlsReachable(
   observed: Awaited<ReturnType<typeof composerState>>,
-  minAction = 36,
+  minAction = 32,
 ) {
   expect(observed.horizontalOverflow).toBe(false);
   expect(observed.controls.length).toBeGreaterThanOrEqual(6);
@@ -229,7 +229,7 @@ function expectComposerControlsReachable(
   expect(action?.width ?? 0).toBeGreaterThanOrEqual(minAction);
   expect(action?.height ?? 0).toBeGreaterThanOrEqual(minAction);
   const model = observed.controls.find((control) => /模型与思考/.test(control.label));
-  expect(model?.width ?? 0).toBeGreaterThanOrEqual(minAction === 36 ? 44 : 44);
+  expect(model?.width ?? 0).toBeGreaterThanOrEqual(44);
   expect(model?.height ?? 0).toBeGreaterThanOrEqual(minAction);
   for (let first = 0; first < observed.controls.length; first += 1) {
     for (let second = first + 1; second < observed.controls.length; second += 1) {
@@ -329,7 +329,7 @@ test("P1-01 long project/model stay reachable across sidebar widths and real sen
         control.label.startsWith("目标项目："),
       );
       expect(projectControl, `${scenario.name} project control`).toBeTruthy();
-      expect(projectControl?.height ?? 0).toBeGreaterThanOrEqual(34);
+      expect(projectControl?.height ?? 0).toBeGreaterThanOrEqual(31.5);
     }
 
     // Final narrow scenario: attachment + text + real mouse send.
@@ -2853,7 +2853,7 @@ test("S3 long input, attachment, safe area and reconnect keep pending actions an
       const retry = banner.getByRole("button", { name: "重试" });
       await expectCenterHit(retry, `${width}x${height} banner retry`);
       const sessionMenu = page.getByRole("button", { name: "会话操作" });
-      await expectCenterHit(sessionMenu, `${width}x${height} session menu`, width < 768 ? 44 : 36);
+      await expectCenterHit(sessionMenu, `${width}x${height} session menu`, width < 768 ? 44 : 32);
       if (width < 768) {
         await expectCenterHit(
           page.getByRole("button", { name: "打开导航" }),
