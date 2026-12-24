@@ -154,8 +154,15 @@ test("keeps unsent draft and unsaved file across automation, ops and mobile work
   await registerPasskey(page);
   const pageErrors: string[] = [];
   const websockets: string[] = [];
+  let activeWebsockets = 0;
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  page.on("websocket", (socket) => websockets.push(socket.url()));
+  page.on("websocket", (socket) => {
+    websockets.push(socket.url());
+    activeWebsockets += 1;
+    socket.on("close", () => {
+      activeWebsockets -= 1;
+    });
+  });
   const projectDir = mkdtempSync(path.join(tmpdir(), "larness-cross-module-"));
   const notePath = path.join(projectDir, "note.txt");
   writeFileSync(notePath, "seed\n");
@@ -191,7 +198,9 @@ test("keeps unsent draft and unsaved file across automation, ops and mobile work
     await expect(fileTab).toContainText("●");
     expect(await overflow()).toBeLessThanOrEqual(1);
     const socketCount = websockets.length;
+    const activeSocketCount = activeWebsockets;
     expect(socketCount).toBeGreaterThan(0);
+    expect(activeSocketCount).toBeGreaterThan(0);
 
     await page.getByRole("button", { name: "自动化", exact: true }).click();
     await expect(page).toHaveURL(/\/\?view=automation$/);
@@ -224,13 +233,20 @@ test("keeps unsent draft and unsaved file across automation, ops and mobile work
     await page.getByRole("button", { name: "工作空间", exact: true }).click();
     const mobileWorkspace = page.getByLabel("项目资源", { exact: true });
     await expect(mobileWorkspace).toBeVisible();
-    await expect(mobileWorkspace.getByRole("tab", { name: /note\.txt/ })).toContainText("●");
+    await expect(
+      mobileWorkspace.getByRole("button", { name: "切换到 note.txt，未保存", exact: true }),
+    ).toBeVisible();
+    await expect(mobileWorkspace.locator(".res321-unsaved-badge")).toHaveText("未保存");
     await expect(page.locator(".view-lines").first()).toContainText("跨模块未保存内容");
     const mobileSave = mobileWorkspace.getByRole("button", { name: "保存文件", exact: true });
     await expect(mobileSave).toBeVisible();
     await expect(mobileSave).toBeEnabled();
     expect(await overflow()).toBeLessThanOrEqual(1);
-    expect(websockets.length).toBe(socketCount);
+    // The responsive switch remounts the mobile file tree and its watcher: replaced sockets
+    // close as the new ones open, so live subscriptions must not grow while created ones do.
+    await expect.poll(() => activeWebsockets).toBe(activeSocketCount);
+    const mobileSocketCount = websockets.length;
+    expect(mobileSocketCount).toBeGreaterThan(socketCount);
 
     await mobileWorkspace.getByRole("button", { name: "返回对话", exact: true }).click();
     await expect(mobileWorkspace).toBeHidden();
@@ -239,15 +255,26 @@ test("keeps unsent draft and unsaved file across automation, ops and mobile work
 
     await page.getByRole("button", { name: "工作空间", exact: true }).click();
     await expect(mobileWorkspace).toBeVisible();
-    await expect(mobileWorkspace.getByRole("tab", { name: /note\.txt/ })).toContainText("●");
+    await expect(
+      mobileWorkspace.getByRole("button", { name: "切换到 note.txt，未保存", exact: true }),
+    ).toBeVisible();
     await expect(page.locator(".view-lines").first()).toContainText("跨模块未保存内容");
+    expect(websockets.length).toBe(mobileSocketCount);
+    await expect.poll(() => activeWebsockets).toBe(activeSocketCount);
     await mobileWorkspace.getByRole("button", { name: "保存文件", exact: true }).click();
     await expect.poll(() => readFileSync(notePath, "utf8")).toBe("跨模块未保存内容\n");
-    await expect(mobileWorkspace.getByRole("tab", { name: /note\.txt/ })).not.toContainText("●");
+    await expect(
+      mobileWorkspace.getByRole("button", { name: "切换到 note.txt", exact: true }),
+    ).toBeVisible();
+    await expect(
+      mobileWorkspace.getByRole("button", { name: "切换到 note.txt，未保存", exact: true }),
+    ).toHaveCount(0);
+    await expect(mobileWorkspace.locator(".res321-unsaved-badge")).toHaveCount(0);
     await expect(mobileWorkspace.getByText("已同步", { exact: false })).toBeVisible();
     await mobileWorkspace.getByRole("button", { name: "返回对话", exact: true }).click();
     await expect(input).toHaveValue("跨模块未发送草稿");
-    expect(websockets.length).toBe(socketCount);
+    expect(websockets.length).toBe(mobileSocketCount);
+    await expect.poll(() => activeWebsockets).toBe(activeSocketCount);
     expect(pageErrors).toEqual([]);
   } finally {
     if (projectId) {

@@ -430,8 +430,20 @@ test("P1-02 short viewports keep pending cards, stop and history reachable", asy
       );
       expect(hit, `${width}x${height} stop center hit`).toBe(true);
       expect(observed.log?.height ?? 0, `${width}x${height} timeline height`).toBeGreaterThan(0);
-      // Pending card / zone must be scrollable when space is short; actions stay reachable.
+      // The pending card lives in the timeline scroll region (VA-3): scroll the
+      // timeline and the card itself to their actions, then verify the card,
+      // composer split and primary action stay reachable at short viewports.
       const pendingZone = page.getByTestId("pending-zone");
+      const pendingCard = page.locator(".ws321-pending-card");
+      await page.evaluate(async () => {
+        const log = document.querySelector<HTMLElement>('[role="log"][aria-label="会话时间线"]');
+        const card = document.querySelector<HTMLElement>(".ws321-pending-card");
+        for (let pass = 0; pass < 2; pass += 1) {
+          if (log) log.scrollTop = log.scrollHeight;
+          if (card) card.scrollTop = card.scrollHeight;
+          await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+        }
+      });
       const zoneBox = await pendingZone.boundingBox();
       expect(zoneBox, `${width}x${height} pending zone`).not.toBeNull();
       expect(zoneBox?.y ?? -1, `${width}x${height} pending top`).toBeGreaterThanOrEqual(0);
@@ -440,15 +452,6 @@ test("P1-02 short viewports keep pending cards, stop and history reachable", asy
         (zoneBox?.y ?? 0) + (zoneBox?.height ?? 0),
         `${width}x${height} pending bottom`,
       ).toBeLessThanOrEqual((observed.surface.top ?? 0) + 1);
-      // Scroll the pending zone and the card itself to their actions, then verify
-      // the submit button is visible inside both clips and hit-testable.
-      await pendingZone.evaluate((element) => {
-        element.scrollTop = element.scrollHeight;
-      });
-      const pendingCard = page.locator(".ws321-pending-card");
-      await pendingCard.evaluate((element) => {
-        element.scrollTop = element.scrollHeight;
-      });
       const nextOrSubmit = question.getByRole("button", { name: /下一个|提交/ });
       await expect(nextOrSubmit).toBeVisible();
       const actionBox = await nextOrSubmit.boundingBox();

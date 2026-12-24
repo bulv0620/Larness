@@ -1391,6 +1391,7 @@ function buildStates(fixture) {
       overrides: ["empty-catalog"],
       waitModel: false,
       expectTexts: ["还没有模型连接", "打开模型与凭据"],
+      expectDialog: { role: "dialog", title: "模型与思考" },
     }),
   );
   add(
@@ -2737,11 +2738,21 @@ async function collectGeometry(page, state) {
         touchTargets,
         attachmentChips,
         menus: allVisible('[role="menu"]').map((element) => rect(element)),
-        dialogs: dialogs.map((element) => ({
-          label: element.getAttribute("aria-label"),
-          rect: rect(element),
-          radius: numberStyle(element, "borderTopLeftRadius"),
-        })),
+        dialogs: dialogs.map((element) => {
+          const labelledBy = element.getAttribute("aria-labelledby");
+          const labelledText = labelledBy
+            ? labelledBy
+                .split(/\s+/)
+                .map((id) => document.getElementById(id)?.textContent?.trim() ?? "")
+                .filter(Boolean)
+                .join(" ")
+            : "";
+          return {
+            label: element.getAttribute("aria-label") ?? (labelledText || null),
+            rect: rect(element),
+            radius: numberStyle(element, "borderTopLeftRadius"),
+          };
+        }),
         overlay: overlay
           ? {
               rect: rect(overlay),

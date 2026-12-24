@@ -95,10 +95,10 @@ test("M2-15 real plan updates, replay, compact composer, reading position and re
   await page.getByRole("button", { name: "发送消息" }).click();
   const unfinished = page.getByRole("list", { name: /计划 · 0\/2/ });
   const steps = page.getByRole("list", { name: /· 检查项目/ }).last();
-  await expect(steps.locator(".animate-spin")).toBeVisible();
+  await expect(steps.locator(".ws321-plan-orb")).toBeVisible();
   await page.getByRole("button", { name: "停止执行" }).click();
   await expect(page.getByText("已停止当前执行。")).toBeVisible();
-  await expect(steps.locator(".animate-spin")).toHaveCount(0);
+  await expect(steps.locator(".ws321-plan-orb")).toHaveCount(0);
   // A cancelled turn keeps the open step honest: it reads 已中断, never 失败.
   await expect(steps.getByText("已中断", { exact: true })).toBeVisible();
   // The open-step count lives in the list's accessible name; the steps
@@ -106,6 +106,6 @@ test("M2-15 real plan updates, replay, compact composer, reading position and re
   await expect(unfinished).toHaveAccessibleName(/另有 2 步未完成/);
   await page.reload();
   await expect(steps.getByText("已中断", { exact: true })).toBeVisible();
-  await expect(steps.locator(".animate-spin")).toHaveCount(0);
+  await expect(steps.locator(".ws321-plan-orb")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
