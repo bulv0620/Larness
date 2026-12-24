@@ -156,6 +156,7 @@
 - [158 Web 重构阶段 5：自动化与运维](158-web-automation-ops/spec.md)（done）
 - [159 Web 重构阶段 6：兼容清理与整体验收](159-web-ui-closure/spec.md)（done）
 - [160 Web 重构阶段 7：V3.2.1 双端视觉对齐](160-web-visual-alignment/spec.md)（done） · [双端审计](160-web-visual-alignment/acceptance.md)
+- [161 Web 重构阶段 8：全局视觉精修与交互优化](161-web-ui-polish/spec.md)（active） · [17 条人工反馈](161-web-ui-polish/acceptance.md)
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 
