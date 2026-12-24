@@ -1,5 +1,13 @@
 import type { GitAction } from "@larness/shared";
-import { Button, ConfirmDialog, EmptyState, ErrorMessage, ErrorState, Textarea } from "@larness/ui";
+import {
+  Button,
+  ConfirmDialog,
+  cn,
+  EmptyState,
+  ErrorMessage,
+  ErrorState,
+  Textarea,
+} from "@larness/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, CheckCircle2, GitBranch, Layers } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -214,9 +222,11 @@ function RealGitChangesPanel({
   };
 
   const groups: Array<{ title: string; rows: GitTreeChange[]; view: "worktree" | "staged" }> = [
-    { title: "更改", rows: worktree, view: "worktree" },
     { title: "已暂存", rows: staged, view: "staged" },
+    { title: "未暂存", rows: worktree, view: "worktree" },
   ];
+  const multilineMessage = message.includes("\n");
+  const commitRows = multilineMessage ? Math.min(6, message.split("\n").length) : 1;
 
   return (
     <div className={`res321-git-changes is-${mode}`} data-mode={mode} data-layout={layout}>
@@ -240,7 +250,7 @@ function RealGitChangesPanel({
                   <span>{group.title}</span>
                   <span className="res321-git-group-count">{group.rows.length}</span>
                 </summary>
-                <GitChangeTree changes={group.rows} {...treeActions} />
+                {renderRows(group.rows, group.view)}
               </details>
             ))}
             {!totalChanges ? <GitEmptyState view="all" /> : null}
@@ -253,34 +263,34 @@ function RealGitChangesPanel({
       </div>
       {mode !== "worktree" ? (
         <div className="res321-git-commit">
-          <div>
-            <Textarea
-              aria-label="提交信息"
-              value={message}
-              disabled={busy}
-              onChange={(event) => setMessage(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                  event.preventDefault();
-                  commit();
-                }
-              }}
-              rows={2}
-              placeholder="提交信息（⌘ / Ctrl + Enter）"
-              className="res321-git-commit-input"
-            />
-            <button
-              type="button"
-              title="仅提交已暂存的更改"
-              aria-label={`提交已暂存 (${staged.length})`}
-              disabled={disabled || !message.trim() || !staged.length}
-              onClick={commit}
-              className="res321-git-commit-button"
-            >
-              <Check size={14} />
-            </button>
-          </div>
-          <p className="res321-git-commit-note">提交只包含已暂存内容</p>
+          <Textarea
+            aria-label="提交信息"
+            value={message}
+            disabled={busy}
+            onChange={(event) => setMessage(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                commit();
+              }
+            }}
+            rows={commitRows}
+            placeholder="提交说明…"
+            aria-keyshortcuts="Meta+Enter Control+Enter"
+            title="⌘ / Ctrl + Enter 可提交；仅提交已暂存内容"
+            className={cn("res321-git-commit-input", multilineMessage && "is-multiline")}
+          />
+          <button
+            type="button"
+            title="仅提交已暂存的更改"
+            aria-label={`提交已暂存 (${staged.length})`}
+            disabled={disabled || !message.trim() || !staged.length}
+            onClick={commit}
+            className="res321-git-commit-button"
+          >
+            <Check size={14} aria-hidden="true" />
+            <span>提交</span>
+          </button>
         </div>
       ) : null}
       {showBranchToolbar && !mobile ? (
@@ -335,6 +345,7 @@ function DemoGitChangesPanel({
   layout: ResourceWorkspaceLayout;
   selected: GitSelectedChange | null;
 }) {
+  const [demoMessage, setDemoMessage] = useState("");
   const { data } = useSnapshot();
   const open = useWindowStore((state) => state.open);
   const project = data.projects.find((item) => item.id === projectId);
@@ -400,19 +411,19 @@ function DemoGitChangesPanel({
       <div className="res321-git-scroll">
         {mode === "all" ? (
           <>
-            <details open hidden={!worktree.length} className="res321-git-group">
-              <summary className="res321-git-group-summary">
-                <span>更改</span>
-                <span className="res321-git-group-count">{worktree.length}</span>
-              </summary>
-              {list(worktree, "worktree")}
-            </details>
             <details open hidden={!staged.length} className="res321-git-group">
               <summary className="res321-git-group-summary">
                 <span>已暂存</span>
                 <span className="res321-git-group-count">{staged.length}</span>
               </summary>
               {list(staged, "staged")}
+            </details>
+            <details open hidden={!worktree.length} className="res321-git-group">
+              <summary className="res321-git-group-summary">
+                <span>未暂存</span>
+                <span className="res321-git-group-count">{worktree.length}</span>
+              </summary>
+              {list(worktree, "worktree")}
             </details>
             {!rows.length ? <GitEmptyState view="all" /> : null}
           </>
@@ -422,6 +433,28 @@ function DemoGitChangesPanel({
           list(staged, "staged")
         )}
       </div>
+      {mode !== "worktree" ? (
+        <div className="res321-git-commit">
+          <Textarea
+            aria-label="提交信息"
+            value={demoMessage}
+            onChange={(event) => setDemoMessage(event.target.value)}
+            rows={demoMessage.includes("\n") ? Math.min(6, demoMessage.split("\n").length) : 1}
+            placeholder="提交说明…"
+            className={cn("res321-git-commit-input", demoMessage.includes("\n") && "is-multiline")}
+          />
+          <button
+            type="button"
+            title="示例模式不执行 Git 写入"
+            aria-label={`提交已暂存 (${staged.length})`}
+            disabled={!demoMessage.trim() || !staged.length}
+            className="res321-git-commit-button"
+          >
+            <Check size={14} aria-hidden="true" />
+            <span>提交</span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

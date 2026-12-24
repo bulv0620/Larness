@@ -13,15 +13,15 @@
 | 05 | 长会话输入区无顶部横线、底部统计或空槽，核对用量仍被记录 | WP-4 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 06 | 桌面打开多个文件，标签在右侧编辑区顶部，可切换与关闭 | WP-7 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 07 | 文件树上方只显示工具栏，选中文件不再增加路径行 | WP-7 已实施并记录（见下），待人工复核与 WP-10 复测 |
-| 08 | 长分支和窄分栏下 Git 头部不挤压，分支、同步与更多操作可达 | 待验 |
-| 09 | 同页显示已暂存与未暂存，底部单行输入，提交后未暂存修改留在工作树 | 待验 |
+| 08 | 长分支和窄分栏下 Git 头部不挤压，分支、同步与更多操作可达 | WP-8 已实施并记录（见下），待人工复核与 WP-10 复测 |
+| 09 | 同页显示已暂存与未暂存，底部单行输入，提交后未暂存修改留在工作树 | WP-8 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 10 | 桌面分栏只在工作区右上角出现全宽入口，能恢复原布局 | WP-6 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 11 | 调整宽度，设置内容列相对右侧可用区居中，表单文字仍左对齐 | WP-6 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 12 | 项目左侧无箭头，鼠标、键盘均可展开和收起 | WP-6 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 13 | 按下方[尺寸复核](#尺寸复核)检查全局字号、控件与可用空间，核对移动端及等宽文字例外 | WP-1 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 14 | 模型与策略面板不再常驻“下一轮生效”，逐页核对同类说明及保留的风险提示 | WP-1 已清理并记录（见下），待人工复核 |
 | 15 | 手机工作区内容与底栏之间无额外空带，最后一行可点，键盘弹起不遮挡输入 | 待验 |
-| 16 | 手机展开 Git 历史详情，外层间距不叠加，长提交信息可读 | 待验 |
+| 16 | 手机展开 Git 历史详情，外层间距不叠加，长提交信息可读 | WP-8 已实施并记录（见下），待人工复核与 WP-10 复测 |
 | 17 | 模拟断线，多处横幅收为标题旁一个红色圆形感叹号，点开可查看并重试，恢复后消失 | WP-5 已实施并记录（见下），待人工复核与 WP-10 复测 |
 
 ## 尺寸复核
@@ -152,3 +152,16 @@ WP-1 记录改前与改后值，WP-10 同场景复测。按[全局尺寸标准](
 - **自动化验证**：新增 `e2e/file-tabs.spec.ts`（3：桌面标签位置/树工具栏、窄分栏多标签溢出+键盘、移动端导航）；新增 `e2e-auth/files.spec.ts` 「WP-7 file tabs stay inside the narrow editor top with long paths and real actions」真实项目 5 文件（含长路径）+ 真实保存/定位/刷新动作 + 窄分栏；`e2e-auth/phase4-resources.spec.ts` VA-4 布局断言改为编辑区顶标签+动作、34/44 高度与 monaco 起点、改用「关闭 note.txt」Tab 按钮；VA-5 移除 pathNav 断言；`ResourceFilesPanel.test.tsx` 改为桌面标签+动作插槽在编辑区顶部；`ResourceWorkspace.test.tsx` 多文件/脏关闭/净关闭改走 Tab；`FileTreePanel.test.tsx` 把 scope/路径标签断言改为「只有工具栏」；`e2e/demo.spec.ts` 同步。无接口/存储/服务端变更。
 - **已执行命令**：`pnpm check` 通过（Web 157 文件 / 1109；Agent 8 / 80+1；Server 229 / 1384+15；biome / typecheck 通过；首次 check 因新增 e2e 断言未 await 被 biome 拦下已修，之后一次 server `m2-poc` 监听等待偶发超时、隔离复跑 5/5 通过后整仓复跑通过）；`pnpm build` 通过；Mock E2E `pnpm exec playwright test --workers=1` 46/46；Auth 全量 90/90（15.1m）。首轮 `files+phase4-resources` 定向 7/9：`files` 旧空白点击坐标落在新 sticky 工具栏上（按新布局改为对 scroll container 的 blank click 后 3/3）、`phase4` services 隐藏后 2.3s 无 process 请求断言偶发多 1 次，单独复跑 6/6 且完整 Auth 通过。
 - **未验证 / 待人工**：WP-8（Git 头/双分组）不做；完整 Prod E2E 与 WP-10 双端尺寸复测留后续；手机为 Chromium 模拟，未上真机；人工实看已做，最终人工复核待 WP-10。
+
+
+## WP-8 Git 头部、双分组更改页、提交栏与手机历史（2026-12-25）
+
+- **Git 头部精简，双入口**：`ResourceGitPanel` 的 `GitSegment` 由三改二（`changes` / `history`），删除“暂存区”Tab、分段计数胶囊，以及变更页的 `mode="worktree"` / `"staged"` 两个渲染实例；`GitChangesPanel` 固定在 `mode="all"`。`GitBranchToolbar` 的 `header` / `mobile` 形态保留：分支 pill（`管理分支`，`title` 现含“完整分支 → 上游”，长分支可查看全名）、同步 chip（`↓behind ↑ahead`，无上游也保留 0/0，popover 内同时显示“未设置上游”）、新的 `更多 Git 操作` 菜单（拉取（仅快进）/ 推送 / 刷新 Git，含分支、上游和同步摘要）。原来顶栏并排的 3 个 32px 图标按钮、`N 个文件` 文案、移动端 branch popover 内重复 actions 全部移除；`role=toolbar` / `Git 操作`、`role=status` 播报、`管理分支`、`切换分支`、`新分支名`、成功与失败反馈均保留。
+- **头部实测（真实 Auth 临时仓库，长分支 `feature/a-very-long-branch-name-for-git-header-crowding-check`）**：1440 默认分栏 `res321-head` 718/718（无溢出），git 上下文 490，branch pill 220 显示完整、sync 41、more 32、seg 78、全宽 32；用分隔条把对话拉到最大后资源区 486（仍 split），head 486/486 无溢出，branch 收缩到 87（`title` 仍为完整分支名且 `管理分支` 可打开分支管理）、sync 41、more 32、seg 78 全部可见/可达。窄分栏阶段 `更多 Git 操作` 菜单的三项与分支管理区域实际打开核对。
+- **更改页双分组**：`mode="all"` 渲染“已暂存 → 未暂存”两个 `<details>`（先已暂存，含各自计数），同一路径同时在两组出现；`查看差异 a.txt（已暂存）` 与 `查看差异 a.txt` 分别开对应 diff。移动端 all 模式此前会误用桌面树，已改为每个分组走 `renderRows`（`GitMobileChangeList`）。暂存 / 取消暂存 / 分组暂存 / 放弃修改 / 重试 / 锁冲突的原有语义保持，提交按钮仅在“有已暂存 + 有提交信息”时可用，绝不隐式暂存。
+- **底部提交区**：`.res321-git-commit` 回到 `flex:none` 的最后一行并带顶部分隔，`.res321-git-scroll` 独自滚动、提交区不动（滚动前后 commit y 一致，实测 852）；单行 `Textarea rows=1`，桌面高 32px（input 634×32，按钮 62×32，同行右缘），placeholder“提交说明…”，按钮可见文案“提交”+ `aria-label=提交已暂存 (N)`。若内容含换行则 `rows = min(6, 行数)` 并加 `.is-multiline`（实测 3 行）；消息清空后回到单行，不静默截断多行草稿；`Meta/Ctrl+Enter` 仍提交。删除常驻“提交只包含已暂存内容”说明行，改由按钮 `title` / 文本框 `title` / `aria-keyshortcuts` 承担。移动端输入 16px/44 高、按钮 44 高，可输入区不被压扁。
+- **手机 Git 历史**：展开时 subject 允许换行（`.res321-git-history-subject.is-open { white-space: normal }`），长提交信息完整可读；历史面板移动端 padding 8→0、行 padding 6→4、行主区 padding 4→0，移除文件列表 1px 行间隙与 `pb-1`。真实仓库实测：折叠行由 57→≤50，展开行 57→105（换行后的必要高度），展开行与文件列表起点无缝相接，5 个文件行仍各 44px 触控面积、文件列表 269→264，列表到下一提交之间无多余间隙；无横向溢出。桌面历史未改（行高 44/读长仍 1 行）。
+- **真实仓库验证（新增 `e2e-auth/git-polish.spec.ts` 2 项）**：①同一 `a.txt` 同时已暂存 `staged version` 与未暂存 `unstaged version`，两组都在、各自 diff 内容正确；点提交前 `git diff --cached --name-only` 只有 `a.txt`（查看 diff 不改变索引）；提交后 `HEAD:a.txt = staged version`、磁盘仍 `unstaged version`、`git diff --cached --name-only` 为空、`git status --short` 仍有 `M a.txt` / `M other.txt`，`已暂存` 组隐藏而 `未暂存` 仍在；②移动端长 subject 展开的历史间距断言 + 窄分栏长分支头部无溢出/菜单/分支管理。现有 `git.spec.ts` 3 项改为菜单操作与双分组流程（含移动端暂存后提交、diff 返回、push/pull），`e2e/git-chrome.spec.ts` 2 项（Mock：两入口、双分组、固定单行提交、窄分栏无溢出、移动端两组+提交），component/integration 单测同步改造并补 1 条“同路径两组 + 多行草稿不截断”。
+- **视觉/尺寸验收**：`.artifacts/visual/161/wp8/before/`（改前桌面 2 + 手机 1）、`.artifacts/visual/161/wp8/after/`（6 张：desktop-git-changes / desktop-git-narrow / mobile-git-changes / real-desktop-git-long-branch / real-desktop-git-long-branch-narrow / real-mobile-git-history-expanded），`.artifacts/reports/161/wp8-visual.json` 17/17 断言（双入口、双分组顺序、单行输入 32、按钮同行、滚动时提交栏固定、窄栏 head 486/486 无溢出、手机两分组/输入/提交栏位于列表下且高于底栏）。已人工实看 desktop 与 mobile Git 截图、展开后的手机历史截图。
+- **已执行命令**：`pnpm check` 通过（Web 157 / 1110；Agent 80+1；Server 1384+15；biome / typecheck 通过；期间一次 Web worker SIGABRT / 堆上限噪声重跑通过）；`pnpm build` 通过；Mock E2E `pnpm exec playwright test --workers=1` 48/48；Auth 定向 `git.spec.ts` 3/3 + 新 `git-polish.spec.ts` 2/2；完整 Auth 92/92（15.3m）。
+- **未验证 / 待人工**：WP-9 移动工作区底部间距后续；完整 Prod E2E 与 WP-10 双端复测留后续；手机为 Chromium 模拟，未上真机；人工实看已做，最终人工复核待 WP-10。

@@ -4,13 +4,10 @@ import { createPortal } from "react-dom";
 import { GitChangesPanel } from "@/components/sections/GitChangesPanel";
 import { GitHistoryPanel } from "@/components/sections/GitHistoryPanel";
 import { WindowTabs } from "@/components/windows/WindowTabs";
-import { splitGitChanges } from "@/features/git/changes";
 import { GitBranchToolbar } from "@/features/git/GitBranchToolbar";
 import type { GitSelectedChange } from "@/features/git/GitChangeTree";
 import { GitHeaderSlotContext } from "@/features/git/gitHeaderSlot";
-import { useGitStatus } from "@/features/git/useGitStatus";
 import { DiffView } from "@/features/windows/DiffView";
-import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { activeWindowTab } from "@/lib/windowFilters";
 import { activeWindowScope } from "@/lib/workspaceScope";
@@ -19,7 +16,7 @@ import { useResourceWorkspaceStore } from "@/stores/resourceWorkspaceStore";
 import { useWindowStore, windowScopeKey } from "@/stores/windowStore";
 import type { ResourceWorkspaceLayout } from "./ResourceWorkspace";
 
-type GitSegment = "changes" | "staged" | "history";
+type GitSegment = "changes" | "history";
 
 export function ResourceGitPanel({
   layout,
@@ -50,36 +47,22 @@ export function ResourceGitPanel({
   const diffOpen = gitView === "diff" && activeDiffTab !== undefined;
   const panelActive = visible && active;
   const listActive = panelActive && !(mobile && diffOpen);
-  const status = useGitStatus(projectId, !USE_MOCKS && listActive);
-  const mockProject = data.projects.find((item) => item.id === projectId);
-  const mockChanges =
-    USE_MOCKS && projectId === "prj_larness" && mockProject?.git ? data.gitChanges : [];
-  const counts = USE_MOCKS
-    ? {
-        changes: mockChanges.filter((item) => !item.staged).length,
-        staged: mockChanges.filter((item) => item.staged).length,
-        total: mockChanges.length,
-      }
-    : status.data
-      ? splitGitChanges(status.data).counts
-      : null;
   const selected: GitSelectedChange | null =
     activeDiffTab?.git?.kind === "worktree"
       ? { path: activeDiffTab.git.path, staged: activeDiffTab.git.staged }
       : null;
-  const segmentLabel = segment === "changes" ? "更改" : segment === "staged" ? "暂存区" : "历史";
+  const segmentLabel = segment === "changes" ? "更改" : "历史";
   const selectSegment = (next: GitSegment) => {
     setSegment(next);
     if (mobile && diffOpen) setGitView("list");
   };
-  const segments: Array<{ id: GitSegment; label: string; count?: number }> = [
-    { id: "changes", label: "更改", count: counts?.changes },
-    { id: "staged", label: "暂存区", count: counts?.staged },
+  const segments: Array<{ id: GitSegment; label: string }> = [
+    { id: "changes", label: "更改" },
     { id: "history", label: "历史" },
   ];
   const segmentTabs = (
     <div className="res321-seg" role="tablist" aria-label="Git 视图">
-      {segments.map(({ id, label, count }) => (
+      {segments.map(({ id, label }) => (
         <button
           key={id}
           type="button"
@@ -92,7 +75,6 @@ export function ResourceGitPanel({
           onClick={() => selectSegment(id)}
         >
           <span>{label}</span>
-          {count !== undefined ? <span className="res321-seg-count">{count}</span> : null}
         </button>
       ))}
     </div>
@@ -128,23 +110,7 @@ export function ResourceGitPanel({
               <GitChangesPanel
                 projectId={projectId}
                 active={listActive && segment === "changes"}
-                mode="worktree"
-                layout={layout}
-                selected={selected}
-                showBranchToolbar={false}
-              />
-            </div>
-            <div
-              role="tabpanel"
-              id="git-segment-panel-staged"
-              aria-labelledby="git-segment-staged"
-              className="res321-git-segment"
-              hidden={segment !== "staged"}
-            >
-              <GitChangesPanel
-                projectId={projectId}
-                active={listActive && segment === "staged"}
-                mode="staged"
+                mode="all"
                 layout={layout}
                 selected={selected}
                 showBranchToolbar={false}

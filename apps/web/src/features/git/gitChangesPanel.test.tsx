@@ -438,6 +438,72 @@ it("splits worktree and staged views and keeps the commit composer out of the ch
   }
 });
 
+it("shows staged and unstaged groups for the same path and a single-line composer that grows for a multiline draft", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.includes("/git/status"))
+        return new Response(
+          JSON.stringify({
+            ...statusView(false),
+            staged: [{ path: "a.txt", origPath: null, status: "modified" }],
+            unstaged: [{ path: "a.txt", origPath: null, status: "modified" }],
+          }),
+          { status: 200 },
+        );
+      if (url.includes("/git/branches"))
+        return new Response(
+          JSON.stringify({ items: [{ name: "main", current: true, head: "a".repeat(40) }] }),
+          { status: 200 },
+        );
+      return new Response(JSON.stringify({}), { status: 404 });
+    }),
+  );
+
+  const view = renderPanel({ mode: "all" });
+  await screen.findAllByText("a.txt");
+  const stagedSummary = screen.getByText("已暂存", { exact: true });
+  const unstagedSummary = screen.getByText("未暂存", { exact: true });
+  const stagedGroup = stagedSummary.closest("details");
+  const unstagedGroup = unstagedSummary.closest("details");
+  expect(stagedGroup).not.toBeNull();
+  expect(unstagedGroup).not.toBeNull();
+  if (!stagedGroup || !unstagedGroup) throw new Error("missing change groups");
+  expect(
+    stagedGroup.compareDocumentPosition(unstagedGroup) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    within(stagedGroup).getByRole("button", { name: "查看差异 a.txt（已暂存）" }),
+  ).toBeVisible();
+  expect(within(unstagedGroup).getByRole("button", { name: "查看差异 a.txt" })).toBeVisible();
+
+  const scroll = view.container.querySelector(".res321-git-scroll");
+  const commit = view.container.querySelector(".res321-git-commit");
+  expect(scroll).not.toBeNull();
+  expect(commit).not.toBeNull();
+  if (scroll && commit) {
+    expect(scroll.compareDocumentPosition(commit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  }
+  const input = screen.getByLabelText("提交信息");
+  expect(input).toHaveAttribute("rows", "1");
+  expect(input).not.toHaveClass("is-multiline");
+  fireEvent.change(input, { target: { value: "line one\nline two\nline three" } });
+  expect(input).toHaveValue("line one\nline two\nline three");
+  expect(input).toHaveAttribute("rows", "3");
+  expect(input).toHaveClass("is-multiline");
+  fireEvent.change(input, { target: { value: "single again" } });
+  expect(input).toHaveAttribute("rows", "1");
+  expect(input).not.toHaveClass("is-multiline");
+
+  // Staging is never implied: both rows stay visible for the same path and the
+  // commit button reports only the staged count.
+  expect(screen.getByRole("button", { name: "提交已暂存 (1)" })).toBeEnabled();
+  fireEvent.change(input, { target: { value: "" } });
+  expect(screen.getByRole("button", { name: "提交已暂存 (1)" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "暂存 a.txt" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "取消暂存 a.txt" })).toBeVisible();
+});
+
 it("uses flat mobile rows with visible stage and discard actions and selected state", async () => {
   useWindowStore.setState({ windows: [], focusedId: null, lastFilters: {} });
   vi.stubGlobal(

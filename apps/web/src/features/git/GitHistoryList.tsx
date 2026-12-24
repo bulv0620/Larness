@@ -265,8 +265,8 @@ function CommitFiles({
       />
     );
   return (
-    <div className="pb-1">
-      <ul aria-label={`提交 ${value.shortHash} 的文件`} className="space-y-px">
+    <div>
+      <ul aria-label={`提交 ${value.shortHash} 的文件`} className="res321-git-history-files">
         {value.files.map((file) => (
           <li key={`${file.origPath ?? ""}:${file.path}`}>
             <button

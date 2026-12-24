@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -89,7 +90,7 @@ function gitTab() {
   return screen.getByRole("tab", { name: "Git" });
 }
 
-function segmentTab(name: "更改" | "暂存区" | "历史") {
+function segmentTab(name: "更改" | "历史") {
   const panel = document.querySelector<HTMLElement>(".res321-git-panel");
   const root = panel?.closest<HTMLElement>("aside") ?? panel;
   if (!root) throw new Error("Missing git panel");
@@ -177,7 +178,6 @@ it("keeps the commit draft and expanded commits while switching Git segments", a
   await waitFor(() => expect(gitTab()).toBeVisible());
   fireEvent.click(gitTab());
   await waitFor(() => expect(screen.getByText("a.txt")).toBeVisible());
-  fireEvent.click(segmentTab("暂存区"));
   const draft = await screen.findByLabelText("提交信息");
   fireEvent.change(draft, { target: { value: "half typed message" } });
 
@@ -186,7 +186,7 @@ it("keeps the commit draft and expanded commits while switching Git segments", a
   expect(await screen.findByText("b.txt")).toBeVisible();
   const detailCalls = calls(fetchMock, `/git/commits/${mergeHash}`);
 
-  fireEvent.click(segmentTab("暂存区"));
+  fireEvent.click(segmentTab("更改"));
   expect(screen.getByLabelText("提交信息")).toHaveValue("half typed message");
 
   fireEvent.click(segmentTab("历史"));
@@ -418,24 +418,32 @@ it("aligns mobile branch stats and keeps diff return selection and scroll", asyn
   expect(branch).toHaveTextContent("feat/git-align");
   const tabs = within(panel).getByRole("tablist", { name: "Git 视图" });
   expect(branch.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(within(panel).getByText("3 个文件")).toBeVisible();
   expect(
     within(panel)
       .getAllByRole("tab")
       .map((tab) => tab.getAttribute("aria-label")),
-  ).toEqual(["更改", "暂存区", "历史"]);
-  expect(within(tabs).getByRole("tab", { name: "更改" })).toHaveTextContent("2");
-  expect(within(tabs).getByRole("tab", { name: "暂存区" })).toHaveTextContent("1");
+  ).toEqual(["更改", "历史"]);
+  await waitFor(() => expect(within(panel).getByText("staged.txt")).toBeVisible());
+  const summaries = within(panel).getAllByText(/^(已暂存|未暂存)$/);
+  expect(summaries.map((node) => node.textContent)).toEqual(["已暂存", "未暂存"]);
+  expect(within(panel).getByText("已暂存").closest("details")).toHaveTextContent("已暂存1");
+  expect(within(panel).getByText("未暂存").closest("details")).toHaveTextContent("未暂存2");
+  expect(within(panel).getByText("↓1 ↑2")).toBeVisible();
   fireEvent.click(branch);
   expect(await within(panel).findByRole("region", { name: "分支管理" })).toBeVisible();
-  expect(within(panel).getByRole("button", { name: "推送" })).toBeVisible();
-  expect(within(panel).getByRole("button", { name: "拉取（仅快进）" })).toBeVisible();
-  expect(within(panel).getByRole("button", { name: "刷新 Git" })).toBeVisible();
   fireEvent.click(within(panel).getByRole("button", { name: "关闭分支管理" }));
+  const user = userEvent.setup();
+  await user.click(within(panel).getByRole("button", { name: "更多 Git 操作" }));
+  expect(await screen.findByRole("menuitem", { name: "刷新 Git" })).toBeVisible();
+  expect(screen.getByRole("menuitem", { name: "推送" })).toBeEnabled();
+  expect(screen.getByRole("menuitem", { name: "拉取（仅快进）" })).toBeEnabled();
+  await user.keyboard("{Escape}");
   const worktreeRow = await within(panel).findByRole("button", {
     name: "查看差异 src/note.txt",
   });
-  expect(within(panel).queryByText("staged.txt")).not.toBeVisible();
+  expect(
+    within(panel).getByRole("button", { name: "查看差异 staged.txt（已暂存）" }),
+  ).toBeVisible();
   const scroll = panel.querySelector<HTMLElement>(".res321-git-scroll");
   if (!scroll) throw new Error("Missing git scroll");
   scroll.scrollTop = 240;
@@ -465,14 +473,13 @@ it("aligns mobile branch stats and keeps diff return selection and scroll", asyn
   expect(restored).toHaveAttribute("aria-current", "true");
   expect(restored.closest(".res321-git-mobile-row")).toHaveClass("is-selected");
 
-  fireEvent.click(segmentTab("暂存区"));
-  const stagedRow = await within(panel).findByRole("button", {
+  const stagedRow = within(panel).getByRole("button", {
     name: "查看差异 staged.txt（已暂存）",
   });
   expect(within(panel).getByLabelText("提交信息")).toBeVisible();
   fireEvent.click(stagedRow);
-  expect(await within(panel).findByRole("button", { name: "返回暂存区" })).toBeVisible();
-  fireEvent.click(within(panel).getByRole("button", { name: "返回暂存区" }));
+  expect(await within(panel).findByRole("button", { name: "返回更改" })).toBeVisible();
+  fireEvent.click(within(panel).getByRole("button", { name: "返回更改" }));
   expect(within(panel).getByLabelText("提交信息")).toBeVisible();
   view.unmount();
 });

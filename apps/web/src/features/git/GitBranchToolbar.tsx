@@ -1,13 +1,29 @@
 import type { GitAction, GitRemoteActionRequest } from "@larness/shared";
-import { ErrorMessage, FormSelect, Input } from "@larness/ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  ErrorMessage,
+  FormSelect,
+  Input,
+} from "@larness/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, GitBranch, LoaderCircle, Plus, RefreshCw, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  GitBranch,
+  LoaderCircle,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { randomUuid } from "@/lib/browser";
 import { USE_MOCKS } from "@/lib/env";
 import { useSnapshot } from "@/lib/queries";
 import { createGitAction, executeGitAction, readGitBranches, runGitRemoteAction } from "./api";
-import { statusCounts } from "./changes";
 import { localError, remoteError } from "./errors";
 import { useGitStatus } from "./useGitStatus";
 
@@ -47,7 +63,6 @@ export function GitBranchToolbar({
   if (USE_MOCKS) {
     if (!project?.git) return null;
     const branch = project.branch ?? "未设置分支";
-    const total = mockChanges.length;
     return (
       <div
         className={`res321-git-branchbar res321-git-branchbar-${layout} is-demo`}
@@ -63,10 +78,11 @@ export function GitBranchToolbar({
           <GitBranch size={16} aria-hidden="true" />
           <span>{branch}</span>
         </span>
-        <span
-          className={layout === "header" ? "res321-git-context-count" : "res321-git-mobile-total"}
-        >
-          {total > 0 ? `+${mockAdded} −${mockDeleted}` : `${total} 个文件`}
+        <span className="res321-git-sync-chip" title="传入 / 传出提交">
+          ↓0 ↑0
+        </span>
+        <span className="res321-git-demo-note" aria-hidden="true">
+          {mockChanges.length > 0 ? `+${mockAdded} −${mockDeleted}` : ""}
         </span>
       </div>
     );
@@ -74,8 +90,6 @@ export function GitBranchToolbar({
 
   const data = status.data;
   if (projectId === null || !data) return null;
-  const counts = statusCounts(data);
-  if (!counts) return null;
 
   const refresh = async () => {
     await Promise.all([status.refetch(), branches.refetch()]);
@@ -128,7 +142,7 @@ export function GitBranchToolbar({
       type="button"
       disabled={busy}
       aria-label="管理分支"
-      title={data.upstream ?? "未设置上游"}
+      title={data.upstream ? `${data.branch} → ${data.upstream}` : `${data.branch} · 未设置上游`}
       onClick={() => setBranchOpen((value) => !value)}
       aria-expanded={branchOpen}
       className={
@@ -255,9 +269,54 @@ export function GitBranchToolbar({
           <Plus size={16} />
         </button>
       </form>
-      {layout === "mobile" ? <div className="res321-git-mobile-actions">{actions}</div> : null}
     </section>
   ) : null;
+
+  const moreMenu =
+    layout === "inline" ? null : (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label="更多 Git 操作"
+            title="更多 Git 操作"
+            aria-busy={busy || undefined}
+            className="res321-git-tool-btn res321-git-more-btn"
+          >
+            {busy ? (
+              <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" />
+            ) : (
+              <MoreHorizontal size={16} aria-hidden="true" />
+            )}
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent appearance="v321" align="end" className="min-w-[210px]">
+          <div className="res321-git-menu-meta">
+            <span className="res321-git-menu-branch">{data.branch}</span>
+            <span>{data.upstream ?? "未设置上游"}</span>
+            {syncChip}
+          </div>
+          <DropdownMenuItem
+            disabled={busy || remoteDisabled}
+            onSelect={() => void runRemote("pull")}
+          >
+            <ArrowDown size={14} aria-hidden="true" />
+            拉取（仅快进）
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={busy || remoteDisabled}
+            onSelect={() => void runRemote("push")}
+          >
+            <ArrowUp size={14} aria-hidden="true" />
+            推送
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={busy} onSelect={() => void run(async () => {})}>
+            <RefreshCw size={14} aria-hidden="true" />
+            刷新 Git
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
 
   if (layout === "inline") {
     return (
@@ -288,13 +347,8 @@ export function GitBranchToolbar({
       aria-label="Git 操作"
     >
       {branchButton}
-      <span
-        className={layout === "header" ? "res321-git-context-count" : "res321-git-mobile-total"}
-      >
-        {counts.total} 个文件
-      </span>
-      {layout === "header" && (data.ahead > 0 || data.behind > 0) ? syncChip : null}
-      {layout === "header" ? <span className="res321-git-header-actions">{actions}</span> : null}
+      {syncChip}
+      {moreMenu}
       {popover}
       <ErrorMessage message={error || null} onDismiss={error ? () => setError("") : undefined} />
       <span role="status" className="sr-only">

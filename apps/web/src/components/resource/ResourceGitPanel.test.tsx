@@ -39,7 +39,6 @@ vi.mock("@/lib/queries", async (original) => ({
 }));
 const activeCalls = vi.hoisted(() => ({
   changes: [] as boolean[],
-  staged: [] as boolean[],
   history: [] as boolean[],
   modes: [] as string[],
 }));
@@ -54,8 +53,7 @@ vi.mock("@/components/sections/GitChangesPanel", () => ({
     layout?: string;
   }) => {
     const view = mode ?? "all";
-    if (view === "staged") activeCalls.staged.push(active);
-    else activeCalls.changes.push(active);
+    activeCalls.changes.push(active);
     activeCalls.modes.push(`${view}:${layout ?? "split"}`);
     return (
       <div data-testid={`fake-git-${view}`} data-active={active}>
@@ -116,7 +114,7 @@ vi.mock("@/features/git/GitBranchToolbar", () => ({
       <button type="button" aria-label="管理分支">
         main
       </button>
-      <span>2 个文件</span>
+      <span>↓0 ↑0</span>
     </div>
   ),
 }));
@@ -154,7 +152,6 @@ beforeEach(() => {
   queryClient.clear();
   snapshot.projectId = "prj_a";
   activeCalls.changes = [];
-  activeCalls.staged = [];
   activeCalls.history = [];
   activeCalls.modes = [];
   useNavigationStore.setState({ projectId: "prj_a", sessionId: "ses_a" });
@@ -163,55 +160,51 @@ beforeEach(() => {
 });
 
 describe("ResourceGitPanel", () => {
-  it("keeps changes, staged and history segments mounted and polls only the active segment", () => {
+  it("keeps grouped changes and history mounted and polls only the active segment", () => {
     renderPanel();
     const panel = screen.getByTestId("resource-panel-git");
     const tabs = within(panel).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.getAttribute("aria-label"))).toEqual(["更改", "暂存区", "历史"]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-label"))).toEqual(["更改", "历史"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
-    expect(within(tabs[0] as HTMLElement).getByText("1")).toBeVisible();
-    expect(screen.getByTestId("fake-git-worktree")).toBeVisible();
-    expect(screen.getByTestId("fake-git-staged")).not.toBeVisible();
+    expect(tabs[0]).toHaveTextContent(/^更改$/);
+    expect(tabs[1]).toHaveTextContent(/^历史$/);
+    expect(screen.getByTestId("fake-git-all")).toBeVisible();
+    expect(screen.queryByTestId("fake-git-staged")).toBeNull();
     expect(screen.getByTestId("fake-git-history")).not.toBeVisible();
     expect(activeCalls.changes.at(-1)).toBe(true);
-    expect(activeCalls.staged.at(-1)).toBe(false);
     expect(activeCalls.history.at(-1)).toBe(false);
-    expect(activeCalls.modes).toContain("worktree:split");
-    expect(activeCalls.modes).toContain("staged:split");
+    expect(activeCalls.modes).toContain("all:split");
 
     fireEvent.click(tabs[1] as HTMLElement);
     expect(tabs[1]).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByTestId("fake-git-staged")).toBeVisible();
-    expect(screen.getByTestId("fake-git-worktree")).not.toBeVisible();
-    expect(activeCalls.changes.at(-1)).toBe(false);
-    expect(activeCalls.staged.at(-1)).toBe(true);
-
-    fireEvent.click(tabs[2] as HTMLElement);
-    expect(tabs[2]).toHaveAttribute("aria-selected", "true");
     expect(screen.getByTestId("fake-git-history")).toBeVisible();
-    expect(screen.getByTestId("fake-git-worktree")).not.toBeVisible();
-    expect(screen.getByTestId("fake-git-staged")).not.toBeVisible();
+    expect(screen.getByTestId("fake-git-all")).not.toBeVisible();
     expect(activeCalls.changes.at(-1)).toBe(false);
-    expect(activeCalls.staged.at(-1)).toBe(false);
     expect(activeCalls.history.at(-1)).toBe(true);
+
+    fireEvent.click(tabs[0] as HTMLElement);
+    expect(screen.getByTestId("fake-git-all")).toBeVisible();
+    expect(screen.getByTestId("fake-git-history")).not.toBeVisible();
+    expect(activeCalls.changes.at(-1)).toBe(true);
+    expect(activeCalls.history.at(-1)).toBe(false);
   });
 
-  it("shows the branch and stats above the mobile segments and flat list", () => {
+  it("shows the branch and sync above the mobile two-segment list", () => {
     renderPanel("mobile");
     const branch = screen.getByTestId("fake-branch-toolbar");
     expect(branch).toHaveAttribute("data-layout", "mobile");
-    expect(branch).toHaveTextContent("2 个文件");
+    expect(branch).toHaveTextContent("↓0 ↑0");
     const tablist = screen.getByRole("tablist", { name: "Git 视图" });
+    expect(within(tablist).getAllByRole("tab")).toHaveLength(2);
     expect(branch.compareDocumentPosition(tablist) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(activeCalls.modes).toContain("worktree:mobile");
-    expect(activeCalls.modes).toContain("staged:mobile");
+    expect(activeCalls.modes).toContain("all:mobile");
   });
 
   it("shows the diff pane beside the Git list on desktop and keeps tabs in the diff header", () => {
     openDiff("a.txt");
     useResourceWorkspaceStore.setState({ gitView: "diff" });
     renderPanel("split");
-    expect(screen.getByTestId("fake-git-worktree")).toBeVisible();
+    expect(screen.getByTestId("fake-git-all")).toBeVisible();
     expect(screen.getByTestId("fake-diff-tabs")).toHaveTextContent("a.txt");
     expect(screen.getByTestId("fake-diff-view")).toHaveTextContent("a.txt");
     expect(screen.getByTestId("fake-diff-view")).toHaveAttribute("data-layout", "desktop");
@@ -229,32 +222,32 @@ describe("ResourceGitPanel", () => {
     expect(screen.getByTestId("fake-diff-view")).toHaveAttribute("data-layout", "mobile");
     expect(screen.getByLabelText("返回更改")).toBeVisible();
     expect(within(panel).getByText("文件差异")).toBeVisible();
-    expect(screen.getByTestId("fake-git-worktree")).not.toBeVisible();
+    expect(screen.getByTestId("fake-git-all")).not.toBeVisible();
     expect(activeCalls.changes.at(-1)).toBe(false);
     expect(panelElement()).toHaveAttribute("data-diff-open", "true");
 
     fireEvent.click(within(panel).getByRole("button", { name: "返回更改" }));
     expect(useResourceWorkspaceStore.getState().gitView).toBe("list");
-    expect(screen.getByTestId("fake-git-worktree")).toBeVisible();
+    expect(screen.getByTestId("fake-git-all")).toBeVisible();
     expect(screen.queryByTestId("fake-diff-view")).toBeNull();
   });
 
-  it("uses the staged return label when returning from a staged diff", () => {
+  it("keeps the changes return label for a diff from the staged group", () => {
     useNavigationStore.setState({ projectId: "prj_a", sessionId: "ses_a" });
     renderPanel("mobile");
     const panel = screen.getByTestId("resource-panel-git");
-    fireEvent.click(within(panel).getByRole("tab", { name: "暂存区" }));
     act(() => {
       openDiff("staged.txt", undefined, true);
       useResourceWorkspaceStore.setState({ gitView: "diff" });
     });
-    expect(screen.getByLabelText("返回暂存区").tagName).toBe("BUTTON");
+    expect(within(panel).getByRole("button", { name: "返回更改" }).tagName).toBe("BUTTON");
+    expect(screen.queryByLabelText("返回暂存区")).toBeNull();
   });
 
   it("falls back to the list when diff view has no active tab", () => {
     useResourceWorkspaceStore.setState({ gitView: "diff" });
     renderPanel("split");
-    expect(screen.getByTestId("fake-git-worktree")).toBeVisible();
+    expect(screen.getByTestId("fake-git-all")).toBeVisible();
     expect(screen.queryByTestId("fake-diff-view")).toBeNull();
     expect(panelElement()).toHaveAttribute("data-diff-open", "false");
   });

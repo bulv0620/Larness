@@ -275,6 +275,10 @@
     height: 32px;
     padding: 0;
   }
+
+  .res321-desktop .res321-git-segment-slot .res321-seg-btn {
+    padding: 0 6px;
+  }
 }
 
 /* --------------------------- Mobile workspace ---------------------------- */
@@ -2002,15 +2006,75 @@
 
 .res321-git-context {
   display: flex;
-  flex: 3 1 auto;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  min-width: 0;
   overflow: visible;
 }
 
 .res321-git-branchbar-header {
   width: auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 6px;
+}
+
+.res321-git-branchbar-header .res321-git-branch-pill {
   flex: 0 1 auto;
+  min-width: 0;
+}
+
+.res321-git-branchbar-header .res321-git-more-btn {
+  margin-left: auto;
+}
+
+.res321-git-branchbar-mobile {
+  gap: 6px;
+}
+
+.res321-git-branchbar-mobile .res321-git-mobile-branch {
+  flex: 1 1 auto;
+  max-width: none;
+  min-width: 0;
+}
+
+.res321-git-branchbar-mobile .res321-git-sync-chip {
+  margin-left: auto;
+}
+
+.res321-git-menu-meta {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 6px;
+  border-bottom: 1px solid var(--ds-divider);
+  color: var(--ds-text-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.res321-git-menu-branch {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ds-text-primary);
+  font-family: var(--ds-font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.res321-git-menu-meta .res321-git-sync-chip {
+  margin-left: auto;
+}
+
+.res321-git-demo-note {
+  margin-left: auto;
+  color: var(--ds-text-tertiary);
+  font-family: var(--ds-font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .res321-git-segment-slot {
@@ -2302,24 +2366,34 @@
 }
 
 .res321-git-commit {
+  display: flex;
   flex: none;
+  align-items: flex-end;
+  gap: 6px;
   padding: 8px 0 0;
   border-top: 1px solid var(--ds-divider);
+  background: var(--ds-bg-content);
 }
 
 .res321-git-commit-input {
   display: block;
   width: 100%;
-  min-height: 64px;
+  min-width: 0;
+  min-height: 32px;
+  flex: 1 1 auto;
   resize: none;
   border: 1px solid var(--ds-border-interactive);
   border-radius: var(--ds-radius-button);
   background: var(--ds-bg-content);
-  padding: 8px 10px 40px;
+  padding: 5px 10px;
   color: var(--ds-text-primary);
   font-family: var(--ds-font-sans);
   font-size: 14px;
   line-height: 20px;
+}
+
+.res321-git-commit-input.is-multiline {
+  min-height: 64px;
 }
 
 .res321-git-commit-input::placeholder {
@@ -2327,32 +2401,25 @@
 }
 
 .res321-git-commit-button {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  display: grid;
-  width: 32px;
+  display: inline-flex;
+  flex: none;
   height: 32px;
-  place-items: center;
-  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: var(--ds-radius-button);
+  padding: 0 10px;
   background: var(--ds-action-primary);
   color: var(--ds-action-primary-ink);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .res321-git-commit-button:disabled {
   background: var(--ds-bg-secondary);
   color: var(--ds-text-disabled);
-}
-
-.res321-git-commit > div {
-  position: relative;
-}
-
-.res321-git-commit-note {
-  margin: 4px 0 0;
-  color: var(--ds-text-tertiary);
-  font-size: 12px;
-  line-height: 17px;
 }
 
 .res321-git-scroll {
@@ -3350,23 +3417,26 @@
 }
 
 .res321-mobile .res321-git-commit {
-  padding: 12px 0 4px;
+  padding: 8px 0 0;
 }
 
 .res321-mobile .res321-git-commit-input {
-  min-height: 84px;
+  min-height: 44px;
+  padding: 8px 10px;
   font-size: 16px;
   line-height: 24px;
 }
 
-.res321-mobile .res321-git-commit-button {
-  width: 44px;
-  height: 44px;
+.res321-mobile .res321-git-commit-input.is-multiline {
+  min-height: 88px;
 }
 
-.res321-mobile .res321-git-commit-note {
-  font-size: 12px;
-  line-height: 18px;
+.res321-mobile .res321-git-commit-button {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .res321-mobile .res321-git-branch-btn {
@@ -3386,12 +3456,16 @@
 }
 
 .res321-mobile .res321-git-history-panel {
-  padding: 8px 0;
+  padding: 0;
 }
 
 .res321-mobile .res321-git-history-row {
-  min-height: 56px;
-  padding: 6px 2px;
+  min-height: 44px;
+  padding: 4px 2px;
+}
+
+.res321-mobile .res321-git-history-main {
+  padding: 0;
 }
 
 .res321-mobile .res321-git-history-subject {
@@ -3399,9 +3473,20 @@
   line-height: 20px;
 }
 
+.res321-mobile .res321-git-history-subject.is-open {
+  overflow: visible;
+  white-space: normal;
+}
+
 .res321-mobile .res321-git-history-meta {
   font-size: 11px;
   line-height: 17px;
+}
+
+.res321-mobile .res321-git-history-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .res321-mobile .res321-git-history-file-row {
