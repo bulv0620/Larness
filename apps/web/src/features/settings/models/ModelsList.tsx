@@ -46,7 +46,7 @@ export function ModelsList({
                 type="button"
                 data-connection-focus={credential.id}
                 onClick={() => onOpenConnection(credential.id)}
-                className="ds-list-row flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink transition-colors ds-focus-ring-inset hover:bg-ds-hover min-[900px]:min-h-[56px] min-[900px]:py-1.5"
+                className="ds-list-row flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink transition-colors ds-focus-ring-inset hover:bg-ds-hover min-[900px]:min-h-[64px] min-[900px]:py-1.5"
               >
                 <IconContainer tone="blue">
                   <KeyRound />
@@ -76,7 +76,7 @@ export function ModelsList({
           type="button"
           data-connection-focus="add"
           onClick={onAddConnection}
-          className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-1.5 rounded-ds-group bg-ds-content font-ds text-[15px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring min-[900px]:mt-3 min-[900px]:min-h-[36px] min-[900px]:text-[14px] min-[900px]:leading-[20px]"
+          className="mt-4 flex min-h-[54px] w-full items-center justify-center gap-1.5 rounded-ds-group bg-ds-content font-ds text-[15px] leading-[22px] font-medium text-ds-brand transition-colors hover:bg-ds-selected ds-focus-ring min-[900px]:mt-3 min-[900px]:min-h-[48px] min-[900px]:text-[14px] min-[900px]:leading-[20px]"
         >
           <Plus size={16} aria-hidden="true" />
           <span>添加连接</span>

@@ -29,14 +29,14 @@ test.describe("WP-1 desktop compact scale", () => {
     await expect(title).toHaveCSS("line-height", "28px");
 
     const row = root.locator(".ds-list-row").first();
-    expect(Math.round((await boxOf(row)).height)).toBe(40);
+    expect(Math.round((await boxOf(row)).height)).toBe(48);
     await expect(row.locator(".ds-type-list")).toHaveCSS("font-size", "14px");
     await expect(root.locator(".ds-type-caption").first()).toHaveCSS("font-size", "12px");
     await expect(root.locator(".ds-type-group-label").first()).toHaveCSS("font-size", "12px");
 
     const side = page.getByTestId("manage-side");
     const sideRow = side.getByRole("button", { name: "外观", exact: true });
-    expect(Math.round((await boxOf(sideRow)).height)).toBe(40);
+    expect(Math.round((await boxOf(sideRow)).height)).toBe(44);
     const sideIcon = sideRow.locator("svg").first();
     expect(Math.round((await boxOf(sideIcon)).width)).toBe(16);
     expect(Math.round((await boxOf(sideIcon)).height)).toBe(16);
@@ -59,7 +59,7 @@ test.describe("WP-1 desktop compact scale", () => {
     await expect(appearanceTitle).toHaveCSS("font-size", "22px");
     await expect(appearanceTitle).toHaveCSS("line-height", "28px");
     const appearanceRow = page.getByTestId("appearance-page").locator(".ds-list-row").first();
-    expect(Math.round((await boxOf(appearanceRow)).height)).toBe(36);
+    expect(Math.round((await boxOf(appearanceRow)).height)).toBe(48);
   });
 
   test("tightens workspace header, resource toolbar, buttons and list rows", async ({ page }) => {

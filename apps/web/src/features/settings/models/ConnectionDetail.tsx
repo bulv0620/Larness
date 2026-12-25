@@ -74,7 +74,7 @@ function ActionRow({
       type="button"
       data-leading="false"
       onClick={onClick}
-      className={`ds-list-row flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2 text-left font-ds ds-type-list transition-colors ds-focus-ring-inset min-[900px]:min-h-[36px] min-[900px]:py-0 ${
+      className={`ds-list-row flex min-h-[54px] w-full items-center gap-3 px-3.5 py-2 text-left font-ds ds-type-list transition-colors ds-focus-ring-inset min-[900px]:min-h-[48px] min-[900px]:py-0 ${
         danger ? "text-ds-danger hover:bg-ds-danger-soft" : "text-ds-ink hover:bg-ds-hover"
       }`}
     >

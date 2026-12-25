@@ -1670,6 +1670,7 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ID | 任务 | 前置 | 状态 |
 |---|---|---|---|
 | TY-1 | [按阅读任务调整层级和行距](162-web-typography/tasks.md) | WP-10 | done |
+| TY-2 | [回调桌面设置页列表行高](162-web-typography/tasks.md) | TY-1 | done |
 
 ## 163 [开发模式启动加载超时修复](163-dev-web-load/spec.md)
 

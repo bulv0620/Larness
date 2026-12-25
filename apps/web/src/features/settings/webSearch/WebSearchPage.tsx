@@ -681,9 +681,9 @@ export function WebSearchPage() {
                     <li
                       key={connection.id}
                       data-leading="true"
-                      className="ds-list-row px-3.5 py-2.5 min-[900px]:py-1.5"
+                      className="ds-list-row px-3.5 py-2.5"
                     >
-                      <div className="flex min-h-[44px] items-center gap-3 min-[900px]:min-h-[36px]">
+                      <div className="flex min-h-[44px] items-center gap-3">
                         <IconContainer tone={isActive ? "teal" : "gray"}>
                           <Globe />
                         </IconContainer>

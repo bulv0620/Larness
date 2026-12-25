@@ -22,6 +22,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-25 | 162 TY-2 设置页列表行高回调 | 桌面设置页单行列表 40/36→48、双行 56/48→64、管理侧栏 40→44，窄屏保持 54/68 与触控；定向 Vitest 44/44、`e2e/compact-scale` 4/4、Web typecheck 与 Biome 通过 | [验收](specs/162-web-typography/acceptance.md#ty-2-设置页列表行高回调2026-12-25) |
 | 2026-12-25 | 163 WL-1 开发模式启动加载超时修复 | 缓存 `permittedPath` roots realpath（单次 86.3→0.87ms）并把启动超时改为 60s；真实开发页 961 请求 7.3s 渲染；`pnpm build`、dev-web 与启动壳测试通过；`pnpm check` 受 Web 既有 `MemoryPage` 失败与 Windows 环境性 server 失败影响未全绿 | [验收](specs/163-dev-web-load/acceptance.md) |
 | 2026-12-25 | 162 TY-1 Web 排版与列表密度 | 调整共享空态、桌面文件树和管理菜单，保留手机触控尺寸。 | [验收](specs/162-web-typography/acceptance.md) |
 | 2026-12-25 | 161 WP-10 | 用户确认阶段 8 全部完成。 | [验收](specs/161-web-ui-polish/acceptance.md) |
@@ -31,7 +32,6 @@
 | 2026-12-25 | 161 WP-6 工作区全宽入口、侧栏项目与设置居中 | 完成并独立提交；全宽按钮只在资源区顶栏右上保留一个（对话头部的“工作空间全宽/返回分栏”移除），展开/返回仅 1 个入口且恢复分栏；项目行去 ChevronRight 与 `.ws321-project-chev`，保留整行点击、Enter/Space、aria-expanded、拖拽与新建按钮；设置各页根容器 `mx-auto` 居中（1440 左右各 204、1280 各 124、1024 满宽）、内部标题/列表左对齐，更新连接详情相对居中守卫；新增 `e2e/workspace-polish.spec.ts` 与 2 个单测守卫；`pnpm check`（Web 1109 / Agent 80+1 / Server 1384+15）、`pnpm build`、Mock 43/43、Auth settings-alignment 2/2、视觉 19/19 断言 + 7 截图 | [161](specs/161-web-ui-polish/acceptance.md#wp-6-工作区全宽入口侧栏项目与设置居中2026-12-25) |
 | 2026-12-24 | 161 WP-5 会话标题异常入口与故障恢复 | 完成并独立提交；持续异常统一收进会话标题旁红色圆形感叹号（桌面 28 / 手机 44），点击打开桌面锚定面板或手机底部弹层，按来源列出实时通道、会话内容、工作区（加载/刷新）、本机服务的最新状态、影响与各自重试；同源去重、独立故障不按文案合并；Esc 焦点回入口、切会话关闭不串、恢复后清除；移除 reconnect-banner、session-load-error 卡与有标题时的 workspace 横幅/侧栏错误，HomeRoute 后台登录态提示并入同一入口，无标题页面保留独立恢复入口；新增 4 项异常单测，`pnpm check`（Web 1107 / Agent 80+1 / Server 1384+15）、`pnpm build`、Mock 40/40、Auth phase3 29/29 + 定向 16/16、视觉 15/15 断言 + 6 截图 | [161](specs/161-web-ui-polish/acceptance.md#wp-5-会话标题异常入口与故障恢复2026-12-24) |
 | 2026-12-24 | 161 WP-4 新聊天项目、加号菜单与会话输入区 | 完成并独立提交；新聊天项目统一放到输入框上方（桌面 32 / 手机 44），工具行只留加号+模型，加号打开消息选项面板（上传文件、联网搜索开关、审批策略二级列表；桌面锚定 popover + 手机底部弹层，选中态、返回与焦点恢复，完全自主风险确认保留），移除输入框统计显示与 dock 分割带/多余留白但保留统计记录与查询；浏览器 12/12 视觉断言 + 10 张截图；`pnpm check`（Web 1103 / Agent 80+1 / Server 1384+15）、`pnpm build`、Mock E2E 40/40、定向 Auth 44/44 | [161](specs/161-web-ui-polish/acceptance.md#wp-4-新聊天项目加号菜单与会话输入区2026-12-24) |
-| 2026-12-24 | 161 WP-3 统一空态并核对按钮权限 | 完成并独立提交；`EmptyState` 去副文并统一居中图标/短句/可选单按钮，覆盖自动化、运维、模型、搜索、记忆、文件/预览/服务/终端、Git/Diff、传输、侧栏与选择器；区分空数据/加载失败/403 权限/停用状态，Git 失败改为带重试错误态，核对创建与操作按钮权限；生产构建真实浏览器双端浅深 35 场景/43 空态实例居中偏差 0px、无副文、最多 1 按钮、无溢出；`pnpm check`（Web 1101 / Agent 80+1 / Server 1384+15）、`pnpm build`、定向 Auth 18/18+3/3+6/6 | [161](specs/161-web-ui-polish/acceptance.md#wp-3-统一空态与权限区分2026-12-24) |
 
 > 更早的收口记录见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志。
 

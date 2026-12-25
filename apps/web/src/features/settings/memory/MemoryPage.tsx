@@ -466,7 +466,7 @@ export function MemoryPage() {
                 ) : projectQuery.data !== undefined ? (
                   <GroupedList aria-label="项目记忆设置">
                     <div className="divide-y divide-ds-divider">
-                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1 min-[900px]:min-h-[36px] min-[900px]:py-0">
+                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1 min-[900px]:min-h-[48px] min-[900px]:py-0">
                         <span className="font-ds ds-type-list text-ds-ink">启用项目记忆</span>
                         <Switch
                           checked={projectQuery.data.settings.memory.enabled}
@@ -475,7 +475,7 @@ export function MemoryPage() {
                           onCheckedChange={() => void toggleProjectSetting("enabled")}
                         />
                       </div>
-                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1 min-[900px]:min-h-[36px] min-[900px]:py-0">
+                      <div className="flex min-h-[54px] items-center justify-between gap-3 px-3.5 py-1 min-[900px]:min-h-[48px] min-[900px]:py-0">
                         <span className="font-ds ds-type-list text-ds-ink">允许跨项目偏好</span>
                         <Switch
                           checked={projectQuery.data.settings.memory.globalEnabled}
@@ -579,7 +579,7 @@ export function MemoryPage() {
                               type="button"
                               aria-current={selected ? "true" : undefined}
                               onClick={() => openMemory(item.id)}
-                              className={`ds-list-row flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink transition-colors ds-focus-ring-inset min-[900px]:min-h-[56px] min-[900px]:py-1.5 ${
+                              className={`ds-list-row flex min-h-[68px] w-full items-center gap-3 px-3.5 py-2.5 text-left font-ds text-ds-ink transition-colors ds-focus-ring-inset min-[900px]:min-h-[64px] min-[900px]:py-1.5 ${
                                 selected
                                   ? "bg-ds-selected hover:bg-ds-selected"
                                   : "hover:bg-ds-hover"

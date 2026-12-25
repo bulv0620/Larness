@@ -77,7 +77,7 @@ export function ManagementNavRow({
 }) {
   return (
     <ListRow
-      className="min-[900px]:min-h-10"
+      className="min-[900px]:min-h-12"
       as="button"
       onClick={onClick}
       aria-label={ariaLabel}

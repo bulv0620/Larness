@@ -55,7 +55,7 @@ export function AppearanceOptions({ variant = "page" }: { variant?: "page" | "sh
             key={option.value}
             data-selected={selected ? "true" : undefined}
             className={cn(
-              "relative flex min-h-[54px] w-full cursor-pointer items-center gap-3 text-left font-ds text-ds-ink transition-colors ds-focus-ring-within min-[900px]:min-h-[36px]",
+              "relative flex min-h-[54px] w-full cursor-pointer items-center gap-3 text-left font-ds text-ds-ink transition-colors ds-focus-ring-within min-[900px]:min-h-[48px]",
               sheet
                 ? "rounded-[14px] px-3 py-0 text-[16px] leading-[22px]"
                 : "ds-list-row px-3.5 py-2 text-[16px] leading-[22px] min-[900px]:py-0 min-[900px]:text-[14px] min-[900px]:leading-[20px]",
