@@ -32,8 +32,7 @@ test("lists real services, inspects deployment history and logs, and controls se
   await expect(page.getByText("未关联项目的 PM2 服务")).toBeVisible();
   await expect(page.getByText("external-shared")).toBeVisible();
   await expect(page.getByText("命名空间不受 Larness 管理")).toBeVisible();
-  await page.getByText("本机 PM2 查询命令").click();
-  await expect(page.getByText(/PM2_HOME='.*' pm2 list/)).toBeVisible();
+  await expect(page.getByText("本机 PM2 查询命令")).toHaveCount(0);
 
   // Deployment-sourced service shows real deployment metadata and logs.
   await page.getByRole("button", { name: /^web/ }).click();

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Server } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
-  MANAGEMENT_CONTENT_CLASS,
+  MANAGEMENT_FILL_CLASS,
   ManagementErrorBlock,
 } from "@/features/management/ManagementPrimitives";
 import { useManagementLayout } from "@/features/management/ManagementShell";
@@ -16,7 +16,6 @@ import { listFormalServices, serviceOpsServicesKey } from "./api";
 import { OpsDetail } from "./OpsDetail";
 import { OpsList } from "./OpsList";
 import { OpsLogs } from "./OpsLogs";
-import { pm2QueryCommand } from "./opsHelpers";
 
 export interface OpsNotice {
   message: string;
@@ -77,20 +76,21 @@ export function OpsPage() {
   const selectedFound = selected !== undefined;
 
   useEffect(() => {
-    const container = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+    const container = document.querySelector<HTMLElement>('[data-testid="ops-list-scroll"]');
     const previous = previousViewRef.current;
-    if (previous === "list" && routeMode !== "list") {
-      savedListScrollRef.current = container?.scrollTop ?? 0;
+    if (previous === "list" && routeMode !== "list" && container !== null) {
+      savedListScrollRef.current = container.scrollTop;
     }
-    if (previous !== "list" && routeMode === "list" && container) {
+    if (previous !== "list" && routeMode === "list") {
       const top = savedListScrollRef.current;
       const focusId = lastServiceRef.current;
       const frame = window.requestAnimationFrame(() => {
-        container.scrollTop = top;
+        const current = document.querySelector<HTMLElement>('[data-testid="ops-list-scroll"]');
+        if (current !== null) current.scrollTop = top;
         if (focusId !== null) {
-          const row = Array.from(
-            container.querySelectorAll<HTMLElement>("[data-service-row]"),
-          ).find((element) => element.getAttribute("data-service-row") === focusId);
+          const row = Array.from(document.querySelectorAll<HTMLElement>("[data-service-row]")).find(
+            (element) => element.getAttribute("data-service-row") === focusId,
+          );
           row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
         }
       });
@@ -163,21 +163,6 @@ export function OpsPage() {
     nav.goBackToWorkspace();
   };
 
-  const pm2Details = servicesQuery.data?.pm2Home ? (
-    <details
-      data-testid="pm2-command"
-      className="mt-4 rounded-ds-group bg-ds-content px-4 py-3 font-ds text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:mt-3 min-[900px]:px-3.5 min-[900px]:py-2.5 min-[900px]:text-[12px]"
-    >
-      <summary className="cursor-pointer select-none font-medium text-ds-ink">
-        本机 PM2 查询命令
-      </summary>
-      <p className="mb-0 mt-2">终端查询时使用此实例目录，与页面保持一致。</p>
-      <code className="mt-1 block select-all break-all font-ds-mono text-ds-ink">
-        {pm2QueryCommand(servicesQuery.data.pm2Home)}
-      </code>
-    </details>
-  ) : null;
-
   const list = (
     <OpsList
       items={items}
@@ -192,6 +177,9 @@ export function OpsPage() {
       isSplit={isSplit}
       parentLabel={parentLabel}
       onBack={backToList}
+      onListScroll={(scrollTop) => {
+        savedListScrollRef.current = scrollTop;
+      }}
     />
   );
 
@@ -213,7 +201,7 @@ export function OpsPage() {
     }
     if (loading) {
       return (
-        <div className="min-w-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!isSplit || logsMode ? (
             <CompactNavigation
               title={logsMode ? "日志" : "应用详情"}
@@ -223,15 +211,20 @@ export function OpsPage() {
               }}
             />
           ) : null}
-          <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
-            正在读取服务…
-          </p>
+          <div
+            data-testid="ops-detail-scroll"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          >
+            <p role="status" className="px-1 font-ds ds-type-caption text-ds-ink-2">
+              正在读取服务…
+            </p>
+          </div>
         </div>
       );
     }
     if (servicesQuery.isError && !hasData) {
       return (
-        <div className="min-w-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           {!isSplit || logsMode ? (
             <CompactNavigation
               title={logsMode ? "日志" : "应用详情"}
@@ -241,17 +234,22 @@ export function OpsPage() {
               }}
             />
           ) : null}
-          <div role="alert">
-            <ManagementErrorBlock
-              title={listErrorMessage ?? "服务加载失败，请重试。"}
-              onRetry={() => void servicesQuery.refetch()}
-            />
+          <div
+            data-testid="ops-detail-scroll"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+          >
+            <div role="alert">
+              <ManagementErrorBlock
+                title={listErrorMessage ?? "服务加载失败，请重试。"}
+                onRetry={() => void servicesQuery.refetch()}
+              />
+            </div>
           </div>
         </div>
       );
     }
     return (
-      <div className="min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {!isSplit || logsMode ? (
           <CompactNavigation
             title={logsMode ? "日志" : "应用详情"}
@@ -261,15 +259,21 @@ export function OpsPage() {
             }}
           />
         ) : null}
-        <EmptyState
-          icon={<Server />}
-          title="找不到该服务"
-          action={
-            <Button appearance="v321" variant="primary" size="sm" onClick={returnToList}>
-              返回服务列表
-            </Button>
-          }
-        />
+        <div
+          data-testid="ops-detail-scroll"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
+        >
+          <EmptyState
+            icon={<Server />}
+            title="找不到该服务"
+            className="min-h-0 flex-1"
+            action={
+              <Button appearance="v321" variant="primary" size="sm" onClick={returnToList}>
+                返回服务列表
+              </Button>
+            }
+          />
+        </div>
       </div>
     );
   })();
@@ -277,7 +281,7 @@ export function OpsPage() {
   return (
     <>
       {logsMode && appId !== null ? (
-        <div data-testid="ops-page" className={MANAGEMENT_CONTENT_CLASS}>
+        <div data-testid="ops-page" className={MANAGEMENT_FILL_CLASS}>
           {selected ? (
             <OpsLogs
               service={selected}
@@ -294,36 +298,32 @@ export function OpsPage() {
         <div
           data-testid="ops-workspace"
           data-layout={isSplit ? "split" : "stacked"}
-          className={MANAGEMENT_CONTENT_CLASS}
+          className={MANAGEMENT_FILL_CLASS}
         >
           {isSplit ? (
-            <div className="grid grid-cols-[minmax(300px,350px)_minmax(0,1fr)] items-start gap-8">
-              <div data-testid="ops-list-column" className="min-w-0">
+            <div className="flex min-h-0 min-w-0 flex-1 gap-8 overflow-hidden">
+              <div
+                data-testid="ops-list-column"
+                className="flex min-h-0 min-w-0 max-w-[350px] min-w-[300px] flex-[0_1_350px] flex-col overflow-hidden"
+              >
                 {list}
-                {pm2Details}
               </div>
-              <div className="min-w-0">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 {displayedServiceId !== null ? (
                   detailState
                 ) : (
                   <EmptyState
                     icon={<Server />}
                     title="选择一个正式应用"
-                    className="min-h-[calc(100dvh-64px)]"
+                    className="min-h-0 flex-1"
                   />
                 )}
               </div>
             </div>
           ) : displayedServiceId !== null ? (
-            <div className="min-w-0">
-              {detailState}
-              {pm2Details}
-            </div>
+            detailState
           ) : (
-            <div data-testid="ops-list-column" className="min-w-0">
-              {list}
-              {pm2Details}
-            </div>
+            list
           )}
         </div>
       )}

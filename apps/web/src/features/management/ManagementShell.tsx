@@ -1,3 +1,4 @@
+import { cn } from "@larness/ui";
 import { createContext, type ReactNode, useContext } from "react";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import type { AppRoute } from "@/navigation/appRoute";
@@ -28,6 +29,9 @@ export function ManagementShell({ route, children }: { route: AppRoute; children
     isSplit: containerWidth >= 900,
     isDesktop,
   };
+  // Automation and ops own their internal list/detail scroll areas and fill
+  // the available height; every other management page keeps scrolling here.
+  const fillsViewport = route.view === "automation" || route.view === "ops";
 
   return (
     <div
@@ -39,7 +43,10 @@ export function ManagementShell({ route, children }: { route: AppRoute; children
       <div ref={mainRef} data-testid="manage-main" className="relative min-h-0 min-w-0 flex-1">
         <div
           data-testid="manage-scroll"
-          className="h-full w-full overflow-y-auto overscroll-contain pb-[calc(48px+var(--ds-safe-bottom))] pt-[calc(var(--ds-safe-top)+6px)] min-[900px]:pb-10 min-[900px]:pt-6"
+          className={cn(
+            "h-full w-full min-h-0 pb-[calc(48px+var(--ds-safe-bottom))] pt-[calc(var(--ds-safe-top)+6px)] min-[900px]:pb-10 min-[900px]:pt-6",
+            fillsViewport ? "flex flex-col overflow-hidden" : "overflow-y-auto overscroll-contain",
+          )}
         >
           <ManagementLayoutContext.Provider value={layout}>
             {children}

@@ -2,8 +2,9 @@ import { Button, cn, DetailRow, ErrorState } from "@larness/ui";
 import { ChevronRight, type LucideIcon, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 
-export const MANAGEMENT_CONTENT_CLASS =
-  "w-full max-w-[1120px] px-4 pb-8 min-[900px]:px-8 min-[900px]:pb-10";
+/** Full-height management page root; inner panes own their scrolling. */
+export const MANAGEMENT_FILL_CLASS =
+  "flex min-h-0 w-full max-w-[1120px] min-w-0 flex-1 flex-col overflow-hidden px-4 min-[900px]:px-8";
 
 export const MANAGEMENT_FORM_PRIMARY_CLASS =
   "min-h-8 w-auto rounded-[12px] px-3.5 text-[13px] leading-[18px] max-[899px]:min-h-11 max-[899px]:rounded-[13px] max-[899px]:px-[18px] max-[899px]:text-[15px] max-[899px]:leading-[22px]";

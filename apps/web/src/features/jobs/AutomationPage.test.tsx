@@ -148,7 +148,7 @@ function mockMobileFormFocusLayout(
   boxes: Record<string, MobileFormBox>,
   barHeight = 69,
 ) {
-  const scroller = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+  const scroller = document.querySelector<HTMLElement>('[data-testid="automation-form-scroll"]');
   const actions = document.querySelector<HTMLElement>('[data-testid="automation-form-actions"]');
   if (scroller === null || actions === null) {
     throw new Error("management scroll/actions missing");
@@ -514,6 +514,29 @@ it("renders split layout at 900px and stacked detail navigation below 900px", as
   expect(screen.queryByRole("button", { name: /每日检查/ })).toBeNull();
   expect(screen.getByRole("heading", { name: "任务详情" })).toBeVisible();
   expect(screen.getByRole("button", { name: "编辑" })).toBeVisible();
+});
+
+it("uses flex panes with independent list and detail scrolling", async () => {
+  const split = renderAt("/?view=automation", 1100);
+  await screen.findByRole("heading", { name: "每日检查" });
+  const workspace = screen.getByTestId("automation-workspace");
+  expect(workspace.className).toContain("flex-1");
+  expect(workspace.className).toContain("min-h-0");
+  const listScroll = screen.getByTestId("automation-list-scroll");
+  expect(listScroll.className).toContain("overflow-y-auto");
+  const detailScroll = screen.getByTestId("automation-detail-scroll");
+  expect(detailScroll.className).toContain("overflow-y-auto");
+  expect(screen.getByTestId("automation-list-column")).toContainElement(listScroll);
+  split.unmount();
+
+  vi.mocked(listJobs).mockResolvedValueOnce({ items: [] });
+  const empty = renderAt("/?view=automation", 1100);
+  const placeholder = await screen.findByText("选择一个自动化任务");
+  const emptyState = placeholder.closest("[data-empty-state]");
+  expect(emptyState?.className).toContain("flex-1");
+  expect(emptyState?.className).not.toContain("100dvh");
+  expect(screen.getByTestId("automation-list-scroll").className).toContain("overflow-y-auto");
+  empty.unmount();
 });
 
 it("auto-displays the first job read-only on desktop first entry without history push or writes", async () => {

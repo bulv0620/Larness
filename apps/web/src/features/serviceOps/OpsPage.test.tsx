@@ -196,7 +196,7 @@ it("shows a permission failure instead of an empty list when reads are forbidden
   expect(screen.queryByText("暂无正式服务")).toBeNull();
 });
 
-it("shows the empty state with unassociated services and the safe PM2 command", async () => {
+it("shows the empty state with unassociated services and no local PM2 query command", async () => {
   vi.mocked(listFormalServices).mockResolvedValue({
     items: [],
     unassociated: [{ pm2Name: "other-app", reason: "NAMESPACE_UNMANAGED" }],
@@ -209,18 +209,38 @@ it("shows the empty state with unassociated services and the safe PM2 command", 
   expect(screen.getByText("未关联项目的 PM2 服务")).toBeVisible();
   expect(screen.getByText("other-app")).toBeVisible();
   expect(screen.getByText("命名空间不受 Larness 管理")).toBeVisible();
-  fireEvent.click(screen.getByText("本机 PM2 查询命令"));
-  expect(screen.getByText("PM2_HOME='/runtime/larness/pm2' pm2 list")).toBeVisible();
+  expect(screen.queryByText("本机 PM2 查询命令")).toBeNull();
+  expect(screen.queryByTestId("pm2-command")).toBeNull();
+  expect(screen.queryByText(/PM2_HOME=/)).toBeNull();
 });
 
-it("keeps the PM2 command inside the list column and hides it on the logs page", async () => {
+it("uses flex panes with independent list and detail scrolling and no PM2 command", async () => {
   const split = renderOps(`/?view=ops&app=${targetId}`, 1440);
   await screen.findByRole("heading", { name: "api" });
+  const workspace = screen.getByTestId("ops-workspace");
+  expect(workspace.className).toContain("flex-1");
+  expect(workspace.className).toContain("min-h-0");
   const column = screen.getByTestId("ops-list-column");
-  expect(column).toContainElement(screen.getByTestId("pm2-command"));
-  expect(column.parentElement).toHaveClass("grid-cols-[minmax(300px,350px)_minmax(0,1fr)]");
-  expect(screen.getByTestId("ops-detail")).not.toBe(column);
+  const listScroll = screen.getByTestId("ops-list-scroll");
+  expect(column).toContainElement(listScroll);
+  expect(listScroll.className).toContain("overflow-y-auto");
+  const detailScroll = screen.getByTestId("ops-detail-scroll");
+  expect(detailScroll.className).toContain("overflow-y-auto");
+  expect(screen.queryByTestId("pm2-command")).toBeNull();
   split.unmount();
+
+  vi.mocked(listFormalServices).mockResolvedValueOnce({
+    items: [],
+    unassociated: [],
+    pm2Home: "/runtime/larness/pm2",
+  });
+  const empty = renderOps("/?view=ops", 1440);
+  const placeholder = await screen.findByText("选择一个正式应用");
+  const emptyState = placeholder.closest("[data-empty-state]");
+  expect(emptyState?.className).toContain("flex-1");
+  expect(emptyState?.className).not.toContain("100dvh");
+  expect(screen.getByTestId("ops-list-scroll").className).toContain("overflow-y-auto");
+  empty.unmount();
 
   renderOps(`/?view=ops&app=${targetId}&mode=logs`, 1440);
   expect(await screen.findByRole("heading", { name: "日志" })).toBeVisible();

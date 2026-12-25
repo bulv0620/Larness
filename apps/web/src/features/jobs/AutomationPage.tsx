@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Workflow } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LeaveGuardDialog } from "@/features/management/LeaveGuardDialog";
-import { MANAGEMENT_CONTENT_CLASS } from "@/features/management/ManagementPrimitives";
+import { MANAGEMENT_FILL_CLASS } from "@/features/management/ManagementPrimitives";
 import { useManagementLayout } from "@/features/management/ManagementShell";
 import { operationError } from "@/lib/api";
 import { listProjects } from "@/lib/workspaceApi";
@@ -125,18 +125,21 @@ export function AutomationPage() {
   }, []);
 
   useEffect(() => {
-    const container = document.querySelector<HTMLElement>('[data-testid="manage-scroll"]');
+    const container = document.querySelector<HTMLElement>('[data-testid="automation-list-scroll"]');
     const previous = previousModeRef.current;
-    if (previous === "list" && pageMode !== "list") {
-      savedListScrollRef.current = container?.scrollTop ?? 0;
+    if (previous === "list" && pageMode !== "list" && container !== null) {
+      savedListScrollRef.current = container.scrollTop;
     }
-    if (previous !== "list" && pageMode === "list" && container) {
+    if (previous !== "list" && pageMode === "list") {
       const top = savedListScrollRef.current;
       const focusId = lastTaskRef.current;
       const frame = window.requestAnimationFrame(() => {
-        container.scrollTop = top;
+        const current = document.querySelector<HTMLElement>(
+          '[data-testid="automation-list-scroll"]',
+        );
+        if (current !== null) current.scrollTop = top;
         if (focusId !== null) {
-          const row = Array.from(container.querySelectorAll<HTMLElement>("[data-job-row]")).find(
+          const row = Array.from(document.querySelectorAll<HTMLElement>("[data-job-row]")).find(
             (element) => element.getAttribute("data-job-row") === focusId,
           );
           row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
@@ -235,13 +238,16 @@ export function AutomationPage() {
       isSplit={isSplit}
       parentLabel={parentLabel}
       onBack={openListBack}
+      onListScroll={(scrollTop) => {
+        savedListScrollRef.current = scrollTop;
+      }}
     />
   );
 
   return (
     <>
       {pageMode === "create" || pageMode === "edit" ? (
-        <div data-testid="automation-page" className={MANAGEMENT_CONTENT_CLASS}>
+        <div data-testid="automation-page" className={cn(MANAGEMENT_FILL_CLASS)}>
           <AutomationForm
             key={`${pageMode}:${taskId ?? ""}`}
             mode={pageMode}
@@ -253,12 +259,17 @@ export function AutomationPage() {
         <div
           data-testid="automation-workspace"
           data-layout={isSplit ? "split" : "stacked"}
-          className={cn(MANAGEMENT_CONTENT_CLASS)}
+          className={cn(MANAGEMENT_FILL_CLASS)}
         >
           {isSplit ? (
-            <div className="grid grid-cols-[minmax(300px,350px)_minmax(0,1fr)] items-start gap-8">
-              <div className="min-w-0">{list}</div>
-              <div className="min-w-0">
+            <div className="flex min-h-0 min-w-0 flex-1 gap-8 overflow-hidden">
+              <div
+                data-testid="automation-list-column"
+                className="flex min-h-0 min-w-0 max-w-[350px] min-w-[300px] flex-[0_1_350px] flex-col overflow-hidden"
+              >
+                {list}
+              </div>
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 {displayedTaskId !== null ? (
                   <AutomationDetail
                     key={displayedTaskId}
@@ -278,7 +289,7 @@ export function AutomationPage() {
                   <EmptyState
                     icon={<Workflow />}
                     title="选择一个自动化任务"
-                    className="min-h-[calc(100dvh-64px)]"
+                    className="min-h-0 flex-1"
                   />
                 )}
               </div>

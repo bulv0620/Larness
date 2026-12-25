@@ -54,7 +54,10 @@ export function OpsLogs({
   };
 
   return (
-    <div data-testid="ops-logs-page" className="mx-auto w-full max-w-[760px] min-w-0">
+    <div
+      data-testid="ops-logs-page"
+      className="mx-auto flex min-h-0 w-full max-w-[760px] min-w-0 flex-1 flex-col"
+    >
       <CompactNavigation
         title="日志"
         back={{ label: "详情", onClick: onBack }}
@@ -89,7 +92,13 @@ export function OpsLogs({
         </div>
       ) : null}
 
-      <ManagementLogSurface id="ops-log-full" label="应用日志" full tabIndex={0} className="mt-2">
+      <ManagementLogSurface
+        id="ops-log-full"
+        label="应用日志"
+        full
+        tabIndex={0}
+        className="mt-2 min-h-0 flex-1 max-h-none"
+      >
         {logs.isPending ? (
           <span>正在读取日志…</span>
         ) : hasError ? (

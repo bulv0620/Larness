@@ -182,7 +182,3 @@ export function unassociatedReasonLabel(reason: string): string {
 export function opsProjectLabel(service: ServiceOpsServiceDto): string {
   return service.projectName ?? service.projectId;
 }
-
-export function pm2QueryCommand(pm2Home: string): string {
-  return `PM2_HOME='${pm2Home.replaceAll("'", "'\\''")}' pm2 list`;
-}
