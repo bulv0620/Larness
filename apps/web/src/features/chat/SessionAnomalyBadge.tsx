@@ -74,6 +74,20 @@ export function SessionAnomalyBadge() {
   const wasReconnecting = useRef(connection !== "connected");
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  // A fresh session load always handshakes through connecting/awaiting_subscribe;
+  // that transient progress is normal and must not flash the anomaly badge.
+  // Once a real fault has been surfaced, retrying keeps the entry visible until
+  // the connection is actually confirmed connected again.
+  const [realtimeAlert, setRealtimeAlert] = useState(false);
+  const realtimeFault =
+    connection === "reconnecting" ||
+    connection === "sync_failed" ||
+    (realtimeAlert && connection !== "connected");
+
+  useEffect(() => {
+    if (connection === "connected") setRealtimeAlert(false);
+    else if (connection === "reconnecting" || connection === "sync_failed") setRealtimeAlert(true);
+  }, [connection]);
 
   const reconnectText =
     connection === "connecting" || connection === "awaiting_subscribe"
@@ -83,7 +97,7 @@ export function SessionAnomalyBadge() {
         : "连接已断开，正在同步最新进度…";
 
   const anomalies: SessionAnomaly[] = [];
-  if (connection !== "connected") {
+  if (realtimeFault) {
     anomalies.push({
       id: "realtime",
       title: "实时通道",
@@ -257,6 +271,7 @@ export function SessionAnomalyBadge() {
     setPosition(null);
     pendingInitialFocusRef.current = false;
     restoreFocusAfterReconnect.current = false;
+    setRealtimeAlert(false);
   }, [sessionId]);
 
   // A reconnect recovered by any client clears its badge; only restore focus

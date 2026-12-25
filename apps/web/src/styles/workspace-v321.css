@@ -844,6 +844,9 @@
   align-items: center;
   gap: 4px;
   min-width: 0;
+  /* Keep the title line exactly one line tall so the anomaly trigger's larger
+     hit target never pushes the status line or content below it down. */
+  height: 20px;
 }
 
 .ws321-conv-title-row h1,
