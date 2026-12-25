@@ -22,6 +22,7 @@
 
 | 日期 | 任务 | 结果 | 记录 |
 |---|---|---|---|
+| 2026-12-25 | 163 WL-1 开发模式启动加载超时修复 | 缓存 `permittedPath` roots realpath（单次 86.3→0.87ms）并把启动超时改为 60s；真实开发页 961 请求 7.3s 渲染；`pnpm build`、dev-web 与启动壳测试通过；`pnpm check` 受 Web 既有 `MemoryPage` 失败与 Windows 环境性 server 失败影响未全绿 | [验收](specs/163-dev-web-load/acceptance.md) |
 | 2026-12-25 | 162 TY-1 Web 排版与列表密度 | 调整共享空态、桌面文件树和管理菜单，保留手机触控尺寸。 | [验收](specs/162-web-typography/acceptance.md) |
 | 2026-12-25 | 161 WP-10 | 用户确认阶段 8 全部完成。 | [验收](specs/161-web-ui-polish/acceptance.md) |
 | 2026-12-25 | 161 WP-9 移动工作区底部间距与遮挡回归 | 完成并独立提交；手机五页 resource-panel 底部 padding 由 58+8+safe+28 改为 58+8+safe（94→66），内容可用底 750→778 与 tabbar top 对齐，删除 28px 额外空带；文件树滚动视口 698→726、滚底 README 可点（≥44）、Git 单行提交栏贴 tabbar 顶（gap 8 来自列表内边距）、终端外壳底=tabbar top、预览/服务同享预留；模拟 safe-area 24 时 padding=90、tabbar top 754；键盘缩小视口 390×520 时提交输入仍可见；新增 e2e/mobile-workspace-spacing 1 项，VA-7 旧 28px 断言改为 footer 底=tabbar top（±1）；`pnpm check`（Web 1110 / Agent 80+1 / Server 1384+15）、build、Mock 49/49、Auth 92/92、前后 5 页截图与测量 | [161](specs/161-web-ui-polish/acceptance.md#wp-9-移动工作区底部间距与遮挡回归2026-12-25) |
@@ -31,7 +32,6 @@
 | 2026-12-24 | 161 WP-5 会话标题异常入口与故障恢复 | 完成并独立提交；持续异常统一收进会话标题旁红色圆形感叹号（桌面 28 / 手机 44），点击打开桌面锚定面板或手机底部弹层，按来源列出实时通道、会话内容、工作区（加载/刷新）、本机服务的最新状态、影响与各自重试；同源去重、独立故障不按文案合并；Esc 焦点回入口、切会话关闭不串、恢复后清除；移除 reconnect-banner、session-load-error 卡与有标题时的 workspace 横幅/侧栏错误，HomeRoute 后台登录态提示并入同一入口，无标题页面保留独立恢复入口；新增 4 项异常单测，`pnpm check`（Web 1107 / Agent 80+1 / Server 1384+15）、`pnpm build`、Mock 40/40、Auth phase3 29/29 + 定向 16/16、视觉 15/15 断言 + 6 截图 | [161](specs/161-web-ui-polish/acceptance.md#wp-5-会话标题异常入口与故障恢复2026-12-24) |
 | 2026-12-24 | 161 WP-4 新聊天项目、加号菜单与会话输入区 | 完成并独立提交；新聊天项目统一放到输入框上方（桌面 32 / 手机 44），工具行只留加号+模型，加号打开消息选项面板（上传文件、联网搜索开关、审批策略二级列表；桌面锚定 popover + 手机底部弹层，选中态、返回与焦点恢复，完全自主风险确认保留），移除输入框统计显示与 dock 分割带/多余留白但保留统计记录与查询；浏览器 12/12 视觉断言 + 10 张截图；`pnpm check`（Web 1103 / Agent 80+1 / Server 1384+15）、`pnpm build`、Mock E2E 40/40、定向 Auth 44/44 | [161](specs/161-web-ui-polish/acceptance.md#wp-4-新聊天项目加号菜单与会话输入区2026-12-24) |
 | 2026-12-24 | 161 WP-3 统一空态并核对按钮权限 | 完成并独立提交；`EmptyState` 去副文并统一居中图标/短句/可选单按钮，覆盖自动化、运维、模型、搜索、记忆、文件/预览/服务/终端、Git/Diff、传输、侧栏与选择器；区分空数据/加载失败/403 权限/停用状态，Git 失败改为带重试错误态，核对创建与操作按钮权限；生产构建真实浏览器双端浅深 35 场景/43 空态实例居中偏差 0px、无副文、最多 1 按钮、无溢出；`pnpm check`（Web 1101 / Agent 80+1 / Server 1384+15）、`pnpm build`、定向 Auth 18/18+3/3+6/6 | [161](specs/161-web-ui-polish/acceptance.md#wp-3-统一空态与权限区分2026-12-24) |
-| 2026-12-24 | 161 WP-2 启动动画与浏览器图标 | 完成并独立提交；启动占位改为 V3.2.1 折叠页品牌容器与轻微明暗呼吸（无强制等待、减少动效静态、失败重载、15s 超时），favicon 统一为新品牌图标并以 `?v=2` 跳过旧缓存、静态响应 `no-cache`；生产构建浏览器检查双端浅深与减少动效、启动居中 0px、加载后隐藏；`pnpm check`（Web 1099 / Agent 80+1 / Server 1384+15）、`pnpm build`、startup Auth/Prod E2E 各 4/4 | [161](specs/161-web-ui-polish/acceptance.md#wp-2-启动动画与浏览器图标2026-12-24) |
 
 > 更早的收口记录见 [2026-12](docs/log/2026-12.md) 与 [2026-11](docs/log/2026-11.md) 历史状态日志。
 

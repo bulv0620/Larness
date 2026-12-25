@@ -7,6 +7,7 @@ const read = (...parts: string[]) => readFileSync(path.resolve(process.cwd(), ..
 const indexHtml = read("index.html");
 const favicon = read("public", "favicon.svg");
 const logo = read("src", "components", "common", "LarnessLogo.tsx");
+const startupScript = read("src", "startup.ts");
 
 const BRAND_PAGE_PATH =
   "M7.5 4.5h11L26.5 11.5V24a3.5 3.5 0 0 1-3.5 3.5H7.5A3.5 3.5 0 0 1 4 24V8a3.5 3.5 0 0 1 3.5-3.5Z";
@@ -38,5 +39,9 @@ describe("startup shell and browser icon", () => {
     );
     expect(indexHtml).toContain('id="startup-error" hidden');
     expect(indexHtml).toContain('id="startup-status"');
+  });
+
+  it("waits 60 seconds for the main module before showing the startup error", () => {
+    expect(startupScript).toContain("const LOAD_TIMEOUT_MS = 60_000;");
   });
 });

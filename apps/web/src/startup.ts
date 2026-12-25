@@ -1,4 +1,4 @@
-const LOAD_TIMEOUT_MS = 15_000;
+const LOAD_TIMEOUT_MS = 60_000;
 
 try {
   const stored = localStorage.getItem("larness.theme");

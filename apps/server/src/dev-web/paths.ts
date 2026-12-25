@@ -8,6 +8,23 @@ const Manifest = z.object({
   peerDependencies: z.record(z.string(), z.string()).optional(),
 });
 const contains = (root: string, file: string) => file === root || file.startsWith(root + path.sep);
+const resolvedRoots = new WeakMap<
+  readonly string[],
+  { readonly snapshot: readonly string[]; readonly real: readonly string[] }
+>();
+function realRoots(roots: readonly string[]): readonly string[] {
+  const cached = resolvedRoots.get(roots);
+  if (
+    cached &&
+    cached.snapshot.length === roots.length &&
+    cached.snapshot.every((root, index) => root === roots[index])
+  )
+    return cached.real;
+  const snapshot = [...roots];
+  const real = snapshot.map((root) => realpathSync(root));
+  resolvedRoots.set(roots, { snapshot, real });
+  return real;
+}
 export function webRoots(webRoot: string): string[] {
   const roots = new Set<string>();
   const visit = (directory: string) => {
@@ -82,8 +99,10 @@ export function permittedPath(rawUrl: string, webRoot: string, roots: string[]):
     const file = decoded.startsWith("/@fs/")
       ? path.normalize(decoded.slice(process.platform === "win32" ? 5 : 4))
       : path.join(webRoot, decoded);
-    if (existsSync(file))
-      return roots.some((root) => contains(realpathSync(root), realpathSync(file)));
+    if (existsSync(file)) {
+      const target = realpathSync(file);
+      return realRoots(roots).some((root) => contains(root, target));
+    }
     // A missing path below a symlink must still be checked through its nearest ancestor.
     let ancestor = file;
     while (!existsSync(ancestor)) {
@@ -91,7 +110,8 @@ export function permittedPath(rawUrl: string, webRoot: string, roots: string[]):
       if (parent === ancestor) return false;
       ancestor = parent;
     }
-    return roots.some((root) => contains(realpathSync(root), realpathSync(ancestor)));
+    const target = realpathSync(ancestor);
+    return realRoots(roots).some((root) => contains(root, target));
   } catch {
     return false;
   }
