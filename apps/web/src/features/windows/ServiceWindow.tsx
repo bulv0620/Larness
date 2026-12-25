@@ -68,7 +68,11 @@ function MockServiceWindow({ tab, layout }: { tab: WindowTab; layout: ServiceWin
           </span>
         </div>
         {services.length === 0 ? (
-          <EmptyState icon={<Server />} title="当前项目暂无后台服务" className="h-full py-6" />
+          <EmptyState
+            icon={<Server />}
+            title="当前项目暂无后台服务"
+            className="min-h-0 flex-1 py-6"
+          />
         ) : (
           <ul className="res321-service-list">
             {services.map((service) => (
@@ -103,7 +107,13 @@ export function ServiceWindow({
   if (USE_MOCKS) return <MockServiceWindow tab={tab} layout={layout} />;
   const projectId = tab.projectId;
   if (!projectId) {
-    return <EmptyState icon={<Server />} title="选择一个项目后查看服务" className="h-full py-6" />;
+    return (
+      <EmptyState
+        icon={<Server />}
+        title="选择一个项目后查看服务"
+        className="min-h-0 flex-1 py-6"
+      />
+    );
   }
   return (
     <ProcessServiceWindow
@@ -248,7 +258,11 @@ function ProcessServiceWindow({
           message={query.isError ? "服务读取失败，请刷新重试。" : null}
         />
         {processes.length === 0 && !query.isError ? (
-          <EmptyState icon={<Server />} title="当前项目暂无后台服务" className="h-full py-6" />
+          <EmptyState
+            icon={<Server />}
+            title="当前项目暂无后台服务"
+            className="min-h-0 flex-1 py-6"
+          />
         ) : (
           <ul className="res321-service-list">
             {processes.map((process) => (

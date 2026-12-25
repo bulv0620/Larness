@@ -229,7 +229,11 @@ it("shows an empty state without any manual registration entry", async () => {
   vi.mocked(listProcesses).mockResolvedValue([]);
   renderWindow();
   expect(await screen.findByText("当前项目暂无后台服务")).toBeTruthy();
-  expect(screen.getByText("当前项目暂无后台服务").closest("[data-empty-state]")).not.toBeNull();
+  const empty = screen.getByText("当前项目暂无后台服务").closest("[data-empty-state]");
+  expect(empty).not.toBeNull();
+  expect(empty?.className).toContain("flex-1");
+  expect(empty?.className).toContain("min-h-0");
+  expect(empty?.className).not.toContain("h-full");
   expect(screen.queryByRole("button", { name: /登记服务/ })).toBeNull();
 });
 
