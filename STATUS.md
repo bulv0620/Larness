@@ -53,6 +53,7 @@
 
 ## 交付基线
 
+- `0.10.3`（2026-12-25）发布准备完成：Web 字号规范收口（167）——补齐卡片/会话/控制/聊天角色 token 与移动覆盖，待回答与审批卡片标题、选项、输入与辅助信息统一共享层级，工作区/资源区越级字号绑定 token；整仓检查、构建、原生冒烟、包内容及临时安装启动通过；待 npm 正式发布确认。
 - 当前 npm `latest` 为 `0.10.2`（registry 2026-12-25T14:31:32Z，tag `v0.10.2` → `fe28c21f`，`gitHead=fe28c21f30d194a01505d9f36daf874ba81c3093`）。含自动化 / 运维页面 flex 自适应内滚、右侧服务空占位滚动条修复与移除运维本机 PM2 查询命令；整仓检查、构建、原生冒烟、包内容、registry 安装与启动/停止均通过；包校验值与 registry 一致。[发布记录](docs/process/release.md#11-发布记录)。
 - 上一版本 `0.10.1`（registry 2026-12-25T13:22:34Z，tag `v0.10.1` → `7e7fc16f`，`gitHead=7e7fc16fab3ed92b813c6118560ee396ef12ab8b`）。含 166 已认证远程项目目录浏览；整仓检查、构建、原生冒烟、包内容、registry 安装与启动/停止均通过；包校验值与 registry 一致。
 - 上一版本 `0.10.0`（registry 2026-12-25T12:59:30Z，tag `v0.10.0` → `a5a2636`，`gitHead=a5a26365781383d7c5991df5a8ca760939540a67`；889 文件 / 23.2 MB，`dist.shasum=18d6b255…`，stage id `5292476d…`）。含全站 Web 工作区重设计与 153–165 收口（对话消息流、资源工作区、设置/自动化/运维页面、移动端资源页、视觉与排版对齐、Git/文件面板以及 Git 切换分段收起 Diff 修复）；发布前 `pnpm check` / `pnpm build` / `platform-smoke` / `verify-npm-pack --install` 通过；发布后从 registry 临时安装验证 `--version` 与空数据目录启动（`/api/health` 200、schema 41、`stop` 退出码 0）；仓库 `npm pack` 的 shasum / integrity / 文件数 / 解包大小与 registry 完全一致。
