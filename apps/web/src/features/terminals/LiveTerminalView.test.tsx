@@ -251,24 +251,12 @@ it("shows read-only ownership for another device lease without auto-acquiring in
   expect(terminalAction).not.toHaveBeenCalled();
 });
 
-it("maps agent, idle and ended ownership states", () => {
+it("maps idle, ended and disconnected ownership states", () => {
   expect(
     terminalOwnerStatus({
       status: "RUNNING",
       ended: false,
       ours: false,
-      aiControlled: true,
-      otherHumanControlled: false,
-      queryError: false,
-      disconnected: false,
-    }),
-  ).toEqual({ state: "agent", label: "仅查看 · 输入控制权：AI", readonly: true });
-  expect(
-    terminalOwnerStatus({
-      status: "RUNNING",
-      ended: false,
-      ours: false,
-      aiControlled: false,
       otherHumanControlled: false,
       queryError: false,
       disconnected: false,
@@ -279,7 +267,6 @@ it("maps agent, idle and ended ownership states", () => {
       status: "EXITED",
       ended: true,
       ours: false,
-      aiControlled: false,
       otherHumanControlled: false,
       queryError: false,
       disconnected: false,
@@ -290,7 +277,6 @@ it("maps agent, idle and ended ownership states", () => {
       status: "RUNNING",
       ended: false,
       ours: false,
-      aiControlled: false,
       otherHumanControlled: false,
       queryError: false,
       disconnected: true,

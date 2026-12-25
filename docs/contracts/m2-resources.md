@@ -390,7 +390,7 @@ Terminal DTO 新增 `writeBlocked: boolean`，从资源创建记录的 canonical
 ### 人工接管与 UI
 
 - 新增 `POST /api/terminals/:id/takeover`，body `{ connectionId }`；必须来自该终端订阅的活 WS 连接。当前无租约 / 已过期 / agent 持有时原子授予 human，generation 递增、inputSequence 归零；另一 human 持有则拒绝，不提供 human-human 强抢。接管写审计 `terminal.takeover` 并广播 `terminal.lease`。
-- 前端在 agent 持有时显示“AI 控制中”和“接管控制”；成功后本连接获得新 generation 并显示“你正在控制”。旧 Agent 后续 input / interrupt / acquire 使用旧 generation 或 human 持有均失败，不自动抢回；人工释放后 Agent 可显式重新 acquire。人工断线 / 过期仍只释放输入权，PTY 保持。
+- 旧 Agent 后续 input / interrupt / acquire 使用旧 generation 或 human 持有均失败，不自动抢回；人工释放后 Agent 可显式重新 acquire。人工断线 / 过期仍只释放输入权，PTY 保持。
 - 读取输出不改变租约；终止按钮独立于控制权，继续走既有显式 terminate 权限。UI 不持久化输入正文、租约或控制状态。
 
 ### 验证边界

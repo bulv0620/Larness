@@ -41,13 +41,7 @@ const labels = {
   INTERRUPTED: "已中断",
 };
 
-export type TerminalOwnerState =
-  | "ours"
-  | "agent"
-  | "other-human"
-  | "idle"
-  | "ended"
-  | "disconnected";
+export type TerminalOwnerState = "ours" | "other-human" | "idle" | "ended" | "disconnected";
 
 export interface TerminalOwnerStatus {
   state: TerminalOwnerState;
@@ -59,7 +53,6 @@ export function terminalOwnerStatus(input: {
   status: string | null | undefined;
   ended: boolean;
   ours: boolean;
-  aiControlled: boolean;
   otherHumanControlled: boolean;
   queryError: boolean;
   disconnected: boolean;
@@ -85,8 +78,6 @@ export function terminalOwnerStatus(input: {
   }
   if (input.disconnected) return { state: "disconnected", label: "连接已断开", readonly: true };
   if (input.ours) return { state: "ours", label: "输入控制权：此设备", readonly: false };
-  if (input.aiControlled)
-    return { state: "agent", label: "仅查看 · 输入控制权：AI", readonly: true };
   if (input.otherHumanControlled)
     return { state: "other-human", label: "仅查看 · 输入控制权：其他设备", readonly: true };
   return { state: "idle", label: "输入控制权：未获取", readonly: false };
@@ -184,7 +175,6 @@ export function LiveTerminalView({
   const screenRef = useRef<ReturnType<typeof createTerminalScreen> | null>(null);
   const control = useRef<{
     acquire: () => Promise<void>;
-    takeover: () => Promise<void>;
     release: () => Promise<void>;
     sendInput: (data: string) => void;
   } | null>(null);
@@ -212,11 +202,6 @@ export function LiveTerminalView({
     !query.isError;
 
   const ours = held && inputReady;
-  const aiControlled =
-    lease?.ownerType === "agent" &&
-    lease.expiresAt > now &&
-    query.data?.status === "RUNNING" &&
-    !query.isError;
   const otherHumanControlled =
     !!connection &&
     lease?.ownerType === "human" &&
@@ -228,7 +213,6 @@ export function LiveTerminalView({
     status: query.data?.status,
     ended: terminalEnded,
     ours,
-    aiControlled,
     otherHumanControlled,
     queryError: query.isError,
     disconnected: error.startsWith("连接已断开"),
@@ -516,13 +500,6 @@ export function LiveTerminalView({
         if (disposed || cid !== expected || row.lease?.ownerConnectionId !== expected) return;
         applyLease(row);
       },
-      takeover: async () => {
-        if (!cid) throw new Error("Disconnected");
-        const expected = cid;
-        const row = await terminalAction(id, "takeover", { connectionId: expected });
-        if (disposed || cid !== expected || row.lease?.ownerConnectionId !== expected) return;
-        applyLease(row);
-      },
       release: async () => {
         const current = snapshot.current?.lease;
         const old = current?.ownerConnectionId === cid ? current?.generation : generation;
@@ -629,7 +606,7 @@ export function LiveTerminalView({
     <div
       data-testid="live-terminal"
       data-terminal-id={id}
-      data-input-state={ours ? "active" : aiControlled ? "agent" : "inactive"}
+      data-input-state={ours ? "active" : "inactive"}
       className="res321-terminal-view"
     >
       {menuHost
@@ -656,7 +633,7 @@ export function LiveTerminalView({
                 }}
               >
                 <DropdownMenuItem
-                  aria-label={held ? "释放输入权" : aiControlled ? "接管控制" : "获取输入权"}
+                  aria-label={held ? "释放输入权" : "获取输入权"}
                   disabled={
                     busy ||
                     replaying ||
@@ -664,17 +641,16 @@ export function LiveTerminalView({
                     !query.data ||
                     query.isError ||
                     query.data.status !== "RUNNING" ||
-                    (!held && !aiControlled && !!lease && lease.expiresAt > now)
+                    (!held && !!lease && lease.expiresAt > now)
                   }
                   onSelect={() =>
                     void act(async () => {
                       if (held) await control.current?.release();
-                      else if (aiControlled) await control.current?.takeover();
                       else await control.current?.acquire();
                     })
                   }
                 >
-                  {held ? "交给 AI" : aiControlled ? "接管控制" : "输入终端"}
+                  {held ? "释放输入权" : "获取输入权"}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>,
@@ -722,7 +698,6 @@ export function LiveTerminalView({
             onPointerDown={() => {
               if (
                 !held &&
-                !aiControlled &&
                 connection &&
                 !busy &&
                 (!lease || lease.expiresAt <= Date.now()) &&
