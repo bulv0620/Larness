@@ -211,6 +211,34 @@ describe("ResourceGitPanel", () => {
     expect(useResourceLayoutStore.getState().gitListWidth).toBe(initial);
   });
 
+  it("closes the displayed diff when switching to the other Git segment", () => {
+    openDiff("a.txt");
+    useResourceWorkspaceStore.setState({ gitView: "diff" });
+    renderPanel("split");
+    const panel = screen.getByTestId("resource-panel-git");
+    expect(screen.getByTestId("fake-diff-view")).toBeVisible();
+    expect(panelElement()).toHaveAttribute("data-diff-open", "true");
+
+    fireEvent.click(within(panel).getByRole("tab", { name: "历史" }));
+    expect(screen.getByTestId("fake-git-history")).toBeVisible();
+    expect(screen.queryByTestId("fake-diff-view")).toBeNull();
+    expect(panelElement()).toHaveAttribute("data-diff-open", "false");
+
+    fireEvent.click(within(panel).getByRole("tab", { name: "更改" }));
+    expect(screen.getByTestId("fake-git-all")).toBeVisible();
+    expect(screen.queryByTestId("fake-diff-view")).toBeNull();
+  });
+
+  it("keeps the diff when the active Git segment is clicked again", () => {
+    openDiff("a.txt");
+    useResourceWorkspaceStore.setState({ gitView: "diff" });
+    renderPanel("split");
+    const panel = screen.getByTestId("resource-panel-git");
+    fireEvent.click(within(panel).getByRole("tab", { name: "更改" }));
+    expect(screen.getByTestId("fake-diff-view")).toBeVisible();
+    expect(panelElement()).toHaveAttribute("data-diff-open", "true");
+  });
+
   it("opens one Git diff at a time by replacing the previous diff target", () => {
     openDiff("a.txt");
     useResourceWorkspaceStore.setState({ gitView: "diff" });

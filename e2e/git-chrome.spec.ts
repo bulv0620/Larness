@@ -96,6 +96,26 @@ test.describe("WP-8 Git changes workspace", () => {
     await expect(aside.locator(".res321-git-diff-pane")).toHaveCount(1);
   });
 
+  test("closes the displayed diff when switching between Changes and History", async ({ page }) => {
+    const aside = await openGit(page);
+    await aside.locator('button[aria-label^="查看差异"]').first().click();
+    const diffPane = aside.locator(".res321-git-diff-pane");
+    await expect(diffPane.locator(".res321-diff-view")).toBeVisible();
+
+    await aside.getByRole("tab", { name: "历史" }).click();
+    await expect(diffPane).toHaveCount(0);
+    await expect(aside.locator(".res321-git-list-pane")).not.toHaveAttribute("style", /width/);
+
+    await aside.getByRole("tab", { name: "更改" }).click();
+    await expect(diffPane).toHaveCount(0);
+    await aside.locator('button[aria-label^="查看差异"]').first().click();
+    await expect(diffPane.locator(".res321-diff-view")).toBeVisible();
+
+    // Clicking the already-active segment keeps the open diff.
+    await aside.getByRole("tab", { name: "更改" }).click();
+    await expect(diffPane.locator(".res321-diff-view")).toBeVisible();
+  });
+
   test("aligns the Git list width and scrollbar edge with the file tree", async ({ page }) => {
     const aside = await openGit(page);
     await aside.locator('button[aria-label^="查看差异"]').first().click();

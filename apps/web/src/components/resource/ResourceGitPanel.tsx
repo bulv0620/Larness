@@ -73,8 +73,9 @@ export function ResourceGitPanel({
       : null;
   const segmentLabel = segment === "changes" ? "更改" : "历史";
   const selectSegment = (next: GitSegment) => {
+    if (next === segment) return;
     setSegment(next);
-    if (mobile && diffOpen) setGitView("list");
+    if (gitView === "diff") setGitView("list");
   };
   const segments: Array<{ id: GitSegment; label: string }> = [
     { id: "changes", label: "更改" },
