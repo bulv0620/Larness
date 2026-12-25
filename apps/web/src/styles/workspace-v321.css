@@ -1931,7 +1931,7 @@
   width: 100%;
   max-width: 788px;
   margin: 0 auto;
-  padding: 26px 20px 35px;
+  padding: 26px 32px 35px;
 }
 
 .ws321-context-notice {
@@ -1942,8 +1942,7 @@
 }
 
 section[data-turn-anchor] + section[data-turn-anchor] {
-  margin-top: 36px;
-  padding-top: 30px;
+  margin-top: 24px;
 }
 
 .ws321-thread > section[data-turn-anchor] ~ .ws321-pending-zone {
@@ -2711,13 +2710,13 @@ section[data-turn-anchor] + section[data-turn-anchor] {
 
 @media (max-width: 600px) {
   .ws321-thread {
-    padding: 16px 16px 24px;
+    padding: 16px 24px 24px;
   }
 }
 
 @container (max-width: 600px) {
   .ws321-thread {
-    padding: 16px 16px 24px;
+    padding: 16px 24px 24px;
   }
 
   .ws321-msg-user {

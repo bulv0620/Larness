@@ -84,8 +84,8 @@ test("renders the waiting plan stream with the new hierarchy and responsive widt
     const threadBox = await page.locator(".ws321-thread").boundingBox();
     expect(bandBox && threadBox).toBeTruthy();
     if (bandBox && threadBox) {
-      const contentLeft = threadBox.x + 16;
-      const contentRight = threadBox.x + threadBox.width - 16;
+      const contentLeft = threadBox.x + 24;
+      const contentRight = threadBox.x + threadBox.width - 24;
       expect(bandBox.width).toBeLessThanOrEqual((contentRight - contentLeft) * 0.85);
       expect(Math.abs(bandBox.x + bandBox.width - contentRight)).toBeLessThanOrEqual(2);
     }
@@ -191,7 +191,7 @@ test("renders markdown hierarchy, copies via Toast, folds long prompts and stays
     };
   });
   expect(Math.round(wideWidths.threadWidth)).toBe(788);
-  expect(Math.round(wideWidths.bodyWidth)).toBe(748);
+  expect(Math.round(wideWidths.bodyWidth)).toBe(724);
   expect(wideWidths.h1).toBe(20);
   expect(wideWidths.h2).toBe(17);
   expect(wideWidths.h3).toBe(16);
