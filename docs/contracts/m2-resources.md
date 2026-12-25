@@ -451,9 +451,9 @@ pull / push 创建 L2 资源动作后显示面板内审批：params / 风险 / �
 
 ## 22. M2-6 统一资源身份与布局恢复（2026-11-03）
 
-资源 Tab 增加可选 `viewKey` / `createdAt`：文件 `file:<realpath>`、终端 `terminal:<terminalId>`、Git Diff `diff:<projectId>:worktree:<path>`（修订：`diff:<projectId>:<commit>:<path>`）；同一 viewKey 跨来源复用并更新展示项目 / 来源，文件 / Git Diff 在同项目内更新已打开 Tab 的 scope / staged 元数据，不复制视图。Git Diff 不以 staged / worktree 拆成两个身份，但不同 commit 各自成 Tab；不同项目同路径仍各自成 Tab。分组成员保持按首次出现顺序，新 Tab 插对应项目组末尾。
+资源 Tab 增加可选 `viewKey` / `createdAt`：文件 `file:<realpath>`、终端 `terminal:<terminalId>`、Git Diff `diff:<projectId>:worktree:<path>`（修订：`diff:<projectId>:<commit>:<path>`）；同一 viewKey 跨来源复用并更新展示项目 / 来源，文件 / Git Diff 在同项目内更新已打开 Tab 的 scope / staged 元数据，不复制视图。Git Diff 不以 staged / worktree 拆成两个身份；2026-12-25 起同一作用域的 Git Diff 一次只保留一个目标，打开不同文件或修订会替换当前 Diff，不再并列多 Tab；不同项目同路径仍各自成 Tab。分组成员保持按首次出现顺序，新 Tab 插对应项目组末尾。
 
-本地布局键仍为 `larness.windows.v2`，版本升到 5（113 起）；迁移补 `viewKey` / `createdAt`、修正失效 activeTab、移除空窗口。113 的 v4 → v5 迁移把旧 `{ path, staged }` 补成 `{ kind: "worktree" }`，按 `git` 元数据重建 viewKey（不解析旧字符串），未知 `git.kind` 只丢弃该 Tab。真实模式迁移丢弃 `prj_larness`、Demo 终端 / 服务 / Browser、无 file 元数据的文件 Tab 与无 git 元数据的 Diff Tab；服务 / Browser 真实资源在 M3 前不显示假状态。Demo 模式保留旧 Tab。顶部真实模式只枚举文件 / 终端，已有窗口恢复 filter / activeTab / 最小化状态；不因恢复创建或终止资源。
+本地布局键仍为 `larness.windows.v2`，版本升到 5（113 起），2026-12-25 升到 6；v6 将旧版同一窗口内多个 Git Diff Tab 收敛为活动目标。迁移补 `viewKey` / `createdAt`、修正失效 activeTab、移除空窗口。113 的 v4 → v5 迁移把旧 `{ path, staged }` 补成 `{ kind: "worktree" }`，按 `git` 元数据重建 viewKey（不解析旧字符串），未知 `git.kind` 只丢弃该 Tab。真实模式迁移丢弃 `prj_larness`、Demo 终端 / 服务 / Browser、无 file 元数据的文件 Tab 与无 git 元数据的 Diff Tab；服务 / Browser 真实资源在 M3 前不显示假状态。Demo 模式保留旧 Tab。顶部真实模式只枚举文件 / 终端，已有窗口恢复 filter / activeTab / 最小化状态；不因恢复创建或终止资源。
 
 窗口 close / minimize、文件 / Diff 关闭不停止资源；终端 Tab 主动关闭仍走已确认 terminate。Git 区当前 3s 查询轮询，未新增 git WS 事件；其他资源事件保持既有订阅 / 补拉。验证覆盖 viewKey 去重、跨项目 Diff、布局迁移 / Demo 清理、既有文件 realpath 去重与终端关闭 / 恢复；仅 macOS Chromium。
 

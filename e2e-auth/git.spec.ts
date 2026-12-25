@@ -83,7 +83,7 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     const rootBox = await rootLabel.boundingBox();
     const nestedBox = await nestedLabel.boundingBox();
     expect(folderBox?.x).toBe(rootBox?.x);
-    expect(nestedBox?.x).toBe((folderBox?.x ?? 0) + 12);
+    expect(nestedBox?.x).toBe((folderBox?.x ?? 0) + 8);
     await page.screenshot({ path: path.join(tmpdir(), "larness-gx-3-git-indent.png") });
     await folder.click();
     const stageFolder = gitPanel.getByRole("button", { name: "暂存目录 src/nested" });
@@ -143,6 +143,7 @@ test("real Git panel batches a collapsed folder, commits, pushes and pulls witho
     });
     const commitInput = gitPanel.getByLabel("提交信息");
     await expect(commitInput).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(commitInput).toHaveCSS("border-color", "rgb(221, 224, 230)");
     await commitInput.fill("UI commit");
     const commitButton = gitPanel.getByRole("button", { name: /提交已暂存/ });
     const inputBox = await commitInput.boundingBox();
@@ -420,16 +421,15 @@ test("browses read-only history and opens a revision diff beside the worktree di
     await selectGitSegment(page, "更改");
     await gitPanel.getByText("a.txt").first().click();
     await expect(diffPane).toContainText("+three", { timeout: 15000 });
-    const tabs = diffPane.getByRole("tablist", { name: "窗口 Tab" }).getByRole("tab");
-    await expect(tabs).toHaveCount(3);
-    await expect(tabs.nth(0)).toContainText("@");
+    await expect(diffPane.getByRole("tablist", { name: "窗口 Tab" })).toHaveCount(0);
+    await expect(page.locator(".res321-git-diff-tabs")).toHaveCount(0);
+    await expect(diffPane.locator(".res321-diff-name")).toHaveText("a.txt");
 
     await page.reload();
     const restored = page.locator(".res321-git-diff-pane");
     await expect(restored).toContainText("+three", { timeout: 15000 });
-    await expect(restored.getByRole("tablist", { name: "窗口 Tab" }).getByRole("tab")).toHaveCount(
-      3,
-    );
+    await expect(restored.getByRole("tablist", { name: "窗口 Tab" })).toHaveCount(0);
+    await expect(restored.locator(".res321-diff-name")).toHaveText("a.txt");
   } finally {
     await page.evaluate(async (rootPath) => {
       const response = await fetch("/api/auth/session");

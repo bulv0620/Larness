@@ -264,6 +264,8 @@ function RealGitChangesPanel({
       {mode !== "worktree" ? (
         <div className="res321-git-commit">
           <Textarea
+            appearance="v321"
+            variant="bare"
             aria-label="提交信息"
             value={message}
             disabled={busy}
@@ -438,6 +440,8 @@ function DemoGitChangesPanel({
       {mode !== "worktree" ? (
         <div className="res321-git-commit">
           <Textarea
+            appearance="v321"
+            variant="bare"
             aria-label="提交信息"
             value={demoMessage}
             onChange={(event) => setDemoMessage(event.target.value)}

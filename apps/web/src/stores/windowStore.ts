@@ -228,13 +228,18 @@ export function migrateWindowLayout(persisted: unknown, _version: number): unkno
       groups.set(key, [...(groups.get(key) ?? []), tab]);
     }
     const activeTabId = typeof win.activeTabId === "string" ? win.activeTabId : null;
-    return [...groups.values()].map((group, index) => ({
-      ...win,
-      id: index === 0 ? win.id : `${win.id}:scope:${index}`,
-      tabs: group,
-      filter: { mode: "all" } as ProjectFilter,
-      activeTabId: activeWindowTab(group, activeTabId)?.id ?? null,
-    }));
+    return [...groups.values()].map((group, index) => {
+      const active = activeWindowTab(group, activeTabId);
+      // Git diffs open one at a time; keep only the active tab from older layouts.
+      const nextTabs = group[0]?.kind === "git-diff" && active ? [active] : group;
+      return {
+        ...win,
+        id: index === 0 ? win.id : `${win.id}:scope:${index}`,
+        tabs: nextTabs,
+        filter: { mode: "all" } as ProjectFilter,
+        activeTabId: activeWindowTab(nextTabs, active?.id ?? activeTabId)?.id ?? null,
+      };
+    });
   });
   const focusedId =
     typeof value.focusedId === "string" && windows.some((win) => win.id === value.focusedId)
@@ -314,12 +319,14 @@ export const useWindowStore = create<WindowState>()(
               : undefined;
           const updatedTabs =
             updatedTab && tab
-              ? tab.projectId === projectId
-                ? tabMatch.tabs.map((item) => (item.id === tab.id ? updatedTab : item))
-                : insertIntoTabGroup(
-                    tabMatch.tabs.filter((item) => item.id !== tab.id),
-                    updatedTab,
-                  )
+              ? kind === "git-diff"
+                ? [updatedTab]
+                : tab.projectId === projectId
+                  ? tabMatch.tabs.map((item) => (item.id === tab.id ? updatedTab : item))
+                  : insertIntoTabGroup(
+                      tabMatch.tabs.filter((item) => item.id !== tab.id),
+                      updatedTab,
+                    )
               : tabMatch.tabs;
           const tabVisible = tab ? isTabVisible(tab, tabMatch.filter) : false;
           const nextFilter: ProjectFilter = activate
@@ -368,16 +375,20 @@ export const useWindowStore = create<WindowState>()(
         );
         if (sameKind) {
           let tabs = sameKind.tabs;
-          if (tab.preview) {
-            const { drafts, saving } = useFileDraftStore.getState();
-            tabs = tabs.flatMap((item) => {
-              if (!item.preview) return [item];
-              return drafts[item.resourceId] || saving[item.resourceId]
-                ? [{ ...item, preview: false }]
-                : [];
-            });
+          if (tab.kind === "git-diff") {
+            tabs = [tab];
+          } else {
+            if (tab.preview) {
+              const { drafts, saving } = useFileDraftStore.getState();
+              tabs = tabs.flatMap((item) => {
+                if (!item.preview) return [item];
+                return drafts[item.resourceId] || saving[item.resourceId]
+                  ? [{ ...item, preview: false }]
+                  : [];
+              });
+            }
+            tabs = insertIntoTabGroup(tabs, tab);
           }
-          tabs = insertIntoTabGroup(tabs, tab);
           let filter = preferred ?? sameKind.filter;
           if (!isTabVisible(tab, filter)) filter = { mode: "all" };
           set({
@@ -526,7 +537,7 @@ export const useWindowStore = create<WindowState>()(
     }),
     {
       name: "larness.windows.v2",
-      version: 5,
+      version: 6,
       migrate: migrateWindowLayout,
       partialize: (state) => ({
         windows: state.windows.filter((win) => win.tabs[0]?.kind !== "transfers"),

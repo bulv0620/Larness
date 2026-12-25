@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
+import { DEFAULT_RESOURCE_LAYOUT, useResourceLayoutStore } from "@/stores/resourceLayoutStore";
 import {
   DEFAULT_RESOURCE_WORKSPACE_STATE,
   useResourceWorkspaceStore,
@@ -69,24 +70,10 @@ vi.mock("@/components/sections/GitHistoryPanel", () => ({
   },
 }));
 vi.mock("@/features/windows/DiffView", () => ({
-  DiffView: ({
-    tab,
-    layout,
-    tabs,
-  }: {
-    tab: { title: string };
-    layout?: string;
-    tabs?: React.ReactNode;
-  }) => (
+  DiffView: ({ tab, layout }: { tab: { title: string }; layout?: string }) => (
     <div data-testid="fake-diff-view" data-layout={layout}>
       {tab.title}
-      {tabs}
     </div>
-  ),
-}));
-vi.mock("@/components/windows/WindowTabs", () => ({
-  WindowTabs: ({ window }: { window: { tabs: Array<{ title: string }> } }) => (
-    <div data-testid="fake-diff-tabs">{window.tabs.map((tab) => tab.title).join(",")}</div>
   ),
 }));
 vi.mock("@/features/git/useGitStatus", () => ({
@@ -155,6 +142,7 @@ beforeEach(() => {
   activeCalls.history = [];
   activeCalls.modes = [];
   useNavigationStore.setState({ projectId: "prj_a", sessionId: "ses_a" });
+  useResourceLayoutStore.setState({ ...DEFAULT_RESOURCE_LAYOUT });
   useResourceWorkspaceStore.setState({ ...DEFAULT_RESOURCE_WORKSPACE_STATE, initialized: true });
   useWindowStore.setState({ windows: [], focusedId: null, closeRequest: null });
 });
@@ -200,17 +188,40 @@ describe("ResourceGitPanel", () => {
     expect(activeCalls.modes).toContain("all:mobile");
   });
 
-  it("shows the diff pane beside the Git list on desktop and keeps tabs in the diff header", () => {
+  it("shows the diff pane beside the Git list on desktop without a diff tab strip", () => {
     openDiff("a.txt");
     useResourceWorkspaceStore.setState({ gitView: "diff" });
     renderPanel("split");
     expect(screen.getByTestId("fake-git-all")).toBeVisible();
-    expect(screen.getByTestId("fake-diff-tabs")).toHaveTextContent("a.txt");
     expect(screen.getByTestId("fake-diff-view")).toHaveTextContent("a.txt");
     expect(screen.getByTestId("fake-diff-view")).toHaveAttribute("data-layout", "desktop");
+    expect(screen.queryByRole("tablist", { name: "窗口 Tab" })).toBeNull();
     // The desktop list stays visible beside the diff, so it keeps reading Git.
     expect(activeCalls.changes.at(-1)).toBe(true);
     expect(panelElement()).toHaveAttribute("data-diff-open", "true");
+    const separator = screen.getByRole("separator", { name: "调整 Git 列表宽度" });
+    const initial = Number(separator.getAttribute("aria-valuenow"));
+    expect(initial).toBeGreaterThan(0);
+    fireEvent.keyDown(separator, { key: "ArrowRight" });
+    const resized = initial + 16;
+    expect(useResourceLayoutStore.getState().gitListWidth).toBe(resized);
+    const listPane = panelElement().querySelector<HTMLElement>(".res321-git-list-pane");
+    expect(listPane).toHaveStyle({ width: `${resized}px` });
+    fireEvent.doubleClick(separator);
+    expect(useResourceLayoutStore.getState().gitListWidth).toBe(initial);
+  });
+
+  it("opens one Git diff at a time by replacing the previous diff target", () => {
+    openDiff("a.txt");
+    useResourceWorkspaceStore.setState({ gitView: "diff" });
+    renderPanel("split");
+    expect(screen.getByTestId("fake-diff-view")).toHaveTextContent("a.txt");
+    act(() => openDiff("b.txt"));
+    expect(screen.getAllByTestId("fake-diff-view")).toHaveLength(1);
+    expect(screen.getByTestId("fake-diff-view")).toHaveTextContent("b.txt");
+    expect(useWindowStore.getState().windows).toHaveLength(1);
+    expect(useWindowStore.getState().windows[0]?.tabs).toHaveLength(1);
+    expect(useWindowStore.getState().windows[0]?.tabs[0]?.title).toBe("b.txt");
   });
 
   it("switches mobile from diff back to the previous Git segment", () => {
@@ -218,6 +229,7 @@ describe("ResourceGitPanel", () => {
     useResourceWorkspaceStore.setState({ gitView: "diff" });
     renderPanel("mobile");
     const panel = screen.getByTestId("resource-panel-git");
+    expect(screen.queryByRole("separator", { name: "调整 Git 列表宽度" })).toBeNull();
     expect(screen.getByTestId("fake-diff-view")).toBeVisible();
     expect(screen.getByTestId("fake-diff-view")).toHaveAttribute("data-layout", "mobile");
     expect(screen.getByLabelText("返回更改")).toBeVisible();

@@ -8,12 +8,14 @@ export function ResourceSplitter({
   min,
   max,
   defaultValue,
+  label = "调整对话与工作空间宽度",
   onChange,
 }: {
   value: number;
   min: number;
   max: number;
   defaultValue: number;
+  label?: string;
   onChange: (width: number) => void;
 }) {
   const drag = useRef<{ startX: number; startWidth: number } | null>(null);
@@ -60,7 +62,7 @@ export function ResourceSplitter({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="调整对话与工作空间宽度"
+      aria-label={label}
       aria-valuenow={Math.round(value)}
       aria-valuemin={min}
       aria-valuemax={max}

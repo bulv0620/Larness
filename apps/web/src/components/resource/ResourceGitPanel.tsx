@@ -1,19 +1,28 @@
 import { ChevronLeft } from "lucide-react";
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GitChangesPanel } from "@/components/sections/GitChangesPanel";
 import { GitHistoryPanel } from "@/components/sections/GitHistoryPanel";
-import { WindowTabs } from "@/components/windows/WindowTabs";
 import { GitBranchToolbar } from "@/features/git/GitBranchToolbar";
 import type { GitSelectedChange } from "@/features/git/GitChangeTree";
 import { GitHeaderSlotContext } from "@/features/git/gitHeaderSlot";
 import { DiffView } from "@/features/windows/DiffView";
 import { useSnapshot } from "@/lib/queries";
+import { useElementWidth } from "@/lib/useElementWidth";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { activeWindowTab } from "@/lib/windowFilters";
 import { activeWindowScope } from "@/lib/workspaceScope";
 import { useNavigationStore } from "@/stores/navigationStore";
+import {
+  clampTreePaneWidth,
+  TREE_PANE_COMPACT_DEFAULT_WIDTH,
+  TREE_PANE_DEFAULT_WIDTH,
+  treePaneWidthBounds,
+  useResourceLayoutStore,
+} from "@/stores/resourceLayoutStore";
 import { useResourceWorkspaceStore } from "@/stores/resourceWorkspaceStore";
 import { useWindowStore, windowScopeKey } from "@/stores/windowStore";
+import { ResourceSplitter } from "./ResourceSplitter";
 import type { ResourceWorkspaceLayout } from "./ResourceWorkspace";
 
 type GitSegment = "changes" | "history";
@@ -42,6 +51,17 @@ export function ResourceGitPanel({
     : undefined;
   const gitView = useResourceWorkspaceStore((state) => state.gitView);
   const setGitView = useResourceWorkspaceStore((state) => state.setGitView);
+  const gitListWidthPref = useResourceLayoutStore((state) => state.gitListWidth);
+  const setGitListWidth = useResourceLayoutStore((state) => state.setGitListWidth);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const contentWidth = useElementWidth(contentRef);
+  const compactViewport = useMediaQuery("(max-width: 1199px)");
+  const listDefaultWidth = compactViewport
+    ? TREE_PANE_COMPACT_DEFAULT_WIDTH
+    : TREE_PANE_DEFAULT_WIDTH;
+  const listBounds = treePaneWidthBounds(contentWidth);
+  const listWidth = clampTreePaneWidth(contentWidth, gitListWidthPref, listDefaultWidth);
+  const listDefaultClamped = clampTreePaneWidth(contentWidth, listDefaultWidth, listDefaultWidth);
   const mobile = layout === "mobile";
   const portalSegments = !mobile && headerSlot !== null;
   const diffOpen = gitView === "diff" && activeDiffTab !== undefined;
@@ -89,8 +109,12 @@ export function ResourceGitPanel({
       data-segment={segment}
     >
       {portalSegments ? createPortal(segmentTabs, headerSlot) : null}
-      <div className="res321-git-content">
-        <div className="res321-git-list-pane" hidden={mobile && diffOpen}>
+      <div ref={contentRef} className="res321-git-content">
+        <div
+          className="res321-git-list-pane"
+          hidden={mobile && diffOpen}
+          style={diffOpen && !mobile ? { width: `${listWidth}px` } : undefined}
+        >
           {mobile ? (
             <div className="res321-git-mobile-head">
               <GitBranchToolbar projectId={projectId} active={listActive} layout="mobile" />
@@ -127,6 +151,16 @@ export function ResourceGitPanel({
             </div>
           </div>
         </div>
+        {diffOpen && !mobile ? (
+          <ResourceSplitter
+            label="调整 Git 列表宽度"
+            value={listWidth}
+            min={listBounds.min}
+            max={listBounds.max}
+            defaultValue={listDefaultClamped}
+            onChange={setGitListWidth}
+          />
+        ) : null}
         {diffOpen ? (
           <div className="res321-git-diff-pane">
             {mobile ? (
@@ -150,7 +184,6 @@ export function ResourceGitPanel({
                   tab={activeDiffTab}
                   layout={mobile ? "mobile" : "desktop"}
                   actionSlot={mobile ? diffActionSlot : null}
-                  tabs={!mobile && gitWindow ? <WindowTabs window={gitWindow} /> : undefined}
                 />
               ) : null}
             </div>

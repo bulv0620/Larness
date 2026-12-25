@@ -6,6 +6,7 @@ import { useFileDraftStore } from "@/features/files/drafts";
 import { useTransferStore } from "@/features/transfers/store";
 import { queryClient } from "@/lib/queries";
 import { useNavigationStore } from "@/stores/navigationStore";
+import { DEFAULT_RESOURCE_LAYOUT, useResourceLayoutStore } from "@/stores/resourceLayoutStore";
 import {
   DEFAULT_RESOURCE_WORKSPACE_STATE,
   useResourceWorkspaceStore,
@@ -138,6 +139,7 @@ function renderPanel(
 beforeEach(() => {
   queryClient.clear();
   useNavigationStore.setState({ projectId: "prj_a", sessionId: "ses_a" });
+  useResourceLayoutStore.setState({ ...DEFAULT_RESOURCE_LAYOUT });
   useResourceWorkspaceStore.setState({ ...DEFAULT_RESOURCE_WORKSPACE_STATE, initialized: true });
   useWindowStore.setState({ windows: [], focusedId: null, closeRequest: null });
   useFileDraftStore.setState({ drafts: {}, saving: {}, monitoring: {}, closeRequest: null });
@@ -167,6 +169,24 @@ describe("ResourceFilesPanel", () => {
     expect(slot).toHaveBeenCalledWith(expect.any(HTMLDivElement));
     expect(within(panel).queryByTestId("open-files-strip")).toBeNull();
     expect(panel.querySelector("[data-file-tree-scroll]")).toBeInTheDocument();
+  });
+
+  it("resizes the desktop file tree with the splitter and keeps mobile full width", () => {
+    const view = renderPanel("split");
+    const separator = screen.getByRole("separator", { name: "调整文件树宽度" });
+    const initial = Number(separator.getAttribute("aria-valuenow"));
+    expect(initial).toBeGreaterThan(0);
+    fireEvent.keyDown(separator, { key: "ArrowRight" });
+    const resized = initial + 16;
+    expect(useResourceLayoutStore.getState().fileTreeWidth).toBe(resized);
+    const pane = view.container.querySelector<HTMLElement>(".res321-tree-pane");
+    expect(pane).toHaveStyle({ width: `${resized}px` });
+    fireEvent.doubleClick(separator);
+    expect(useResourceLayoutStore.getState().fileTreeWidth).toBe(initial);
+    view.unmount();
+
+    renderPanel("mobile");
+    expect(screen.queryByRole("separator", { name: "调整文件树宽度" })).toBeNull();
   });
 
   it("keeps the tree mounted but hidden when treeVisible is false on desktop", () => {

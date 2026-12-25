@@ -17,17 +17,14 @@ export type DiffViewLayout = "desktop" | "mobile";
 export function DiffView({
   tab,
   layout = "desktop",
-  tabs,
   actionSlot,
 }: {
   tab: WindowTab;
   layout?: DiffViewLayout;
-  tabs?: ReactNode;
   actionSlot?: HTMLElement | null;
 }) {
-  if (!USE_MOCKS)
-    return <RealDiffView tab={tab} layout={layout} tabs={tabs} actionSlot={actionSlot} />;
-  return <DemoDiffView tab={tab} layout={layout} tabs={tabs} />;
+  if (!USE_MOCKS) return <RealDiffView tab={tab} layout={layout} actionSlot={actionSlot} />;
+  return <DemoDiffView tab={tab} layout={layout} />;
 }
 
 /** Both diff endpoints share the fields the body renders. */
@@ -42,12 +39,10 @@ function splitPath(path: string) {
 function RealDiffView({
   tab,
   layout,
-  tabs,
   actionSlot,
 }: {
   tab: WindowTab;
   layout: DiffViewLayout;
-  tabs?: ReactNode;
   actionSlot?: HTMLElement | null;
 }) {
   const [error, setError] = useState<string | null>(null);
@@ -116,7 +111,6 @@ function RealDiffView({
             : "工作区没有未暂存的文本差异。"
       }
       layout={layout}
-      tabs={tabs}
       action={openButton}
       actionSlot={actionSlot}
       notice={<ErrorMessage appearance="v321" message={error} onDismiss={() => setError(null)} />}
@@ -129,7 +123,6 @@ function DiffBody({
   label,
   empty,
   layout,
-  tabs,
   action,
   actionSlot,
   notice,
@@ -138,7 +131,6 @@ function DiffBody({
   label: string;
   empty: string;
   layout: DiffViewLayout;
-  tabs?: ReactNode;
   action?: ReactNode;
   actionSlot?: HTMLElement | null;
   notice?: ReactNode;
@@ -149,7 +141,6 @@ function DiffBody({
   return (
     <div className="res321-diff-view" data-layout={layout}>
       <div className="res321-diff-head">
-        {tabs ? <div className="res321-git-diff-tabs">{tabs}</div> : null}
         <div className="res321-diff-summary">
           <span className="res321-diff-path" title={data.path}>
             {dir ? (
@@ -224,15 +215,7 @@ function DiffRow({ row }: { row: ParsedDiffRow }) {
   );
 }
 
-function DemoDiffView({
-  tab,
-  layout,
-  tabs,
-}: {
-  tab: WindowTab;
-  layout: DiffViewLayout;
-  tabs?: ReactNode;
-}) {
+function DemoDiffView({ tab, layout }: { tab: WindowTab; layout: DiffViewLayout }) {
   const change = gitChanges.find((item) => item.path === tab.resourceId);
   const path = change?.path ?? tab.resourceId;
   const { name, dir } = splitPath(path);
@@ -253,7 +236,6 @@ function DemoDiffView({
   return (
     <div className="res321-diff-view" data-layout={layout}>
       <div className="res321-diff-head">
-        {tabs ? <div className="res321-git-diff-tabs">{tabs}</div> : null}
         <div className="res321-diff-summary">
           <span className="res321-diff-path" title={path}>
             {dir ? (

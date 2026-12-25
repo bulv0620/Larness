@@ -11,6 +11,8 @@ export interface ResourceLayoutPreferences {
   workspaceExpanded: boolean;
   conversationWidth: number | null;
   treeVisible: boolean;
+  fileTreeWidth: number | null;
+  gitListWidth: number | null;
 }
 
 export const DEFAULT_RESOURCE_LAYOUT: ResourceLayoutPreferences = {
@@ -18,6 +20,8 @@ export const DEFAULT_RESOURCE_LAYOUT: ResourceLayoutPreferences = {
   workspaceExpanded: false,
   conversationWidth: null,
   treeVisible: true,
+  fileTreeWidth: null,
+  gitListWidth: null,
 };
 
 export function resourceLayoutMode(panelWidth: number): ResourceLayoutMode {
@@ -29,6 +33,28 @@ export function resourceLayoutMode(panelWidth: number): ResourceLayoutMode {
 const CONVERSATION_MIN = 340;
 const CONVERSATION_MAX_FRACTION = 0.58;
 export const CONVERSATION_DEFAULT_WIDTH = 440;
+
+export const TREE_PANE_DEFAULT_WIDTH = 236;
+export const TREE_PANE_COMPACT_DEFAULT_WIDTH = 214;
+const TREE_PANE_MIN_WIDTH = 160;
+const TREE_PANE_RIGHT_MIN_WIDTH = 240;
+
+export function treePaneWidthBounds(availableWidth: number): { min: number; max: number } {
+  const width = Number.isFinite(availableWidth) && availableWidth > 0 ? availableWidth : 1024;
+  const min = Math.min(TREE_PANE_MIN_WIDTH, Math.round(width * 0.5));
+  const max = Math.max(min, Math.floor(width - 1 - TREE_PANE_RIGHT_MIN_WIDTH));
+  return { min, max };
+}
+
+export function clampTreePaneWidth(
+  availableWidth: number,
+  requested: number | null,
+  defaultWidth = TREE_PANE_DEFAULT_WIDTH,
+): number {
+  const { min, max } = treePaneWidthBounds(availableWidth);
+  const desired = requested !== null && Number.isFinite(requested) ? requested : defaultWidth;
+  return Math.min(max, Math.max(min, Math.round(desired)));
+}
 
 export function clampConversationWidth(panelWidth: number, requested: number | null): number {
   const width = Number.isFinite(panelWidth) && panelWidth > 0 ? panelWidth : 1024;
@@ -58,7 +84,20 @@ export function normalizeResourceLayout(value: unknown): ResourceLayoutPreferenc
       ? Math.round(rawWidth)
       : null;
   const treeVisible = typeof source.treeVisible === "boolean" ? source.treeVisible : true;
-  return { workspaceCollapsed, workspaceExpanded, conversationWidth, treeVisible };
+  const normalizeTreeWidth = (raw: unknown): number | null =>
+    typeof raw === "number" && Number.isFinite(raw) && raw >= 120 && raw <= 2000
+      ? Math.round(raw)
+      : null;
+  const fileTreeWidth = normalizeTreeWidth(source.fileTreeWidth);
+  const gitListWidth = normalizeTreeWidth(source.gitListWidth);
+  return {
+    workspaceCollapsed,
+    workspaceExpanded,
+    conversationWidth,
+    treeVisible,
+    fileTreeWidth,
+    gitListWidth,
+  };
 }
 
 function readStorage(): Storage | null {
@@ -102,6 +141,8 @@ export function initialResourceLayout(): ResourceLayoutPreferences {
 
 interface ResourceLayoutState extends ResourceLayoutPreferences {
   setConversationWidth: (width: number | null) => void;
+  setFileTreeWidth: (width: number | null) => void;
+  setGitListWidth: (width: number | null) => void;
   setWorkspaceCollapsed: (collapsed: boolean) => void;
   toggleWorkspaceCollapsed: () => void;
   setWorkspaceExpanded: (expanded: boolean) => void;
@@ -117,6 +158,14 @@ export const useResourceLayoutStore = create<ResourceLayoutState>()(
       setConversationWidth: (width) =>
         set({
           conversationWidth: width !== null && Number.isFinite(width) ? Math.round(width) : null,
+        }),
+      setFileTreeWidth: (width) =>
+        set({
+          fileTreeWidth: width !== null && Number.isFinite(width) ? Math.round(width) : null,
+        }),
+      setGitListWidth: (width) =>
+        set({
+          gitListWidth: width !== null && Number.isFinite(width) ? Math.round(width) : null,
         }),
       setWorkspaceCollapsed: (workspaceCollapsed) =>
         set({
@@ -151,6 +200,8 @@ export const useResourceLayoutStore = create<ResourceLayoutState>()(
         workspaceExpanded: state.workspaceExpanded,
         conversationWidth: state.conversationWidth,
         treeVisible: state.treeVisible,
+        fileTreeWidth: state.fileTreeWidth,
+        gitListWidth: state.gitListWidth,
       }),
       migrate: (persisted) => normalizeResourceLayout(persisted),
       merge: (persisted, current) => ({

@@ -196,7 +196,7 @@ it("splits persisted mixed-project windows without losing tabs or their layout",
   expect(migrated.windows.every((item) => item.width === 800)).toBe(true);
 });
 
-it("keeps one tab per revision and reuses only an identical revision", () => {
+it("replaces the single Git diff tab when another revision or worktree target opens", () => {
   useWindowStore.setState({ windows: [], focusedId: null, lastFilters: {} });
   const first = "1".repeat(40);
   const second = "2".repeat(40);
@@ -213,6 +213,7 @@ it("keeps one tab per revision and reuses only an identical revision", () => {
   });
   useWindowStore.getState().open(commitTab(first));
   useWindowStore.getState().open(commitTab(second));
+  expect(useWindowStore.getState().windows.flatMap((item) => item.tabs)).toHaveLength(1);
   useWindowStore.getState().open({
     ...base,
     resourceId: "diff:project-a:a.ts",
@@ -220,12 +221,8 @@ it("keeps one tab per revision and reuses only an identical revision", () => {
   });
   useWindowStore.getState().open(commitTab(first));
   const tabs = useWindowStore.getState().windows.flatMap((item) => item.tabs);
-  expect(tabs).toHaveLength(3);
-  expect(tabs.map((item) => item.viewKey)).toEqual([
-    `diff:project-a:${first}:a.ts`,
-    `diff:project-a:${second}:a.ts`,
-    "diff:project-a:worktree:a.ts",
-  ]);
+  expect(tabs).toHaveLength(1);
+  expect(tabs.map((item) => item.viewKey)).toEqual([`diff:project-a:${first}:a.ts`]);
 });
 
 it("migrates cross-project same-path files and revisions without mixing targets", () => {
@@ -319,11 +316,6 @@ it("migrates cross-project same-path files and revisions without mixing targets"
             viewKey: "diff:project-a:worktree:note.txt",
             projectId: "project-a",
           },
-          {
-            id: "diff-a-commit",
-            viewKey: `diff:project-a:${commitA}:note.txt`,
-            projectId: "project-a",
-          },
         ],
       },
       {
@@ -402,7 +394,7 @@ it("sanitizes malformed window and tab records during migration", () => {
   });
 });
 
-it("restores persisted v5 tabs once and reuses only the same-project target", async () => {
+it("restores persisted v5 tabs once, collapses Git diffs and reuses only the same-project target", async () => {
   const commitA = "a".repeat(40);
   const baseWindow = win([
     tab({
@@ -467,7 +459,7 @@ it("restores persisted v5 tabs once and reuses only the same-project target", as
     "win_b",
     "win_diff",
   ]);
-  expect(useWindowStore.getState().windows.flatMap((item) => item.tabs)).toHaveLength(4);
+  expect(useWindowStore.getState().windows.flatMap((item) => item.tabs)).toHaveLength(3);
 
   useWindowStore.getState().open({
     kind: "files",
@@ -501,7 +493,7 @@ it("restores persisted v5 tabs once and reuses only the same-project target", as
     source: "project",
     git: { kind: "worktree", path: "note.txt", staged: false },
   });
-  expect(useWindowStore.getState().windows.map((item) => item.tabs.length)).toEqual([1, 1, 2]);
+  expect(useWindowStore.getState().windows.map((item) => item.tabs.length)).toEqual([1, 1, 1]);
 });
 
 it("migrates v4 diff tabs to worktree identity and drops unknown kinds", () => {
@@ -543,9 +535,39 @@ it("migrates v4 diff tabs to worktree identity and drops unknown kinds", () => {
     4,
   ) as { windows: ManagedWindow[] };
   const tabs = migrated.windows.flatMap((item) => item.tabs);
-  expect(tabs.map((item) => item.id)).toEqual(["legacy", "commit", "terminal"]);
+  expect(tabs.map((item) => item.id)).toEqual(["legacy", "terminal"]);
   expect(tabs[0]?.git).toEqual({ kind: "worktree", path: "a.txt", staged: true });
   expect(tabs[0]?.viewKey).toBe("diff:project-a:worktree:a.txt");
-  expect(tabs[1]?.viewKey).toBe(`diff:project-a:${commit}:a.txt`);
   expect(tabs.every((item) => item.createdAt !== undefined)).toBe(true);
+});
+
+it("keeps the active diff when collapsing a persisted multi-tab Git diff window", () => {
+  const commit = "d".repeat(40);
+  const migrated = migrateWindowLayout(
+    {
+      windows: [
+        {
+          ...win([
+            tab({
+              id: "old",
+              kind: "git-diff",
+              resourceId: "diff:project-a:a.txt",
+              git: { kind: "worktree", path: "a.txt", staged: false },
+            }),
+            tab({
+              id: "active",
+              kind: "git-diff",
+              resourceId: `diff:project-a:${commit}:a.txt`,
+              git: { kind: "commit", path: "a.txt", commit, base: null, origPath: null },
+            }),
+          ]),
+          activeTabId: "active",
+        },
+      ],
+    },
+    5,
+  ) as { windows: ManagedWindow[] };
+  expect(migrated.windows).toHaveLength(1);
+  expect(migrated.windows[0]?.tabs.map((item) => item.id)).toEqual(["active"]);
+  expect(migrated.windows[0]?.activeTabId).toBe("active");
 });

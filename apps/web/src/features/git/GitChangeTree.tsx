@@ -1,6 +1,7 @@
 import { GIT_BATCH_PATH_LIMIT } from "@larness/shared";
-import { ChevronRight, FileCode2, Folder, Minus, Plus, Undo2 } from "lucide-react";
+import { ChevronRight, Folder, Minus, Plus, Undo2 } from "lucide-react";
 import { useState } from "react";
+import { FileTypeIcon } from "@/features/files/FileTypeIcon";
 export interface GitTreeChange {
   path: string;
   status: string;
@@ -43,8 +44,7 @@ const letters: Record<string, string> = {
   untracked: "U",
   conflicted: "!",
 };
-const rowLabelClass =
-  "grid min-h-6 min-w-0 flex-1 grid-cols-[11px_13px_minmax(0,1fr)] items-center gap-1.5 text-left";
+const rowLabelClass = "min-w-0 flex-1 text-left";
 
 function collectPaths(current: Node, staged: boolean): string[] {
   return [
@@ -82,7 +82,7 @@ function FolderAction({
       aria-label={`${label}目录 ${path}`}
       title={title}
       onClick={() => onApply(paths)}
-      className="res321-git-tree-action group-hover/folder-row:opacity-100 group-focus-within/folder-row:opacity-100"
+      className="res321-git-tree-action"
     >
       <Icon size={16} />
     </button>
@@ -132,8 +132,8 @@ export function GitChangeTree({
             return (
               <div key={name}>
                 <div
-                  style={{ paddingLeft: 8 + depth * 12 }}
-                  className="res321-git-tree-row is-folder group/folder-row"
+                  style={{ paddingLeft: 6 + depth * 8 }}
+                  className="res321-git-tree-row is-folder"
                 >
                   <button
                     type="button"
@@ -153,23 +153,25 @@ export function GitChangeTree({
                       size={16}
                       className={`shrink-0 transition-transform motion-reduce:transition-none ${closed ? "" : "rotate-90"}`}
                     />
-                    <Folder size={16} className="shrink-0 text-ds-warning" />
+                    <Folder size={16} className="shrink-0 text-ds-ink-2" />
                     <span className="truncate">{label}</span>
                   </button>
-                  <FolderAction
-                    path={folderPath}
-                    paths={collectPaths(child, false)}
-                    staged={false}
-                    disabled={disabled}
-                    onApply={onStageFolder}
-                  />
-                  <FolderAction
-                    path={folderPath}
-                    paths={collectPaths(child, true)}
-                    staged
-                    disabled={disabled}
-                    onApply={onUnstageFolder}
-                  />
+                  <span className="res321-git-tree-actions">
+                    <FolderAction
+                      path={folderPath}
+                      paths={collectPaths(child, false)}
+                      staged={false}
+                      disabled={disabled}
+                      onApply={onStageFolder}
+                    />
+                    <FolderAction
+                      path={folderPath}
+                      paths={collectPaths(child, true)}
+                      staged
+                      disabled={disabled}
+                      onApply={onUnstageFolder}
+                    />
+                  </span>
                 </div>
                 {!closed && branch(child, depth + 1, `${folderPath}/`)}
               </div>
@@ -186,8 +188,8 @@ export function GitChangeTree({
             return (
               <div
                 key={change.path}
-                style={{ paddingLeft: 8 + depth * 12 }}
-                className={`res321-git-tree-row is-file group${isSelected ? " is-selected" : ""}`}
+                style={{ paddingLeft: 6 + depth * 8 }}
+                className={`res321-git-tree-row is-file${isSelected ? " is-selected" : ""}`}
               >
                 <button
                   type="button"
@@ -195,50 +197,53 @@ export function GitChangeTree({
                   aria-label={`查看差异 ${change.path}${change.staged ? "（已暂存）" : ""}`}
                   aria-current={isSelected ? "true" : undefined}
                   onClick={() => onOpen(change)}
-                  className={`${rowLabelClass} res321-git-tree-label py-1`}
+                  className={`${rowLabelClass} res321-git-tree-label`}
                 >
-                  <FileCode2 size={16} className="col-start-2 text-ds-accent" />
+                  <span className="w-4 shrink-0" aria-hidden="true" />
+                  <FileTypeIcon path={change.path} size={16} />
                   <span className="truncate">{change.path.split("/").at(-1)}</span>
                 </button>
-                {!change.staged && change.status !== "conflicted" ? (
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    aria-label={`暂存 ${change.path}`}
-                    title="暂存更改"
-                    onClick={() => onStage(change.path)}
-                    className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
-                  >
-                    <Plus size={16} />
-                  </button>
-                ) : null}
-                {change.staged ? (
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    aria-label={`取消暂存 ${change.path}`}
-                    title="取消暂存（保留工作区修改）"
-                    onClick={() => onUnstage(change.path)}
-                    className="res321-git-tree-action group-hover:opacity-100 group-focus-within:opacity-100"
-                  >
-                    <Minus size={16} />
-                  </button>
-                ) : change.status !== "conflicted" ? (
-                  <button
-                    type="button"
-                    disabled={disabled}
-                    aria-label={`放弃更改 ${change.path}`}
-                    title={
-                      change.status === "untracked"
-                        ? "放弃更改（删除未跟踪文件）"
-                        : "放弃未暂存更改"
-                    }
-                    onClick={() => onDiscard(change)}
-                    className="res321-git-tree-action is-danger group-hover:opacity-100 group-focus-within:opacity-100"
-                  >
-                    <Undo2 size={16} />
-                  </button>
-                ) : null}
+                <span className="res321-git-tree-actions">
+                  {!change.staged && change.status !== "conflicted" ? (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      aria-label={`暂存 ${change.path}`}
+                      title="暂存更改"
+                      onClick={() => onStage(change.path)}
+                      className="res321-git-tree-action"
+                    >
+                      <Plus size={16} />
+                    </button>
+                  ) : null}
+                  {change.staged ? (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      aria-label={`取消暂存 ${change.path}`}
+                      title="取消暂存（保留工作区修改）"
+                      onClick={() => onUnstage(change.path)}
+                      className="res321-git-tree-action"
+                    >
+                      <Minus size={16} />
+                    </button>
+                  ) : change.status !== "conflicted" ? (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      aria-label={`放弃更改 ${change.path}`}
+                      title={
+                        change.status === "untracked"
+                          ? "放弃更改（删除未跟踪文件）"
+                          : "放弃未暂存更改"
+                      }
+                      onClick={() => onDiscard(change)}
+                      className="res321-git-tree-action is-danger"
+                    >
+                      <Undo2 size={16} />
+                    </button>
+                  ) : null}
+                </span>
                 <span
                   title={change.status}
                   data-status={change.status}

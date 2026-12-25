@@ -1677,3 +1677,12 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ID | 任务 | 前置 | 状态 |
 |---|---|---|---|
 | WL-1 | [缓存开发转发 roots realpath 并调整启动超时](163-dev-web-load/tasks.md) | TY-1 | done |
+
+## 164 [文件树与 Git 面板视觉对齐](164-web-tree-git-polish/spec.md)
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| TGP-1 | [文件树/Git 树样式对齐、提交输入框、单 Diff 与顶部缝隙](164-web-tree-git-polish/tasks.md) | TY-2 | done |
+| TGP-2 | [Git 行操作按钮悬停浮出且非悬停不占位](164-web-tree-git-polish/tasks.md) | TGP-1 | done |
+| TGP-3 | [Git 列表宽度与滚动条贴边对齐文件树](164-web-tree-git-polish/tasks.md) | TGP-2 | done |
+| TGP-4 | [文件工具栏顶部呼吸空间与文件/Git 列表可拖宽](164-web-tree-git-polish/tasks.md) | TGP-3 | done |

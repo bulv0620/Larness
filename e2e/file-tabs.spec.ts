@@ -68,6 +68,14 @@ test.describe("WP-7 file tabs and tree toolbar", () => {
     const treeHead = aside.getByTestId("file-tree-header");
     await expect(treeHead).toBeVisible();
     expect(await treeHead.getByRole("button").count()).toBeGreaterThan(1);
+    const treeScroll = aside.locator("[data-file-tree-scroll]");
+    const treeHeadWrap = aside.locator(".res321-tree-head");
+    const treeHeadBox = await boxOf(treeHead);
+    const treeHeadWrapBox = await boxOf(treeHeadWrap);
+    const treeScrollBox = await boxOf(treeScroll);
+    expect(treeHeadWrapBox.y - treeScrollBox.y).toBeLessThanOrEqual(1);
+    expect(treeHeadBox.y - treeHeadWrapBox.y).toBeGreaterThanOrEqual(3);
+    await expect(treeHeadWrap).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(aside.getByTestId("file-tree-scope")).toHaveCount(0);
     await expect(aside.getByRole("navigation", { name: "当前路径" })).toHaveCount(0);
     await expect(aside.locator("[data-file-tree-scroll]")).not.toContainText("larness-web");

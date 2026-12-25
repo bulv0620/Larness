@@ -29,38 +29,42 @@ function DemoTreeHeader({
   transferActive?: number;
 }) {
   return (
-    <div
-      data-testid="file-tree-header"
-      className="file-tree-toolbar sticky top-0 isolate z-10 -mt-1.5 -mx-1.5 mb-1 flex min-h-8 items-center px-1.5"
-    >
-      <div className="flex shrink-0 items-center gap-0.5">
-        {onOpenTransfers ? (
-          <button
-            type="button"
-            aria-label={transferActive > 0 ? `文件传输，${transferActive} 项进行中` : "文件传输"}
-            title="文件传输"
-            className="res321-tree-tool res321-tree-transfer"
-            onClick={onOpenTransfers}
-          >
-            <ArrowUpFromLine size={14} aria-hidden="true" />
-            {transferActive > 0 ? (
-              <span className="res321-tree-badge" aria-hidden="true">
-                {transferActive}
-              </span>
-            ) : null}
-          </button>
-        ) : null}
-        {onQuickOpen ? (
-          <button
-            type="button"
-            aria-label="快速打开文件"
-            title="快速打开文件"
-            className="res321-tree-tool"
-            onClick={onQuickOpen}
-          >
-            <FileText size={14} aria-hidden="true" />
-          </button>
-        ) : null}
+    <div className="res321-tree-head">
+      <div
+        data-testid="file-tree-header"
+        role="toolbar"
+        aria-label="文件操作"
+        className="file-tree-toolbar res321-tree-toolbar sticky top-0 isolate z-10 mb-1 flex min-h-8 items-center gap-1 px-1.5"
+      >
+        <div className="flex shrink-0 items-center gap-0.5">
+          {onOpenTransfers ? (
+            <button
+              type="button"
+              aria-label={transferActive > 0 ? `文件传输，${transferActive} 项进行中` : "文件传输"}
+              title="文件传输"
+              className="res321-tree-tool res321-tree-transfer"
+              onClick={onOpenTransfers}
+            >
+              <ArrowUpFromLine size={14} aria-hidden="true" />
+              {transferActive > 0 ? (
+                <span className="res321-tree-badge" aria-hidden="true">
+                  {transferActive}
+                </span>
+              ) : null}
+            </button>
+          ) : null}
+          {onQuickOpen ? (
+            <button
+              type="button"
+              aria-label="快速打开文件"
+              title="快速打开文件"
+              className="res321-tree-tool"
+              onClick={onQuickOpen}
+            >
+              <FileText size={14} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );

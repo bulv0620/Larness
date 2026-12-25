@@ -104,8 +104,8 @@ test.describe("WP-1 desktop compact scale", () => {
     await expect(gitPanel).toBeVisible();
     const gitRow = gitPanel.locator(".res321-git-tree-row").first();
     if ((await gitRow.count()) > 0) {
-      expect(Math.round((await boxOf(gitRow)).height)).toBe(36);
-      await expect(gitRow).toHaveCSS("font-size", "14px");
+      expect(Math.round((await boxOf(gitRow)).height)).toBe(28);
+      await expect(gitRow).toHaveCSS("font-size", "13px");
     }
     const branchPill = aside.locator(".res321-git-branch-pill").first();
     expect(Math.round((await boxOf(branchPill)).height)).toBe(32);

@@ -272,6 +272,7 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     );
 
     // Real file editing and saving through the workspace editor.
+    await expect(restored.getByRole("separator", { name: "调整文件树宽度" })).toBeVisible();
     await restored.getByRole("button", { name: "打开文件 note.txt", exact: true }).dblclick();
     await expect(page.getByRole("textbox", { name: "文件内容", exact: true })).toBeVisible({
       timeout: 30_000,
@@ -299,6 +300,7 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
       };
       const lines = document.querySelector(".monaco-editor .view-lines");
       const editor = document.querySelector(".monaco-editor");
+      const lineNumbers = document.querySelector(".monaco-editor .margin");
       const workspace = document.querySelector("[data-project-resources]");
       const header = document.querySelector(".res321-head");
       return {
@@ -308,6 +310,12 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
         editorHead: rect(".res321-file-editor-head"),
         monaco: rect(".monaco-editor"),
         lines: rect(".monaco-editor .view-lines"),
+        lineNumbers: lineNumbers
+          ? {
+              x: lineNumbers.getBoundingClientRect().x,
+              width: lineNumbers.getBoundingClientRect().width,
+            }
+          : null,
         fontSize: lines ? getComputedStyle(lines).fontSize : null,
         lineHeight: lines ? getComputedStyle(lines).lineHeight : null,
         editorBackground: editor ? getComputedStyle(editor).backgroundColor : null,
@@ -318,7 +326,7 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     expect(va4.conversation?.width).toBeCloseTo(440, 0);
     expect(va4.tree?.width).toBeCloseTo(236, 0);
     expect(va4.tree?.x).toBeCloseTo((va4.conversation?.x ?? 0) + 441, 0);
-    expect(va4.editorPane?.x).toBeCloseTo((va4.tree?.x ?? 0) + 236, 0);
+    expect(va4.editorPane?.x).toBeCloseTo((va4.tree?.x ?? 0) + 236 + 1, 0);
     expect(va4.editorHead?.x).toBeCloseTo(va4.editorPane?.x ?? 0, 0);
     expect(va4.editorHead?.width).toBeCloseTo(va4.editorPane?.width ?? 0, 0);
     expect(va4.editorHead?.y).toBeCloseTo(va4.editorPane?.y ?? 0, 0);
@@ -326,7 +334,7 @@ test("phase 4 desktop workspace persists layout, edits files and opens transfers
     expect(va4.monaco?.y ?? 0).toBeGreaterThanOrEqual(
       (va4.editorHead?.y ?? 0) + (va4.editorHead?.height ?? 0) - 1,
     );
-    expect(va4.lines?.x).toBeCloseTo((va4.editorPane?.x ?? 0) + 46, 0);
+    expect(va4.lines?.x).toBeCloseTo((va4.lineNumbers?.x ?? 0) + (va4.lineNumbers?.width ?? 0), 0);
     expect(va4.monaco?.y).toBeCloseTo(va4.lines?.y ?? 0, 0);
     expect(va4.fontSize).toBe("13px");
     expect(va4.lineHeight).toBe("21px");

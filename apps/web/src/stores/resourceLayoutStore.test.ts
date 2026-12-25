@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   clampConversationWidth,
+  clampTreePaneWidth,
   DEFAULT_RESOURCE_LAYOUT,
   initialResourceLayout,
   normalizeResourceLayout,
   RESOURCE_LAYOUT_STORAGE_KEY,
   resourceLayoutMode,
+  TREE_PANE_COMPACT_DEFAULT_WIDTH,
+  TREE_PANE_DEFAULT_WIDTH,
+  treePaneWidthBounds,
   useResourceLayoutStore,
 } from "./resourceLayoutStore";
 
@@ -39,6 +43,21 @@ describe("clampConversationWidth", () => {
   });
 });
 
+describe("clampTreePaneWidth", () => {
+  it("uses the 236/214 defaults, preserves valid widths and leaves room for the right pane", () => {
+    expect(TREE_PANE_DEFAULT_WIDTH).toBe(236);
+    expect(TREE_PANE_COMPACT_DEFAULT_WIDTH).toBe(214);
+    expect(treePaneWidthBounds(727)).toEqual({ min: 160, max: 486 });
+    expect(clampTreePaneWidth(727, null)).toBe(236);
+    expect(clampTreePaneWidth(727, null, 214)).toBe(214);
+    expect(clampTreePaneWidth(727, 320)).toBe(320);
+    expect(clampTreePaneWidth(727, 9999)).toBe(486);
+    expect(clampTreePaneWidth(727, 20)).toBe(160);
+    expect(clampTreePaneWidth(300, 9999)).toBe(150);
+    expect(clampTreePaneWidth(0, null)).toBe(236);
+  });
+});
+
 describe("normalizeResourceLayout", () => {
   it("rejects out-of-range, fractional and non-finite widths safely", () => {
     expect(normalizeResourceLayout({ conversationWidth: 199 })).toMatchObject({
@@ -62,6 +81,11 @@ describe("normalizeResourceLayout", () => {
     expect(normalizeResourceLayout({ conversationWidth: Number.POSITIVE_INFINITY })).toMatchObject({
       conversationWidth: null,
     });
+    expect(normalizeResourceLayout({ fileTreeWidth: 119 })).toMatchObject({ fileTreeWidth: null });
+    expect(normalizeResourceLayout({ fileTreeWidth: 120 })).toMatchObject({ fileTreeWidth: 120 });
+    expect(normalizeResourceLayout({ gitListWidth: 500.6 })).toMatchObject({ gitListWidth: 501 });
+    expect(normalizeResourceLayout({ gitListWidth: 2001 })).toMatchObject({ gitListWidth: null });
+    expect(normalizeResourceLayout({ gitListWidth: "wide" })).toMatchObject({ gitListWidth: null });
   });
 
   it("accepts persisted state envelopes and drops invalid fields", () => {
@@ -80,6 +104,8 @@ describe("normalizeResourceLayout", () => {
       workspaceExpanded: true,
       conversationWidth: 500,
       treeVisible: false,
+      fileTreeWidth: null,
+      gitListWidth: null,
     });
     expect(
       normalizeResourceLayout({
@@ -141,6 +167,8 @@ describe("initialResourceLayout and legacy compatibility", () => {
       workspaceExpanded: true,
       conversationWidth: 500,
       treeVisible: false,
+      fileTreeWidth: null,
+      gitListWidth: null,
     });
   });
 
@@ -255,6 +283,8 @@ describe("useResourceLayoutStore actions", () => {
       workspaceExpanded: false,
       conversationWidth: 520,
       treeVisible: false,
+      fileTreeWidth: null,
+      gitListWidth: null,
     });
   });
 
@@ -264,6 +294,25 @@ describe("useResourceLayoutStore actions", () => {
     expect(useResourceLayoutStore.getState().conversationWidth).toBe(500);
     store.setConversationWidth(null);
     expect(useResourceLayoutStore.getState().conversationWidth).toBeNull();
+  });
+
+  it("stores independent file tree and Git list widths", () => {
+    const store = useResourceLayoutStore.getState();
+    store.setFileTreeWidth(312);
+    store.setGitListWidth(280);
+    expect(useResourceLayoutStore.getState()).toMatchObject({
+      fileTreeWidth: 312,
+      gitListWidth: 280,
+    });
+    const raw = localStorage.getItem(RESOURCE_LAYOUT_STORAGE_KEY);
+    const parsed = JSON.parse(raw ?? "{}") as { state?: Record<string, unknown> };
+    expect(parsed.state).toMatchObject({ fileTreeWidth: 312, gitListWidth: 280 });
+    store.setFileTreeWidth(null);
+    store.setGitListWidth(null);
+    expect(useResourceLayoutStore.getState()).toMatchObject({
+      fileTreeWidth: null,
+      gitListWidth: null,
+    });
   });
 
   it("writes new prefs after a legacy-only upgrade without changing the legacy key", () => {

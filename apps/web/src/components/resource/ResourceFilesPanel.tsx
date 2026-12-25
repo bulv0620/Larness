@@ -1,5 +1,6 @@
 import { cn, EmptyState } from "@larness/ui";
 import { ChevronLeft, FileText } from "lucide-react";
+import { useRef } from "react";
 import { FileTreePanel } from "@/components/sections/FileTreePanel";
 import { WindowTabs } from "@/components/windows/WindowTabs";
 import { useFileDraftStore } from "@/features/files/drafts";
@@ -7,12 +8,22 @@ import { useTransferStore } from "@/features/transfers/store";
 import { TransferStatusBar, TransferWindow } from "@/features/transfers/TransferWindow";
 import { FileWindow } from "@/features/windows/FileWindow";
 import { useSnapshot } from "@/lib/queries";
+import { useElementWidth } from "@/lib/useElementWidth";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { activeWindowTab } from "@/lib/windowFilters";
 import type { ManagedWindow } from "@/lib/windowTypes";
 import { activeWindowScope } from "@/lib/workspaceScope";
 import { useNavigationStore } from "@/stores/navigationStore";
+import {
+  clampTreePaneWidth,
+  TREE_PANE_COMPACT_DEFAULT_WIDTH,
+  TREE_PANE_DEFAULT_WIDTH,
+  treePaneWidthBounds,
+  useResourceLayoutStore,
+} from "@/stores/resourceLayoutStore";
 import { useResourceWorkspaceStore } from "@/stores/resourceWorkspaceStore";
 import { useWindowStore, windowScopeKey } from "@/stores/windowStore";
+import { ResourceSplitter } from "./ResourceSplitter";
 import type { ResourceWorkspaceLayout } from "./ResourceWorkspace";
 
 function MobileOpenFilesStrip({
@@ -87,6 +98,17 @@ export function ResourceFilesPanel({
   const activeTab = filesWindow
     ? activeWindowTab(filesWindow.tabs, filesWindow.activeTabId)
     : undefined;
+  const fileTreeWidthPref = useResourceLayoutStore((state) => state.fileTreeWidth);
+  const setFileTreeWidth = useResourceLayoutStore((state) => state.setFileTreeWidth);
+  const filesMainRef = useRef<HTMLDivElement>(null);
+  const filesMainWidth = useElementWidth(filesMainRef);
+  const compactViewport = useMediaQuery("(max-width: 1199px)");
+  const treeDefaultWidth = compactViewport
+    ? TREE_PANE_COMPACT_DEFAULT_WIDTH
+    : TREE_PANE_DEFAULT_WIDTH;
+  const treeBounds = treePaneWidthBounds(filesMainWidth);
+  const treeWidth = clampTreePaneWidth(filesMainWidth, fileTreeWidthPref, treeDefaultWidth);
+  const treeDefaultClamped = clampTreePaneWidth(filesMainWidth, treeDefaultWidth, treeDefaultWidth);
   const mobile = layout === "mobile";
   const showMobileEditor = mobile && Boolean(activeTab) && fileView === "editor" && !transfersOpen;
   const showMobileTree = mobile && !transfersOpen && !showMobileEditor;
@@ -136,11 +158,12 @@ export function ResourceFilesPanel({
       data-file-view={transfersOpen ? "transfers" : mobile && showMobileEditor ? "editor" : "tree"}
     >
       {mobile && !transfersOpen && showMobileEditor ? mobileOpenFiles : null}
-      <div className="res321-files-main" hidden={transfersOpen}>
+      <div ref={filesMainRef} className="res321-files-main" hidden={transfersOpen}>
         <div
           className="res321-tree-pane"
           data-tree-visible={treeHidden ? "false" : "true"}
           hidden={treeHidden}
+          style={mobile ? undefined : { width: `${treeWidth}px` }}
         >
           <div data-file-tree-scroll className="res321-tree-scroll">
             <FileTreePanel
@@ -154,6 +177,16 @@ export function ResourceFilesPanel({
             />
           </div>
         </div>
+        {!mobile && !treeHidden ? (
+          <ResourceSplitter
+            label="调整文件树宽度"
+            value={treeWidth}
+            min={treeBounds.min}
+            max={treeBounds.max}
+            defaultValue={treeDefaultClamped}
+            onChange={setFileTreeWidth}
+          />
+        ) : null}
         <div className="res321-editor-pane" hidden={editorHidden}>
           {!mobile && filesWindow ? (
             <div className="res321-file-editor-head">
