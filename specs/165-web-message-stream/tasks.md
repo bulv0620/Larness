@@ -31,3 +31,4 @@
 - 验收：组件与浏览器用例覆盖折叠判定/展开收起锚点、320/390/窄分栏/宽屏无横向溢出、代码与表格局部横滚、浅深主题、复制、展开收起与滚动；Mock E2E 新增 3/3，Auth 定向 9/9，`pnpm check` 与 `pnpm build` 通过；见 [acceptance.md](acceptance.md)。
 - 主要改动：`TimelineItemView.tsx` 用户消息溢出测量与锚点、`workspace-v321.css` 容器查询/窄屏触控、`e2e/message-stream.spec.ts`、`e2e/conversation-theme.spec.ts`、`e2e/compact-scale.spec.ts`、`e2e-auth/m1.spec.ts`、`specs/165-web-message-stream/*`、`STATUS.md`、`specs/README.md`、`specs/ROADMAP.md`、`docs/log/2026-12.md`、`docs/open-questions.md`。
 - 追加调整（2026-12-25）：按人类对测试 Web 的反馈，用户消息由满宽左对齐提问带改为右对齐紧凑气泡（宽度随内容、最大 84%、无消息图标、浅色强调背景与 14/4px 圆角，附件右对齐）；补充组件与 E2E 右对齐/宽度断言，重新运行定向 E2E 6/6、Mock 全量 54/55、`pnpm check` 与 `pnpm build`。
+- 追加调整（2026-12-25）：按人类要求将底部发送框输入文字由 16px 改为 15px（行高保持 26px），更新 `e2e/compact-scale.spec.ts` 断言。

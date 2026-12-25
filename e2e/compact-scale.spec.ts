@@ -158,7 +158,7 @@ test.describe("WP-1 desktop compact scale", () => {
 test.describe("WP-1 mobile touch and readable input", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("keeps 16px input text and 44px touch targets while tightening desktop only", async ({
+  test("keeps readable 15px input text and 44px touch targets while tightening desktop only", async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -166,7 +166,7 @@ test.describe("WP-1 mobile touch and readable input", () => {
     await expect(page.getByTestId("composer-dock")).toBeVisible();
     const input = page.getByRole("textbox", { name: "对话输入" });
     await expect(input).toBeVisible();
-    await expect(input).toHaveCSS("font-size", "16px");
+    await expect(input).toHaveCSS("font-size", "15px");
     const plus = page.getByRole("button", { name: "消息选项" });
     expect((await boxOf(plus)).height).toBeGreaterThanOrEqual(44);
     await plus.click();
