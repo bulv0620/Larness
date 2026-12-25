@@ -15,7 +15,6 @@ import {
   ChevronRight,
   FolderOpen,
   Layers,
-  Lock,
   Monitor,
   RefreshCw,
   ServerOff,
@@ -310,12 +309,6 @@ export function ResourcePreviewPanel({
             ))}
           </ul>
         )}
-        <p className="res321-preview-note">
-          <Lock size={16} aria-hidden="true" />
-          <span>
-            预览只允许访问已登记并绑定 loopback 的本机服务；不加载来源不符或未登记的页面。
-          </span>
-        </p>
       </div>
       {browserWindow ? (
         <div

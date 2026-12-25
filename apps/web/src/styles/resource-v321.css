@@ -4101,22 +4101,11 @@
 .res321-service-head {
   display: flex;
   flex: none;
-  min-height: 40px;
+  min-height: 48px;
   align-items: center;
   gap: 8px;
-  padding: 0 10px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--ds-divider);
-}
-
-.res321-service-head-icon {
-  display: grid;
-  width: 28px;
-  height: 28px;
-  flex: none;
-  place-items: center;
-  border-radius: var(--ds-radius-icon);
-  background: var(--ds-bg-secondary);
-  color: var(--ds-text-secondary);
 }
 
 .res321-service-head-title {
@@ -4132,20 +4121,6 @@
 
 .res321-service-head > .res321-service-head-title:not(:first-of-type) {
   flex: 1;
-}
-
-.res321-service-head-count {
-  flex: none;
-  border-radius: 999px;
-  background: var(--ds-bg-secondary);
-  padding: 1px 6px;
-  color: var(--ds-text-secondary);
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
-}
-
-.res321-service-refresh {
-  margin-left: auto;
 }
 
 .res321-service-status {
@@ -4168,10 +4143,13 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 4px 10px 10px;
+  padding: 4px 12px 14px;
 }
 
 .res321-service-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -4183,10 +4161,13 @@
   min-height: 52px;
   align-items: center;
   gap: 10px;
-  border-bottom: 1px solid var(--ds-divider);
-  padding: 6px 2px;
+  border-radius: 10px;
+  padding: 6px 10px;
   color: var(--ds-text-primary);
   text-align: left;
+  transition:
+    background-color var(--ds-duration-hover) ease,
+    color var(--ds-duration-hover) ease;
 }
 
 .res321-service-row:hover {
@@ -4259,8 +4240,8 @@
   min-height: 52px;
   align-items: center;
   gap: 10px;
-  border-bottom: 1px solid var(--ds-divider);
-  padding: 6px 2px;
+  border-radius: 10px;
+  padding: 6px 10px;
 }
 
 .res321-service-empty {
@@ -4466,6 +4447,9 @@
 }
 
 .res321-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -4477,10 +4461,13 @@
   min-height: 52px;
   align-items: center;
   gap: 10px;
-  border-bottom: 1px solid var(--ds-divider);
-  padding: 6px 2px;
+  border-radius: 10px;
+  padding: 6px 10px;
   color: var(--ds-text-primary);
   text-align: left;
+  transition:
+    background-color var(--ds-duration-hover) ease,
+    color var(--ds-duration-hover) ease;
 }
 
 .res321-preview-row:hover:not(:disabled) {
@@ -4551,24 +4538,6 @@
   width: 16px;
   height: 16px;
   flex: none;
-  color: var(--ds-text-tertiary);
-}
-
-.res321-preview-note {
-  display: flex;
-  flex: none;
-  align-items: flex-start;
-  gap: 6px;
-  margin: 16px 2px 0;
-  color: var(--ds-text-secondary);
-  font-size: 12px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}
-
-.res321-preview-note svg {
-  flex: none;
-  margin-top: 2px;
   color: var(--ds-text-tertiary);
 }
 
@@ -4881,6 +4850,11 @@
 .res321-mobile .res321-preview-row,
 .res321-mobile .res321-service-mobile-row {
   min-height: 62px;
+  border-radius: 12px;
+}
+
+.res321-mobile .res321-preview-row {
+  padding: 8px 10px;
 }
 
 .res321-mobile .res321-preview-row-icon {
@@ -4916,14 +4890,13 @@
 }
 
 .res321-mobile .res321-service-body {
-  padding: 4px 16px 12px;
+  padding: 0 16px 12px;
 }
 
 .res321-mobile .res321-service-stop-btn {
   min-height: 44px;
 }
 
-.res321-mobile .res321-service-refresh,
 .res321-mobile .res321-service-back {
   width: 44px;
   height: 44px;
@@ -5033,7 +5006,7 @@
 .res321-mobile .res321-service-mobile-row {
   min-height: 62px;
   gap: 11px;
-  padding: 8px 2px;
+  padding: 8px 10px;
 }
 
 .res321-mobile .res321-service-mobile-row .res321-service-icon {
@@ -5266,7 +5239,6 @@
 .res321-preview-row:focus-visible,
 .res321-service-mobile-action:focus-visible,
 .res321-service-danger-row:focus-visible,
-.res321-service-refresh:focus-visible,
 .res321-service-row:focus-visible {
   outline: var(--ds-focus-ring-width) solid var(--ds-focus-ring);
   outline-offset: var(--ds-focus-ring-offset);
@@ -5275,7 +5247,9 @@
 @media (prefers-reduced-motion: reduce) {
   .res321-transfer-progress-bar,
   .res321-transfer-ring-value,
-  .res321-service-mobile-action {
+  .res321-service-mobile-action,
+  .res321-preview-row,
+  .res321-service-row {
     transition: none;
   }
 }
@@ -5415,7 +5389,6 @@
   .res321-git-history-file-path,
   .res321-diff-stats,
   .res321-diff-label,
-  .res321-service-head-count,
   .res321-service-meta,
   .res321-service-flag,
   .res321-preview-row-badge,

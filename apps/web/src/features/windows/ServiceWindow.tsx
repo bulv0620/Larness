@@ -60,14 +60,13 @@ function MockServiceWindow({ tab, layout }: { tab: WindowTab; layout: ServiceWin
   const services = data.services.filter((service) => service.projectId === tab.projectId);
   return (
     <div className="res321-service-panel" data-service-layout={layout}>
-      <div className="res321-service-head">
-        <span className="res321-service-head-icon" aria-hidden="true">
-          <Server size={16} />
-        </span>
-        <span className="res321-service-head-title">服务</span>
-        <span className="res321-service-head-count">{services.length}</span>
-      </div>
       <div className="res321-service-body">
+        <div className="res321-preview-head res321-service-list-head">
+          <strong>服务</strong>
+          <span className="res321-preview-head-meta">
+            <small>{services.length} 个</small>
+          </span>
+        </div>
         {services.length === 0 ? (
           <EmptyState icon={<Server />} title="当前项目暂无后台服务" className="h-full py-6" />
         ) : (
@@ -167,16 +166,15 @@ function ProcessServiceWindow({
             <strong>临时开发服务</strong>
             <span className="res321-preview-head-meta">
               <small>{`${processes.length} 个${projectSuffix}`}</small>
-              <IconButton
-                appearance="v321"
-                size="sm"
-                className="res321-service-refresh"
-                label="刷新服务"
+              <button
+                type="button"
+                className="res321-preview-refresh"
+                aria-label="刷新服务"
                 onClick={() => void query.refetch()}
                 disabled={query.isFetching}
               >
                 <RefreshCw size={16} className={query.isFetching ? "animate-spin" : undefined} />
-              </IconButton>
+              </button>
             </span>
           </div>
           <ErrorMessage
@@ -227,26 +225,24 @@ function ProcessServiceWindow({
 
   return (
     <div className="res321-service-panel" data-service-layout="desktop">
-      <div className="res321-service-head">
-        <span className="res321-service-head-icon" aria-hidden="true">
-          <Server size={16} />
-        </span>
-        <span className="res321-service-head-title">服务</span>
-        <span className="res321-service-head-count">
-          {running}/{processes.length}
-        </span>
-        <IconButton
-          appearance="v321"
-          size="sm"
-          className="res321-service-refresh"
-          label="刷新服务"
-          onClick={() => void query.refetch()}
-          disabled={query.isFetching}
-        >
-          <RefreshCw size={16} className={query.isFetching ? "animate-spin" : undefined} />
-        </IconButton>
-      </div>
       <div className="res321-service-body">
+        <div className="res321-preview-head res321-service-list-head">
+          <strong>服务</strong>
+          <span className="res321-preview-head-meta">
+            <small>
+              {running}/{processes.length}
+            </small>
+            <button
+              type="button"
+              className="res321-preview-refresh"
+              aria-label="刷新服务"
+              onClick={() => void query.refetch()}
+              disabled={query.isFetching}
+            >
+              <RefreshCw size={16} className={query.isFetching ? "animate-spin" : undefined} />
+            </button>
+          </span>
+        </div>
         <ErrorMessage
           appearance="v321"
           message={query.isError ? "服务读取失败，请刷新重试。" : null}

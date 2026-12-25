@@ -129,6 +129,7 @@ describe("ResourcePreviewPanel", () => {
     expect(await screen.findByText("web")).toBeVisible();
     expect(screen.getByText("worker")).toBeVisible();
     expect(screen.getByText("不可预览")).toBeVisible();
+    expect(screen.queryByText(/预览只允许访问/)).toBeNull();
     expect(useWindowStore.getState().windows).toHaveLength(0);
     const previewButton = screen.getByRole("button", { name: /预览 web/ });
     expect(previewButton).toBeEnabled();
