@@ -78,13 +78,15 @@ export function GitHistoryList({
     return <EmptyState icon={<GitBranch />} title="还没有提交" className="h-full py-6" />;
   if (history.isPending)
     return (
-      <p className="flex items-center gap-2 px-2 py-3 text-[11px] text-ink-3">
-        <Loader2 size={12} className="animate-spin motion-reduce:animate-none" /> 读取历史…
+      <p className="flex items-center gap-2 px-2 py-3 text-[11px] text-ds-ink-3 min-[900px]:text-[12px]">
+        <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{" "}
+        读取历史…
       </p>
     );
   if (history.isError && !history.data)
     return (
       <ErrorMessage
+        appearance="v321"
         message="历史读取失败，请重试。"
         retry={{ label: "重试", run: () => void history.refetch() }}
       />
@@ -151,7 +153,7 @@ export function GitHistoryList({
                     {refs.hidden.length ? (
                       <span
                         title={refs.hidden.join(", ")}
-                        className="shrink-0 text-[9px] text-ink-3"
+                        className="shrink-0 text-[9px] text-ink-3 min-[900px]:text-[12px]"
                       >
                         +{refs.hidden.length}
                         <span className="sr-only">
@@ -205,6 +207,7 @@ export function GitHistoryList({
       )}
       {history.isError ? (
         <ErrorMessage
+          appearance="v321"
           message="加载更多失败，已保留已加载的提交。"
           retry={{ label: "重试", run: () => void history.fetchNextPage() }}
         />
@@ -236,15 +239,17 @@ function CommitFiles({
     return (
       <p
         style={{ paddingLeft: indent }}
-        className="flex items-center gap-2 py-1 pr-2 text-[10.5px] text-ink-3"
+        className="flex items-center gap-2 py-1 pr-2 text-[10.5px] text-ds-ink-3 min-[900px]:text-[12px]"
       >
-        <Loader2 size={11} className="animate-spin motion-reduce:animate-none" /> 读取文件…
+        <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{" "}
+        读取文件…
       </p>
     );
   if (commit.isError)
     return (
       <div style={{ paddingLeft: indent }} className="py-1 pr-2">
         <ErrorMessage
+          appearance="v321"
           message={
             commit.error instanceof ApiError && commit.error.code === "GIT_UNAVAILABLE"
               ? "该提交已不在本地仓库，请刷新历史。"
@@ -284,7 +289,7 @@ function CommitFiles({
               style={{ paddingLeft: indent }}
               className="res321-git-history-file-row"
             >
-              <span className="w-8 shrink-0 text-[9px] text-ink-3">
+              <span className="w-8 shrink-0 text-[9px] text-ds-ink-3 min-[900px]:text-[12px]">
                 {FILE_STATUS_LABEL[file.status]}
               </span>
               <span className="res321-git-history-file-path">
@@ -295,7 +300,10 @@ function CommitFiles({
         ))}
       </ul>
       {value.filesTruncated ? (
-        <p style={{ paddingLeft: indent }} className="pt-1 pr-2 text-[10px] text-warning">
+        <p
+          style={{ paddingLeft: indent }}
+          className="pt-1 pr-2 text-[10px] text-ds-warning min-[900px]:text-[12px]"
+        >
           仅显示前 2000 个文件
         </p>
       ) : null}

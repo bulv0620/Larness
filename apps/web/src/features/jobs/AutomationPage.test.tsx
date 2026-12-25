@@ -308,10 +308,8 @@ it("shows the empty state with a create action and creates a script job", async 
   expect(await screen.findByText("还没有自动化任务")).toBeVisible();
   expect(screen.getByText("还没有自动化任务").closest("[data-empty-state]")).not.toBeNull();
   expect(screen.queryByText(/按计划运行项目任务/)).toBeNull();
-  await expect
-    .poll(() => screen.getAllByRole("button", { name: "新建任务" }).length)
-    .toBeGreaterThan(0);
-  fireEvent.click(screen.getAllByRole("button", { name: "新建任务" })[0] as HTMLElement);
+  expect(screen.getAllByRole("button", { name: "新建任务" })).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "新建任务" }));
   expect(await screen.findByRole("heading", { name: "新建任务" })).toBeVisible();
   expect(screen.getByText("脚本以本机账户权限运行，可访问项目外文件和网络。")).toBeVisible();
   fireEvent.change(screen.getByLabelText("任务名称"), { target: { value: "新的任务" } });

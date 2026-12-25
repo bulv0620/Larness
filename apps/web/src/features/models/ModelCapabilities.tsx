@@ -55,11 +55,14 @@ export function ModelCapabilities({ model }: { model: ApiCatalogModel }) {
         tabIndex={0}
         className="inline-flex shrink-0 items-center gap-1.5 rounded px-1 font-ds text-ds-ink-2 outline-none ds-focus-ring"
       >
-        {visuals ? <Image size={13} aria-hidden="true" /> : null}
-        {tools ? <Wrench size={13} aria-hidden="true" /> : null}
-        {thinking ? <Brain size={13} aria-hidden="true" /> : null}
+        {visuals ? <Image size={16} aria-hidden="true" /> : null}
+        {tools ? <Wrench size={16} aria-hidden="true" /> : null}
+        {thinking ? <Brain size={16} aria-hidden="true" /> : null}
         {window ? (
-          <span aria-hidden="true" className="font-ds-mono text-[10px] tabular-nums">
+          <span
+            aria-hidden="true"
+            className="font-ds-mono text-[10px] tabular-nums min-[900px]:text-[12px]"
+          >
             {window}
           </span>
         ) : null}

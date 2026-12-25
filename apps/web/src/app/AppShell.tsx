@@ -310,7 +310,11 @@ function WorkspacePresentation({ version }: { version?: string }) {
                 />
               ) : null}
               <WindowCloseDialog />
-              <ErrorMessage message={workspaceError} onDismiss={() => setWorkspaceError(null)} />
+              <ErrorMessage
+                appearance="v321"
+                message={workspaceError}
+                onDismiss={() => setWorkspaceError(null)}
+              />
             </div>
           </div>
 

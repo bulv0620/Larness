@@ -71,7 +71,7 @@ export function AttachmentTray({
                 disabled={disabled}
                 title={disabled ? (retryDisabledReason ?? undefined) : undefined}
                 onClick={() => onRetry(item.key)}
-                className="inline-flex min-h-8 items-center rounded-ds-control px-1.5 text-ds-brand text-[12px] enabled:hover:underline disabled:cursor-not-allowed disabled:opacity-45 ds-focus-ring"
+                className="inline-flex min-h-8 items-center rounded-ds-control px-1.5 text-ds-brand text-[12px] enabled:hover:underline disabled:cursor-not-allowed disabled:opacity-45 ds-focus-ring max-[899px]:min-h-11"
               >
                 重试
               </button>

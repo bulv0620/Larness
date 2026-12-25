@@ -3276,3 +3276,67 @@
     height: 44px;
   }
 }
+
+/* 161 WP-10: desktop auxiliary text meets the 12px floor and controls use 16px
+   icons. Mobile keeps the pre-existing hierarchy above these breakpoints. */
+@media (min-width: 900px) {
+  .ws321-project-indicator,
+  .ws321-project-builtin,
+  .ws321-host-avatar,
+  .ws321-rail-badge,
+  .ws321-think-label,
+  .ws321-settle-code,
+  .ws321-settle-blocked {
+    font-size: 12px;
+  }
+
+  .ws321-project-indicator {
+    line-height: 16px;
+  }
+
+  .ws321-project-indicator svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  .ws321-draft-badge {
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .ws321-host-avatar {
+    line-height: 16px;
+  }
+
+  .ws321-rail-badge {
+    line-height: 16px;
+  }
+
+  .ws321-think-label {
+    padding: 0 5px;
+    line-height: 18px;
+  }
+
+  .ws321-empty-row svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ws321-root .ws321-attachment-chip,
+  .ws321-root .ws321-result-card {
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .ws321-comp-chev,
+  .ws321-project-chip svg:last-child {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ws321-copy-btn {
+    width: 32px;
+    height: 32px;
+  }
+}

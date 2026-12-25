@@ -129,7 +129,7 @@ export function OpsList({
                           </span>
                           {failed ? (
                             <span className="mt-0.5 inline-flex items-center gap-1 font-ds ds-type-caption font-medium text-ds-danger">
-                              <TriangleAlert size={12} aria-hidden="true" className="shrink-0" />
+                              <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
                               <span>
                                 {OPS_STATE_LABEL[service.observedState]} ·{" "}
                                 {reason?.title ?? "服务异常"}
@@ -138,7 +138,7 @@ export function OpsList({
                           ) : null}
                           {service.namespaceMismatch ? (
                             <span className="mt-0.5 inline-flex items-center gap-1 font-ds ds-type-caption font-medium text-ds-warning">
-                              <TriangleAlert size={12} aria-hidden="true" className="shrink-0" />
+                              <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
                               <span>命名空间不一致：{service.namespace}</span>
                             </span>
                           ) : null}

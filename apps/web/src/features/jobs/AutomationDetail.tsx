@@ -593,7 +593,7 @@ export function AutomationDetail({
 
         {runId === null && latestFailedRun !== undefined && !runDetailLoading ? (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 px-1 font-ds ds-type-caption text-ds-ink-2">
-            <TriangleAlert size={13} aria-hidden="true" className="text-ds-warning" />
+            <TriangleAlert size={16} aria-hidden="true" className="text-ds-warning" />
             <span>上次运行失败</span>
             <button
               type="button"

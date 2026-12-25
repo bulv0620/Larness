@@ -525,7 +525,7 @@ export function ProjectSidebar({
               onClick={toggleSidebar}
               className="ws321-icon-btn"
             >
-              <PanelLeft size={18} />
+              <PanelLeft size={16} />
             </button>
           </div>
           <button
@@ -637,7 +637,7 @@ export function ProjectSidebar({
                 onClick={toggleSidebar}
                 className="ws321-icon-btn"
               >
-                <PanelLeft size={18} />
+                <PanelLeft size={16} />
               </button>
             )}
           </div>
@@ -1126,7 +1126,11 @@ export function ProjectSidebar({
         </div>
       ) : null}
 
-      <ErrorMessage message={reorderError} onDismiss={() => setReorderError(null)} />
+      <ErrorMessage
+        appearance="v321"
+        message={reorderError}
+        onDismiss={() => setReorderError(null)}
+      />
 
       <RenameSessionDialog
         session={dialog?.kind === "rename-session" ? { id: dialog.id, title: dialog.title } : null}
@@ -1256,6 +1260,7 @@ function ConfirmActionDialog({
 
   return (
     <ConfirmDialog
+      appearance="v321"
       open={open}
       title={title}
       description={description}

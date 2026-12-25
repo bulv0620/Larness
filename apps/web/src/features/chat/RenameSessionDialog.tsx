@@ -50,22 +50,24 @@ export function RenameSessionDialog({
 
   return (
     <Dialog open={open && session !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent>
+      <DialogContent appearance="v321" size="sm">
         <DialogTitle>重命名会话</DialogTitle>
         <DialogDescription>标题只用于展示，不参与授权。</DialogDescription>
         <Input
+          appearance="v321"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           aria-label="会话标题"
           autoFocus
-          className="mt-4 h-9"
+          className="mt-4"
         />
-        <ErrorMessage message={error} onDismiss={() => setError(null)} />
+        <ErrorMessage appearance="v321" message={error} onDismiss={() => setError(null)} />
         <div className="mt-5 flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
+          <Button appearance="v321" variant="secondary" size="sm" onClick={onClose}>
             取消
           </Button>
           <Button
+            appearance="v321"
             variant="primary"
             size="sm"
             disabled={busy || !title.trim()}

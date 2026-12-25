@@ -276,7 +276,7 @@ function ApprovalPanel({
   return (
     <section ref={panelRef} aria-label="待处理审批" className="ws321-pending-card is-approval">
       <div className="ws321-pending-kicker is-warning">
-        <ShieldCheck size={15} aria-hidden="true" />
+        <ShieldCheck size={16} aria-hidden="true" />
         <span>需要你批准</span>
         {total > 1 ? (
           <div className="ws321-pending-nav">
@@ -286,7 +286,7 @@ function ApprovalPanel({
               disabled={busy || index === 0}
               onClick={() => navigate(-1)}
             >
-              <ChevronLeft size={15} aria-hidden="true" />
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <span>
               {index + 1}/{total}
@@ -297,7 +297,7 @@ function ApprovalPanel({
               disabled={busy || index === total - 1}
               onClick={() => navigate(1)}
             >
-              <ChevronRight size={15} aria-hidden="true" />
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
         ) : null}
@@ -365,7 +365,7 @@ function ApprovalPanel({
           正在同步最新状态，暂不能提交审批。
         </p>
       ) : null}
-      <ErrorMessage message={error} onDismiss={() => setError(null)} />
+      <ErrorMessage appearance="v321" message={error} onDismiss={() => setError(null)} />
       <div className="ws321-pending-actions">
         <Button
           appearance="v321"

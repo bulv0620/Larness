@@ -428,7 +428,7 @@ export function OpsDetail({
             <p className="m-0 mt-1 text-[12.5px] leading-[18px] text-ds-ink-2 min-[900px]:text-[12px]">
               {opsProjectLabel(confirmation.service)}
             </p>
-            <p className="m-0 mt-1 break-all font-ds-mono text-[11px] leading-[16px] text-ds-ink-2">
+            <p className="m-0 mt-1 break-all font-ds-mono text-[11px] leading-[16px] text-ds-ink-2 min-[900px]:text-[12px]">
               {confirmation.service.pm2Name}
             </p>
           </div>

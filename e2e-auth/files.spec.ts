@@ -148,7 +148,7 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     await expect.poll(() => filePanel.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(100);
     await createdFolder.click({ button: "right" });
     await page.getByRole("menuitem", { name: "删除…" }).click();
-    const createdFolderDialog = page.getByRole("dialog", { name: "删除目录" });
+    const createdFolderDialog = page.getByRole("alertdialog", { name: "删除目录" });
     await createdFolderDialog.getByRole("button", { name: "确认删除" }).click();
     await expect(createdFolder).toHaveCount(0);
     await page.screenshot({ path: path.join(tmpdir(), "larness-fr-9-compact-toolbar.png") });
@@ -351,7 +351,7 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     );
     await childRow.click({ button: "right" });
     await page.getByRole("menuitem", { name: "删除…" }).click();
-    const deleteDialog = page.getByRole("dialog", { name: "删除文件" });
+    const deleteDialog = page.getByRole("alertdialog", { name: "删除文件" });
     await expect(deleteDialog).toContainText("sub/child.txt");
     const cancelDelete = deleteDialog.getByRole("button", { name: "取消" });
     await expect(cancelDelete).toBeFocused();
@@ -506,7 +506,7 @@ test("M2 files edit real bytes, retain conflicting drafts, confirm close and res
     const folderRow = resources.getByRole("button", { name: "目录 renamed-folder", exact: true });
     await folderRow.click({ button: "right" });
     await page.getByRole("menuitem", { name: "删除…" }).click();
-    const folderDialog = page.getByRole("dialog", { name: "删除目录" });
+    const folderDialog = page.getByRole("alertdialog", { name: "删除目录" });
     await expect(folderDialog).toContainText("所有文件和子目录");
     await folderDialog.getByRole("button", { name: "取消" }).click();
     expect(

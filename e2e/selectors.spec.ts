@@ -194,7 +194,7 @@ test.describe("VA-2 desktop selectors", () => {
     const options = page.getByRole("dialog", { name: "消息选项" });
     await options.getByRole("button", { name: "审批策略：标准审批" }).click();
     await options.getByRole("menuitemradio", { name: /完全自主/ }).click();
-    const dialog = page.getByRole("dialog", { name: "启用完全自主？" });
+    const dialog = page.getByRole("alertdialog", { name: "启用完全自主？" });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "取消" }).click();
     await expect(dialog).toHaveCount(0);
@@ -313,7 +313,7 @@ test.describe("VA-2 mobile selectors", () => {
     await expect(optionsSheet).toContainText("所有工具免人工审批");
 
     await optionsSheet.getByRole("menuitemradio", { name: /完全自主/ }).click();
-    const confirm = page.getByRole("dialog", { name: "启用完全自主？" });
+    const confirm = page.getByRole("alertdialog", { name: "启用完全自主？" });
     await expect(confirm).toBeVisible();
     await confirm.getByRole("button", { name: "取消" }).click();
     await expect(confirm).toHaveCount(0);

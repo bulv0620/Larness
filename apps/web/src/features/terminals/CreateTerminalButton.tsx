@@ -34,6 +34,7 @@ export function CreateTerminalButton({
         {children ?? "新建终端"}
       </button>
       <ConfirmDialog
+        appearance="v321"
         open={request !== null}
         title="创建终端确认"
         description="终端以本机账户权限运行，可访问项目外文件。"

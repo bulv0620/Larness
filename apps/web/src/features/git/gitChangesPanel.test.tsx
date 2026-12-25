@@ -307,7 +307,7 @@ it("unstages exact paths and only discards an untracked file after confirmation"
   await waitFor(() => expect(screen.getByRole("button", { name: "暂存 a.txt" })).toBeEnabled());
   expect(mutations).toEqual([{ action: "unstage", paths: ["a.txt"] }]);
   fireEvent.click(screen.getByRole("button", { name: "放弃更改 new.txt" }));
-  const dialog = await screen.findByRole("dialog", { name: "放弃更改？" });
+  const dialog = await screen.findByRole("alertdialog", { name: "放弃更改？" });
   expect(dialog).toHaveTextContent("无法通过 Git 恢复");
   expect(mutations).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "取消" }));

@@ -68,7 +68,7 @@ export function DemoFileWindow({
       <div className="res321-file-body">
         <Suspense
           fallback={
-            <div className="flex h-full items-center justify-center gap-2 text-[11px] text-ink-3">
+            <div className="flex h-full items-center justify-center gap-2 text-[12px] text-ds-ink-3">
               <Loader2 size={14} className="animate-spin" />
               正在加载编辑器…
             </div>

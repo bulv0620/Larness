@@ -89,26 +89,26 @@ export function AttachmentCard({
     >
       {busy ? (
         <Loader2
-          size={11}
+          size={16}
           aria-hidden="true"
           className="shrink-0 animate-spin text-ds-ink-2 motion-reduce:animate-none"
         />
       ) : (
-        <FileTypeIcon path={item.filename} size={13} />
+        <FileTypeIcon path={item.filename} size={16} />
       )}
       <button
         type="button"
         onClick={onOpen}
         disabled={item.status !== "ready" || onOpen === undefined}
         title={unavailableHint}
-        className="min-w-0 max-w-[180px] truncate text-left text-[11px] text-ds-ink-2 enabled:hover:text-ds-ink disabled:cursor-default"
+        className="min-w-0 max-w-[180px] truncate text-left text-[11px] text-ds-ink-2 enabled:hover:text-ds-ink disabled:cursor-default min-[900px]:text-[12px]"
       >
         {item.filename}
         {unavailableHint ? <span className="sr-only">（{unavailableHint}）</span> : null}
       </button>
       {failed ? (
         <AlertTriangle
-          size={10}
+          size={16}
           aria-hidden="true"
           className={cn("shrink-0 text-ds-danger", onRemove ? null : "mr-0.5")}
         />
@@ -122,7 +122,7 @@ export function AttachmentCard({
           aria-label={`移除 ${item.filename}`}
           className="shrink-0 rounded-full p-0.5 text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink disabled:opacity-40"
         >
-          <X size={10} />
+          <X size={16} />
         </button>
       ) : null}
     </div>

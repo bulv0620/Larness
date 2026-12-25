@@ -162,7 +162,7 @@ async function cleanupProject(page: Page, root: string) {
 
 async function enableAutonomous(page: Page) {
   await chooseApprovalPolicy(page, /完全自主/);
-  const dialog = page.getByRole("dialog", { name: "启用完全自主？" });
+  const dialog = page.getByRole("alertdialog", { name: "启用完全自主？" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "确认启用" }).click();
   await expect(dialog).toBeHidden();
@@ -713,7 +713,7 @@ test("VA-8 mobile development services separate identity, actions, logs and stop
     await expect(services.getByText("服务详情")).toBeVisible();
 
     await stopRow.click();
-    const dialog = page.getByRole("dialog");
+    const dialog = page.getByRole("alertdialog");
     await expect(dialog).toContainText("停止开发服务？");
     await expect(dialog).toContainText("web-fixture");
     await expect(dialog).toContainText(`127.0.0.1:${servePort}`);
@@ -754,7 +754,7 @@ test("VA-8 mobile development services separate identity, actions, logs and stop
     await expect(services.getByText("服务详情")).toBeVisible();
     await expect(services.getByText("web-fixture")).toBeVisible();
     await services.getByRole("button", { name: /停止开发服务/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "确认停止" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "确认停止" }).click();
     await expect
       .poll(async () => {
         const rows = await listProcesses(page, projectId);
@@ -836,7 +836,7 @@ test("phase 4 mobile workspace round-trips drafts, files, terminal keys and open
 
     await mobileTabs.getByRole("tab", { name: "终端" }).click();
     await aside.getByRole("button", { name: "新建终端", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "创建终端确认" })).toBeVisible();
+    await expect(page.getByRole("alertdialog", { name: "创建终端确认" })).toBeVisible();
     await page.getByRole("button", { name: "确认创建" }).click();
     const terminal = page.getByTestId("live-terminal");
     await expect(terminal).toHaveAttribute("data-terminal-id", /^term_/, { timeout: 20_000 });

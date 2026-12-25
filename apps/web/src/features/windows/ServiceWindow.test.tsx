@@ -128,7 +128,7 @@ it("confirms before stopping the process group", async () => {
   renderWindow();
   fireEvent.click(await screen.findByRole("button", { name: /web/ }));
   fireEvent.click(await screen.findByRole("button", { name: "停止" }));
-  const dialog = await screen.findByRole("dialog");
+  const dialog = await screen.findByRole("alertdialog");
   expect(within(dialog).getByText("停止开发服务？")).toBeTruthy();
   expect(dialog).toHaveTextContent("web");
   expect(dialog).toHaveTextContent("pnpm");
@@ -268,7 +268,7 @@ it("binds mobile stop confirmation to the selected service and keeps cancel safe
   renderWindow({}, { layout: "mobile" });
   fireEvent.click(await screen.findByRole("button", { name: /web/ }));
   fireEvent.click(await screen.findByRole("button", { name: /停止开发服务/ }));
-  const dialog = await screen.findByRole("dialog");
+  const dialog = await screen.findByRole("alertdialog");
   expect(within(dialog).getByText("停止开发服务？")).toBeTruthy();
   expect(dialog).toHaveTextContent("web");
   expect(dialog).toHaveTextContent("pnpm");

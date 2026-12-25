@@ -803,6 +803,7 @@ export function Composer({
         </p>
       ) : null}
       <ErrorMessage
+        appearance="v321"
         message={saveError?.sessionId === sessionId ? saveError.message : null}
         onDismiss={() => setSaveError(null)}
       />
@@ -882,7 +883,12 @@ export function Composer({
           event.target.value = "";
         }}
       />
-      <Toast message={toast?.message ?? null} tone={toast?.tone} onDismiss={() => setToast(null)} />
+      <Toast
+        appearance="v321"
+        message={toast?.message ?? null}
+        tone={toast?.tone}
+        onDismiss={() => setToast(null)}
+      />
       {preview ? (
         <AttachmentPreview
           sessionId={sessionId}
@@ -999,6 +1005,7 @@ export function Composer({
         )}
       </div>
       <ConfirmDialog
+        appearance="v321"
         open={confirmAutonomous}
         title="启用完全自主？"
         description="Agent 将不再逐次请求工具审批，可自行修改或删除文件、执行命令、进行 Git 推送等操作。程序以本机账户权限运行，可访问项目外文件和网络。请仅在信任当前任务时启用。此设置从下一轮起在当前会话持续生效，随时可以切回标准审批。"

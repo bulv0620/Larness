@@ -234,6 +234,7 @@ export function ConversationWorkspace({
           <div className="ws321-conv-actions">
             {centered ? null : (
               <IconButton
+                appearance="v321"
                 label={resourceToggleLabel}
                 className="hidden md:inline-flex"
                 onClick={onResourceToggle}
@@ -244,11 +245,11 @@ export function ConversationWorkspace({
             {hasSessionActions ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <IconButton label="会话操作">
+                  <IconButton appearance="v321" label="会话操作">
                     <MoreHorizontal size={16} />
                   </IconButton>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-[190px]">
+                <DropdownMenuContent appearance="v321" align="end" className="w-[190px]">
                   {renderSessionMenu()}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -288,17 +289,17 @@ export function ConversationWorkspace({
           </div>
           <div className="ws321-mtopbar-right">
             <div className={cn("ws321-mtopbar-capsule", !hasSessionActions && "is-placeholder")}>
-              <IconButton label="工作空间" onClick={() => openMobileWorkspace()}>
+              <IconButton appearance="v321" label="工作空间" onClick={() => openMobileWorkspace()}>
                 <PanelRight size={18} />
               </IconButton>
               {hasSessionActions ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <IconButton label="会话操作">
+                    <IconButton appearance="v321" label="会话操作">
                       <MoreHorizontal size={18} />
                     </IconButton>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-[190px]">
+                  <DropdownMenuContent appearance="v321" align="end" className="w-[190px]">
                     {renderSessionMenu()}
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -332,6 +333,7 @@ export function ConversationWorkspace({
       {centered ? (
         <div className="ws321-conv-float-actions hidden md:flex">
           <IconButton
+            appearance="v321"
             label={resourceToggleLabel}
             className="hidden md:inline-flex"
             onClick={onResourceToggle}

@@ -43,7 +43,9 @@ function CloseRequest({ request }: { request: { windowId: string; tabIds: string
       }}
     >
       <DialogContent
-        className="pointer-events-auto space-y-4 text-sm"
+        appearance="v321"
+        size="md"
+        className="pointer-events-auto space-y-4"
         onEscapeKeyDown={(event) => {
           if (blocked) event.preventDefault();
         }}
@@ -57,16 +59,19 @@ function CloseRequest({ request }: { request: { windowId: string; tabIds: string
             ? `${dirty?.title ?? "文件"} 有未保存的改动。`
             : "最小化可以保留这些 Tab，关闭后需要重新打开。"}
         </DialogDescription>
-        <ErrorMessage message={error} onDismiss={() => setError("")} />
+        <ErrorMessage appearance="v321" message={error} onDismiss={() => setError("")} />
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="secondary" disabled={blocked} onClick={dismiss}>
+          <Button appearance="v321" variant="secondary" disabled={blocked} onClick={dismiss}>
             取消
           </Button>
           {!confirmed ? (
-            <Button onClick={() => setConfirmed(true)}>关闭全部 Tab</Button>
+            <Button appearance="v321" variant="primary" onClick={() => setConfirmed(true)}>
+              关闭全部 Tab
+            </Button>
           ) : dirty ? (
             <>
               <Button
+                appearance="v321"
                 variant="secondary"
                 disabled={blocked}
                 onClick={() => {
@@ -77,6 +82,8 @@ function CloseRequest({ request }: { request: { windowId: string; tabIds: string
                 放弃改动并继续
               </Button>
               <Button
+                appearance="v321"
+                variant="primary"
                 disabled={blocked}
                 onClick={() => {
                   setBusy(true);

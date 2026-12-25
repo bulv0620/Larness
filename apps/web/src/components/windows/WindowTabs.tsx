@@ -30,7 +30,7 @@ function TabIcon({ kind, path }: { kind: WindowKind; path: string }) {
         : kind === "browser"
           ? Globe2
           : GitCompare;
-  return <Icon size={11.5} className="shrink-0 text-ink-3" />;
+  return <Icon size={16} className="shrink-0 text-ink-3" />;
 }
 
 function projectLabel(projectId: string | null, originType: string, name?: string): string {
@@ -92,7 +92,11 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
 
   return (
     <div ref={rootRef} className="res321-window-tabs" data-kind={kind}>
-      <ErrorMessage message={terminalError} onDismiss={() => setTerminalError("")} />
+      <ErrorMessage
+        appearance="v321"
+        message={terminalError}
+        onDismiss={() => setTerminalError("")}
+      />
       {overflow ? (
         <button
           type="button"
@@ -160,6 +164,8 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                     }}
                   >
                     <Input
+                      appearance="v321"
+                      variant="bare"
                       ref={(node) => node?.focus()}
                       aria-label="终端名称"
                       maxLength={80}
@@ -168,7 +174,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                       onKeyDown={(event) => {
                         if (event.key === "Escape") setRename(null);
                       }}
-                      className="h-5 w-32 border-accent/40 px-1 text-[11px]"
+                      className="h-7 w-32 rounded-ds-control border border-ds-focus bg-ds-content px-1.5 font-ds text-[12px] leading-[18px] text-ds-ink outline-none max-[899px]:h-9 max-[899px]:w-40 max-[899px]:text-[16px]"
                     />
                   </form>
                 ) : (
@@ -242,7 +248,7 @@ export function WindowTabs({ window: win }: { window: ManagedWindow }) {
                   }}
                   className="window-no-drag res321-window-tab-close"
                 >
-                  <X size={12} />
+                  <X size={16} />
                 </button>
               </div>
             </div>

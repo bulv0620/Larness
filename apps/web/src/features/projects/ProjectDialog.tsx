@@ -10,6 +10,8 @@ import {
   DropdownMenuTrigger,
   EmptyState,
   ErrorMessage,
+  IconButton,
+  IconContainer,
   Input,
 } from "@larness/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,7 +38,7 @@ export function ProjectDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-24px)] w-[min(640px,calc(100vw-40px))] overflow-y-auto">
+      <DialogContent appearance="v321" size="lg">
         <ProjectForm onClose={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
@@ -103,64 +105,62 @@ function ProjectForm({ onClose }: { onClose: () => void }) {
         void submit();
       }}
     >
-      <div className="flex items-center gap-2">
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft text-accent">
-          <FolderPlus size={15} />
-        </span>
-        <div>
+      <div className="flex items-center gap-3">
+        <IconContainer size="md" tone="blue">
+          <FolderPlus />
+        </IconContainer>
+        <div className="min-w-0">
           <DialogTitle>添加项目</DialogTitle>
-          <DialogDescription>选择项目目录，然后填写显示名称。</DialogDescription>
+          <DialogDescription className="mt-0.5">选择项目目录，然后填写显示名称。</DialogDescription>
         </div>
       </div>
 
-      <div className="mt-4 rounded-xl border border-line bg-surface-2/40">
-        <div className="flex items-center gap-1 border-b border-line px-2 py-1.5">
-          <button
-            type="button"
-            aria-label="上一级"
-            title="上一级"
+      <div className="mt-4 rounded-ds-group border border-ds-divider bg-ds-secondary">
+        <div className="flex items-center gap-1 border-b border-ds-divider px-2 py-1.5">
+          <IconButton
+            appearance="v321"
+            size="sm"
+            label="上一级"
             disabled={!listing?.parent || loadingListing}
             onClick={() => listing?.parent && browse(listing.parent)}
-            className="flex h-6 w-6 items-center justify-center rounded text-ink-3 hover:bg-black/[.06] hover:text-ink disabled:opacity-40 dark:hover:bg-white/[.08]"
           >
-            <ChevronUp size={13} />
-          </button>
-          <button
-            type="button"
-            aria-label="主目录"
-            title="主目录"
+            <ChevronUp size={16} aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            appearance="v321"
+            size="sm"
+            label="主目录"
             disabled={loadingListing}
             onClick={() => browse(listing?.home)}
-            className="flex h-6 w-6 items-center justify-center rounded text-ink-3 hover:bg-black/[.06] hover:text-ink disabled:opacity-40 dark:hover:bg-white/[.08]"
           >
-            <Home size={12} />
-          </button>
-          <button
-            type="button"
-            aria-label="刷新目录"
-            title="刷新"
+            <Home size={16} aria-hidden="true" />
+          </IconButton>
+          <IconButton
+            appearance="v321"
+            size="sm"
+            label="刷新目录"
             disabled={loadingListing}
             onClick={() => void refetch()}
-            className="flex h-6 w-6 items-center justify-center rounded text-ink-3 hover:bg-black/[.06] hover:text-ink disabled:opacity-40 dark:hover:bg-white/[.08]"
           >
-            <RefreshCw size={12} />
-          </button>
+            <RefreshCw size={16} aria-hidden="true" />
+          </IconButton>
           {roots.length > 0 && (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="sm" disabled={loadingListing}>
-                  <HardDrive size={13} />
+                <Button appearance="v321" variant="secondary" size="sm" disabled={loadingListing}>
+                  <HardDrive size={16} aria-hidden="true" />
                   磁盘与卷
-                  <ChevronDown size={12} />
+                  <ChevronDown size={16} aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
+                appearance="v321"
                 align="start"
                 className="z-[302] max-h-60 max-w-72 overflow-auto"
               >
                 {roots.map((root) => (
                   <DropdownMenuItem key={root.path} onSelect={() => browse(root.path)}>
-                    <HardDrive size={13} className="shrink-0" />
+                    <HardDrive size={16} className="shrink-0" aria-hidden="true" />
                     <span className="truncate" title={root.path}>
                       {root.name}
                     </span>
@@ -169,15 +169,15 @@ function ProjectForm({ onClose }: { onClose: () => void }) {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-          <span className="min-w-0 flex-1 truncate px-1 font-mono text-[10.5px] text-ink-2">
+          <span className="min-w-0 flex-1 truncate px-1 font-ds-mono text-[12px] text-ds-ink-2">
             {listing?.path ?? (listingError ? "目录不可用" : "读取中…")}
           </span>
         </div>
 
         <div className="h-[230px] overflow-auto p-1.5">
           {loadingListing ? (
-            <div className="flex h-full items-center justify-center gap-1.5 text-[11px] text-ink-3">
-              <Loader2 size={12} className="animate-spin" /> 正在读取目录…
+            <div className="flex h-full items-center justify-center gap-1.5 font-ds text-[12px] text-ds-ink-3">
+              <Loader2 size={16} className="animate-spin" aria-hidden="true" /> 正在读取目录…
             </div>
           ) : listingError ? null : listing?.entries.length === 0 ? (
             <EmptyState
@@ -192,59 +192,64 @@ function ProjectForm({ onClose }: { onClose: () => void }) {
                 key={entry.path}
                 type="button"
                 onClick={() => browse(entry.path)}
-                className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[11.5px] text-ink-2 hover:bg-black/[.05] hover:text-ink dark:hover:bg-white/[.07]"
+                className="flex min-h-9 w-full items-center gap-2 rounded-ds-control px-2 text-left font-ds text-[14px] text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink max-[899px]:min-h-11 max-[899px]:text-[15px]"
               >
-                <Folder size={13} className="shrink-0 text-accent/80" />
+                <Folder size={16} className="shrink-0 text-ds-ink-3" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{entry.name}</span>
               </button>
             ))
           )}
           {!loadingListing && !listingError && listing?.truncated ? (
-            <p className="px-2 py-1 text-[10px] text-warning">目录过多，仅显示前 500 项</p>
+            <p className="px-2 py-1 font-ds text-[12px] text-ds-warning">
+              目录过多，仅显示前 500 项
+            </p>
           ) : null}
         </div>
       </div>
 
       <label
         htmlFor={`${fieldId}-directory`}
-        className="mt-3 block text-[11px] font-medium text-ink-2"
+        className="mt-3 block font-ds ds-type-group-label text-ds-ink-2"
       >
         项目目录（也可直接粘贴绝对路径）
         <Input
+          appearance="v321"
           id={`${fieldId}-directory`}
           value={rootPath}
           onChange={(event) => setManualPath(event.target.value)}
           aria-label="项目目录"
           placeholder="粘贴目录的绝对路径"
           spellCheck={false}
-          className="mt-1.5 h-9 font-mono text-[11.5px]"
+          className="mt-1.5 font-ds-mono"
         />
       </label>
 
       <label
         htmlFor={`${fieldId}-name`}
-        className="mt-2.5 block text-[11px] font-medium text-ink-2"
+        className="mt-2.5 block font-ds ds-type-group-label text-ds-ink-2"
       >
         显示名称（可选）
         <Input
+          appearance="v321"
           id={`${fieldId}-name`}
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="默认取目录名"
-          className="mt-1.5 h-9 text-[11.5px]"
+          className="mt-1.5"
         />
       </label>
 
       <ErrorMessage
+        appearance="v321"
         message={error ?? listingError}
         onDismiss={error ? () => setError(null) : undefined}
       />
 
       <div className="mt-5 flex justify-end gap-2">
-        <Button variant="secondary" size="sm" onClick={onClose}>
+        <Button appearance="v321" variant="secondary" size="sm" onClick={onClose}>
           取消
         </Button>
-        <Button type="submit" variant="primary" size="sm" disabled={!canSubmit}>
+        <Button appearance="v321" type="submit" variant="primary" size="sm" disabled={!canSubmit}>
           {busy ? "正在添加…" : "添加项目"}
         </Button>
       </div>

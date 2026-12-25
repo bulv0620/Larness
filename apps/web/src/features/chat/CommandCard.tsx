@@ -90,7 +90,7 @@ export function CommandCard({ commandId }: { commandId: string }) {
   });
   return (
     <section aria-label="命令执行" className="ws321-command-card mt-2 overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[11px]">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[11px] min-[900px]:text-[12px]">
         <span className="font-semibold text-ds-ink">命令执行</span>
         <span role="status" className="text-ds-ink-2">
           {state.data ? LABELS[state.data.status] : state.error ? "命令不可用" : "正在读取状态…"}
@@ -124,6 +124,7 @@ export function CommandCard({ commandId }: { commandId: string }) {
         </p>
       ) : null}
       <ErrorMessage
+        appearance="v321"
         message={
           cancel.error
             ? "取消命令失败，请刷新确认。"

@@ -293,7 +293,7 @@ export function AttachmentPreview({
             onClick={onClose}
             className="ws321-preview-close grid size-11 place-items-center rounded-ds-control text-ds-ink-2 hover:bg-ds-hover hover:text-ds-ink ds-focus-ring"
           >
-            <X size={14} />
+            <X size={16} />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-auto p-4">

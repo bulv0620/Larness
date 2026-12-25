@@ -6,6 +6,7 @@ import {
   DropdownMenuTrigger,
   ErrorMessage,
   FormSelect,
+  IconButton,
   Input,
 } from "@larness/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -223,15 +224,21 @@ export function GitBranchToolbar({
     >
       <div className="res321-git-branch-title">
         分支
-        <button type="button" aria-label="关闭分支管理" onClick={() => setBranchOpen(false)}>
-          <X size={16} />
-        </button>
+        <IconButton
+          appearance="v321"
+          size="sm"
+          label="关闭分支管理"
+          onClick={() => setBranchOpen(false)}
+        >
+          <X size={16} aria-hidden="true" />
+        </IconButton>
       </div>
       <p className="res321-git-branch-meta">
         <span>{data.upstream ?? "未设置上游"}</span>
         {syncChip}
       </p>
       <FormSelect
+        appearance="v321"
         label="切换分支"
         value={data.branch}
         disabled={busy || !branches.data}
@@ -253,6 +260,7 @@ export function GitBranchToolbar({
         }}
       >
         <Input
+          appearance="v321"
           aria-label="新分支名"
           value={branchName}
           onChange={(event) => setBranchName(event.target.value)}
@@ -300,18 +308,18 @@ export function GitBranchToolbar({
             disabled={busy || remoteDisabled}
             onSelect={() => void runRemote("pull")}
           >
-            <ArrowDown size={14} aria-hidden="true" />
+            <ArrowDown size={16} aria-hidden="true" />
             拉取（仅快进）
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={busy || remoteDisabled}
             onSelect={() => void runRemote("push")}
           >
-            <ArrowUp size={14} aria-hidden="true" />
+            <ArrowUp size={16} aria-hidden="true" />
             推送
           </DropdownMenuItem>
           <DropdownMenuItem disabled={busy} onSelect={() => void run(async () => {})}>
-            <RefreshCw size={14} aria-hidden="true" />
+            <RefreshCw size={16} aria-hidden="true" />
             刷新 Git
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -331,7 +339,11 @@ export function GitBranchToolbar({
           {actions}
           {popover}
         </div>
-        <ErrorMessage message={error || null} onDismiss={error ? () => setError("") : undefined} />
+        <ErrorMessage
+          appearance="v321"
+          message={error || null}
+          onDismiss={error ? () => setError("") : undefined}
+        />
         <span role="status" className="sr-only">
           {announcement}
         </span>
@@ -350,7 +362,11 @@ export function GitBranchToolbar({
       {syncChip}
       {moreMenu}
       {popover}
-      <ErrorMessage message={error || null} onDismiss={error ? () => setError("") : undefined} />
+      <ErrorMessage
+        appearance="v321"
+        message={error || null}
+        onDismiss={error ? () => setError("") : undefined}
+      />
       <span role="status" className="sr-only">
         {announcement}
       </span>

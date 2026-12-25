@@ -12,16 +12,24 @@ test("keeps the autonomous confirmation readable on hover and keyboard focus", a
     await options.getByRole("button", { name: "审批策略：标准审批" }).click();
     await options.getByRole("menuitemradio", { name: /完全自主/ }).click();
 
-    const dialog = page.getByRole("dialog", { name: "启用完全自主？" });
+    const dialog = page.getByRole("alertdialog", { name: "启用完全自主？" });
     const confirm = dialog.getByRole("button", { name: "确认启用" });
     await expect(confirm).toBeVisible();
     const background = await confirm.evaluate(
       (element) => getComputedStyle(element).backgroundColor,
     );
+    const dangerInk = await page.evaluate(() => {
+      const sample = document.createElement("span");
+      sample.style.backgroundColor = "var(--ds-danger-ink)";
+      document.body.append(sample);
+      const color = getComputedStyle(sample).backgroundColor;
+      sample.remove();
+      return color;
+    });
     await confirm.hover();
-    await expect(confirm).toHaveCSS("filter", "brightness(1.1)");
+    await expect(confirm).toHaveCSS("filter", "brightness(0.95)");
     await expect(confirm).toHaveCSS("background-color", background);
-    await expect(confirm).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(confirm).toHaveCSS("color", dangerInk);
 
     await dialog.getByRole("heading").hover();
     await dialog.getByRole("button", { name: "取消" }).press("Tab");

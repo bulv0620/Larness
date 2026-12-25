@@ -70,7 +70,7 @@ export function TransferStatusBar({ hidden = false }: { hidden?: boolean }) {
           </span>
         </span>
         <ChevronRight
-          size={13}
+          size={16}
           strokeWidth={1.75}
           aria-hidden
           className="res321-transfer-chevron"
@@ -153,7 +153,7 @@ function DirectionCount({
       data-active={count > 0 ? "true" : "false"}
       className={cn("res321-transfer-direction", count > 0 && "is-active")}
     >
-      <Icon size={12} strokeWidth={1.7} aria-hidden className="shrink-0" />
+      <Icon size={16} strokeWidth={1.7} aria-hidden className="shrink-0" />
       <span data-testid={testId} className="min-w-[1.5ch] font-medium tabular-nums">
         {count}
       </span>
@@ -300,7 +300,7 @@ function MobileTransferRow({
             className="res321-transfer-icon"
             onClick={() => retry(transfer.id)}
           >
-            <RotateCw size={14} />
+            <RotateCw size={16} />
           </button>
         ) : null}
         {transfer.status === "queued" || transfer.status === "running" ? (
@@ -311,7 +311,7 @@ function MobileTransferRow({
             className="res321-transfer-icon"
             onClick={() => cancel(transfer.id)}
           >
-            <X size={14} />
+            <X size={16} />
           </button>
         ) : (
           <button
@@ -321,7 +321,7 @@ function MobileTransferRow({
             className="res321-transfer-icon"
             onClick={() => remove(transfer.id)}
           >
-            <X size={14} />
+            <X size={16} />
           </button>
         )}
       </div>
@@ -382,7 +382,7 @@ export function TransferWindow({ mobile = false }: { mobile?: boolean }) {
             return (
               <li key={transfer.id} data-testid="transfer-row" className="res321-transfer-row">
                 <Icon
-                  size={13}
+                  size={16}
                   strokeWidth={1.8}
                   className={cn(
                     "res321-transfer-row-icon",
@@ -448,7 +448,7 @@ export function TransferWindow({ mobile = false }: { mobile?: boolean }) {
                       className="res321-transfer-icon"
                       onClick={() => retry(transfer.id)}
                     >
-                      <RotateCw size={11} />
+                      <RotateCw size={16} />
                     </button>
                   ) : null}
                   {transfer.status === "queued" || transfer.status === "running" ? (
@@ -459,7 +459,7 @@ export function TransferWindow({ mobile = false }: { mobile?: boolean }) {
                       className="res321-transfer-icon"
                       onClick={() => cancel(transfer.id)}
                     >
-                      <X size={11} />
+                      <X size={16} />
                     </button>
                   ) : (
                     <button
@@ -469,7 +469,7 @@ export function TransferWindow({ mobile = false }: { mobile?: boolean }) {
                       className="res321-transfer-icon"
                       onClick={() => remove(transfer.id)}
                     >
-                      <X size={11} />
+                      <X size={16} />
                     </button>
                   )}
                 </div>

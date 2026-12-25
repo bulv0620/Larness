@@ -97,13 +97,15 @@ export function FileLifecycle() {
             if (!open && !saving) dismiss();
           }}
         >
-          <DialogContent className="pointer-events-auto space-y-4 text-sm">
+          <DialogContent appearance="v321" size="sm" className="pointer-events-auto space-y-4">
             <DialogTitle>未保存的文件</DialogTitle>
             <DialogDescription>{tab.title} 有未保存的改动。</DialogDescription>
-            <ErrorMessage message={error} onDismiss={() => setError(null)} />
-            <div className="flex gap-3">
+            <ErrorMessage appearance="v321" message={error} onDismiss={() => setError(null)} />
+            <div className="flex flex-wrap gap-2">
               <Button
+                appearance="v321"
                 type="button"
+                size="sm"
                 disabled={saving}
                 onClick={() => {
                   setSaving(true);
@@ -115,10 +117,24 @@ export function FileLifecycle() {
               >
                 保存并关闭
               </Button>
-              <Button type="button" variant="secondary" disabled={saving} onClick={close}>
+              <Button
+                appearance="v321"
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={saving}
+                onClick={close}
+              >
                 放弃改动
               </Button>
-              <Button type="button" variant="secondary" disabled={saving} onClick={dismiss}>
+              <Button
+                appearance="v321"
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={saving}
+                onClick={dismiss}
+              >
                 取消
               </Button>
             </div>

@@ -153,7 +153,7 @@ function PreviewBrowser({
           </button>
         ) : null}
         <div className="res321-preview-url">
-          <ShieldCheck size={13} className="res321-preview-url-icon" aria-hidden="true" />
+          <ShieldCheck size={16} className="res321-preview-url-icon" aria-hidden="true" />
           <span title="预览地址">
             {error
               ? "预览不可用"
@@ -161,7 +161,7 @@ function PreviewBrowser({
                 ? `${session.origin}${browser?.path ?? "/"}`
                 : "解析预览来源…"}
           </span>
-          {loading ? <Loader2 size={12} className="animate-spin" /> : null}
+          {loading ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}
         </div>
         <div className={cn("res321-preview-tools", mobile && "is-mobile")}>
           {mobile ? null : <span className="res321-preview-tag">已登记服务</span>}
@@ -172,7 +172,7 @@ function PreviewBrowser({
             onClick={() => setNonce((value) => value + 1)}
             className="res321-preview-nav"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
+            <RefreshCw size={16} className={loading ? "animate-spin" : undefined} />
           </IconButton>
           <IconButton
             appearance="v321"
@@ -231,7 +231,7 @@ function PreviewBrowser({
       </div>
 
       <div className="res321-preview-foot">
-        <Globe2 size={11} className="shrink-0" aria-hidden="true" />
+        <Globe2 size={16} className="shrink-0" aria-hidden="true" />
         <span className="whitespace-nowrap">独立来源</span>
       </div>
     </div>
@@ -272,15 +272,18 @@ function MockBrowser({ tab, layout = "split", onBackList, tabsMenu }: BrowserVie
             refresh();
           }}
         >
-          <ShieldCheck size={11} className="shrink-0 text-success" />
+          <ShieldCheck size={16} className="shrink-0 text-ds-success" aria-hidden="true" />
           <Input
+            appearance="v321"
             variant="bare"
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             aria-label="预览地址"
             className="res321-preview-url-input"
           />
-          {loading ? <Loader2 size={11} className="animate-spin text-ink-3" /> : null}
+          {loading ? (
+            <Loader2 size={14} className="animate-spin text-ds-ink-3" aria-hidden="true" />
+          ) : null}
         </form>
         <div className={cn("res321-preview-tools", mobile && "is-mobile")}>
           {mobile ? null : <span className="res321-preview-tag">已登记服务</span>}
@@ -291,7 +294,7 @@ function MockBrowser({ tab, layout = "split", onBackList, tabsMenu }: BrowserVie
             onClick={refresh}
             className="res321-preview-nav"
           >
-            <RefreshCw size={14} className={loading ? "animate-spin" : undefined} />
+            <RefreshCw size={16} className={loading ? "animate-spin" : undefined} />
           </IconButton>
           {tabsMenu}
         </div>
@@ -302,7 +305,7 @@ function MockBrowser({ tab, layout = "split", onBackList, tabsMenu }: BrowserVie
       </div>
 
       <div className="res321-preview-foot">
-        <Globe2 size={11} className="shrink-0" aria-hidden="true" />
+        <Globe2 size={16} className="shrink-0" aria-hidden="true" />
         <span className="whitespace-nowrap">演示预览</span>
       </div>
     </div>

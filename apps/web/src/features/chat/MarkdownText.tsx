@@ -78,7 +78,7 @@ function markdownComponents(openFileLink: ((path: string) => void) | null): Comp
     ),
     table: ({ children }) => (
       <div className="my-2 overscroll-x-contain overflow-x-auto rounded-lg border border-ds-divider">
-        <table className="w-full min-w-max border-collapse text-left text-[11.5px] [overflow-wrap:anywhere]">
+        <table className="w-full min-w-max border-collapse text-left text-[11.5px] [overflow-wrap:anywhere] min-[900px]:text-[12px]">
           {children}
         </table>
       </div>

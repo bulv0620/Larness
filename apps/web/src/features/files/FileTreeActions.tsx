@@ -73,6 +73,7 @@ export function FileRowActions({
           />
         </DropdownMenuTrigger>
         <DropdownMenuContent
+          appearance="v321"
           align="start"
           sideOffset={0}
           onCloseAutoFocus={(event) => event.preventDefault()}
@@ -90,7 +91,7 @@ export function FileRowActions({
           {rename ? <DropdownMenuItem onSelect={rename}>重命名</DropdownMenuItem> : null}
           {move ? <DropdownMenuItem onSelect={move}>移动</DropdownMenuItem> : null}
           {remove ? (
-            <DropdownMenuItem onSelect={remove} className="text-danger">
+            <DropdownMenuItem onSelect={remove} danger>
               删除…
             </DropdownMenuItem>
           ) : null}
@@ -125,20 +126,20 @@ export function FileNameInput({
   };
   return (
     <form
-      className="flex h-[26px] min-w-0 items-center gap-1.5 pr-1"
+      className="flex min-w-0 items-center gap-1.5 pr-1"
       onSubmit={(event) => {
         event.preventDefault();
         finish();
       }}
     >
       <span className="w-[11px]" />
-      <Icon size={14} className="shrink-0 text-ink-3" />
+      <Icon size={16} className="shrink-0 text-ds-ink-3" />
       <Input
+        appearance="v321"
         ref={(node) => {
           if (node) node.focus();
         }}
-        variant="bare"
-        className="h-6 w-full rounded-sm border border-accent/45 bg-surface px-1.5 text-[11px] text-ink outline-none"
+        className="min-w-0 flex-1 px-2 py-1"
         aria-label={label}
         placeholder={label}
         value={name}
@@ -189,14 +190,16 @@ export function MoveFileDialog({
         if (!open && !busy) close();
       }}
     >
-      <DialogContent className="space-y-3">
+      <DialogContent appearance="v321" size="md" className="space-y-3">
         <DialogTitle>{directorySource ? "移动目录" : "移动文件"}</DialogTitle>
         <DialogDescription className="break-all">{source}</DialogDescription>
-        <div className="flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center justify-between gap-2 font-ds text-[12px] text-ds-ink-2">
           <span className="truncate">{directory === "." ? "工作区根目录" : directory}</span>
           {directory !== "." ? (
             <Button
+              appearance="v321"
               type="button"
+              size="sm"
               variant="secondary"
               disabled={busy}
               onClick={() => setDirectory(directory.split("/").slice(0, -1).join("/") || ".")}
@@ -217,9 +220,9 @@ export function MoveFileDialog({
                 type="button"
                 disabled={busy}
                 onClick={() => setDirectory(item.path)}
-                className="flex w-full items-center gap-2 rounded p-2 text-left text-xs hover:bg-surface-2"
+                className="flex min-h-9 w-full items-center gap-2 rounded-ds-control p-2 text-left font-ds text-[14px] text-ds-ink hover:bg-ds-hover max-[899px]:min-h-11"
               >
-                <Folder size={14} className="text-warning" />
+                <Folder size={16} className="shrink-0 text-ds-warning" aria-hidden="true" />
                 {item.name}
               </button>
             ))}
@@ -227,7 +230,7 @@ export function MoveFileDialog({
             <button
               type="button"
               disabled={busy || query.isFetchingNextPage}
-              className="p-2 text-xs text-accent"
+              className="min-h-9 p-2 font-ds text-[12px] text-ds-brand max-[899px]:min-h-11"
               onClick={() => void query.fetchNextPage()}
             >
               加载更多
@@ -235,20 +238,30 @@ export function MoveFileDialog({
           ) : null}
         </div>
         {query.isPending ? (
-          <p role="status" className="text-xs">
+          <p role="status" className="font-ds text-[12px] text-ds-ink-2">
             正在读取目录…
           </p>
         ) : null}
         <ErrorMessage
+          appearance="v321"
           message={error ?? (query.isError ? fileError(query.error) : null)}
           retry={query.isError ? { label: "重试", run: () => void query.refetch() } : undefined}
         />
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" disabled={busy} onClick={close}>
+          <Button
+            appearance="v321"
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={close}
+          >
             取消
           </Button>
           <Button
+            appearance="v321"
             type="button"
+            size="sm"
             disabled={
               busy ||
               !query.isSuccess ||
@@ -283,11 +296,12 @@ export function DeleteFileDialog({
 }) {
   return (
     <ConfirmDialog
+      appearance="v321"
       open
       title={directory ? "删除目录" : "删除文件"}
       description={
         <>
-          将永久删除 <span className="break-all font-mono text-ink">{path}</span>
+          将永久删除 <span className="break-all font-ds-mono text-ds-ink">{path}</span>
           {directory ? " 及其下的所有文件和子目录，包括隐藏文件和忽略项。" : "。"}
         </>
       }

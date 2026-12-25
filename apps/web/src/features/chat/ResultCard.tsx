@@ -31,7 +31,7 @@ export function ResultCard({
     >
       <span className="flex shrink-0 items-center text-ds-accent">{icon}</span>
       <span className="truncate">{label}</span>
-      <ArrowUpRight size={12} className="shrink-0 text-ds-ink-2 group-hover:text-ds-accent" />
+      <ArrowUpRight size={16} className="shrink-0 text-ds-ink-2 group-hover:text-ds-accent" />
     </button>
   );
 }

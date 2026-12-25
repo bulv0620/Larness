@@ -238,6 +238,7 @@ function EditableFile({
         fileHead
       )}
       <ErrorMessage
+        appearance="v321"
         message={query.isError ? fileError(query.error) : conflict ? null : error}
         onDismiss={query.isError ? undefined : () => setError(null)}
       />

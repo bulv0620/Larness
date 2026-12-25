@@ -81,7 +81,7 @@ function CheckedTerminalButton({
     <div className="min-w-0">
       {variant === "card" ? (
         <ResultCard
-          icon={<SquareTerminal size={11} />}
+          icon={<SquareTerminal size={16} />}
           label={`终端 · ${label.replace(/^打开终端 · /, "")}`}
           ariaLabel={ariaLabel ?? label}
           disabled={busy}
@@ -104,6 +104,7 @@ function CheckedTerminalButton({
         </button>
       )}
       <Toast
+        appearance="v321"
         message={notice?.text ?? null}
         tone={notice?.error ? "error" : "info"}
         onDismiss={() => setNotice(null)}

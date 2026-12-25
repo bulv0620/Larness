@@ -195,7 +195,7 @@ export function MessageBubble({
                 .catch(() => setCopied(false));
             }}
           >
-            {copied ? <Check size={14} /> : <Copy size={14} />}
+            {copied ? <Check size={16} /> : <Copy size={16} />}
           </button>
           <time
             dateTime={new Date(item.createdAt).toISOString()}
@@ -365,7 +365,7 @@ function ToolCard({ item }: { item: ToolItem }) {
         className="ws321-tool-row"
       >
         <ChevronRight
-          size={14}
+          size={16}
           aria-hidden="true"
           className={cn("ws321-tool-chev", expanded && "is-open")}
         />

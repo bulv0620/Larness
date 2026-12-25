@@ -179,7 +179,10 @@ function ProcessServiceWindow({
               </IconButton>
             </span>
           </div>
-          <ErrorMessage message={query.isError ? "服务读取失败，请刷新重试。" : null} />
+          <ErrorMessage
+            appearance="v321"
+            message={query.isError ? "服务读取失败，请刷新重试。" : null}
+          />
           {processes.length === 0 && !query.isError ? (
             <EmptyState icon={<Server />} title="当前项目暂无后台服务" className="h-full py-6" />
           ) : (
@@ -244,7 +247,10 @@ function ProcessServiceWindow({
         </IconButton>
       </div>
       <div className="res321-service-body">
-        <ErrorMessage message={query.isError ? "服务读取失败，请刷新重试。" : null} />
+        <ErrorMessage
+          appearance="v321"
+          message={query.isError ? "服务读取失败，请刷新重试。" : null}
+        />
         {processes.length === 0 && !query.isError ? (
           <EmptyState icon={<Server />} title="当前项目暂无后台服务" className="h-full py-6" />
         ) : (
@@ -381,6 +387,7 @@ function ProcessDetail({
   };
   const confirmDialog = (
     <ConfirmDialog
+      appearance="v321"
       open={confirmStop}
       title="停止开发服务？"
       description={`将停止「${targetName}」${targetMeta ? `（${targetMeta}）` : ""}及其进程组；未保存的临时状态会丢失。`}
@@ -410,6 +417,7 @@ function ProcessDetail({
                 <strong>实时日志</strong>
               </div>
               <ErrorMessage
+                appearance="v321"
                 message={
                   error ??
                   (processQuery.isError
@@ -444,7 +452,10 @@ function ProcessDetail({
               </button>
               <strong>服务详情</strong>
             </div>
-            <ErrorMessage message={error ?? (processQuery.isError ? "服务读取失败" : null)} />
+            <ErrorMessage
+              appearance="v321"
+              message={error ?? (processQuery.isError ? "服务读取失败" : null)}
+            />
             {process ? (
               <>
                 <div className="res321-service-identity">
@@ -547,7 +558,7 @@ function ProcessDetail({
           label="返回服务列表"
           onClick={onBack}
         >
-          <ArrowLeft size={15} />
+          <ArrowLeft size={16} />
         </IconButton>
         <span className="res321-service-head-title">{process?.name ?? "服务详情"}</span>
         {process ? (
@@ -562,9 +573,10 @@ function ProcessDetail({
         <div className="res321-service-head-actions">
           {process?.previewEligible ? (
             <Button
+              appearance="v321"
               size="sm"
               variant="secondary"
-              leading={<Monitor size={12} />}
+              leading={<Monitor size={16} />}
               disabled={!previewAvailable}
               onClick={openPreview}
             >
@@ -584,7 +596,10 @@ function ProcessDetail({
         </div>
       </div>
       <div className="res321-service-body">
-        <ErrorMessage message={error ?? (processQuery.isError ? "服务读取失败" : null)} />
+        <ErrorMessage
+          appearance="v321"
+          message={error ?? (processQuery.isError ? "服务读取失败" : null)}
+        />
         {process ? (
           <dl className="res321-service-detail-list">
             <div>

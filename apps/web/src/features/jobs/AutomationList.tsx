@@ -50,7 +50,11 @@ export function AutomationList({
         title="自动化"
         variant="primary"
         back={{ label: parentLabel, onClick: onBack }}
-        actions={<ManagementAddButton label="新建任务" onClick={onCreate} />}
+        actions={
+          loading || (!error && jobs.length === 0) ? undefined : (
+            <ManagementAddButton label="新建任务" onClick={onCreate} />
+          )
+        }
       />
 
       {loading ? (
@@ -124,7 +128,7 @@ export function AutomationList({
                         </span>
                         {warning ? (
                           <span className="mt-0.5 inline-flex items-center gap-1 font-ds ds-type-caption font-medium text-ds-warning">
-                            <TriangleAlert size={12} aria-hidden="true" className="shrink-0" />
+                            <TriangleAlert size={16} aria-hidden="true" className="shrink-0" />
                             <span>{warning}</span>
                           </span>
                         ) : null}

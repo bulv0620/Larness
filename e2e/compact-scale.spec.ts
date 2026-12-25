@@ -78,6 +78,10 @@ test.describe("WP-1 desktop compact scale", () => {
     if ((await bubble.count()) > 0) await expect(bubble).toHaveCSS("font-size", "15px");
     const ai = page.locator(".ws321-msg-ai").first();
     if ((await ai.count()) > 0) await expect(ai).toHaveCSS("font-size", "15px");
+    const collapseIcon = page.locator(".ws321-nav-head .ws321-icon-btn svg").first();
+    expect(Math.round((await boxOf(collapseIcon)).width)).toBe(16);
+    const thinkLabel = page.locator(".ws321-think-label").first();
+    if ((await thinkLabel.count()) > 0) await expect(thinkLabel).toHaveCSS("font-size", "12px");
 
     const aside = page.getByLabel("项目资源", { exact: true });
     await expect(aside.locator(".res321-head")).toHaveCSS("height", "44px");
@@ -99,6 +103,11 @@ test.describe("WP-1 desktop compact scale", () => {
       expect(Math.round((await boxOf(gitRow)).height)).toBe(36);
       await expect(gitRow).toHaveCSS("font-size", "14px");
     }
+    const branchPill = aside.locator(".res321-git-branch-pill").first();
+    expect(Math.round((await boxOf(branchPill)).height)).toBe(32);
+    await expect(aside.locator(".res321-git-sync-chip").first()).toHaveCSS("font-size", "12px");
+    const groupCount = aside.locator(".res321-git-group-count").first();
+    if ((await groupCount.count()) > 0) await expect(groupCount).toHaveCSS("font-size", "12px");
 
     // Code and diff keep their own mono scale.
     const firstChange = gitPanel.locator('button[aria-label^="查看差异"]').first();
@@ -131,7 +140,7 @@ test.describe("WP-1 desktop compact scale", () => {
     await expect(policyMenu).toBeVisible();
     await expect(policyMenu.getByText(/下一轮生效/)).toHaveCount(0);
     await policyMenu.getByRole("menuitemradio", { name: /完全自主/ }).click();
-    const confirm = page.getByRole("dialog", { name: "启用完全自主？" });
+    const confirm = page.getByRole("alertdialog", { name: "启用完全自主？" });
     await expect(confirm).toBeVisible();
     await expect(confirm).toContainText("可自行修改或删除文件、执行命令、进行 Git 推送");
     await expect(confirm).toContainText("可访问项目外文件和网络");

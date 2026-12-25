@@ -761,6 +761,7 @@ function RealFileTree({
       </div>
       {mobile ? openFiles : null}
       <ErrorMessage
+        appearance="v321"
         message={
           edit?.action === "move" ||
           edit?.action === "deleteFile" ||
@@ -951,6 +952,7 @@ function Directory(props: DirectoryProps) {
     <>
       {query.isPending ? <p className="p-2 text-ink-3">正在读取目录…</p> : null}
       <ErrorMessage
+        appearance="v321"
         message={query.isError ? fileError(query.error) : null}
         retry={{
           label: "重新加载目录",

@@ -642,10 +642,11 @@ export function LiveTerminalView({
                   title="终端操作"
                   className="res321-term-menu-trigger"
                 >
-                  <MoreHorizontal size={14} />
+                  <MoreHorizontal size={16} />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
+                appearance="v321"
                 onCloseAutoFocus={(event) => {
                   event.preventDefault();
                   if (ours)
@@ -702,6 +703,7 @@ export function LiveTerminalView({
         </p>
       ) : null}
       <ErrorMessage
+        appearance="v321"
         message={!terminalEnded && visible ? actionError : null}
         onDismiss={() => setActionError("")}
       />

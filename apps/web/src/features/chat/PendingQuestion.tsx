@@ -246,7 +246,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
       className="ws321-pending-card is-question"
     >
       <div className="ws321-pending-kicker">
-        <CircleHelp size={15} aria-hidden="true" />
+        <CircleHelp size={16} aria-hidden="true" />
         <span>需要你回答</span>
         {total > 1 ? (
           <span className="ws321-pending-step">
@@ -351,7 +351,7 @@ function QuestionPanel({ item }: { item: QuestionItem }) {
         </p>
       ) : null}
 
-      <ErrorMessage message={error} onDismiss={() => setError(null)} />
+      <ErrorMessage appearance="v321" message={error} onDismiss={() => setError(null)} />
 
       <div className="ws321-pending-actions">
         <Button

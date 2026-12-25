@@ -76,7 +76,7 @@ test("M2 terminals: two authenticated observers, exclusive input, replay and exp
     root = await prepareProject(page, other);
     await selectResourceTab(page, "终端");
     await page.getByRole("button", { name: "新建终端", exact: true }).click();
-    await expect(page.getByRole("dialog", { name: "创建终端确认" })).toContainText(
+    await expect(page.getByRole("alertdialog", { name: "创建终端确认" })).toContainText(
       "终端以本机账户权限运行，可访问项目外文件。",
     );
     await page.getByRole("button", { name: "确认创建" }).click();
@@ -333,7 +333,7 @@ test("M2-9 project terminal rename, tab overflow and dock restoration", async ({
     for (let index = 0; index < 7; index++) {
       const previousId = await terminal.getAttribute("data-terminal-id");
       await page.getByRole("button", { name: "新建终端 Tab" }).click();
-      await expect(page.getByRole("dialog", { name: "创建终端确认" })).toBeVisible();
+      await expect(page.getByRole("alertdialog", { name: "创建终端确认" })).toBeVisible();
       await page.getByRole("button", { name: "确认创建" }).click();
       await expect(terminal).not.toHaveAttribute("data-terminal-id", previousId ?? "");
       await expect(terminal).toHaveAttribute("data-terminal-id", /^term_/);

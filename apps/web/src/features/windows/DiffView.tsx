@@ -81,6 +81,7 @@ function RealDiffView({
   if (query.isError)
     return (
       <ErrorMessage
+        appearance="v321"
         message="差异读取失败，请重新打开或重试。"
         retry={{ label: "重新读取", run: () => void query.refetch() }}
       />
@@ -118,7 +119,7 @@ function RealDiffView({
       tabs={tabs}
       action={openButton}
       actionSlot={actionSlot}
-      notice={<ErrorMessage message={error} onDismiss={() => setError(null)} />}
+      notice={<ErrorMessage appearance="v321" message={error} onDismiss={() => setError(null)} />}
     />
   );
 }

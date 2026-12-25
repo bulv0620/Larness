@@ -288,7 +288,7 @@ function RealGitChangesPanel({
             onClick={commit}
             className="res321-git-commit-button"
           >
-            <Check size={14} aria-hidden="true" />
+            <Check size={16} aria-hidden="true" />
             <span>提交</span>
           </button>
         </div>
@@ -298,6 +298,7 @@ function RealGitChangesPanel({
       ) : null}
 
       <ConfirmDialog
+        appearance="v321"
         open={discardTarget !== null}
         title="放弃更改？"
         description={
@@ -321,6 +322,7 @@ function RealGitChangesPanel({
       </ConfirmDialog>
       {discardTarget === null ? (
         <ErrorMessage
+          appearance="v321"
           message={error || (status.isError ? "Git 状态读取失败，请刷新后继续。" : null)}
           onDismiss={error ? () => setError("") : undefined}
         />
@@ -450,7 +452,7 @@ function DemoGitChangesPanel({
             disabled={!demoMessage.trim() || !staged.length}
             className="res321-git-commit-button"
           >
-            <Check size={14} aria-hidden="true" />
+            <Check size={16} aria-hidden="true" />
             <span>提交</span>
           </button>
         </div>

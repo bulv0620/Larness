@@ -50,22 +50,24 @@ export function RenameProjectDialog({
 
   return (
     <Dialog open={open && project !== null} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent>
+      <DialogContent appearance="v321" size="sm">
         <DialogTitle>重命名项目</DialogTitle>
         <DialogDescription>只改变展示名称，不移动或重命名本地目录。</DialogDescription>
         <Input
+          appearance="v321"
           value={name}
           onChange={(event) => setName(event.target.value)}
           aria-label="项目名称"
           autoFocus
-          className="mt-4 h-9"
+          className="mt-4"
         />
-        <ErrorMessage message={error} onDismiss={() => setError(null)} />
+        <ErrorMessage appearance="v321" message={error} onDismiss={() => setError(null)} />
         <div className="mt-5 flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose}>
+          <Button appearance="v321" variant="secondary" size="sm" onClick={onClose}>
             取消
           </Button>
           <Button
+            appearance="v321"
             variant="primary"
             size="sm"
             disabled={busy || !name.trim()}

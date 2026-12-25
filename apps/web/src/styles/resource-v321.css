@@ -1338,8 +1338,8 @@
 
 .res321-transfer-icon {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   place-items: center;
   border-radius: 8px;
   color: var(--ds-text-secondary);
@@ -2633,17 +2633,33 @@
 .res321-git-branch-input {
   min-width: 0;
   flex: 1;
-  padding: 4px 6px;
-  font-size: 12px;
+}
+
+.res321-git-branch-popover form {
+  align-items: center;
 }
 
 .res321-git-branch-add {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 30px;
+  min-width: 32px;
+  min-height: 32px;
   border: 1px solid var(--ds-border-control);
-  border-radius: 8px;
+  border-radius: var(--ds-radius-control);
+  color: var(--ds-text-secondary);
+}
+
+.res321-git-branch-add:hover:not(:disabled) {
+  background: var(--ds-bg-hover);
+  color: var(--ds-text-primary);
+}
+
+@media (max-width: 899px) {
+  .res321-git-branch-popover .res321-git-branch-add {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 .res321-git-branch-add:disabled {
@@ -5337,4 +5353,127 @@
 
 .res321-head-file-actions .res321-file-action.is-primary:not(:disabled):hover {
   background: var(--ds-action-primary-hover);
+}
+
+/* 161 WP-10: desktop metadata reaches the 12px auxiliary floor and the Git
+   header controls match the 32px button height. Mobile overrides stay below
+   the desktop breakpoint unchanged. */
+@media (min-width: 900px) {
+  .res321-tree-badge {
+    min-width: 16px;
+    height: 16px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .res321-file-foot,
+  .res321-file-foot-path,
+  .res321-transfer-status-btn,
+  .res321-transfer-status-meta,
+  .res321-transfer-issue,
+  .res321-transfer-clear,
+  .res321-transfer-state,
+  .res321-transfer-path,
+  .res321-transfer-error,
+  .res321-transfer-overwrite,
+  .res321-transfer-row-sub,
+  .res321-git-sync-chip,
+  .res321-git-branch-upstream,
+  .res321-git-menu-meta,
+  .res321-git-demo-note,
+  .res321-git-group-count,
+  .res321-git-tree-status,
+  .res321-git-branch-meta,
+  .res321-git-ref,
+  .res321-git-history-end,
+  .res321-git-history-file-path,
+  .res321-diff-stats,
+  .res321-diff-label,
+  .res321-service-head-count,
+  .res321-service-meta,
+  .res321-service-flag,
+  .res321-preview-row-badge,
+  .res321-preview-tag,
+  .res321-preview-url > span,
+  .res321-preview-url-input {
+    font-size: 12px;
+  }
+
+  .res321-file-foot,
+  .res321-file-foot-path {
+    line-height: 18px;
+  }
+
+  .res321-transfer-status-meta,
+  .res321-transfer-issue,
+  .res321-transfer-clear,
+  .res321-transfer-state,
+  .res321-transfer-path,
+  .res321-transfer-error,
+  .res321-transfer-overwrite,
+  .res321-transfer-row-sub {
+    line-height: 18px;
+  }
+
+  .res321-git-sync-chip {
+    padding: 1px 7px;
+    line-height: 18px;
+  }
+
+  .res321-git-menu-meta {
+    line-height: 18px;
+  }
+
+  .res321-git-tree-status {
+    width: 18px;
+  }
+
+  .res321-git-ref {
+    line-height: 16px;
+  }
+
+  .res321-git-history-end,
+  .res321-git-history-file-path,
+  .res321-diff-stats {
+    line-height: 18px;
+  }
+
+  .res321-diff-label {
+    line-height: 16px;
+  }
+
+  .res321-git-branch-pill {
+    height: 32px;
+    padding: 0 10px;
+  }
+
+  .res321-git-branch-meta {
+    line-height: 18px;
+  }
+}
+
+@media (min-width: 900px) {
+  .res321-preview-error-btn {
+    min-height: 32px;
+  }
+
+  .res321-file-action svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .res321-preview-url-input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 899px) {
+  .res321-terminal-picker-btn {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 13px;
+  }
 }

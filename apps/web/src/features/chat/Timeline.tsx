@@ -502,7 +502,7 @@ function TurnView({
                   <span aria-hidden="true" className="h-3 w-px bg-ds-divider" />
                 )}
                 <ChevronRight
-                  size={13}
+                  size={16}
                   className={cn("shrink-0 transition-transform", expanded && "rotate-90")}
                 />
               </span>
@@ -709,7 +709,7 @@ export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: str
           }}
           className="ws321-jump-latest"
         >
-          <ArrowDown size={15} aria-hidden="true" />
+          <ArrowDown size={16} aria-hidden="true" />
           <span>回到最新</span>
         </button>
       ) : null}

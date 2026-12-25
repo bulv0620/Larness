@@ -400,7 +400,7 @@ describe("draft approval policy keeps explicit choices distinct from the inherit
     renderComposer();
     await screen.findByText("审批策略：标准审批");
     await choosePolicyFromOptions(user, "完全自主");
-    const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
+    const dialog = await screen.findByRole("alertdialog", { name: "启用完全自主？" });
     await user.click(within(dialog).getByRole("button", { name: "确认启用" }));
     expect(screen.getByText("审批策略：完全自主")).toBeVisible();
     expect(useComposerStore.getState().draftPolicies[draftId]).toBe("autonomous");
@@ -417,7 +417,7 @@ describe("draft approval policy keeps explicit choices distinct from the inherit
     renderComposer();
     await screen.findByText("审批策略：标准审批");
     await choosePolicyFromOptions(user, "完全自主");
-    const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
+    const dialog = await screen.findByRole("alertdialog", { name: "启用完全自主？" });
     await user.click(within(dialog).getByRole("button", { name: "取消" }));
     expect(screen.getByText("审批策略：标准审批")).toBeVisible();
     expect(useComposerStore.getState().draftPolicies[draftId]).toBeUndefined();
@@ -553,10 +553,10 @@ it("discards an open autonomous confirmation when changing sessions", async () =
   const user = userEvent.setup();
   renderComposer();
   await choosePolicyFromOptions(user, "完全自主");
-  expect(await screen.findByRole("dialog", { name: "启用完全自主？" })).toBeVisible();
+  expect(await screen.findByRole("alertdialog", { name: "启用完全自主？" })).toBeVisible();
   act(() => useNavigationStore.getState().selectSession("ses_b", null));
   act(() => useNavigationStore.getState().selectSession("ses_a", null));
-  expect(screen.queryByRole("dialog", { name: "启用完全自主？" })).toBeNull();
+  expect(screen.queryByRole("alertdialog", { name: "启用完全自主？" })).toBeNull();
   expect(api.updateSession).not.toHaveBeenCalled();
 });
 
@@ -574,7 +574,7 @@ it("writes autonomous only after confirmation and restores it as a session setti
   queryClient.clear();
   renderComposer();
   expect(await screen.findByText("审批策略：完全自主")).toBeVisible();
-  expect(screen.queryByRole("dialog", { name: "启用完全自主？" })).toBeNull();
+  expect(screen.queryByRole("alertdialog", { name: "启用完全自主？" })).toBeNull();
 });
 
 it("binds an identical model to the Key selected inside the picker", async () => {

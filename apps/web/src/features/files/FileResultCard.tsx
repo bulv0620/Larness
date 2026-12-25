@@ -17,7 +17,7 @@ export function FileResultCard({ target }: { target: FileResultTarget }) {
   return (
     <div className="min-w-0">
       <ResultCard
-        icon={<FileTypeIcon path={target.path} size={13} />}
+        icon={<FileTypeIcon path={target.path} size={16} />}
         label={`文件 · ${fileName(target.path)}`}
         ariaLabel={`查看文件 · ${target.path}`}
         disabled={pending}
@@ -33,6 +33,7 @@ export function FileResultCard({ target }: { target: FileResultTarget }) {
         }}
       />
       <Toast
+        appearance="v321"
         message={error ?? (changed ? "文件已变化，已打开当前版本。" : null)}
         tone={error ? "error" : "success"}
         onDismiss={() => (error ? setError(null) : setChanged(false))}

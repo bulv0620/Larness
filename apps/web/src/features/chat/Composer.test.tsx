@@ -289,7 +289,7 @@ it("requires risk confirmation before switching to autonomous, with cancellation
   renderComposer();
   const { menu } = await openApprovalPolicies(user);
   await user.click(within(menu).getByRole("menuitemradio", { name: /^完全自主/ }));
-  const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
+  const dialog = await screen.findByRole("alertdialog", { name: "启用完全自主？" });
   expect(dialog).toHaveTextContent("程序以本机账户权限运行，可访问项目外文件和网络。");
   await user.click(within(dialog).getByRole("button", { name: "取消" }));
   const reopened = await openMessageOptions(user);
@@ -540,7 +540,7 @@ it("returns focus to the plus trigger and keeps the draft when autonomous confir
 
   const { menu } = await openApprovalPolicies(user);
   await user.click(within(menu).getByRole("menuitemradio", { name: /^完全自主/ }));
-  const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
+  const dialog = await screen.findByRole("alertdialog", { name: "启用完全自主？" });
   await user.click(within(dialog).getByRole("button", { name: "取消" }));
   await waitFor(() => expect(trigger).toHaveFocus());
   const reopened = await openMessageOptions(user);
@@ -557,7 +557,7 @@ it("returns focus to the plus trigger after confirming autonomous", async () => 
   const trigger = optionsTrigger();
   const { menu } = await openApprovalPolicies(user);
   await user.click(within(menu).getByRole("menuitemradio", { name: /^完全自主/ }));
-  const dialog = await screen.findByRole("dialog", { name: "启用完全自主？" });
+  const dialog = await screen.findByRole("alertdialog", { name: "启用完全自主？" });
   await user.click(within(dialog).getByRole("button", { name: "确认启用" }));
   await waitFor(() => expect(trigger).toHaveFocus());
   const reopened = await openMessageOptions(user);
@@ -604,7 +604,7 @@ it("uses the shared mobile bottom sheet for message options with policy subview 
   expect(within(reopened).getByRole("button", { name: "审批策略：严格审批" })).toBeVisible();
   await user.click(within(reopened).getByRole("button", { name: "审批策略：严格审批" }));
   await user.click(within(reopened).getByRole("menuitemradio", { name: /完全自主/ }));
-  const confirm = await screen.findByRole("dialog", { name: "启用完全自主？" });
+  const confirm = await screen.findByRole("alertdialog", { name: "启用完全自主？" });
   await user.click(within(confirm).getByRole("button", { name: "取消" }));
   await waitFor(() => expect(trigger).toHaveFocus());
   expect(input).toHaveValue("移动草稿");
