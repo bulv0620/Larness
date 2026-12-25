@@ -117,6 +117,14 @@ describe("165 message stream structure", () => {
         durationMs: 3_421,
       }),
       {
+        id: "plan-1",
+        kind: "plan",
+        turnId: "t1",
+        title: "构建计划",
+        createdAt: 3,
+        steps: [{ id: "step-1", title: "执行构建", status: "done" }],
+      },
+      {
         id: "a",
         kind: "message",
         role: "assistant",
@@ -138,6 +146,9 @@ describe("165 message stream structure", () => {
     fireEvent.click(summary);
     const record = screen.getByRole("region", { name: "执行过程详情" });
     expect(record.className).toContain("ws321-process-detail");
+    // The expanded execution record sits directly above the plan card.
+    const plan = screen.getByRole("list", { name: /计划 · 1\/1 · 构建计划/ });
+    expect(record.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const first = within(record).getByRole("button", { name: /读取 package\.json/ });
     fireEvent.click(first);
     expect(within(record).getByText("read_file · 84 ms")).toBeVisible();

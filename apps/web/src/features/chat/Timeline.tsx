@@ -592,16 +592,6 @@ function TurnView({
       {questions.map((item) => (
         <TimelineItemView key={item.id} item={item} />
       ))}
-      {plan ? (
-        <TimelineItemView
-          key={plan.id}
-          item={plan}
-          turnActive={turnActive}
-          turnOutcome={stateUser?.turnOutcome}
-          waitingLabel={waitingLabel}
-          reconnecting={reconnecting}
-        />
-      ) : null}
       {visibleProcess.length > 0 ? (
         <section
           aria-label="执行过程详情"
@@ -611,6 +601,16 @@ function TurnView({
             <TimelineItemView key={item.id} item={item} turnActive={turnActive} commentary />
           ))}
         </section>
+      ) : null}
+      {plan ? (
+        <TimelineItemView
+          key={plan.id}
+          item={plan}
+          turnActive={turnActive}
+          turnOutcome={stateUser?.turnOutcome}
+          waitingLabel={waitingLabel}
+          reconnecting={reconnecting}
+        />
       ) : null}
       {latestCommentary ? <TimelineItemView item={latestCommentary} commentary /> : null}
       {answer?.kind === "message" ? (
