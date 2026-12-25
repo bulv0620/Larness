@@ -43,7 +43,6 @@ test("renders the waiting plan stream with the new hierarchy and responsive widt
 
   const band = page.locator(".ws321-msg-user").first();
   await expect(band).toBeVisible();
-  await expect(band.locator("svg.lucide-message-square")).toBeVisible();
   await expect(page.locator(".ws321-head").first()).toContainText("Larness");
   const summary = page.getByRole("button", {
     name: "执行过程 · 等待批准 · 2 次调用，查看执行记录",
@@ -81,6 +80,15 @@ test("renders the waiting plan stream with the new hierarchy and responsive widt
     await expect
       .poll(async () => (await summary.boundingBox())?.height ?? 0)
       .toBeGreaterThanOrEqual(44);
+    const bandBox = await band.boundingBox();
+    const threadBox = await page.locator(".ws321-thread").boundingBox();
+    expect(bandBox && threadBox).toBeTruthy();
+    if (bandBox && threadBox) {
+      const contentLeft = threadBox.x + 16;
+      const contentRight = threadBox.x + threadBox.width - 16;
+      expect(bandBox.width).toBeLessThanOrEqual((contentRight - contentLeft) * 0.85);
+      expect(Math.abs(bandBox.x + bandBox.width - contentRight)).toBeLessThanOrEqual(2);
+    }
   }
 });
 

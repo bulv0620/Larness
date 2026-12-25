@@ -61,11 +61,11 @@ it("renders one adaptive-width tag per attachment below the bubble", () => {
   expect(chip.className).not.toMatch(/(?:^|\s)w-\[/);
   expect(chip.querySelector("button")?.className).toContain("max-w-[180px]");
 
-  // The left-aligned prompt band comes first; tags sit underneath it.
+  // The compact right-aligned prompt bubble comes first; tags sit underneath it.
   const surface = container.firstElementChild;
+  expect(surface?.className).toContain("is-user");
   expect(surface?.children).toHaveLength(2);
   expect(surface?.children[0]?.className).toContain("ws321-msg-user");
-  expect(surface?.children[0]?.querySelector("svg.lucide-message-square")).not.toBeNull();
   expect(surface?.children[1]?.getAttribute("data-testid")).toBe("attachment-strip");
 });
 

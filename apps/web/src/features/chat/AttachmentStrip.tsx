@@ -15,7 +15,7 @@ export function AttachmentStrip({
   if (attachments.length === 0) return null;
 
   return (
-    <div className="flex flex-wrap justify-start gap-1.5" data-testid="attachment-strip">
+    <div className="flex flex-wrap justify-end gap-1.5" data-testid="attachment-strip">
       {attachments.map((item) => (
         <AttachmentCard
           key={item.id}

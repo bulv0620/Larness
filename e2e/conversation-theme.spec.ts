@@ -128,7 +128,8 @@ test("user prompts use the light accent band while replies stay plain markdown",
   await expect(bubble.getByText(/我先检查项目结构/)).toHaveCount(0);
   const userBand = page.locator(".ws321-msg-user").first();
   await expect(userBand).toBeVisible();
-  await expect(userBand.locator("svg.lucide-message-square")).toBeVisible();
+  await expect(userBand).toHaveCSS("border-top-left-radius", "14px");
+  await expect(userBand).not.toHaveCSS("width", "100%");
   for (const theme of ["浅色", "深色"] as const) {
     await setThemeThroughSettings(page, theme);
     const token = await page.evaluate(() => {

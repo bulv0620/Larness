@@ -14,7 +14,6 @@ import {
   CircleHelp,
   Copy,
   CornerDownRight,
-  MessageSquare,
   Square,
   X,
 } from "lucide-react";
@@ -205,10 +204,9 @@ function UserBubble({ item }: { item: MessageItem }) {
   }, [expanded]);
 
   return (
-    <div className="ws321-msg-turn">
+    <div className="ws321-msg-turn is-user">
       {item.text ? (
         <div className="ws321-msg-user">
-          <MessageSquare size={18} aria-hidden="true" className="ws321-msg-user-icon" />
           <div className="ws321-msg-bubble">
             <div className={cn("ws321-msg-text-clip", overflowing && !expanded && "is-collapsed")}>
               <div ref={textRef} className="ws321-msg-text" data-testid="user-message-text">

@@ -69,7 +69,7 @@ afterEach(() => {
 });
 
 describe("165 message stream structure", () => {
-  it("renders the prompt as a left-aligned band with an icon and a Larness signature", () => {
+  it("renders the prompt as a right-aligned compact bubble with a Larness signature", () => {
     seed([
       { id: "u", kind: "message", role: "user", text: "检查前端构建", createdAt: 1, turnId: "t1" },
       {
@@ -84,9 +84,11 @@ describe("165 message stream structure", () => {
     ]);
 
     const { container } = render(<Timeline />);
+    const turn = container.querySelector(".ws321-msg-turn");
+    expect(turn).toHaveClass("is-user");
     const band = container.querySelector(".ws321-msg-user");
     expect(band).not.toBeNull();
-    expect(band?.querySelector("svg.lucide-message-square")).not.toBeNull();
+    expect(band?.querySelector("svg.lucide-message-square")).toBeNull();
     expect(band).toHaveTextContent("检查前端构建");
     const head = container.querySelector(".ws321-head");
     expect(head).toHaveTextContent("Larness");
