@@ -2,7 +2,7 @@
 id: 161-web-ui-polish
 title: Web 重构阶段 8：全局视觉精修与交互优化
 milestone: 发布后 Web 重构
-status: active
+status: done
 depends_on: [159-web-ui-closure, 160-web-visual-alignment]
 owners: [human]
 created: 2026-12-24

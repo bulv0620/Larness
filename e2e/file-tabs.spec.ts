@@ -143,6 +143,9 @@ test.describe("WP-7 file tabs and tree toolbar", () => {
     await expect(aside.getByTestId("file-tree-scope")).toHaveCount(0);
     await expect(aside.getByRole("toolbar", { name: "文件操作" })).toBeVisible();
     await expect(aside.locator(".res321-file-editor-head")).toHaveCount(0);
+    const treeRow = aside.locator(".res321-tree-row").first();
+    await expect(treeRow).toHaveCSS("height", "52px");
+    await expect(treeRow).toHaveCSS("font-size", "15px");
 
     await aside.getByText("AppShell.tsx", { exact: true }).dblclick();
     await expect(aside.getByTestId("open-files-strip")).toBeVisible();

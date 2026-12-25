@@ -18,10 +18,11 @@ describe("EmptyState", () => {
     expect(root?.className).toContain("min-h-[240px]");
     expect(root?.className).toContain("flex-1");
     const iconBox = root?.querySelector('[aria-hidden="true"]');
-    expect(iconBox?.className).toContain("size-[52px]");
-    expect(iconBox?.className).toContain("rounded-[16px]");
+    expect(iconBox?.className).toContain("size-[44px]");
+    expect(iconBox?.className).toContain("rounded-[14px]");
     expect(iconBox?.className).toContain("bg-ds-secondary");
-    expect(screen.getByText("暂无自动化任务").className).toContain("text-[17px]");
+    expect(screen.getByText("暂无自动化任务").className).toContain("text-[14px]");
+    expect(screen.getByText("暂无自动化任务")).toHaveClass("text-ds-ink-2", "font-normal");
     expect(screen.getByRole("button", { name: "新建任务" })).toBeInTheDocument();
     expect(root?.querySelectorAll("p")).toHaveLength(1);
     expect(root?.querySelector(".ds-type-caption")).toBeNull();
@@ -47,7 +48,7 @@ describe("EmptyState", () => {
     const root = container.firstElementChild;
     expect(root?.className).toContain("min-h-[180px]");
     expect(root?.className).toContain("py-6");
-    expect(screen.getByText("暂无日志").className).toContain("text-[14px]");
+    expect(screen.getByText("暂无日志").className).toContain("text-[13px]");
     expect(screen.queryByRole("button", { name: "新建终端" })).toBeInTheDocument();
 
     rerender(

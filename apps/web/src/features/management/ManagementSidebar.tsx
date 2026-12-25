@@ -112,9 +112,9 @@ export function ManagementSidebar({ route }: { route: AppRoute }) {
                     aria-current={entry.active ? "page" : undefined}
                     onClick={entry.onClick}
                     className={cn(
-                      "flex min-h-9 w-full items-center gap-2.5 rounded-ds-control px-2 py-0.5 text-left font-ds text-[14px] leading-[20px] font-medium transition-colors ds-focus-ring-inset",
+                      "flex min-h-10 w-full items-center gap-2.5 rounded-ds-control px-2 py-0.5 text-left font-ds text-[14px] leading-[20px] transition-colors ds-focus-ring-inset",
                       entry.active
-                        ? "bg-ds-selected text-ds-brand"
+                        ? "bg-ds-selected font-medium text-ds-brand"
                         : "text-ds-ink hover:bg-ds-hover",
                     )}
                   >
@@ -134,7 +134,7 @@ export function ManagementSidebar({ route }: { route: AppRoute }) {
         <button
           type="button"
           onClick={() => setLogoutOpen(true)}
-          className="flex min-h-9 w-full items-center rounded-ds-control px-1 text-left font-ds text-[14px] leading-[20px] font-medium text-ds-danger transition-colors hover:bg-ds-danger-soft ds-focus-ring-inset"
+          className="flex min-h-10 w-full items-center rounded-ds-control px-1 text-left font-ds text-[14px] leading-[20px] font-medium text-ds-danger transition-colors hover:bg-ds-danger-soft ds-focus-ring-inset"
         >
           退出登录
         </button>

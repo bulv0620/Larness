@@ -29,14 +29,14 @@ test.describe("WP-1 desktop compact scale", () => {
     await expect(title).toHaveCSS("line-height", "28px");
 
     const row = root.locator(".ds-list-row").first();
-    expect(Math.round((await boxOf(row)).height)).toBe(36);
+    expect(Math.round((await boxOf(row)).height)).toBe(40);
     await expect(row.locator(".ds-type-list")).toHaveCSS("font-size", "14px");
     await expect(root.locator(".ds-type-caption").first()).toHaveCSS("font-size", "12px");
     await expect(root.locator(".ds-type-group-label").first()).toHaveCSS("font-size", "12px");
 
     const side = page.getByTestId("manage-side");
     const sideRow = side.getByRole("button", { name: "外观", exact: true });
-    expect(Math.round((await boxOf(sideRow)).height)).toBe(36);
+    expect(Math.round((await boxOf(sideRow)).height)).toBe(40);
     const sideIcon = sideRow.locator("svg").first();
     expect(Math.round((await boxOf(sideIcon)).width)).toBe(16);
     expect(Math.round((await boxOf(sideIcon)).height)).toBe(16);
@@ -91,8 +91,12 @@ test.describe("WP-1 desktop compact scale", () => {
     expect(Math.round((await boxOf(treeToolIcon)).width)).toBe(16);
     expect(Math.round((await boxOf(treeToolIcon)).height)).toBe(16);
     const treeRow = aside.locator(".res321-tree-row").first();
-    expect(Math.round((await boxOf(treeRow)).height)).toBe(36);
-    await expect(treeRow).toHaveCSS("font-size", "14px");
+    expect(Math.round((await boxOf(treeRow)).height)).toBe(28);
+    await expect(treeRow).toHaveCSS("font-size", "13px");
+
+    const placeholder = aside.getByText("从文件树打开文件", { exact: true });
+    await expect(placeholder).toHaveCSS("font-size", "14px");
+    await expect(placeholder).toHaveCSS("font-weight", "400");
 
     const workspaceTabs = aside.getByRole("tablist", { name: "工作空间视图" });
     await workspaceTabs.getByRole("tab", { name: "Git" }).click();

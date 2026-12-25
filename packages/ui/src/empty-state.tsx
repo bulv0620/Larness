@@ -27,7 +27,7 @@ export function EmptyState({
     <div
       data-empty-state="true"
       className={cn(
-        "flex min-h-[240px] w-full flex-1 flex-col items-center justify-center gap-3 px-5 py-8 text-center font-ds",
+        "flex min-h-[240px] w-full flex-1 flex-col items-center justify-center gap-2.5 px-5 py-8 text-center font-ds",
         inverse ? "[color:var(--res-term-ink,#e6e9ef)]" : "text-ds-ink",
         compact && "min-h-[180px] gap-2 px-4 py-6",
         className,
@@ -43,7 +43,7 @@ export function EmptyState({
               : "bg-ds-secondary text-ds-ink-2",
             compact
               ? "size-10 rounded-[13px] [&>svg]:size-5"
-              : "size-[52px] rounded-[16px] [&>svg]:size-6",
+              : "size-[44px] rounded-[14px] [&>svg]:size-[22px]",
           )}
         >
           {icon}
@@ -51,10 +51,9 @@ export function EmptyState({
       ) : null}
       <p
         className={cn(
-          "max-w-[min(100%,380px)] font-ds ds-wrap-pretty text-current",
-          compact
-            ? "text-[14px] leading-[20px] font-medium"
-            : "text-[17px] leading-[23px] font-semibold",
+          "max-w-[min(100%,380px)] font-ds ds-wrap-pretty font-normal",
+          inverse ? "[color:var(--res-term-dim,#8c93a0)]" : "text-ds-ink-2",
+          compact ? "text-[13px] leading-[18px]" : "text-[14px] leading-[20px]",
         )}
       >
         {title}

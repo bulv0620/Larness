@@ -637,14 +637,14 @@
   display: flex;
   width: 100%;
   min-width: 0;
-  height: 36px;
+  height: 28px;
   align-items: center;
-  gap: 6px;
-  border-radius: 8px;
+  gap: 4px;
+  border-radius: 6px;
   padding: 0 6px;
   color: var(--ds-text-secondary);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 18px;
   text-align: left;
   transition:
     background-color var(--ds-duration-hover) ease,
@@ -652,7 +652,6 @@
 }
 
 .res321-tree-row.is-directory {
-  gap: 6px;
   color: var(--ds-text-primary);
   font-weight: 500;
 }
