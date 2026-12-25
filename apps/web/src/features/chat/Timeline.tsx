@@ -199,7 +199,13 @@ function ProcessStatusIcon({ kind }: { kind: StatusIconKind }) {
     case "alert":
       return <CircleAlert size={16} aria-hidden="true" />;
     case "loader":
-      return <LoaderCircle size={16} aria-hidden="true" />;
+      return (
+        <LoaderCircle
+          size={16}
+          aria-hidden="true"
+          className="animate-spin motion-reduce:animate-none"
+        />
+      );
     default:
       return <Clock3 size={16} aria-hidden="true" />;
   }

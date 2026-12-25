@@ -188,7 +188,7 @@ it("shows a pulsing icon and a short category instead of the full command", () =
   });
   render(<Timeline />);
   const header = screen.getByRole("button", { name: /执行过程 · 执行中 · 命令/ });
-  expect(header.querySelector("svg.lucide-loader-circle")).not.toBeNull();
+  expect(header.querySelector("svg.lucide-loader-circle")).toHaveClass("animate-spin");
   expect(header).not.toHaveTextContent("pnpm");
   expect(header).not.toHaveTextContent("步");
   expect(header).toHaveAttribute("data-tone", "running");

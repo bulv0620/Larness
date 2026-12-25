@@ -279,6 +279,7 @@ describe("165 message stream structure", () => {
     const running = screen.getByRole("button", { name: /执行过程 · 执行中/ });
     expect(running).toHaveTextContent("执行中");
     expect(running).toHaveAttribute("data-tone", "running");
+    expect(running.querySelector("svg.lucide-loader-circle")).toHaveClass("animate-spin");
   });
 });
 
