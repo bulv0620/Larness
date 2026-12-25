@@ -1,9 +1,9 @@
 # 本地发布与升级清单
 
 > 仓库不配置 CI；发布由维护者在本机执行。目标是可重复、可回滚，不把未验证平台写成支持。
-> `0.10.1`（2026-12-25）发布准备完成，待发布：含 [166](../../specs/166-authenticated-directory-browsing/acceptance.md) 已认证远程项目目录浏览；整仓检查、构建、原生冒烟、包内容验证及临时安装启动通过。正式 registry 发布、`latest` 和 `gitHead` 待核验。
+> 当前已发布：`larness@0.10.1`（公共 npm，MIT，2026-12-25T13:22:34Z，`latest`，tag `v0.10.1` → `7e7fc16f`，889 文件 / 23.2 MB，stage id `5ceef313-55aa-4e67-9248-e817b57c0e47`）。含 [166](../../specs/166-authenticated-directory-browsing/acceptance.md) 已认证远程项目目录浏览；registry 的 `gitHead`、包校验值、实际安装启动均已核验（见第 11 节）。
 >
-> 当前已发布：`larness@0.10.0`（公共 npm，MIT，2026-12-25T12:59Z，`latest`，tag `v0.10.0` → `a5a2636`，889 文件 / 23.2 MB，stage id `5292476d-23b2-4eb9-9d97-2c77d284201d`）。含全站 Web 工作区重设计与 153–165 收口（对话消息流、资源工作区、设置 / 自动化 / 运维页面、移动端资源页、视觉与排版对齐、文件与 Git 面板修正）。registry 记录了 `gitHead=a5a26365781383d7c5991df5a8ca760939540a67`，与该 tag 同一提交，且无 `_from` 字段；仓库内全新 `npm pack` 的 shasum / integrity / 文件数 / 解包大小与已发布产物完全一致（见第 11 节）。
+> 上一版本 `larness@0.10.0`（公共 npm，MIT，2026-12-25T12:59Z，tag `v0.10.0` → `a5a2636`，889 文件 / 23.2 MB，stage id `5292476d-23b2-4eb9-9d97-2c77d284201d`）。含全站 Web 工作区重设计与 153–165 收口（对话消息流、资源工作区、设置 / 自动化 / 运维页面、移动端资源页、视觉与排版对齐、文件与 Git 面板修正）。registry 记录了 `gitHead=a5a26365781383d7c5991df5a8ca760939540a67`，与该 tag 同一提交，且无 `_from` 字段；仓库内全新 `npm pack` 的 shasum / integrity / 文件数 / 解包大小与已发布产物完全一致（见第 11 节）。
 >
 > 上一版本 `larness@0.9.0`（公共 npm，MIT，2026-12-19T15:37Z，tag `v0.9.0` → `a6b7e4f`，889 文件 / 22.9 MB，stage id `0c0b0893-423c-4622-9286-962a63e7571a`）。含 152 管理面跨主机 HTTPS 反代（同机 / 跨主机 / 容器统一入口、显式冲突 Origin 拒绝、真实 Caddy 与 Linux 容器验证及部署文档）。registry 记录了 `gitHead=a6b7e4f5ac812e7a721dc0ffc18c6c80f2b4572d`，与该 tag 同一提交，且无 `_from` 字段；仓库内全新 `npm pack` 的 shasum / integrity / 文件数 / 解包大小与已发布产物完全一致（见第 11 节）。
 >
@@ -23,7 +23,7 @@
 >
 > 所以 `0.6.0` / `0.6.1` 都没有 `gitHead`：两个版本的可追溯性都是靠逐文件比对补回来的，不是 registry 给的；`0.6.2` 起恢复由 registry 记录 `gitHead`。相关：[安装指南](../guides/install.md)、[已知限制](../known-limitations.md)、[安全复核](../security/review.md)。
 >
-> 版本号唯一以 registry 为准：`0.5.1` / `0.6.0` / `0.6.1` / `0.6.2` / `0.7.0` / `0.7.1` / `0.7.2` / `0.8.0` / `0.9.0` 均已占用；下一版本至少 `0.9.1`，不要复用。
+> 版本号唯一以 registry 为准：`0.10.1` 已发布；下一版本至少 `0.10.2`，不要复用已发布版本号。
 > 发布记录与 0.2.1 复盘见第 11、12 节；发布前先读第 4 节的 2FA / staged publish 流程。
 
 ## 1. 发布前
@@ -267,7 +267,7 @@ npm install -g larness@<old-version>
 | 0.8.0 | 2026-12-19 | 已发布（registry 08:50Z，`latest`；tag `v0.8.0` → `3771f8c`，`gitHead=3771f8c`；staged publish → approve，stage id `61247424…`）；含 151 管理面两项配置、按域名注册与启停 Passkey、TUI 分离 Passkey 与登录会话管理；检查与发布记录见下方 0.8.0 记录 |
 | 0.9.0 | 2026-12-19 | 已发布（registry 15:37Z，`latest`；tag `v0.9.0` → `a6b7e4f`，`gitHead=a6b7e4f`；staged publish → approve，stage id `0c0b0893…`）；含 152 管理面跨主机 HTTPS 反代与 A9 来源冲突修复；检查与发布记录见下方 0.9.0 记录 |
 | 0.10.0 | 2026-12-25 | 已发布（registry 12:59Z，`latest`；tag `v0.10.0` → `a5a2636`，`gitHead=a5a2636`；staged publish → approve，stage id `5292476d…`）；含全站 Web 工作区重设计与 153–165 收口；检查与发布记录见下方 0.10.0 记录 |
-| 0.10.1 | 2026-12-25 | 发布准备完成，待发布；含 166 已认证远程项目目录浏览；详情见下方记录 |
+| 0.10.1 | 2026-12-25 | 已发布（registry 13:22Z，`latest`；tag `v0.10.1` → `7e7fc16f`，`gitHead=7e7fc16f`；staged publish → approve，stage id `5ceef313…`）；含 166 已认证远程项目目录浏览；详情见下方记录 |
 
 0.3.0：包含 0.2.1 之后的 67 个提交（文件树双击打开、右键新建、定位居中、Git 与模型连接等）。发布前 `pnpm check`（Web 249、Agent 59、Server 703、14 跳过）、`pnpm build`、`platform-smoke`、`verify-npm-pack --install` 通过；stage id `0a65fb43-3931-4359-9c47-489d11d7870e`，registry `latest=0.3.0`，临时全局安装后 `larness --version` 返回 `0.3.0`。
 
@@ -303,7 +303,9 @@ npm install -g larness@<old-version>
 
 0.10.0（2026-12-25 已发布，registry 时间 12:59Z，`latest`，tag `v0.10.0` → `a5a2636`，`gitHead=a5a26365781383d7c5991df5a8ca760939540a67`；staged publish → approve，stage id `5292476d-23b2-4eb9-9d97-2c77d284201d`）：自 `v0.9.0` 起 152 个提交，覆盖 Web 重做阶段 3–8 与 153–165 收口，无新增数据库迁移或配置键（schema 41）。用户可见变化：右侧资源工作区重做为文件 / Git / 终端 / 预览 / 服务工作区并支持折叠、调宽、全宽与移动端全屏页；新增设计系统与统一登录 / 设置 / 自动化 / 运维管理页面；对话消息流重设计（右对齐紧凑提问、Markdown 排版、代码块声明与复制、执行状态 / 计划 / 工具记录、长消息折叠）；Git 头部精简为分支 / 同步 / 更多菜单与更改 / 历史分段，更改页按已暂存 / 未暂存分组并固定提交栏，历史支持展开与提交 Diff，Diff 单目标分栏并移除窗口 Tab 条，切换分段收起当前 Diff；文件树与编辑器顶部文件标签、拖拽移动与传输、草稿冲突保存保留；终端、预览、服务列表与移动端资源页完成视觉与触控对齐；修复开发模式启动加载超时（163）与会话异常闪烁等问题。发布前检查（macOS Apple Silicon，Node `24.22.2` / npm `11.19.1` / pnpm `10.34.9`；registry `latest=0.9.0`，`0.10.0` 未被占用）：`pnpm install --frozen-lockfile`；首轮 `pnpm check` 中 server `test/resources/m2-poc.test.ts` native watcher 用例超时，单文件复跑 5/5 通过；二次全量 `pnpm check` 退出码 0（biome 1141 文件；Web 158 文件 / 1130 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 235 文件（230 通过 + 5 跳过）/ 1386 通过 + 15 跳过，typecheck 通过）；`pnpm build` 通过（`NODE_OPTIONS=--max-old-space-size=6144`）；`platform-smoke`（better-sqlite3 / node-pty / 文件系统 ok）；`verify-npm-pack` 与 `verify-npm-pack --install` 通过（bump 后复核安装版本为目标版本）。实际发布：维护者从仓库根目录执行 `npm stage publish --access public`，stage id `5292476d-23b2-4eb9-9d97-2c77d284201d`，随后在浏览器完成 2FA 并 approve；核对 registry `version=0.10.0`、`dist-tags.latest=0.10.0`、`gitHead=a5a26365781383d7c5991df5a8ca760939540a67`，与 `v0.10.0` / 发布提交 `a5a26365` 相同，且无 `_from` 字段。产物比对：在工作树 `a5a26365` 上执行 `npm pack --dry-run --json`，得到 `shasum 18d6b255450b7d1ce3b6aff2d88bc96d5192e3d6`、`integrity sha512-oHQpP0rSmd1kZnoY1ivAstIh6LgLbYUqMOHWkkJjqFtXn0uQq/KnXbIhb9ATkKnQFDaad0SyDjSbsU1ekJvgMA==`、889 文件、tarball 4,898,353 字节、解包 23,242,402 字节；与 registry 的 `dist.shasum` / `dist.integrity` / `dist.fileCount` / `dist.unpackedSize` 逐项相同。发布后安装冒烟：从 registry 临时安装 `larness@0.10.0` 后 `larness --version` 返回 `0.10.0`；空 `LARNESS_DATA_DIR` 在端口 3999 执行 `larness start` 就绪、`/api/health` 返回 200、`status` 显示 `version 0.10.0` / `mode background` / `initialized false` / `Database ok · schema 41` / `IPC ok`，`larness stop` 退出码 0 且端口不再响应。本条记录在 tag 之后补录，因此本地 `main` tip 会比 `v0.10.0` 多这一个文档提交；registry 的 `gitHead` 仍指向 `a5a26365`。本轮未复跑完整 auth / prod E2E、Windows 与 Ubuntu 实机。
 
-0.10.1（2026-12-25 发布准备完成，待发布）：合并 `01b43ae8`（166 / ADR-086），同机与跨主机已启用 HTTPS 来源的有效 Passkey 会话可在添加项目界面浏览服务器目录，沿用操作系统权限、会话来源验证及撤销。无配置变更或数据库迁移（schema 41）。macOS arm64、Node 24.22.2 / npm 11.19.1 / pnpm 10.34.9；registry `latest=0.10.0`，0.10.1 未被占用，账户 `bulv`。`pnpm install --frozen-lockfile`、`NODE_OPTIONS=--max-old-space-size=6144 VITEST_MAX_WORKERS=3 pnpm check`（Web 1130、Agent 80 + 1 跳过、Server 1386 + 15 跳过）、`NODE_OPTIONS=--max-old-space-size=6144 pnpm build`、`platform-smoke`、`verify-npm-pack` 与 `verify-npm-pack --install`（889 文件）通过。临时全局安装 `larness --version` 为 0.10.1，空数据目录实际启动 `/api/health` 200、schema 41、`larness stop` 成功且端口停止响应。完整 Mock/Auth/Prod E2E、Linux 与 Windows 实机本轮未复跑。registry 发布、tag、安装与产物比对待正式发布后确认。发布准备的版本号与记录分别提交，发布时取 main tip。
+0.10.1（2026-12-25 已发布，registry 时间 13:22:34Z，`latest`，tag `v0.10.1` → `7e7fc16f`）：合并 `01b43ae8`（166 / ADR-086），同机与跨主机已启用 HTTPS 来源的有效 Passkey 会话可在添加项目界面浏览服务器目录，沿用操作系统权限、会话来源验证及撤销。无配置变更或数据库迁移（schema 41）。macOS arm64、Node 24.22.2 / npm 11.19.1 / pnpm 10.34.9；发布前 registry `latest=0.10.0`，0.10.1 未被占用，账户 `bulv`。`pnpm install --frozen-lockfile`、`NODE_OPTIONS=--max-old-space-size=6144 VITEST_MAX_WORKERS=3 pnpm check`（Web 1130、Agent 80 + 1 跳过、Server 1386 + 15 跳过）、`NODE_OPTIONS=--max-old-space-size=6144 pnpm build`、`platform-smoke`、`verify-npm-pack` 与 `verify-npm-pack --install`（889 文件）通过。临时全局安装 `larness --version` 为 0.10.1，空数据目录实际启动 `/api/health` 200、schema 41、`larness stop` 成功且端口停止响应。从已推送的 main tip `7e7fc16fab3ed92b813c6118560ee396ef12ab8b` 发布（版本号与准备记录分别提交）；stage id `5ceef313-55aa-4e67-9248-e817b57c0e47`，自动审核及网页 2FA 后 approve 成功。Registry `gitHead` 等于发布提交和已推送 tag，且无 `_from`。本地 `npm pack --dry-run --json` 与 registry 完全一致：shasum `cef07c0d67e7b3c3e640c223a1228d9de3231ab6`，integrity `sha512-+yNqrLKCwNcsx0K/BjGwHQYTA7NzbHt/MP0mzMk4ylhuEVvELJDytaRsd1pmr8ayF5WwRdxznplOH05g0BTKQg==`，889 文件、打包 4,898,355 字节、解包 23,242,375 字节。发布后由 registry 临时安装并验证 `--version`、空数据目录启动、health 200、schema 41、stop 及端口停止响应。发布后仅补录文档，tag 与 registry 保持追溯至发布提交。完整 Mock/Auth/Prod E2E、Linux 与 Windows 实机本轮未复跑。
+
+0.10.1 发布记录补录后的工作树再次执行 `npm pack --dry-run --json`，shasum、integrity、文件数及解包大小仍与 registry 一致。
 
 ## 12. 已知坑（0.2.1 复盘）
 
