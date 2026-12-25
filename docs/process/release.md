@@ -1,6 +1,8 @@
 # 本地发布与升级清单
 
 > 仓库不配置 CI；发布由维护者在本机执行。目标是可重复、可回滚，不把未验证平台写成支持。
+> `0.10.2`（2026-12-25）发布准备完成，待发布：自动化 / 运维页面改为 flex 自适应且内部列表与内容独立滚动，空占位不再出现额外纵向滚动条；服务面板空态去掉多余滚动条；运维移除「本机 PM2 查询命令」。整仓检查、构建、原生冒烟、包内容验证及临时安装启动通过。正式 registry 发布、`latest` 和 `gitHead` 待核验。
+>
 > 当前已发布：`larness@0.10.1`（公共 npm，MIT，2026-12-25T13:22:34Z，`latest`，tag `v0.10.1` → `7e7fc16f`，889 文件 / 23.2 MB，stage id `5ceef313-55aa-4e67-9248-e817b57c0e47`）。含 [166](../../specs/166-authenticated-directory-browsing/acceptance.md) 已认证远程项目目录浏览；registry 的 `gitHead`、包校验值、实际安装启动均已核验（见第 11 节）。
 >
 > 上一版本 `larness@0.10.0`（公共 npm，MIT，2026-12-25T12:59Z，tag `v0.10.0` → `a5a2636`，889 文件 / 23.2 MB，stage id `5292476d-23b2-4eb9-9d97-2c77d284201d`）。含全站 Web 工作区重设计与 153–165 收口（对话消息流、资源工作区、设置 / 自动化 / 运维页面、移动端资源页、视觉与排版对齐、文件与 Git 面板修正）。registry 记录了 `gitHead=a5a26365781383d7c5991df5a8ca760939540a67`，与该 tag 同一提交，且无 `_from` 字段；仓库内全新 `npm pack` 的 shasum / integrity / 文件数 / 解包大小与已发布产物完全一致（见第 11 节）。
@@ -268,6 +270,7 @@ npm install -g larness@<old-version>
 | 0.9.0 | 2026-12-19 | 已发布（registry 15:37Z，`latest`；tag `v0.9.0` → `a6b7e4f`，`gitHead=a6b7e4f`；staged publish → approve，stage id `0c0b0893…`）；含 152 管理面跨主机 HTTPS 反代与 A9 来源冲突修复；检查与发布记录见下方 0.9.0 记录 |
 | 0.10.0 | 2026-12-25 | 已发布（registry 12:59Z，`latest`；tag `v0.10.0` → `a5a2636`，`gitHead=a5a2636`；staged publish → approve，stage id `5292476d…`）；含全站 Web 工作区重设计与 153–165 收口；检查与发布记录见下方 0.10.0 记录 |
 | 0.10.1 | 2026-12-25 | 已发布（registry 13:22Z，`latest`；tag `v0.10.1` → `7e7fc16f`，`gitHead=7e7fc16f`；staged publish → approve，stage id `5ceef313…`）；含 166 已认证远程项目目录浏览；详情见下方记录 |
+| 0.10.2 | 2026-12-25 | 发布准备完成，待发布；含自动化 / 运维布局与滚动修复及移除运维本机 PM2 查询命令；详情见下方记录 |
 
 0.3.0：包含 0.2.1 之后的 67 个提交（文件树双击打开、右键新建、定位居中、Git 与模型连接等）。发布前 `pnpm check`（Web 249、Agent 59、Server 703、14 跳过）、`pnpm build`、`platform-smoke`、`verify-npm-pack --install` 通过；stage id `0a65fb43-3931-4359-9c47-489d11d7870e`，registry `latest=0.3.0`，临时全局安装后 `larness --version` 返回 `0.3.0`。
 
@@ -306,6 +309,8 @@ npm install -g larness@<old-version>
 0.10.1（2026-12-25 已发布，registry 时间 13:22:34Z，`latest`，tag `v0.10.1` → `7e7fc16f`）：合并 `01b43ae8`（166 / ADR-086），同机与跨主机已启用 HTTPS 来源的有效 Passkey 会话可在添加项目界面浏览服务器目录，沿用操作系统权限、会话来源验证及撤销。无配置变更或数据库迁移（schema 41）。macOS arm64、Node 24.22.2 / npm 11.19.1 / pnpm 10.34.9；发布前 registry `latest=0.10.0`，0.10.1 未被占用，账户 `bulv`。`pnpm install --frozen-lockfile`、`NODE_OPTIONS=--max-old-space-size=6144 VITEST_MAX_WORKERS=3 pnpm check`（Web 1130、Agent 80 + 1 跳过、Server 1386 + 15 跳过）、`NODE_OPTIONS=--max-old-space-size=6144 pnpm build`、`platform-smoke`、`verify-npm-pack` 与 `verify-npm-pack --install`（889 文件）通过。临时全局安装 `larness --version` 为 0.10.1，空数据目录实际启动 `/api/health` 200、schema 41、`larness stop` 成功且端口停止响应。从已推送的 main tip `7e7fc16fab3ed92b813c6118560ee396ef12ab8b` 发布（版本号与准备记录分别提交）；stage id `5ceef313-55aa-4e67-9248-e817b57c0e47`，自动审核及网页 2FA 后 approve 成功。Registry `gitHead` 等于发布提交和已推送 tag，且无 `_from`。本地 `npm pack --dry-run --json` 与 registry 完全一致：shasum `cef07c0d67e7b3c3e640c223a1228d9de3231ab6`，integrity `sha512-+yNqrLKCwNcsx0K/BjGwHQYTA7NzbHt/MP0mzMk4ylhuEVvELJDytaRsd1pmr8ayF5WwRdxznplOH05g0BTKQg==`，889 文件、打包 4,898,355 字节、解包 23,242,375 字节。发布后由 registry 临时安装并验证 `--version`、空数据目录启动、health 200、schema 41、stop 及端口停止响应。发布后仅补录文档，tag 与 registry 保持追溯至发布提交。完整 Mock/Auth/Prod E2E、Linux 与 Windows 实机本轮未复跑。
 
 0.10.1 发布记录补录后的工作树再次执行 `npm pack --dry-run --json`，shasum、integrity、文件数及解包大小仍与 registry 一致。
+
+0.10.2（2026-12-25 发布准备完成，待发布）：修复设置中自动化与运维页面为 flex 自适应布局，左侧列表与右侧内容 / 表单 / 日志在各自区域内部滚动，空态占位不再出现外层纵向滚动条；修复主工作区右侧服务面板空态的多余纵向滚动条；移除运维页面「本机 PM2 查询命令」及其辅助函数。无配置、API 或数据库迁移变化（schema 41）。macOS arm64、Node 24.22.2 / npm 11.19.1 / pnpm 10.34.9；registry `latest=0.10.1`，0.10.2 未被占用，账户 `bulv`。`pnpm install --frozen-lockfile`、`VITEST_MAX_WORKERS=3 pnpm check`（Web 158 文件 / 1131 项；Agent 8 文件 / 80 通过 + 1 跳过；Server 230 文件 / 1386 通过 + 15 跳过）、`NODE_OPTIONS=--max-old-space-size=6144 pnpm build`、`platform-smoke`、`verify-npm-pack` 与 `verify-npm-pack --install`（889 文件）通过；临时安装 tarball 后 `larness --version` 为 0.10.2，空数据目录在端口 3999 启动 `/api/health` 200、schema 41、`larness stop` 成功且端口停止响应。定向 Auth E2E 16/16 通过（jobs、service-ops、ops-alignment、settings-navigation）；完整 Mock/Auth/Prod E2E、Linux 与 Windows 实机本轮未复跑。registry 发布、tag、安装与产物比对待正式发布后确认。发布准备的版本号与记录分别提交，发布时取 main tip。
 
 ## 12. 已知坑（0.2.1 复盘）
 
