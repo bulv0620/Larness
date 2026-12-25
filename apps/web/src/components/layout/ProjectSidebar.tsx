@@ -878,7 +878,6 @@ export function ProjectSidebar({
                                 <GitBranch size={12} strokeWidth={2} />
                               </span>
                             ) : null}
-                            {isDefault ? <span className="ws321-project-builtin">内置</span> : null}
                           </button>
                           {!USE_MOCKS ? (
                             <button
