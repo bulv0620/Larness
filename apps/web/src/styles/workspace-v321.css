@@ -805,8 +805,8 @@
 .ws321-conv-head {
   flex: none;
   align-items: center;
-  height: 44px;
-  padding: 0 calc(8px + var(--ds-safe-right)) 0 calc(16px + var(--ds-safe-left));
+  height: 52px;
+  padding: 6px calc(8px + var(--ds-safe-right)) 6px calc(16px + var(--ds-safe-left));
   border-bottom: 1px solid var(--ds-divider);
   background: var(--ds-bg-content);
 }

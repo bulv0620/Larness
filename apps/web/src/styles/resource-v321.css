@@ -104,9 +104,9 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  height: 44px;
+  height: 52px;
   min-width: 0;
-  padding: 0 8px 0 10px;
+  padding: 6px 8px 6px 10px;
   border-bottom: 1px solid var(--ds-divider);
   background: var(--ds-bg-content);
 }
@@ -240,7 +240,7 @@
 /* Compact workspace header keeps controls reachable without overflow. */
 .res321-desktop[data-resource-layout="compact"] .res321-head {
   gap: 4px;
-  padding: 0 6px 0 8px;
+  padding: 6px 6px 6px 8px;
 }
 
 .res321-desktop[data-resource-layout="compact"] .res321-tab {
@@ -263,7 +263,7 @@
 @container (max-width: 760px) {
   .res321-desktop .res321-head {
     gap: 4px;
-    padding: 0 6px 0 8px;
+    padding: 6px 6px 6px 8px;
   }
 
   .res321-desktop .res321-tab-label {
