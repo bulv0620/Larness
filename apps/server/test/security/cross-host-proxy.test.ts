@@ -1,4 +1,4 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { startServer } from "../../src/bootstrap/start.js";
@@ -78,6 +78,8 @@ describe("cross-host management proxy request chains", () => {
       const { address, port, running, client } = ctx;
       const projectRoot = path.join(dir, "project");
       await mkdir(projectRoot);
+      await mkdir(path.join(projectRoot, "src"));
+      await writeFile(path.join(projectRoot, "README.md"), "project contents");
       try {
         const unknownHeaders = proxyHeaders(A, { "x-forwarded-for": "127.0.0.1" });
         const firstBootstrap = await httpCall(address, port, {
@@ -108,6 +110,12 @@ describe("cross-host management proxy request chains", () => {
         });
         expect(candidateProjects.statusCode).toBe(403);
         expect(candidateProjects.json()).toMatchObject({ error: { code: "ORIGIN_INVALID" } });
+        const candidateDirectories = await httpCall(address, port, {
+          path: "/api/fs/directories",
+          headers: unknownHeaders,
+        });
+        expect(candidateDirectories.statusCode).toBe(403);
+        expect(candidateDirectories.json()).not.toHaveProperty("entries");
         const candidateSession = await httpCall(address, port, {
           path: "/api/auth/session",
           headers: unknownHeaders,
@@ -236,18 +244,52 @@ describe("cross-host management proxy request chains", () => {
         expect(projects.statusCode).toBe(200);
         expect(projects.json()).toMatchObject({ projects: expect.any(Array) });
 
-        const fsCrossHost = await httpCall(address, port, {
-          path: "/api/fs/directories",
-          headers: proxyHeaders(A, { cookie }),
+        const directoryPath = `/api/fs/directories?path=${encodeURIComponent(projectRoot)}`;
+        const canonicalProject = await realpath(projectRoot);
+        for (const target of [address, "127.0.0.1"]) {
+          const listing = await httpCall(target, port, {
+            path: directoryPath,
+            headers: proxyHeaders(A, { cookie }),
+          });
+          expect(listing.statusCode).toBe(200);
+          expect(listing.json()).toMatchObject({
+            path: canonicalProject,
+            entries: [{ name: "src", path: path.join(canonicalProject, "src") }],
+            truncated: false,
+          });
+          expect(listing.body).not.toContain("project contents");
+        }
+        const noOriginListing = await httpCall(address, port, {
+          path: directoryPath,
+          headers: { host: new URL(A).host, "x-forwarded-proto": "https", cookie },
         });
-        expect(fsCrossHost.statusCode).toBe(403);
-        expect(fsCrossHost.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
-        const fsSameHostProxy = await httpCall("127.0.0.1", port, {
-          path: "/api/fs/directories",
-          headers: proxyHeaders(A, { cookie }),
-        });
-        expect(fsSameHostProxy.statusCode).toBe(403);
-        expect(fsSameHostProxy.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
+        expect(noOriginListing.statusCode).toBe(200);
+        for (const [requestedPath, status] of [
+          ["relative/path", 400],
+          [path.join(projectRoot, "README.md"), 400],
+          [path.join(projectRoot, "missing"), 404],
+        ] as const) {
+          const invalid = await httpCall(address, port, {
+            path: `/api/fs/directories?path=${encodeURIComponent(requestedPath)}`,
+            headers: proxyHeaders(A, { cookie }),
+          });
+          expect(invalid.statusCode).toBe(status);
+          expect(invalid.json()).not.toHaveProperty("entries");
+        }
+        if (process.platform !== "win32" && process.getuid?.() !== 0) {
+          await chmod(projectRoot, 0o000);
+          try {
+            const inaccessible = await httpCall(address, port, {
+              path: directoryPath,
+              headers: proxyHeaders(A, { cookie }),
+            });
+            expect(inaccessible.statusCode).toBe(403);
+            expect(inaccessible.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
+            expect(inaccessible.json()).not.toHaveProperty("entries");
+          } finally {
+            await chmod(projectRoot, 0o700);
+          }
+        }
 
         const noCsrf = await httpCall(address, port, {
           method: "POST",
@@ -277,7 +319,7 @@ describe("cross-host management proxy request chains", () => {
             cookie,
             "x-csrf-token": registration.csrfToken,
           }),
-          body: { rootPath: projectRoot, name: "Cross-host project" },
+          body: { rootPath: canonicalProject, name: "Cross-host project" },
         });
         expect(created.statusCode).toBe(201);
         expect(created.json()).toMatchObject({ id: expect.any(String) });
@@ -382,7 +424,7 @@ describe("cross-host management proxy request chains", () => {
     });
   });
 
-  it("enforces session, CSRF, Origin, loopback-only and WebSocket boundaries and clears cookies on logout", async () => {
+  it("enforces session, CSRF, Origin and WebSocket boundaries and clears cookies on logout", async () => {
     await withTempDir(async (dir) => {
       const ctx = await startCrossHost(dir);
       if (ctx === null) return;
@@ -452,16 +494,35 @@ describe("cross-host management proxy request chains", () => {
 
         const fsCrossHost = await httpCall(address, port, {
           path: "/api/fs/directories",
-          headers: proxyHeaders(A, { cookie, "x-forwarded-for": "127.0.0.1" }),
+          headers: proxyHeaders(A, {
+            cookie: authCookie(login.sessionCookie),
+            "x-forwarded-for": "127.0.0.1",
+          }),
         });
-        expect(fsCrossHost.statusCode).toBe(403);
-        expect(fsCrossHost.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
+        expect(fsCrossHost.statusCode).toBe(200);
+        expect(fsCrossHost.json()).toMatchObject({ entries: expect.any(Array) });
         const fsLoopbackProxy = await httpCall("127.0.0.1", port, {
           path: "/api/fs/directories",
           headers: proxyHeaders(A, { cookie }),
         });
-        expect(fsLoopbackProxy.statusCode).toBe(403);
-        expect(fsLoopbackProxy.json()).toMatchObject({ error: { code: "FORBIDDEN" } });
+        expect(fsLoopbackProxy.statusCode).toBe(200);
+        expect(fsLoopbackProxy.json()).toMatchObject({ entries: expect.any(Array) });
+        const noSessionDirectory = await httpCall(address, port, {
+          path: "/api/fs/directories",
+          headers: proxyHeaders(A, { "x-forwarded-for": "127.0.0.1" }),
+        });
+        expect(noSessionDirectory.statusCode).toBe(401);
+        expect(noSessionDirectory.json()).toMatchObject({ error: { code: "UNAUTHENTICATED" } });
+        expect(noSessionDirectory.json()).not.toHaveProperty("entries");
+        running.sqlite
+          .prepare("UPDATE browser_sessions SET expires_at = 1 WHERE id = ?")
+          .run(login.sessionId);
+        const expiredDirectory = await httpCall(address, port, {
+          path: "/api/fs/directories",
+          headers: proxyHeaders(A, { cookie: authCookie(login.sessionCookie) }),
+        });
+        expect(expiredDirectory.statusCode).toBe(401);
+        expect(expiredDirectory.json()).not.toHaveProperty("entries");
 
         const plainWsGet = await httpCall(address, port, {
           path: "/ws",
@@ -540,6 +601,12 @@ describe("cross-host management proxy request chains", () => {
           headers: proxyHeaders(A, { cookie }),
         });
         expect(afterLogout.statusCode).toBe(401);
+        const directoryAfterLogout = await httpCall(address, port, {
+          path: "/api/fs/directories",
+          headers: proxyHeaders(A, { cookie }),
+        });
+        expect(directoryAfterLogout.statusCode).toBe(401);
+        expect(directoryAfterLogout.json()).not.toHaveProperty("entries");
         expect(
           await wsStatus(address, port, "/ws", {
             ...proxyHeaders(A),
@@ -609,6 +676,38 @@ describe("cross-host management proxy request chains", () => {
           cookie: cookieLocal,
         });
         await Promise.all([wsA.hello, wsB.hello, wsLocal.hello]);
+        const directoryPath = `/api/fs/directories?path=${encodeURIComponent(projectRoot)}`;
+        const listings = await Promise.all([
+          httpCall(address, port, {
+            path: directoryPath,
+            headers: proxyHeaders(A, { cookie: cookieA }),
+          }),
+          httpCall(address, port, {
+            path: directoryPath,
+            headers: proxyHeaders(B, { cookie: cookieB }),
+          }),
+          httpCall("127.0.0.1", port, {
+            path: directoryPath,
+            headers: { host: `localhost:${port}`, cookie: cookieLocal },
+          }),
+        ]);
+        for (const listing of listings) {
+          expect(listing.statusCode).toBe(200);
+          expect(listing.json()).toMatchObject({ path: await realpath(projectRoot), entries: [] });
+        }
+        const rejectedDirectories: Array<{ headers: Record<string, string>; status: number }> = [
+          { headers: proxyHeaders(B, { cookie: cookieA }), status: 401 },
+          { headers: proxyHeaders(APORT, { cookie: cookieA }), status: 403 },
+          { headers: proxyHeaders(A, { cookie: cookieA, origin: B }), status: 403 },
+          { headers: proxyHeaders(A, { cookie: cookieA, host: `localhost:${port}` }), status: 403 },
+          { headers: { host: `${address}:${port}`, cookie: cookieA }, status: 403 },
+        ];
+        for (const { headers, status } of rejectedDirectories) {
+          const denied = await httpCall(address, port, { path: directoryPath, headers });
+          expect(denied.statusCode).toBe(status);
+          expect(denied.json()).not.toHaveProperty("entries");
+          expect(denied.json()).not.toHaveProperty("roots");
+        }
         for (const cookie of [cookieA, cookieB, cookieLocal]) {
           const headers =
             cookie === cookieLocal
@@ -702,6 +801,12 @@ describe("cross-host management proxy request chains", () => {
           bindingRevision: 1,
         });
         expect(disabledB).toEqual({ origin: B, enabled: false, bindingRevision: 2 });
+        const disabledDirectory = await httpCall(address, port, {
+          path: directoryPath,
+          headers: proxyHeaders(B, { cookie: cookieB }),
+        });
+        expect(disabledDirectory.statusCode).toBe(403);
+        expect(disabledDirectory.json()).not.toHaveProperty("entries");
         const closedB = await Promise.race([
           wsB.closed,
           new Promise<never>((_resolve, reject) => {
@@ -798,6 +903,17 @@ describe("cross-host management proxy request chains", () => {
           counter: 1,
         });
         expect(firstBLogin.verifyResponse.statusCode).toBe(200);
+        const reenabledDirectory = await httpCall(address, port, {
+          path: directoryPath,
+          headers: proxyHeaders(B, { cookie: authCookie(firstBLogin.sessionCookie) }),
+        });
+        expect(reenabledDirectory.statusCode).toBe(200);
+        const staleDirectory = await httpCall(address, port, {
+          path: directoryPath,
+          headers: proxyHeaders(B, { cookie: cookieB }),
+        });
+        expect(staleDirectory.statusCode).toBe(401);
+        expect(staleDirectory.json()).not.toHaveProperty("entries");
         const secondBLogin = await loginOrigin({
           address,
           port,
@@ -868,6 +984,12 @@ describe("cross-host management proxy request chains", () => {
           credentialId: credentialA?.id ?? "",
         });
         expect(revokedA).toMatchObject({ revokedCredentials: 1 });
+        const revokedDirectory = await httpCall(address, port, {
+          path: directoryPath,
+          headers: proxyHeaders(A, { cookie: cookieA }),
+        });
+        expect(revokedDirectory.statusCode).toBe(401);
+        expect(revokedDirectory.json()).not.toHaveProperty("entries");
         const closedA = await Promise.race([
           wsA.closed,
           new Promise<never>((_resolve, reject) => {

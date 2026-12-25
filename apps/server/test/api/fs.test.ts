@@ -5,7 +5,7 @@ import { withTempDir } from "../helpers.js";
 import { startAuthorizedServer, stopAuthorizedServer } from "../support/server.js";
 
 describe("directory browsing API", () => {
-  it("lists directories only for the local authenticated user", async () => {
+  it("lists directories for an authenticated localhost session and rejects direct remote HTTP", async () => {
     await withTempDir(async (dir) => {
       const root = path.join(dir, "project");
       await mkdir(path.join(root, "src"), { recursive: true });

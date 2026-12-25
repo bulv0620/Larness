@@ -26,7 +26,7 @@
 ### 入口与请求来源
 
 - 所有 `/api/*`、页面与静态资源、`/ws` 与开发 HMR 使用同一入口判定：本机 localhost HTTP（端口与监听匹配）、回环 IP / 私网 RFC 1918 HTTP（仅公开提示，不提供配对、登录或业务访问）、HTTPS 反代（同机、跨主机或容器；保留外部 Host、单值 `X-Forwarded-Proto: https` 与可选转发头一致，代理位置 / 网段不受限）以及本机确认的外部 HTTPS 域名（未确认候选仅开放公开壳、bootstrap 与注册申请）。裸 IP、localhost 转发 Host、非法 socket、缺失 / 重复 / 矛盾 / 链式转发头拒绝；转发头不授予身份或回环能力。
-- 写请求及 WS/HMR 升级必须带有与入口精确一致的 `Origin`；合法 GET 无 `Origin` 按目标、会话与原路由权限处理，禁止通配 CORS 或反射来源。远程公网 HTTP、伪造/矛盾转发头、非私网目标、Host/Origin/端口不符在授权前拒绝（`HTTPS_REQUIRED` / `ORIGIN_INVALID`）。`/api/fs/directories` 等本机专用接口只允许 `localhost` 直连，经同机或异机转发的外部来源会话拒绝（`403 FORBIDDEN`）。
+- 写请求及 WS/HMR 升级必须带有与入口精确一致的 `Origin`；合法 GET 无 `Origin` 按目标、会话与原路由权限处理，禁止通配 CORS 或反射来源。远程公网 HTTP、伪造/矛盾转发头、非私网目标、Host/Origin/端口不符在授权前拒绝（`HTTPS_REQUIRED` / `ORIGIN_INVALID`）。`GET /api/fs/directories` 按 [ADR-086](../adr/ADR-086-authenticated-directory-browsing.md) 使用工作空间授权，允许本机和已启用 HTTPS 来源的有效 Passkey 会话。
 - 异机反代的按地址限流以实际 socket 对端（代理地址）为键，同一代理后的访问者共享额度，客户端自报地址不能刷新额度；应用 / 会话 / 配对 Token 等维度保持不变。
 - 会话、注册申请、enrollment 与 WebAuthn challenge/credential 绑定来源与 RP；临时 `once` 会话已移除，旧 `once` 记录在 REST、WS 与 HMR 一律无效。候选 HTTPS 域名在本机批准并兑换前只开放页面壳、最小 bootstrap 与注册申请，批准与兑换都不签发会话，完成 Passkey 注册验证后才创建工作区会话。旧来源换绑后会话与未完成材料失效，凭据按 RP 保留。
 
@@ -363,7 +363,7 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/api/fs/directories?path=` | 已认证且本机 loopback 专用；返回 `{ path, parent, home, entries, truncated, roots }`。最多 500 条目录，跳过目录列表中的符号链接及文件 |
+| GET | `/api/fs/directories?path=` | 已认证工作空间接口（localhost / 已启用 HTTPS 来源）；返回 `{ path, parent, home, entries, truncated, roots }`。最多 500 条目录，跳过目录列表中的符号链接及文件 |
 | GET | `/api/projects` | `{ projects: Project[] }`，默认工作区固定首位，其余按 `sortOrder` 升序 |
 | POST | `/api/projects` | `{ name?, rootPath }`；校验目录存在、可读、realpath；201；新项目追加到 `sortOrder` 末尾 |
 | PUT | `/api/projects/order` | `{ projectIds: string[] }`；原子调整登记项目顺序；需 CSRF；返回 200 |
@@ -410,7 +410,7 @@
 | GET | `/api/files/raw?projectId=&path=` | 129：原字节下载；`projectId` / `sessionId` / `workspace=default` 三选一；上限 64 MiB |
 | PUT | `/api/files/raw?projectId=&path=` | 129：`application/octet-stream` 原字节上传；必带 `Idempotency-Key`，覆盖需 `If-Match`；上限 25 MiB |
 
-`GET /api/fs/directories` 省略 `path` 时读取服务端主目录。`entries` 与 `roots` 均为 `{ name, path }[]`，路径为服务端绝对路径。`roots` 在 Windows 返回可检测的盘符，在 macOS 返回文件系统根及 `/Volumes` 下的目录，其他平台返回文件系统根。目录和磁盘入口均不返回文件内容。
+`GET /api/fs/directories` 省略 `path` 时读取服务端主目录。`entries` 与 `roots` 均为 `{ name, path }[]`，路径为服务端绝对路径。`roots` 在 Windows 返回可检测的盘符，在 macOS 返回文件系统根及 `/Volumes` 下的目录，其他平台返回文件系统根。目录和磁盘入口均不返回文件内容。浏览范围受 Larness 运行账户的文件系统权限约束，可包含尚未关联的项目目录。
 
 `Project` 响应字段：
 

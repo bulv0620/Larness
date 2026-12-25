@@ -55,6 +55,8 @@ agent.example.test {
 - 同一实例可以同时使用多个域名。保留域名启停、Passkey 管理和登录会话管理。主动停用后不得通过换代理重新激活。
 - 不增加明文 IP 登录、允许本次、内置 TLS、自动防火墙、网络探测、代理管理界面或多级代理链解析。项目预览、Agent 出网、终端进程与 PM2 生命周期不变。
 
+> 目录浏览权限按 [166 / ADR-086](../166-authenticated-directory-browsing/spec.md) 更新为工作空间已认证能力；原验收记录保留历史证据。
+
 ## 验收场景
 
 | ID | Given 前提 | When 操作 | Then 结果 |

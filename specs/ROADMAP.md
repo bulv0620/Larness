@@ -1696,3 +1696,9 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | MS-1 | [消息流视觉骨架、Markdown 排版与代码块复制](165-web-message-stream/tasks.md) | TGP-4 | done |
 | MS-2 | [执行状态、计划、执行记录与异常状态](165-web-message-stream/tasks.md) | MS-1 | done |
 | MS-3 | [长消息与响应式验收、E2E 与文档收口](165-web-message-stream/tasks.md) | MS-2 | done |
+
+## 166 [已认证的远程项目目录浏览](166-authenticated-directory-browsing/spec.md)
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| RB-1 | [开放已认证的远程目录浏览](166-authenticated-directory-browsing/tasks.md) | 152 done、ADR-086 已批准 | done |

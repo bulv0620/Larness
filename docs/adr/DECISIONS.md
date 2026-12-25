@@ -270,3 +270,7 @@ accepted。用户确认沿用 host 和 port 两项访问配置，反代可以位
 ## ADR-085 · Web 工作空间与管理空间呈现（2026-12-20）
 
 accepted。用户确认 [ADR-085](ADR-085-web-presentation.md) 的 D1–D4，采用中性色主题、桌面分栏与移动全屏、统一管理空间和顶栏功能分流。仅替代 ADR-036、031、039、049 中对应呈现条款。[153](../../specs/153-web-shell-continuity/spec.md) 先保护会话与资源连续性，保持当前呈现。
+
+## ADR-086 · 已认证的远程项目目录浏览（2026-12-25）
+
+accepted。用户确认 [ADR-086](ADR-086-authenticated-directory-browsing.md)，有效 Passkey 会话可通过 localhost 和已启用 HTTPS 来源使用目录浏览接口，沿用工作空间入口鉴权、来源绑定、撤销及运行账户文件权限。更新 M1-9 与 152 对目录接口的本机限定，实施见 [166](../../specs/166-authenticated-directory-browsing/spec.md)。

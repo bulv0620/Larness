@@ -72,10 +72,7 @@ export function registerFsRoutes(app: FastifyInstance): void {
   app.get<{ Querystring: { path?: string } }>(
     "/api/fs/directories",
     async (request): Promise<DirectoryListing> => {
-      if (request.accessEntry?.kind !== "localhost") {
-        throw new HttpError("FORBIDDEN", "directory browsing is available on this machine only");
-      }
-
+      // The workspace security guard validates the entry and its Passkey session.
       const parsed = ListingQuerySchema.safeParse(request.query);
 
       if (!parsed.success) {
