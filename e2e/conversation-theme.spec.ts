@@ -112,7 +112,7 @@ test("conversation actions follow the outer light/dark theme without expanding t
   await page.screenshot({ path: path.join(tmpdir(), "larness-m2-16-mobile.png") });
 });
 
-test("only user messages use the subtle bubble while replies stay plain markdown", async ({
+test("user prompts use the light accent band while replies stay plain markdown", async ({
   page,
 }) => {
   await page.goto("/");
@@ -126,19 +126,21 @@ test("only user messages use the subtle bubble while replies stay plain markdown
   await page.getByRole("button", { name: /执行过程/ }).click();
   await expect(page.getByText(/我先检查项目结构/)).toBeVisible();
   await expect(bubble.getByText(/我先检查项目结构/)).toHaveCount(0);
-  const userBubble = page.locator(".ws321-msg-bubble").first();
-  await expect(userBubble).toBeVisible();
+  const userBand = page.locator(".ws321-msg-user").first();
+  await expect(userBand).toBeVisible();
+  await expect(userBand.locator("svg.lucide-message-square")).toBeVisible();
   for (const theme of ["浅色", "深色"] as const) {
     await setThemeThroughSettings(page, theme);
     const token = await page.evaluate(() => {
       const sample = document.createElement("span");
-      sample.style.backgroundColor = "var(--ds-bg-secondary)";
+      sample.style.backgroundColor =
+        "color-mix(in srgb, var(--ds-accent-soft) 52%, var(--ds-bg-content))";
       document.body.append(sample);
       const color = getComputedStyle(sample).backgroundColor;
       sample.remove();
       return color;
     });
-    await expect(userBubble).toHaveCSS("background-color", token);
+    await expect(userBand).toHaveCSS("background-color", token);
     await expect(bubble).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(bubble).toHaveCSS("border-top-width", "0px");
   }

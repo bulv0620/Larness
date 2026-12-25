@@ -282,11 +282,11 @@ describe("V3.2.1 design tokens", () => {
     ]) {
       expect(globalCss, removed).not.toContain(removed);
     }
-    // Still referenced by WindowTabs, FileTreePanel, Timeline, ConversationWorkspace.
+    // Still referenced by WindowTabs, FileTreePanel, ConversationWorkspace.
     expect(globalCss).toContain(".window-tabs-scroll {");
     expect(globalCss).toContain(".file-tree-toolbar::before {");
-    expect(globalCss).toContain(".process-sparkle {");
-    expect(globalCss).toContain(".process-status-shimmer {");
+    expect(globalCss).not.toContain(".process-sparkle {");
+    expect(globalCss).not.toContain(".process-status-shimmer {");
     expect(globalCss).toContain(".toast-slide-in {");
     expect(globalCss).toContain(".conversation-scroll-edge-top {");
 
@@ -294,9 +294,9 @@ describe("V3.2.1 design tokens", () => {
     expect(resourceCss).not.toContain(".res321-git-history-loading {");
     expect(workspaceCss).not.toContain(".ws321-newchat-resources {");
     // Dynamic `is-${status}` plan classes must stay documented in CSS.
-    expect(workspaceCss).toContain(".ws321-plan-step.is-pending::before");
-    expect(workspaceCss).toContain(".ws321-plan-step.is-interrupted::before");
-    expect(workspaceCss).toContain(".ws321-plan-step.is-unmarked::before");
+    expect(workspaceCss).toContain(".ws321-plan-step.is-pending .ws321-plan-title");
+    expect(workspaceCss).toContain(".ws321-plan-step.is-interrupted .ws321-plan-title");
+    expect(workspaceCss).toContain(".ws321-plan-step.is-unmarked .ws321-plan-title");
     expect(workspaceCss).toContain(".ws321-plan-step.is-running .ws321-plan-title");
     expect(workspaceCss).toContain(".ws321-plan-step.is-failed .ws321-plan-title");
   });

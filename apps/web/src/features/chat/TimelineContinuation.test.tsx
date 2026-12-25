@@ -283,7 +283,7 @@ it("accumulates the results of every slice in a continued chain", () => {
   expect(screen.getByText("另有 2 个文件未列出")).toBeTruthy();
   // The chain reports the summed wall clock and the last slice's outcome.
   expect(
-    screen.getByRole("button", { name: /已完成 · 90s · 已自动继续 1 次 · 3 步/ }),
+    screen.getByRole("button", { name: /已完成 · 3 次调用 · 90 秒 · 已自动继续 1 次/ }),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: /预算停止/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^执行过程/ }));
@@ -426,7 +426,9 @@ it("hides a superseded slice's interrupted notice once the task continues", () =
   // The continuation and its predecessor read as one task, but only the live
   // slice may speak: the old interruption is already answered by continuing.
   expect(screen.getAllByLabelText("对话轮次")).toHaveLength(1);
-  expect(screen.getByRole("button", { name: /执行过程 · 启动中/ })).toBeTruthy();
+  const head = document.querySelector(".ws321-head");
+  expect(head).toHaveTextContent("启动中");
+  expect(within(head as HTMLElement).queryByRole("button")).toBeNull();
   expect(screen.queryByText("上次执行被中断")).toBeNull();
   expect(screen.queryByRole("button", { name: "重试" })).toBeNull();
 });

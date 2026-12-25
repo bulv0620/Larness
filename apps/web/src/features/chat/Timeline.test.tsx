@@ -188,15 +188,11 @@ it("shows a pulsing icon and a short category instead of the full command", () =
   });
   render(<Timeline />);
   const header = screen.getByRole("button", { name: /执行过程 · 执行中 · 命令/ });
-  expect(header.querySelector(".process-sparkle")).not.toBeNull();
-  expect(header.querySelector(".process-status-shimmer")).not.toBeNull();
+  expect(header.querySelector("svg.lucide-loader-circle")).not.toBeNull();
   expect(header).not.toHaveTextContent("pnpm");
-  // The step count is a right-edge measurement, not part of the truncating
-  // activity text that gives way on narrow screens.
-  const metrics = within(header).getByTestId("process-metrics");
-  expect(metrics).toHaveTextContent("1 步");
-  expect(header.querySelector(".truncate")?.contains(metrics)).toBe(false);
-  expect(header).toHaveAccessibleName(/执行中 · 命令 · 1 步/);
+  expect(header).not.toHaveTextContent("步");
+  expect(header).toHaveAttribute("data-tone", "running");
+  expect(header).toHaveAccessibleName(/执行中 · 命令/);
   expect(screen.queryByTestId("turn-running-spinner")).toBeNull();
 });
 
@@ -206,7 +202,10 @@ it("reports a pending approval on the turn header", () => {
     turn: turnState("running"),
   });
   render(<Timeline />);
-  expect(screen.getByRole("button", { name: /执行过程 · 等待批准/ })).toBeTruthy();
+  const head = document.querySelector(".ws321-head");
+  expect(head).toHaveTextContent("等待批准");
+  // With no record to open, the status is static rather than an empty toggle.
+  expect(within(head as HTMLElement).queryByRole("button")).toBeNull();
 });
 
 it("summarizes tool calls and opens individual command output directly from a failure", () => {
@@ -240,7 +239,7 @@ it("summarizes tool calls and opens individual command output directly from a fa
   });
   render(<Timeline />);
   const summary = screen.getByRole("button", {
-    name: /执行过程 · 已完成 · 4 步/,
+    name: /执行过程 · 已完成 · 4 次调用/,
   });
   expect(summary).toHaveAttribute("aria-expanded", "false");
   // A completed turn without an answer still keeps its failed steps folded.
@@ -403,11 +402,10 @@ it("folds failed steps into the record once the turn has an answer", () => {
   render(<Timeline />);
 
   const summary = screen.getByRole("button", {
-    name: /执行过程 · 已完成.*1 步/,
+    name: /执行过程 · 已完成.*1 次调用/,
   });
-  expect(summary).not.toHaveTextContent("失败");
-  expect(summary.querySelector(".process-sparkle")).toBeNull();
-  expect(summary.querySelector(".process-status-shimmer")).toBeNull();
+  expect(summary).toHaveTextContent("1 次失败未解决");
+  expect(summary.querySelector("svg.lucide-circle-check")).not.toBeNull();
   expect(summary).toHaveAttribute("aria-expanded", "false");
   expect(screen.queryByRole("button", { name: /运行命令.*失败/ })).toBeNull();
 
@@ -494,7 +492,7 @@ it("bounds an expanded process record and scrolls it internally", () => {
   expect(within(record).getAllByRole("button", { name: /读取 src\/file-/ })).toHaveLength(30);
 });
 
-it("does not surface failure counts in the outer header", () => {
+it("surfaces unresolved failure and retried success counts in the outer header", () => {
   const failure = (id: string, retried?: boolean): ToolItem => ({
     id,
     kind: "tool",
@@ -533,12 +531,16 @@ it("does not surface failure counts in the outer header", () => {
   render(<Timeline />);
 
   const summary = screen.getByRole("button", {
-    name: /执行过程 · 已完成 · 2 步/,
+    name: /执行过程 · 已完成 · 2 次调用/,
   });
   expect(summary).toBeTruthy();
-  expect(summary).not.toHaveTextContent("失败");
-  expect(summary).not.toHaveTextContent("重试");
+  expect(summary).toHaveTextContent("1 次失败未解决");
+  expect(summary).toHaveTextContent("1 次已重试成功");
   expect(screen.queryByRole("button", { name: /运行命令.*失败/ })).toBeNull();
+  fireEvent.click(summary);
+  const failedRows = screen.getAllByRole("button", { name: /运行命令.*失败/ });
+  expect(failedRows).toHaveLength(2);
+  expect(failedRows.some((row) => row.textContent?.includes("已重试"))).toBe(true);
 });
 
 it.each(["completed", "cancelled"] as const)(
@@ -931,14 +933,13 @@ it("shows 思考中… without rendering reasoning text", () => {
     });
   });
 
-  const finished = screen.getByRole("button", { name: /执行过程 · 已完成 · 2s/ });
+  const finished = screen.getByRole("button", {
+    name: /执行过程 · 已完成 · 1 次调用 · 2 秒/,
+  });
   expect(finished).not.toHaveTextContent("先分析目录结构。");
-  // The clock stays with the left-hand activity; only the step count is pinned
-  // to the right edge.
-  expect(within(finished).getByText("2s")).toBeVisible();
-  expect(within(finished).getByTestId("process-metrics")).toHaveTextContent("1 步");
-  expect(within(finished).getByTestId("process-metrics")).not.toHaveTextContent("2s");
-  expect(finished).toHaveAccessibleName(/已完成 · 2s · 1 步/);
+  expect(finished).toHaveTextContent("1 次调用");
+  expect(finished).toHaveTextContent("2 秒");
+  expect(finished).toHaveAccessibleName(/已完成 · 1 次调用 · 2 秒/);
   fireEvent.click(finished);
   expect(screen.getByText("完成")).toBeVisible();
   expect(screen.queryByText("先分析目录结构。")).toBeNull();

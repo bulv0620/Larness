@@ -6,7 +6,7 @@ import type {
   TimelineItem,
   ToolItem,
 } from "@larness/shared";
-import { cn } from "@larness/ui";
+import { cn, Toast } from "@larness/ui";
 import {
   AlertTriangle,
   Check,
@@ -14,21 +14,33 @@ import {
   CircleHelp,
   Copy,
   CornerDownRight,
+  MessageSquare,
   Square,
   X,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FileResultCard } from "@/features/files/FileResultCard";
 import { PreviewResultCard } from "@/features/services/PreviewResultCard";
 import { TerminalResultCard } from "@/features/terminals/TerminalResultCard";
-import { copyText } from "@/lib/browser";
 import { screenshotUrl } from "@/lib/workspaceApi";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useWindowStore } from "@/stores/windowStore";
 import { AttachmentStrip } from "./AttachmentStrip";
 import { CommandCard } from "./CommandCard";
+import { useCopyFeedback } from "./copyFeedback";
 import { MarkdownText } from "./MarkdownText";
 import { SettleNotice } from "./SettleNotice";
+
+const USER_MESSAGE_LINE_HEIGHT = 26;
+const USER_MESSAGE_COLLAPSED_LINES = 8;
+
+function toolDurationLabel(item: ToolItem): string {
+  if (item.durationMs !== undefined) {
+    if (item.durationMs < 1_000) return `${Math.round(item.durationMs)} ms`;
+    return `${Math.round(item.durationMs / 1_000)} 秒`;
+  }
+  return item.status === "running" ? "执行中" : "";
+}
 
 export function TimelineItemView({
   item,
@@ -96,111 +108,182 @@ export function MessageBubble({
   commentary?: boolean;
   finalAnswer?: boolean;
 }) {
-  const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const currentSessionId = useNavigationStore((state) => state.sessionId);
   if (item.role === "user" && item.text.startsWith("Work state checkpoint")) {
-    // Automatic continuation carries machine facts; show a compact marker
-    // instead of dumping the checkpoint into the conversation.
-    return (
-      <div className="ws321-msg-user flex justify-end">
-        <div className="ws321-msg-checkpoint">
-          <div className="font-medium text-ds-ink">自动继续上一轮的未完成工作</div>
-          <div className="mt-0.5">已带上已完成文件、命令与失败诊断的核对事实。</div>
-          <button
-            type="button"
-            className="ws321-inline-action mt-1"
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {expanded ? "收起核对事实" : "查看核对事实"}
-          </button>
-          {expanded ? (
-            <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] text-ds-ink-2">
-              {item.text}
-            </pre>
-          ) : null}
-        </div>
-      </div>
-    );
+    return <CheckpointBubble item={item} />;
   }
+  if (item.role === "user") return <UserBubble item={item} />;
+  return (
+    <AssistantBubble item={item} commentary={commentary} finalAnswer={finalAnswer}>
+      {children}
+    </AssistantBubble>
+  );
+}
+
+function CheckpointBubble({ item }: { item: MessageItem }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="ws321-msg-turn">
+      <div className="ws321-msg-checkpoint">
+        <div className="font-medium text-ds-ink">自动继续上一轮的未完成工作</div>
+        <div className="mt-0.5">已带上已完成文件、命令与失败诊断的核对事实。</div>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          className="ws321-inline-action mt-1"
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {expanded ? "收起核对事实" : "查看核对事实"}
+        </button>
+        {expanded ? (
+          <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words font-mono text-[11.5px] text-ds-ink-2">
+            {item.text}
+          </pre>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function UserBubble({ item }: { item: MessageItem }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const textRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const anchorRef = useRef<number | null>(null);
+  const currentSessionId = useNavigationStore((state) => state.sessionId);
   // New events carry a ref for every attachment; `screenshots` only survives on
   // pre-088 events, where the ids are the inline images themselves. Rendering
   // ids as images on new events duplicated the tags and painted documents
   // (e.g. a PDF) as a broken "用户截图" thumbnail.
   const screenshots =
     item.attachments && item.attachments.length > 0 ? undefined : item.screenshots;
-  if (item.role === "user")
-    return (
-      <div className="ws321-msg-user flex flex-col items-end gap-2">
-        {item.text ? (
-          <div className="ws321-msg-bubble bg-ds-secondary">
-            <div
-              className={cn(
-                "whitespace-pre-wrap break-words [overflow-wrap:anywhere]",
-                !expanded && item.text.length > 1200 && "line-clamp-8",
-              )}
-            >
-              {item.text}
+
+  const measure = useCallback(() => {
+    const element = textRef.current;
+    if (element === null) return;
+    const lineHeight =
+      Number.parseFloat(window.getComputedStyle(element).lineHeight) || USER_MESSAGE_LINE_HEIGHT;
+    const next = element.scrollHeight > lineHeight * USER_MESSAGE_COLLAPSED_LINES + 1;
+    setOverflowing((previous) => (previous === next ? previous : next));
+  }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: remeasure when the prompt changes
+  useLayoutEffect(() => {
+    measure();
+  }, [item.text, measure]);
+
+  useEffect(() => {
+    const element = textRef.current;
+    if (element === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [measure]);
+
+  const toggle = () => {
+    const button = toggleRef.current;
+    const scroller = button?.closest<HTMLElement>('[role="log"]');
+    anchorRef.current =
+      button && scroller
+        ? button.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+        : null;
+    setExpanded((value) => !value);
+  };
+
+  // Expanding or collapsing a long prompt keeps the toggle under the reader's
+  // eye instead of letting the shrunken content drag the viewport elsewhere.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-anchor after the prompt toggles
+  useLayoutEffect(() => {
+    if (anchorRef.current === null) return;
+    const button = toggleRef.current;
+    const scroller = button?.closest<HTMLElement>('[role="log"]');
+    if (button && scroller) {
+      const current = button.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      scroller.scrollTop += current - anchorRef.current;
+    }
+    anchorRef.current = null;
+  }, [expanded]);
+
+  return (
+    <div className="ws321-msg-turn">
+      {item.text ? (
+        <div className="ws321-msg-user">
+          <MessageSquare size={18} aria-hidden="true" className="ws321-msg-user-icon" />
+          <div className="ws321-msg-bubble">
+            <div className={cn("ws321-msg-text-clip", overflowing && !expanded && "is-collapsed")}>
+              <div ref={textRef} className="ws321-msg-text" data-testid="user-message-text">
+                {item.text}
+              </div>
             </div>
-            {item.text.length > 1200 ? (
+            {overflowing ? (
               <button
+                ref={toggleRef}
                 type="button"
-                className="ws321-inline-action mt-1"
-                onClick={() => setExpanded((value) => !value)}
+                aria-expanded={expanded}
+                className="ws321-inline-action ws321-msg-fold"
+                onClick={toggle}
               >
                 {expanded ? "收起" : "展开消息"}
               </button>
             ) : null}
           </div>
-        ) : null}
-        {item.attachments && item.attachments.length > 0 && currentSessionId ? (
-          <AttachmentStrip sessionId={currentSessionId} attachments={item.attachments} />
-        ) : null}
-        {screenshots ? (
-          <div className="flex flex-wrap justify-end gap-2">
-            {screenshots.ids.map((id) => (
-              <LegacyScreenshot key={id} src={screenshotUrl(screenshots.sessionId, id)} />
-            ))}
-          </div>
-        ) : null}
-      </div>
-    );
+        </div>
+      ) : null}
+      {item.attachments && item.attachments.length > 0 && currentSessionId ? (
+        <AttachmentStrip sessionId={currentSessionId} attachments={item.attachments} />
+      ) : null}
+      {screenshots ? (
+        <div className="flex flex-wrap gap-2">
+          {screenshots.ids.map((id) => (
+            <LegacyScreenshot key={id} src={screenshotUrl(screenshots.sessionId, id)} />
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function AssistantBubble({
+  item,
+  children,
+  commentary,
+  finalAnswer,
+}: {
+  item: MessageItem;
+  children?: ReactNode;
+  commentary: boolean;
+  finalAnswer: boolean;
+}) {
+  const { notice, copy, clear } = useCopyFeedback();
   return (
     <article
       className={cn(
         "ws321-msg-ai min-w-0 break-words [overflow-wrap:anywhere]",
-        commentary
-          ? "is-commentary text-[14px] leading-[1.7] text-ds-ink-2"
-          : "text-[15px] leading-[1.7] text-ds-ink",
+        commentary ? "is-commentary text-ds-ink-2" : "text-ds-ink",
       )}
     >
       {item.text ? (
         <div
           data-testid={finalAnswer ? "final-answer-bubble" : "message-bubble"}
-          className="ws321-msg-ai-body w-fit min-w-0 max-w-full"
+          className="ws321-msg-ai-body"
         >
-          <MarkdownText text={item.text} />
+          <MarkdownText text={item.text} variant="chat" />
         </div>
       ) : null}
       {children}
       {!item.streaming && item.text ? (
-        <div className="ws321-msg-meta mt-1.5 flex items-center gap-1.5">
+        <div className="ws321-msg-meta">
           <button
             type="button"
-            aria-label={copied ? "已复制答复" : "复制答复"}
+            aria-label="复制答复"
             className="ws321-copy-btn"
-            onClick={() => {
-              void copyText(item.text)
-                .then(() => setCopied(true))
-                .catch(() => setCopied(false));
-            }}
+            onClick={() => copy(item.text, "已复制")}
           >
-            {copied ? <Check size={16} /> : <Copy size={16} />}
+            <Copy size={15} aria-hidden="true" />
           </button>
           <time
             dateTime={new Date(item.createdAt).toISOString()}
             title={new Date(item.createdAt).toLocaleString()}
-            className="font-mono text-[11.5px] text-ds-ink-2"
           >
             {new Date(item.createdAt).toLocaleTimeString([], {
               hour: "2-digit",
@@ -210,6 +293,12 @@ export function MessageBubble({
           </time>
         </div>
       ) : null}
+      <Toast
+        appearance="v321"
+        message={notice?.message ?? null}
+        tone={notice?.tone}
+        onDismiss={clear}
+      />
     </article>
   );
 }
@@ -356,6 +445,7 @@ function PlanCard({
 
 function ToolCard({ item }: { item: ToolItem }) {
   const [expanded, setExpanded] = useState(false);
+  const duration = toolDurationLabel(item);
   return (
     <div className="ws321-tool min-w-0">
       <button
@@ -369,29 +459,24 @@ function ToolCard({ item }: { item: ToolItem }) {
           aria-hidden="true"
           className={cn("ws321-tool-chev", expanded && "is-open")}
         />
-        <span
-          className={cn(
-            "min-w-0 [overflow-wrap:anywhere]",
-            item.commandLabel && "line-clamp-2 font-mono",
-          )}
-        >
+        <span className={cn("ws321-tool-row-label", item.commandLabel && "font-mono")}>
           {item.commandLabel || item.summary || item.name}
         </span>
         {item.status === "error" ? (
-          <span className="ml-auto flex shrink-0 items-center gap-0.5 text-ds-danger">
+          <span className="ws321-tool-status">
             <X size={13} aria-hidden="true" /> 失败
-            {item.retried === true ? <span className="text-ds-ink-2">· 已重试</span> : null}
+            {item.retried === true ? <span className="ws321-tool-retried">· 已重试</span> : null}
           </span>
         ) : null}
       </button>
       {expanded ? (
-        <div className="ws321-tool-detail ml-5 space-y-2">
+        <div className="ws321-tool-detail">
           <div>
             {item.name}
-            {item.durationMs !== undefined ? ` · ${Math.round(item.durationMs / 1000)}秒` : ""}
+            {duration === "" ? "" : ` · ${duration}`}
           </div>
-          {item.args ? <pre className="ws321-code-block">{item.args}</pre> : null}
-          {item.output ? <pre className="ws321-code-block">{item.output}</pre> : null}
+          {item.args ? <pre>{item.args}</pre> : null}
+          {item.output ? <pre>{item.output}</pre> : null}
           {item.commandId ? <CommandCard commandId={item.commandId} /> : null}
         </div>
       ) : null}
@@ -446,12 +531,7 @@ function QuestionCard({ item }: { item: QuestionItem }) {
               </div>
               <div className="mt-1 flex items-start gap-1.5">
                 <CornerDownRight size={13} aria-hidden="true" className="mt-[2px] shrink-0" />
-                <span
-                  className={cn(
-                    "min-w-0 break-words",
-                    values.length > 0 ? "text-ds-ink-2" : "text-ds-ink-2",
-                  )}
-                >
+                <span className="min-w-0 break-words text-ds-ink-2">
                   {values.length > 0 ? values.join("、") : "未回答"}
                 </span>
               </div>

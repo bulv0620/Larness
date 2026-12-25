@@ -1686,3 +1686,13 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | TGP-2 | [Git 行操作按钮悬停浮出且非悬停不占位](164-web-tree-git-polish/tasks.md) | TGP-1 | done |
 | TGP-3 | [Git 列表宽度与滚动条贴边对齐文件树](164-web-tree-git-polish/tasks.md) | TGP-2 | done |
 | TGP-4 | [文件工具栏顶部呼吸空间与文件/Git 列表可拖宽](164-web-tree-git-polish/tasks.md) | TGP-3 | done |
+
+## 165 [对话消息流重新设计](165-web-message-stream/spec.md)
+
+阶段 8 后续，依赖 TGP-4（done）。MS-1～MS-3 于 2026-12-25 完成并验收；消息流视觉、状态摘要、Markdown 代码块、长消息折叠与浅深/窄屏适配按确认原型落地，见[验收记录](165-web-message-stream/acceptance.md)。
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| MS-1 | [消息流视觉骨架、Markdown 排版与代码块复制](165-web-message-stream/tasks.md) | TGP-4 | done |
+| MS-2 | [执行状态、计划、执行记录与异常状态](165-web-message-stream/tasks.md) | MS-1 | done |
+| MS-3 | [长消息与响应式验收、E2E 与文档收口](165-web-message-stream/tasks.md) | MS-2 | done |

@@ -158,56 +158,6 @@
 }
 
 @layer utilities {
-  .process-sparkle {
-    display: inline-flex;
-    width: 18px;
-    height: 16px;
-    flex-shrink: 0;
-    color: var(--accent);
-  }
-
-  .process-sparkle svg {
-    width: 100%;
-    height: 100%;
-    overflow: visible;
-  }
-
-  .process-sparkle-main,
-  .process-sparkle-small {
-    transform-box: fill-box;
-    transform-origin: center;
-  }
-
-  .process-sparkle[data-active="true"] .process-sparkle-main {
-    animation: process-sparkle-main 1.6s ease-in-out infinite;
-  }
-
-  .process-sparkle[data-active="true"] .process-sparkle-small {
-    animation: process-sparkle-small 1.6s ease-in-out infinite;
-  }
-
-  .process-status-row {
-    position: relative;
-    overflow: hidden;
-  }
-
-  .process-status-shimmer {
-    color: var(--ink-3);
-    background-image: linear-gradient(
-      100deg,
-      var(--ink-3) 0%,
-      var(--ink-3) 40%,
-      var(--ink) 50%,
-      var(--ink-3) 60%,
-      var(--ink-3) 100%
-    );
-    background-size: 200% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    animation: process-status-shimmer 1.6s linear infinite;
-  }
-
   /* File-tree drags own the cursor for the whole gesture, including over rows
      whose own `cursor: pointer` would otherwise win. */
   [data-file-drag="move"],
@@ -233,39 +183,6 @@
   }
 }
 
-@keyframes process-sparkle-main {
-  0%,
-  100% {
-    opacity: 0.55;
-    transform: scale(0.9) rotate(-5deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.08) rotate(4deg);
-  }
-}
-
-@keyframes process-sparkle-small {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(0.8) rotate(7deg);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.18) rotate(-5deg);
-  }
-}
-
-@keyframes process-status-shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0% 0;
-  }
-}
-
 @keyframes toast-slide-in {
   from {
     opacity: 0;
@@ -274,22 +191,6 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .process-sparkle .process-sparkle-main,
-  .process-sparkle .process-sparkle-small {
-    animation: none !important;
-    opacity: 1;
-    transform: none;
-  }
-
-  .process-status-shimmer {
-    animation: none !important;
-    background: none;
-    color: var(--ink-3);
-    -webkit-text-fill-color: currentColor;
   }
 }
 

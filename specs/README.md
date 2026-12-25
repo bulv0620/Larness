@@ -159,6 +159,7 @@
 - [161 Web 重构阶段 8：全局视觉精修与交互优化](161-web-ui-polish/spec.md)（done） · [17 条人工反馈](161-web-ui-polish/acceptance.md)
 - [162 Web 排版与列表密度](162-web-typography/spec.md)（done）
 - [163 开发模式启动加载超时修复](163-dev-web-load/spec.md)（done）
+- [165 对话消息流重新设计](165-web-message-stream/spec.md)（done）
 
 各切片保留稳定编号与路径。详细任务状态及验收门以路线图为准；`acceptance.md`、`closure.md`、`poc.md` 和 `review.md` 记录当时的验证与决策。切片历史中的计划或待办按其记录日期阅读。
 

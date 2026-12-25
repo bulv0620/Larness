@@ -6,8 +6,14 @@ import type {
   TurnBudgetCause,
   TurnFileResult,
 } from "@larness/shared";
-import { cn } from "@larness/ui";
-import { ArrowDown, ChevronRight } from "lucide-react";
+import {
+  ArrowDown,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  Clock3,
+  LoaderCircle,
+} from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FileResultCard } from "@/features/files/FileResultCard";
 import { PreviewResultCard } from "@/features/services/PreviewResultCard";
@@ -178,23 +184,25 @@ function useElapsedSeconds(active: boolean): number | null {
   return Math.max(0, Math.floor((now - startedAt) / 1_000));
 }
 
-function ProcessSparkle() {
-  return (
-    <span aria-hidden="true" className="process-sparkle" data-active="true">
-      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-        <path
-          className="process-sparkle-main"
-          d="M7.6 2.2c.5 4.2 1.9 5.6 6.1 6.1-4.2.5-5.6 1.9-6.1 6.1-.5-4.2-1.9-5.6-6.1-6.1 4.2-.5 5.6-1.9 6.1-6.1Z"
-          fill="currentColor"
-        />
-        <path
-          className="process-sparkle-small"
-          d="M15.4 11.2c.3 2.3 1 3 3.3 3.3-2.3.3-3 1-3.3 3.3-.3-2.3-1-3-3.3-3.3 2.3-.3 3-1 3.3-3.3Z"
-          fill="currentColor"
-        />
-      </svg>
-    </span>
-  );
+function formatDurationMs(durationMs: number): string {
+  const safe = Math.max(0, durationMs);
+  if (safe < 1_000) return `${Math.round(safe)} ms`;
+  return `${Math.round(safe / 1_000)} 秒`;
+}
+
+type StatusIconKind = "check" | "alert" | "clock" | "loader";
+
+function ProcessStatusIcon({ kind }: { kind: StatusIconKind }) {
+  switch (kind) {
+    case "check":
+      return <CircleCheck size={16} aria-hidden="true" />;
+    case "alert":
+      return <CircleAlert size={16} aria-hidden="true" />;
+    case "loader":
+      return <LoaderCircle size={16} aria-hidden="true" />;
+    default:
+      return <Clock3 size={16} aria-hidden="true" />;
+  }
 }
 
 function runningToolLabel(tool: ToolItem): string {
@@ -280,10 +288,6 @@ function TurnView({
       ((item.kind === "message" && item.role === "assistant") ||
         (item.kind === "tool" && item.name !== "update_plan")),
   );
-  const interrupted = stateUser?.turnOutcome === "interrupted";
-  const stopped = stateUser?.turnOutcome === "cancelled";
-  // A manual stop takes the failure treatment instead of a neutral "Stopped".
-  const failed = stateUser?.turnOutcome === "failed" || stateUser?.turnOutcome === "cancelled";
   const continuing = stateUser?.terminalReason === "continued";
   // A turn can end "completed" yet still be incomplete: budget stop or truncated output.
   const budgetStopped = stateUser?.terminalReason === "budget";
@@ -294,9 +298,11 @@ function TurnView({
     undefined,
   );
   const elapsed = useElapsedSeconds(turnActive);
-  const waiting = turnActive && pendingApprovals(items).length > 0;
-  const waitingInput = turnActive && pendingInputRequests(items).length > 0;
-  const waitingLabel = waiting ? "等待你批准" : waitingInput ? "等待你回答" : null;
+  // Only this turn group's pending decisions count; never borrow another turn's
+  // approval or question just to avoid an unknown state.
+  const waitingApproval = pendingApprovals(items).length > 0;
+  const waitingInput = !waitingApproval && pendingInputRequests(items).length > 0;
+  const waitingLabel = waitingApproval ? "等待你批准" : waitingInput ? "等待你回答" : null;
   const reconnecting = useTimelineStore((state) => state.connection !== "connected");
   const runningTool = [...items]
     .reverse()
@@ -309,56 +315,159 @@ function TurnView({
     items.some((item) => item.kind === "message" && item.role === "assistant" && item.streaming);
   const streamingReasoning =
     turnActive && items.some((item) => item.kind === "reasoning" && item.streaming);
-  let status: string;
-  if (turnActive) {
-    status = waitingInput
-      ? "等待回答"
-      : waiting
-        ? "等待批准"
-        : runningTool
-          ? "执行中"
-          : streamingReply
-            ? "生成中"
-            : streamingReasoning
-              ? "思考中"
-              : "启动中";
-  } else {
-    status = continuing
-      ? "继续执行"
-      : interrupted
-        ? "已中断"
-        : stopped
-          ? "已停止"
-          : failed
-            ? "执行失败"
-            : "已完成";
-  }
+  const outcome = stateUser?.turnOutcome;
+  const hasOutcome = outcome !== undefined;
+  const totalCalls = tools.length;
+  const unresolvedFailed = tools.filter(
+    (tool) => tool.status === "error" && tool.retried !== true,
+  ).length;
+  const retriedCount = tools.filter(
+    (tool) => tool.status === "error" && tool.retried === true,
+  ).length;
   const autoContinued = Math.max(0, group.users.length - 1);
-  const elapsedLabel =
-    turnActive && elapsed !== null
-      ? `${elapsed}s`
-      : !turnActive && duration !== undefined
-        ? `${Math.round(duration / 1000)}s`
+  const callsMetric = totalCalls > 0 ? `${totalCalls} 次调用` : "";
+  const durationMetric = duration !== undefined ? formatDurationMs(duration) : "";
+  const autoMetric = autoContinued > 0 ? `已自动继续 ${autoContinued} 次` : "";
+  const unresolvedMetric = unresolvedFailed > 0 ? `${unresolvedFailed} 次失败未解决` : "";
+  const retriedMetric = retriedCount > 0 ? `${retriedCount} 次已重试成功` : "";
+  const failedCallsMetric =
+    unresolvedFailed > 0
+      ? `${unresolvedFailed} 次调用失败`
+      : totalCalls > 0
+        ? `${totalCalls} 次调用`
         : "";
-  // The clock belongs to the activity on the left, so it keeps its place next to
-  // the status. Only the step count is pinned to the right edge, where a growing
-  // activity label cannot truncate it.
-  const stepCount = tools.length;
-  const stepLabel = stepCount > 0 ? `${stepCount} 步` : "";
-  const secondary = [
-    elapsedLabel,
-    runningTool ? runningToolLabel(runningTool) : "",
-    autoContinued > 0 ? `已自动继续 ${autoContinued} 次` : "",
-    !turnActive && budgetStopped ? budgetStopLabel(stateUser?.budgetCause) : "",
-    !turnActive && truncated ? "输出被截断" : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const summary = ["执行过程", status, secondary, stepLabel].filter(Boolean).join(" · ");
-  // Failures stay inside the collapsible record in every terminal state: the
-  // answer, stop notice or outcome already explains the stop, and the record
-  // keeps each failed attempt one click away instead of repeating them outside.
-  const visibleProcess = expanded ? process : [];
+  const settledMetrics = (): string[] =>
+    [callsMetric, durationMetric, autoMetric, unresolvedMetric, retriedMetric].filter(Boolean);
+
+  let statusLabel: string;
+  let tone: "answer" | "fail" | "plan" | "running" | "neutral";
+  let statusIcon: StatusIconKind;
+  const metrics: string[] = [];
+  if (reconnecting && turnActive) {
+    statusLabel = "状态待同步";
+    tone = "neutral";
+    statusIcon = "clock";
+    const known = [
+      waitingInput
+        ? "等待回答"
+        : waitingApproval
+          ? "等待批准"
+          : runningTool
+            ? "执行中"
+            : streamingReply
+              ? "生成中"
+              : streamingReasoning
+                ? "思考中"
+                : "启动中",
+      runningTool ? runningToolLabel(runningTool) : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    metrics.push(`最后已知：${known}`);
+    if (autoMetric) metrics.push(autoMetric);
+  } else if (turnActive) {
+    if (waitingInput) {
+      statusLabel = "等待回答";
+      tone = "plan";
+      statusIcon = "clock";
+    } else if (waitingApproval) {
+      statusLabel = "等待批准";
+      tone = "plan";
+      statusIcon = "clock";
+    } else if (runningTool) {
+      statusLabel = "执行中";
+      tone = "running";
+      statusIcon = "loader";
+      const action = runningToolLabel(runningTool);
+      if (action) metrics.push(action);
+    } else if (streamingReply) {
+      statusLabel = "生成中";
+      tone = "running";
+      statusIcon = "loader";
+    } else if (streamingReasoning) {
+      statusLabel = "思考中";
+      tone = "running";
+      statusIcon = "loader";
+    } else {
+      statusLabel = "启动中";
+      tone = "running";
+      statusIcon = "loader";
+    }
+    if (tone === "plan") {
+      if (callsMetric) metrics.push(callsMetric);
+    } else if (elapsed !== null) {
+      metrics.push(`${elapsed} 秒`);
+    }
+    if (autoMetric) metrics.push(autoMetric);
+  } else if (!hasOutcome && (waitingInput || waitingApproval)) {
+    statusLabel = waitingInput ? "等待回答" : "等待批准";
+    tone = "plan";
+    statusIcon = "clock";
+    if (callsMetric) metrics.push(callsMetric);
+    if (autoMetric) metrics.push(autoMetric);
+  } else if (outcome === "interrupted") {
+    statusLabel = "已中断";
+    tone = "neutral";
+    statusIcon = "alert";
+    metrics.push(...settledMetrics());
+  } else if (outcome === "cancelled") {
+    statusLabel = "已停止";
+    tone = "neutral";
+    statusIcon = "alert";
+    metrics.push(...settledMetrics());
+  } else if (outcome === "failed") {
+    statusLabel = "执行失败";
+    tone = "fail";
+    statusIcon = "alert";
+    if (failedCallsMetric) metrics.push(failedCallsMetric);
+    if (retriedMetric) metrics.push(retriedMetric);
+    if (autoMetric) metrics.push(autoMetric);
+  } else if (outcome === "completed") {
+    if (continuing) {
+      statusLabel = "继续执行";
+      tone = "plan";
+      statusIcon = "clock";
+    } else if (budgetStopped) {
+      statusLabel = budgetStopLabel(stateUser?.budgetCause);
+      tone = "plan";
+      statusIcon = "alert";
+    } else if (truncated) {
+      statusLabel = "输出被截断";
+      tone = "plan";
+      statusIcon = "alert";
+    } else {
+      statusLabel = "已完成";
+      tone = "answer";
+      statusIcon = "check";
+    }
+    metrics.push(...settledMetrics());
+  } else {
+    statusLabel = "状态待同步";
+    tone = "neutral";
+    statusIcon = "clock";
+    if (callsMetric) metrics.push(callsMetric);
+    if (durationMetric) metrics.push(durationMetric);
+    if (autoMetric) metrics.push(autoMetric);
+  }
+  const summaryText = [statusLabel, ...metrics].join(" · ");
+  const hasRecords = process.length > 0;
+  const showStatus =
+    hasRecords ||
+    turnActive ||
+    waitingApproval ||
+    waitingInput ||
+    !hasOutcome ||
+    outcome === "failed" ||
+    outcome === "cancelled" ||
+    outcome === "interrupted" ||
+    continuing ||
+    budgetStopped ||
+    truncated;
+  const checkpointOnly = user !== undefined && isContinuationTurn(user) && group.items.length === 1;
+  const showHead =
+    !checkpointOnly &&
+    (showStatus || Boolean(answer || latestCommentary || plan || questions.length > 0));
+  const visibleProcess = expanded && hasRecords ? process : [];
   const targets = new Map<string, NonNullable<ToolItem["resourceTarget"]>>();
   for (const tool of tools) {
     const target = tool.resourceTarget;
@@ -447,6 +556,33 @@ function TurnView({
   return (
     <section aria-label="对话轮次" data-turn-anchor={group.id} className="min-w-0">
       {user ? <TimelineItemView item={user} /> : null}
+      {showHead ? (
+        <div className="ws321-head">
+          <i className="ws321-brand-mark" aria-hidden="true" />
+          <b>Larness</b>
+          {showStatus ? (
+            hasRecords ? (
+              <button
+                type="button"
+                aria-label={`执行过程 · ${summaryText}，查看执行记录`}
+                aria-expanded={expanded}
+                onClick={() => setExpanded((value) => !value)}
+                className="ws321-process-row"
+                data-tone={tone}
+              >
+                <ProcessStatusIcon kind={statusIcon} />
+                <span className="ws321-process-summary">{summaryText}</span>
+                <ChevronRight size={13} aria-hidden="true" />
+              </button>
+            ) : (
+              <span className="ws321-process-row is-static" data-tone={tone}>
+                <ProcessStatusIcon kind={statusIcon} />
+                <span className="ws321-process-summary">{summaryText}</span>
+              </span>
+            )
+          ) : null}
+        </div>
+      ) : null}
       {questions.map((item) => (
         <TimelineItemView key={item.id} item={item} />
       ))}
@@ -460,92 +596,42 @@ function TurnView({
           reconnecting={reconnecting}
         />
       ) : null}
-      <div className="space-y-2">
-        {process.length > 0 ||
-        tools.length > 0 ||
-        streamingReasoning ||
-        waiting ||
-        (turnActive && !answer) ? (
-          <div className="ws321-process text-[13px] text-ds-ink-2">
-            <button
-              type="button"
-              aria-label={summary}
-              aria-expanded={expanded}
-              onClick={() => setExpanded((value) => !value)}
-              className="process-status-row ws321-process-row flex w-full items-center gap-2 px-0.5 py-1.5 text-left"
-            >
-              {turnActive ? <ProcessSparkle /> : null}
-              <span
-                className={cn(
-                  "ws321-process-status shrink-0 font-medium text-ds-ink-2",
-                  turnActive && "process-status-shimmer",
-                )}
-              >
-                {status}
-              </span>
-              {secondary === "" ? null : (
-                <span className="ws321-process-secondary relative top-[0.5px] min-w-0 truncate text-[12px] text-ds-ink-2">
-                  {secondary}
-                </span>
-              )}
-              <span className="flex-1" />
-              <span className="flex shrink-0 items-center gap-1.5">
-                {stepLabel === "" ? null : (
-                  <span
-                    data-testid="process-metrics"
-                    className="text-[12px] text-ds-ink-2 tabular-nums"
-                  >
-                    {stepLabel}
-                  </span>
-                )}
-                {stepLabel === "" ? null : (
-                  <span aria-hidden="true" className="h-3 w-px bg-ds-divider" />
-                )}
-                <ChevronRight
-                  size={16}
-                  className={cn("shrink-0 transition-transform", expanded && "rotate-90")}
-                />
-              </span>
-            </button>
-            {visibleProcess.length > 0 ? (
-              <section
-                aria-label="执行过程详情"
-                className="ws321-process-detail ml-2 mt-1 max-h-[min(50dvh,420px)] space-y-1 overflow-y-auto overscroll-contain border-l border-ds-divider pl-3"
-              >
-                {visibleProcess.map((item) => (
-                  <TimelineItemView key={item.id} item={item} turnActive={turnActive} commentary />
-                ))}
-              </section>
-            ) : null}
-          </div>
-        ) : null}
-        {latestCommentary ? <TimelineItemView item={latestCommentary} commentary /> : null}
-        {answer?.kind === "message" ? (
-          <MessageBubble item={answer} finalAnswer>
-            {results}
-          </MessageBubble>
-        ) : (
-          results
-        )}
-        {visibleErrors(group, stateUser).map((item) => {
-          const input = retryInput(group, item, stateUser);
-          return (
-            <TimelineItemView
-              key={item.id}
-              item={item}
-              turnOutcome={stateUser?.turnOutcome}
-              onRetry={
-                input === undefined
-                  ? undefined
-                  : () => {
-                      if (retryBlockedReason === null) void send(input);
-                    }
-              }
-              retryDisabledReason={retryBlockedReason}
-            />
-          );
-        })}
-      </div>
+      {visibleProcess.length > 0 ? (
+        <section
+          aria-label="执行过程详情"
+          className="ws321-process-detail max-h-[min(50dvh,420px)] overflow-y-auto overscroll-contain"
+        >
+          {visibleProcess.map((item) => (
+            <TimelineItemView key={item.id} item={item} turnActive={turnActive} commentary />
+          ))}
+        </section>
+      ) : null}
+      {latestCommentary ? <TimelineItemView item={latestCommentary} commentary /> : null}
+      {answer?.kind === "message" ? (
+        <MessageBubble item={answer} finalAnswer>
+          {results}
+        </MessageBubble>
+      ) : (
+        results
+      )}
+      {visibleErrors(group, stateUser).map((item) => {
+        const input = retryInput(group, item, stateUser);
+        return (
+          <TimelineItemView
+            key={item.id}
+            item={item}
+            turnOutcome={stateUser?.turnOutcome}
+            onRetry={
+              input === undefined
+                ? undefined
+                : () => {
+                    if (retryBlockedReason === null) void send(input);
+                  }
+            }
+            retryDisabledReason={retryBlockedReason}
+          />
+        );
+      })}
     </section>
   );
 }
@@ -656,7 +742,7 @@ export function Timeline({ sendBlockedReason = null }: { sendBlockedReason?: str
         }}
         className="ws321-timeline-scroll min-h-0 flex-1 overflow-y-auto"
       >
-        <div ref={contentRef} className="ws321-thread mx-auto w-full max-w-[820px]">
+        <div ref={contentRef} className="ws321-thread">
           {contextNotice ? (
             <p role="status" className="ws321-context-notice">
               上下文已压缩{contextNotice.degraded ? "（降级：超出部分已截断）" : ""}

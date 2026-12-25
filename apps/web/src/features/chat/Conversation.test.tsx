@@ -51,7 +51,15 @@ vi.mock("@/lib/queries", async (importOriginal) => ({
   }),
 }));
 const base: TimelineItem[] = [
-  { id: "u", kind: "message", role: "user", text: "修复", turnId: "turn_a", createdAt: 1 },
+  {
+    id: "u",
+    kind: "message",
+    role: "user",
+    text: "修复",
+    turnId: "turn_a",
+    turnOutcome: "completed",
+    createdAt: 1,
+  },
   {
     id: "m",
     kind: "message",
@@ -101,7 +109,7 @@ it("keeps commentary inside a collapsed turn process and final answer outside", 
   render(<Timeline />);
   expect(screen.getByText("已完成修复")).toBeVisible();
   expect(screen.queryByText("先检查文件")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: /执行过程 · 已完成 · 1 步/ }));
+  fireEvent.click(screen.getByRole("button", { name: /执行过程 · 已完成 · 1 次调用/ }));
   expect(screen.getByText("先检查文件")).toBeVisible();
   expect(screen.getAllByText("已完成修复")).toHaveLength(1);
   act(() =>

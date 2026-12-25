@@ -74,7 +74,7 @@ test.describe("WP-1 desktop compact scale", () => {
     expect(Math.round((await boxOf(navIcon)).width)).toBe(16);
     expect(Math.round((await boxOf(navIcon)).height)).toBe(16);
 
-    const bubble = page.locator(".ws321-msg-bubble").first();
+    const bubble = page.locator(".ws321-msg-user").first();
     if ((await bubble.count()) > 0) await expect(bubble).toHaveCSS("font-size", "15px");
     const ai = page.locator(".ws321-msg-ai").first();
     if ((await ai.count()) > 0) await expect(ai).toHaveCSS("font-size", "15px");
