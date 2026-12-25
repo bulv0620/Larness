@@ -1944,7 +1944,6 @@
 section[data-turn-anchor] + section[data-turn-anchor] {
   margin-top: 36px;
   padding-top: 30px;
-  border-top: 1px solid var(--ds-divider);
 }
 
 .ws321-thread > section[data-turn-anchor] ~ .ws321-pending-zone {
