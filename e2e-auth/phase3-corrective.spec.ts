@@ -397,6 +397,10 @@ test("P1-02 short viewports keep pending cards, stop and history reachable", asy
     await page.getByRole("button", { name: "发送消息", exact: true }).click();
     const question = page.getByRole("region", { name: "需要你的选择" });
     await expect(question).toBeVisible({ timeout: 20_000 });
+    await expect(question).toHaveCSS("font-size", "13px");
+    await expect(question.locator(".ws321-pending-title")).toHaveCSS("font-size", "15px");
+    await expect(question.locator(".ws321-q-option-label").first()).toHaveCSS("font-size", "14px");
+    await expect(question.locator(".ws321-q-option-hint").first()).toHaveCSS("font-size", "12px");
     await page.waitForTimeout(350);
     const session = await latestSession(page, fixture.id);
     expect(session).toBeTruthy();

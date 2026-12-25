@@ -116,6 +116,27 @@
   --ds-type-code-size: 12px;
   --ds-type-code-leading: 19px;
   --ds-type-code-emphasis-size: 12.5px;
+  /* Conversation workspace roles (165 + 167): cards, chat body/headings,
+     composer and panel titles stay on shared sizes instead of local literals. */
+  --ds-type-card-size: 13px;
+  --ds-type-card-leading: 20px;
+  --ds-type-panel-title-size: 15px;
+  --ds-type-panel-title-leading: 22px;
+  --ds-type-control-size: 13px;
+  --ds-type-control-leading: 18px;
+  --ds-type-chat-size: 15px;
+  --ds-type-chat-commentary-size: 14px;
+  --ds-type-chat-heading-1-size: 20px;
+  --ds-type-chat-heading-2-size: 17px;
+  --ds-type-chat-heading-3-size: 16px;
+  --ds-type-chat-code-size: 13.5px;
+  --ds-type-chat-code-narrow-size: 13px;
+  --ds-type-newchat-title-mobile-size: 30px;
+  --ds-type-newchat-title-mobile-leading: 38px;
+  --ds-type-newchat-title-narrow-size: 27px;
+  --ds-type-newchat-title-narrow-leading: 34px;
+  --ds-type-newchat-title-desktop-size: 28px;
+  --ds-type-newchat-title-desktop-leading: 36px;
   --ds-tracking-auth-title: -0.025em;
   --ds-tracking-auth-domain: 0.005em;
   --ds-tracking-auth-action: 0.005em;
@@ -255,4 +276,21 @@
   --ds-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 36px rgba(0, 0, 0, 0.4);
   --ds-shadow-auth-logo: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px rgba(0, 0, 0, 0.4);
   --ds-shadow-auth-primary: 0 1px 2px rgba(0, 0, 0, 0.4), 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+/* Mobile keeps the pre-161 hierarchy; keep direct token consumers aligned
+   with the .ds-type-* utilities in global.css. */
+@media (max-width: 899px) {
+  :root {
+    --ds-type-list-size: 16px;
+    --ds-type-list-leading: 22px;
+    --ds-type-body-size: 15px;
+    --ds-type-body-leading: 22px;
+    --ds-type-input-size: 16px;
+    --ds-type-input-leading: 22px;
+    --ds-type-caption-size: 13px;
+    --ds-type-caption-leading: 18px;
+    --ds-type-group-label-size: 13px;
+    --ds-type-group-label-leading: 18px;
+  }
 }

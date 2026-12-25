@@ -34,12 +34,23 @@ const light = extractBlock(designTokensCss, ":root");
 const dark = extractBlock(designTokensCss, ':root[data-theme="dark"]');
 
 describe("V3.2.1 design tokens", () => {
-  it("only declares variables in :root and :root[data-theme=dark] blocks", () => {
+  it("only declares variables in :root, dark and mobile root blocks", () => {
     const stripped = stripComments(designTokensCss).trim();
-    const selectors = [...stripped.matchAll(/([^{}]+)\{/g)].map((match) => (match[1] ?? "").trim());
-    expect(selectors).toEqual([":root", ':root[data-theme="dark"]']);
+    const selectors = [...stripped.matchAll(/([^{}]+)\{/g)].map((match) =>
+      (match[1] ?? "").trim().replace(/\s+/g, " "),
+    );
+    expect(selectors).toEqual([
+      ":root",
+      ':root[data-theme="dark"]',
+      "@media (max-width: 899px)",
+      ":root",
+    ]);
     expect(Object.keys(light).every((key) => key.startsWith("--ds-"))).toBe(true);
     expect(Object.keys(dark).every((key) => key.startsWith("--ds-"))).toBe(true);
+    expect(designTokensCss).toContain("--ds-type-list-size: 16px;");
+    expect(designTokensCss).toContain("--ds-type-body-size: 15px;");
+    expect(designTokensCss).toContain("--ds-type-input-size: 16px;");
+    expect(designTokensCss).toContain("--ds-type-caption-size: 13px;");
   });
 
   it("matches the frozen V3.2.1 palette and confirmed Q14 accessibility values", () => {
@@ -151,6 +162,19 @@ describe("V3.2.1 design tokens", () => {
     expect(light["--ds-type-group-label-leading"]).toBe("18px");
     expect(light["--ds-type-toolbar-size"]).toBe("12px");
     expect(light["--ds-type-toolbar-leading"]).toBe("18px");
+    expect(light["--ds-type-card-size"]).toBe("13px");
+    expect(light["--ds-type-card-leading"]).toBe("20px");
+    expect(light["--ds-type-panel-title-size"]).toBe("15px");
+    expect(light["--ds-type-panel-title-leading"]).toBe("22px");
+    expect(light["--ds-type-control-size"]).toBe("13px");
+    expect(light["--ds-type-control-leading"]).toBe("18px");
+    expect(light["--ds-type-chat-size"]).toBe("15px");
+    expect(light["--ds-type-chat-commentary-size"]).toBe("14px");
+    expect(light["--ds-type-chat-heading-1-size"]).toBe("20px");
+    expect(light["--ds-type-chat-heading-2-size"]).toBe("17px");
+    expect(light["--ds-type-chat-heading-3-size"]).toBe("16px");
+    expect(light["--ds-type-chat-code-size"]).toBe("13.5px");
+    expect(light["--ds-type-chat-code-narrow-size"]).toBe("13px");
     expect(light["--ds-weight-list"]).toBe("450");
 
     for (const [step, value] of [

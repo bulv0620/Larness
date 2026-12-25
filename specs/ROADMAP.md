@@ -1702,3 +1702,9 @@ Agent 缺少产品方向、命名或范围信息时，原来只能猜或结束 T
 | ID | 任务 | 依赖 | 状态 |
 |---|---|---|---|
 | RB-1 | [开放已认证的远程目录浏览](166-authenticated-directory-browsing/tasks.md) | 152 done、ADR-086 已批准 | done |
+
+## 167 [Web 字号规范收口](167-web-typography-constraints/spec.md)
+
+| ID | 任务 | 依赖 | 状态 |
+|---|---|---|---|
+| TY-3 | [收口会话卡片、工作区与资源区字号约束](167-web-typography-constraints/tasks.md) | 162 TY-2、165 MS-3 | done |

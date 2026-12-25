@@ -121,6 +121,24 @@ test.describe("WP-1 desktop compact scale", () => {
     }
   });
 
+  test("keeps pending approval card typography on the compact scale", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openExistingConversation(page);
+    const card = page.locator(".ws321-pending-card.is-approval").first();
+    await expect(card).toBeVisible();
+    await expect(card).toHaveCSS("font-size", "13px");
+    await expect(card.locator(".ws321-pending-title")).toHaveCSS("font-size", "15px");
+    await expect(card.locator(".ws321-pending-title")).toHaveCSS("line-height", "22px");
+    await expect(card.locator(".ws321-pending-kicker")).toHaveCSS("font-size", "12px");
+    await expect(card.locator(".ws321-approval-command")).toHaveCSS("font-size", "12px");
+    await expect(card.locator(".ws321-approval-facts > div").first()).toHaveCSS(
+      "font-size",
+      "13px",
+    );
+    await expect(card.locator(".ws321-approval-meta")).toHaveCSS("font-size", "12px");
+    await expect(card.locator(".ws321-approval-details")).toHaveCSS("font-size", "12px");
+  });
+
   test("removes persistent next-turn notes from model and policy panels but keeps risk copy", async ({
     page,
   }) => {
