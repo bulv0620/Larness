@@ -1,7 +1,7 @@
 import { ATTACHMENT_ACCEPT, ATTACHMENT_MAX_BYTES, attachmentRejection } from "@larness/shared";
 import { ConfirmDialog, cn, ErrorMessage, Textarea, Toast } from "@larness/ui";
 import { useIsMutating, useMutation } from "@tanstack/react-query";
-import { ArrowUp, Clock, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, operationError, stableErrorText } from "@/lib/api";
 import { USE_MOCKS } from "@/lib/env";
@@ -925,12 +925,6 @@ export function Composer({
         }}
         className="ws321-composer-input"
       />
-      {isStreaming && draft.trim() ? (
-        <p className="ws321-composer-hint">
-          <Clock size={13} aria-hidden="true" />
-          <span>补充要求已保留，本轮结束后可发送</span>
-        </p>
-      ) : null}
       <div className="ws321-composer-tools">
         <ComposerOptions
           triggerRef={optionsTriggerRef}

@@ -1358,22 +1358,6 @@
   outline: none;
 }
 
-.ws321-composer-hint {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin: -2px 0 0;
-  color: var(--ds-text-secondary);
-  font-size: var(--ds-type-caption-size);
-  line-height: var(--ds-type-caption-leading);
-}
-
-.ws321-composer-hint svg {
-  flex: none;
-  width: 13px;
-  height: 13px;
-}
-
 .ws321-composer-tools {
   display: flex;
   align-items: center;
